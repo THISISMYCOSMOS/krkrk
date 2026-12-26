@@ -112,19 +112,33 @@ export function connectorError(e: unknown): { code: string; words: string } | un
   for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) if (x.type === 'DAppConnectorAPIError' && typeof x.code === 'string') return { code: x.code, words: `${String(x.reason ?? '')} ${String(x.message ?? '')}` };
   return undefined;
 }
-export type WalletSaid = 'no' | 'locked' | 'not-allowed' | 'disconnected' | 'invalid';
+export type WalletSaid = 'no' | 'locked' | 'not-allowed' | 'disconnected' | 'invalid' | 'no-funds' | 'syncing' | 'network';
 /**
- * I172: what it means, in one word; undefined: it does not say (InternalError, InsufficientFunds, a code of a later version): the
- * other rules hold. Lace 2.5.3 answers everything with Rejected while it is locked, and InvalidRequest for a site it does not know (any more): its words
+ * I247, the one place for a wallet's words. Lace puts most of what goes wrong inside it under InternalError or Rejected, and once under InvalidRequest (lace #2243, #2254, #2256,
+ * #2274): by its code alone, a wallet without DUST reads "you did not approve it". Tolerant on purpose, the first that fits; a person's own no ("User rejected transaction") fits none.
+ * They only choose the sentence: whether something was sent is never read here.
+ */
+const WORDS: readonly (readonly [WalletSaid, RegExp])[] = [
+  ['locked', /\b(un)?lock(ed)?\b/i],
+  ['no-funds', /insufficient[\s_-]*(funds|dust|night|balance|fees?)|not enough (dust|night|funds|balance|tokens?)|could not balance (dust|the fee)|\bno (spendable )?dust\b/i],
+  // the wallet's own DUST proof is made on a state the chain does not have (lace #2254): it has to catch up, the app did nothing wrong
+  ['syncing', /not (yet )?(fully )?(synced|synchroni[sz]ed)|still (syncing|synchroni[sz]ing)|\b(is|while) (syncing|synchroni[sz]ing)\b|InvalidDustSpendProof/i],
+  ['network', /\b(another|other|wrong|different|unsupported) network\b|network\s*(id\s*)?mismatch/i],
+  ['disconnected', /\bwallet( api)? (is |was )?(currently )?(unavailable|not available|gone|closed)|no (active |open )?wallet\b|not connected|disconnected|channel (was )?(closed|shut ?down)|extension context invalidated/i],
+];
+const wordsOf = (x: { code: string; words: string }): WalletSaid | undefined => WORDS.find(([, r]) => r.test(`${x.code} ${x.words}`))?.[0];
+/**
+ * I172: what it means, in one word; undefined: neither its code nor its words say: the other rules hold. Lace 2.5.3 answers everything with Rejected while it is locked, and InvalidRequest for a site it does not know (any more): its words
  * tell these from a person's "no" and from a mistake of the app. Words never say whether something was sent: only the step does.
  */
 export function walletSaid(e: unknown): WalletSaid | undefined {
   const x = connectorError(e);
   switch (x?.code) {
-    case 'Rejected': return /\b(un)?lock(ed)?\b/i.test(x.words) ? 'locked' : 'no';
+    case 'Rejected': return wordsOf(x) ?? 'no';
     case 'PermissionRejected': return 'not-allowed';
     case 'Disconnected': return 'disconnected';
-    case 'InvalidRequest': return /\bun-?authori[sz]ed\b|\bnot authori[sz]ed\b/i.test(x.words) ? 'not-allowed' : 'invalid';
-    default: return undefined;
+    case 'InvalidRequest': return /\bun-?authori[sz]ed\b|\bnot authori[sz]ed\b/i.test(x.words) ? 'not-allowed' : wordsOf(x) ?? 'invalid';
+    case 'InsufficientFunds': return 'no-funds';
+    default: return x && wordsOf(x);
   }
 }

@@ -427,8 +427,8 @@ export const SAY = {
   },
   /** 'not-enough-funds' before the proof (I173): the wallet says 0 DUST. True both ways: it has none, or it does not know yet. */
   noDustNow: {
-    ko: '지갑이 지금 수수료로 쓸 DUST가 0이라고 해서 이 요청은 보내지 않았어요. 지갑이 아직 동기화 중이면 끝난 뒤에, DUST가 없으면 마련한 뒤에 다시 해 주세요.',
-    en: 'Your wallet says it has 0 DUST for the fee right now, so this request was not sent. If the wallet is still syncing, wait until it is done; otherwise get some DUST first. Then try again.',
+    ko: '지갑이 지금 수수료로 쓸 DUST가 0이라고 해서 이 요청은 보내지 않았어요. 지갑이 아직 동기화 중이면 끝난 뒤에, DUST가 없으면 지갑에서 NIGHT로 DUST를 만들기 시작하고 조금 쌓인 뒤에 다시 해 주세요.',
+    en: 'Your wallet says it has 0 DUST for the fee right now, so this request was not sent. If the wallet is still syncing, wait until it is done; otherwise start generating DUST from your NIGHT in the wallet, and let some build up. Then try again.',
   },
   /** I172: 'wallet-refused' at balancing: nothing was handed over, so nothing can come of it. */
   notApproved: {
@@ -450,6 +450,15 @@ export const SAY = {
     en: 'Your wallet says it cannot handle this request. Whether it got onto the chain is being checked, so please do not press again, and tell the app\'s team.',
   },
   /** I173: 'other-network' for a wallet that is on another network than the app. */
+  /** I247: the wallet said so when it was asked for the transaction. */
+  walletOtherNetwork: {
+    ko: '지갑이 이 앱과 다른 네트워크에 있어서 이 요청은 보내지 않았어요. 지갑의 네트워크를 이 앱의 것으로 바꾼 뒤 다시 눌러 주세요.',
+    en: 'Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to the network of this app, then press again.',
+  },
+  walletSyncing: {
+    ko: '지갑이 아직 네트워크와 다 맞춰지지 않아서 이 요청은 보내지 않았어요. 지갑을 열어 다 맞춰졌는지 보고 다시 눌러 주세요. 또 같으면 지갑을 껐다 켜 주세요.',
+    en: 'Your wallet has not caught up with the network yet, so this request was not sent. Please open it, wait until it is synced, and press again. If it says the same, close and reopen the wallet.',
+  },
   walletNetwork: {
     ko: '지갑이 이 앱과 다른 네트워크에 있어서 이 요청은 보내지 않았어요. 지갑의 네트워크를 {network}(으)로 바꾼 뒤 다시 눌러 주세요.',
     en: 'Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to {network}, then press again.',
@@ -1189,6 +1198,9 @@ export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false
     case 'not-allowed': return a('not-sent', 'wallet-permission', false);
     case 'disconnected': return a('not-sent', 'wallet-disconnected', true);
     case 'invalid': return a('not-sent', 'app-bug', false);
+    case 'no-funds': return a('not-sent', 'not-enough-funds', true);
+    case 'syncing': return a('not-sent', 'not-sent', true, 'walletSyncing');
+    case 'network': return a('not-sent', 'other-network', true, 'walletOtherNetwork');
     default: return undefined;
   }
 }

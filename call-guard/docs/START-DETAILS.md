@@ -305,6 +305,67 @@ const voting = await cg.join(spec, {
 - **앱을 예전 판으로 되돌려 쓴 뒤에는 사람에게 물어요(I210).** 새 판의 `join`은 페이지마다 한 번 예전 저장소를 다시 읽어요. 옮긴 뒤에 바뀌었으면 `ok: false`(`changed-elsewhere`)이고 아무것도 바꾸지 않아요. 결과에 `choose`가 있으니 버튼 둘을 보여 주세요: `r.choose('old')`는 예전 판의 데이터로, `r.choose('here')`는 이 판의 데이터로 이어 가고, 둘 다 `join`의 결과를 돌려줘요. `'old'`를 골라도 `cg.undoChange(spec)`으로 되돌릴 수 있어요. 예전 저장소가 답하지 않거나 없으면 전처럼 붙어요.
 - **`state`를 다른 모양으로 바꿔서 준다면** `raw`에 예전 저장소의 값을 그대로 넣으세요(`{ state: convert(s), signingKey, raw: s }`). 앱의 다음 판이 모양을 바꿔도 "예전 저장소가 바뀌었다"로 보지 않아요. 해시만 남겨요.
 
+## 앱이 만드는 비밀을 잃지 않기
+
+call-guard가 지키는 것은 **비공개 상태**예요. 앱이 만든 비밀(입찰 금액, 방의 열쇠, 신분 비밀)을 `localStorage`나 화면의 변수에 두면 백업에도 없고, 탭이 닫히면 사라져요. 그래서 비밀은 비공개 상태 안에 넣어요. 그러면 지갑에 넘기기 전에 암호화되어 저장되고 백업에 들어가요. 아래 코드는 시험(`node test/recipes.unit.ts`)이 이 글에서 꺼내 그대로 돌려요.
+
+**비밀이 배포나 회로의 인자로 들어갈 때.** 보내기 **전에** 비공개 상태에 넣어요. 호출이 돌아온 뒤에 저장하면, 그 사이에 탭이 닫혔을 때 계약에는 약속만 있고 비밀은 없어요.
+
+```ts
+// recipe: secret-argument
+const bid = { amount: 700n, salt: crypto.getRandomValues(new Uint8Array(32)) };
+const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPrivateState: bid, args: [await commit(bid)] });
+if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // 탭이 닫혔어도, 다른 기기에서 복구했어도 여기 있어요
+```
+
+회로의 인자라면 `patchState`로 넣어요. 앞 요청이 끝난 뒤에, 증명하기 전에 저장돼요. 두 번 돌아도 같은 값이어야 해요(그래서 `??`).
+
+```ts
+// recipe: secret-in-a-call
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+```
+
+**witness가 없는 계약인데 사람마다 비밀이 있을 때.** 그래도 `privateStateId`를 주고 비밀을 그 안에 넣어요. witness가 없는 회로는 비공개 상태를 그대로 돌려주니, 호출해도 비밀은 그대로예요(진짜 midnight-js로 확인했어요).
+
+```ts
+// recipe: no-witness
+const j = await cg.joinAsNew({ contractAddress, privateStateId: 'me', compiledContract }, { secret: newSecret() }); // "처음 참여하기" 버튼에서만
+const me = await cg.vault.open(contractAddress, 'me');
+if (j.ok) await j.contract.callTx.vote(await commit(me)); // 비밀에서 만든 값을 인자로
+```
+
+**여러 계약이 비밀 하나를 함께 쓸 때**(신분 비밀, 순위표, 봉투 열쇠). 앱이 정한 주소 하나에 넣어요. 진짜 계약의 주소가 아니어도 되고, 64자 16진수이면 돼요. 백업에 함께 들어가요.
+
+```ts
+// recipe: shared-secret
+const HOME = 'ab'.repeat(32);                                    // 이 앱이 늘 쓰는 자리. 바꾸지 마세요
+const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // 없으면 undefined
+const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요
+```
+
+**방이나 게임마다 새 계약일 때.** 새 방이라고 `joinAsNew`를 스스로 부르지 마세요. 같은 방에 둘째 기기로 온 사람은 아무 말 없이 새 비밀로 시작하게 돼요. 먼저 `join`을 부르고, `state-missing`이면 "이 방에 처음이에요"와 "다른 기기에서 하던 방이에요" 두 버튼을 보여요(`askNewOrBefore`).
+
+```ts
+// recipe: rooms
+const enter = async (room) => {
+  const spec = { contractAddress: room, privateStateId: 'player', compiledContract }, j = await cg.join(spec);
+  if (j.ok || j.advice.code !== 'state-missing') return j;
+  return (await askNewOrBefore()) === 'new' ? cg.joinAsNew(spec, { secret: newSecret() })
+    : (await cg.restoreBackup(null, await askCode())).ok ? cg.join(spec) : j;   // backupStore를 준 앱. 아니면 null 대신 파일
+};
+```
+
+**계약을 새로 배포해 주소가 바뀌었을 때.** 사람의 비밀은 예전 주소 아래에 있어요. `adopt`로 옮겨요. 예전 것은 그대로 남아요. 서명 키는 예전 계약의 것이라 `null`이에요.
+
+```ts
+// recipe: redeployed
+const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
+  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null }) });
+```
+
+새 계약의 원장은 비어 있으니, 원장과 맞아야 하는 칸(이미 투표함 같은 표시)은 앱이 첫 값으로 바꿔서 줘야 해요.
+
 ## 백업과 복구
 
 `makeBackup()`은 `{ ok: true, file, code, advice }` 또는 `{ ok: false, advice }`, `restoreBackup(file, code)`는 `{ ok, advice, report? }`를 줘요. 둘 다 던지지 않고, 아무것도 서버로 보내지 않아요. `report`는 개발자 로그용이에요(키와 상태 해시, 데이터와 코드는 없음).
@@ -400,7 +461,7 @@ const voting = await cg.join(spec, {
    - 앱이 누를 때마다 새로 만드는 인자(임의 수, 지금 시각)가 섞인 요청: 매번 다른 요청으로 보여요. 같은 뜻의 재시도라면 앱이 그 값을 다시 써야 해요.
    - `createCallGuard`에 `holdUntold: false`를 준 앱(보내고 `earlier.sameRequest`로 말해요), 옛 판(0.1.1-rc3 이하)의 탭이 정리한 요청.
    - 거꾸로, **일부러 똑같은 요청을 하나 더 하려는 사람**은 앞 요청의 결과를 못 들었을 때 한 번 더 눌러야 해요. 인자가 아니라 비공개 상태나 witness로만 달라지는 요청도 같아 보여서 한 번 멈춰요.
-9. **그만둔 요청의 뒷정리는 지갑 몫이에요.** 그만두면 보내지 않지만, 증명 서버는 하던 증명을 끝까지 하고, 지갑 창은 저절로 닫히지 않아요. 지갑이 그 거래에 쓰려고 잡아 둔 코인을 바로 놓지 않으면 다음 요청이 잔액 부족으로 멈출 수 있어요(midnight-wallet#705). 얼어 있는 다른 탭의 요청은 그만둘 수는 있어도, 그 탭이 깨어나거나 닫힐 때까지 다음 요청을 누를 수 없어요.
+9. **그만둔 요청의 뒷정리는 지갑 몫이에요.** 그만두면 보내지 않지만, 증명 서버는 하던 증명을 끝까지 하고, 지갑 창은 저절로 닫히지 않아요. 지갑이 그 거래에 쓰려고 잡아 둔 코인을 바로 놓지 않으면 다음 요청이 잔액 부족으로 멈출 수 있어요(midnight-wallet#705). 풀리는 때는 지갑이 정해요. 몇 시간이 걸릴 수도 있어요: 원장의 기본값으로 잡아 둔 DUST의 유예가 3시간(`dustGracePeriodSeconds` 10800, ledger-v9에서 읽은 값)이고, 진짜 지갑으로 재지는 않았어요. 그때까지 `not-enough-funds`는 돈이 없다는 뜻이 아닐 수 있어요. 데이터는 그대로이고, 풀린 뒤에 다시 누르면 돼요. 얼어 있는 다른 탭의 요청은 그만둘 수는 있어도, 그 탭이 깨어나거나 닫힐 때까지 다음 요청을 누를 수 없어요.
 10. **백업이 되찾지 못하는 것.**
    - 마지막 백업 파일 뒤에 바뀐 데이터와 그 뒤에 보낸 요청, 백업한 적 없는 데이터. 그 뒤에 보낸 요청은 새 기기가 모르니 또 누르면 두 번 갈 수 있어요(8번과 같이 계약이 막아야 해요).
    - 새 기기는 받은 파일이 가장 새것인지 늘 알지 못해요. 옛 파일을 복구해도 그 뒤의 일은 `restored`가 말해 주지 못해요. 체인과 안 맞으면 붙을 때나 호출할 때 드러날 수도 있지만, 늘 그렇지는 않아요.

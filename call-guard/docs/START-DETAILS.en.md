@@ -305,6 +305,67 @@ const voting = await cg.join(spec, {
 - **After the app was rolled back to its older version, the person is asked (I210).** Once in each page, `join` of the newer version reads the old store again. If it changed since the move, the result is `ok: false` (`changed-elsewhere`) and nothing is changed. It has `choose`, so show two buttons: `r.choose('old')` goes on with the data of the older version, `r.choose('here')` with what is here; both give the result of `join`. `cg.undoChange(spec)` takes `'old'` back. An old store that is gone or does not answer: joined as before.
 - **If `state` is given in another shape** than the old store has it, put the old value into `raw` as it is (`{ state: convert(s), signingKey, raw: s }`). Then a later version of the app that changes the shape is not taken for a change of the old store. Only a hash is kept.
 
+## Not losing the secrets your app makes
+
+What call-guard keeps is the **private state**. A secret the app makes (the amount of a bid, the key of a room, an identity) that lives in `localStorage` or in a variable of the page is in no backup, and is gone when the tab closes. So put it into a private state: it is then stored encrypted, and is in the backup, before the wallet gets anything. A test (`node test/recipes.unit.ts`) takes the code below out of this page and runs it as it stands.
+
+**A secret that goes in as an argument of a deployment or a circuit.** Put it into the private state **before** the request. If it is saved after the call returns and the tab closes in between, the contract has the commitment and nobody has the secret.
+
+```ts
+// recipe: secret-argument
+const bid = { amount: 700n, salt: crypto.getRandomValues(new Uint8Array(32)) };
+const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPrivateState: bid, args: [await commit(bid)] });
+if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // here also after a closed tab, or a restore on another device
+```
+
+For an argument of a circuit give it with `patchState`. It is stored once the request before it has ended and before anything is proved. It must give the same when it runs twice (hence `??`).
+
+```ts
+// recipe: secret-in-a-call
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+```
+
+**A contract without witnesses, and a secret for each person.** Give a `privateStateId` all the same and keep the secret in there. A circuit without witnesses hands the private state back as it was, so a call does not change it (checked with the real midnight-js).
+
+```ts
+// recipe: no-witness
+const j = await cg.joinAsNew({ contractAddress, privateStateId: 'me', compiledContract }, { secret: newSecret() }); // only from the "I am new here" button
+const me = await cg.vault.open(contractAddress, 'me');
+if (j.ok) await j.contract.callTx.vote(await commit(me)); // what is made from the secret is the argument
+```
+
+**One secret for many contracts** (an identity, a leaderboard, the key of sealed messages). Keep it under one address that the app chose. It need not be the address of a contract, only 64 hex digits. It is in the backup with the rest.
+
+```ts
+// recipe: shared-secret
+const HOME = 'ab'.repeat(32);                                    // where this app always keeps it. Never change it
+const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // undefined: none here
+const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // only from the "I am new" button. Throws, and writes nothing, when there is one
+```
+
+**A new contract for each room or game.** Do not call `joinAsNew` by yourself because the room is new: somebody who comes to the same room with a second device would start with a new secret and not be told. Call `join` first, and show two buttons for `state-missing`: "I am new in this room" and "I was in it on another device" (`askNewOrBefore`).
+
+```ts
+// recipe: rooms
+const enter = async (room) => {
+  const spec = { contractAddress: room, privateStateId: 'player', compiledContract }, j = await cg.join(spec);
+  if (j.ok || j.advice.code !== 'state-missing') return j;
+  return (await askNewOrBefore()) === 'new' ? cg.joinAsNew(spec, { secret: newSecret() })
+    : (await cg.restoreBackup(null, await askCode())).ok ? cg.join(spec) : j;   // an app with backupStore; else the file in place of null
+};
+```
+
+**The contract was deployed anew and has another address.** The person's secret is under the old address. Move it with `adopt`; the old one stays as it is. The signing key belongs to the old contract, so it is `null`.
+
+```ts
+// recipe: redeployed
+const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
+  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null }) });
+```
+
+The ledger of the new contract is empty, so what has to agree with the ledger (a mark like "has voted") must be given as its first value by the app.
+
 ## Backup and restore
 
 `makeBackup()` gives `{ ok: true, file, code, advice }` or `{ ok: false, advice }`; `restoreBackup(file, code)` gives `{ ok, advice, report? }`. Neither throws, and nothing is sent to a server. `report` is for a developer's log (keys and state hashes; no data, no code).
@@ -400,7 +461,7 @@ All this path knows is that a file with everything stored now was made on this d
    - A request with an argument the app makes anew at every press (a random number, the time): it looks new each time. If it is meant as a retry, the app has to use the same value again.
    - An app that gives `createCallGuard` `holdUntold: false` (it sends, and says so in `earlier.sameRequest`), and a request that a tab of an older version (0.1.1-rc3 or before) settled.
    - The other way round, **someone who wants exactly the same request once more** has to press once more when nobody had heard the earlier result. A request that differs only in the private state or a witness, not in its arguments, looks the same and is stopped once too.
-9. **Cleaning up after a cancelled request is the wallet's part.** It is never sent, but the proof server finishes the proof it began, and the wallet's window does not close by itself. If the wallet does not let go of the coins it had set aside for that transaction, the next request can stop for lack of funds (midnight-wallet#705). A request of a frozen tab can be cancelled, but the next one cannot be pressed until that tab wakes up or is closed.
+9. **Cleaning up after a cancelled request is the wallet's part.** It is never sent, but the proof server finishes the proof it began, and the wallet's window does not close by itself. If the wallet does not let go of the coins it had set aside for that transaction, the next request can stop for lack of funds (midnight-wallet#705). When they come free is up to the wallet, and it can take hours: the ledger's default grace period for DUST is 3 hours (`dustGracePeriodSeconds` 10800, read from ledger-v9), not measured with a real wallet. Until then `not-enough-funds` need not mean that there is no money. The data stays as it is, and a press after that goes through. A request of a frozen tab can be cancelled, but the next one cannot be pressed until that tab wakes up or is closed.
 10. **What a backup does not bring back.**
    - Data that changed and requests sent after the last backup file, and data that was never backed up. The new device does not know of such a request, so pressing it again can send it twice (as in 8, the contract has to stop it).
    - A new device cannot always tell whether the file it got is the newest. When an old file is restored, `restored` cannot tell what happened after it. It may show when joining or calling, when the data does not fit the chain, but not always.

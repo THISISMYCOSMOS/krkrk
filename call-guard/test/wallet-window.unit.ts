@@ -218,7 +218,8 @@ const says = (r: No, [status, code, sendAgain, text]: Row, lang: 'ko' | 'en', wh
   ok('a deployment and a key change the wallet did not balance say the same, in the same words');
 }
 { // what is not the connector's error, or a code nobody knows, says nothing of its own
-  for (const e of [undefined, null, 'Rejected', new Error('Rejected'), { code: 'Rejected' }, { type: 'DAppConnectorAPIError' }, { type: 'DAppConnectorAPIError', code: 7 }, apiError('Later', 'locked')]) assert.equal(walletSaid(e), undefined);
+  for (const e of [undefined, null, 'Rejected', new Error('Rejected'), { code: 'Rejected' }, { type: 'DAppConnectorAPIError' }, { type: 'DAppConnectorAPIError', code: 7 }, apiError('Later', 'something')]) assert.equal(walletSaid(e), undefined);
+  assert.equal(walletSaid(apiError('Later', 'Wallet is locked')), 'locked'); // (I247) a code of a later version: its words are read all the same
   const deep = new Error('a', { cause: new Error('b', { cause: apiError('PermissionRejected', 'x') }) }); assert.equal(walletSaid(deep), 'not-allowed'); const loop: any = new Error('loop'); loop.cause = loop; assert.equal(walletSaid(loop), undefined);
   for (const [words, said] of [['Wallet is locked', 'locked'], ['please unlock', 'locked'], ['blocked by the user', 'no'], ['User rejected transaction', 'no']]) assert.equal(walletSaid(apiError('Rejected', words)), said, words);
   const c = { lang: 'en' as const, recover: async () => {} }; assert.equal(adviceForWallet(apiError('InternalError', ''), c), undefined); assert.equal(adviceForError(new Error('x', { cause: apiError('Rejected', 'no') }), c).status, 'unknown', 'no word of its own about whether it was sent');

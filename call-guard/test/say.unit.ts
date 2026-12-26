@@ -5,11 +5,13 @@
 //     landed in part): the person ends it and goes on with what is here; what the request made is put aside, and is offered when the contract refuses the next one;
 //  4. A14: a backup that parted from this device: the same press once more takes the backup's side, and this device's is put aside.
 //  5. B5 (I246): a contract whose proofs changed while the page is open.
+//  6. B6 (I247): a wallet's words, whatever code they come under.
 //   node test/say.unit.ts [1|2|...]
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ADVICE_CODES, NOTE, SAY, backupAdvice, inMinutes, textOf } from '../start/advice.ts';
+import { ADVICE_CODES, NOTE, SAY, adviceForError, adviceForWallet, backupAdvice, inMinutes, textOf } from '../start/advice.ts';
+import { NotSentError } from '../src/browser.ts';
 import { Person, PSID, SPEC, fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
 import { Device, block, statuses } from './deploy.fixture.ts';
 import { PAYMENT } from '../start/transfer.ts';
@@ -130,6 +132,28 @@ await part('5', async () => { // B5: the verifier key of a circuit was replaced 
     const all = await s.guard.pending(); assert.equal(all.entries.length > 0, true, 'and what was refused is still looked at'); s.stop();
   }
   ok('a node that refuses because the contract takes other proofs now: "reload the page", and not "make it again" for ever; the same keys, or no answer, leave it as it was');
+});
+
+await part('6', async () => { // B6 (I247): Lace has few codes and many words. Real ones where the log says so (test/logs/lace-real-2026-12-26.txt), else from the issues of lace; other codes and other words for the same must not change what a person reads
+  const api = (code: string, reason: string) => Object.assign(new Error(reason), { type: 'DAppConnectorAPIError', code, reason });
+  const said: Record<string, [string, string | undefined, string[]]> = {
+    'no DUST': ['not-enough-funds', undefined, ['(FiberFailure) Wallet.InsufficientFunds: could not balance dust', 'Insufficient Funds: could not balance dust', 'InsufficientFunds', 'insufficient funds', 'Not enough DUST to pay the fee', 'No dust found', 'not enough balance']],
+    'not there': ['wallet-disconnected', undefined, ['Wallet is unavailable', 'Wallet API is not available', 'No active wallet', 'wallet is not connected', 'Channel was closed', 'Remote API channel shutdown: channel shut down', 'Extension context invalidated.']],
+    'catching up': ['not-sent', 'walletSyncing', ['Wallet is not synced yet', 'wallet not fully synchronized', 'The wallet is syncing', 'Wallet is still synchronising', 'Malformed(InvalidDustSpendProof)', '1010: Invalid Transaction: InvalidDustSpendProof']],
+    'another network': ['other-network', 'walletOtherNetwork', ['wallet is on another network', 'Network mismatch', 'network id mismatch: expected preview', 'Unsupported network']],
+    locked: ['wallet-locked', 'lockedNotSent', ['Wallet is locked', 'Please unlock your wallet']],
+    'the person said no': ['wallet-refused', 'notApproved', ['User rejected transaction', 'rejected by the user', 'Denied', '']],
+  };
+  let n = 0; for (const lang of ['ko', 'en'] as const) for (const [what, [code, say, words]] of Object.entries(said)) for (const w of words) for (const c of what === 'the person said no' ? ['Rejected'] : ['InternalError', 'Rejected', 'InvalidRequest', 'ACodeOfALaterVersion']) {
+    const ctx = { lang, scope: 'a', recover: async () => {} }, e = api(c, w), at = `${c} "${w}"`, r = adviceForError(new NotSentError(w, { cause: e }), ctx); n++;
+    assert.deepEqual([r.status, r.advice.code, r.sendAgain], ['not-sent', code, true], `${what}: ${at}`); assert.equal(r.advice.text, say ? SAY[say as keyof typeof SAY][lang] : textOf(code as any, lang), at);
+    const late = adviceForWallet(e, ctx, true); assert.ok(late === undefined || late.advice.code === 'wallet-locked', `${at}: when the wallet had the finished transaction its words do not say that nothing was sent`);
+  }
+  for (const [c, w, code] of [['InsufficientFunds', 'x', 'not-enough-funds'], ['InvalidRequest', 'Invalid transaction hex', 'app-bug'], ['InternalError', 'Something broke', 'not-sent'], ['Rejected', 'Unauthorized', 'wallet-refused'], ['InvalidRequest', 'Unauthorized origin', 'wallet-permission'], ['PermissionRejected', 'no DUST', 'wallet-permission'], ['Disconnected', 'x', 'wallet-disconnected']] as const) assert.equal(adviceForError(new NotSentError(w, { cause: api(c, w) }), { lang: 'en', scope: 'a', recover: async () => {} }).advice.code, code, `${c} "${w}"`);
+  // and all the way through a press: nothing went, and the next press goes at once
+  for (const [, , words] of Object.values(said).slice(0, 4)) { const io = memoryWorld(), d = new Device(io), providers = fakeProviders(io, {}), balance = providers.walletProvider.balanceTx; let no = true; providers.walletProvider.balanceTx = async (...a: any[]) => { if (no) throw api('Rejected', words[0]); return balance(...a); };
+    const s = await d.open({}, { opts: { providers } }), c = await fresh(s), r = await c.vote(1n); assert.deepEqual([r.status, r.sendAgain], ['not-sent', true]); assert.notEqual(r.advice.code, 'wallet-refused', words[0]); no = false; assert.ok((await c.vote(1n)).ok); assert.equal(Object.keys(io.read().landed).length, 1); s.stop(); }
+  ok(`${n} answers of a wallet, by any code: no DUST, not there, still catching up, another network, locked, and a person's own no each read as what they are`);
 });
 
 console.log(`say unit: ${passed} ok`);
