@@ -2,7 +2,7 @@
 //   node test/lace/real/shapes.make.cjs [test/logs/lace-shapes-2026-12-26.jsonl]
 const fs = require('node:fs'), path = require('node:path'), here = __dirname, from = process.argv[2] ?? path.join(here, '../../logs/lace-shapes-2026-12-26.jsonl');
 /** A wallet whose coins are all booked was first noted under the name of the scene before it. */
-const sceneOf = (r) => (r.scene === 'booked-dust-wait' || (r.scene === 'little-dust' && !r.ok) ? 'booked-dust' : r.scene === 'little-dust' ? 'some-dust' : r.scene);
+const sceneOf = (r) => (r.scene === 'booked-dust-wait' && r.ok && r.method === 'balanceUnsealedTransaction' ? 'booked-dust, three hours later' : r.scene === 'booked-dust-wait' || (r.scene === 'little-dust' && !r.ok) ? 'booked-dust' : r.scene === 'little-dust' ? 'some-dust' : r.scene);
 const seen = new Map();
 for (const r of fs.readFileSync(from, 'utf8').trim().split('\n').map((l) => JSON.parse(l))) {
   const e = r.error, same = JSON.stringify([sceneOf(r), r.method, r.how, r.ok, e, r.ok && ['getConnectionStatus', 'chain', 'connect'].includes(r.method) ? r.value : null]), was = seen.get(same);

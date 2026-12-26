@@ -60,6 +60,6 @@
   {"scene":"wallet moved back","method":"getUnshieldedAddress","times":3,"ms":[22,101],"answers":{"unshieldedAddress":"mn_addr_undeployed132tspfwwm6f6d5xqpp6cmeh5yglnddx0j88pcd560g6lu86cvsfqya2sjg"}},
   {"scene":"wallet moved back","method":"getConfiguration","times":2,"ms":[5213,5395],"throws":{"error":true,"code":"InternalError","reason":"Wallet is unavailable","type":"DAppConnectorAPIError","name":"APIError","message":"Wallet is unavailable"}},
   {"scene":"booked-dust","method":"getDustBalance","times":9,"ms":[23,24],"answers":{"balance":"29786935319668571n","cap":"5005000000000000000n"}},
-  {"scene":"booked-dust","method":"balanceUnsealedTransaction","person":"approve","times":1,"ms":[10383,10383],"answers":"13488 bytes"}
+  {"scene":"booked-dust, three hours later","method":"balanceUnsealedTransaction","person":"approve","times":1,"ms":[10383,10383],"answers":"13488 bytes"}
  ]
 }
