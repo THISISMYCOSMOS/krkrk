@@ -1802,7 +1802,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   const hasResult = (e: JournalEntry) => !!e.result && e.result.lost === undefined;
   async function canTakeBack(other: JournalEntry, was: SettleResult, past: Past): Promise<boolean> {
-    if (past.began === undefined || !holdUntold || was.reason !== 'refused-until-ttl' || was.sameRequest !== true || byNode(other) || (!hasResult(other) && !tookOnce(other))) return false;
+    if (past.began === undefined || !holdUntold || !other.tx || was.reason !== 'refused-until-ttl' || was.sameRequest !== true || byNode(other) || (!hasResult(other) && !tookOnce(other))) return false;
     if (!tookOnce(other) && refusedSettleMs - waitedSince(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime()) <= 0) return false;
     if (stateless(other)) return true;
     const st = await readStored(other, 'sending it on'); return st.ok && st.hash === other.prevHash;
