@@ -38,7 +38,7 @@ import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type Tra
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { inLine, walletLine } from './wallet.ts';
-import { precheck, type WalletToAsk } from './precheck.ts';
+import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
@@ -150,7 +150,7 @@ export interface StartEnvironment {
   keys?: KeyStore;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
+  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -448,8 +448,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     };
     stalled.set(id, row(adviceForStall(e.stage, ctx))); tellRows();
   };
+  const dust = zeroDust(t.zeroMs); // I173
   /** I54 and what onChange still shows, for calls and deployments alike. */
   const seen = (g: Pick<typeof guard, 'cancel'>, e: GuardEvent): void => {
+    if (e.kind === 'beforeSubmit') dust.went();
     if (e.kind === 'stalled') noteStall(g, e);
     else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); } // it goes, or its press ends: nothing to cancel any more
     // settled here, however its entry is kept (a marker, moved aside): the row that said "checking" is over, and no stall brings it back
@@ -648,7 +650,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
    */
   const stoppedFirst = async (g: Pick<typeof guard, 'pending'> | undefined, there: (e: { contractAddress: string; privateStateId: string }) => boolean) => {
     if (!opts.wallet) return null;
-    const [stop, open] = await Promise.all([precheck({ wallet: opts.wallet, networkId, ...(env.chain ? {} : { indexerUri }) }), g?.pending().then((x) => x.entries.some(there), () => true) ?? false]);
+    const [stop, open] = await Promise.all([precheck({ wallet: opts.wallet, networkId, dust, ...(env.chain ? {} : { indexerUri }) }), g?.pending().then((x) => x.entries.some(there), () => true) ?? false]);
     return stop && !open ? { ok: false as const, ...adviceForPrecheck(stop.stop, ctx, networkId), error: stop } : null;
   };
   const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {

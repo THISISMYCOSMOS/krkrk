@@ -119,6 +119,7 @@ const cg = await startCallGuard({ ...options, wallet });
 - All are `status: 'not-sent'`, `sendAgain: true`: no proof, no wallet window, no journal entry.
 - **It stops a request only when it is certain.** No answer or an error: the request goes on. It waits half a second at most.
 - The proof server is not asked beforehand. When it cannot be reached, `network-down` names it before any wallet window opens.
+- **0 DUST does not stop you for good.** A new or restored wallet may answer 0 while it synchronises. Press again after 30 seconds and the request goes on: the wallet decides. If that transaction reaches the node, this page no longer believes the 0.
 - Leave `wallet` out when somebody else pays the fee: the DUST of this wallet does not matter then.
 - While an earlier request is still open there is no check: that press hears how the earlier one ended or sends the same transaction on, which takes no new DUST.
 

@@ -1,6 +1,6 @@
 // call-guard/start: what can be known before the proof (INVARIANTS I173). Proving takes seconds to minutes, and only then would the wallet say
 // that it has no DUST or is not connected. So with startCallGuard({ wallet: connectedApi }) the wallet is asked first, all at once, for half a
-// second at most. It stops a request only for what the wallet itself says for certain; no answer, an error, a value of another shape: it goes on.
+// second at most. It stops a request only for what the wallet itself says (of "no DUST" see zeroDust()); no answer, an error, a value of another shape: it goes on.
 // Nothing of a stopped request exists: no journal entry, nothing proved, nothing asked in the wallet. Pressing again asks again.
 //
 // Names from the official connector (@midnightntwrk/dapp-connector-api 4.0 and 4.1, WalletConnectedAPI): getConnectionStatus(),
@@ -23,10 +23,28 @@ export class PrecheckError extends NotSentError {
 }
 export const PRECHECK_MS = 500;
 
+/**
+ * "0 DUST" is the wallet's own word, but not for certain: what Lace says while a new or a restored wallet synchronises for the first time was
+ * never measured, and a wallet that says 0 for good may still pay. So it stops a press, says both, and once it has been said for this long the
+ * next press goes on: the wallet itself decides then, at its window.
+ */
+export const ZERO_MS = 30_000;
+export function zeroDust(ms = ZERO_MS, now: () => number = () => performance.now()) {
+  let since: number | undefined, let1 = false, wrong = false;
+  return {
+    /** The wallet says 0: does that stop this press? */
+    stops(): boolean { if (wrong) return false; const t = now(); since ??= t; if (t - since < ms) return true; since = undefined; return !(let1 = true); },
+    /** It says there is some. */
+    some(): void { since = undefined; let1 = false; },
+    /** A transaction of this page goes to the node, balanced by this wallet: after such a press its 0 is not asked about any more. */
+    went(): void { if (let1) wrong = true; },
+  };
+}
+
 const zero = (x: unknown) => (typeof x === 'bigint' || typeof x === 'number') && Number(x) === 0;
 type Said = readonly [PrecheckStop, string] | null;
 
-export async function precheck(d: { wallet: WalletToAsk; networkId: string; indexerUri?: string; ms?: number; fetch?: typeof globalThis.fetch }): Promise<PrecheckError | null> {
+export async function precheck(d: { wallet: WalletToAsk; networkId: string; indexerUri?: string; ms?: number; fetch?: typeof globalThis.fetch; dust?: Pick<ReturnType<typeof zeroDust>, 'stops' | 'some'> }): Promise<PrecheckError | null> {
   const { wallet } = d; let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<Said>((r) => { timer = setTimeout(() => r(null), d.ms ?? PRECHECK_MS); });
   /** One question: what it proves, or nothing. The connector's own "connection lost" is proof, whichever question it answers; and so is "Wallet is locked" (Lace 2.5.3 answers getDustBalance() so, at once and without a window). */
@@ -39,7 +57,7 @@ export async function precheck(d: { wallet: WalletToAsk; networkId: string; inde
         return s?.status === 'connected' && typeof s.networkId === 'string' && s.networkId.trim() !== '' && s.networkId.trim().toLowerCase() !== d.networkId.trim().toLowerCase() ? ['network', `the wallet is on network ${s.networkId.slice(0, 40)}, this app on ${d.networkId}`] : null;
       })),
       // cap: what the DUST can grow to. With some, the balance grows by itself while the proof is made: 0 now is not 0 then
-      ask(() => wallet.getDustBalance?.().then((x): Said => { const s = x as { balance?: unknown; cap?: unknown } | null | undefined; return s && zero(s.balance) && zero(s.cap) ? ['no-dust', 'the wallet has no DUST for the fee, and nothing that makes any'] : null; })),
+      ask(() => wallet.getDustBalance?.().then((x): Said => { const s = x as { balance?: unknown; cap?: unknown } | null | undefined; if (!s || !zero(s.balance) || !zero(s.cap)) { if (s && (Number(s.balance) > 0 || Number(s.cap) > 0)) d.dust?.some(); return null; } return d.dust?.stops() ?? true ? ['no-dust', 'the wallet says it has no DUST for the fee and nothing that makes any (now: one that still synchronises may say so too)'] : null; })),
       // the very address the guard reads first, from this very page: what fails here fails there
       ask(() => { const f = d.fetch ?? globalThis.fetch; return d.indexerUri === undefined ? undefined : f(d.indexerUri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"query":"{ __typename }"}' }).then((): Said => null, (): Said => ['indexer', 'the indexer cannot be reached']); }),
     ]);

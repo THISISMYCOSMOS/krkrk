@@ -417,6 +417,11 @@ export const SAY = {
     ko: '준비하거나 지갑을 기다리는 동안 이 거래를 보낼 수 있는 시간이 지나서 보내지 않았어요. 다시 눌러 주세요.',
     en: 'Preparing this or waiting for the wallet took longer than the transaction is good for, so it was not sent. Please press again.',
   },
+  /** 'not-enough-funds' before the proof (I173): the wallet says 0 DUST. True both ways: it has none, or it does not know yet. */
+  noDustNow: {
+    ko: '지갑이 지금 수수료로 쓸 DUST가 0이라고 해서 이 요청은 보내지 않았어요. 지갑이 아직 동기화 중이면 끝난 뒤에, DUST가 없으면 마련한 뒤에 다시 해 주세요.',
+    en: 'Your wallet says it has 0 DUST for the fee right now, so this request was not sent. If the wallet is still syncing, wait until it is done; otherwise get some DUST first. Then try again.',
+  },
   /** I172: 'wallet-refused' at balancing: nothing was handed over, so nothing can come of it. */
   notApproved: {
     ko: '지갑에서 승인하지 않아서 보내지 않았어요. 아직 원하면 다시 눌러 주세요.',
@@ -978,7 +983,7 @@ export function adviceForPrecheck(stop: 'disconnected' | 'locked' | 'no-dust' | 
   const a = (code: AdviceCode, what?: keyof typeof SAY) => ({ status: 'not-sent' as const, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain: true });
   if (stop === 'disconnected') return a('wallet-disconnected');
   if (stop === 'locked') return a('wallet-locked', 'lockedNotSent');
-  if (stop === 'no-dust') return a('not-enough-funds');
+  if (stop === 'no-dust') return a('not-enough-funds', 'noDustNow');
   if (stop === 'indexer') return a('network-down', 'indexerDown');
   const x = a('other-network', 'walletNetwork'); return { ...x, advice: { ...x.advice, text: x.advice.text.replaceAll('{network}', network) } };
 }

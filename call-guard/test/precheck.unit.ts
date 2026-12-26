@@ -5,7 +5,7 @@ import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { SAY, textOf, type AdviceCode } from '../start/advice.ts';
 import type { CallOutcome, StartSession } from '../start/index.ts';
-import { precheck, PrecheckError, PRECHECK_MS, type PrecheckStop, type WalletToAsk } from '../start/precheck.ts';
+import { precheck, PrecheckError, PRECHECK_MS, ZERO_MS, zeroDust, type PrecheckStop, type WalletToAsk } from '../start/precheck.ts';
 import { wasNotSent } from '../src/browser.ts';
 import { ADDR, type Hooks } from './start.fixture.ts';
 import { Device, SPEC, block, edit, landed, memoryWorld, sdkOf, sent } from './deploy.fixture.ts';
@@ -52,13 +52,23 @@ const says = async (w: unknown, o: { networkId?: string; indexerUri?: string; fe
   ok(`a wallet that does not answer: ${took.map((t) => t.toFixed(0)).join(', ')} ms, and the request goes on; one that answers: no wait`);
 }
 
+{ // "0 DUST" may be a wallet that does not know yet: it stops a press, never for good
+  let t = 0; const z = zeroDust(ZERO_MS, () => t), press = (s: number) => { t = s * 1000; return z.stops(); };
+  assert.deepEqual([press(0), press(10), press(29), press(30), press(31), press(60), press(61)], [true, true, true, false, true, true, false], 'once it has said so for 30 s, one press goes on to the wallet; then again');
+  z.some(); assert.deepEqual([press(62), press(91), press(92)], [true, true, false], 'some DUST in between: from the start');
+  z.some(); z.went(); assert.equal(press(200), true, 'a request that went while there was some says nothing of its 0'); assert.equal(press(231), false); z.went(); assert.deepEqual([press(232), press(9_999)], [false, false], 'one went to the node although the wallet said 0: not believed any more');
+  const said = async (x: unknown, dust: any) => (await precheck({ wallet: { getDustBalance: async () => x } as any, networkId: NET, dust }))?.stop ?? null, log: string[] = [], dust = { stops: () => { log.push('0'); return false; }, some: () => { log.push('some'); } };
+  assert.deepEqual([await said({ balance: 0n, cap: 0n }, dust), await said({ balance: 0n, cap: 3n }, dust), await said({ balance: 3n, cap: 3n }, dust), await said(undefined, dust), await said({ cap: 0n }, dust)], [null, null, null, null, null]); assert.deepEqual(log, ['0', 'some', 'some'], 'no word about it is not "some"');
+  ok('0 DUST stops a press, but not for good: said for 30 s, the next press goes on and the wallet decides; if that one went to the node, its 0 is not believed any more');
+}
+
 // ---- through startCallGuard
 const T = { waitMs: 40, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 };
 const no = (r: { ok: boolean }) => { assert.equal(r.ok, false, JSON.stringify(r)); return r as Extract<CallOutcome, { ok: false }>; };
 const WHY: Record<Exclude<PrecheckStop, 'indexer'>, { w: WalletToAsk; code: AdviceCode; text: (l: 'ko' | 'en') => string }> = {
   disconnected: { w: { ...good, getConnectionStatus: async () => ({ status: 'disconnected' }) }, code: 'wallet-disconnected', text: (l) => textOf('wallet-disconnected', l) },
   locked: { w: { ...good, getDustBalance: async () => { throw apiError('Rejected', 'Wallet is locked'); } }, code: 'wallet-locked', text: (l) => SAY.lockedNotSent[l] },
-  'no-dust': { w: { ...good, getDustBalance: async () => ({ balance: 0n, cap: 0n }) }, code: 'not-enough-funds', text: (l) => textOf('not-enough-funds', l) },
+  'no-dust': { w: { ...good, getDustBalance: async () => ({ balance: 0n, cap: 0n }) }, code: 'not-enough-funds', text: (l) => SAY.noDustNow[l] },
   network: { w: { ...good, getConnectionStatus: async () => ({ status: 'connected', networkId: 'preview' }) }, code: 'other-network', text: (l) => SAY.walletNetwork[l].replaceAll('{network}', NET) },
 };
 /** hooks and an SDK that count: builds, proofs, windows. */
@@ -71,6 +81,11 @@ for (const [stop, x] of Object.entries(WHY)) for (const lang of ['ko', 'en'] as 
   Object.assign(wallet, good); assert.ok((await k.callTx.vote('yes')).ok, 'put right, the next press goes'); assert.deepEqual([c.proved, c.asked, landed(io).length], [1, 1, 1]); s.stop();
 }
 ok('disconnected, no DUST, another network, in two languages: a call (twice) and a deployment end "not sent" with nothing built, proved, asked or written; put right, the same press goes');
+{ // a wallet that says 0 and pays all the same (it was still synchronising, somebody else pays): no dead end
+  const io = memoryWorld(), d = new Device(io), { c, h, sdk } = counting(io), s = await d.open(h, { timing: { ...T, zeroMs: 60 }, sdk, opts: { wallet: WHY['no-dust'].w } }), k = await contract(s); assert.equal(no(await k.callTx.vote('yes')).advice.text, SAY.noDustNow.en); assert.equal(c.built, 0);
+  await new Promise((r) => setTimeout(r, 70)); assert.ok((await k.callTx.vote('yes')).ok, 'the wallet decides'); assert.ok((await k.callTx.vote('no')).ok, 'and is not asked about it any more'); assert.ok((await s.deploy(SPEC)).ok); s.stop();
+  ok('a wallet that says 0 DUST and pays all the same: stopped at first, then it goes, and so does everything after it');
+}
 { // while an earlier request is open there, this press may be the one that ends it: not stopped
   const io = memoryWorld(), d = new Device(io), { h, sdk } = counting(io), wallet: any = { ...good }, s = await d.open(h, { timing: T, sdk, opts: { wallet } }), k = await contract(s);
   edit(io, (w) => { w.landOnSubmit = false; }); assert.equal(no(await k.callTx.vote('yes')).advice.code, 'checking'); Object.assign(wallet, WHY['no-dust'].w); block(io);
