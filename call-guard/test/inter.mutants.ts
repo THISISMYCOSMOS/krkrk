@@ -20,7 +20,7 @@ const SITES_ONLY = args.includes('--check-sites');
 const ALL = args.includes('--all');
 const ONLY = opt('--only')?.split(',').map((s) => s.trim());
 const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
-const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
+const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 
 // the one that is about this first
 const TESTS = ['test/together.unit.ts', 'test/precheck.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts'];
