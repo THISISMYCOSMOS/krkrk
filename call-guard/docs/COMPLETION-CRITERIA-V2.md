@@ -1,5 +1,7 @@
 # call-guard 완료 기준 2판 + 3단 (세 관문)
 
+> **6판(2026-12-26 채택)이 지금 기준이에요:** [COMPLETION-CRITERIA-V6.md](COMPLETION-CRITERIA-V6.md). 5판의 멈추는 선 7′·8은 없앴어요. T3 미통과 기록은 그대로예요.
+
 > **5판(2026-12-22 채택):** G3와 T3, 멈추는 선 4·7은 [gate3/CRITERIA-V5-PROPOSAL.md](gate3/CRITERIA-V5-PROPOSAL.md)의 G3′·T3·4′·7′·8이 대신해요. 아래 옛 글은 기록으로 남겨요.
 
 > **메모(2026-12-23에 더함, 아래 글과 숫자와 합격선은 그대로예요):**
