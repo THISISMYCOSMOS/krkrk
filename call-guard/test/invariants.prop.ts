@@ -596,7 +596,7 @@ const callA = fc.record({
   // silent / silentLost (I49, ACCEPTANCE-RC3-R2 N1): the wallet relayed the bytes / nothing left, and submitTx does not answer:
   // never, or in a later step ('answer') or while another tab works ('tabs')
   arg: fc.constantFrom('yes', 'yes', 'yes', 'yes', 'no', '?'), circ: fc.constantFrom('x', 'x', 'x', 'x', 'y'), // I50: the request (mostly the same one again)
-  again: fc.constantFrom('ok', 'ok', 'ok', 'refused', 'refused', 'relayRefused', 'silent', 'silentLost', 'err'), // what the wallet says when its bytes are sent again (I47): refused ("Wallet is locked", CE1), silent...
+  again: fc.constantFrom('ok', 'ok', 'ok', 'refused', 'refused', 'relayRefused', 'thenRefused', 'silent', 'silentLost', 'err'), // (thenRefused: taken the first time they go again, refused after that: I174) what the wallet says when its bytes are sent again (I47): refused ("Wallet is locked", CE1), silent...
 });
 /** What a silent wallet says in the end: accepted, refused, an error without a meaning, or accepted under an id the entry does not have. */
 const lateA = fc.constantFrom('ok', 'refused', 'refused', 'err', 'otherId');
@@ -856,7 +856,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (taken) {
         const asked = W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope && q.req !== undefined && sameReq(q.req, its?.req!) === true);
         // I174: or one the wallet had taken before it refused it, at any time: a new transaction would never do for it
-        const took = !!cur!.noResend; if (took && !its?.took) bad(`I174 ${its?.tag} is journaled as taken by the wallet, which refused every hand-over of it`);
+        const took = !!cur!.noResend; if (took && !its?.took) count('I174 journaled as taken although the wallet had refused every hand-over (the page that was told died first): the careful side');
         if (took && its) { if ((its as any).passedOver) count('I174 back into its slot: the wallet had taken it, and the same request is pressed again'); (its as any).passedOver = false; }
         if (!hold || (!window && !took) || !asked || cur!.refusedBy || cur!.passedBy || cur!.slot || cur!.tx !== e.tx || (e.resent ?? 0) !== (cur!.resent ?? 0) + 1) bad(`I170 the refusal of ${its?.tag} (${its?.req}) was taken back ${!asked ? 'without a press of that request' : 'although it may not be'}`);
         if (its && landed(its) && listed(its, W.now).length && W.behind === 0 && !W.down) count('I170 taken back while the first copy lands');
@@ -951,7 +951,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I47 (T3-RESULT, S8): the journaled bytes sent again by reconcile() / B1: the same tx (same ids), never a refused
       // one; the ledger applies one id once (a copy that arrived before changes nothing), and nothing lands after its TTL
       if (f.resent) {
-        count('I47 sent again');
+        count('I47 sent again'); if (!tx.lastNo && tx.hands! > 1) tx.took = true; // (I174: also one that was never answered)
         const e = [...(await inner.list()).entries].find((x) => x.txIds?.some((i) => tx.ids.includes(i)));
         if (e?.refusedBy === 'node') bad(`I110 ${tx.tag} sent again although the node had refused these bytes`);
         if (!e || e.refused || e.landed || e.noResend) bad(`I47 ${tx.tag} sent again although ${!e ? 'no entry journals it' : e.landed ? 'it is a marker' : 'its entry says the wallet refused it (the refusal of the last hand-over goes with the count, before the next one)'}`);
@@ -979,7 +979,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         }
         const mine = !!e && W.tookBack === e.id; // I170: for this press
         const saysNo = () => { refusedNow(); if (mine) { W.walletRefused = true; W.refusedEntry = e!.id; } };
-        const again = tx.again ?? 'ok';
+        const again = tx.again === 'thenRefused' ? ((e?.resent ?? 0) <= 1 ? 'ok' : 'refused') : tx.again ?? 'ok';
         if (again === 'refused') { saysNo(); if ((e?.resent ?? 0) >= 2) tx.again = 'ok'; count('I47 sent again: the wallet refuses (locked, CE1)'); throw rejected(); } // (unlocked after the second refusal)
         if (again === 'silentLost') { count('I49 sent again: nothing left, and no answer'); return silent(e?.id); }
         const said = () => { if (again === 'relayRefused') { saysNo(); if (mine && (e?.resent ?? 0) >= 2) tx.again = 'ok'; count('I47 sent again: relayed, then "refused"'); throw rejected(); } tx.took = true; if (again === 'err') throw new Error('Remote API shut down'); if (again === 'silent') { count('I49 sent again: relayed, no answer'); return silent(e?.id); } return tx.ids[0]; };
@@ -987,7 +987,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         // the same bytes meet the same refusal: the node's 1010 is final for these bytes, and a wallet
         // that refused them asks again (here: refuses again)
         if (tx.node === 'reject') { (tx as any).nodeNo = true; count('I110 sent again: the node refuses it'); throw new Error('1010: Invalid Transaction: Custom error'); }
-        if (tx.node === 'refused') { saysNo(); if (mine && (e?.resent ?? 0) >= 2) tx.node = 'ok'; count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
+        if (tx.node === 'refused' && tx.again !== 'thenRefused') { saysNo(); if (mine && (e?.resent ?? 0) >= 2) tx.node = 'ok'; count('I47 sent again: the wallet refuses it again'); throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }); }
         if (W.now > tx.ttl) { (tx as any).nodeNo = true; count('I47 sent again after its TTL (the node refuses it)'); throw new Error('1010: Invalid Transaction: Stale'); }
         tx.arrived = true; tx.entryId = e?.id; (tx as any).viaResend = true; count('I47 sent again: arrived'); // (not this call's own hand-over)
         const at = W.now + Math.max(0, tx.landSec) * 1000;
@@ -1344,6 +1344,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         else if (heldWallet && r.e instanceof CallNotStoredError && /^the wallet has not answered submitTx/.test(r.e.detail)) count('I49 the held wallet refused after its callTx had ended');
         // I170: taken up again and refused again, but the lock was lost, the chain did not answer, a write failed... : the earlier call is still open, and the press says so
         else if (W.tookBack !== undefined && r.e instanceof PendingCallError) count(`I170 taken up, refused again, and settled as ${r.e.settled ? `${r.e.settled.outcome}/${r.e.settled.reason}` : 'nothing'}`);
+        // ... or that one was settled away (it can have no effect any more), and this press's own new transaction then failed before it went
+        else if (W.tookBack !== undefined && marked && r.e.earlier?.outcome === 'dropped' && r.e.earlier.entry?.id === W.tookBack) count('I170 taken up, refused again, dropped, and the new transaction was not sent');
         else bad(`I35/F1 the wallet refused it, but callTx threw ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
       }
       if (W.walletRefused && refused) {
@@ -2071,6 +2073,10 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
     [{ ...landedCall, landSec: 300, ttlSec: 600, arg: 'yes', circ: 'x', node: 'arrivedErr', again: 'refused' }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: rec ? 0 : 20, ttlSec: 600, arg: 'no', circ: 'x', node }, { t: 'advance', sec: 45 }, ...(rec ? [{ t: 'reconcile', cut: null }] : []),
       { ...landedCall, landSec: 0, arg: 'yes', circ: 'x', cut: die ? { kind: 'crash', point: die, nth: 1 } : null }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 400 }, { t: 'reconcile', cut: null }], false, false]))),
   [false, [{ ...landedCall, landSec: 300, ttlSec: 600, arg: '?', circ: 'x', node: 'silent' }, { t: 'answer', how: 'refused', during: false }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'y' }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 400 }, { t: 'reconcile', cut: null }], false, false],
+  // I174 / I35: X is refused at once; the page dies while Y moves it aside (two copies of X); X pressed again: the wallet takes its bytes from
+  // the slot, and refuses them the time after; Y goes past it, X is pressed once more: the older copy aside must not speak for it
+  ...[true, false].map((win): [boolean, Step[], boolean, boolean] => [win, [{ ...landedCall, landSec: 300, ttlSec: 600, arg: 'yes', circ: 'x', node: 'refused', again: 'thenRefused' }, { ...landedCall, landSec: 0, arg: 'no', circ: 'x', cut: { kind: 'crash', point: 'remove:before', nth: 1 } },
+    { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 5 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0, arg: 'no', circ: 'x' }, { t: 'advance', sec: 45 }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 400 }, { t: 'reconcile', cut: null }], false, false]),
   // I14 residual ①: an entry without origin on a re-created network, and again re-created after its TTL + margin
   [false, [{ ...crashedCall, lagSec: 60 }, { t: 'damage', ps: 'a', how: 'noOrigin' }, { t: 'recreate' }, { t: 'nearTtl', sec: 200 }, { t: 'reconcile', cut: null }], false, false],
   [false, [{ ...crashedCall, lagSec: 60 }, { t: 'damage', ps: 'a', how: 'noOrigin' }, { t: 'recreate' }, { t: 'nearTtl', sec: 200 }, { t: 'recreate' }, { t: 'reconcile', cut: null }], false, false],

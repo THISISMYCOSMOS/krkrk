@@ -1552,13 +1552,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     catch (err) { throw new PendingCallError(call, `the journal could not list its entries (${why(err)}), so a call on this private state that the wallet refused earlier cannot be checked; not sent`); }
     const bad = listed.unreadable.find((u) => isSideKey(u.key) && lockKeyOf(u.key) === key);
     if (bad) throw new PendingCallError(UNKNOWN_CALL, `an entry moved aside out of this private state's slot (a call the wallet refused) cannot be read (${String(bad.error).slice(0, 120)}); discard('${bad.key}') it once you are sure it did not land; not sent`);
-    const keys: string[] = []; const repeats: JournalEntry[] = [];
+    const keys: string[] = []; const repeats: JournalEntry[] = []; const slotId = listed.entries.find((l) => l.key === key)?.id;
     for (const l of listed.entries) {
       if (lockKeyOf(l.key) !== key || !(isSideKey(l.key) || isUntoldMark(l))) continue;
       if (!held()) throw new PendingCallError(call, `${LOST}; nothing settled, not sent (I34)`);
       const s = await journal.get(l.key); // again under this slot's lock (I18); throws: blocked until fixed or discarded
       if (!s || s.id !== l.id || s.id === mine) continue; // (mine, I170: another tab saw it land; it is this very press, and takeSlot() ends it)
       if (isUntoldMark(s)) { if (holdUntold && sameRequest(s, next) !== false) repeats.push(s); continue; }
+      // Two copies of one call (a page died in moveAside() or bringBack()): the one in the slot speaks for it. Its bytes may have gone
+      // again from there since, so the older one says too little (when it was refused last, that the wallet had taken it: I174)
+      if (isSideKey(s.key) && !isLandedMark(s) && slotId === s.id) { await journal.remove(s.key, s.id); continue; }
       const t = performance.now();
       const r = await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, true))); // told: it stops this call right below
       const x = beside(resultOf(s, r, performance.now() - t), s, next);
@@ -1708,8 +1711,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /**
    * I35: a refused call still not on chain (I50: or the marker of another request that landed) steps out of the slot so a new call can take it: the same entry under
    * sideKey(slot, id) with slot set is created first, then the slot's copy is removed by id. A crash between the two
-   * leaves two copies of one call (one id, one lock): the next callTx removes the slot's copy, and reconcile() settles
-   * either the same way (the second finds it already saved, or dropped).
+   * leaves two copies of one call (one id, one lock): the next callTx removes the one aside (checkAside: the slot's may be newer by
+   * then) and moves it again, and reconcile() settles either the same way (the second finds it already saved, or dropped).
    */
   async function moveAside(other: JournalEntry, held: () => boolean): Promise<string> {
     const side: JournalEntry = { ...other, key: sideKey(other.key, other.id), slot: other.key, updatedAt: iso() };
@@ -1746,7 +1749,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!(await journal.create(back))) return false;
     await journal.remove(s.key, s.id);
     past.twins = more;
-    if (!(await takeBack(back, x, held, past))) throw canStillLand(back, x);
+    const here = { ...x, key, entry: entryInfo(back) }; // (it is no longer where x says)
+    if (!(await takeBack(back, here, held, past))) throw canStillLand(back, here);
     return true;
   }
   /** I174: this press is held: its first transaction can still land, and cannot be sent on now. */
@@ -1856,7 +1860,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled, not sent (I34)`);
     for (let attempt = 0; ; attempt++) {
       if (past.twins?.length && aside) { if (await bringBack(past.twins, held, past, aside)) return 'wait'; } // I174: no slot for a new transaction
-      else if (await journal.create(entry)) break;
+      else if (await journal.create(entry)) { past.wait = undefined; break; } // (what fails from here on is about this call's own transaction)
       const other = await journal.get(entry.key); // throws JournalUnreadableError: blocked until fixed or discarded
       // Gone again (settled meanwhile) or provable debris the store did not clear yet: try again a few times. Never
       // removed here without an id: a file that reads as none may be another process's create() in progress (I9).
@@ -1972,7 +1976,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (err instanceof CallNotStoredError && err.journal !== 'removed') poke(err.retryAfterMs ?? 0);
       if (err instanceof PendingCallError) poke(err.settled ? (err.settled.retryAfterMs ?? 0) : 'busy');
       if (err instanceof WalletRefusedError && err.journal !== 'removed') poke(0); // I35: its entry is kept until TTL + margin
-      throw withEarlier(sent.handed || past.wait?.mine ? err : notSent(err)); // (I170: the refused bytes went again for this press)
+      // I170 / I174: the bytes of this very request went again for this press. What then fails before it could be asked how they stand (the
+      // account changed, the journal...) is no "not sent": the entry is there, and says what comes of them
+      const again = !sent.handed && (past.wait?.mine || past.wait?.took) ? past.wait.entry : undefined;
+      if (again && !(err instanceof PendingCallError || err instanceof CallNotStoredError || err instanceof WalletRefusedError || err instanceof InvariantError)) throw withEarlier(new PendingCallError(again, `the transaction of this same request was handed over again, and then: ${why(err)}. How it stands could not be asked; reconcile() or watch() settles it, and nothing new was sent`));
+      throw withEarlier(sent.handed || again ? err : notSent(err));
     }
     if (r === BUSY) {
       poke('busy'); // B1: the holder may leave an entry behind (another tab or process): watch() looks again after offlineMs
