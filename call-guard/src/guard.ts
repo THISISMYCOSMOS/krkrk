@@ -686,6 +686,10 @@ export async function loadSdk(): Promise<Sdk> {
 
 type Providers = any; type CallOptions = any;
 
+/** What the guards of one page (those with one Liveness) have locked: I254. */
+interface OwnLocks { work: Map<string, Set<Promise<unknown>>>; calls: Set<string> }
+const PAGES = new WeakMap<object, OwnLocks>(), pageOf = (live: object): OwnLocks => { let p = PAGES.get(live); if (!p) PAGES.set(live, p = { work: new Map(), calls: new Set() }); return p; };
+
 export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const journal = opts.journal;
   const margin = opts.ttlMarginMs ?? 120_000;
@@ -731,7 +735,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   // fn gets held(): false once the journal saw its cross-process lock taken over (callTx then sends nothing), or fn ended.
   // I30: withLock ends as fn ended (its value or its error), whatever the release does. A failing release is a
   // 'warning' event and a line in cleanup (callTx puts that array on its result and on CallNotStoredError).
-  const withLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> => live.withLock(key, async () => {
+  const takeLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> => live.withLock(key, async () => {
     const release = journal.hold ? await journal.hold(key) : null;
     if (journal.hold && !release) return BUSY;
     let out: { ok: true; v: T } | { ok: false; x: unknown }; let over = false; // over: fn ended, so what it left running holds nothing any more (I49)
@@ -747,6 +751,23 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!out.ok) throw out.x;
     return out.v;
   });
+  /**
+   * I254: what this page itself has locked, by lock name: `work` is what ends by itself (a settle, the mark that a person was told, a decision, the question whether a call runs),
+   * `calls` are the calls that run. A press that finds its private state taken waits for the first and never for the second; what another tab or process has is told at once, as ever.
+   * One page has several guards (calls, deployments, payments), and a new contract is all of theirs: whoever makes them gives them one Liveness.
+   */
+  const { work, calls } = pageOf(live);
+  const withLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> => {
+    const it = takeLock(key, fn, cleanup), all = work.get(key) ?? new Set<Promise<unknown>>(); work.set(key, all); const mark = it.then(() => {}, () => {}).finally(() => { all.delete(mark); if (!all.size && work.get(key) === all) work.delete(key); }); all.add(mark); return it;
+  };
+  /** take() once more as long as it is this page's own work that has the lock, until `end`. (Asked before and after: a request that came earlier may end meanwhile.) */
+  async function pastOwnWork<T>(lock: string, end: number, take: (got: () => void) => Promise<T | typeof BUSY>): Promise<T | typeof BUSY> {
+    for (;;) {
+      const before = [...(work.get(lock) ?? [])]; let mine = false; const r = await take(() => { mine = true; });
+      if (r !== BUSY || mine || !(before.length || work.has(lock)) || clock.mono() >= end) return r;
+      await Promise.race([Promise.all(before.length ? before : work.get(lock)!), clock.sleep(250)]);
+    }
+  }
   /**
    * ACCEPTANCE-RC3 caution 2 (a reopened session answered 'busy' over and over): this guard's own settles (reconcile(),
    * watch()), by lock key, while they hold it. watch() runs by itself, so an app cannot know it is settling the very entry
@@ -782,17 +803,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * once and nobody else sends this call's bytes again (callRunning). A page or process that died holds neither.
    */
   async function callLock<T>(key: string, fn: (held: () => boolean, end: number) => Promise<T | typeof BUSY>, cleanup?: string[]): Promise<T | typeof BUSY> {
-    const end = clock.mono() + OWN_SETTLE_MS;
+    const end = clock.mono() + OWN_SETTLE_MS, lock = callLockOf(key);
     for (;;) {
-      await afterOwn(key, end);
-      const r = await withLock(callLockOf(key), (held) => fn(held, end), cleanup);
-      if (r !== BUSY || !settling.has(key) || clock.mono() >= end) return r; // this guard's own settle asked about it just now (callRunning)
+      await afterOwn(key, end); if (calls.has(lock)) return BUSY; // a call of this page runs: said at once
+      const r = await pastOwnWork(lock, end, (got) => (calls.has(lock) ? Promise.resolve(BUSY) : takeLock(lock, async (held) => { got(); calls.add(lock); try { return await fn(held, end); } finally { calls.delete(lock); } }, cleanup)));
+      if (r !== BUSY || calls.has(lock) || !settling.has(key) || clock.mono() >= end) return r; // this guard's own settle asked about it just now (callRunning)
     }
   }
+  /** The private state's own lock, for who has its call lock: no call runs then, so what this page does with it ends. */
+  const whenFree = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[], end = clock.mono() + OWN_SETTLE_MS) => pastOwnWork<T>(key, end, (got) => lockAfterOwn(key, (held) => { got(); return fn(held); }, cleanup, end));
   /** Is a callTx or open() of this private state running (here, in another tab or process)? Asked while holding its lock, so none starts meanwhile. */
-  const callRunning = async (key: string) => (await withLock(callLockOf(key), async () => true)) === BUSY;
+  const callRunning = async (key: string) => calls.has(callLockOf(key)) || (await withLock(callLockOf(key), async () => true)) === BUSY;
   /** A person's decision (resolve, discard, acknowledge) never goes beside a running call: 'busy', as while one builds. */
-  const lockForPerson = <T>(key: string, fn: (held: () => boolean) => Promise<T>) => lockAfterOwn<T | typeof BUSY>(key, async (held) => ((await callRunning(key)) ? BUSY : fn(held)));
+  const lockForPerson = <T>(key: string, fn: (held: () => boolean) => Promise<T>, end = clock.mono() + OWN_SETTLE_MS) => pastOwnWork<T>(key, end, (got) => (calls.has(callLockOf(key)) ? (got(), Promise.resolve(BUSY)) : lockAfterOwn<T | typeof BUSY>(key, async (held) => { got(); return (await callRunning(key)) ? BUSY : fn(held); }, undefined, end)));
   /** I49: the lock again after a wait. Another tab or process may be settling this very entry: its turn ends soon. BUSY after RETAKE_MS. */
   const RETAKE_MS = 30_000;
   async function retake<T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> {
@@ -2030,7 +2053,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // I49: the call lock for the whole call; the private state's own lock only up to the hand-over, and again to settle
       r = await callLock(key, async (heldCall, end): Promise<CallResult | typeof BUSY> => {
         for (;;) {
-          const next = await lockAfterOwn(key, (held) => callTxLocked(options, key, held, heldCall, cleanup, sent, past), cleanup, past.wait ? undefined : end);
+          const next = await whenFree(key, (held) => callTxLocked(options, key, held, heldCall, cleanup, sent, past), cleanup, past.wait ? undefined : end);
           if (next === BUSY) return BUSY;
           if (next !== 'wait') return withEarlier(await next());
           await waitAgain(past.wait!); // I47: the earlier call's bytes went again
@@ -2992,7 +3015,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       };
       const r = await callLock(key, async (_held, end): Promise<OpenRecord | typeof BUSY> => { // I49: as callTx, up to where the app sends
         for (;;) {
-          const x = await lockAfterOwn(key, opening, undefined, past.wait ? undefined : end);
+          const x = await whenFree(key, opening, undefined, past.wait ? undefined : end);
           if (x !== 'wait') return x;
           await waitAgain(past.wait!);
         }

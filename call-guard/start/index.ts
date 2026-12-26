@@ -23,6 +23,7 @@
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
 import { batchName, CallNotStoredError, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, NotSentError, wasNotSent, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
+import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
 import { batchArgs } from '../src/batch.ts';
@@ -483,6 +484,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
   const providers = { ...given, config, privateStateProvider: vault };
+  const liveness = env.liveness ?? webLocksLiveness(); // one for all the guards of this page: they wait for each other's work (I254)
   const t = env.timing ?? {}, connect = connector(networkId, t.connectMs !== undefined ? { ms: t.connectMs } : {});
   const send = handsOver({ wallet: opts.wallet, connect: connect.again, height: async () => (await (env.chain ?? indexerChain(indexerUri!)).identity?.())?.height });
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
@@ -565,7 +567,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...release, ...holding(),
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
     ...(env.sdk ? { sdk: askedFirst(once.sdk(env.sdk)) } : { loadSdk: async () => askedFirst(once.sdk(await loadSdk())) }),
-    ...(env.liveness ? { liveness: env.liveness } : {}),
+    liveness,
     ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}),
     ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
     ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}),
@@ -619,7 +621,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
     exists: () => there(deploysName, deployJournal),
-    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
+    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, liveness,
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     end: closing.end, tools: keyTools,
@@ -635,7 +637,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const transfers = createTransfers({
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, send, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
-    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
+    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, liveness,
     end: closing.end, timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
