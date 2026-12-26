@@ -124,6 +124,15 @@ interface Slot {
   read(): Promise<unknown>; write(v: unknown): Promise<void>; del(): Promise<void>; index(): Promise<void>;
 }
 
+/** Without copies the last writes can be gone after a power cut, and nobody would know (I80): said once, where the developer sees it. */
+let saidOneCopy = false;
+const oneCopy = () => {
+  if (saidOneCopy) return; saidOneCopy = true;
+  const text = 'call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.';
+  const node = (globalThis as any).process?.emitWarning;
+  if (typeof node === 'function') node.call((globalThis as any).process, text, { code: 'CALL_GUARD_ONE_COPY' }); else console.warn(text);
+};
+
 export async function createVault(opts: VaultOptions): Promise<Vault> {
   // ---- configuration (1.3.3). Every refusal here writes nothing.
   if (!opts || typeof opts.name !== 'string' || !opts.name) throw new VaultConfigError('name (Level midnightDbName) is required');
@@ -140,6 +149,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   if (signingMode === 'off' && opts.signingKeyDelegate === undefined) {
     throw new VaultConfigError(`signingKeys: 'off' needs signingKeyDelegate (deployContract stores the key AFTER the deploy lands; a throw then loses it). Pass null only if this DApp never deploys`);
   }
+  if (!opts.copies) oneCopy();
   const usingWebLocks = !opts.locks;
   const passwordSource: PasswordSource = (opts.password as any).passwordSource === 'device-secret' ? 'device-secret' : opts.passwordSource ?? 'app';
   const chain: ChainReader = opts.chain ?? indexerChain(opts.indexerUri!);

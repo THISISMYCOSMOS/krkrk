@@ -5,9 +5,10 @@
 // no request on private state leaves before a backup of it is somewhere else and somebody has the code.
 //   <dir>/<name>-call-guard/journal, deploys, payments   the open requests          level    the official private state store
 //                          /copies                       the second place of every value     locks    see filelocks.ts
-import { mkdirSync, realpathSync, statSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore } from '../src/journal/file.ts';
+import { linkNew } from '../src/lock/lockfile.ts';
 import { thisOwner } from '../src/lock/owner.ts';
 import { BUSY, type Liveness } from '../src/core/types.ts';
 import { passwordOk } from '../portable/index.ts';
@@ -56,6 +57,14 @@ const SAYS = {
     ko: 'recoveryCode가 복구 코드가 아니에요. `npx call-guard code`가 준 것을 그대로 넣어 주세요.',
     en: 'recoveryCode is not a recovery code. Give exactly what `npx call-guard code` printed.',
   },
+  noLinks: {
+    ko: 'dir이 있는 디스크에는 요청을 안전하게 적어 둘 수 없어요(하드 링크가 안 되는 디스크예요. FAT, exFAT, 일부 공유 폴더가 그래요). 보낸 것은 없어요. dir을 이 컴퓨터의 보통 디스크로 바꿔 주세요.',
+    en: 'The disk that dir is on cannot keep requests safely: it makes no hard links (FAT, exFAT and some shares do not). Nothing was sent. Give a dir on an ordinary disk of this machine.',
+  },
+  cannotWrite: {
+    ko: 'dir에 쓸 수 없어요. 폴더의 주인과 권한, 디스크가 읽기 전용인지 봐 주세요. 보낸 것은 없어요.',
+    en: 'dir cannot be written to. Check who owns the folder, its permissions, and whether the disk is read-only. Nothing was sent.',
+  },
   sameDisk: {
     ko: 'backupDir이 dir과 같은 디스크에 있어요. 디스크가 고장 나면 둘 다 잃어요. 다른 디스크나 공유 폴더인지, 붙어 있는지 봐 주세요.',
     en: 'backupDir is on the same disk as dir: if that disk breaks, both are gone. Is it meant to be another disk or a share, and is that mounted?',
@@ -102,7 +111,9 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   if (code === null) throw no('notACode', 'recoveryCode cannot be read');
   if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');
 
-  const root = path.join(path.resolve(dir), `${opts.name}-call-guard`), at = (x: string) => path.join(root, x); mkdirSync(root, { recursive: true, mode: 0o700 });
+  const root = path.join(path.resolve(dir), `${opts.name}-call-guard`), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
+  try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
+  catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }
   let store: BackupStore | undefined = opts.backupStore;
   if (backupDir !== undefined) {
     const b = path.resolve(backupDir);

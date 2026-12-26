@@ -50,6 +50,7 @@ export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
+export { idbCopies } from './copies.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
 export interface StartOptions {

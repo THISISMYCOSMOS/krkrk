@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { Level } from 'level';
 import { fileCopies, folderStore, levelIn, WrongPasswordError } from '../start/files.ts';
 import { fileLocks } from '../start/filelocks.ts';
+import { createVault, memoryLocks } from '../vault/index.ts';
 
 const HERE = fileURLToPath(import.meta.url), tmp = () => fs.mkdtempSync(path.join(tmpdir(), 'cg-files-')), ok = (m: string) => console.log(`ok ${m}`), PW = 'Files-Test-Pass!x9Q';
 const BOX = (x: unknown) => JSON.stringify({ format: 'call-guard-backup', v: 2, x }), ID = 'a'.repeat(52);
@@ -36,6 +37,13 @@ async function main() {
     const all = fs.readdirSync(dir), f = all.find((x) => x.endsWith('.copy'))!; assert.deepEqual(all.filter((x) => x.endsWith('.tmp')), []); assert.ok(!/generation|value/.test(fs.readFileSync(path.join(dir, f), 'utf8')), 'not sealed');
     fs.copyFileSync(path.join(dir, f), path.join(dir, `${'0'.repeat(f.length - 5)}.copy`)); await c.put('k2', copy(9)); const f2 = fs.readdirSync(dir).find((x) => x.endsWith('.copy') && x !== f && !x.startsWith('0000'))!; fs.copyFileSync(path.join(dir, f), path.join(dir, f2)); await assert.rejects(c.get('k2'), /own name/, 'a file under another name is not taken for this key\'s');
     ok('I223 copies: value and kept value in one sealed file, the kept one left, replaced or dropped; another password says so; a file under another name is refused');
+  }
+
+  { // a vault made by hand (F10)
+    const said: string[] = [], on = (e: any) => { if (e.code === 'CALL_GUARD_ONE_COPY') said.push(e.message); }, was = process.listeners('warning'); process.removeAllListeners('warning'); process.on('warning', on);
+    const make = async (more: object) => { const dir = tmp(), v = await createVault({ name: path.join(dir, 'level'), accountId: 'a', password: () => PW, networkId: 'undeployed', chain: { network: async () => null } as any, locks: memoryLocks(), signingKeyDelegate: null, levelFactory: (n: string) => new Level(n) as any, ...more } as any); assert.ok(v); await new Promise((r) => setTimeout(r, 20)); };
+    await make({ copies: fileCopies(tmp(), PW) }); assert.equal(said.length, 0); await make({}); await make({}); assert.equal(said.length, 1); assert.match(said[0], /power cut.*fileCopies\(/); process.off('warning', on); for (const w of was) process.on('warning', w as any);
+    ok('I223 a vault without copies says once that a power cut can take the last writes, and what to give; with copies it says nothing');
   }
 
   { // Level

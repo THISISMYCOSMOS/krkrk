@@ -2,7 +2,8 @@
 //   node test/node.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import fs, { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSession } from '../start/node.ts';
@@ -27,6 +28,15 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   s = await openNode(w, { backupDir, recoveryCode: code }); const r = await (await again(s)).callTx.vote(); assert.equal(said(r), 'not-sent changed-elsewhere again', 'the old machine does not take over by itself'); assert.equal(handed(w.world).length, 3);
   assert.ok((await s.takeOver()).ok); assert.equal(said(await (await again(s)).callTx.vote()), 'ok', 'only when somebody says so'); assert.equal(await votes(s), 4); await s.close();
   ok('I225 with recoveryCode: the first request goes with nobody at a screen; after a restart it is all there; a new machine with the same secret goes on; the old one stops');
+}
+
+{ // a dir that cannot be used says so at the start, not at the first request
+  const { backupDir, ...w } = place(), recoveryCode = await newRecoveryCode(), real = fs.linkSync;
+  (fs as any).linkSync = () => { throw Object.assign(new Error('EPERM: operation not permitted, link'), { code: 'EPERM', syscall: 'link' }); }; syncBuiltinESMExports();
+  try { await refused(openNode(w, { backupDir, recoveryCode }), 'app-config', /hard links.*Nothing was sent/); } finally { (fs as any).linkSync = real; syncBuiltinESMExports(); }
+  const file = path.join(tmp(), 'file'); writeFileSync(file, ''); await refused(openNode({ ...w, dir: file }, { backupDir, recoveryCode }), 'app-config', /cannot be written.*Nothing was sent/);
+  const s = await openNode(w, { backupDir, recoveryCode }); assert.deepEqual(readdirSync(path.join(w.dir, 'node-dapp-call-guard')).filter((f) => f.startsWith('.')), []); await s.close();
+  ok('I225 a dir on a disk without hard links, or that cannot be written to: a sentence with what to do, before anything');
 }
 
 { // what it refuses, and says what to do; nothing is made by then but the folder
