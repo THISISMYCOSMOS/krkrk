@@ -150,6 +150,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X63', name: '실려 온 호출의 바이트를 새 기기의 일지에 안 넘김', rule: 'I152', patches: [{ file: I, from: "...(e.refused === undefined && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}),", to: '' }] },
   { id: 'X57', name: '거절된 호출을 옮길 때 거절 표시를 안 실음', rule: 'I151', patches: [
     { file: I, from: '...(e.refused !== undefined ? { refused: e.refused,', to: '...(false ? { refused: e.refused,' }, { file: I, from: '...(e.slot !== undefined ? { aside:', to: '...(false ? { aside:' }] },
+  { id: 'X64', name: '지갑이 받았던 거절 호출을 옮길 때 그 말을 안 실음 (새 기기가 같은 요청을 새로 만듦)', rule: 'I174, I151', patches: [{ file: I, from: ': e.noResend !== undefined ? { taken: true as const } : {}', to: ': {}' }] },
   { id: 'X58', name: '자리 옆으로 비킨 거절 호출을 백업에 안 넣고 말도 안 함', rule: 'I151', patches: [{ file: E, from: '    journal.push(...beside);\n', to: '' }] },
   { id: 'X59', name: '이 기기에만 있는 거절 호출을 못 본 척하고 들여옴', rule: 'I151, I35 S8', patches: [{ file: I, from: 'if (aside.has(key) && !allCarried(besideOn(pend, key), asides))', to: 'if (false)' }, { file: I, from: '    if (!clear) {', to: '    if (false) {' }] },
   { id: 'X60', name: '거절된 호출을 지나간 호출의 표시(passedRefused)를 안 실음', rule: 'I151', patches: [{ file: I, from: '...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),', to: '' }] },

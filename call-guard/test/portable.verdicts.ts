@@ -126,6 +126,7 @@ test('1 unreadable (must-fix 4-4): forged carried entries', async () => {
     ['two entries on one key', (_e, q) => { q.journal.push({ ...e0, id: 'second' }); }],
     // I151: S8's marks are carried, but only as the guard writes them
     ['wallet-refused at no time (refused)', (e) => { e.refused = 'yesterday-ish'; }],
+    ['taken by the wallet and refused at no time (noResend, I174)', (e) => { e.noResend = 'yesterday-ish'; }],
     ['refused by someone unknown (refusedBy)', (e) => { e.refused = '2026-12-20T00:00:00.000Z'; e.refusedBy = 'me'; }],
     ['moved aside under the slot\'s own key (slot)', (e) => { e.refused = '2026-12-20T00:00:00.000Z'; e.slot = e.key; }],
     ['landed and untold (landed)', (e) => { e.landed = { txHash: 'ab'.repeat(32), blockHeight: 5 }; }],

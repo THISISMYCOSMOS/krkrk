@@ -327,6 +327,7 @@ test('real vault: archive() carries journal entries by portable\'s entryFault (o
     { ...good, id: 'second' },
     // I151: S8's marks travel, but only as the guard writes them
     { ...good, key: k('s2'), privateStateId: 's2', refused: 'yesterday-ish' },
+    { ...good, key: k('s2'), privateStateId: 's2', noResend: 'yesterday-ish' },
     { ...good, key: k('s2'), privateStateId: 's2', passedBy: 'later' },
     { ...good, key: k('s2'), privateStateId: 's2', passedRefused: [7] },
   ];
@@ -389,7 +390,7 @@ test('real vault (I151): refused calls travel with their key: in the slot, moved
   const press = (d: Dev, id: string, tx: string, next: number) => d.guard.open({ contractAddress: A1, privateStateId: id, circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(next) });
   for (const id of ['s1', 's2', 's3', 's4']) await a.vault.forContract(A1).set(id, v(1));
   for (const [id, tx] of [['s1', 'cafe0101'], ['s2', 'cafe0102'], ['s3', 'cafe0103']]) await press(a, id, tx, 2);
-  await refuseAside(a, 's1');                                            // s1: aside only, slot empty
+  const s1 = await refuseAside(a, 's1'); await a.journal.put({ ...s1, noResend: s1.refused } as any); // s1: aside only, slot empty; the wallet had taken it before (I174)
   const e2 = (await a.journal.get(k('s2')))!;                            // s2: refused, still in its slot
   await a.journal.remove(k('s2'), e2.id); await a.journal.create({ ...e2, refused: new Date(net.time).toISOString() } as any);
   const s3 = await refuseAside(a, 's3'); await press(a, 's3', 'cafe0104', 3); // s3: a later call went past a refused one
@@ -397,7 +398,7 @@ test('real vault (I151): refused calls travel with their key: in the slot, moved
   await a.journal.put({ ...s3, passedBy: e3.id } as any);
   const { file, skipped, carried } = await backup(a);
   assert.deepEqual([skipped, carried], [[], 4]);
-  const marks = async (d: Dev) => (await d.journal.list()).entries.map((e) => JSON.stringify([e.key, e.id, e.slot, !!e.refused, e.passedBy, e.passedRefused, e.txIds])).sort();
+  const marks = async (d: Dev) => (await d.journal.list()).entries.map((e) => JSON.stringify([e.key, e.id, e.slot, !!e.refused, !!e.noResend, e.passedBy, e.passedRefused, e.txIds])).sort();
   const b = await device(net, 'B');
   const rep = await inspectBackup(file, ctx(b));
   assert.deepEqual(['s1', 's2', 's3', 's4'].map((id) => { const r = rowOf(rep, k(id)); return [r.verdict, !!r.refusedOnly]; }), [['carried', true], ['carried', true], ['carried', false], ['fresh', false]]);

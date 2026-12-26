@@ -23,7 +23,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts', 'test/precheck.unit.ts', 'test/takeback.unit.ts', 'test/wallet-window.unit.ts'];
+const TESTS = ['test/batch.unit.ts', 'test/release.unit.ts', 'test/noderefused.unit.ts', 'test/accept.unit.ts', 'test/authority.unit.ts', 'test/precheck.unit.ts', 'test/takeback.unit.ts', 'test/taken.unit.ts', 'test/wallet-window.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -31,6 +31,9 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; n
 const S = 'start/index.ts', V = 'start/advice.ts', E = 'portable/export.ts', I = 'portable/import.ts', D = 'start/deploy.ts', W = 'vault/vault.ts';
 const A = 'start/authority.ts', G = 'src/guard.ts', B = 'src/batch.ts', L = 'start/wallet.ts', P = 'start/precheck.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
+
+/** I174: the runtime check right before the bytes go, off (else it stops the sabotage before a test does). */
+const NO_CHECK_TAKEN: Patch = { file: 'src/core/invariants.ts', from: "  invariant(!m, 'I174',", to: "  invariant(!m || true, 'I174'," };
 
 const MUTATIONS: Mutation[] = [
   one("A1", "I100", "넘기기 전에 새 키를 저장하지 않음", A,
@@ -104,17 +107,35 @@ const MUTATIONS: Mutation[] = [
   one("T21", "I146", "복구하면서 끝난 요청의 안 들어갔다는 소식을 남기지 않음", S, "const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs;", "const rs = await settleAll();"),
   one("T22", "I144", "손상된 관리 키 하나가 서명 키 목록 전체를 막음", W, "} catch { /* it cannot be read: named all the same, signingKeyMeta() says why */ }", "} catch (e) { throw e; }"),
   one("Y1", "I170", "결과를 못 들어도 그대로 두는 guard(holdUntold 끔)가 같은 바이트를 다시 보냄", G,
-    "past.began === undefined || !holdUntold || was.reason", "past.began === undefined || was.reason"),
+    "past.began === undefined || !holdUntold || !other.tx || was.reason", "past.began === undefined || !other.tx || was.reason"),
   one("Y2", "I170", "같은 요청인지 알 수 없어도 같은 바이트를 다시 보냄", G,
-    "was.sameRequest !== true || byNode(other) || !other.result", "was.sameRequest === false || byNode(other) || !other.result"),
+    "was.sameRequest !== true || byNode(other) || (!hasResult(other)", "was.sameRequest === false || byNode(other) || (!hasResult(other)"),
   one("Y3", "I170", "지켜보는 시간이 지난 뒤에도 같은 바이트를 고집함 (지갑이 끝내 안 받으면 영영 못 보냄)", G,
-    "if (refusedSettleMs - waitedSince(other, past.began, clock.mono(), clock.wall(), time.getTime()) <= 0) return false;", ""),
+    "    if (!tookOnce(other) && refusedSettleMs - waitedSince(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime()) <= 0) return false;\n", ""),
   one("Y4", "I170", "저장된 상태가 그사이 바뀌었어도 옛 상태로 만든 바이트를 보냄", G,
-    "if (!st.ok || st.hash !== other.prevHash) return false;", "if (!st.ok) return false;"),
+    "return st.ok && st.hash === other.prevHash;", "return st.ok;"),
   one("Y5", "I170", "결과를 일지에 못 담는 요청도 이어 보냄 (누름이 값을 못 줌)", G,
-    "|| !other.result || other.result.lost !== undefined) return false;", ") return false;"),
+    " || (!hasResult(other) && !tookOnce(other))) return false;", ") return false;"),
   one("Y6", "I170", "이어 보낸 누름의 결과에 공개 값이 빠짐", G,
     "REFUSED_PUB.set(entry.id, built?.pub ?? {});", ""),
+  one("Y7", "I170", "다시 넘긴 뒤 계정이 바뀌어 멈춘 누름을 \"보내지 않음\"이라고 말함", G,
+    "const again = !sent.handed && (past.wait?.mine || past.wait?.took) ? past.wait.entry : undefined;", "const again = undefined as JournalEntry | undefined;"),
+  { id: 'H1', rule: 'I174', name: '지갑이 받았던 같은 요청을 다른 요청이 지나간 뒤 새 거래로 또 보냄 (실행 중 검사도 뺌)', patches: [
+    { file: G, from: "const tookOnce = (e: JournalEntry) => wasTaken(e) && !byNode(e);", to: "const tookOnce = (e: JournalEntry) => false && wasTaken(e) && !byNode(e);" }, NO_CHECK_TAKEN] },
+  { id: 'H2', rule: 'I174', name: '같은 요청인지 알 수 없으면 새 거래로 보냄 (실행 중 검사도 뺌)', patches: [
+    { file: G, from: "if (!tookOnce(s) || x.sameRequest === false) keys.push(s.key);", to: "if (!tookOnce(s) || x.sameRequest !== true) keys.push(s.key);" }, NO_CHECK_TAKEN] },
+  one("H3", "I174", "저장된 상태가 그대로여도 같은 바이트를 넘기지 않고 붙들어 둠", G,
+    "if (!(await canTakeBack(s, x, past))) throw canStillLand(s, x);", "if (true) throw canStillLand(s, x);"),
+  one("H4", "I174", "넘길 때마다 거절됐다고 알린 요청도 지갑이 받았던 것으로 봄 (새 거래가 유효 시간까지 못 나감)", G,
+    "await update(e, { refused: e.noResend, noResend: undefined });", "await update(e, { refused: e.noResend });"),
+  one("H5", "I174", "일지에 두 벌이면 옆에 있는 옛 것이 대신 말함", G,
+    "if (isSideKey(s.key) && !isLandedMark(s) && slotId === s.id)", "if (false)"),
+  one("H6", "I174, I35", "되돌아가며 옆에 있는 거절된 요청에 표시하지 않음 (둘 다 착지해도 조용함)", G,
+    "const ids = await markPassed([...aside, ...more.map((m) => m.s.key)], s, held);", "const ids: string[] = [];"),
+  one("H7", "I174", "실행 중 검사가 지갑이 받았던 같은 요청을 못 알아봄", 'src/core/invariants.ts',
+    "open.find((x) => wasTaken(x) && x.same !== false)", "open.find((x) => wasTaken(x) && x.same === true)"),
+  one("H8", "I174", "언제까지 들어갈 수 있는지 화면이 말하지 않음", V,
+    "s.reason === 'refused-until-ttl' && s.sameRequest !== false", "s.reason === 'refused-until-ttl' && false"),
   one("L1", "I171", "줄을 세우지 않음 (창 둘이 겹치면 Lace는 앞 요청에 답하지 않음)", S,
     "walletLine(env.locks ?? webLocks())", "walletLine(undefined)"),
   one("L2", "I171", "답하지 않는 지갑이 줄을 끝없이 쥠", L,
@@ -166,7 +187,7 @@ const MUTATIONS: Mutation[] = [
   one("C4", "I173", "앞 요청이 열려 있어도 막음 (앞 결과를 못 듣고 이어 보내지도 못함)", S,
     "return stop && !open ?", "return stop ?"),
   one("C5", "I173", "배포는 점검하지 않음", S,
-    "const no = await stoppedFirst(deploys.guard, () => true); if (no) return no; ", ""),
+    "const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; ", "const no = await gated({ deploy: true }); if (no) return no; "),
   one("C6", "I173", "같은 네트워크를 대소문자가 달라 막음", P,
     ".toLowerCase() !== d.networkId.trim().toLowerCase()", " !== d.networkId"),
   one("C7", "I173", "증명 서버에 못 닿은 것을 증명 서버라고 말하지 않음", V,

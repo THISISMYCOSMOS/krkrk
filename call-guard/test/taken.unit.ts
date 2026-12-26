@@ -109,6 +109,19 @@ ok('I174: the private state changed since: held, nothing sent, and it says until
   const x = world(); const h = await taken(x, x.guard(), 'gone'); x.onSubmit = () => { x.wallet = x.sent.length === 3 ? 'node' : 'ok'; }; const r = await h.press(); assert.ok(r.v, String(r.e)); assert.deepEqual([x.sent, x.made(), x.done()], [['ab0001', 'ab0001', 'ab0001', 'ab0002'], 2, 1], 'sent on, and the node will not take these bytes');
   ok('refused at every hand-over, or by the node: a new transaction as before');
 }
+{ // the one that had gone past it was refused, and the wallet had it all the same: both land. Their next states are equal, so only the marks tell: never "already saved" in silence (S8)
+  for (const order of [['ab0001', 'ab0002'], ['ab0002', 'ab0001']]) { const w = world(); const g = await taken(w); w.wallet = 'relays'; assert.ok(wasRefused((await g.press(['no'])).e)); w.wallet = 'takes'; const p = await g.press(); assert.ok(p.e?.settled?.sameRequest, String(p.e));
+    w.land(order[0]); let rs = await g.reconcile(); w.land(order[1]); rs = [...rs, ...await g.reconcile()]; assert.equal(w.chain.length, 2); assert.ok(rs.some((r) => r.outcome === 'conflict'), JSON.stringify(rs.map((r) => [r.outcome, r.reason]))); }
+  ok('it goes back past a refused one, and both land: a person hears of it, whichever is first');
+}
+{ // the bytes went again for this press, and then the wallet is on another account: not "not sent"
+  for (const how of ['taken', 'refused at once'] as const) {
+    const w = world(); let acct = 'A'; const extra = { scope: 'A', scopeNow: () => acct }; const g = w.guard(extra); if (how === 'taken') { await taken(w, g); await PAST['ended before it was sent'](w, g); } else { w.wallet = 'locked'; assert.ok(wasRefused((await g.press()).e)); }
+    w.wallet = 'takes'; const sent = w.sent.length; w.onSubmit = () => { acct = 'B'; }; const { e } = await g.press(); assert.equal(w.sent.length, sent + 1); assert.ok(e instanceof PendingCallError && e.entry.txIds?.[0] === 'ab0001' && /handed over again/.test(e.message), `${how}: ${e}`);
+    acct = 'A'; w.onSubmit = null; w.land(); w.wallet = 'ok'; const r = await g.press(); assert.equal(r.e?.settled?.outcome, 'stored', String(r.e)); assert.deepEqual([w.made(), w.done()], [1, 1], how);
+  }
+  ok('cut short after its bytes went again (another account): the press names the request that is under way, never "not sent"');
+}
 { // the wallet has no more to say to it: refused once more is no "refused" of a new request, it stays the one that was taken
   const w = world(); const g = await taken(w); await PAST['ended before it was sent'](w, g); w.wallet = 'locked';
   for (let i = 0; i < 3; i++) { const { e } = await g.press(); assert.ok(e instanceof PendingCallError && e.settled?.reason === 'hand-over-refused' && !wasRefused(e), String(e)); } const [x] = await w.entries(); assert.deepEqual([x.key, x.refused, wasTaken(x), w.made()], [K, undefined, true, 1]);
