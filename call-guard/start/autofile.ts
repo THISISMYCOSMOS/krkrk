@@ -26,6 +26,8 @@ export interface AutoFile {
   /** From a press only: asks for the permission of the file that is chosen, and never opens the file window. */
   ask?(): Promise<void>;
   state(): Promise<AutoState>;
+  /** What the chosen file holds now; null: it cannot be read. */
+  text?(): Promise<string | null>;
   /** I90, I92: true when `text` is in the file now. */
   write(text: string): Promise<boolean>;
   off(): Promise<void>;
@@ -73,6 +75,7 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
       await store.set(known);
       const s = await stateNow(); return s === 'on' ? 'empty' : s; // whatever it holds, it is not this device's data yet
     },
+    async text() { const h = (await store.get())?.handle; if (!h || !(await allowed(h))) return null; try { return await (await h.getFile()).text(); } catch { return null; } },
     async ask() { const h = (known ??= await store.get())?.handle; if (h && !(await allowed(h))) await h.requestPermission?.(MODE).catch(() => {}); },
     async write(text) {
       const r = known = await store.get();

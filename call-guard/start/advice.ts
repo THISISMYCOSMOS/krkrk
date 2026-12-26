@@ -674,6 +674,14 @@ export const SAY = {
     ko: '백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요.',
     en: 'This request was not sent, because the backup could not be written first. Please press again.',
   },
+  fileFirstAllow: {
+    ko: '브라우저가 백업 파일에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
+    en: 'This request was not sent, because the browser does not allow writing to the backup file. Please press the backup button and allow it.',
+  },
+  fileTaken: {
+    ko: '백업 파일이 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았고, 이 요청도 보내지 않았어요. 백업 버튼을 누르고 새 파일을 골라 주세요.',
+    en: 'This request was not sent: the backup file was not last written by this device, so it was not overwritten. Please press the backup button and choose a new file.',
+  },
   noFileChosen: {
     ko: '백업 파일을 둘 곳을 고르지 않아서 백업을 준비하지 못했어요. 백업 버튼을 다시 눌러 주세요.',
     en: 'No place for the backup file was chosen, so the backup is not ready. Please press the backup button again.',
@@ -724,6 +732,30 @@ export const SAY = {
   otherDevice: {
     ko: '다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 백업 버튼을 눌러 그 데이터를 가져오세요.',
     en: 'Another device goes on with this data, so nothing is sent from this one. To use this device, press the backup button and bring that data here.',
+  },
+  /** The same, found in the file this device writes by itself. */
+  otherDeviceFile: {
+    ko: '다른 기기가 이 데이터로 이어 쓰면서 고른 백업 파일에 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 그 파일로 복구한 뒤 백업 버튼을 눌러 새 파일을 고르세요.',
+    en: 'Another device goes on with this data and writes the backup file you chose, so nothing is sent from this one. To use this device, restore that file here, then press the backup button and choose a new file.',
+  },
+  /** 'backup-first', 'backup-missing': nothing is in the store although this device had put its backup there. Another device can have gone on with it: nobody can say. */
+  storeLost: {
+    ko: '저장소에 있어야 할 이 기기의 백업이 없어서 이 기기에서는 보내지 않아요. 그동안 다른 기기에서 이어 썼다면 그 기기를 쓰고, 아니라면 백업 버튼을 눌러 다시 준비하세요.',
+    en: 'The backup of this device should be in the app\'s store and is not, so nothing is sent from this device. If you have gone on on another device meanwhile, use that one; if not, press the backup button to set it up again.',
+  },
+  /** The first press of a button that would let this device go on beside the other one (continueWithout(), another place for its backups). */
+  apart: {
+    ko: '다른 기기에서 이 데이터로 이어 쓰고 있어요. 두 기기에서 함께 쓰면 데이터가 서로 갈라져서 다시 합칠 수 없으니 한 기기만 쓰세요. 그래도 이 기기에서 쓰려면 같은 버튼을 한 번 더 눌러 주세요.',
+    en: 'Another device goes on with this data. If you use both, their data grows apart and cannot be put together again, so please use only one. To use this device all the same, press the same button once more.',
+  },
+  otherLost: {
+    ko: '다른 기기에서 이어 썼는데 그 기기의 백업이 저장소에 없어서 가져오지 못했어요. 그 기기에서 백업 파일을 만들어 여기서 복구해 주세요. 그 기기를 더 쓸 수 없으면, 백업 버튼을 한 번 더 눌러 이 기기의 예전 데이터로 이어 가세요.',
+    en: 'Another device went on with this data, and its backup is not in the app\'s store, so it could not be brought here. Please make a backup file on that device and restore it here. If you cannot use that device any more, press the backup button once more to go on with the older data of this one.',
+  },
+  /** forgetBackup() on a device that was taken over from. */
+  notYours: {
+    ko: '저장소의 백업은 이어 쓰고 있는 다른 기기의 것이라 지우지 않았어요. 그 기기에서 지워 주세요.',
+    en: 'The backup in the app\'s store belongs to the other device that goes on with this data, so it was not deleted. Please delete it on that device.',
   },
   /** 'backup-store-unreachable' twice, 'backup-unreadable', 'backup-not-found', 'auto-backup-off' */
   restoreUnreachable: {

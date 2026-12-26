@@ -467,6 +467,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const run = e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
     await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) }); await run?.goes();
   } } : {});
+  /** I161: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. */
+  const askedFirst = (sdk: Sdk): Sdk => (!backupFirst ? sdk : { ...sdk, createUnprovenCallTx: async (p: any, o: any) => { if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); return sdk.createUnprovenCallTx(p, o); } });
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -478,7 +480,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     onEvent: (e) => seen(guard, e),
     ...release, ...holding(),
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
-    ...(env.sdk ? { sdk: once.sdk(env.sdk) } : { loadSdk: async () => once.sdk(await loadSdk()) }),
+    ...(env.sdk ? { sdk: askedFirst(once.sdk(env.sdk)) } : { loadSdk: async () => askedFirst(once.sdk(await loadSdk())) }),
     ...(env.liveness ? { liveness: env.liveness } : {}),
     ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}),
     ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
@@ -525,14 +527,14 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
     exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
-    build: async (p, o) => (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o),
+    build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { const own = lined(); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { if (backupFirst) await backups.sure({ address: String(a[1]), deploy: true }); const own = lined(); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
@@ -540,10 +542,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
-    timing: t, during: backups.during, ...(backupFirst ? { ready: () => backups.gate({ deploy: true, again: true }), hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
+    timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
-    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => gated({ deploy: true, open: async () => open }) } : {}) });
+    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }) } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
@@ -742,7 +744,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const keys = brought ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); }
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
-  const gated = async (at: Parameters<typeof backups.gate>[0]) => { try { await backups.gate(at); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
+  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
 
   deploys.look();
   /** A deployment of this very contract that is not settled here comes first (I65). */
@@ -794,7 +796,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     async replaceAuthority(spec) {
       try {
-        const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
+        const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
         const r = await authority.replace(spec); return r.ok ? r : { ...r, ...backups.beside(r.error) };
       } finally { backups.look(); }
     },

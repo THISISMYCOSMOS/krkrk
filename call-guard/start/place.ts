@@ -12,7 +12,8 @@ import type { AutoFile, AutoState } from './autofile.ts';
 export interface BackupStore {
   get(id: string): Promise<{ text: string; version?: string } | null>;
   put(id: string, text: string, opts?: { ifVersion?: string | null }): Promise<{ ok: true; version?: string } | { ok: false; conflict: true }>;
-  delete?(id: string): Promise<void>;
+  /** ifVersion: only while that version is there; a store that finds another one answers { ok: false, conflict: true } and deletes nothing. */
+  delete?(id: string, opts?: { ifVersion?: string }): Promise<void | { ok: true } | { ok: false; conflict: true }>;
 }
 
 const ABC = '0123456789abcdefghjkmnpqrstvwxyz'; // the letters of the code (code.ts), in lower case for a URL
@@ -25,13 +26,14 @@ export async function storeId(app: string, networkId: string, code: string): Pro
   return bits.padEnd(260, '0').match(/.{5}/g)!.map((x) => ABC[parseInt(x, 2)]).join('');
 }
 
-/** The store did not answer in time, or answered something that is no answer. */
-export class StoreError extends Error { constructor(why: string, cause?: unknown) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; } }
+/** The store did not answer in time (late), or answered something that is no answer. */
+export class StoreError extends Error { readonly late: boolean; constructor(why: string, cause?: unknown, late = false) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; this.late = late; } }
 /** Its answers, each within ms: nothing waits for a server that says nothing. */
 export function asked(store: BackupStore, ms: number) {
-  const inTime = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
-    let t: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([Promise.resolve().then(run), new Promise<never>((_, no) => { t = setTimeout(() => no(new StoreError(`${what} did not answer in ${ms} ms`)), ms); })]); }
+  /** after: an answer came all the same, after it was given up. */
+  const inTime = async <T>(what: string, run: () => Promise<T>, after?: () => void): Promise<T> => {
+    let t: ReturnType<typeof setTimeout> | undefined; const p = Promise.resolve().then(run);
+    try { return await Promise.race([p, new Promise<never>((_, no) => { t = setTimeout(() => { no(new StoreError(`${what} did not answer in ${ms} ms`, undefined, true)); if (after) p.then(after, after); }, ms); })]); }
     catch (e) { throw e instanceof StoreError ? e : new StoreError(`${what} failed`, e); } finally { clearTimeout(t); }
   };
   const versionOf = (x: { version?: unknown }) => (typeof x.version === 'string' ? x.version : undefined);
@@ -41,55 +43,94 @@ export function asked(store: BackupStore, ms: number) {
       if (typeof (x as { text?: unknown }).text !== 'string') throw new StoreError('get() gave neither null nor { text }');
       return { text: (x as { text: string }).text, version: versionOf(x as object) };
     }),
-    put: (id: string, text: string, ifVersion: string | null | undefined) => inTime('put()', async () => {
+    put: (id: string, text: string, ifVersion: string | null | undefined, after?: () => void) => inTime('put()', async () => {
       const r = await store.put(id, text, ifVersion === undefined ? {} : { ifVersion }) as { ok?: unknown; conflict?: unknown; version?: unknown } | undefined;
       if (r?.ok === true) return { ok: true as const, version: versionOf(r) };
       if (r?.ok === false && r.conflict === true) return { ok: false as const };
       throw new StoreError('put() gave neither { ok: true } nor { ok: false, conflict: true }'); // taken for "not written": never for a write
-    }),
-    delete: store.delete ? (id: string) => inTime('delete()', () => store.delete!(id)) : undefined,
+    }, after),
+    /** false: something else is there than that version. */
+    delete: store.delete ? (id: string, ifVersion: string | undefined) => inTime('delete()', async () => { const r = await store.delete!(id, ifVersion === undefined ? {} : { ifVersion }) as { ok?: unknown } | undefined; return r?.ok !== false; }) : undefined,
   };
 }
 
+/** gone: nothing is there, and something of this device was, or may have been: another device can have gone on from it. */
+export type StoreState = AutoState | 'gone';
 export interface StoreFileDeps {
   store: BackupStore; ms: number;
   id: () => Promise<string | null>;
-  /** The hashes of what this device put there, the last one first; and one more, written down before it is put. */
-  sent: () => Promise<readonly string[]>; sending: (hash: string) => Promise<void>;
+  /** The hashes of what this device put there or took over from there, the last one first; and one more with its number, written down before it is put. */
+  sent: () => Promise<readonly string[]>; sending: (hash: string, n: number) => Promise<void>;
   /** The hash of the one this device knows the contents of. */
   known: () => Promise<string | undefined>;
+  /** Something of this device is there, or may be. now: that has changed. */
+  there: (now?: boolean) => Promise<boolean>;
   /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. */
   whose: (text: string) => Promise<'old' | 'other'>;
+  /** What is there can be older than what was written last: look again now, or (soon: false) after a while. */
+  late: (soon: boolean) => void;
 }
-export type StoreFile = AutoFile & { /** Forget what this page knows of it: the next look asks the store. */ again(): void };
+export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
+  state(): Promise<StoreState>;
+  /** true: it is there now. other, gone: what was found in its place; nothing was written. n: the number of this envelope. */
+  write(text: string, n: number): Promise<boolean | 'other' | 'gone'>;
+  /** Forget what this page knows of it: the next look asks the store. */
+  again(): void;
+  /** The hash of what the last 'other' was said of. */
+  found(): string | undefined;
+  /** Takes away what is there when it is not another device's. undefined: the app gave no delete(). */
+  drop?(): Promise<true | 'other' | 'gone'>;
+};
 /**
  * The store as an AutoFile. state() asks the store once per page and then goes by the answers to its own writes; again() makes
  * it ask once more. 'empty' is also a text of this device that it does not know the contents of any more: an older one came back, or it died before it noted them.
  */
 export function storeFile(d: StoreFileDeps): StoreFile {
   const at = asked(d.store, d.ms);
-  let seen: { version: string | null | undefined; state: 'on' | 'empty' } | null = null;
-  const look = async (): Promise<AutoState> => {
+  type Seen = { version: string | null | undefined; state: 'on' | 'empty' };
+  let seen: Seen | null = null, other: string | undefined, doubt = false;
+  const look = async (): Promise<Seen | 'off' | 'other' | 'gone'> => {
     const id = await d.id(); if (id === null) return 'off';
-    const x = await at.get(id); if (!x) { seen = { version: null, state: 'empty' }; return 'empty'; }
+    const there = await d.there(); // before the store is asked: what another tab puts there meanwhile was not lost
+    const x = await at.get(id); if (!x) { if (there) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); }
     const h = await hashOf(x.text), sent = await d.sent();
-    if (!sent.includes(h) && await d.whose(x.text) === 'other') { seen = null; return 'other'; }
-    return (seen = { version: x.version, state: await d.known() === h ? 'on' : 'empty' }).state;
+    if (!sent.includes(h) && await d.whose(x.text) === 'other') { seen = null; other = h; return 'other'; }
+    if (!there && sent.includes(h)) await d.there(true);
+    return (seen = { version: x.version, state: await d.known() === h ? 'on' : 'empty' });
   };
+  const del = at.delete;
   return {
-    able: true, choose: look, state: async () => (await d.id() === null ? 'off' : seen?.state ?? look()), again: () => { seen = null; },
-    async write(text) {
+    able: true, again: () => { seen = null; }, found: () => other,
+    async state() { if (await d.id() === null) return 'off'; const s = seen ?? await look(); return typeof s === 'string' ? s : s.state; },
+    async write(text, n) {
       const id = await d.id(); if (id === null) return false;
       const h = await hashOf(text);
       for (let i = 0; i < 3; i++) {
-        if (!seen || seen.version === undefined) { if (await look() === 'other') return false; }
-        const { version } = seen!; seen = null; // whatever happens now, only an answer says what is there
-        await d.sending(h);
-        const r = await at.put(id, text, version);
-        if (r.ok) { seen = { version: r.version, state: 'on' }; return true; }
+        const now = seen && seen.version !== undefined ? seen : await look(); if (typeof now === 'string') return now === 'off' ? false : now;
+        const { version } = now, first = !(await d.there()); seen = null; // whatever happens now, only an answer says what is there
+        await d.sending(h, n);
+        try {
+          const r = await at.put(id, text, version, () => d.late(true));
+          if (!r.ok) continue;
+          seen = { version: r.version, state: 'on' }; if (doubt && r.version === undefined) d.late(false); // without versions a write that failed can still come in after this one
+          doubt = false; return true;
+        } catch (e) {
+          doubt = true;
+          // a store that says no at once: then nothing of this device is there, and nobody can have gone on from it
+          if (first && !(e as StoreError).late && await at.get(id).then((x) => x === null, () => false)) await d.there(false);
+          throw e;
+        }
       }
       return false;
     },
+    ...(del ? { async drop() {
+      const id = (await d.id())!;
+      for (let i = 0; i < 3; i++) {
+        const now = await look(); if (typeof now === 'string') return now === 'off' ? true : now;
+        seen = null; if (now.version === null || await del(id, now.version)) return true;
+      }
+      throw new StoreError('delete(): what is there changes all the time');
+    } } : {}),
     async off() { seen = null; },
   };
 }

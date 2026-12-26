@@ -180,7 +180,7 @@ export function createAuthority(d: AuthorityDeps) {
         let ended = false, failed: unknown;
         const sent = d.tools.replace({ ...d.providers, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh).then(() => { ended = true; }, (error) => { ended = true; failed = error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed]);
-        if (!given && held instanceof BackupFirstError) return { ok: false, contractAddress: address, ...adviceForError(held, ctx), error: held };
+        const stop = [held, failed].find((e) => e instanceof BackupFirstError); if (!given && stop) return { ok: false, contractAddress: address, ...adviceForError(stop, ctx), error: stop };
         if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
@@ -196,5 +196,5 @@ export function createAuthority(d: AuthorityDeps) {
     } catch (error) { look(); return no(codeOfCause(error) ?? (given ? 'authority-checking' : 'not-sent'), !given, error, given ? undefined : 'not-sent'); }
   }
 
-  return { replace, settleAll, stop: () => { stopped = true; clearTimeout(timer); } };
+  return { replace, settleAll, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
 }
