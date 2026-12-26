@@ -1,0 +1,67 @@
+call-guard moved data, payments and steps mutation check (I180-I189), 2026-12-26T07:09:50.567Z
+source: working tree at d4bc5db (uncommitted changes); node v22.23.5; copies: 2; stop at the first failing file
+tests (in this order): adopt.unit.ts, transfer.unit.ts, steps.unit.ts
+copies: /tmp/call-guard-move-mutants-jhRQ4R, /tmp/call-guard-move-mutants-dM6CXo (the real sources untouched)
+
+baseline (unmutated copy): adopt.unit.ts ok 5s, transfer.unit.ts ok 11s, steps.unit.ts ok 62s
+
+M35 [I187] 부를 단계를 일지보다 먼저 적지 않음: caught by steps.unit.ts
+    steps.unit.ts (1s): TypeError: Cannot read properties of null (reading 'name')
+M36 [I187] 단계를 못 적어도 보냄: caught by steps.unit.ts
+    steps.unit.ts (13s): AssertionError [ERR_ASSERTION]: 11 0
+M37 [I187] 넘기기 전에 거래 번호를 적지 않음: caught by steps.unit.ts
+    steps.unit.ts (1s): TypeError: Cannot read properties of undefined (reading '0')
+M38 [I187] 끝난 단계를 적고도 진행 중으로 둠: caught by steps.unit.ts
+    steps.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+M39 [I187] 옛 기록이 끝난 단계를 지움: caught by steps.unit.ts
+    steps.unit.ts (28s): AssertionError [ERR_ASSERTION]: an older record in this tab takes nothing away
+M40 [I187] 이미 일지에 있는 같은 요청을 적지 않고 부름: caught by steps.unit.ts
+    steps.unit.ts (10s): AssertionError [ERR_ASSERTION]: step 1: saved PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more ("rev
+M41 [I187] 다른 일의 호출을 이 단계로 셈: caught by steps.unit.ts
+    steps.unit.ts (28s): AssertionError [ERR_ASSERTION]: two pieces of work, two calls (pressed together, false)
+M42 [I187] 같은 순간의 똑같은 호출을 가르지 않음: SURVIVED (ran adopt.unit.ts, transfer.unit.ts, steps.unit.ts)
+M43 [I187] 다른 요청이 끝난 것을 이 단계로 셈: caught by steps.unit.ts
+    steps.unit.ts (29s): AssertionError [ERR_ASSERTION]: two pieces of work, two calls (pressed together, false)
+M44 [I188] 아직 들어갈 수 있는 단계를 다시 부름: caught by steps.unit.ts
+    steps.unit.ts (13s): AssertionError [ERR_ASSERTION]: the step is not made once more while the first one can land
+M45 [I188] 체인에 못 물어도 부름: caught by steps.unit.ts
+    steps.unit.ts (13s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+M46 [I188] 일부만 들어간 단계를 다시 부름: caught by steps.unit.ts
+    steps.unit.ts (15s): AssertionError [ERR_ASSERTION]: {"ok":true,"results":[{"txId":"4f72b207c3571b26ff1d26e8e549c66ed21bd7fb861b6843ab6eb21b6e5ca355","result":"reveal(7)"},{"txId":"fb6f9801bbab38608570bb0e9c22fed892d974faf5ac08fcef3e18b2ff12ca27","result":"claimItem(7)"},{"txId":"
+M47 [I188] 지갑이 받았던 호출을 다른 요청 뒤에 다시 부름: caught by steps.unit.ts
+    steps.unit.ts (14s): AssertionError [ERR_ASSERTION]: the step is not made once more while the first one can land
+M48 [I188] 유효 시간 전에 안 들어갔다고 봄: caught by steps.unit.ts
+    steps.unit.ts (11s): AssertionError [ERR_ASSERTION]: the very same transaction
+M49 [I188] 비공개 데이터 없이 다른 인자로 누른 단계를 보냄: caught by steps.unit.ts
+    steps.unit.ts (7s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+M50 [I188] 백업에 실려 온 호출을 guard에 넘기지 않음: caught by steps.unit.ts
+    steps.unit.ts (10s): AssertionError [ERR_ASSERTION]: the very same transaction
+M51 [I188] 거절된 것을 기록에 옮기지 않음: caught by steps.unit.ts
+    steps.unit.ts (11s): AssertionError [ERR_ASSERTION]: and this guard still looks out for both
+M52 [I187] 단계 수가 달라도 이어 함: caught by steps.unit.ts
+    steps.unit.ts (7s): AssertionError [ERR_ASSERTION]: {"ok":true,"results":[{"txId":"e2024f9a0fee25e9b4be597986ef3c919c68dece359aa5a494f7370f80d922bd","result":"reveal(7)"},{"txId":"2216d8101ce1627026961c2b2d3d26a01c075a7269da5611eb0b5cd9d5b63c91","result":"claimItem(7)"}]}
+M53 [I188] 두 탭이 함께 이어 함: caught by steps.unit.ts
+    steps.unit.ts (30s): AssertionError [ERR_ASSERTION]: two tabs, 0 ms apart
+M54 [I187] 단계의 호출을 한 줄 더 말함: caught by steps.unit.ts
+    steps.unit.ts (2s): AssertionError [ERR_ASSERTION]: 1 reveal: before the hand-over, guarded
+M55 [I187] 끝난 단계의 표시를 안 치움: caught by steps.unit.ts
+    steps.unit.ts (33s): AssertionError [ERR_ASSERTION]: cut 6 while opening: step 2: saved PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to 
+M56 [I189] 끝나지 않은 단계를 살펴보고 말하지 않음: caught by steps.unit.ts
+    steps.unit.ts (1s): AssertionError [ERR_ASSERTION]: 1 reveal: before the hand-over, guarded
+
+after restoring the copies: 4 patched files equal the source in every copy
+RESULT move mutants: 21/22 caught (not caught: M42 SURVIVED)
+
+M42 survived above; a scene was added to steps.unit.ts (two pieces of work cut while the second looks at the journal) and M42 was run again:
+call-guard moved data, payments and steps mutation check (I180-I189), 2026-12-26T07:38:16.286Z
+source: working tree at d4bc5db (uncommitted changes); node v22.23.5; copies: 2; stop at the first failing file
+tests (in this order): adopt.unit.ts, transfer.unit.ts, steps.unit.ts
+copies: /tmp/call-guard-move-mutants-frGnvs (the real sources untouched)
+
+baseline (unmutated copy): adopt.unit.ts ok 4s, transfer.unit.ts ok 6s, steps.unit.ts ok 55s
+
+M42 [I187] 같은 순간의 똑같은 호출을 가르지 않음: caught by steps.unit.ts
+    steps.unit.ts (24s): AssertionError [ERR_ASSERTION]: two pieces of work, cut together (false)
+
+after restoring the copies: 4 patched files equal the source in every copy
+RESULT move mutants: 1/1 caught

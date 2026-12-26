@@ -5,6 +5,10 @@
 ## 0.2.0 (만드는 중)
 
 - **지갑:** 새 조건 I170–I173. **바뀐 동작:** ① 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요(I170). ② 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요(I171): 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. ③ 승인 창에서 거절하면 `advice.code`가 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 새 `advice.code` `wallet-disconnected`·`wallet-permission`: 전에는 끊긴 지갑이 `wallet-locked`, 허용하지 않은 사이트가 `not-sent`였어요(I172). ④ 넘기기 전에 멈춘 키 교체의 `status`가 `not-sent`예요. 새로 생긴 것: `startCallGuard({ wallet })`(증명 전 점검, I173), guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
+- **쓰던 데이터 옮겨 오기:** 새 조건 I180–I182. 새로 생긴 것: `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요. 안 주면 달라지는 것이 없어요.
+- **지갑에서 보내기 한 번만:** 새 조건 I183–I186. 새로 생긴 것: `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요. 안 쓰면 달라지는 것이 없어요.
+- **이어지는 단계:** 새 조건 I187–I189. 새로 생긴 것: `contract.steps(name, [...])`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 안 쓰면 달라지는 것이 없어요.
+- **관리 키 교체의 `recover()`:** 감시가 같은 계약을 보고 있으면 그 계약을 건너뛰고 답했어요. 이제 기다렸다가 봐요.
 
 ## 0.1.1까지
 

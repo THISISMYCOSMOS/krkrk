@@ -30,8 +30,8 @@ class Disk extends MemoryLevel<string, string> {
   async _clear(o: any) { this.life.step('store'); return (super._clear as any)(o); }
   async _get(k: any, o: any) { this.life.live(); return super._get(k, o); }
 }
-class Journal extends MemoryJournalStore {
-  life: Life; name: string; constructor(life: Life, name: string, from?: Journal) { super(); this.life = life; this.name = name; if (from) this.m = new Map(from.m); }
+export class Journal extends MemoryJournalStore {
+  life: Life; name: string; constructor(life: Life, name: string, from?: Journal) { super(); this.life = life; this.name = name; if (from) { this.m = new Map(from.m); this.tagKey = from.tagKey; } }
   async create(e: JournalEntry) { this.life.step(`${this.name} create ${e.phase}`); return super.create(e); }
   async put(e: JournalEntry) { this.life.step(`${this.name} put ${e.landed ? 'landed' : e.refused ? 'refused' : e.phase}`); return super.put(e); }
   async get(key: string) { this.life.live(); return super.get(key); }

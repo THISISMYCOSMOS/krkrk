@@ -43,14 +43,14 @@ export function withEarlier<T extends { txIds: string[]; ttl?: number }>(info: T
  * way. Until that call is 'submitting' it is kept here only: a page that dies, a cancel or a failed proof leaves e as it was.
  */
 export function goingOn(inner: JournalStore) {
-  const on = new Map<string, { was: JournalEntry; now?: JournalEntry }>();
+  const on = new Map<string, { was: JournalEntry; now?: JournalEntry; open?: boolean }>();
   const copy = (e: JournalEntry): JournalEntry => ({ ...e });
   const journal: JournalStore = {
     async create(e) {
       const x = on.get(e.key);
       if (!x || x.now) return inner.create(e);
       const there = await inner.get(e.key);
-      if (there?.id !== x.was.id || !there.refused) { on.delete(e.key); return inner.create(e); } // settled meanwhile: the guard finds what is there
+      if (there?.id !== x.was.id || !(there.refused || (x.open && there.landed === undefined))) { on.delete(e.key); return inner.create(e); } // settled meanwhile: the guard finds what is there
       e.id = x.was.id; // the same deployment, so the same record: put() below replaces it and no other
       x.now = copy(e);
       return true;
@@ -73,5 +73,5 @@ export function goingOn(inner: JournalStore) {
     ...(inner.tag ? { tag: (text: string) => inner.tag!(text) } : {}),
     ...(inner.reopenable ? { reopenable: (key?: string, id?: string) => inner.reopenable!(key, id) } : {}),
   };
-  return { journal, goOn: (e: JournalEntry) => { on.set(e.key, { was: e }); }, over: (key: string) => { on.delete(key); } };
+  return { journal, /** open: e need not be refused, for a caller that sends e's own bytes again (start/transfer.ts). */ goOn: (e: JournalEntry, open = false) => { on.set(e.key, { was: e, open }); }, over: (key: string) => { on.delete(key); } };
 }

@@ -1,0 +1,103 @@
+   0.0s wallets: starting (recipient 7061792031373938323633353433373933)
+  30.3s wallets: ready
+  32.5s   window1: {"exit":"SIGKILL","opened":[]}
+  53.1s   window1: {"exit":0,"opened":[],"press0":["paid","","003a8782",18]}
+  60.1s PASS window 1 (unshielded): recipient +1000001 / +0, made 2, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+  71.1s   made1: {"exit":"SIGKILL","opened":[]}
+ 101.2s   made1: {"exit":0,"opened":[],"press0":["paid","","001beeae",28]}
+ 108.2s PASS made 1 (shielded): recipient +0 / +102, made 2, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 120.7s   written1: {"exit":"SIGKILL","opened":[]}
+ 142.5s   written1: {"exit":0,"opened":[["pending","checking",true,true]],"press0":["paid","","00cd61f6",20]}
+ 149.5s PASS written 1 (both): recipient +1000003 / +103, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 153.4s   handed1: {"exit":"SIGKILL","opened":[]}
+ 173.2s   handed1: {"exit":0,"opened":[["pending","checking",true,true]],"press0":["paid","","00c0ed5e",18],"press1":["already-done","saved","00c0ed5e",0]}
+ 180.2s PASS handed 1 (unshielded): recipient +1000004 / +0, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 182.8s   window2: {"exit":"SIGKILL","opened":[]}
+ 221.2s   window2: {"exit":0,"opened":[],"press0":["paid","","009ea9ba",36]}
+ 228.2s PASS window 2 (shielded): recipient +0 / +105, made 2, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 238.5s   made2: {"exit":"SIGKILL","opened":[]}
+ 269.3s   made2: {"exit":0,"opened":[],"press0":["paid","","00b42c96",29]}
+ 276.3s PASS made 2 (both): recipient +1000006 / +106, made 2, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 279.4s   written2: {"exit":"SIGKILL","opened":[]}
+ 298.6s   written2: {"exit":0,"opened":[["pending","checking",true,true]],"press0":["paid","","0044661c",17]}
+ 305.6s PASS written 2 (unshielded): recipient +1000007 / +0, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 318.3s   handed2: {"exit":"SIGKILL","opened":[]}
+ 334.8s   handed2: {"exit":0,"opened":[["pending","checking",true,true]],"press0":["paid","","001af750",14],"press1":["already-done","saved","001af750",0]}
+ 341.8s PASS handed 2 (shielded): recipient +0 / +108, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 345.3s   window3: {"exit":"SIGKILL","opened":[]}
+ 389.3s   window3: {"exit":0,"opened":[],"press0":["paid","","00e245a0",41]}
+ 396.4s PASS window 3 (both): recipient +1000009 / +109, made 2, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 400.0s   made3: {"exit":"SIGKILL","opened":[]}
+ 418.7s   made3: {"exit":0,"opened":[],"press0":["paid","","008161aa",16]}
+ 425.7s PASS made 3 (unshielded): recipient +1000010 / +0, made 2, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 438.4s   written3: {"exit":"SIGKILL","opened":[]}
+ 460.0s   written3: {"exit":0,"opened":[["pending","checking",true,true]],"press0":["paid","","00dbd04a",19]}
+ 467.0s PASS written 3 (shielded): recipient +0 / +111, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 478.9s   handed3: {"exit":"SIGKILL","opened":[]}
+ 496.2s   handed3: {"exit":0,"opened":[["pending","checking",true,true]],"press0":["paid","","00ed115f",15],"press1":["already-done","saved","00ed115f",0]}
+ 503.2s PASS handed 3 (both): recipient +1000012 / +112, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 523.2s PASS the recipient has 8000052 and 856, asked for 8000052 and 856
+ 523.2s transfer on a devnet: 12 payment(s), 0 failed; presses {"window":[1,1,1],"made":[1,1,1],"written":[1,1,1],"handed":[1,1,1]}
+   0.0s wallets: starting (recipient 7061792031373938323634303639303733)
+  30.3s wallets: ready
+  33.8s   landed1: {"exit":"SIGKILL","opened":[]}
+  71.0s   landed1: {"exit":0,"opened":[["stored","saved",false,true]],"press0":["already-done","saved","001fd6c3",0]}
+  78.0s PASS landed 1 (unshielded): recipient +1000001 / +0, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 115.0s   silent1: {"exit":0,"opened":[],"press1":["waiting","checking",null,16],"press2":["waiting","checking",null,3],"press3":["waiting","checking",null,3],"press4":["waiting","checking",null,3],"press5":["waiting","checking",null,3],"press6":["waiting","checking",null,3],"press7":["paid","","00dd2b7a",3],"press8":["already-done","saved","00dd2b7a",0]}
+ 122.0s PASS silent 1 (shielded): recipient +0 / +102, made 1, handed over 7 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 7
+ 133.6s   locked1: {"exit":0,"opened":[],"press0":["refused","wallet-refused",null,10]}
+ 150.9s   locked1: {"exit":0,"opened":[["pending","wallet-refused",true,true]],"press0":["paid","","0014bf62",15]}
+ 157.9s PASS locked 1 (both): recipient +1000003 / +103, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 161.6s   landed2: {"exit":"SIGKILL","opened":[]}
+ 198.7s   landed2: {"exit":0,"opened":[["stored","saved",false,true]],"press0":["already-done","saved","0054ccc4",0]}
+ 205.7s PASS landed 2 (unshielded): recipient +1000004 / +0, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 235.0s   silent2: {"exit":0,"opened":[],"press1":["waiting","checking",null,11],"press2":["waiting","checking",null,3],"press3":["waiting","checking",null,3],"press4":["waiting","checking",null,3],"press5":["waiting","checking",null,3],"press6":["paid","","004c4e16",4],"press7":["already-done","saved","004c4e16",0],"press8":["already-done","saved","004c4e16",0]}
+ 242.0s PASS silent 2 (shielded): recipient +0 / +105, made 1, handed over 6 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 6
+ 251.5s   locked2: {"exit":0,"opened":[],"press0":["refused","wallet-refused",null,8]}
+ 270.9s   locked2: {"exit":0,"opened":[["pending","wallet-refused",true,true]],"press0":["paid","","00ef1a8d",17]}
+ 277.9s PASS locked 2 (both): recipient +1000006 / +106, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 281.0s   landed3: {"exit":"SIGKILL","opened":[]}
+ 318.0s   landed3: {"exit":0,"opened":[["stored","saved",false,true]],"press0":["already-done","saved","00893713",0]}
+ 325.1s PASS landed 3 (unshielded): recipient +1000007 / +0, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 355.0s   silent3: {"exit":0,"opened":[],"press1":["waiting","checking",null,10],"press2":["waiting","checking",null,3],"press3":["waiting","checking",null,3],"press4":["waiting","checking",null,3],"press5":["waiting","checking",null,3],"press6":["waiting","checking",null,3],"press7":["paid","","00cb868d",2],"press8":["already-done","saved","00cb868d",0]}
+ 362.0s PASS silent 3 (shielded): recipient +0 / +108, made 1, handed over 7 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 7
+ 371.4s   locked3: {"exit":0,"opened":[],"press0":["refused","wallet-refused",null,8]}
+ 391.0s   locked3: {"exit":0,"opened":[["pending","wallet-refused",true,true]],"press0":["paid","","00ef1971",18]}
+ 398.0s PASS locked 3 (both): recipient +1000009 / +109, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 418.0s PASS the recipient has 6000030 and 633, asked for 6000030 and 633
+ 418.0s transfer on a devnet: 9 payment(s), 0 failed; presses {"landed":[1,1,1],"silent":[7,6,7],"locked":[1,1,1]}
+   0.0s wallets: starting (recipient 7061792031373938323634343838363535)
+  30.2s wallets: ready
+  34.6s   elsewhere1: {"exit":"SIGKILL","opened":[]}
+  55.4s   elsewhere1B: {"exit":0,"opened":[],"restore":[true,"restored"],"press1":["paid","","002b6a52",18],"press2":["already-done","saved","002b6a52",0]}
+  62.4s PASS elsewhere 1 (unshielded): recipient +1000001 / +0, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+  74.3s   other1: {"exit":"SIGKILL","opened":[]}
+  91.4s   other1: {"exit":0,"opened":[["pending","checking",true,true]],"more0":["not-sent","app-bug",null,0],"press1":["paid","","0065ede2",15]}
+  98.4s PASS other 1 (shielded): recipient +0 / +102, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 108.1s   elsewhere2: {"exit":"SIGKILL","opened":[]}
+ 127.4s   elsewhere2B: {"exit":0,"opened":[],"restore":[true,"restored"],"press1":["paid","","00fe8fb0",17],"press2":["already-done","saved","00fe8fb0",0]}
+ 134.4s PASS elsewhere 2 (both): recipient +1000003 / +103, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 137.9s   other2: {"exit":"SIGKILL","opened":[]}
+ 158.1s   other2: {"exit":0,"opened":[["pending","checking",true,true]],"more0":["not-sent","app-bug",null,0],"press1":["paid","","00aa98d8",18]}
+ 165.1s PASS other 2 (unshielded): recipient +1000004 / +0, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 179.8s   elsewhere3: {"exit":"SIGKILL","opened":[]}
+ 199.4s   elsewhere3B: {"exit":0,"opened":[],"restore":[true,"restored"],"press1":["paid","","00586b12",17],"press2":["already-done","saved","00586b12",0]}
+ 206.5s PASS elsewhere 3 (shielded): recipient +0 / +105, made 1, handed over 1 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 219.5s   other3: {"exit":"SIGKILL","opened":[]}
+ 235.4s   other3: {"exit":0,"opened":[["pending","checking",true,true]],"more0":["not-sent","app-bug",null,0],"press1":["paid","","008a76ed",14]}
+ 242.4s PASS other 3 (both): recipient +1000006 / +106, made 1, handed over 2 time(s) as 1, in blocks 1; presses after the cut until it was said to be paid: 1
+ 262.5s PASS the recipient has 4000014 and 416, asked for 4000014 and 416
+ 262.5s transfer on a devnet: 6 payment(s), 0 failed; presses {"elsewhere":[1,1,1],"other":[1,1,1]}
+   0.0s wallets: starting (recipient 7061792031373938323634373532393834)
+  28.7s wallets: ready
+ 114.8s   gone1: {"exit":0,"opened":[],"press2":["waiting","checking",null,5],"gone":["dropped","did-not-land"]}
+ 133.8s   gone1: {"exit":0,"opened":[["dropped","did-not-land",true,true]],"press1":["paid","","00ae5992",17]}
+ 140.9s PASS gone 1 (unshielded): recipient +1000001 / +0, made 2, handed over 2 time(s) as 2, in blocks 1; presses after the cut until it was said to be paid: 1
+ 225.0s   gone2: {"exit":0,"opened":[],"press2":["waiting","checking",null,14],"gone":["dropped","did-not-land"]}
+ 266.0s   gone2: {"exit":0,"opened":[["dropped","did-not-land",true,true]],"press1":["paid","","00e373f1",38]}
+ 273.1s PASS gone 2 (shielded): recipient +0 / +102, made 2, handed over 2 time(s) as 2, in blocks 1; presses after the cut until it was said to be paid: 1
+ 357.1s   gone3: {"exit":0,"opened":[],"press2":["waiting","checking",null,20],"gone":["dropped","did-not-land"]}
+ 391.4s   gone3: {"exit":0,"opened":[["dropped","did-not-land",true,true]],"press1":["paid","","005f8099",32]}
+ 398.4s PASS gone 3 (both): recipient +1000003 / +103, made 2, handed over 2 time(s) as 2, in blocks 1; presses after the cut until it was said to be paid: 1
+ 418.4s PASS the recipient has 2000004 and 205, asked for 2000004 and 205
+ 418.5s transfer on a devnet: 3 payment(s), 0 failed; presses {"gone":[1,1,1]}

@@ -51,7 +51,7 @@ const MUTATIONS: Mutation[] = [
   one('D7', 'I60', "호출 일지에 배포를 섞음 (옛 판이 읽는 데이터베이스)", X,
     "const deploysName = `${name}-call-guard-deploys`;", "const deploysName = `${name}-call-guard-journal`;"),
   one('D8', 'I60', "배포한 적 없는 앱에도 배포 데이터베이스를 만듦", X,
-    ".some((x: { name?: string }) => x.name === deploysName); }", ".some(() => true); }"),
+    ".some((x: { name?: string }) => x.name === db); }", ".some(() => true); }"),
   one('D9', 'I60', "데이터베이스 목록을 못 읽는 브라우저에서 배포 기록을 안 봄", X,
     "catch { return true; } // not to be told", "catch { return false; } // not to be told"),
   // ---- I61: a landed one is kept whole, nothing is overwritten

@@ -1,0 +1,125 @@
+  28.1s wallet: ready
+  67.2s   deployer: {"exit":0,"deployed":"cf9d1682856e04e0941c7e54ed4059850b61dc21a7616db00c9556e8f21e9203","key":"(kept out of the log)","value":1}
+  69.7s   steps1-1-before: {"exit":"SIGKILL","opened":[],"new":true}
+ 127.3s   steps1-1-before: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+ 135.3s PASS steps1-1-before: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+ 138.9s   steps1-1-after: {"exit":"SIGKILL","opened":[],"new":true}
+ 199.5s   steps1-1-after: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+ 207.5s PASS steps1-1-after: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+ 228.1s   steps1-1-landed: {"exit":"SIGKILL","opened":[],"new":true}
+ 271.4s   steps1-1-landed: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+ 279.4s PASS steps1-1-landed: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+ 302.8s   steps1-2-before: {"exit":"SIGKILL","opened":[],"new":true}
+ 343.5s   steps1-2-before: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+ 351.5s PASS steps1-2-before: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+ 375.3s   steps1-2-after: {"exit":"SIGKILL","opened":[],"new":true}
+ 413.2s   steps1-2-after: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+ 421.2s PASS steps1-2-after: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+ 468.2s   steps1-2-landed: {"exit":"SIGKILL","opened":[],"new":true}
+ 493.0s   steps1-2-landed: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+ 501.0s PASS steps1-2-landed: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+ 544.0s   steps1-3-before: {"exit":"SIGKILL","opened":[],"new":true}
+ 564.8s   steps1-3-before: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+ 572.8s PASS steps1-3-before: chain +3, device 3, opened with saved 3/3, 1 press(es)
+ 614.9s   steps1-3-after: {"exit":"SIGKILL","opened":[],"new":true}
+ 636.4s   steps1-3-after: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+ 644.4s PASS steps1-3-after: chain +3, device 3, opened with saved 3/3, 1 press(es)
+ 701.4s   steps1-3-landed: {"exit":"SIGKILL","opened":[],"new":true}
+ 703.8s   steps1-3-landed: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+ 711.8s PASS steps1-3-landed: chain +3, device 3, opened with saved 3/3, 1 press(es)
+ 750.4s   adopt1-plain: {"exit":0,"deployed":"d53fc3e8e6a3250b81a6d862c321b7fa07846e79150f7c7224e346374e7883d3","key":"(kept out of the log)","value":1}
+ 786.1s   adopt1-plain: {"exit":0,"opened":[],"adopt":[true,1],"key":"(kept out of the log)","call":true,"value":2,"replace":[true,"authority-replaced",""]}
+ 787.3s   adopt1-plain: {"exit":0,"opened":[],"adopt":[true,0],"value":2}
+ 787.3s PASS adopt1-plain: same signing key true, it replaced the maintenance key true, device 2, chain 2, asked 1 then 0
+ 822.4s   adopt1-cut: {"exit":0,"deployed":"aad100597d664ba0c4eb8b809a5404edfe9f4aecc2132ca67c3da0a0190cdf92","key":"(kept out of the log)","value":1}
+ 824.3s   adopt1-cut: {"exit":"SIGKILL","opened":[],"cut":true}
+ 864.3s   adopt1-cut: {"exit":0,"opened":[],"adopt":[true,1],"key":"(kept out of the log)","call":true,"value":2,"replace":[true,"authority-replaced",""]}
+ 865.7s   adopt1-cut: {"exit":0,"opened":[],"adopt":[true,0],"value":2}
+ 865.7s PASS adopt1-cut: same signing key true, it replaced the maintenance key true, device 2, chain 2, asked 1 then 0
+ 869.3s   steps2-1-before: {"exit":"SIGKILL","opened":[],"new":true}
+ 925.5s   steps2-1-before: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+ 933.5s PASS steps2-1-before: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+ 938.1s   steps2-1-after: {"exit":"SIGKILL","opened":[],"new":true}
+ 997.4s   steps2-1-after: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+1005.4s PASS steps2-1-after: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+1025.6s   steps2-1-landed: {"exit":"SIGKILL","opened":[],"new":true}
+1062.8s   steps2-1-landed: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+1070.8s PASS steps2-1-landed: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+1095.1s   steps2-2-before: {"exit":"SIGKILL","opened":[],"new":true}
+1141.4s   steps2-2-before: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+1149.4s PASS steps2-2-before: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+1173.2s   steps2-2-after: {"exit":"SIGKILL","opened":[],"new":true}
+1213.5s   steps2-2-after: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+1221.5s PASS steps2-2-after: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+1259.4s   steps2-2-landed: {"exit":"SIGKILL","opened":[],"new":true}
+1278.9s   steps2-2-landed: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+1286.9s PASS steps2-2-landed: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+1328.3s   steps2-3-before: {"exit":"SIGKILL","opened":[],"new":true}
+1350.8s   steps2-3-before: {"exit":0,"opened":["checking","saved 3/3"],"join":true,"steps":["done"],"value":3}
+1358.8s PASS steps2-3-before: chain +3, device 3, opened with checking,saved 3/3, 1 press(es)
+1402.2s   steps2-3-after: {"exit":"SIGKILL","opened":[],"new":true}
+1423.7s   steps2-3-after: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+1431.7s PASS steps2-3-after: chain +3, device 3, opened with saved 3/3, 1 press(es)
+1487.7s   steps2-3-landed: {"exit":0,"opened":[],"new":true,"steps":["done"]}
+1490.0s   steps2-3-landed: {"exit":0,"opened":[],"join":true,"steps":["done"],"value":3}
+1498.0s FAIL steps2-3-landed: chain +3, device 3, opened with , 1 press(es)
+1536.3s   adopt2-plain: {"exit":0,"deployed":"39049891ea65aba46fe4075a4d7ecae52f2787c683ff1945e1d48f254231bff9","key":"(kept out of the log)","value":1}
+1571.6s   adopt2-plain: {"exit":0,"opened":[],"adopt":[true,1],"key":"(kept out of the log)","call":true,"value":2,"replace":[true,"authority-replaced",""]}
+1573.5s   adopt2-plain: {"exit":0,"opened":[],"adopt":[true,0],"value":2}
+1573.5s PASS adopt2-plain: same signing key true, it replaced the maintenance key true, device 2, chain 2, asked 1 then 0
+1615.1s   adopt2-cut: {"exit":0,"deployed":"5e899e5061fa36ba1e500d6236f048f5b6dfcf8b5fa8117101dd3c3c75a7c2ca","key":"(kept out of the log)","value":1}
+1616.7s   adopt2-cut: {"exit":"SIGKILL","opened":[],"cut":true}
+1656.6s   adopt2-cut: {"exit":0,"opened":[],"adopt":[true,1],"key":"(kept out of the log)","call":true,"value":2,"replace":[true,"authority-replaced",""]}
+1658.6s   adopt2-cut: {"exit":0,"opened":[],"adopt":[true,0],"value":2}
+1658.6s PASS adopt2-cut: same signing key true, it replaced the maintenance key true, device 2, chain 2, asked 1 then 0
+1664.1s   steps3-1-before: {"exit":"SIGKILL","opened":[],"new":true}
+1722.4s   steps3-1-before: {"exit":0,"opened":["checking","steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+1730.4s PASS steps3-1-before: chain +3, device 3, opened with checking,steps-left 1/3, 1 press(es)
+1734.2s   steps3-1-after: {"exit":"SIGKILL","opened":[],"new":true}
+1795.4s   steps3-1-after: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+1803.4s PASS steps3-1-after: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+1825.4s   steps3-1-landed: {"exit":"SIGKILL","opened":[],"new":true}
+1867.4s   steps3-1-landed: {"exit":0,"opened":["steps-left 1/3"],"join":true,"steps":["done"],"value":3}
+1875.4s PASS steps3-1-landed: chain +3, device 3, opened with steps-left 1/3, 1 press(es)
+1897.9s   steps3-2-before: {"exit":"SIGKILL","opened":[],"new":true}
+1932.8s   steps3-2-before: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+1940.8s PASS steps3-2-before: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+1964.5s   steps3-2-after: {"exit":"SIGKILL","opened":[],"new":true}
+2004.9s   steps3-2-after: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+2012.9s PASS steps3-2-after: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+2052.0s   steps3-2-landed: {"exit":"SIGKILL","opened":[],"new":true}
+2070.3s   steps3-2-landed: {"exit":0,"opened":["steps-left 2/3"],"join":true,"steps":["done"],"value":3}
+2078.3s PASS steps3-2-landed: chain +3, device 3, opened with steps-left 2/3, 1 press(es)
+2119.5s   steps3-3-before: {"exit":"SIGKILL","opened":[],"new":true}
+2136.7s   steps3-3-before: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+2144.7s PASS steps3-3-before: chain +3, device 3, opened with saved 3/3, 1 press(es)
+2186.5s   steps3-3-after: {"exit":"SIGKILL","opened":[],"new":true}
+2207.7s   steps3-3-after: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+2215.7s PASS steps3-3-after: chain +3, device 3, opened with saved 3/3, 1 press(es)
+2274.5s   steps3-3-landed: {"exit":0,"opened":[],"new":true,"steps":["done"]}
+2276.5s   steps3-3-landed: {"exit":0,"opened":[],"join":true,"steps":["done"],"value":3}
+2284.5s FAIL steps3-3-landed: chain +3, device 3, opened with , 1 press(es)
+2322.3s   adopt3-plain: {"exit":0,"deployed":"32e0ae9dda55688e85068831629887ff811c88889a492fde88a3a4bd87cebc10","key":"(kept out of the log)","value":1}
+2364.1s   adopt3-plain: {"exit":0,"opened":[],"adopt":[true,1],"key":"(kept out of the log)","call":true,"value":2,"replace":[true,"authority-replaced",""]}
+2365.3s   adopt3-plain: {"exit":0,"opened":[],"adopt":[true,0],"value":2}
+2365.4s PASS adopt3-plain: same signing key true, it replaced the maintenance key true, device 2, chain 2, asked 1 then 0
+2401.0s   adopt3-cut: {"exit":0,"deployed":"4f60f0cf43b1c4249ff4e6a4894c2f762864b62aed18c20356c08a8b1ca4a1f6","key":"(kept out of the log)","value":1}
+2402.2s   adopt3-cut: {"exit":"SIGKILL","opened":[],"cut":true}
+2442.0s   adopt3-cut: {"exit":0,"opened":[],"adopt":[true,0],"key":"(kept out of the log)","call":true,"value":2,"replace":[true,"authority-replaced",""]}
+2443.4s   adopt3-cut: {"exit":0,"opened":[],"adopt":[true,0],"value":2}
+2443.4s PASS adopt3-cut: same signing key true, it replaced the maintenance key true, device 2, chain 2, asked 0 then 0
+2443.5s steps and adopt on a devnet: 33 run(s), 2 failed
+
+steps2-3-landed and steps3-3-landed above were not cut: the page saw the block before this script did and finished (chain +3). The script now repeats such a run; that cut again, three times:
+  26.6s wallet: ready
+  64.8s   deployer: {"exit":0,"deployed":"ffff78870554ed15a88e1573c8357609da58e994db94c9c0298e47193ec6b3e5","key":"(kept out of the log)","value":1}
+ 123.9s   steps1-3-landed: {"exit":"SIGKILL","opened":[],"new":true}
+ 126.3s   steps1-3-landed: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+ 134.3s PASS steps1-3-landed: chain +3, device 3, opened with saved 3/3, 1 press(es)
+ 190.7s   steps2-3-landed: {"exit":"SIGKILL","opened":[],"new":true}
+ 193.9s   steps2-3-landed: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+ 201.9s PASS steps2-3-landed: chain +3, device 3, opened with saved 3/3, 1 press(es)
+ 256.0s   steps3-3-landed: {"exit":"SIGKILL","opened":[],"new":true}
+ 258.6s   steps3-3-landed: {"exit":0,"opened":["saved 3/3"],"join":true,"steps":["done"],"value":3}
+ 266.6s PASS steps3-3-landed: chain +3, device 3, opened with saved 3/3, 1 press(es)
+ 266.6s steps and adopt on a devnet: 3 run(s), 0 failed

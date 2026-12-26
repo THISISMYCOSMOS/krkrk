@@ -22,7 +22,7 @@ For looking things up once the code of START.en.md is in place. There is no need
 
 ### `advice.code`
 
-You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `contract-refused` (an `assert` in the circuit stopped it: nothing was sent, and the same press ends the same way, so `sendAgain` is false), `previous-done` (the request pressed first in another tab is finished: press now), `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing` ([the recipient's key](#paying-a-shielded-coin-to-somebody-else) is missing, nothing was sent), `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked` (the wallet is locked), `wallet-disconnected` (the connection to the wallet was lost, not sent), `wallet-permission` (the wallet does not allow this site: the same until it is allowed, so `sendAgain` is false), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and five for refusals: `wallet-refused` (the wallet did not approve. `status` `not-sent`: certainly not sent; `refused`: it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `node-refused` (the network did not accept it, usually because somebody else changed the same contract first; pressed again, it asks about the earlier one first and sends a new transaction), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
+You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `contract-refused` (an `assert` in the circuit stopped it: nothing was sent, and the same press ends the same way, so `sendAgain` is false), `previous-done` (the request pressed first in another tab is finished: press now), `did-not-land`, `steps-left` (work done with [`steps()`](#several-steps-that-belong-together-steps) got part of the way; press again to go on), `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing` ([the recipient's key](#paying-a-shielded-coin-to-somebody-else) is missing, nothing was sent), `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked` (the wallet is locked), `wallet-disconnected` (the connection to the wallet was lost, not sent), `wallet-permission` (the wallet does not allow this site: the same until it is allowed, so `sendAgain` is false), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and five for refusals: `wallet-refused` (the wallet did not approve. `status` `not-sent`: certainly not sent; `refused`: it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `node-refused` (the network did not accept it, usually because somebody else changed the same contract first; pressed again, it asks about the earlier one first and sends a new transaction), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
 
 Automatic backup: `auto-backup-on`, `auto-backup-off` and `auto-backup-unavailable` are results of `keepBackup()` and `stopKeepingBackup()`; `auto-backup-paused` (permission is needed again) and `auto-backup-other` (another device wrote the file) also come through `onBackup`. Why something could not go: `not-enough-funds` (too little DUST or token), `storage-full` (no space on the device). When it stopped before sending, the sentence says so.
 
@@ -115,6 +115,27 @@ const cg = await startCallGuard({ ...options, wallet });
 - The proof server is not asked beforehand. When it cannot be reached, `network-down` names it before any wallet window opens.
 - Leave `wallet` out when somebody else pays the fee: the DUST of this wallet does not matter then.
 - While an earlier request is still open there is no check: that press hears how the earlier one ended or sends the same transaction on, which takes no new DUST.
+
+## Several steps that belong together: `steps`
+
+Work made of several calls in order, such as settling an auction. Called one by one with `callTx` and pressed again from the start after a cut, the contract refuses the first call for ever, or, where it does not check, takes it twice. `steps` writes down which steps are done and goes on from the next one.
+
+```ts
+const r = await contract.steps(`settle:${auctionId}`, [
+  (c) => c.callTx.reveal(auctionId),
+  (c) => c.callTx.claimItem(auctionId),
+  (c) => c.callTx.claimProceeds(auctionId),
+]);
+if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r.step: 멈춘 단계
+```
+
+- **The name.** It names this one piece of work. Give the same name at every press of it, and another name to other work. The same name with another number of steps is `app-bug`, and nothing is sent. If a new version changes the order or the content of the steps, change the name too: that is not noticed.
+- **One step is one call.** Call one of `c.callTx`, `c.callTxWith()` or `c.batch()` and return its answer. The function of a step that is done is not called again. What a later step needs from an earlier one it reads from the chain or the private state, not from `r.results`.
+- **Nothing goes by itself.** Opened again, `steps-left` ("1 of 3 steps are done") comes in `cg.recovered` and `onChange`, with `steps: { name, done, of }`. The same button goes on.
+- **The step it stopped at.** You get that call's own sentence and `sendAgain`. While a call could still land it is not made again. Where there is no room to write it down, it is not made.
+- **Backup.** How far it got travels in the backup, so another device goes on. A file does not know the steps done after it was made. Each piece of work counts as one item in a backup (up to 10,000 in a file).
+- **When you do not need it.** If the contract shows how far the work is, reading the ledger before each call and skipping what is done works too.
+- **What was checked.** Three steps, cut at nine points. Called one by one and pressed again from the start, a contract that keeps the order never got done in 9 of 9, and one that does not check took a call twice in 9 of 9. With `steps`, both contracts were done after one more press and nothing landed twice (`test/logs/steps-probe.txt`, a fake chain). On a local devnet the nine points were cut 28 times, each at least three times: all 28 were done after one more press, and the chain's own count rose by exactly three (`test/logs/move-devnet.txt`).
 
 ## When the app holds the wallet itself: releasing the coins of a transaction that was not sent
 
@@ -221,6 +242,56 @@ A name is text (up to 32 bytes of UTF-8, as `pad(32, …)` in Compact) or 32 byt
 
 `done-elsewhere` changes nothing in this device's private data. Data that changed on the other device has to come over with a backup file made there.
 
+## Paying out of the wallet, once: `transfer`
+
+`cg.transfer({ paymentId, outputs })` calls the wallet's `makeTransfer` and `submitTransaction` for the app. `submitTransaction` answers nothing, so an app that starts again from `makeTransfer` when no answer came makes a second transaction, and the money can go out twice. `transfer` writes the transaction down first and, however often it is pressed, sends **the same one**.
+
+```ts
+const cg = await startCallGuard({ providers, name, indexerUri, wallet: connectedApi });
+const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded', type, value: 5_000_000n, recipient }] });
+if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r.advice.text);
+```
+
+`wallet` is the connected API the connector gave (`await window.midnight.<wallet>.connect(networkId)`). `paymentId` is the app's own name for this payment (an order number): the same at every press of one payment, another one for another payment. Paying one person the same amount twice can be right, so without that name the two cannot be told apart.
+
+| Cut off | Opened or pressed again |
+|---|---|
+| Before the wallet gave a transaction (refused in its window too) | Nothing was sent. `not-sent`; the next press has the wallet make a new one |
+| After that, before it was handed over | The transaction that was written down goes at the next press. The wallet's window does not open again |
+| Handed over and no answer, the wallet locked, refused by the node | On chain: `already-done` with its `txId`. If not: `checking`, `wallet-refused` or `node-refused` with `sendAgain: true`, and the same transaction is sent on |
+| Not on chain when its time to live and two minutes are over | `did-not-land`. The next press makes a new one |
+| The same `paymentId` with another recipient, token or amount | Not sent. `app-bug` |
+
+- **Nothing goes by itself.** A payment that was cut off goes at the next press only: the person may have closed the page to stop it. Opened again, `cg.recovered` and `onChange` have a `Recovery` with `payment: { paymentId, txId? }`.
+- **Paid stays paid.** The same `paymentId` pressed months later is `already-done`.
+- **Backups.** Who got how much, and for what, is kept encrypted beside the private data and is in the backup file. A file made while a payment was on its way lets the other device send the same transaction on. One payment counts as one piece of data in a backup (up to ten thousand in one file).
+- **When the node refuses it,** no new transaction is made at once, unlike for a call (I110). The same one is sent again, and a new one is made only when its time to live is over (an hour in Lace 2.5.3): waiting is better than paying twice.
+- **What it cannot know.** Another device without the backup, another wallet account and a device whose storage was cleared do not know the earlier payment. With a backup, what happened after the file was made is not known either: two devices that restored one file and each press after that transaction's time is over make two. For large sums keep `paymentId` and `txId` on a server too.
+- **Coins the wallet holds.** When the tab closes right after the wallet gave the transaction, that transaction is lost. The wallet may hold its coins until its time to live is over, and the connector has no way to let them go.
+- **What was checked.** On a local devnet, ten kinds of cut, three times each: 30 payments, judged by the recipient's balance. In all 30 one transaction landed and the amount was right. One more press after the cut was enough; only where the person kept pressing every few seconds while nothing answered was it 6 or 7 (`test/logs/transfer-devnet.txt`). The wallet was the official testkit's adapter with a `makeTransfer` that takes the steps of Lace 2.5.3. The real Lace extension has not been tried yet.
+
+## Moving the data people already have: `adopt`
+
+When an app that has users adds call-guard, their private data is still in the old store. With `adopt`, `join` asks for it, only when this device never held that data, and moves it. `old` is the store the app used (here the `levelPrivateStateProvider` of midnight-js 6).
+
+```ts
+const voting = await cg.join(spec, {
+  adopt: async ({ accountId }) => {
+    const at = old.forContract(spec.contractAddress);
+    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress) };
+  },
+});
+```
+
+- **When it is asked.** Only when this device never held data for that contract and name, and no restore was cut off. With two tabs open, one asks; while a restore runs, it waits ([INVARIANTS](INVARIANTS.md) I180, Korean). Whether the contract is at that address is looked at first.
+- **What it gives.** `{ state, signingKey }`. When the old store has no signing key, say so with `signingKey: null`; left out, it stops with `app-config`: moved without it, the deployer would lose the key that maintains the contract. When there is no data, return `null`, and `state-missing` stays as it is.
+- **`accountId`.** The coin public key of the wallet account in use. If the old store did not keep accounts apart, check here that the data is this person's.
+- **When reading fails.** If it throws, or gives no answer in 30 s, that is `join-failed` and nothing is written. The person is not told to join as new. It is asked again the next time.
+- **Order of writing.** The signing key, then the state. A tab closed in between asks again and ends the same. A different signing key already on this device is replaced only when the chain takes the old one and not this one (I181).
+- **`joinAsNew(spec, <the old value>)` does not do it.** The signing key does not come along (the official SDK draws a new one), restoring a backup can replace the moved data without a word, and data the app removed comes back. In 20 rounds in real Chromium `joinAsNew` lost the signing key 20 times; with `adopt` it was there 20 times (10 of them with the browser killed, `test/logs/adopt-browser.txt`).
+- **The old store is not touched.** Removing it is the app's decision; do it once there is a backup. Left there, a device whose storage was cleared starts again from the value before the move (a backup file can still be restored over it, I182).
+- **If the app is rolled back to its older version,** requests made there are only in the old store, and `adopt` is not asked again by the newer version. An app that may be rolled back has to compare the two stores itself.
+
 ## Backup and restore
 
 `makeBackup()` gives `{ ok: true, file, code, advice }` or `{ ok: false, advice }`; `restoreBackup(file, code)` gives `{ ok, advice, report? }`. Neither throws, and nothing is sent to a server. `report` is for a developer's log (keys and state hashes; no data, no code).
@@ -306,7 +377,7 @@ All this path knows is that a file with everything stored now was made on this d
    - When a refused one is deployed again with other data, arguments, code or key and lands more than 30 s later, there are two contracts. Both addresses are told. Pressed again as it was, there is one (I73).
    - A deployment record that cannot be read blocks new deployments; the app's team has to look at it through `cg.deployGuard`.
 2. **The device secret gives no protection against code or people on this device.** Whoever can run code on this site or read this browser profile can read the private data and the recovery code. Clearing browser data removes the private state, the journal, the secret and the recovery code together; only the backup file is left. Private windows are cleared on close; Safari can clear storage of sites not used for a while.
-3. **Private state already in another store (e.g. the app's own `levelPrivateStateProvider`) is not moved.** The start path shows `state-missing` for it.
+3. **Private state in another store (e.g. the app's own `levelPrivateStateProvider`) is not looked for.** The start path shows `state-missing`. To move it, give `join` an [`adopt`](#moving-the-data-people-already-have-adopt).
 4. **A person's decision is not made for them.** Only a sentence is shown; choosing (`cg.guard.resolve`) is outside the start path. So are `device-secret-changed` and a `store-other-network` whose network no longer exists (a re-created testnet): do not clear the store; start with another `name` and bring a backup in with `restoreBackup()` (after a re-created testnet an old file cannot be used), or use `archive()` and `rebaseNetwork()` of `cg.vault`.
 5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
 6. On an account switch, call `startCallGuard` again for that account. Several circuits in one transaction are not sent (`not-sent`).

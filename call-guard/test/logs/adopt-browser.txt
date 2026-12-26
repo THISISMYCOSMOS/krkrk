@@ -1,0 +1,21 @@
+   5.5s ok    round 1: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+   9.3s ok    round 2: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  13.5s ok    round 3: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  23.2s ok    round 4: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  27.8s ok    round 5: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  32.1s ok    round 6: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  36.0s ok    round 7: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  40.9s ok    round 8: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  50.1s ok    round 9: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  54.1s ok    round 10: call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  64.2s ok    round 11, killed 0 ms into it (opening): call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  69.1s ok    round 12, killed 107 ms into it (moving): call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+  74.6s ok    round 13, killed 1414 ms into it (ready): call ok with votes 2, signing key kept, asked 0 time(s) by two tabs
+  80.2s ok    round 14, killed 1117 ms into it (ready): call ok with votes 2, signing key kept, asked 0 time(s) by two tabs
+  86.4s ok    round 15, killed 2276 ms into it (ready): call ok with votes 2, signing key kept, asked 0 time(s) by two tabs
+  97.0s ok    round 16, killed 238 ms into it (moving): call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+ 102.4s ok    round 17, killed 1211 ms into it (ready): call ok with votes 2, signing key kept, asked 0 time(s) by two tabs
+ 107.2s ok    round 18, killed 499 ms into it (moving): call ok with votes 2, signing key kept, asked 0 time(s) by two tabs
+ 111.9s ok    round 19, killed 618 ms into it (moving): call ok with votes 2, signing key kept, asked 1 time(s) by two tabs
+ 116.8s ok    round 20, killed 932 ms into it (ready): call ok with votes 2, signing key kept, asked 0 time(s) by two tabs
+ 116.9s way adopt: 20/20 right, 10 of them with the browser killed (4 inside join, 1 while call-guard was opening, 5 just after); opening and moving takes 1477 ms, join alone 847 ms (median)

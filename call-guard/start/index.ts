@@ -27,6 +27,9 @@ import { createBackups, type BackupResult, type KeepResult, type RestoreResult }
 import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
+import { adoptInto, type Adopt } from './adopt.ts';
+import { createSteps, noted, type Step, type StepsOutcome } from './steps.ts';
+import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { inLine, walletLine } from './wallet.ts';
@@ -38,6 +41,9 @@ export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
+export type { Adopt, OldData } from './adopt.ts';
+export type { Step, StepResult, StepsOutcome } from './steps.ts';
+export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
 export interface StartOptions {
@@ -76,8 +82,9 @@ export interface StartOptions {
    * most, and a request that is certain to fail stops there, before anyone waits for it: 'wallet-disconnected', 'not-enough-funds' (no
    * DUST at all), 'other-network', 'network-down'. Whatever it does not say for certain changes nothing (I173). Left out: not asked.
    * Leave it out too when somebody else pays the fee: the DUST of this wallet says nothing then.
+   * transfer() needs its makeTransfer and submitTransaction.
    */
-  wallet?: WalletToAsk;
+  wallet?: WalletToAsk & Partial<TransferWallet>;
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
 }
@@ -90,6 +97,10 @@ export interface StartEnvironment {
   journal?: JournalStore;
   /** The journal of deployments: another store than `journal`. With `journal` and without it, deploy() sends nothing. */
   deployJournal?: JournalStore;
+  /** The journal of payments: a third store. With `journal` and without it, transfer() sends nothing. */
+  transferJournal?: JournalStore;
+  /** What transfer() reads of the wallet's transaction (default: the ledger package). */
+  transferTools?: TransferTools;
   /** The second place of every stored value (I80). With `journal` or `levelFactory` and without it: none. */
   copies?: CopyStore;
   /** Wraps the vault for the guard and everything else in here (not for the app's own view): for a test that cuts between its steps. */
@@ -140,6 +151,10 @@ export interface Recovery {
   deployment?: { contractAddress: string; privateStateId?: string; kind?: string; onChain: boolean };
   /** Only on a replacement of a contract's signing key (replaceAuthority()) that was cut off. outcome 'stored': the new key counts, and it is on this device. */
   authority?: { contractAddress: string };
+  /** Only on steps (contract.steps()) that were cut off: `done` of `of` are done. sendAgain: calling the same steps again goes on with the next one. */
+  steps?: { name: string; contractAddress: string; privateStateId?: string; done: number; of: number };
+  /** Only on a payment (transfer()) that was cut off. outcome 'stored': the chain shows it, under txId. sendAgain: pressing this payment again sends the same transaction on. */
+  payment?: { paymentId?: string; txId?: string };
   /**
    * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
@@ -190,14 +205,26 @@ export interface Joined {
    * calls, a circuit this contract does not have, or one with `once`.
    */
   batch(calls: readonly { circuit: string; args?: readonly unknown[] }[], options?: CallTxOptions): Promise<CallOutcome>;
+  /**
+   * Calls that belong together, one after another, gone on with after a cut (I187-I189):
+   *   contract.steps(`settle:${id}`, [(c) => c.callTx.reveal(id), (c) => c.callTx.claimItem(id), (c) => c.callTx.claimProceeds(id)])
+   * Pressed again with the same name, the steps that are done are not called: their results come from this device. It stops at the
+   * first one that is not done (`step`, with that call's advice). Throws for a name or list that is wrong, and what a function of
+   * yours throws; the calls themselves never throw.
+   */
+  steps(name: string, list: readonly Step[]): Promise<StepsOutcome>;
   /** The handle findDeployedContract returned (its own callTx is not guarded: use the one above). */
   deployed: any;
 }
 export type JoinResult = { ok: true; contract: Joined } | { ok: false; advice: Advice; error: unknown };
 
 export interface StartSession {
-  /** Attach to a deployed contract. Opens the state this device holds; never makes a new one (N1). */
-  join(spec: JoinSpec): Promise<JoinResult>;
+  /**
+   * Attach to a deployed contract. Opens the state this device holds; never makes a new one (N1).
+   * adopt (I180-I182): for an app that had users before call-guard. Asked once, when this device never held anything for this key:
+   * what it gives (the state and the signing key of the old store) is moved in, and the old store is left as it is.
+   */
+  join(spec: JoinSpec, options?: { adopt?: Adopt }): Promise<JoinResult>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
   joinAsNew(spec: JoinSpec, initialPrivateState: unknown): Promise<JoinResult>;
   /**
@@ -215,6 +242,13 @@ export interface StartSession {
    * throws, except for a spec that is wrong before any person sees the page.
    */
   replaceAuthority(spec: AuthoritySpec): Promise<AuthorityOutcome>;
+  /**
+   * Pays out of the person's wallet, once per paymentId (I183-I186): the connector's makeTransfer, then submitTransaction, with the
+   * transaction written down on this device (and in its backups) in between. Pressed again after no answer, a closed tab or a refusal it
+   * sends the same transaction, never a second one; pressed again when it is paid it says so ('already-done', txId). Needs
+   * StartOptions.wallet. Never throws, except for a spec that is wrong before any person sees the page.
+   */
+  transfer(spec: TransferSpec): Promise<TransferOutcome>;
   /** Look at the chain for every open call now (also run at start and by the built-in watch). */
   recover(): Promise<Recovery[]>;
   /**
@@ -327,7 +361,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const providers = { ...given, config, privateStateProvider: vault };
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = Object.create(given.midnightProvider);
-    providers.midnightProvider.submitTx = async (tx: unknown) => { await backups.beforeHandOver(t.backupMs ?? 1500); return given.midnightProvider.submitTx(tx); };
+    providers.midnightProvider.submitTx = async (tx: unknown) => { await steps.handing(); await backups.beforeHandOver(t.backupMs ?? 1500); return given.midnightProvider.submitTx(tx); };
   }
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp();
@@ -339,7 +373,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
   const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
     const { key, id, circuitId } = e.entry;
-    const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
+    const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT || circuitId === PAYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
     const cancel = async () => {
       const c = await g.cancel(key, { id }).catch(() => null);
       if (c === null || c.reason === 'busy') { if (stalled.has(id)) { stalled.set(id, row(adviceForStall(e.stage, ctx, true))); tellRows(); } }
@@ -371,7 +405,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
     holdUntold: true,
-    journal,
+    journal: noted(journal, (e) => steps.begun(e)), // I187
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
     onEvent: (e) => seen(guard, e),
@@ -409,15 +443,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
     return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
   };
+  const there = async (db: string, store: JournalStore | null | undefined) => {
+    if (store !== undefined) return store !== null;
+    try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === db); } catch { return true; } // not to be told: opened, which makes an empty one
+  };
   const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploys = createDeploys({
     ...release,
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
-    exists: async () => {
-      if (deployJournal !== undefined) return deployJournal !== null;
-      try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === deploysName); } catch { return true; } // not to be told: opened, which makes an empty one
-    },
+    exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, ...(env.liveness ? { liveness: env.liveness } : {}),
     build: async (p, o) => (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o),
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
@@ -429,6 +464,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { const own = lined(); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
+  const payName = `${name}-call-guard-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
+  const transfers = createTransfers({
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
+    ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, ...(env.liveness ? { liveness: env.liveness } : {}),
+    timing: t, during: backups.during, beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
+  });
+  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
+    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
@@ -463,26 +507,28 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
   async function recover(): Promise<Recovery[]> {
-    const rs = await settleEvery(), keys = await authority.settleAll(); backups.look();
-    return [...keys, ...(await withNews(rs)).map((r) => view(r))];
+    const rs = await settleEvery(), far = await steps.settleAll(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
+    return [...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
   }
-  const first = await withNews(await stage('start-failed', settleEvery)), firstKeys = await authority.settleAll().catch((): Recovery[] => []); backups.look();
-  const recovered = [...firstKeys, ...first.map((r) => view(r))];
+  const all = await withNews(await stage('start-failed', settleEvery)), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
+  const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
     during = null; last = rs; if (rs.some(isNews)) void keepNews(rs);
-    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
+    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...extra]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+    const paying = transfers.waiting();
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra);
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
   async function changed(which: 'calls' | 'deploys', rs: SettleResult[]): Promise<void> {
     const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length;
     now[which] = rs; backups.look();
+    if (rs.some(steps.covers)) void steps.settleAll().then((far) => { if (far.length) tellRows(far); }, () => {}); // "2 of 3"
     if (!now[other].length) { if (which === 'calls' || !none) change(rs); return; }
     const before = now[other];
     const open = new Set((await (other === 'calls' ? guard : deploys.guard!).pending().catch(() => ({ entries: [] as { id: string }[] }))).entries.map((e) => e.id));
@@ -582,7 +628,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
-    return { ok: true, contract: { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, deployed } };
+    const joined: Joined = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, steps: (name, list) => steps.steps(joined, name, list), deployed };
+    return { ok: true, contract: joined };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => show(codeOfCause(error) ?? 'join-failed');
@@ -618,8 +665,9 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
 
   return {
-    async join(spec) {
+    async join(spec, { adopt } = {}) {
       checkSpec(spec);
+      if (adopt !== undefined && (typeof adopt !== 'function' || spec.privateStateId === undefined)) throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey } of the old store, for a spec with a privateStateId (a signing key alone: cg.vault.setSigningKey())');
       const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
@@ -627,11 +675,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         // nothing stored for this address: is it the address that is wrong? ("bring it from a backup" would not help then)
         if (error instanceof VaultStateMissingError) {
           try { await contractThere(spec.contractAddress); }
-          catch (other) { if (codeOfCause(other) === 'wrong-contract') return { ok: false, advice: show('wrong-contract'), error: other }; }
+          catch (other) { if (adopt || codeOfCause(other) === 'wrong-contract') return { ok: false, advice: joinAdvice(other), error: other }; }
           missing.add(spec.contractAddress.toLowerCase());
           if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
         }
-        return { ok: false, advice: joinAdvice(error), error };
+        const moved = adopt && error instanceof VaultStateMissingError
+          ? await adoptInto({ name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, waitMs: t.contractWaitMs ?? 30_000 }, spec.contractAddress, spec.privateStateId, adopt).catch((e) => ({ advice: joinAdvice(e), error: e }))
+          : 'none';
+        if (typeof moved === 'object') return { ok: false, ...moved };
+        if (moved !== 'there') return { ok: false, advice: moved === 'cut' ? show('restore-unfinished') : joinAdvice(error), error };
       }
       // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
       if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
@@ -656,14 +708,15 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     async replaceAuthority(spec) { try { return await authority.replace(spec); } finally { backups.look(); } },
     async deploy(spec) { try { const no = await stoppedFirst(deploys.guard, () => true); if (no) return no; const r = await deploys.deploy(spec); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
+    async transfer(spec) { try { return await transfers.transfer(spec); } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during);
       // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
       // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
       for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
-      const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
-    get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
+      const keys = r.ok ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
+    get recovered() { transfers.heard(firstKeys); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
@@ -671,6 +724,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { ended = true; watch.stop(); deploys.stop(); authority.stop(); backups.stop(); },
+    stop: () => { ended = true; watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); },
   };
 }

@@ -113,7 +113,10 @@ export function createAuthority(d: AuthorityDeps) {
   const row = (address: string, is: keyof typeof CODE): Recovery => ({ key: `authority:${address}`, outcome: OUTCOME[is], detail: `maintenance signing key of ${address}: ${is}`, sendAgain: is === 'gone', advice: say(CODE[is]), authority: { contractAddress: address } });
 
   /** Every contract with a key on its way: [] when there is none. A contract being replaced right now, in any tab, is left to that press. */
-  async function settleAll(): Promise<Recovery[]> {
+  /** One at a time: recover() while the watch is looking waits for it and looks itself, or it would pass over that contract and answer too early. */
+  let looking: Promise<unknown> = Promise.resolve();
+  const settleAll = (): Promise<Recovery[]> => { const mine = looking.then(settleEach); looking = mine.catch(() => {}); return mine; };
+  async function settleEach(): Promise<Recovery[]> {
     const rows: Recovery[] = [];
     for (const address of new Set((await nexts()).map((x) => x.address))) {
       const s = await d.locks.request(lockOf(address), { mode: 'exclusive', ifAvailable: true }, async (lock) => (lock ? settle(address).catch((): Stand => ({ is: 'offline' })) : null));
