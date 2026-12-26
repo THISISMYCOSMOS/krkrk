@@ -75,14 +75,15 @@ One request is two writes: one right before it is sent, and one about a second a
 | When | What happens | What the person is told |
 |---|---|---|
 | Setting up the backup | It is not ready. No other way is taken by itself | "The app's backup store could not be reached, so the backup is not ready. Please try again, or save a backup file instead." |
-| The first request of a contract (one without private data: a request before this device's first backup), a deployment, replacing a signing key, a payment, steps on a contract without private data | Waits 10 seconds and **does not send**. The wallet's window is not opened either (unless the store goes down while it is open) | "This request was not sent, because the backup could not be written first. Please press again." |
-| Later requests | Waits 3 seconds and sends. The result has `backup: 'behind'`. It is uploaded again by itself: after 30 seconds and then less and less often, when the internet is back, when the page is looked at again | The notice stays: "The last change is not in the backup yet. …" |
-| Later requests, `strict: true` | Does not send | As in the second row |
+| Requests, deployments, replacing a signing key, payments, steps (I248) | Waits up to 10 seconds for an answer and **does not send**. The wallet's window is not opened either (unless the store goes down while it is open) | "This request was not sent, because the backup could not be saved first. Please press again in a little while. If this goes on, press the backup button and choose another way." |
+| The app wrote `strict: false`, and it is not the first request of its contract | Waits 3 seconds and sends. The result has `backup: 'behind'`. It is uploaded again by itself: after 30 seconds and then less and less often, when the internet is back, when the page is looked at again. A deployment, a payment, a key replacement and steps on a contract without private data still wait | The notice stays: "The last change is not in the backup yet. …" |
 | Restoring | Nothing is changed | Not reached and nothing under this code are different sentences |
 
-If your data is worth much, switch on `strict: true`. The default does not let the whole app stop because one store does.
+**When the store stays away** the person presses the backup button (`setUpBackup(screen)`). `ask` is called once: closing it waits, 1 saves a backup file, 2 goes on without a backup. 2 ends by itself once the store is back and has taken a backup. After 1 the backup button brings the backups back to the store. An app that gives no `ask` needs buttons for `cg.setUpBackup({ with: 'file' })` and `cg.continueWithout()`.
 
-For "save a backup file instead", a button can call `cg.setUpBackup({ with: 'file' })`.
+**What it costs (measured with a fake wallet and chain, one request, the middle value):** 0.03 s with a store that answers at once, 0.33 s with one that needs 0.15 s for an answer, 3.0 s with one that needs 1.5 s. It is two round trips.
+
+With `strict: false` requests go although the store is down. If the device is lost meanwhile, the results of those requests cannot be brought back, and it may send without knowing that another device goes on.
 
 ## Two devices
 
@@ -92,8 +93,9 @@ For "save a backup file instead", a button can call `cg.setUpBackup({ with: 'fil
 - It is asked before the wallet opens. If it is certain that the request will not be sent, neither the proof nor the wallet's window is started.
 - **Going on with the old device all the same** takes two presses. The first press of `continueWithout()`, or of a backup in another place (`setUpBackup({ with: 'file' })`), gives `ok: false` and says "If you use both, their data grows apart and cannot be put together again, so please use only one." The same button once more goes on. The new device's backup is not written over then either.
 - If the new device's backup is gone from the store, `takeOver()` has nothing to bring. It says to make a backup file on that device, and one more press goes on with the older data of this one.
-- If the old device cannot reach the store it does not know that the new one goes on, and may send. The result of that request has `backup: 'behind'`. With `strict: true` it does not send then either.
+- If the old device cannot reach the store it does not know that the new one goes on, but it sends nothing until it can. If the app wrote `strict: false` it may send, and the result of that request has `backup: 'behind'`. While a person goes on without a backup it may send too.
 - A device that moves its backups from the store to a file writes "an old one" into the backup it leaves in the store. When another device wants to bring that one over it is told first (`backup-older`), and one more press brings it. While the store cannot be reached this cannot be written; it is written once it can.
+- When a development network is made anew under the same name, the backup of the old network stays in its place and new ones go to another place (id) beside it (I245).
 - The data of two devices is not merged. If they went separate ways already, it is `backup-parted`. Restoring once more goes on with the backup (I244).
 
 ## Deleting it

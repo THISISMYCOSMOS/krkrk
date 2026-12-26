@@ -208,10 +208,10 @@ test('8 a step on a contract without private data whose earlier call was refused
   w.p.shelf.mode = 'error'; assert.equal(told(await c.steps(NAME, other)), '1: not-sent backup-first again'); assert.equal(asked, n, 'the wallet'); assert.deepEqual(w.a.times(), [0, 0, 0]);
   w.p.shelf.mode = 'up'; assert.equal(told(await c.steps(NAME, other)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop();
 });
-test('4 steps on a contract without private data are all that knows what is done: none goes before its envelope, also when the store goes down while the window is open', async () => {
-  const w = new Together(), hooks: Hooks = {}; w.more = QUICK; const s = await w.open(undefined, { hooks }); await w.p.ready(s); const c = await room(s, { plain: true }); let n = 0; hooks.asked = () => { if (++n === 2) w.p.shelf.mode = 'error'; };
+test('4 steps on a contract without private data are all that knows what is done: none goes before its envelope, also when the store goes down while the window is open', async () => { for (const opts of [{}, { strict: false }]) {
+  const w = new Together(), hooks: Hooks = {}; w.opts = opts; w.more = QUICK; const s = await w.open(undefined, { hooks }); await w.p.ready(s); const c = await room(s, { plain: true }); let n = 0; hooks.asked = () => { if (++n === 2) w.p.shelf.mode = 'error'; };
   const r = await c.steps(NAME, THREE); assert.equal(told(r), '2: not-sent backup-first again'); assert.deepEqual([n, ...w.a.times()], [2, 1, 0, 0]); w.p.shelf.mode = 'up'; assert.equal(told(await c.steps(NAME, THREE)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop();
-});
+} });
 test('4 steps on a contract with private data, the store down: none goes; strict: false: each goes as any later request does, and the result of the steps says that the backup is behind', async () => {
   const v = new Together(); v.more = QUICK; const y = await v.open(); await v.p.ready(y); const cy = await room(y, { fresh: true }); assert.equal(said(await cy.callTx.reveal(0n)), 'ok'); await wait(60); v.p.shelf.mode = 'error'; assert.equal(told(await cy.steps(NAME, THREE)), '1: not-sent backup-first again'); assert.deepEqual(v.a.times(), [1, 0, 0]);
   v.p.shelf.mode = 'up'; assert.equal(told(await cy.steps(NAME, THREE)), 'ok'); assert.deepEqual(v.a.times(), [2, 1, 1]); y.stop();

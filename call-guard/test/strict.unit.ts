@@ -25,7 +25,7 @@ const STOPPED = 'not-sent backup-first again';
   assert.ok(added[0][0] <= 500 && added[1][0] <= 500, `in the middle: ${added}`); assert.ok(added[0][1] <= 1_500 && added[1][1] <= 1_500, `at the worst: ${added}`); assert.ok(added[2][1] <= 3_500, `${added}`);
   ok(`what a press waits longer, in the middle and at the worst: a store that answers at once ${added[0].join(' and ')} ms, in 150 ms ${added[1].join(' and ')} ms, in 1.5 s ${added[2].join(' and ')} ms; every request was in its envelope`);
 }
-const ready = async (opts = {}) => { const w = world(), hooks: Hooks & { n: number } = { n: 0 }; hooks.asked = () => { hooks.n++; }; const s = await w.p.open(w.d, { more: { timing: { ...QUICK.timing, retryMs: 40 } }, hooks, opts }); await w.p.ready(s); const c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); await until('quiet', () => (s.notices.at(-1) ?? null) === null); return { ...w, s, c, hooks }; };
+const ready = async (opts = {}, timing: Record<string, number> = { ...QUICK.timing, retryMs: 40 }) => { const w = world(), hooks: Hooks & { n: number } = { n: 0 }; hooks.asked = () => { hooks.n++; }; const s = await w.p.open(w.d, { more: { timing }, hooks, opts }); await w.p.ready(s); const c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); await until('quiet', () => (s.notices.at(-1) ?? null) === null); return { ...w, s, c, hooks }; };
 /** Pressed while the store is down: not sent, the wallet was not asked, and the button of the sentence is offered. */
 const stopped = async (w: Awaited<ReturnType<typeof ready>>, lang: 'ko' | 'en' = 'en') => {
   const n = sent(w.io).length, asked = w.hooks.n, needs = w.s.needs.length, r = await w.c.vote('2'); assert.equal(said(r), STOPPED); assert.ok(r.advice.text.startsWith(SAY.notWritten[lang])); assert.match(r.advice.text, lang === 'en' ? /If this goes on, press the backup button and choose another way/ : /계속 이러면 백업 버튼을 눌러 다른 방법을/);
@@ -61,7 +61,8 @@ const newKey = async (s: Page, key: string) => { await s.vault.getSigningKey(ADD
     const w = await ready(strict === undefined ? {} : { strict }); let k = 0; w.p.shelf.during = () => { if (++k === 1) void newKey(w.s, '7'.repeat(64)); }; w.hooks.asked = () => { w.hooks.n++; k = 0; };
     const r = await w.c.vote('2'); assert.equal(said(r), 'ok', `strict: ${strict}`); assert.ok(w.p.shelf.puts.length < 12, `${w.p.shelf.puts.length} writes`); await w.p.allHeld(); w.s.stop();
     // it never ends: a few times, and then it is said. No timer at work without a pause
-    const v = await ready(strict === undefined ? {} : { strict }); let i = 0; v.p.shelf.during = () => { void newKey(v.s, (++i).toString(16).padStart(64, '0')); }; const n = v.p.shelf.puts.length, q = await v.c.vote('2'); assert.ok(['ok', 'ok behind', STOPPED].includes(said(q)), said(q)); assert.ok(v.p.shelf.puts.length - n < 40, `${v.p.shelf.puts.length - n} writes`); v.p.shelf.during = undefined; v.s.stop();
+    const v = await ready(strict === undefined ? {} : { strict }, { fileMs: 3_000, laterMs: 3_000, retryMs: 60_000 }); let i = 0; Object.defineProperty(v.p.shelf, 'hold', { configurable: true, get: () => ({ then: (r: () => void) => { void newKey(v.s, (++i).toString(16).padStart(64, '0')).then(r); } }) });
+    const n = v.p.shelf.puts.length, q = await v.c.vote('2'); const at = v.p.shelf.puts.length - n; assert.equal(said(q), strict === false ? 'ok behind' : STOPPED); assert.ok(at >= 5 && at <= 12, `${at} writes`); v.s.stop();
   }
   ok('what comes in while the envelope is written: written once more, and the request goes; a few times at most');
 }

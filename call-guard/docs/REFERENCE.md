@@ -50,14 +50,14 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup` | `'first'`(기본) 백업이 준비된 뒤에만 보내요(I161·I162). 비공개 데이터가 있는 계약의 요청, 배포, 키 교체, `transfer()`, `steps()`가 기다려요. `'remind'` 알리기만 해요 |
 | `onBackupNeeded(need)` | `'first'`면 꼭 있어야 해요. 백업이 없어서 멈춘 누름마다 한 번. `need.advice.text`와 `setUpBackup()`을 부르는 버튼을 보여요. 파일을 손으로 받는 브라우저에서는 배포, 결제, 단계, 키 교체가 보내기 직전에 이것을 부르고 파일을 받을 때까지(5분) 기다려요. 이때 `need.cancel`이 있어요: 부르면 보내지 않고 끝나요 |
 | `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 파일이에요 |
-| `strict` | `true`면 뒤의 요청도 백업에 담기기 전에는 안 보내요 |
+| `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 파일)에서는 모든 요청이 백업에 담긴 뒤에 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제만 기다리고 나머지는 3초 뒤에 나가요(`backup: 'behind'`) |
 | `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
 | `onBackupGate(e)` | 백업 때문에 멈춘 수를 앱이 셀 때만 |
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요 |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
 | `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
 
-멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
+멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청(`strict: false`)에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
 
 ### 시작 길의 권고 코드 (`advice.code`)
 

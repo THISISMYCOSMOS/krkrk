@@ -50,14 +50,14 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Requests on a contract with private data, deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
 | `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()`. In a browser where the file is saved by hand, a deployment, a payment, steps and a key replacement call it right before they are sent, and wait until the file is saved (5 minutes). `need.cancel` is there then: calling it ends the request without sending |
 | `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a file |
-| `strict` | `true`: later requests do not go either before the backup holds them |
+| `strict` | not given: where the page writes the backup itself (a store, a chosen file) every request goes after the backup holds it. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments and payments wait; others go after 3 seconds (`backup: 'behind'`) |
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
 | `onBackupGate(e)` | Only for an app that counts how often the backup stopped a press |
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
 
-The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup has `backup: 'behind'`. So does the result of `steps`.
+The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup (`strict: false`) has `backup: 'behind'`. So does the result of `steps`.
 
 ### Advice codes of the start path (`advice.code`)
 
