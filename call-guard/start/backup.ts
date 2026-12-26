@@ -244,10 +244,11 @@ export function createBackups(d: BackupDeps) {
   }
 
   /** Every private state and signing key stored here, by key, with its hash. Removed ones are not there. */
-  async function stored(): Promise<Map<string, string>> {
+  async function stored(halt = () => false): Promise<Map<string, string>> {
     const out = new Map<string, string>(); gens = new Map(); homes = new Map();
-    for (const e of (await vault.list()).entries) { const m = await vault.meta(e.contractAddress, e.privateStateId); if (m && m.stateHash !== ABSENT) { out.set(e.key, m.stateHash); gens.set(e.key, m.generation); homes.set(e.key, e.contractAddress.toLowerCase()); } }
-    for (const a of await vault.listSigningKeys()) { const m = await vault.signingKeyMeta(a).catch(() => null); /* damaged: no file can hold it, makeBackup() says so */ if (m && m.stateHash !== ABSENT) { out.set(`signing-key:${a}`, m.stateHash); gens.set(`signing-key:${a}`, m.generation); homes.set(`signing-key:${a}`, a.toLowerCase()); } }
+    const go = () => { if (halt()) throw new Error('call-guard: stopped'); };
+    for (const e of (await vault.list()).entries) { go(); const m = await vault.meta(e.contractAddress, e.privateStateId); if (m && m.stateHash !== ABSENT) { out.set(e.key, m.stateHash); gens.set(e.key, m.generation); homes.set(e.key, e.contractAddress.toLowerCase()); } }
+    for (const a of await vault.listSigningKeys()) { go(); const m = await vault.signingKeyMeta(a).catch(() => null); /* damaged: no file can hold it, makeBackup() says so */ if (m && m.stateHash !== ABSENT) { out.set(`signing-key:${a}`, m.stateHash); gens.set(`signing-key:${a}`, m.generation); homes.set(`signing-key:${a}`, a.toLowerCase()); } }
     return out;
   }
   /** The generations of what stored() found last. */
@@ -285,7 +286,7 @@ export function createBackups(d: BackupDeps) {
       do {
         again = false;
         try {
-          const now = await stored();
+          const now = await stored(() => stopped); // a page that was stopped reads no more: Level has one key cache for all, and would draw its keys over and over beside the next session
           const k = await read(), isCut = await cut(), f = target(k), store = f !== undefined && f === stock, first = store ? d.retryMs ?? 30_000 : FILE_MS;
           const auto: AutoState | 'stuck' = isCut || !f ? 'off' : await within(stateOf(f), () => 'stuck' as const).catch(() => 'stuck' as const).then((s) => (s === 'stuck' && !k?.auto && !store ? 'off' : s));
           // switched on: that file is the one that counts, also when another one was made by hand since

@@ -35,7 +35,11 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){6}$/;
   for (const k of ['deriveKey', 'deriveBits'] as const) Object.defineProperty(sub, k, { configurable: true, value: was[k] });
   const t = await p.open(d), again = await fresh(t); assert.equal(said(await again.vote('5')), 'ok'); await p.allHeld(); assert.equal(d.life.steps.filter((x) => x === 'key').length, 1, 'the next page load takes the kept one'); t.stop();
   const kept = p.keys.get(d)!; assert.equal(kept.key.extractable, false); assert.ok(![...p.codes].some((c) => JSON.stringify(kept).includes(c.slice(0, 9))));
-  ok('I160: one key derivation per account: none for three requests and a file, none after a reload; the kept key cannot be exported');
+  // a session that was stopped reads no more: Level's key cache is one for the whole process, and two sessions would push each other's key out at every read
+  const w = world(), old = await w.p.open(w.d, { store: false }); await w.p.ready(old); await fresh(old); for (const x of ['d1', 'd2', 'd3', 'd4', 'd5', 'd6']) assert.ok((await old.joinAsNew({ ...SPEC, contractAddress: x.repeat(32) }, { votes: 0 })).ok); await wait(100);
+  const f = await old.makeBackup(); assert.ok(f.ok); let after = 0; const real = sub.decrypt; Object.defineProperty(sub, 'decrypt', { configurable: true, value: (...x: unknown[]) => { after++; return real.apply(sub, x); } });
+  old.stop(); await wait(200); Object.defineProperty(sub, 'decrypt', { configurable: true, value: real }); assert.ok(after <= 60, /* the listing that was under way; 123 when it goes on */ `${after} reads after stop()`);
+  ok('I160: one key derivation per account: none for three requests and a file, none after a reload; the kept key cannot be exported; a stopped session ends its reading');
 }
 { // M1, M7: the way through
   const { io, p, d } = world(), s = await p.open(d), call = await fresh(s);

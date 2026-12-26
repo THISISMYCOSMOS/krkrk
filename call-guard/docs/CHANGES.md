@@ -5,7 +5,7 @@
 ## 0.2.0 (만드는 중)
 
 - **백업 먼저.** **바뀐 동작:** `startCallGuard`의 `backup`이 `'first'`(기본)라서 `onBackupNeeded`가 없으면 `app-config`로 시작하지 않아요. 전처럼 쓰려면 `backup: 'remind'`를 적으세요.
-  - I160 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 파일 형식은 그대로고 rc5와 서로 열려요.
+  - I160 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 파일 형식은 그대로고 rc5와 서로 열려요. `stop()` 뒤에는 저장소를 더 읽지 않아요. 기기를 옮길 때 call-guard가 쓰는 시간이 2.8초에서 0.7초가 됐어요(`test/backup-steps.ts`).
   - I161 백업이 준비되기 전에는 새 요청이 `backup-first`로 멈춰요. `setUpBackup()`·`codeQuestion()`·`confirmCode()`·`continueWithout()`.
   - I162 요청을 담은 백업이 쓰인 뒤에 지갑으로 가요. 첫 봉투가 안 쓰이면 안 보내고, 뒤의 요청은 `backup: 'behind'`로 가요. `strict`.
   - I163 `backupStore`(예시 서버 `examples/backup-store.mjs`). 다른 기기가 이어 쓰면 `changed-elsewhere`, `takeOver()`.

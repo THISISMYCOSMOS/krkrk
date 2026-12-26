@@ -1,0 +1,61 @@
+# node test/backup-steps.ts, 2026-12-26, 4 cores shared with other jobs. base = f60e0d3 (rc5's backup code)
+base remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                      1114 (1172)  11
+  2 B start                            811 (829)  9
+  3 B restoreBackup                    840 (946)  13
+  4 B join                               5 (9)  0
+  5 B recover                            2 (11)  0
+  6 B press to hand-over                10 (24)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over     2792 (2952)  
+call-guard remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                       110 (141)  1
+  2 B start                            412 (476)  5
+  3 B restoreBackup                    121 (143)  1
+  4 B join                               6 (16)  0
+  5 B recover                            3 (17)  0
+  6 B press to hand-over                10 (20)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      661 (766)  
+call-guard first, 8 runs: median ms (max), derivations
+  2 B start                            200 (269)  3
+  3 B restoreBackup                    127 (144)  1
+  4 B join                               4 (9)  0
+  5 B recover                            2 (3)  0
+  6 B press to hand-over                35 (76)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      374 (431)  
+# GAP=2500
+base remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                      1107 (1213)  11
+  2 B start                            204 (271)  3
+  3 B restoreBackup                    524 (648)  5
+  4 B join                               8 (9)  0
+  5 B recover                            3 (7)  0
+  6 B press to hand-over                11 (26)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over     1846 (2170)  
+call-guard remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                       113 (172)  1
+  2 B start                            209 (241)  3
+  3 B restoreBackup                    116 (127)  1
+  4 B join                               5 (10)  0
+  5 B recover                            2 (5)  0
+  6 B press to hand-over                10 (14)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      472 (530)  
+call-guard first, 8 runs: median ms (max), derivations
+  2 B start                            241 (290)  3
+  3 B restoreBackup                    151 (191)  1
+  4 B join                               6 (10)  0
+  5 B recover                            2 (4)  0
+  6 B press to hand-over                43 (68)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      479 (511)  
+# What this says of T3's S5.offline.backup-import (54.7 s against 48.0 s), with the raw runs of test/logs/gate3-T3-R4/devnet/runs.jsonl:
+#   - The devnet makes a block every 6 s. All 60 runs with a move to a new device end 1.7 to 3.1 s after a multiple of 6 s: a call ends with a block, never between. So a gap is whole blocks: 48.0 = 30 s
+#     of outage + 3 blocks, 54.7 = 30 s + 4 blocks and the 0.7 s of the slower reading. The new device's call missed the block the other arm's call was still in.
+#   - The cut, and so the end of its 30 s outage, is 0.8 to 4.2 s into a block. The other arm reaches its block from 2.4 s (S5.offline) and 3.1 s (S1.indexer-stop). cg-start reached it once, from 0.906 s, and missed it from 0.913 s
+#     (S3.offline, runs 1 and 5): it needs about 5.1 s from the end of the outage to the node.
+#   - 2.8 to 3.2 s of those 5.1 s are above ("base remind"): 33 key derivations. 11 for the file, 13 for the restore, the rest from two devices in one process pushing each other's key out of Level's cache.
+#   - Now 0.7 s, so about 3.0 s in all: in time from up to 2.9 s into a block: 4 of the 5 runs of this scene (2.0 to 2.3 s; the fifth, 3.1 s, is not). Computed, not measured on the devnet: it was down (ports 9944, 8088, 6300) and is not this lane's to start.

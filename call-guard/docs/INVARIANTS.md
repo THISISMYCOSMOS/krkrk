@@ -1098,7 +1098,7 @@
 
 - **형식:** 복구 코드 `c`의 열쇠 `K = PBKDF2(c, salt)`는 기기마다 한 번 만들어 `{ id, salt, key }`로 둠. `key.extractable = false`. 그 계정의 봉투와 안의 공식 내보내기는 모두 이 `salt`와 `K`를 씀(봉인마다 `iv`는 새로).
 - **왜:** 60만 번 도는 계산을 백업 하나에 11번, 요청마다 10번 했어요(약 1초). 이제 요청에는 0번이에요. 돌리는 횟수와 형식은 그대로라 rc5도 이 파일을 열어요.
-- **지키는 곳:** `start/backup.ts` `sealKey`, `portable/official.ts` `newBackupKey`·`keyring`. **검사:** `backup-first.unit.ts` I160, `upgrade.rc3.ts`, `backup-first.browser.ts`(실제 횟수); 변이 F1.
+- **지키는 곳:** `start/backup.ts` `sealKey`, `portable/official.ts` `newBackupKey`·`keyring`. **검사:** `backup-first.unit.ts` I160, `upgrade.rc3.ts`, `backup-first.browser.ts`(실제 횟수), `backup-steps.ts`(단계마다 시간); 변이 F1·F29.
 - **남은 틈:** 한 계정의 파일들은 `salt`가 같아서 같은 사람 것임을 알아볼 수 있어요.
 
 ### I161. 준비되기 전에는 새 요청을 보내지 않아요 (새로, 0.2.0)

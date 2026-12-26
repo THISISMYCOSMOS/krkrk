@@ -38,6 +38,7 @@
     "test:more-mutants": "node test/more.mutants.ts --ref HEAD --log test/logs/more-mutants.txt",
     "test:once-mutants": "node test/once.mutants.ts --ref HEAD --log test/logs/once-mutants.txt",
     "test:deploy-browser": "node test/deploy.browser.ts",
+    "test:backup-steps": "node test/backup-steps.ts",
     "test:backup-first-mutants": "node test/backup-first.mutants.ts --ref HEAD --log test/logs/backup-first-mutants.txt",
     "test:start-mutants": "node test/start.backup.mutants.ts --ref HEAD --log test/logs/start-backup-mutants.txt",
     "test:ui-react": "node test/ui/scenarios/screens.ts && node test/ui/scenarios/vote.ts && node test/ui/scenarios/demo.ts && tsc -p ui/react/tsconfig.json && tsc -p playground/tsconfig.json",
