@@ -26,7 +26,7 @@ export interface Criterion { n: number; name: string; deps: string[]; needs: Nee
 
 // What the library is made of, and what people read. A name that ends in / is a folder. package.json counts by what a user gets of it, not by its scripts.
 const PRODUCT = ['src/', 'start/', 'portable/', 'vault/', 'flow/', 'ui/', 'support/', 'audit/', 'lab/', 'compact/', 'bin/', 'package.json', '!README', '!lab/README', '!.md'], STATUS = ['docs/status/not-done.ts'];
-const START = ['README.md', 'README.en.md', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/BACKUP-STORE.md', 'docs/BACKUP-STORE.en.md', 'examples/'];
+const START = ['README.md', 'README.en.md', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/START-NODE.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/BACKUP-STORE.md', 'docs/BACKUP-STORE.en.md', 'examples/'];
 const DOCS = [...START, 'DESIGN.md', 'docs/LIMITS.md', 'docs/LIMITS.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md', 'docs/EVIDENCE.md', 'docs/EVIDENCE.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md', 'docs/TRY.md', 'docs/TRY.en.md', 'docs/WHEN-NOT.md', 'docs/INVARIANTS.md', 'docs/DECISIONS.md', 'docs/BACKUP-FORMAT.md', 'docs/JOURNAL-FORMAT.md', 'docs/CHANGES.md', 'vault/README.md', 'flow/README.md', 'lab/README.md', 'audit/RULES.md'];
 /** The tests of the situation table run the examples of these pages: `code:` counts only what stands in their code blocks. */
 const EXAMPLES = ['code:README.md', 'code:docs/START.md', 'code:docs/START-DETAILS.md', 'code:docs/TOOLS.md', 'code:docs/REFERENCE.md'], cellDeps = (test: string) => (['test/docs.check.ts', 'test/docs.run.unit.ts'].includes(test) ? [...PRODUCT, ...DOCS] : [...PRODUCT, ...EXAMPLES]);
