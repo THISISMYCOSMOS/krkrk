@@ -37,7 +37,7 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 const MUTATIONS: Mutation[] = [
   // ---- I52: one code per device and wallet account
   { id: 'B1', rule: 'I52', name: "파일마다 새 코드를 만듦", patches: [
-    { file: S, from: "code = k?.code ?? k?.restoring?.code ?? (code || await drawCode());", to: "code = await drawCode();" },
+    { file: S, from: "code = k?.code ?? k?.restoring?.code ?? (code || (d.code ?? await drawCode()));", to: "code = await drawCode();" },
     { file: S, from: "((c.code && c.code !== code) || (c.device", to: "(false || (c.device" }] },
   one('B2', 'I52', "두 탭이 동시에 첫 파일을 만들면 저장된 코드와 다른 코드를 내줌", S,
     "} while (k!.code !== code || k!.device !== device);",

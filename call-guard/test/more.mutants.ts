@@ -235,7 +235,7 @@ const out: string[] = [];
 const say = (s = '') => { out.push(s); console.log(s); };
 function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
 
-const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'docs/TOOLS.md', 'docs/TOOLS.en.md']; // (accept.unit runs the Node example of TOOLS)
+const COPIED = ['src', 'portable', 'vault', 'start', 'support'];
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-more-mutants-'));
   if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
