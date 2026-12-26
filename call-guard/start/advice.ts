@@ -617,7 +617,8 @@ const BY_NAME: Record<string, AdviceCode> = {
   OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
-const NO_CONNECTION = /fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;
+// (Proof Server request failed: the words midnight-js 6 has for it; the ledger's wasm passes them on as text, without the fetch error behind them)
+const NO_CONNECTION = /proof server request failed|fetch failed|failed to fetch|load failed|networkerror|network request failed|socket hang up|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN/i;
 /** The code for an error's own kind, or undefined when neither it nor its causes (at most 5 deep) say. */
 export function codeOfCause(err: unknown): AdviceCode | undefined {
   let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined;

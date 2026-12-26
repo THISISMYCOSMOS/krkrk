@@ -88,7 +88,7 @@ ok('disconnected, no DUST, another network, in two languages: a call (twice) and
   } finally { globalThis.fetch = real; }
   for (const lang of ['ko', 'en'] as const) {
     const io = memoryWorld(), d = new Device(io), { c, h, sdk } = counting(io); let off = true;
-    const failing = { ...sdk, submitTxAsync: async (...a: any[]) => { if (off) throw Object.assign(new Error('proveTx rejected the transaction', { cause: new TypeError('fetch failed') }), { name: 'ProviderFailedError', method: 'proveTx' }); return sdk.submitTxAsync(...a); } };
+    const failing = { ...sdk, submitTxAsync: async (...a: any[]) => { if (off) throw Object.assign(new Error('proveTx rejected the transaction', { cause: new Error(lang === 'ko' ? "Error: 'check' returned an error: ProofServerError: Proof Server request failed: url=\"http://localhost:6300/check\"" /* as Chrome gave it */ : 'TypeError: fetch failed') }), { name: 'ProviderFailedError', method: 'proveTx' }); return sdk.submitTxAsync(...a); } };
     const s = await d.open(h, { timing: T, sdk: failing, opts: { lang, wallet: good } }), k = await contract(s), r = no(await k.callTx.vote('yes'));
     assert.deepEqual([r.status, r.advice.code, r.sendAgain, r.advice.text, c.asked, (await s.guard.pending()).entries], ['not-sent', 'network-down', true, SAY.proverDown[lang], 0, []]); off = false; assert.ok((await k.callTx.vote('yes')).ok); s.stop();
   }
