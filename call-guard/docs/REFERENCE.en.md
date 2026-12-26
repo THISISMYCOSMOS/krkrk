@@ -53,18 +53,18 @@ else {
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
 | `previous-call-open` | an earlier request on the same state is still open, so this one was not sent | `auto` | no |
-| `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54) | `show` | no |
+| `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54). Also while it waits for a wallet window of another request of this site (I171, told after 0.7 s) | `show` | no |
 | `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes |
 | `cancel-too-late` | the wallet already had it when it was to be cancelled; the request goes on (I54) | `show` | no |
 | `landed-but-changed` | landed, but the saved value changed meanwhile (`conflict`) | `show` | no |
 | `partly-landed` | may have succeeded only in part (`undecidable`) | `show` | no |
 | `other-account` | a request of another account is open (`foreign`) | `show` | no |
-| `other-network` | a request of another network is open (`foreign`) | `show` | no |
+| `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
 | `unreadable` | the journal cannot be read (`unreadable`) | `show` | no |
-| `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent | `show` | no |
+| `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
-| `wallet-refused` | the wallet said it refused (`WalletRefusedError`), or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes |
+| `wallet-refused` | the wallet said it refused. At balancing it was not sent for certain (`status: 'not-sent'`) and the next press goes without a wait. At submitting (`WalletRefusedError`, `status: 'refused'`) it may still land, so that is checked first. Or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes |
 | `node-refused` | the node did not accept it (somebody else changed it first, for example; I110). Pressed again, it asks the chain about the earlier one first (30 s from the refusal) and sends a new transaction | `show` | yes |
 | `deployed` | a contract deployment (`cg.deploy`) that was cut off is on chain, its signing key and first private data are stored; also when the one pressed before was already done and this one was not sent (the address is `contractAddress`) | `show` | no |
 | `done-elsewhere` | a request with `once()` is on the ledger already (I71), and this device has no record of having done it: it was done on another device, or here and its result was told | `show` | no |
@@ -77,15 +77,17 @@ else {
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
 | `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`) | `show` | yes |
-| `network-down` | the network, wallet or proof server could not be reached before anything was sent | `show` | yes |
+| `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
 | `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |
-| `wallet-locked` | the wallet is locked or disconnected (also as `StartError` from `startCallGuard`) | `show` | yes |
+| `wallet-locked` | the wallet is locked (as `StartError` from `startCallGuard` also: disconnected) | `show` | yes |
+| `wallet-disconnected` | the connection to the wallet was lost, not sent (I172). Lost while submitting it is `checking` instead: it may have gone | `show` | yes |
+| `wallet-permission` | the wallet does not allow this site (`PermissionRejected`, I172); the same until it is allowed in the wallet's settings | `show` | no |
 | `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
 | `storage-unavailable` | nothing can be stored in this window (a private window, for example) | `show` | no |
 | `storage-full` | no space on the device; says that it was not sent when that is so | `show` | yes |
-| `not-enough-funds` | too little DUST for the fee, or of the token; not sent | `show` | yes |
+| `not-enough-funds` | too little DUST for the fee, or of the token; not sent. With `wallet`, no DUST at all is said before the proof (I173) | `show` | yes |
 | `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: something is stored and no backup file was made yet | `show` | – |
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
@@ -235,7 +237,8 @@ Fixes from the adversarial review (2026-12-22) and the T3 result; the sentences 
 What the independent acceptance found in rc3 ([ACCEPTANCE-RC3](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3.md), re-measured in [ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md), both Korean). In the second independent acceptance round ([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md), Korean) the heavy failures of round 1 (silent double landing, landed with `wasNotSent=true`, `fastDrop` loss) did not come back. The round as a whole still did not pass (a submit that never answers, fixed in R5 below; limit 24; part of the E2E not run).
 
 - **A refusal is not "not sent".** `WalletRefusedError` is not a `NotSentError`: `wasNotSent` is false, the new `wasRefused` is true.
-- **Pressing again right after a refusal waits for the earlier transaction (`refusedSettleMs`, default 30 s).** The new request is proved as always; right before its bytes go, the refused ids are asked about until this long has passed since the refusal. Seen: nothing is sent, `RefusedCallLandedError`. No answer from the chain at the end: `NotSentError`. 0 turns it off. What remains is limit 21.
+- **Pressing the same request again right after a refusal sends the same transaction on (`holdUntold`, on by default, I170).** When the app was told of the refusal and less than 30 s (`refusedSettleMs`) have passed since, no new transaction is made: the journaled bytes are handed over again. One transaction lands once, so there is nothing to wait for and nothing is proved again. If the first copy landed late, its result is the result of this press. If the wallet refuses again: `WalletRefusedError`.
+- **A new transaction after a refusal waits for the earlier one (`refusedSettleMs`, default 30 s).** This is the way for another request, for a guard with `holdUntold` off, and for a request whose result the journal cannot hold. The new request is proved as always; right before its bytes go, the refused ids are asked about until this long has passed since the refusal. Seen: nothing is sent, `RefusedCallLandedError`. No answer from the chain at the end: `NotSentError`. 0 turns it off. What remains is limit 21.
 - **A refused call that landed stays as a marker until the user knows.** `reconcile()` gives `outcome: 'stored'`, `reason: 'refused-landed'`, `journal: 'kept'`: the state is saved and the entry stays (`entry.landed`), also across a reload. The next `callTx` / `open()` stops once with `RefusedCallLandedError` and removes it. If the app told the user itself, `guard.acknowledge(key, { id })` removes it; call it once a person has seen it, never straight from `onChange` (start path: the advice's `acknowledge()`). `doctor` says "saved, the app has not told the user yet". The marker does not keep the state out of a backup.
 - **The option that deleted an entry on a node's `1010` is gone.** A copy of a transaction already in a block gets `1010` too, so it lost landed states. Passing it makes `createCallGuard` throw with the reason.
 - **Told once.** A page that died while a refused call was moved aside left two entries of that call; `acknowledge()` or the next press now clears both markers. And `open()` no longer leaves its own entry when it throws because the state of an earlier refused call could not be saved (that never-sent call was watched to its TTL). The random model found both.

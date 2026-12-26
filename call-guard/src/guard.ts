@@ -38,8 +38,8 @@ export type JournalState = 'removed' | 'kept' | 'unknown';
  */
 export type WarningCode = 'hold-release-failed' | 'release-unsent-failed' | 'invariant';
 
-/** I54: what a call that has handed nothing over yet waits for ('stalled' event). */
-export type CallStage = 'building' | 'proving' | 'wallet' | 'checking';
+/** I54: what a call that has handed nothing over yet waits for ('stalled' event). 'turn' (I171): its proof is there, and the wallet has a window of another request open. */
+export type CallStage = 'building' | 'proving' | 'turn' | 'wallet' | 'checking';
 
 // I25: every entry handed out (events, errors, reconcile results) is a frozen copy without nextPrivateState (entryInfo).
 export type GuardEvent =
@@ -56,6 +56,7 @@ export type GuardEvent =
    * runs the circuit), 'proving' (the proof), 'wallet' (balancing: the wallet may be locked, or asking the person), 'checking'
    * (this guard's own last look at an earlier call). Sent once stallMs has passed, and again whenever the stage changes after
    * that. Nothing is cut off by itself: proving can take minutes. 'stall-over', once: its bytes go now, or its callTx ends.
+   * 'turn' (I171, GuardOptions.walletTurn) is said at once, not after stallMs, and is over ('stall-over') when the wallet is asked.
    */
   | { kind: 'stalled'; entry: EntryInfo; stage: CallStage; ms: number }
   | { kind: 'stall-over'; entry: EntryInfo; ms: number }
@@ -499,6 +500,12 @@ export interface GuardOptions {
    * whatever the wallet or the node answered. For an app that holds the wallet itself: DApp connector wallets (Lace) have no such call.
    */
   releaseUnsent?: (tx: unknown) => unknown;
+  /**
+   * I171: when each call asks the wallet to balance: ask() asks it. For a wallet that shows one window at a time (./start: one line for
+   * all tabs of the site). waits(true) while the call stands behind another one ('stalled', stage 'turn': it can be cancelled),
+   * waits(false) when its turn has come; over: the call ended before that. Its errors are read as the wallet's own. Left out: asked at once.
+   */
+  walletTurn?: <T>(ask: () => Promise<T>, turn: { waits(on: boolean): void; over: Promise<unknown> }) => Promise<T>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
   nodeRefusalTold?: boolean;
   /** @internal Tests only: the clocks and the pause of that window. */
@@ -797,35 +804,47 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   function untilHandOver(entry: JournalEntry) {
     let fail!: (x: unknown) => void; let over = false, told = false; let stage: CallStage = 'building';
+    let done!: () => void; const ended = new Promise<void>((r) => { done = r; });
     const cancelled = new Promise<never>((_, no) => { fail = no; }); cancelled.catch(() => {});
     const stop = () => fail(new CallCancelledError(entry));
     const began = performance.now();
     const spent = () => Math.round(performance.now() - began);
     const tell = () => emit({ kind: 'stalled', entry: entryInfo(entry), stage, ms: spent() });
-    const slow = stallMs > 0 ? setTimeout(() => { told = true; tell(); }, stallMs) : undefined;
+    const wait = () => (stallMs > 0 ? setTimeout(() => { told = true; tell(); }, stallMs) : undefined); let slow = wait();
     let asking = false;
     const look = setInterval(() => {
       if (asking) return; asking = true;
       journal.get(entry.key).then((s) => { if (s?.id === entry.id && s.cancelled) stop(); }, () => { /* asked again; stepOn() asks for sure */ }).finally(() => { asking = false; });
     }, Math.max(pollMs, 50));
     for (const t of [slow, look]) (t as any)?.unref?.();
-    building.set(entry.id, stop);
+    building.set(entry.id, stop); cancelled.catch(() => done());
     return {
       or: <T>(p: T | Promise<T>): Promise<T> => Promise.race([Promise.resolve(p), cancelled]),
       at(s: CallStage) { if (s === stage) return; stage = s; if (told && !over) tell(); },
-      end() { if (over) return; over = true; clearTimeout(slow); clearInterval(look); building.delete(entry.id); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
+      /** I171: it waits for the window of another request (said at once), or the wallet is asked now (over; its own minute starts here). */
+      turn(on: boolean) {
+        if (over || on === (stage === 'turn')) return;
+        clearTimeout(slow); stage = on ? 'turn' : 'wallet';
+        if (on) { told = true; tell(); } else { told = false; emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); slow = wait(); (slow as any)?.unref?.(); }
+      },
+      ended,
+      end() { if (over) return; over = true; done(); clearTimeout(slow); clearInterval(look); building.delete(entry.id); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
       get over() { return over; },
     };
   }
   /** The wallet as the SDK gets it for one call: the same object, only that its balancing is seen (I54: 'wallet'). Its methods run on itself. */
-  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; readonly over: boolean }, balanced: (tx: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
+  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; ended: Promise<void>; readonly over: boolean }, balanced: (tx: unknown) => void, failed: (err: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
     has: (_, k) => k in wallet,
     get: (_, k) => {
       const v = wallet[k];
       if (typeof v !== 'function') return v;
       return k !== 'balanceTx' ? v.bind(wallet) : async (...a: unknown[]) => {
         if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)'); // a late proof: no window to approve, no coins booked
-        before.at('wallet'); const r = await v.apply(wallet, a); balanced(r); before.at('checking'); return r;
+        before.at('wallet'); let r: unknown;
+        const ask = async () => { if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)'); return v.apply(wallet, a); };
+        try { r = await (opts.walletTurn ? opts.walletTurn(ask, { waits: (on) => before.turn(on), over: before.ended }) : ask()); }
+        catch (err) { failed(err); throw err; } // I172: as the wallet threw it: midnight-js passes on a copy without its code
+        balanced(r); before.at('checking'); return r;
       };
     },
   }));
@@ -1950,6 +1969,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let handedOver!: () => void; const handed = new Promise<void>((r) => { handedOver = r; });
     let sdkFault: { err: unknown } | undefined; // the SDK's own failure around the hand-over: named as cause when nothing better is known
     let ownErr: { err: unknown } | undefined; // I35: what this guard refused with inside submitTx (before midnight-js wraps it)
+    let walletErr: { err: unknown } | undefined; // I172: what the wallet's balancing threw
     const t0 = performance.now(); let tHanded = 0, tSubmit = 0;
     try {
       // 2. Build, journal the candidate state BEFORE proving.
@@ -2025,7 +2045,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         emit({ kind: 'beforeSubmit', entry: entryInfo(entry) }); // B3: durable 'submitting', the bytes go next (I22)
       };
       before.at('proving');
-      const rest = Promise.resolve(sdk.submitTxAsync({ ...providers, walletProvider: seenBalancing(providers.walletProvider, before, coins.add), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
+      const rest = Promise.resolve(sdk.submitTxAsync({ ...providers, walletProvider: seenBalancing(providers.walletProvider, before, coins.add, (err) => { walletErr = { err }; }), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
       await before.or(Promise.race([handed, rest]));
       if (sent.handed) {
         // An SDK that fails after the hand-over (I45: its second submitTx is refused) says nothing about the first: told, not acted on
@@ -2039,7 +2059,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const mine = !sent.handed && ownErr ? ownErr.err : undefined;
       // Never handed over (e.g. saving the refused call that landed failed, I5): only this call's own reservation goes, so
       // no other tab waits for a call that has ended (I20, I35: the error says "not sent", an InvariantError stays itself).
-      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? err); }
+      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }
       if (mine instanceof InvariantError || err instanceof InvariantError) throw mine ?? err; // change nothing more, reconcile() decides from the chain
       // Not handed over, but its 'submitting' entry was written (reading it back failed, say): settled from the chain as a sent one
       sdkFault = { err: mine ?? err };

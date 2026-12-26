@@ -16,6 +16,7 @@
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult } from '../src/browser.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
+import type { WalletTurn } from './wallet.ts';
 import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
@@ -61,6 +62,8 @@ export interface DeployDeps {
   exists: () => Promise<boolean>;
   sdk?: Sdk; loadSdk: () => Promise<Sdk>; liveness?: Liveness;
   releaseUnsent?: (tx: unknown) => unknown;
+  /** I171: the line at the wallet (start/wallet.ts). */
+  walletTurn?: WalletTurn;
   /** createUnprovenDeployTx of midnight-js-contracts. */
   build: (providers: any, options: any) => Promise<any>;
   /** sameDeploy of start/again.ts (I73). */
@@ -165,7 +168,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}),
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });

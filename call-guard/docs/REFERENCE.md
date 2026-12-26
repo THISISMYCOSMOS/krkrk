@@ -53,18 +53,18 @@ else {
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
 | `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음 | `auto` | 아니요 |
-| `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
+| `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
 | `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 |
 | `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
 | `landed-but-changed` | 착지했지만 저장된 값이 그사이 바뀜(`conflict`) | `show` | 아니요 |
 | `partly-landed` | 일부만 성공했을 수 있음(`undecidable`) | `show` | 아니요 |
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
-| `other-network` | 다른 망의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
+| `other-network` | 다른 망의 요청이 남아 있음(`foreign`). 또는 지갑이 앱과 다른 망에 있어 보내지 않음(`wallet`을 준 때, I173: `status: 'not-sent'`, 다시 눌러도 됨) | `show` | 아니요 |
 | `unreadable` | 일지를 읽을 수 없음(`unreadable`) | `show` | 아니요 |
-| `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음 | `show` | 아니요 |
+| `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
-| `wallet-refused` | 지갑이 거절했다고 답함(`WalletRefusedError`), 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 |
+| `wallet-refused` | 지갑이 거절했다고 답함. 잔액을 맞출 때면 보내지 않은 것이 확실하고(`status: 'not-sent'`), 다시 누르면 기다리지 않고 가요. 제출할 때면(`WalletRefusedError`, `status: 'refused'`) 들어갔을 수도 있어 먼저 확인해요. 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 |
 | `node-refused` | 노드가 받지 않음(그사이 다른 사람이 먼저 바꿈 등, I110). 다시 누르면 앞 요청을 체인에 먼저 묻고(거절부터 30초) 새 거래로 보냄 | `show` | 예 |
 | `deployed` | 끊겼던 계약 배포(`cg.deploy`)가 체인에 있고, 서명 키와 첫 비공개 데이터를 저장함. 앞서 누른 배포가 이미 끝나 있어 이번 것을 안 보낸 때도 이것(주소는 `contractAddress`) | `show` | 아니요 |
 | `done-elsewhere` | `once()`를 쓰는 요청이 이미 원장에 있음(I71). 이 기기에는 그것을 한 기록이 없음: 다른 기기에서 했거나, 여기서 했고 결과를 이미 들음 | `show` | 아니요 |
@@ -77,15 +77,17 @@ else {
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
 | `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`) | `show` | 예 |
-| `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버에 못 닿음 | `show` | 예 |
+| `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
 | `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |
 | `signing-keys-off` | 저장소의 서명 키가 꺼져 있음(`VaultSigningKeysOffError`) | `show` | 아니요 |
-| `wallet-locked` | 지갑이 잠겼거나 연결이 끊김(`startCallGuard`의 `StartError` 포함) | `show` | 예 |
+| `wallet-locked` | 지갑이 잠겨 있음(`startCallGuard`의 `StartError`는 연결이 끊긴 때도 이것) | `show` | 예 |
+| `wallet-disconnected` | 지갑 연결이 끊겨 보내지 않음(I172). 제출할 때 끊긴 것은 이것이 아니라 `checking`이에요: 들어갔을 수 있어요 | `show` | 예 |
+| `wallet-permission` | 지갑이 이 사이트를 허용하지 않음(`PermissionRejected`, I172). 지갑 설정에서 허용하기 전에는 다시 눌러도 같음 | `show` | 아니요 |
 | `device-secret-changed` | 기기 비밀이 바뀌어 저장된 것을 못 엶 | `show` | 아니요 |
 | `storage-unavailable` | 이 창에 저장할 수 없음(시크릿 창 등) | `show` | 아니요 |
 | `storage-full` | 기기에 저장할 공간이 없음. 보내기 전이면 보내지 않았다고 말함 | `show` | 예 |
-| `not-enough-funds` | 수수료로 쓸 DUST나 보낼 토큰이 모자라 보내지 않음 | `show` | 예 |
+| `not-enough-funds` | 수수료로 쓸 DUST나 보낼 토큰이 모자라 보내지 않음. `wallet`을 주면 DUST가 하나도 없는 것은 증명 전에 말해요(I173) | `show` | 예 |
 | `start-failed` | `startCallGuard`: 그 밖의 까닭으로 시작 못 함(`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: 저장된 데이터가 있는데 만든 백업 파일이 없음 | `show` | – |
 | `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
@@ -356,7 +358,8 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 독립 인수가 rc3에서 찾은 것을 고쳤어요([ACCEPTANCE-RC3](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3.md), 고친 뒤의 재기 [ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md)). 고친 뒤 독립 합격 시험 2회차([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 1회차의 무거운 실패(조용한 두 번 착지, 착지했는데 `wasNotSent=true`, `fastDrop` 분실)는 다시 나오지 않았어요. 그래도 표 전체는 통과하지 못했어요(답 없는 제출은 아래 R5에서 고침, 한계 27, E2E 일부 안 돌림).
 
 - **거절은 "안 보냄"이 아니에요.** `WalletRefusedError`는 `NotSentError`가 아니고 `wasNotSent`가 거짓, 새 `wasRefused`가 참이에요.
-- **거절 뒤 바로 다시 누르면 앞 거래를 기다려요(`refusedSettleMs`, 기본 30초).** 새 요청의 증명은 그대로 하고, 새 바이트가 나가기 직전에 거절부터 이 시간이 찰 때까지 앞 거래의 번호를 물어요. 보이면 보내지 않고 `RefusedCallLandedError`, 끝까지 체인이 답하지 않으면 `NotSentError`예요. 0이면 꺼요. 남는 틈은 한계 24예요.
+- **거절 뒤 같은 요청을 바로 다시 누르면 같은 거래를 이어 보내요(`holdUntold`, 기본 켬, I170).** 앱이 거절을 들었고 거절부터 30초(`refusedSettleMs`)가 안 지났으면, 새 거래를 만들지 않고 적어 둔 그 바이트를 다시 넘겨요. 같은 거래는 한 번만 들어가니 기다릴 것이 없고, 증명도 다시 하지 않아요. 앞 것이 늦게 들어갔으면 그 결과가 이 누름의 결과예요. 지갑이 또 거절하면 `WalletRefusedError`예요.
+- **거절 뒤 새 거래로 가면 앞 거래를 기다려요(`refusedSettleMs`, 기본 30초).** 다른 요청, `holdUntold`를 끈 guard, 결과를 일지에 못 담는 요청이 이 길이에요. 새 요청의 증명은 그대로 하고, 새 바이트가 나가기 직전에 거절부터 이 시간이 찰 때까지 앞 거래의 번호를 물어요. 보이면 보내지 않고 `RefusedCallLandedError`, 끝까지 체인이 답하지 않으면 `NotSentError`예요. 0이면 꺼요. 남는 틈은 한계 24예요.
 - **착지한 거절 호출은 표식으로 남아요.** 위 `reason: 'refused-landed'`와 `guard.acknowledge()`예요. `doctor`는 이런 항목을 "saved, the app has not told the user yet"이라고 말해요. 표식은 백업을 막지 않아요.
 - **노드의 `1010`을 보고 항목을 바로 지우던 선택 사항을 없앴어요.** 이미 착지한 거래의 사본에도 `1010`이 와서 상태를 잃었어요. 그 옵션을 넘기면 `createCallGuard`가 까닭을 말하고 던져요.
 - **알림은 한 번이에요.** 거절된 호출을 옆으로 옮기다 페이지가 죽으면 같은 호출의 항목이 둘 남는데, 이제 `acknowledge()`나 다음 누름이 표식을 둘 다 지워요. 그리고 `open()`이 앞 거절된 호출의 상태를 저장하지 못해 던질 때 제 항목을 남기지 않아요(보내지 않은 호출을 TTL까지 지켜봤어요). 둘 다 무작위 모델이 찾았어요.

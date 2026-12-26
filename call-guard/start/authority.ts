@@ -12,7 +12,7 @@
 //   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain.
 import { type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForWallet, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
 
 export const NEXT_KEY = '(next signing key) ';
@@ -135,7 +135,7 @@ export function createAuthority(d: AuthorityDeps) {
   async function replace(spec: AuthoritySpec): Promise<AuthorityOutcome> {
     if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || !spec.compiledContract) throw new Error('call-guard/start: replaceAuthority({ contractAddress, compiledContract })');
     const address = spec.contractAddress.toLowerCase();
-    const no = (code: AdviceCode, sendAgain: boolean, error: unknown): AuthorityOutcome => ({ ok: false, contractAddress: address, status: statusOf(code), sendAgain, advice: say(code), error });
+    const no = (code: AdviceCode, sendAgain: boolean, error: unknown, status: CallStatus = statusOf(code)): AuthorityOutcome => ({ ok: false, contractAddress: address, status, sendAgain, advice: say(code), error });
     const yes = (): AuthorityOutcome => ({ ok: true, contractAddress: address, advice: say('authority-replaced') });
     const why = (m: string) => new Error(`call-guard/start: ${m}`);
     let given = false;
@@ -143,7 +143,7 @@ export function createAuthority(d: AuthorityDeps) {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? no('authority-checking', false, why('the key of this contract is being replaced in another tab')) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
         const before = await settle(address);
-        if (before.is === 'offline') return no('network-down', true, why('the chain cannot be read, so nothing was sent'));
+        if (before.is === 'offline') return no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
         // an earlier press did it and nobody had heard: that was what this one is for
         if (before.is === 'replaced' && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) return yes();
         const now = await d.tools.now(address), key = await stored(address);
@@ -168,7 +168,7 @@ export function createAuthority(d: AuthorityDeps) {
         let ended = false, failed: unknown;
         const sent = d.tools.replace({ ...d.providers, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh).then(() => { ended = true; }, (error) => { ended = true; failed = error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed]);
-        if (!given) { const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed); }
+        if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
           const over = ended; last = await settle(address);
@@ -180,7 +180,7 @@ export function createAuthority(d: AuthorityDeps) {
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }
       })));
-    } catch (error) { look(); return no(codeOfCause(error) ?? (given ? 'authority-checking' : 'not-sent'), !given, error); }
+    } catch (error) { look(); return no(codeOfCause(error) ?? (given ? 'authority-checking' : 'not-sent'), !given, error, given ? undefined : 'not-sent'); }
   }
 
   return { replace, settleAll, stop: () => { stopped = true; clearTimeout(timer); } };

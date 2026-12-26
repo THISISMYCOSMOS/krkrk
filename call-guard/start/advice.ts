@@ -8,6 +8,7 @@
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
 import { CallNotStoredError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
+import { walletSaid } from './wallet.ts';
 
 export type Lang = 'ko' | 'en';
 export type AdviceCode =
@@ -37,6 +38,8 @@ export type AdviceCode =
   | 'auto-backup-on' | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
   // what a wallet or this browser is short of; the request was not sent
   | 'not-enough-funds' | 'storage-full'
+  // I172: what the wallet's connector said
+  | 'wallet-disconnected' | 'wallet-permission'
   | 'backup-unreadable' | 'backup-code-typo' | 'backup-code-other' | 'backup-other-account' | 'backup-other-network';
 
 /** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
@@ -122,8 +125,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.',
   },
   'wallet-refused': {
-    ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 보내면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
-    en: 'The wallet did not approve sending this request. If you send it again on this device, it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.',
+    ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 누르면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고, 들어갔으면 두 번 보내지 않아요.',
+    en: 'The wallet did not approve sending this request. If you press again on this device, it first checks whether the earlier request got onto the chain after all, and does not send it twice if it did.',
   },
   'node-refused': {
     ko: '네트워크가 이 요청을 받지 않았어요. 그사이 다른 사람이 먼저 바꿨을 수 있으니, 지금 값을 확인하고 원하면 다시 해 주세요. 이 기기에서 다시 하면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
@@ -267,6 +270,14 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '이 브라우저에서는 자동 백업을 할 수 없어요. 데이터가 바뀌면 백업 버튼으로 파일을 만들어 주세요.',
     en: 'This browser cannot back up by itself. Please use the backup button to make a file when your data changes.',
   },
+  'wallet-disconnected': {
+    ko: '지갑 연결이 끊겨서 이 요청은 보내지 않았어요. 지갑을 다시 연결한 뒤 다시 눌러 주세요.',
+    en: 'The connection to your wallet was lost, so this request was not sent. Please connect your wallet again, then press once more.',
+  },
+  'wallet-permission': {
+    ko: '지갑이 이 사이트를 허용하지 않아요. 지갑 설정에서 이 사이트를 허용한 뒤 다시 눌러 주세요.',
+    en: 'Your wallet does not allow this site. Please allow this site in your wallet\'s settings, then press again.',
+  },
   'not-enough-funds': {
     ko: '지갑에 수수료로 쓸 DUST나 보낼 토큰이 모자라서 이 요청은 보내지 않았어요. 지갑 잔액을 확인하고, 채워지면 다시 해 주세요.',
     en: 'Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.',
@@ -345,6 +356,44 @@ export const SAY = {
   walletWaiting: {
     ko: '아직 아무것도 보내지 않았어요. 지갑을 열어 잠겨 있거나 확인을 기다리는 창이 있는지 봐 주세요. 그만두면 이 요청은 보내지 않아요.',
     en: 'Nothing has been sent yet. Please open your wallet and see whether it is locked or waiting for you. If you cancel, this request will not be sent.',
+  },
+  /** I171: 'not-sent-yet' while the wallet has a window of another request of this site open. */
+  walletTurn: {
+    ko: '지갑 창이 하나 열려 있어요. 그것을 끝내면 이어서 물어요. 그만두면 이 요청은 보내지 않아요.',
+    en: 'Your wallet has a window open for another request. Once you finish that one, it asks you about this one. If you cancel, this request will not be sent.',
+  },
+  /** I172: 'wallet-refused' at balancing: nothing was handed over, so nothing can come of it. */
+  notApproved: {
+    ko: '지갑에서 승인하지 않아서 보내지 않았어요. 아직 원하면 다시 눌러 주세요.',
+    en: 'It was not approved in your wallet, so it was not sent. If you still want it, please press again.',
+  },
+  /** I172: 'wallet-locked' for a request: at balancing (not sent), and when the wallet already had the transaction. */
+  lockedNotSent: {
+    ko: '지갑이 잠겨 있어서 이 요청은 보내지 않았어요. 지갑을 열고 다시 눌러 주세요.',
+    en: 'Your wallet is locked, so this request was not sent. Please unlock it and press again.',
+  },
+  lockedRefused: {
+    ko: '지갑이 잠겨서 요청을 끝내지 못했어요. 지갑을 열고 같은 것을 다시 눌러 주세요. 이미 체인에 들어갔으면 두 번 보내지 않아요.',
+    en: 'Your wallet was locked before the request was finished. Please unlock it and press the same thing again. If it got onto the chain after all, it is not sent twice.',
+  },
+  /** I172: 'app-bug' when the wallet calls the finished transaction invalid: nobody may say "not sent" about it. */
+  walletInvalid: {
+    ko: '지갑이 이 요청을 처리할 수 없다고 답했어요. 체인에 들어갔는지 확인하고 있으니 다시 누르지 말고 앱 운영자에게 알려 주세요.',
+    en: 'Your wallet says it cannot handle this request. Whether it got onto the chain is being checked, so please do not press again, and tell the app\'s team.',
+  },
+  /** I173: 'other-network' for a wallet that is on another network than the app. */
+  walletNetwork: {
+    ko: '지갑이 이 앱과 다른 네트워크에 있어서 이 요청은 보내지 않았어요. 지갑의 네트워크를 {network}(으)로 바꾼 뒤 다시 눌러 주세요.',
+    en: 'Your wallet is on another network than this app, so this request was not sent. Please switch your wallet to {network}, then press again.',
+  },
+  /** 'network-down', by what could not be reached. */
+  proverDown: {
+    ko: '증명 서버에 연결할 수 없어서 이 요청은 보내지 않았어요. 증명 서버가 켜져 있는지 확인하고 다시 해 주세요.',
+    en: 'The proof server cannot be reached, so this request was not sent. Please check that the proof server is running, then try again.',
+  },
+  indexerDown: {
+    ko: '체인을 읽어 주는 서버(인덱서)에 연결할 수 없어서 이 요청은 보내지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
+    en: 'The server that reads the chain (the indexer) cannot be reached, so this request was not sent. Please check your internet connection and try again.',
   },
   /** 'not-sent-yet' after a cancel() that could not be decided (the journal did not answer): the request is as it was. */
   cancelAgain: {
@@ -564,6 +613,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ContractNotFoundError: 'wrong-contract', ContractTypeError: 'wrong-contract', VerifierKeyMismatchError: 'wrong-contract', BlankVerifierKeySlotError: 'wrong-contract',
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   InvalidArgumentError: 'app-config', WatchTimeoutError: 'network-down', TimeoutError: 'network-down',
+  TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
   OnceConfigError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
@@ -597,7 +647,7 @@ const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => 
 /** I54: a request that has handed nothing over yet (GuardEvent 'stalled'): what to do while it waits for that stage. */
 export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = false): Advice => {
   const a = show('not-sent-yet', c);
-  return failed ? saying(a, 'cancelAgain', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
+  return failed ? saying(a, 'cancelAgain', c) : stage === 'turn' ? saying(a, 'walletTurn', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
 };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = []): Advice => {
@@ -682,10 +732,42 @@ export const statusOf = (code: AdviceCode): CallStatus =>
           : code === 'unknown' ? 'unknown'
             : 'needs-person';
 
+/**
+ * I172: the wallet's own answer, by the step it came from. At balancing nothing was handed over: every answer is "not sent" for sure, also
+ * a refusal, and the next press goes at once. submitting: the wallet had the finished transaction, so nothing here says "not sent"; what this
+ * leaves out (Disconnected, InternalError: it may have gone) is a request like any other whose wallet does not answer: the chain is asked.
+ * undefined: the answer says nothing of its own.
+ */
+export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false): { status: CallStatus; advice: Advice; sendAgain: boolean } | undefined {
+  const a = (status: CallStatus, code: AdviceCode, sendAgain: boolean, what?: keyof typeof SAY) => ({ status, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain });
+  const said = walletSaid(e);
+  if (submitting) return said === 'locked' ? a('refused', 'wallet-locked', true, 'lockedRefused') : said === 'not-allowed' ? a('refused', 'wallet-permission', false) : undefined;
+  switch (said) {
+    case 'no': return a('not-sent', 'wallet-refused', true, 'notApproved');
+    case 'locked': return a('not-sent', 'wallet-locked', true, 'lockedNotSent');
+    case 'not-allowed': return a('not-sent', 'wallet-permission', false);
+    case 'disconnected': return a('not-sent', 'wallet-disconnected', true);
+    case 'invalid': return a('not-sent', 'app-bug', false);
+    default: return undefined;
+  }
+}
+/** What stopped a request before anything of it was made (start/precheck.ts, I173): pressing again is always fine. */
+export function adviceForPrecheck(stop: 'disconnected' | 'no-dust' | 'network' | 'indexer', c: AdviceContext, network: string): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+  const a = (code: AdviceCode, what?: keyof typeof SAY) => ({ status: 'not-sent' as const, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain: true });
+  if (stop === 'disconnected') return a('wallet-disconnected');
+  if (stop === 'no-dust') return a('not-enough-funds');
+  if (stop === 'indexer') return a('network-down', 'indexerDown');
+  const x = a('other-network', 'walletNetwork'); return { ...x, advice: { ...x.advice, text: x.advice.text.replaceAll('{network}', network) } };
+}
+/** The proof could not be asked for (midnight-js names the provider it was). */
+const atProver = (e: unknown): boolean => { let x = e as { name?: unknown; method?: unknown; cause?: unknown } | null | undefined; for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) if (x.name === 'ProviderFailedError') return x.method === 'proveTx'; return false; };
+
 /** One advice for anything callTx threw. Order matters: the most specific class first. */
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
+  // I172: the wallet called the finished transaction invalid: a mistake of the app, but the chain has the last word on whether it went
+  if (e instanceof CallNotStoredError && e.outcome === 'pending' && e.reason === 'not-on-chain' && walletSaid(e) === 'invalid') return { status: 'waiting', advice: saying(auto('app-bug', c), 'walletInvalid', c), sendAgain: false };
   if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}), ...(e.entry?.privateStateId === '' ? { plain: true } : {}) }));
   // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
   if (e instanceof RefusedCallLandedError) {
@@ -717,12 +799,13 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });
   // S8 (ACCEPTANCE-RC3 #3): the wallet had the bytes and said it refused: not "nothing changed"; the entry is kept and checked
-  if (wasRefused(e)) return pick({ advice: show('wallet-refused', c), sendAgain: true });
+  if (wasRefused(e)) return adviceForWallet(e, c, true) ?? pick({ advice: show('wallet-refused', c), sendAgain: true });
   if (wasNotSent(e)) {
+    const said = adviceForWallet(e, c); if (said) return said;
     // nothing was sent; why decides what to do: try again, or first something else (ACCEPTANCE-RC3: one recommendation each)
     const why = codeOfCause(e);
     if (why === undefined) return pick({ advice: show('not-sent', c), sendAgain: true });
-    return { status: 'not-sent', advice: why === 'storage-full' ? saying(show(why, c), 'fullNotSent', c) : show(why, c), sendAgain: why === 'not-enough-funds' || why === 'storage-full' || why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
+    return { status: 'not-sent', advice: why === 'storage-full' ? saying(show(why, c), 'fullNotSent', c) : why === 'network-down' && atProver(e) ? saying(show(why, c), 'proverDown', c) : show(why, c), sendAgain: why === 'not-enough-funds' || why === 'storage-full' || why === 'network-down' || why === 'wallet-locked' || why === 'changed-elsewhere' };
   }
   return pick({ advice: auto('unknown', c), sendAgain: false });
 }
@@ -770,6 +853,6 @@ export function adviceForDeployError(e: unknown, c: AdviceContext, address: stri
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof CallNotStoredError) return pick(adviceForDeployment({ outcome: e.outcome, address, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}) }, c));
   if (e instanceof PendingCallError) return pick({ advice: deploymentAdvice('previous-call-open', c, address, 'deployOpen'), sendAgain: false });
-  if (wasRefused(e)) return pick(adviceForDeployment({ outcome: 'pending', address, refused: true }, c));
+  if (wasRefused(e)) return adviceForWallet(e, c, true) ?? pick(adviceForDeployment({ outcome: 'pending', address, refused: true }, c));
   return adviceForError(e, c);
 }

@@ -22,7 +22,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 ### `advice.code`
 
-`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`, `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음, 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
+`advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에는 그 기록이 없음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`(지갑이 잠김), `wallet-disconnected`(지갑 연결이 끊겨 보내지 않음), `wallet-permission`(지갑이 이 사이트를 허용하지 않음: 허용하기 전에는 다시 눌러도 같아서 `sendAgain`이 거짓), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음. `status`가 `not-sent`면 보내지 않은 것이 확실하고, `refused`면 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
 
 자동 백업: `auto-backup-on`·`auto-backup-off`·`auto-backup-unavailable`은 `keepBackup()`·`stopKeepingBackup()`의 결과이고, `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-other`(다른 기기가 쓴 파일)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
 
@@ -61,7 +61,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 비공개 상태가 없는 계약 | `join()`에서 `privateStateId`를 빼요. `joinAsNew()`는 필요 없어요. 다른 요청끼리는 서로 기다리지 않아요. 결과를 못 들은 같은 요청은 아래처럼 한 번 멈추고 말해요. 백업 파일에는 이 요청들의 기록이 없고, 있으면 파일을 만들 때 문장이 말해요([INVARIANTS](INVARIANTS.md) I56) |
 | 지갑이 답하지 않을 때(넘긴 뒤) | 체인을 함께 봐요. 거래가 보이면 지갑의 답 없이 저장하고 끝나요. 안 보이면 2분(`waitMs`) 뒤 `checking`(`sendAgain: false`)으로 끝나고 문장이 지갑을 확인해 달라고 해요. 그 뒤는 감시가 이어서 확인해요. 새로 고칠 필요가 없어요 |
 | 결과를 못 들은 요청을 또 눌렀을 때(새로 고친 뒤에도) | **같은 요청**(회로와 인자가 같음)이 이미 들어갔는데 그 누름이 결과를 못 돌려받았으면, 다음 누름을 한 번 멈추고 말해요(`already-done`, "앞서 누른 요청이 이미 반영됐어요 …"). 한 번 더 누르면 보내요. 아직 안 들어갔으면 새로 보내지 않고 앞 거래의 결과를 기다려요(`checking`·`previous-call-open`). 다른 요청(회로나 인자가 다름)은 이 때문에 멈추지 않아요(결과에 `earlier`). "들었다"로 치는 것은 둘뿐이에요: 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `acknowledge()`를 불렀을 때. `cg.recovered`와 `onChange`로 넘긴 것은 치지 않아요(사람이 봤는지 알 수 없어서요) |
-| 지갑이 거절한 뒤(늦은 거절과 잠긴 지갑 포함) | **같은 요청**을 다시 누르면 앞 거래를 이어 가요. **다른 요청**을 누르면 앞 것은 다시 보내지 않고, 거절부터 30초를 지킨 뒤 이번 것이 가요(`earlier`가 앞 것을 말해요). 누르지 않으면 시작 길이 스스로 다시 보내지 않아요. 같은 요청인지 비교할 수 없으면(0.1.1-rc3 이하가 적은 요청) 둘 다 보내지 않고 약 12분까지 기다려요 |
+| 지갑이 거절한 뒤(늦은 거절과 잠긴 지갑 포함) | **같은 요청**을 다시 누르면 앞 거래를 그대로 이어 보내요. 같은 거래는 한 번만 들어가니 기다리지 않아요(I170). 승인 창에서 거절한 것은 아직 아무것도 넘기지 않은 때라 새 거래로 바로 가요. **다른 요청**을 누르면 앞 것은 다시 보내지 않고, 거절부터 30초를 지킨 뒤 이번 것이 가요(`earlier`가 앞 것을 말해요). 누르지 않으면 시작 길이 스스로 다시 보내지 않아요. 같은 요청인지 비교할 수 없으면(0.1.1-rc3 이하가 적은 요청) 둘 다 보내지 않고 약 12분까지 기다려요 |
 | 네트워크(노드)가 거절한 뒤 | 같은 요청이든 다른 요청이든 앞 거래는 다시 보내지 않아요. 거절부터 30초 동안 앞 거래가 들어갔는지 묻고, 안 보이면 새 거래로 보내요. 지갑이 노드의 번호를 넘기지 않으면 거절인지 알 수 없어서, 앞 거래의 유효 시간이 끝날 때까지(약 12분) 기다려요 |
 | 사람이 정할 결과 | `conflict`·`undecidable`·`foreign`·`unreadable`에는 고를 것을 주지 않고 문장 하나만 줘요. 아무것도 덮어쓰거나 지우지 않아요 |
 | 백업 파일 | `.cgbackup` 파일 하나([형식](BACKUP-FORMAT.md)). 안쪽은 공식 내보내기 형식 그대로이고, 복구 코드로 봉인해요(PBKDF2-SHA256 600,000회, AES-256-GCM). 어디로도 올리지 않아요. 이름은 `<name>-네 글자-연-월-일-시분.cgbackup`이에요(네 글자는 아래 [복구 코드](#복구-코드)) |
@@ -87,6 +87,34 @@ if (r.ok) show(r.result.result);   // 회로마다 돌려준 값, 순서대로
 - 따로 실패할 수 있는 호출(`kernel.checkpoint()`가 있거나 일이 많은 회로)이 들어 있으면 보내지 않아요(`app-bug`). 하나씩 보내세요.
 - `once()`를 쓰는 회로는 넣을 수 없어요.
 - `withContractScopedTransaction`을 직접 부르면 보호가 없어요.
+
+## 지갑 창은 한 번에 하나, 보내기 전 점검
+
+**지갑 창(I171).** Lace 2.5.3은 승인 창 둘을 함께 받으면 **앞 창에 영영 답하지 않아요**(devnet, 8번 중 8번). 그래서 이 사이트의 모든 탭은 지갑에 한 번에 하나만 물어요. 켤 것은 없어요.
+
+- 기다리는 요청은 0.7초 뒤부터 `onChange`에 `not-sent-yet`과 `cancel()`로 와요: "지갑 창이 하나 열려 있어요. 그것을 끝내면 이어서 물어요."
+- 지갑이 답하지 않는 요청은 2분 뒤 차례를 넘겨요. 그 요청은 계속 답을 기다려요. 탭이 닫히면 바로 넘어가요.
+- 키 교체와 `cg.providers`로 직접 부른 `deployContract()`도 같은 줄에 서요. call-guard를 거치지 않는 요청(이체 등)은 서지 않아요.
+
+**보내기 전 점검(I173).** 연결된 지갑을 주면 증명하기 전에 물어요. 증명은 몇 초에서 몇 분이 걸려요.
+
+```ts
+const wallet = await window.midnight.mnLace.connect('preview');
+const cg = await startCallGuard({ ...options, wallet });
+```
+
+| 지갑의 답 | `advice.code` |
+|---|---|
+| 연결이 끊김(`getConnectionStatus()`) | `wallet-disconnected` |
+| 앱과 다른 네트워크 | `other-network` |
+| DUST가 0이고 늘어날 것도 없음(`getDustBalance()`의 `balance`와 `cap`이 둘 다 0) | `not-enough-funds` |
+| 인덱서에 못 닿음 | `network-down` |
+
+- 모두 `status: 'not-sent'`, `sendAgain: true`예요. 증명도, 지갑 창도, 일지 기록도 없어요.
+- **확실할 때만 막아요.** 답이 없거나 오류면 그대로 보내요. 길어야 0.5초 기다려요.
+- 증명 서버는 미리 묻지 않아요. 못 닿으면 지갑 창이 뜨기 전에 `network-down`이 증명 서버라고 말해요.
+- 수수료를 다른 사람이 내면 `wallet`을 주지 마세요. 이 지갑의 DUST는 그때 상관이 없어요.
+- 앞 요청이 아직 열려 있으면 점검하지 않아요. 그 누름은 앞 결과를 듣거나 같은 거래를 이어 보내는 것이라 DUST가 새로 필요하지 않아요.
 
 ## 앱이 지갑을 직접 가질 때: 안 보낸 거래의 코인 풀기
 

@@ -29,7 +29,9 @@ import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
-import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { inLine, walletLine } from './wallet.ts';
+import { precheck, type WalletToAsk } from './precheck.ts';
+import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
@@ -69,6 +71,13 @@ export interface StartOptions {
    * Wallets behind the DApp connector (Lace) have no such call: leave it out. What it throws changes nothing for the request.
    */
   releaseUnsent?: (tx: unknown) => unknown;
+  /**
+   * The connected wallet (ConnectedAPI of the DApp connector: what connect() gave), when it pays the fee: asked before each proof, half a second at
+   * most, and a request that is certain to fail stops there, before anyone waits for it: 'wallet-disconnected', 'not-enough-funds' (no
+   * DUST at all), 'other-network', 'network-down'. Whatever it does not say for certain changes nothing (I173). Left out: not asked.
+   * Leave it out too when somebody else pays the fee: the DUST of this wallet says nothing then.
+   */
+  wallet?: WalletToAsk;
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
 }
@@ -325,7 +334,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const t = env.timing ?? {};
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
-  const stalled = new Map<string, Recovery>(); let last: SettleResult[] = [];
+  const stalled = new Map<string | object, Recovery>(); let last: SettleResult[] = [];
   const restoredWith: Partial<Record<'calls' | 'deploys', SettleResult[]>> = {};
   const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
   const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
@@ -350,7 +359,13 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }
   };
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
-  const release = opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {};
+  const walletTurn = walletLine(env.locks ?? webLocks()); // I171
+  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn };
+  /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. */
+  const lined = () => inLine(given.walletProvider, walletTurn, (cancel) => {
+    const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: 'waits for another window of the wallet', sendAgain: false, advice: adviceForStall('turn', ctx), cancel }); tellRows();
+    return () => { if (stalled.delete(id)) tellRows(); };
+  });
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -408,9 +423,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
+  const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const authority = createAuthority({
     ...release,
-    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: env.authority ?? authorityTools(() => given.publicDataProvider),
+    name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: { ...keyTools, replace: async (p, ...a) => { const own = lined(); try { return await keyTools.replace({ ...p, walletProvider: own.wallet }, ...a); } catch (error) { throw own.said() ?? error; } } },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
@@ -504,11 +520,21 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       if (!rs.some((r) => r.entry && seen.has(r.entry.id))) tellRows([{ key: slot, circuitId, outcome: 'busy', detail: 'the request of another tab on this private state is over; what was pressed here was not sent', sendAgain: true, advice: show('previous-done') }]);
     } catch { /* the watch goes on as it does without this */ } finally { if (waitingFor.get(slot) === me) waitingFor.delete(slot); }
   };
+  /**
+   * I173: what stops a request before anything of it is made. Not while an earlier one is open there: this press may be the one that hears how
+   * it ended or sends it on, and that asks for no DUST.
+   */
+  const stoppedFirst = async (g: Pick<typeof guard, 'pending'> | undefined, there: (e: { contractAddress: string; privateStateId: string }) => boolean) => {
+    if (!opts.wallet) return null;
+    const [stop, open] = await Promise.all([precheck({ wallet: opts.wallet, networkId, ...(env.chain ? {} : { indexerUri }) }), g?.pending().then((x) => x.entries.some(there), () => true) ?? false]);
+    return stop && !open ? { ok: false as const, ...adviceForPrecheck(stop.stop, ctx, networkId), error: stop } : null;
+  };
   const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0]): Promise<CallOutcome> => {
     const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0;
     mine.set(slot, others + 1); waitingFor.delete(slot);
     try {
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
+      const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
       const result = await backups.during(fn);
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
       return { ok: true, result, ...beside(result.earlier, true) };
@@ -629,7 +655,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       return attach(spec);
     },
     async replaceAuthority(spec) { try { return await authority.replace(spec); } finally { backups.look(); } },
-    async deploy(spec) { try { const r = await deploys.deploy(spec); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
+    async deploy(spec) { try { const no = await stoppedFirst(deploys.guard, () => true); if (no) return no; const r = await deploys.deploy(spec); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during);
@@ -643,7 +669,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       const open = (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === spec.privateStateId && e.landed === undefined); // a landed one is only the note of I50
       return open ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
     },
-    providers: { ...providers, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
+    providers: { ...providers, walletProvider: lined().wallet, ...(given.midnightProvider ? { midnightProvider: given.midnightProvider } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
     stop: () => { ended = true; watch.stop(); deploys.stop(); authority.stop(); backups.stop(); },
   };
