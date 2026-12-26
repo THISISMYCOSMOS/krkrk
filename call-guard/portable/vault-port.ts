@@ -20,7 +20,9 @@ import type { NetworkIdentity } from './format.ts';
 import { PortRaceError, PortableConfigError } from './errors.ts';
 
 /** A point in a key's history (CONTRACTS 1.2). lineage = `${vaultId}.${uuid}`. */
-export interface Point { lineage: string; generation: number }
+/** to (I167, 0.2.0): the state hash of the first value written after this point, in the lineage that followed. Older versions write none and read past it. */
+export interface Point { lineage: string; generation: number; to?: string }
+export const pointOf = (p: Point): Point => ({ lineage: p.lineage, generation: p.generation, ...(typeof p.to === 'string' ? { to: p.to } : {}) });
 /** The parts of a vault KeyMeta (1.2) that portable reads and carries (KeyPoint without privateStateId). */
 /**
  * The parts of a vault KeyMeta (1.2) that portable reads and carries (KeyPoint without privateStateId). `undone`
@@ -72,7 +74,7 @@ export interface Vault13 {
 
 const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMeta & { key?: string }) | null => m === null ? null : ({
   root: m.root, lineage: m.lineage, generation: m.generation,
-  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map((p) => ({ lineage: p.lineage, generation: p.generation })),
+  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map(pointOf),
   stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}), ...(m.tombstone === true && m.undone === true ? { undone: true as const } : {}),
   // N3: the key of the slot the vault read (state slots: keyOf(address, id, scope)); the signing slot's key is the vault's own
   ...(keyed && typeof m.key === 'string' ? { key: m.key } : {}),

@@ -38,7 +38,13 @@ export interface BackupPayload {
    * older files. A version that does not know the field reads the rest of the file and says nothing about it (docs/LIMITS.md).
    */
   deployments?: JournalEntry[];
+  /**
+   * I163 (0.2.0): which device wrote it (a random name, drawn once per device and account), the how-manieth it is at its place, and
+   * that place (./start storeId). In here only: a store sees none of it. Absent in older files, which read this one without it.
+   */
+  writer?: Writer;
 }
+export interface Writer { device: string; n: number; place?: string }
 
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
 export const DEPLOYMENT = '(deploy)';
@@ -81,7 +87,7 @@ function checkPoint(p: unknown, where: string): void {
   if (!isStr(o.root) || !isStr(o.lineage)) bad(`${where} has no root / lineage`);
   if (!isGen(o.generation)) bad(`${where}.generation is not a whole number >= 1`);
   if (!Array.isArray(o.ancestry) || o.ancestry.length > 16) bad(`${where}.ancestry is not a list of at most 16`);
-  for (const a of o.ancestry as unknown[]) if (!isObj(a) || !isStr(a.lineage) || !isGen(a.generation)) bad(`${where}.ancestry holds a bad point`);
+  for (const a of o.ancestry as unknown[]) if (!isObj(a) || !isStr(a.lineage) || !isGen(a.generation) || (a.to !== undefined && !isStr(a.to))) bad(`${where}.ancestry holds a bad point`);
   if (o.stateHash !== 'absent' && !(typeof o.stateHash === 'string' && HEX64.test(o.stateHash))) bad(`${where}.stateHash is not a state hash (opaque states are never carried)`);
   if ((o.tombstone === true) !== (o.stateHash === 'absent')) bad(`${where}: tombstone and stateHash 'absent' go together`);
   if (o.tombstone !== undefined && o.tombstone !== true) bad(`${where}.tombstone is not true`);
@@ -163,6 +169,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
   if (p.deployments !== undefined && !Array.isArray(p.deployments)) bad('deployments is not a list');
+  if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)))) bad('writer is not { device, n, place? }');
   if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
 }

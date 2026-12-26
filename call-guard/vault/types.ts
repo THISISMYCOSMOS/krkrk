@@ -11,7 +11,8 @@ import type { ChainReader, JournalEntry } from '../src/browser.ts';
 export interface NetworkIdentity { networkId: string; genesis: string; origin?: string }
 
 /** A place in a key's history. lineage = `${vaultId}.${uuid}`. */
-export interface Point { lineage: string; generation: number }
+/** to (I167): the hash of the first value written after this point, by the device whose lineage follows it. */
+export interface Point { lineage: string; generation: number; to?: string }
 
 export interface VaultHeader {
   v: 2; vaultId: string; scope: string; network?: NetworkIdentity;

@@ -1,13 +1,7 @@
 // portable/official.ts (I160): the file is made with one key derivation and opened with one, and it stays the file it was: what this
 // checkout writes is read by midnight-js itself and by 0.1.1-rc5 (its code from git), and what rc5 wrote is read here.
-//   node test/portable.official.ts      (UPGRADE_RC5_REF=<git ref>, UPGRADE_GIT_DIR=<dir>: as test/upgrade.rc3.ts)
+//   node test/portable.official.ts      (rc5: test/rc5.ts)
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import * as nowStart from '../start/index.ts';
@@ -16,21 +10,12 @@ import { MemoryJournalStore } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { deriveKey, encode, seal, unseal, decode } from '../src/seal.ts';
 import { isolatedLocks } from '../vault/locks.ts';
+import { rc5 } from './rc5.ts';
 import { ADDR, PSID, PW, memoryWorld, fakeChain, fakeProviders, fakeSdk, fakeFind, type WorldIo } from './start.fixture.ts';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), GIT_DIR = process.env.UPGRADE_GIT_DIR ?? HERE;
-const git = (...a: string[]) => execFileSync('git', a, { cwd: GIT_DIR, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const ref = process.env.UPGRADE_RC5_REF ?? '778248c';
-try { git('cat-file', '-e', ref); } catch { console.error('portable.official: the 0.1.1-rc5 commit is not in this clone (shallow checkout?). Fetch the full history (fetch-depth: 0) or set UPGRADE_RC5_REF.'); process.exit(1); }
-const prefix = git('ls-tree', '--name-only', '--full-tree', ref).split('\n').includes('call-guard') ? 'call-guard/' : '';
-assert.equal(JSON.parse(git('show', `${ref}:${prefix}package.json`)).version, '0.1.1-rc5');
-const root = mkdtempSync(path.join(tmpdir(), 'cg-rc5-'));
-process.on('exit', () => rmSync(root, { recursive: true, force: true }));
-execFileSync('sh', ['-c', `git -C "$1" archive "$2" ${['src', 'portable', 'vault', 'start', 'package.json'].join(' ')} | tar -x -C "$3"`, 'sh', prefix ? path.join(git('rev-parse', '--show-toplevel'), prefix) : git('rev-parse', '--show-toplevel'), ref, root]);
-symlinkSync(path.dirname(path.dirname(createRequire(import.meta.url).resolve('memory-level/package.json'))), path.join(root, 'node_modules'));
-const oldStart: typeof nowStart = await import(pathToFileURL(path.join(root, 'start/index.ts')).href);
-const oldPort: typeof port = await import(pathToFileURL(path.join(root, 'portable/index.ts')).href);
-assert.ok(!('keyring' in oldPort), `${ref} already has this`);
+const oldStart: typeof nowStart = await rc5('start/index.ts');
+const oldPort: typeof port = await rc5('portable/index.ts');
+assert.ok(!('keyring' in oldPort), 'rc5 already has this');
 
 let n = 0; const ok = (what: string) => { n++; console.log(`ok ${what}`); };
 let derived = 0; const s = globalThis.crypto.subtle as any;

@@ -6,7 +6,8 @@ export { inspectBackup, importBackup, type ImportContext, type ImportChoice, typ
 export { relation, type Relation } from './relation.ts';
 export { indexerAnchor, type AnchorReader, type AnchorRead } from './anchor.ts';
 export { fromVault, type VaultPort, type Vault13, type PortMeta, type Point, type Slot, type Expect, type PortNetwork } from './vault-port.ts';
-export { H, FORMAT, VERSION, DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState, type BackupFile, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Anchor } from './format.ts';
+export { H, FORMAT, VERSION, DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState, type BackupFile, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Anchor, type Writer } from './format.ts';
+export { openBox } from './inner.ts';
 export { stagingCounters, passwordOk } from './staging.ts';
 export { keyring, newBackupKey, type BackupKey, type Keys } from './official.ts';
 export { ExportOfflineError, ImportOfflineError, StaleImportChoiceError, BackupExportError, BackupIncompleteError, PortRaceError, PortableConfigError } from './errors.ts';

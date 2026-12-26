@@ -281,11 +281,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const now = () => new Date().toISOString();       // display only, never compared (0.8, V-I18)
   const withHash = (m: KeyMeta, h: string): KeyMeta => { const o: KeyMeta = { ...m, stateHash: h, updatedAt: now() }; if (h === ABSENT) o.tombstone = true; else delete o.tombstone; delete o.next; delete o.undone; return o; }; // undone: only importRecord('copy') sets it
   const fresh = (h: string): KeyMeta => { const l = newLineage(); return withHash({ v: 2, root: l, lineage: l, generation: 1, ancestry: [], stateHash: h, updatedAt: '' }, h); };
-  const split = (m: KeyMeta): KeyMeta => ({ ...m, ancestry: [{ lineage: m.lineage, generation: m.generation }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage(), generation: m.generation + 1 });
+  const split = (m: KeyMeta, to: string): KeyMeta => ({ ...m, ancestry: [{ lineage: m.lineage, generation: m.generation, to }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage(), generation: m.generation + 1 });
   const ownLineage = (m: KeyMeta) => m.lineage.startsWith(vaultId + '.');
   /** The next meta after a vault write (or an import / detected outside write): +1, in our own lineage (V-I3). */
   const bump = (m: KeyMeta, h: string, outside = false): KeyMeta => {
-    const o = withHash(ownLineage(m) ? { ...m, generation: m.generation + 1 } : split(m), h);
+    const o = withHash(ownLineage(m) ? { ...m, generation: m.generation + 1 } : split(m, h), h);
     if (outside) o.outsideWrites = (m.outsideWrites ?? 0) + 1;
     return o;
   };

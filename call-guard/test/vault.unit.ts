@@ -115,12 +115,12 @@ await check('V-I3: a copied foreign point is split on the next local write (own 
   await v.forContract(ADDR_A).set('k', { n: 2n });
   m = (await v.meta(ADDR_A, 'k'))!;
   assert.ok(m.lineage.startsWith(v.vaultId + '.')); assert.equal(m.generation, 5); assert.equal(m.root, 'R.root');
-  assert.deepEqual(m.ancestry.slice(0, 2), [{ lineage: 'other.L', generation: 4 }, { lineage: 'other.L0', generation: 2 }]);
+  assert.deepEqual(m.ancestry.slice(0, 2), [{ lineage: 'other.L', generation: 4, to: H({ n: 2n }) }, { lineage: 'other.L0', generation: 2 }]); // to: I167
   // outside write on a foreign lineage
   await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'j' }, { n: 1n }, { v: 2, root: 'R2', lineage: 'other.M', generation: 9, ancestry: [], stateHash: H({ n: 1n }) }, null, 'copy');
   await bare(e).forContract(ADDR_A).set('j', { n: 3n });
   const mj = (await v.meta(ADDR_A, 'j'))!;
-  assert.ok(mj.lineage.startsWith(v.vaultId + '.')); assert.equal(mj.generation, 10); assert.deepEqual(mj.ancestry[0], { lineage: 'other.M', generation: 9 }); assert.equal(mj.outsideWrites, 1);
+  assert.ok(mj.lineage.startsWith(v.vaultId + '.')); assert.equal(mj.generation, 10); assert.deepEqual(mj.ancestry[0], { lineage: 'other.M', generation: 9, to: H({ n: 3n }) }); assert.equal(mj.outsideWrites, 1);
   // rollback
   const d = (await v.meta(ADDR_A, 'k'))!;
   await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'k' }, { n: 1n }, { v: 2, root: 'R.root', lineage: 'other.L', generation: 4, ancestry: [{ lineage: 'other.L0', generation: 2 }], stateHash: H({ n: 1n }) }, { generation: d.generation, stateHash: d.stateHash }, 'rollback');
@@ -133,7 +133,7 @@ await check('V-I3: a copied foreign point is split on the next local write (own 
   await v.importRecord({ contractAddress: ADDR_A, privateStateId: 'q' }, { n: 1n }, { v: 2, root: 'R3', lineage: 'o.top', generation: 21, ancestry: long, stateHash: H({ n: 1n }) }, null, 'copy');
   assert.equal((await v.meta(ADDR_A, 'q'))!.ancestry.length, 16, 'copy keeps at most 16');
   await v.forContract(ADDR_A).set('q', { n: 2n });
-  const mq = (await v.meta(ADDR_A, 'q'))!; assert.equal(mq.ancestry.length, 16); assert.deepEqual(mq.ancestry[0], { lineage: 'o.top', generation: 21 });
+  const mq = (await v.meta(ADDR_A, 'q'))!; assert.equal(mq.ancestry.length, 16); assert.deepEqual(mq.ancestry[0], { lineage: 'o.top', generation: 21, to: H({ n: 2n }) });
 });
 
 // ---------- V-I4 tombstones persist

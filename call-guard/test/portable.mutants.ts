@@ -170,7 +170,7 @@ const MUTATIONS: Mutation[] = [
     { file: S, from: '    try { await p.invalidateEncryptionCache(); counters.invalidated++; } catch { /* nothing cached */ }', to: '    try { /* cache kept */ } catch { /* nothing cached */ }' }],
     note: 'P5 시험은 staging.ts의 셈으로 확인(Level의 모듈 안 캐시는 공개 면이 없음)' },
   { id: 'X31', name: '오류 문구에 비밀번호를 실음', rule: 'V-I16', patches: [
-    { file: E, from: "throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: (err as Error)?.name });", to: "throw new BackupExportError(`the backup password ${o.password} does not meet the storage password policy`, { cause: (err as Error)?.name });" }] },
+    { file: E, from: "throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: 'PasswordValidationError' });", to: "throw new BackupExportError(`the backup password ${o.password} does not meet the storage password policy`);" }] },
   { id: 'X47', name: '알리지 않은 거절 표식(landed)이 있는 키를 백업에서 뺌 (자리·옆으로 옮긴 것)', rule: 'I35, ACCEPT-R3A', patches: [
     { file: E, from: '    if (entry?.landed !== undefined) { landed.add(t.key); seenLanded.add(entry.id); entry = null; }', to: '    if (false) entry = null;' },
     { file: E, from: 'if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (', to: 'if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); if (' }] },

@@ -323,8 +323,8 @@ test('8 diverged (3.6): two devices restored from one backup and both wrote (a s
 });
 
 test('3.5 R table (pure relation()): every row, top to bottom; \'opaque\' equals nothing, itself included', async () => {
-  const P = (lineage: string, generation: number, stateHash: string, ancestry: Array<[string, number]> = [], root = 'r'): PortMeta => ({ root, lineage, generation, stateHash, ancestry: ancestry.map(([l, g]) => ({ lineage: l, generation: g })) });
-  const h1 = 'a'.repeat(64), h2 = 'b'.repeat(64);
+  const P = (lineage: string, generation: number, stateHash: string, ancestry: Array<[string, number, string?]> = [], root = 'r'): PortMeta => ({ root, lineage, generation, stateHash, ancestry: ancestry.map(([l, g, to]) => ({ lineage: l, generation: g, ...(to ? { to } : {}) })) });
+  const h1 = 'a'.repeat(64), h2 = 'b'.repeat(64), h3 = 'c'.repeat(64);
   const rows: Array<[string, PortMeta | null, PortMeta, string]> = [
     ['no device meta', null, P('L', 1, h1), 'fresh'],
     ['same hash', P('L', 3, h1), P('M', 1, h1, [], 'other root'), 'same'],
@@ -339,6 +339,17 @@ test('3.5 R table (pure relation()): every row, top to bottom; \'opaque\' equals
     ['backup lineage in device ancestry, backup not past the fork', P('M', 4, h1, [['L', 2]]), P('L', 2, h2), 'older'],
     ['backup lineage in device ancestry, backup wrote past the fork', P('M', 4, h1, [['L', 2]]), P('L', 3, h2), 'diverged'],
     ['a shared ancestor lineage', P('M', 3, h1, [['L', 2]]), P('N', 3, h2, [['L', 2]]), 'diverged'],
+    // I167: both settled the same request from the same state (to: what the first step after the fork led to), and one of them went on
+    ['the device did the first step too, the backup went on', P('L', 3, h1), P('M', 5, h2, [['L', 2, h1]]), 'newer'],
+    ['the device did another first step', P('L', 3, h2), P('M', 5, h3, [['L', 2, h1]]), 'diverged'],
+    ['the device did the first step and one of its own', P('L', 4, h2), P('M', 5, h3, [['L', 2, h1]]), 'diverged'],
+    ['the backup did the first step too, the device went on', P('M', 5, h2, [['L', 2, h1]]), P('L', 3, h1), 'older'],
+    ['the backup did the first step and one of its own', P('M', 5, h2, [['L', 2, h1]]), P('L', 4, h3), 'diverged'],
+    ['both forked there, the device only did that step', P('M', 3, h1, [['L', 2, h1]]), P('N', 5, h2, [['L', 2, h1]]), 'newer'],
+    ['both forked there, the backup only did that step', P('M', 5, h2, [['L', 2, h1]]), P('N', 3, h1, [['L', 2, h1]]), 'older'],
+    ['both forked there and both went on', P('M', 4, h2, [['L', 2, h1]]), P('N', 4, h3, [['L', 2, h1]]), 'diverged'],
+    ['forked at two points of one lineage', P('M', 3, h1, [['L', 2, h1]]), P('N', 5, h2, [['L', 3, h1]]), 'diverged'],
+    ['an ancestry of before 0.2.0 names no first step', P('L', 3, h1), P('M', 5, h2, [['L', 2]]), 'diverged'],
     ['same root, no relation within 16', P('M', 3, h1, [['K', 1]]), P('N', 3, h2, [['J', 1]]), 'unknown'],
   ];
   for (const [what, d, b, want] of rows) assert.equal(relation(d, b), want, what);

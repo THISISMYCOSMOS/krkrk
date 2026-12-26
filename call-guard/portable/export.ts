@@ -2,13 +2,13 @@
 // entries (submitting / submitted) carried whole (2.3.3); the states of each contract in an official export of their own
 // (official.ts); the payload checked as an import would (2.2.2) and sealed.
 import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity } from './format.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
 import { passwordOk } from './staging.ts';
 import { BackupExportError, BackupIncompleteError, ExportOfflineError } from './errors.ts';
-import type { PortMeta, Slot, VaultPort } from './vault-port.ts';
+import { pointOf, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
 
 export interface ExportOptions {
   /** The backup password (1.5.2): asked for each export, not the vault's; must pass Level's policy. */
@@ -41,6 +41,8 @@ export interface ExportOptions {
   /** 'archive' (every key, 2.3.4) is the only kind a vault on another network can make. */
   kind?: 'backup' | 'archive';
   app?: string;
+  /** BackupPayload.writer. */
+  writer?: Writer;
 }
 export interface ExportResult {
   file: string; backupId: string; carried: number;
@@ -59,7 +61,7 @@ export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] 
   ? [...('state' in e.nextPrivateState ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }] : []), { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
-const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map((a) => ({ lineage: a.lineage, generation: a.generation })), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
+const point = (m: PortMeta): PortMeta => ({ root: m.root, lineage: m.lineage, generation: m.generation, ancestry: m.ancestry.map(pointOf), stateHash: m.stateHash, ...(m.tombstone ? { tombstone: true as const } : {}) });
 
 /**
  * A settled point and the state it describes, read as one: meta, state, meta again; the two metas must agree and the
@@ -206,6 +208,10 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     }
   }
 
+  // I168: a deployment that landed and nobody was told of, and a request on that contract under way now: one key, one entry (every version reads it
+  // so). The request goes in; that the deployment landed shows in the state and the signing key beside it
+  for (let i = deployments.length; i--;) if (deployments[i].landed !== undefined && journal.some((e) => e.key === deployments[i].key)) deployments.splice(i, 1);
+
   if (!o.partial) {
     if (skipped.length) throw new BackupIncompleteError(`it would leave out ${skipped.length} of the values here: ${[...new Set(skipped.map((s) => s.reason))].map((x) => LEFT_OUT[x]).join('; ')}. { partial: true } makes the file without them`, skipped);
     if (!taken.length && !signing.length && !deployments.length) throw new BackupIncompleteError('the vault holds no private state and no signing key for this account, so the file would be empty', skipped);
@@ -234,7 +240,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     contracts, ...(signingKeys ? { signingKeys } : {}), journal,
     ...(deployments.length ? { deployments } : {}),
     ...(taken.some((t) => landed.has(t.slot.key)) ? { untold: taken.map((t) => t.slot.key).filter((k) => landed.has(k)) } : {}),
-    ...(skipped.length ? { missing: skipped.length } : {}),
+    ...(skipped.length ? { missing: skipped.length } : {}), ...(o.writer ? { writer: o.writer } : {}),
   };
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password, keys); }

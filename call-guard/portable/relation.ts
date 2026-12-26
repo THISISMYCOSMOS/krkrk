@@ -5,12 +5,17 @@ import type { PortMeta } from './vault-port.ts';
 
 export type Relation = 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown';
 
-/** The highest generation of `lineage` in an ancestry (most recent first; a lineage can come back after a rollback). */
-const at = (ancestry: PortMeta['ancestry'], lineage: string): number | undefined => {
-  let g: number | undefined;
-  for (const p of ancestry) if (p.lineage === lineage && (g === undefined || p.generation > g)) g = p.generation;
-  return g;
+/** The highest point of `lineage` in an ancestry (most recent first; a lineage can come back after a rollback). */
+const at = (ancestry: PortMeta['ancestry'], lineage: string): PortMeta['ancestry'][number] | undefined => {
+  let at: PortMeta['ancestry'][number] | undefined;
+  for (const p of ancestry) if (p.lineage === lineage && (at === undefined || p.generation > at.generation)) at = p;
+  return at;
 };
+/**
+ * m is still on the way the other one took from its point p of this lineage: at p or before it, or one step after it with the very value the other
+ * one's first step led to (I167): two devices that settled the same request from the same state did not part, whoever goes on after it.
+ */
+const along = (m: PortMeta, p: PortMeta['ancestry'][number]): boolean => m.generation <= p.generation || (p.to !== undefined && m.generation === p.generation + 1 && sameHash(m.stateHash, p.to));
 
 export function relation(d: PortMeta | null, b: PortMeta): Relation {
   // REPORT 2026-12-22 §2 사: a put-back tombstone (`undone`) stands for "this device never held the key" (3.3.6 ③)
@@ -27,9 +32,14 @@ export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | '
   if (d.root !== b.root) return 'diverged';
   if (d.lineage === b.lineage) return b.generation > d.generation ? 'newer' : b.generation < d.generation ? 'older' : 'unknown';
   const inB = at(b.ancestry, d.lineage);
-  if (inB !== undefined) return d.generation <= inB ? 'newer' : 'diverged';
+  if (inB !== undefined) return along(d, inB) ? 'newer' : 'diverged';
   const inD = at(d.ancestry, b.lineage);
-  if (inD !== undefined) return b.generation <= inD ? 'older' : 'diverged';
-  if (b.ancestry.some((p) => at(d.ancestry, p.lineage) !== undefined)) return 'diverged';
+  if (inD !== undefined) return along(b, inD) ? 'older' : 'diverged';
+  for (const { lineage } of b.ancestry) {
+    const ofD = at(d.ancestry, lineage), ofB = at(b.ancestry, lineage)!; if (ofD === undefined) continue;
+    // both left it: at the same point, and one of them is no further than the first step they share?
+    if (ofD.generation === ofB.generation) { if (along(d, ofB)) return 'newer'; if (along(b, ofD)) return 'older'; }
+    return 'diverged';
+  }
   return 'unknown';
 }

@@ -163,4 +163,10 @@ for (const kind of ['open', 'landed'] as const) {
   block(io); const l = await t.recover(); assert.deepEqual([l.length, l[0].advice.code, l[0].deployment!.contractAddress], [1, 'deployed', m.address]); assert.deepEqual(await t.vault.getSigningKey(m.address as any), m.key); s.stop(); t.stop();
   ok('without private state: a file made midway carries address and key; the restored device ends the deployment and keeps the key');
 }
+{ // I168: the deployment landed and nobody was told (the page was closed), and a request on that contract is under way: one key in the file, not two
+  const { io, a, s, m } = await onItsWay(); s.stop(); block(io); const b = await a.died(), t = await b.open(), c = await joined(t, m.address); assert.equal((await b.deploys.list()).entries.filter((x) => x.landed !== undefined).length, 1);
+  const r = await c.vote('yes'); assert.ok(!r.ok); assert.equal(r.status, 'waiting', r.advice.text); const f = made(await t.makeBackup()), p = await payloadOf(f); assert.equal(p.journal.length, 1); assert.equal(p.deployments, undefined); t.stop();
+  const e = new Device(io), u = await e.open(); assert.deepEqual(said(await u.restoreBackup(f.file, f.code)), [true, 'restored']); block(io); await u.recover(); const h = await held(u, m.address); assert.deepEqual(h.key, m.key); assert.equal(h.state.votes, 1); u.stop();
+  ok('I168: a request on a contract whose deployment landed untold: the file is made, with the request, and another device ends it');
+}
 console.log(`deploy backup: ${passed} ok`);
