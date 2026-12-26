@@ -37,6 +37,7 @@
 // so its hash names the instance. v4 `block(offset: { height: 1 }) { hash timestamp }`: Block.hash and Block.timestamp
 // (midnight-js-indexer-public-data-provider 4.x schema types). Not cached either.
 import type { ChainAnswer, ChainOrigin, TxStatus, Segment, ContractCallInfo } from '../core/decide.ts';
+import { graphqlError, httpError, IndexerSchemaError } from './schema.ts';
 
 /**
  * I14: the network (genesis hash) and the chain instance (block 1; null: no block 1 yet; absent: not known).
@@ -80,9 +81,8 @@ type Fetch = (input: string, init: { method: string; headers: Record<string, str
 export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch = (u, i) => globalThis.fetch(u, i)): ChainReader {
   async function post(query: string, variables: Record<string, unknown> = {}) {
     const r = await fetchImpl(uri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(timeoutMs) });
-    if (!r.ok) throw new Error(`indexer HTTP ${r.status}`);
-    const j = await r.json();
-    if (j?.errors?.length) throw new Error(`indexer error: ${String(j.errors[0]?.message ?? 'unknown').slice(0, 120)}`);
+    if (!r.ok) throw httpError(r.status);
+    const j = await r.json(), no = graphqlError(j?.errors); if (no) throw no; // (I241: one of another version is told apart from one that does not answer)
     if (!j?.data) throw new Error('indexer returned no data');
     return j.data;
   }
@@ -125,7 +125,7 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
         for (const item of list) {
           const raw = item?.transactionResult?.status;
           const status = STATUS[raw];
-          if (!status) throw new Error(`indexer returned unknown status ${String(raw)}`);
+          if (!status) throw new IndexerSchemaError(`indexer returned unknown status ${String(raw).slice(0, 40)}`);
           if (!found || RANK[status] < RANK[found.status]) {
             const segments = segmentsOf(item?.transactionResult?.segments), calls = callsOf(item?.contractActions);
             found = { txId: ids[i], status, blockHeight: item?.block?.height, ...(segments ? { segments } : {}), ...(calls ? { calls } : {}) };

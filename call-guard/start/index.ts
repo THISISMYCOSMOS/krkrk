@@ -43,7 +43,7 @@ import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts'
 import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { inLine, walletLine } from './wallet.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { oldStoreChanged, aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { oldStoreChanged, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
 export type { BackupGateEvent, BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, KeepResult, RestoreResult, SetUpResult } from './backup.ts';
@@ -391,6 +391,8 @@ const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEn
   },
 });
 
+/** Everything start/ keeps with vault.record(). */
+const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'adopted', 'going', 'fresh'];
 /** The key beside the file handle: a CryptoKey that cannot be read out goes into IndexedDB as it is. */
 const keptKeys = (s: AutoStore<KeptKey>): KeyStore => ({ get: () => s.get(), set: (k) => s.set(k) });
 
@@ -415,7 +417,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   if (backupFirst && typeof opts.onBackupNeeded !== 'function') throw new StartError({ ...show('app-config'), text: SAY.backupNoScreen[lang] }, new Error("backup: 'first' (the default) needs onBackupNeeded; or write backup: 'remind'"));
   /** One stage of starting: what it throws becomes a StartError, by its own kind or else by the stage. */
   const stage = async <T>(otherwise: AdviceCode, run: () => T | Promise<T>): Promise<T> => {
-    try { return await run(); } catch (error) { throw new StartError(show(codeOfCause(error) ?? otherwise), error); }
+    try { return await run(); } catch (error) { throw new StartError(adviceForFailure(error, otherwise, lang), error); }
   };
   // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
   const accountId = await stage('wallet-locked', async () => {
@@ -441,6 +443,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.locks ? { locks: env.locks } : {}),
     onEvent: (e) => { if (e.code === 'copy-failed') setTimeout(bare, 0); },
   }));
+  // I242: a record of ours that is damaged and has no copy would fail later, at a press, where nothing can be done about it: said now, with the way out (setAside)
+  await stage('start-failed', async () => { if ((await made.network()).state !== 'foreign-network') for (const r of RECORDS) await made.record(r); });
   const vault = env.store?.(made) ?? made;
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };
@@ -546,7 +550,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const backups = createBackups({
     missing,
     name, networkId, vault, journal: untold(journal, () => guard), ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
-    guard: { pending: () => guard.pending(), open: (o) => guard.open(o), reconcile: async () => { const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs; return rs; } }, // I146: settled during a restore: told right after it
+    guard: { pending: () => guard.pending(), open: (o) => guard.open(o), acknowledge: (key, seen) => guard.acknowledge(key, seen), reconcile: async () => { const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs; return rs; } }, // I146: settled during a restore: told right after it
     deploys: { recorded: async () => { const j = await deploys.recorded(); return j && untold(j, () => deploys.guard); }, journal: () => { const j = deploys.journal(); return j && untold(j, () => deploys.guard); }, reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
@@ -764,8 +768,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     }, deployed };
     return { ok: true, contract: joined };
   }
-  // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
-  const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : show(codeOfCause(error) ?? 'join-failed'));
+  // each kind of failure has its own recommendation (whyOf, I240); only what is left over is "try again in a moment"
+  const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForFailure(error, 'join-failed', lang));
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default

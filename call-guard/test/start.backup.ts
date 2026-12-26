@@ -8,7 +8,7 @@ import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type StartEnvironment, type StartSession, type JoinSpec, type BackupResult, type RestoreResult } from '../start/index.ts';
 import { drawCode, labelOf, readCode } from '../start/code.ts';
 import { sayOfReport } from '../start/backup.ts';
-import { ADVICE_CODES, NOTE, SAY, textOf, type Advice, type AdviceCode, type Lang } from '../start/advice.ts';
+import { ADVICE_CODES, inMinutes, NOTE, SAY, textOf, type Advice, type AdviceCode, type Lang } from '../start/advice.ts';
 import { MemoryJournalStore, keyOf } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
@@ -47,7 +47,7 @@ function device(io: WorldIo, name = `D${++nth}`): Device {
 /** midnight-js find writes a random signing key when none is stored: another one on every device. */
 const find = (name: string) => fakeFind({ n: 0 }, { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') });
 /** {min} as this file's timing makes it: a TTL of 600 s and a margin of 1 s. */
-const at = (t: string) => t.replaceAll('{min}', '11');
+const at = (t: string) => inMinutes(t, 11);
 const oneSentence = (a: Advice) => { assert.ok(a.text.length > 10 && !/[\n{}]/.test(a.text), a.text); assert.equal(a.kind, a.code === 'previous-call-open' || a.code === 'checking' ? 'auto' : 'show', a.code); };
 const made = (r: BackupResult) => { oneSentence(r.advice); assert.ok(r.ok, r.advice.text + String((r as any).error ?? '')); return r as Extract<BackupResult, { ok: true }>; };
 const said = (r: BackupResult | RestoreResult) => { oneSentence(r.advice); return [r.ok, r.advice.code]; };
@@ -133,7 +133,7 @@ let fileMid: File; const B = device(io, 'B');
   assert.equal((await settled(d)).at(-1), null, 'the file leads to the state this call will store'); d.stop(); // gone
   const f = await F.open({ bytes: true }); for (const what of ['before the block', 'and again: the same open call, once']) assert.equal((await f.restoreBackup(mid.file, mid.code)).advice.text, `${textOf('restored', 'en')} ${NOTE.underWay.en}`, what);
   { const [r0] = await f.recover(); assert.deepEqual([r0.advice.code, r0.sendAgain, r0.advice.text.startsWith(SAY.carriedUnsent.en)], ['checking', true, true], 'I152: which request, and that pressing it goes on with it'); }
-  const fcall = await joined(f); { const other = await fcall.vote('no'); assert.deepEqual([other.ok, other.advice.code, other.sendAgain, other.advice.text], [false, 'previous-call-open', false, SAY.carriedUnsentOther.en]); }
+  const fcall = await joined(f); { const other = await fcall.vote('no'); assert.deepEqual([other.ok, other.advice.code, other.sendAgain, [9, 10, 11].some((m) => other.advice.text === inMinutes(SAY.carriedUnsentOther.en, m))], [false, 'previous-call-open', false, true], other.advice.text); }
   const held = await fcall.vote('yes'); assert.deepEqual([held.ok, held.status, held.sendAgain, held.advice.text], [false, 'waiting', false, SAY.sentOn.en], 'I152: pressed again there: the same transaction goes on, no new one, and that is what it says');
   assert.equal(Object.keys(w.read().mempool).length, 1, 'one transaction');
   edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });

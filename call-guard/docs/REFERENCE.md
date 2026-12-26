@@ -82,7 +82,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
 | `other-account` | 누를 때 지갑이 다른 계정임(I199): 보내지 않았고, 필요한 계정의 주소 앞부분을 말해요 | `show` | 예 |
 | `other-network` | 다른 망의 요청이 남아 있음(`foreign`). 또는 지갑이 앱과 다른 망에 있어 보내지 않음(`wallet`을 준 때, I173: `status: 'not-sent'`, 다시 눌러도 됨) | `show` | 아니요 |
-| `unreadable` | 일지를 읽을 수 없음(`unreadable`) | `show` | 아니요 |
+| `unreadable` | 일지나 저장된 데이터가 깨져 읽을 수 없고, 둘째 사본도 없음(`unreadable`, I242) | `show` | 아니요 |
+| `app-outdated` | 네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜(프로토콜 판, 증명 자료의 판, 모양이 다른 인덱서. I240, I241). 보내기 전이면 보내지 않았고, 보낸 뒤면 앱을 올린 다음 확인해요 | `show` | 아니요 |
 | `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |

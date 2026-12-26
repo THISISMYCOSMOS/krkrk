@@ -17,6 +17,7 @@ import { keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEn
 import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, verifyContents, type Contents } from './inner.ts';
 import { keyring, type Keys } from './official.ts';
+import { isDamaged } from '../src/core/errors.ts';
 import { leadsTo, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
 import { relation, position, type Relation } from './relation.ts';
@@ -63,6 +64,8 @@ export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
   open(spec: { contractAddress: string; /** Left out, with a `slot`: a call without private state (I200). */ privateStateId?: string; slot?: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState?: unknown; prevHash?: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; taken?: true; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string; entry?: { id: string } }>>;
+  /** I243: takes back this device's mark that a call is done, when the state it left is not here any more. */
+  acknowledge?(key: string, seen: { id: string }): Promise<unknown>;
 }
 export interface ImportContext {
   password: string;
@@ -161,7 +164,7 @@ export interface ImportReport {
 
 interface Asked { row: ImportRow; entry: JournalEntry }
 interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore }
-interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[] }
+interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[]; /** I242: what this device has cannot be opened. */ damaged?: true }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
 const nameOf = (err: unknown) => String((err as Error)?.name ?? 'error').slice(0, 40);
@@ -211,7 +214,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(typeof p.missing === 'number' && p.missing > 0 ? { missing: p.missing } : {}), ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
   let genesis: string, origin: AnchorRead['origin'];
-  try { const a = await anchorOf(ctx).read(); genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err)); }
+  try { const a = await anchorOf(ctx).read(); genesis = normGenesis(a.genesis); origin = a.origin; } catch (err) { throw new ImportOfflineError(String((err as Error)?.message ?? err), err); }
   if (!genesis) throw new ImportOfflineError('no genesis hash');
   if (genesis !== p.network.genesis) return wholeFile('foreign', 'a backup of another (pre-restart) network: its genesis hash differs from this network\'s', p.network.networkId === ctx.networkId ? 'restarted' : 'network', head);
   if (p.network.networkId !== ctx.networkId) return wholeFile('foreign', `a backup of another network (${p.network.networkId.slice(0, 24)})`, 'network', head);
@@ -259,7 +262,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   };
   const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target'], asides: JournalEntry[] = []) => {
     const calls = !!entry || asides.length > 0;
-    const d = await vault.meta(slot); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
+    // I242: what is damaged here cannot be compared with anything, and nobody can read it any more: a value the backup has comes in as on a device without one
+    let damaged = false; const d = await vault.meta(slot).catch((err) => { if (!isDamaged(err) || !vault.dropDamaged || state === null || state === undefined) throw err; damaged = true; return null; }); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
     // N3 (가), 3.3 row 2 per key: the slot is the backup's own contract slot, and one the app imports into
     const other = allowed && !allowed.has(slot.contractAddress) ? 'a backup of another contract than the ones this app imports into (ctx.contracts): not imported'
       : slot.kind === 'state' && d && typeof d.key === 'string' && d.key !== slot.key ? 'the vault answered for another slot than the backup\'s contract and id (a port bound to one contract?): not imported'
@@ -286,7 +290,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
       const dev = d && !d.tombstone && d.stateHash !== 'absent' ? await vault.read(slot) : null;
       row.verify = { device: await shown(dev, { ...target!, side: 'device' }), backup: await shown(state, { ...target!, side: 'backup' }) };
     }
-    plans.push({ row, slot, b, d, state, asides, ...(entry ? { entry } : {}) });
+    plans.push({ row, slot, b, d, state, asides, ...(entry ? { entry } : {}), ...(damaged ? { damaged: true as const } : {}) });
   };
   const inPoints = new Set<string>(), untoldKeys = new Set(p.untold ?? []);
   for (const k of p.contracts) {
@@ -407,6 +411,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   for (const t of todo) {
     const x = t.x;
     try {
+      if (x.damaged) await ctx.vault.dropDamaged!(x.slot); // (from here it is the backup's value, or none)
       const m = await ctx.vault.meta(x.slot);
       let same = m === null ? x.d === null : x.d !== null && m.generation === x.d.generation && m.lineage === x.d.lineage && m.stateHash === x.d.stateHash;
       if (same && x.d && !x.d.tombstone && x.d.stateHash !== 'absent') {
@@ -444,6 +449,9 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     // aside on this key (narrows the window; guard.open() itself does not look aside for 'submitted')
     let clear = false;
     try { clear = allCarried(besideOn(await ctx.guard.pending(), x.slot.key), x.asides); } catch { /* not known */ }
+    // I243: this device has written down that this very call landed and is saved, and its store is at the point before it (damaged, or gone back): the mark would end the
+    // carried call at once, and its state would never come. The chain is asked again instead
+    try { for (const m of (await ctx.guard.pending()).entries) if (untold(m) && lockKeyOf(m.key) === x.slot.key && [...x.asides, ...(x.entry ? [x.entry] : [])].some((e) => e.id === m.id)) await ctx.guard.acknowledge?.(m.key, { id: m.id }); } catch { clear = false; }
     if (!clear) { x.row.outcome = 'race'; x.row.carriedEntry = 'not-written'; x.row.detail += '; a refused call was moved aside on this key meanwhile (I35 S8): nothing written, inspect again'; failed ??= x; return; }
     // I151: the refused calls beside the slot first: a carried call that went past them is never here without them
     let wrote = false;

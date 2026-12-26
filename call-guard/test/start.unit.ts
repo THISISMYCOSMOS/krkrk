@@ -81,7 +81,7 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   const keys = new Map([['bob', 'key']]), withKey = j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }); keys.clear(); // what was given counts, not what the app does with its Map later
   assert.ok((await withKey.vote('bob', 5n)).ok); assert.deepEqual(seen, [undefined, new Map([['bob', 'key']])]);
   assert.throws(() => j.contract.callTxWith({ additionalCoinEncPublicKeyMappings: { bob: 'key' } as any }), /must be a Map/);
-  assert.equal(codeOfCause(Object.assign(new Error('Ambiguous transient: 2 outputs'), { name: 'ZswapOutputResolutionError' })), undefined);
+  assert.equal(codeOfCause(Object.assign(new Error('Ambiguous transient: 2 outputs'), { name: 'ZswapOutputResolutionError' })), 'app-bug'); // (I240)
   s.stop();
   ok('callTxWith: the recipient key is passed on, guarded as callTx; without it recipient-key-missing, nothing kept');
 }

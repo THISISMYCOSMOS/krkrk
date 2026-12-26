@@ -4,12 +4,12 @@
 /** The anchor (chain head + genesis) could not be read when exporting (CONTRACTS 2.2.1): no file was made. */
 export class ExportOfflineError extends Error {
   readonly name = 'ExportOfflineError';
-  constructor(why: string) { super(`call-guard portable: the chain could not be read (${why.slice(0, 120)}); no backup was made`); }
+  constructor(why: string, cause?: unknown) { super(`call-guard portable: the chain could not be read (${why.slice(0, 120)}); no backup was made`, cause === undefined ? undefined : { cause }); }
 }
 /** The current network could not be read when importing (CONTRACTS 3.2.1, 0.10.1): nothing was changed. */
 export class ImportOfflineError extends Error {
   readonly name = 'ImportOfflineError';
-  constructor(why: string) { super(`call-guard portable: the current network could not be read (${why.slice(0, 120)}); nothing was changed`); }
+  constructor(why: string, cause?: unknown) { super(`call-guard portable: the current network could not be read (${why.slice(0, 120)}); nothing was changed`, cause === undefined ? undefined : { cause }); }
 }
 /**
  * A person's import choice (allowRollback / take / allowDelete) no longer matches the device (CONTRACTS 0.10, 3.3.1):

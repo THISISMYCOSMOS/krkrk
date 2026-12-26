@@ -22,7 +22,7 @@ import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalS
 import { encode } from '../src/core/codec.ts';
 import { sameRequest, type Request } from '../src/core/request.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
+import { adviceForFailure, backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
 import type { AutoFile, AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
 import { STEPS } from './steps.ts';
@@ -230,6 +230,7 @@ export function createBackups(d: BackupDeps) {
   const keep = (fn: (k: Kept) => Kept | undefined) => vault.record<Kept>('backup', (k) => fn(k ?? { v: d.first ? 2 : 1 }));
   const without = <K extends keyof Kept>(k: Kept, ...names: K[]): Kept => { const x = { ...k }; for (const n of names) delete x[n]; return x; };
   const say = (s: Say) => backupAdvice(s.code, ctx, s.what, s.notes, s);
+  const failed = (error: unknown, otherwise: AdviceCode = 'backup-failed') => adviceForFailure(error, otherwise, ctx.lang);
   const FILE_MS = d.fileMs ?? 10_000, LATER_MS = d.laterMs ?? 3_000, RETRY_MS = d.retryMs ?? 30_000;
 
   // ---- I160: one key per code, drawn from it once and kept on the device
@@ -477,7 +478,7 @@ export function createBackups(d: BackupDeps) {
     const k = await read().catch(() => null), now = await stored().catch(() => null);
     if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (e.scope === vault.scope && e.phase === 'submitting') { if (e.privateStateId === '') { if (!Object.hasOwn(k.auto ?? {}, requestKey(e.id))) plainBehind.set(e.id, e); } else if (!k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!)) behind.add(lockKeyOf(e.key)); }
   }
-  const noFile = (error: unknown): Extract<KeepResult, { ok: false }> => ({ ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : say({ code: codeOfCause(error) ?? 'backup-failed' }), error });
+  const noFile = (error: unknown): Extract<KeepResult, { ok: false }> => ({ ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : failed(error), error });
   /** From a press only: the browser opens the file window and asks for the permission in the seconds after one. first: from setUpBackup(), also before anything is stored. */
   async function intoWindow(first: boolean): Promise<KeepResult> {
     const no = (code: AdviceCode, what?: keyof typeof SAY): KeepResult => ({ ok: false, advice: say({ code, ...(what ? { what } : {}) }) });
@@ -524,7 +525,7 @@ export function createBackups(d: BackupDeps) {
     if (k?.other) { if (k.other === 'gone') warned = 'gone'; return elsewhere(k); } // before all else: nothing the person said about this device makes the other one stop
     if (k?.without) return null;
     if (d.first && k?.v === 1 && adopted === null && k.code) return { code: 'backup-first', what: 'notWritten' }; // adopt() could not look
-    if (!k?.code || !k.place || (k.place === 'store' && !stock) || (k.place === 'window' && (!d.auto || await within(d.auto.state(), () => 'paused' as const).catch(() => 'paused' as const) === 'off'))) return { code: 'backup-first' };
+    if (!k?.code || !k.place || (k.place === 'store' && !stock) || (k.place === 'window' && (!d.auto || await within(d.auto.state(), () => 'paused' as const).catch(() => 'paused' as const) === 'off'))) return { code: 'backup-first', ...(k?.place || k?.confirmed || k?.holds ? {} : { notes: ['usedElsewhere' as const] }) };
     if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };
     if (k.place !== 'hand' || deploy) return null;
     const now = await stored(); return lacks(k.holds, now, address) || (d.strict && k.holds && !holdsAll(k.holds, now)) ? { code: 'backup-first', what: 'fileFirst' } : null;
@@ -721,14 +722,14 @@ export function createBackups(d: BackupDeps) {
       }
       const now = (await keep((c) => ({ ...c, v: d.first ? 2 : c.v, confirmed: true })))!; wrong = 0; tellGate('opened'); told = '\0'; look();
       return { ok: true, advice: say({ code: 'backup-ready', ...(now.place === 'hand' ? { what: (await stored()).size && !lacks(now.holds, await stored()) ? 'readyByHand' as const : 'readyNoFile' as const } : {}) }) };
-    } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }) }; }
+    } catch (error) { return { ok: false, advice: failed(error) }; }
   }
   /** The way out for a person who can save nothing anywhere: written down, and the notice says so from then on. */
   async function continueWithout(): Promise<Advice> {
     try {
       const first = warn(await known()); if (first) return say(first); // I163: another device goes on, or may: this press goes on beside it only when the person has read that
       await keep((k) => ({ ...(k.other ? without(decided(k), 'place') : k), v: d.first ? 2 : k.v, without: new Date().toISOString() }));
-    } catch (error) { return say({ code: codeOfCause(error) ?? 'backup-failed' }); }
+    } catch (error) { return failed(error); }
     tellGate('without'); told = '\0'; look(); return say({ code: 'backup-without' });
   }
   /** Takes what this account put into the store away again, and the place with it: the next request asks for a backup. */
@@ -801,7 +802,7 @@ export function createBackups(d: BackupDeps) {
   async function makeBackup(): Promise<BackupResult> {
     if (atHand) { const { b, file } = atHand; given(b); return { ok: true, file, code: b.code, advice: say({ code: 'backup-made', what: 'fileGoes' }) }; }
     try { const f = await fileNow(); if (f.ok) handedOut(f.b.code, f.b.holds, f.b.was); return f.ok ? { ok: true, file: f.file, code: f.b.code, advice: f.advice } : { ok: false, advice: f.advice }; }
-    catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'backup-failed' }), error }; }
+    catch (error) { return { ok: false, advice: failed(error), error }; }
     finally { look(); }
   }
   const fileOf = async (b: Extract<Built, { ok: true }>) => new File([b.text], fileName(d.name, await labelOf(b.code), new Date()), { type: 'application/octet-stream' });
@@ -919,7 +920,7 @@ export function createBackups(d: BackupDeps) {
         if (!writes || turn > 5) return r;
         await within(writing.catch(() => null), () => null); return restore(file, typed, known, from, turn + 1);
       });
-    } catch (error) { return { ok: false, advice: say({ code: codeOfCause(error) ?? 'restore-unfinished' }), error }; }
+    } catch (error) { return { ok: false, advice: failed(error, 'restore-unfinished'), error }; }
     finally { look(); }
   }
 

@@ -44,3 +44,9 @@ export function wasNotSent(e: unknown): e is NotSentError {
 export function wasRefused(e: unknown): boolean {
   return typeof e === 'object' && e !== null && (e as Record<symbol, unknown>)[REFUSED] === true;
 }
+
+/**
+ * I242: a stored value that cannot be opened although the store's own key is right: it is damaged. midnight-js says 'malformed' for one that has lost its
+ * shape, and "wrong-key" for one whose bytes changed ("was modified"); a key that really is another one fails at the store's key check, which has words of its own.
+ */
+export const isDamaged = (e: unknown): boolean => { const x = e as { name?: unknown; reason?: unknown; message?: unknown } | null | undefined; return x?.name === 'PrivateStateDecryptionError' && (x.reason === 'malformed' || /^(Decryption failed: |Salt mismatch: )/.test(String(x.message))); };
