@@ -13,6 +13,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { bundle } from './browser-devnet/build.ts';
+import { openBox } from '../portable/index.ts';
 import { backupStore } from '../examples/backup-store.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? '/opt/node-tools/node_modules/playwright/index.js');
 
@@ -22,6 +23,8 @@ const KILLS = Number(opt('--kills') ?? 10), LOG = opt('--log');
 const T0 = Date.now(), out: string[] = [];
 const log = (s: string) => { const l = `${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s ${s}`; console.log(l); out.push(l); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** I169: a second after a vote was told, its envelope is written once more without it. On another device before that, the next press is held once ("already done"). */
+const told = async (text: () => string | Promise<string>, code: string) => { for (let i = 0; (await openBox(await text(), code)).payload.journal.length; i++) { assert.ok(i < 40, 'the told vote never left the envelope'); await sleep(200); } };
 const root = fs.mkdtempSync(path.join(tmpdir(), 'cg-start-browser-'));
 
 // ---- the page: docs/START.en.md, both ts blocks, nothing left out
@@ -204,6 +207,7 @@ try {
     await press(P.page, 'vote'); await press(P.page, 'vote'); assert.equal(await t(P.page, 'votes'), '2'); assert.equal(votes(), 2); await notice(P.page, null); assert.equal(files, 0); assert.equal(fs.readdirSync(shelf).length, 1);
     const Q = await boot('Q', '?store'); assert.match(await text(Q.page, 'say'), /restore/i); assert.match(await restore(Q.page, null, `${P.code.slice(0, -1)}${P.code.endsWith('A') ? 'B' : 'A'}`), /typing mistake/);
     assert.match(await restore(Q.page, null, P.code.toLowerCase()), RESTORED); assert.equal(await t(Q.page, 'votes'), '2'); await press(Q.page, 'vote'); assert.equal(votes(), 3); await notice(Q.page, null);
+    await told(() => fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'utf8').replace(/^[^{]*/, ''), P.code);
     const m = submits; await press(P.page, 'vote'); assert.equal(submits, m, 'the first device sends nothing any more'); assert.match(await text(P.page, 'say'), /another device/i); await P.page.waitForSelector('#beside:not([hidden])');
     await press(P.page, 'beside'); assert.equal(await t(P.page, 'votes'), '3', 'the same button brings what the other one did'); await press(P.page, 'vote'); assert.equal(votes(), 4); assert.equal(await t(P.page, 'votes'), '4');
     const seen = fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'latin1'); for (const no of [P.code.replaceAll('-', ''), P.code.slice(0, 9).replace('-', ''), P.code, 'votes', 'c0c0c0c0', 'a1a1a1a1']) assert.ok(!seen.includes(no), `the store sees ${no}`);
@@ -215,7 +219,7 @@ try {
 
   // 9. the browser writes the file by itself
   { const V = await boot('V', '?window'); const n = submits; await press(V.page, 'new'); await press(V.page, 'vote'); assert.equal(submits, n); const was = await text(V.page, 'done'); await V.page.click('#beside'); await note(V); await V.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was);
-    await press(V.page, 'vote'); await press(V.page, 'vote'); await notice(V.page, null); for (let was = '', now = await t(V.page, 'inFile'); was !== now;) { was = now; await sleep(500); now = await t(V.page, 'inFile'); } // written once more when the vote is told (I169)
+    await press(V.page, 'vote'); await press(V.page, 'vote'); await notice(V.page, null); await told(() => t(V.page, 'inFile'), V.code);
     const file = path.join(root, 'written.cgbackup'); fs.writeFileSync(file, await t(V.page, 'inFile')); await kill(V);
     const W = await boot('W', '?window'); assert.match(await restore(W.page, file, V.code), RESTORED); assert.equal(await t(W.page, 'votes'), '2'); await press(W.page, 'vote'); assert.equal(await t(W.page, 'votes'), '3'); await kill(W);
     ok('9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code'); }
