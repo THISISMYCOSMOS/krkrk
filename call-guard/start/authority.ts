@@ -12,7 +12,7 @@
 //   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain.
 import { type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { adviceForWallet, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForError, adviceForWallet, BackupFirstError, codeOfCause, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
 
 export const NEXT_KEY = '(next signing key) ';
@@ -25,7 +25,7 @@ export interface AuthoritySpec {
 /** ok: the chain shows the new key, and this device holds it. ok: false: `advice` is what to show. No key is ever in it. */
 export type AuthorityOutcome =
   | { ok: true; contractAddress: string; advice: Advice }
-  | { ok: false; contractAddress: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown };
+  | { ok: false; contractAddress: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; /** As in CallOutcome (I161). */ setUp?: () => void };
 
 /** What the chain says of a contract's maintenance: the keys it takes (as names, see nameOf) and how many updates there were. */
 export interface AuthorityNow { keys: string[]; counter: bigint }
@@ -62,6 +62,8 @@ export interface AuthorityDeps {
   sdk: () => Promise<Sdk>;
   /** StartOptions.releaseUnsent (I120). */
   releaseUnsent?: (tx: unknown) => unknown;
+  /** I162: the next key is in the backup before it goes; throws when it could not be written there. */
+  hold?: (address: string) => Promise<void>;
   timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number };
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** Rows for onChange: how a replacement that was cut off, or whose press stopped waiting, ended. */
@@ -141,7 +143,7 @@ export function createAuthority(d: AuthorityDeps) {
     const no = (code: AdviceCode, sendAgain: boolean, error: unknown, status: CallStatus = statusOf(code)): AuthorityOutcome => ({ ok: false, contractAddress: address, status, sendAgain, advice: say(code), error });
     const yes = (): AuthorityOutcome => ({ ok: true, contractAddress: address, advice: say('authority-replaced') });
     const why = (m: string) => new Error(`call-guard/start: ${m}`);
-    let given = false;
+    let given = false, held: unknown;
     try {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? no('authority-checking', false, why('the key of this contract is being replaced in another tab')) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
@@ -159,10 +161,17 @@ export function createAuthority(d: AuthorityDeps) {
         let handOver = () => {}; const handed = new Promise<void>((r) => { handOver = r; });
         const midnightProvider = Object.create(d.providers.midnightProvider);
         midnightProvider.submitTx = async (tx: unknown) => {
+          let was: { state: unknown } | undefined;
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
+            was = { state: await vault.forContract(address).get(id) ?? null };
             await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])] }; }); // I100
-          } catch (error) { await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; } // I120: never handed over
+            await d.hold?.(address);
+          } catch (error) {
+            held = error; // (midnight-js wraps it)
+            if (was) await (was.state === null ? vault.forContract(address).remove(id) : vault.update(address, id, () => was!.state)).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
+            await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; // I120: never handed over
+          }
           given = true; handOver();
           return d.providers.midnightProvider.submitTx(tx);
         };
@@ -171,6 +180,7 @@ export function createAuthority(d: AuthorityDeps) {
         let ended = false, failed: unknown;
         const sent = d.tools.replace({ ...d.providers, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh).then(() => { ended = true; }, (error) => { ended = true; failed = error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed]);
+        if (!given && held instanceof BackupFirstError) return { ok: false, contractAddress: address, ...adviceForError(held, ctx), error: held };
         if (!given) { const said = adviceForWallet(failed, ctx); if (said) return { ok: false, contractAddress: address, ...said, error: failed }; const code = codeOfCause(failed); return no(code ?? 'not-sent', true, failed, 'not-sent'); } // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {

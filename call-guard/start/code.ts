@@ -38,13 +38,16 @@ export async function labelOf(code: string): Promise<string> {
   return Array.from({ length: 4 }, (_, i) => ALPHABET[(n >> (5 * (3 - i))) & 31]).join('');
 }
 
+const plain = (typed: string) => typed.normalize('NFKC').toUpperCase().replace(/[\s\p{Pd}\u2212\u200B-\u200D\u2060\uFEFF]/gu, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+/** Four characters of a code as a person types them back, read as readCode() reads a whole one; null: not four of its letters. */
+export const groupOf = (typed: unknown): string | null => { const s = typeof typed === 'string' && typed.length < 100 ? plain(typed) : ''; return s.length === 4 && [...s].every((c) => ALPHABET.includes(c)) ? s : null; };
 /**
  * What a person typed or pasted, as the code it stands for; null: not a code (a typing mistake). Upper or lower case, spaces,
  * line breaks, any dash or none, and full-width letters are all the same; O is 0, I and L are 1 (none of them is in a code).
  */
 export async function readCode(typed: unknown): Promise<string | null> {
   if (typeof typed !== 'string' || typed.length > 400) return null;
-  const s = typed.normalize('NFKC').toUpperCase().replace(/[\s\p{Pd}\u2212\u200B-\u200D\u2060\uFEFF]/gu, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  const s = plain(typed);
   if (s.length !== RANDOM + CHECK || [...s].some((c) => !ALPHABET.includes(c))) return null;
   return (await checkOf(s.slice(0, RANDOM))) === s.slice(RANDOM) ? grouped(s) : null;
 }

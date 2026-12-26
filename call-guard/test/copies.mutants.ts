@@ -59,7 +59,7 @@ const MUTATIONS: Mutation[] = [
   one('C13', 'I84', "착지한 호출 아래로 되돌림", V,
     "!meta || meta.generation !== k.meta.generation + 1 ||", "!meta || false &&"),
   one('C14', 'I90', "저장된 것이 바뀌어도 파일을 다시 쓰지 않음", B,
-    "&& code !== null && !wrote)", "&& code !== null && false)"),
+    "(code !== null || (tidy && Date.now() >= due)) && !wrote)", "false)"),
   one('C15', 'I90', "빠진 요청이 있어도 말하지 않음", B,
     "(auto === 'off' || await holdsCalls(holds))", "true"),
   one('C16', 'I90', "답 없는 파일을 끝없이 기다림", B,
@@ -93,7 +93,7 @@ const MUTATIONS: Mutation[] = [
   one('C30', 'I90', "돌아온 값을 파일에 든 것으로 봄 (A → B → A)", B,
     "g === undefined || n <= Number(g.slice(1))", "true"),
   one('C31', 'I90', "못 쓴 파일을 스스로 다시 쓰지 않음", B,
-    "later = setTimeout(look, wait);", ""),
+    "later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); wait", "wait"),
   one('C32', 'I84', "같은 값을 또 쓰면 앞 값을 잃음", V,
     "if (o?.keep && meta && meta.stateHash !== OPAQUE", "if (false && meta && meta.stateHash !== OPAQUE"),
 ];

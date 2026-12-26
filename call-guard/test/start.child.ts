@@ -19,7 +19,7 @@ if (mode === 'cut') hooks.afterSubmit = () => { say({ step: 'node-accepted' }); 
 if (mode === 'precut') hooks.nextState = () => { say({ step: 'proving' }); process.kill(process.pid, 'SIGKILL'); }; // killed while building / proving
 if (mode === 'reload') edit(io, (w) => { w.landOnSubmit = false; });
 
-const cg = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'kill-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, {
+const cg = await startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'kill-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, {
   journal: new FileJournalStore(path.join(dir, 'journal'), PW), liveness: nodeLiveness(), locks: memoryLocks(),
   levelFactory: (name: string) => new ClassicLevel(path.join(dir, 'level', name), { createIfMissing: true }),
   password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind(),

@@ -68,7 +68,7 @@ export class Device {
     const providers = fakeProviders(io, hooks, { networkId: networkId ?? 'undeployed', ...(ttlSeconds ? { ttlSeconds } : {}) });
     if (coin) providers.walletProvider.getCoinPublicKey = coin;
     const submit = providers.midnightProvider.submitTx; providers.midnightProvider.submitTx = async (tx) => { life.handing = tx.id; life.step('hand over'); const id = await submit(tx); life.step('answered'); return id; };
-    return startCallGuard({ providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts }, {
+    return startCallGuard({ backup: 'remind', providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts }, {
       journal: this.journal, deployJournal: this.deploys, liveness: pageLiveness(this.locks), locks: this.locks, levelFactory: () => this.level, password: () => PW, chain: chainOf(io), sdk: sdkOf(io, hooks), find: fakeFind(),
       buildDeploy: buildDeploy(io, made), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...env });
   }

@@ -46,7 +46,7 @@ const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPubl
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: Object.assign(Object.create(prover), { proveTx: (...a: any[]) => { proved++; return prover.proveTx(...a); } }), walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 async function device() {
   const db = new MemoryLevel<string, string>(), locks = isolatedLocks(); // its own: memoryLocks() and nodeLiveness() are one per process, and here several devices are in one
-  return startCallGuard({ providers, name: 'once-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
+  return startCallGuard({ backup: 'remind', providers, name: 'once-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
 }
 const says = (r: any) => (r.ok ? 'ok' : `${r.status}/${r.advice.code}`);
 /** What the node said about the one that lost, down the causes. */

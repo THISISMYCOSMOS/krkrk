@@ -55,7 +55,7 @@ async function page(dir: string, wallet: string, address: string, todo: string[]
     const d = await deployContract(providers, { compiledContract: P.compiledContract, privateStateId: PSID, initialPrivateState: { privateCounter: 0 } }), at = d.deployTxData.public.contractAddress;
     await d.callTx.increment(); say('deployed', at); say('key', JSON.stringify(await s.getSigningKey(at))); s.setContractAddress?.(at); say('value', (await (s.forContract?.(at) ?? s).get(PSID))?.privateCounter); process.exit(0);
   }
-  const cg = await startCallGuard({ providers: base, name: 'move-dev', indexerUri: INDEXER, lang: 'en' },
+  const cg = await startCallGuard({ backup: 'remind', providers: base, name: 'move-dev', indexerUri: INDEXER, lang: 'en' },
     { journal: new FileJournalStore(path.join(dir, 'journal'), 'Device-Journal-Pass#2026!'), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: (n: string) => { let l = levels.get(n); if (!l) levels.set(n, l = new Level(path.join(dir, `level-${n}`))); return l; } });
   const spec = { contractAddress: address, privateStateId: PSID, compiledContract: P.compiledContract }; let j: any; say('opened', cg.recovered.map((r: any) => r.steps ? `${r.advice.code} ${r.steps.done}/${r.steps.of}` : r.advice.code));
   for (const x of todo) {

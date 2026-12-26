@@ -51,7 +51,7 @@ function world() {
       },
       async submitTxAsync(p: any, o: any) { n.proved++; return sdk.submitTxAsync(p, o); } };
     const find = async (_p: any, o: any) => ({ era: 'v9', contractAddress: o.contractAddress, callTx: { claim: async () => {}, other: async () => {} }, deployTxData: { public: { contractAddress: o.contractAddress } } });
-    const cg = await startCallGuard({ providers: { ...fakeProviders(io, hooks), publicDataProvider: { queryContractState } }, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang, onChange: (rs) => { for (const r of rs) told.push(r.advice.code); } },
+    const cg = await startCallGuard({ backup: 'remind', providers: { ...fakeProviders(io, hooks), publicDataProvider: { queryContractState } }, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang, onChange: (rs) => { for (const r of rs) told.push(r.advice.code); } },
       { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, chain, sdk: own as any, find, timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: hooks.settleMs ?? 5, contractWaitMs: 0 } });
     const { state, ...more } = spec, js: JoinSpec = { contractAddress: ADDR, compiledContract, once, ...(state === undefined ? {} : { privateStateId: PSID }), ...more };
     if (js.once === undefined) delete js.once;

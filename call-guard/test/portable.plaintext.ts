@@ -114,7 +114,12 @@ test('P5 / 1.3.4: the staging store is memory only, its key cache invalidated an
   const bad = await forge(file, async (q) => { q.contracts[0].export = await officialExport(A1, { s1: { other: 1 } }, 'Inner-Pass-Word-5m%'); });
   assert.equal((await inspect(b, bad)).rows[0].verdict, 'unreadable'); balanced();
   await backupOf(a, { password: 'aaaaaaaaaaaaaaaaaaaa' }).catch(() => {}); balanced();
-  // a failure inside the staging work (the vault read throws while states are moved in)
+  // an export official.ts does not read (the other base64 alphabet stands for one): the staging store and the installed midnight-js
+  const other = (f: string, more: (q: any) => unknown = () => {}) => forge(f, async (q) => { await more(q); for (const x of [...q.contracts.map((c: any) => c.export), q.signingKeys?.export]) if (x) x.encryptedPayload = `${x.encryptedPayload.replaceAll('+', '-').replaceAll('/', '_')}`; });
+  assert.equal(stagingCounters().opened, 0, 'nothing is staged for a file of this format'); const way = await other(file); if (way !== file) for (let i = 0; i < 3; i++) { await inspect(b, way); balanced(); }
+  assert.equal((await inspect(b, await other(file, async (q) => { q.contracts[0].export = await officialExport(A1, { s1: { other: 1 } }); }))).rows[0].verdict, 'unreadable'); balanced();
+  assert.equal((await inspect(b, await other(file, async (q) => { q.contracts[0].export = await officialExport(A1, { s1: { other: 1 } }, 'Inner-Pass-Word-5m%'); }))).rows[0].verdict, 'unreadable'); balanced();
+  // a failure while the states are read
   const broken = { ...a.port, read: async () => { throw new Error('read failed'); } };
   await backupOf(a, { vault: broken as never }).catch(() => {}); balanced();
   net.offline = true; await backupOf(a).catch(() => {}); net.offline = false; balanced();

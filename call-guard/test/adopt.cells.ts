@@ -18,7 +18,7 @@ export async function used(votes = 5, secret = 'old', k = 'aa'): Promise<Old> { 
 
 export function device(io: WorldIo, store?: StartEnvironment['store']) {
   const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = isolatedLocks();
-  const open = (extra: Partial<StartEnvironment> = {}, opts: Partial<StartOptions> = {}) => startCallGuard({ providers: fakeProviders(io), name: 'move-app', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts },
+  const open = (extra: Partial<StartEnvironment> = {}, opts: Partial<StartOptions> = {}) => startCallGuard({ backup: 'remind', providers: fakeProviders(io), name: 'move-app', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts },
     { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind({ n: 0 }, key('fe')), timing: { waitMs: 40, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...(store ? { store } : {}), ...extra });
   return { db, open };
 }

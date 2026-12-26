@@ -44,7 +44,7 @@ const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPubl
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: prover, walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 function device() {
   const db = new MemoryLevel<string, string>(), locks = isolatedLocks(), journal = new MemoryJournalStore(), deployJournal = new MemoryJournalStore();
-  return () => startCallGuard({ providers, name: 'authority-dev', indexerUri: INDEXER, lang: 'en' }, { journal, deployJournal, liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
+  return () => startCallGuard({ backup: 'remind', providers, name: 'authority-dev', indexerUri: INDEXER, lang: 'en' }, { journal, deployJournal, liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
 }
 const says = (r: any) => (r.ok ? 'ok' : `${r.status}/${r.advice.code}`) + ((r as any).error ? ` (${String((r as any).error?.message).slice(0, 160)})` : '');
 const holds = async (s: any, a: string) => { const k = await s.vault.getSigningKey(a), now = await tools.now(a); return { ours: !!k && now.keys.includes(await tools.nameOf(k)), counter: Number(now.counter) }; };

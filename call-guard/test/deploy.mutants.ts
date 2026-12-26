@@ -120,7 +120,7 @@ const MUTATIONS: Mutation[] = [
   one('D39', 'I64', "이미 끝맺은 배포를 같은 파일이 다시 살려 냄", M,
     "    if (dev || settled) {", "    if (dev) {"),
   one('D40', 'I64', "파일 속 배포를 검사하지 않음", N,
-    "    if (fault) throw new Unreadable(fault);\n    if (keys.has(e.key)", "    if (keys.has(e.key)"),
+    "    if (fault) throw new Unreadable(fault);\n    if (had.has(e.key)", "    if (had.has(e.key)"),
   one('D41', 'I64', "복구한 배포를 바로 체인에 묻지 않음", M,
     "  if (written.length && !failed && !lost) {", "  if (false) {"),
   one('D42', 'I64', "파일에 담긴 배포가 올라가면 백업이 낡았다고 알림", E,

@@ -506,6 +506,13 @@ export interface GuardOptions {
    * waits(false) when its turn has come; over: the call ended before that. Its errors are read as the wallet's own. Left out: asked at once.
    */
   walletTurn?: <T>(ask: () => Promise<T>, turn: { waits(on: boolean): void; over: Promise<unknown> }) => Promise<T>;
+  /**
+   * I161: awaited once per call, as the last thing that may take long: the proof and the wallet have answered, and nothing is
+   * journaled as sent yet. `entry` is the entry as it is journaled next ('submitting', with the bytes and the private state it
+   * leads to). What it throws ends the call: not sent, and nothing of it is left. For a copy that has to be somewhere else before
+   * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
+   */
+  beforeHandOver?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
   nodeRefusalTold?: boolean;
   /** @internal Tests only: the clocks and the pause of that window. */
@@ -2018,6 +2025,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           const conflicts = await registry.claim({ label: entry.id, pid: entry.owner.pid, at: Date.now(), ttl: info.ttl, zswap: info.zswap, dust: info.dust });
           if (conflicts.length) throw new CoinConflictError(conflicts);
         }
+        const ttl = new Date(info.ttl).toISOString();
+        // I47 (T3-RESULT): the bytes as they go, so a cut-off call can be sent again exactly as it was
+        let tx: string | undefined;
+        if (typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
+          try { const b = sdk!.txBytes(finalized); tx = ArrayBuffer.isView(b) && b.byteLength ? toHex(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) : undefined; } catch { tx = undefined; }
+        }
+        const goes = { phase: 'submitting' as const, txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) };
+        // I161: before the looks below, which stay the last thing before the bytes go
+        if (opts.beforeHandOver) await before.or(opts.beforeHandOver({ ...entry, ...goes }));
         // Fable F2 recommendation 3: the cross-process hold was broken and re-taken by another process (this one was
         // frozen past holdStaleMs): it may be settling this key now, so nothing is sent (still pre-submit: entry dropped).
         if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
@@ -2029,15 +2045,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
         const acctNow = await scopeHere('right before submitting');
         if (!acctNow.ok) throw new NotSentError(`call-guard: ${acctNow.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; not submitted`);
-        const ttl = new Date(info.ttl).toISOString();
-        // I47 (T3-RESULT): the bytes as they go, so a cut-off call can be sent again exactly as it was
-        let tx: string | undefined;
-        if (typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
-          try { const b = sdk!.txBytes(finalized); tx = ArrayBuffer.isView(b) && b.byteLength ? toHex(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) : undefined; } catch { tx = undefined; }
-        }
         // I54: from this write on the call counts as handed over: a cancel() before it wins (nothing is sent), one after it is refused.
         // I35 (S8): in that same moment the refused calls still open are marked as passed by this call, and it journals them
-        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) }, cleanup, async () => {
+        await stepOn(entry, goes, cleanup, async () => {
           const past = open.length ? await markPassed(open, entry, held) : [];
           return past.length ? { passedRefused: past } : {};
         });

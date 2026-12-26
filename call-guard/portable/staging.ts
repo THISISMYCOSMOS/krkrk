@@ -1,7 +1,7 @@
 // In-memory staging store (CONTRACTS 1.3.4, FABLE-REVIEW-CONTRACTS must-fix 8): the official Level provider over one
-// MemoryLevel instance, so the official export / import run on single keys and nothing reaches a disk. The official
-// import reports only counts and the official view lists no ids, so states are put in (export) or read out (import)
-// one id at a time here. Each use ends with invalidateEncryptionCache() (Level keeps derived keys in a module-wide
+// MemoryLevel instance, so the official import runs on single keys and nothing reaches a disk. The official
+// import reports only counts and the official view lists no ids, so states are read out one id at a time. Since 0.2.0 only for an
+// export official.ts does not know. Each use ends with invalidateEncryptionCache() (Level keeps derived keys in a module-wide
 // cache) and the MemoryLevel cleared and closed, also when the work threw.
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
@@ -27,8 +27,11 @@ export async function withStaging<T>(password: string, fn: (p: Staging) => Promi
   }
 }
 
-/** Does this password meet the policy Level asks of every store and export password (1.5.2)? For a tool that draws one. */
+/** Does this password meet the policy Level asks of every store and export password (1.5.2)? The official check itself, stopped before a key is derived. */
 export async function passwordOk(password: string): Promise<boolean> {
-  try { await withStaging(password, async () => {}); return true; }
-  catch (err) { if ((err as { name?: unknown } | null)?.name === 'PasswordValidationError') return false; throw err; }
+  const passed = new Error('call-guard: past the password policy');
+  const p = levelPrivateStateProvider<string, unknown>({ levelFactory: () => new MemoryLevel<string, string>() as never, midnightDbName: STAGE, accountId: STAGE, privateStoragePasswordProvider: () => { throw passed; } });
+  try { await p.forContract(PROBE).exportPrivateStates({ password }); }
+  catch (err) { if (err === passed) return true; if (((err as Error)?.cause as { name?: unknown } | undefined)?.name === 'PasswordValidationError') return false; throw err; }
+  throw new Error('call-guard: the password policy of the private state store could not be asked');
 }

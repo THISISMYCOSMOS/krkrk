@@ -12,7 +12,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 { "format": "call-guard-backup", "v": 2, "salt": "<32바이트 16진수>", "box": "<seal() 봉투 v3 JSON 문자열>" }
 ```
 
-- `salt`: 파일마다 `newSalt()`. 키 = `deriveKey(백업 비밀번호, salt)`(PBKDF2-SHA256 600,000회).
+- `salt`: `exportBackup()`은 파일마다 `newSalt()`. 시작 길은 0.2.0부터 **계정마다 하나**를 이어 써요(I160): 열쇠를 한 번만 만들려고요. 그래서 한 계정의 파일들은 `salt`로 서로 이을 수 있어요. 봉인마다 `iv`는 새로 뽑아요. 키 = `deriveKey(백업 비밀번호, salt)`(PBKDF2-SHA256 600,000회).
 - `box`: `{ v: 3, kdf: 'pbkdf2-sha256', it: 600000, iv, data }`, AES-256-GCM. 안쪽 전체가 `data`에 들어가고 인증돼요. `kdf`와 `it`은 인증 밖이고 열쇠를 만들 때 쓰지 않아요. 그래서 저 두 값과 다르면 파일 전체 `unreadable`이에요.
 - 겉에는 망·계정·계약 주소·상태 해시·vault id가 없어요. 겉 `v`는 인증 밖이라 안쪽 `v`와 같은지 다시 봐요.
 - 시작 길(`@proof-kit/call-guard/start`)이 만든 파일의 비밀번호는 그 기기의 **복구 코드**예요: 하이픈을 넣은 28글자 그대로(`XXXX-` 7묶음). `./portable`로도 그 코드로 열려요.
@@ -34,8 +34,11 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `missing?` | 수(선택, I144). `partial: true`로 만들 때 빠진 값의 개수. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `deployments?` | 항목 배열(선택, I64, 2026-12-24). 시작 길의 배포 기록([JOURNAL-FORMAT](JOURNAL-FORMAT.md) 6절)에서 가던 배포는 항목 전체(주소·서명 키·첫 상태·거래), 들어갔는데 아무도 못 들은 배포는 표시만. 없으면 칸도 없어요 |
+| `writer?` | `{ device, n, place? }`(선택, I163, 0.2.0). 저절로 쓰는 자리에 누가 썼는지. `n`은 그 기기에서 늘기만 하고, `place`는 저장소의 id예요. 0.1.1은 이 칸을 보지 않고 열어요 |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
+
+0.2.0부터 점에 선택 칸이 셋 있어요(I167). `by`: 이 값을 만든 요청, `<stateHash 앞 22자> <일지 항목 id>`. `past`: 그 앞 세대들의 `<세대> <by>`, 16개까지. `ancestry[].to`: 갈라진 뒤의 첫 `by`. 0.1.1은 셋을 보지 않고 열어요. `by`의 해시가 `stateHash`와 안 맞으면(0.1.1이 그 뒤에 쓴 것) 없는 것으로 봐요.
 
 ## 4. 열 때 검사 (어기면 파일 전체 `unreadable`, 바뀐 것 0)
 

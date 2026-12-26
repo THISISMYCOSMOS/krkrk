@@ -59,7 +59,7 @@ for (let i = 1; i <= rounds; i++) for (const how of ['refused', 'control']) {
   let refuse = true; const kept: any[] = [], hands: any[] = [];
   const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => w.getCoinPublicKey(), getEncryptionPublicKey: () => w.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => w.balanceTx(tx, ttl),
     submitTx: async (tx: any) => { hands.push(tx); if (refuse) { kept.push(tx); throw Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }); } return w.submitTx(tx); } };
-  const cg = await startCallGuard({ providers: { ...providers, publicDataProvider: pdp, proofProvider: proof, walletProvider: wallet, midnightProvider: wallet }, name: 'deploy-same', indexerUri: INDEXER, lang: 'en' },
+  const cg = await startCallGuard({ backup: 'remind', providers: { ...providers, publicDataProvider: pdp, proofProvider: proof, walletProvider: wallet, midnightProvider: wallet }, name: 'deploy-same', indexerUri: INDEXER, lang: 'en' },
     { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: ((l) => () => l)(new MemoryLevel<string, string>()) });
   const spec = { compiledContract, kind: 'board' }, first: any = await cg.deploy(spec); refuse = false; const t = performance.now();
   const second: any = await cg.deploy(how === 'control' ? { ...spec, signingKey: sampleSigningKey('schnorr') } : spec), s = Math.round((performance.now() - t) / 1000);

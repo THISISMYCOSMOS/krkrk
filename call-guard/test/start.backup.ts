@@ -39,7 +39,7 @@ function device(io: WorldIo, name = `D${++nth}`): Device {
     const h = hooks; h.nextState ??= (c: any) => ({ ...c, votes: (c?.votes ?? 0) + 1, at: `${c?.at ?? ''}${name}` });
     const providers = fakeProviders(io, h, { networkId: more.networkId ?? 'undeployed' }); if (more.coin) providers.walletProvider.getCoinPublicKey = () => more.coin!;
     const notices: (string | null)[] = [], texts: (string | null)[] = [];
-    const s = await startCallGuard({ providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: more.lang ?? 'en', onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? null); } },
+    const s = await startCallGuard({ backup: 'remind', providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: more.lang ?? 'en', onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? null); } },
       { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, h), find: find(name), timing: { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra });
     return Object.assign(s, { notices, texts });
   } };

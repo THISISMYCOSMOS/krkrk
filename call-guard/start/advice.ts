@@ -7,7 +7,7 @@
 // bytes. sendAgain is still true there, but only for this start path's own callTx: it is the same guard over the same
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
-import { CallNotStoredError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
+import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
 import { walletSaid } from './wallet.ts';
 
 export type Lang = 'ko' | 'en';
@@ -38,6 +38,9 @@ export type AdviceCode =
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
   // I90-I93: the backup file that is kept up to date by itself (keepBackup)
   | 'auto-backup-on' | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
+  // I161-I166: the backup before the first request (setUpBackup, confirmCode, continueWithout, forgetBackup), and the store of the app
+  | 'backup-first' | 'backup-ready' | 'backup-code-wrong' | 'backup-code-unconfirmed' | 'backup-behind' | 'backup-without'
+  | 'backup-store-unreachable' | 'backup-not-found' | 'backup-forgotten'
   // what a wallet or this browser is short of; the request was not sent
   | 'not-enough-funds' | 'storage-full'
   // I172: what the wallet's connector said
@@ -283,6 +286,42 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'wallet-permission': {
     ko: '지갑이 이 사이트를 허용하지 않아요. 지갑 설정에서 이 사이트를 허용한 뒤 다시 눌러 주세요.',
     en: 'Your wallet does not allow this site. Please allow this site in your wallet\'s settings, then press again.',
+  },
+  'backup-first': {
+    ko: '이 요청은 아직 보내지 않았어요. 이 기기를 잃어도 데이터를 되찾을 수 있게 백업부터 준비하고, 다시 눌러 주세요.',
+    en: 'This request has not been sent yet. Please set up a backup first, so that you can get your data back if you lose this device, and then press again.',
+  },
+  'backup-ready': {
+    ko: '백업을 준비했어요. 이제 저장된 데이터가 바뀔 때마다 저절로 백업해요.',
+    en: 'The backup is ready. From now on it is written again by itself whenever your saved data changes.',
+  },
+  'backup-code-wrong': {
+    ko: '복구 코드의 {nth} 묶음과 달라요. 적어 둔 것을 보고 다시 넣어 주세요.',
+    en: 'That is not the {nth} group of the recovery code. Please look at what you wrote down and enter it again.',
+  },
+  'backup-code-unconfirmed': {
+    ko: '복구 코드를 적어 뒀는지 아직 확인하지 않았어요. 코드가 없으면 백업을 열 수 없으니 백업 버튼을 눌러 확인해 주세요.',
+    en: 'It has not been checked yet that you wrote the recovery code down. Without the code the backup cannot be opened, so please press the backup button and check it.',
+  },
+  'backup-behind': {
+    ko: '마지막 변경이 아직 백업에 없어요. 저절로 다시 저장해 보고 있으니, 이 문장이 사라질 때까지 이 기기의 데이터를 지우지 마세요.',
+    en: 'The last change is not in the backup yet. It is tried again by itself; please do not clear the data of this device until this sentence is gone.',
+  },
+  'backup-without': {
+    ko: '백업 없이 쓰고 있어요. 이 기기를 잃으면 데이터를 되찾을 수 없으니, 할 수 있을 때 백업 버튼을 눌러 주세요.',
+    en: 'You are going on without a backup. If you lose this device your data cannot be brought back, so please press the backup button when you can.',
+  },
+  'backup-store-unreachable': {
+    ko: '저장소에 닿지 못해서 백업을 준비하지 못했어요. 다시 하거나 파일로 저장해 주세요.',
+    en: 'The app\'s backup store could not be reached, so the backup is not ready. Please try again, or save a backup file instead.',
+  },
+  'backup-not-found': {
+    ko: '이 코드로 올라온 백업이 없어요. 코드를 받은 앱과 네트워크가 맞는지 확인하고, 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'There is no backup under this code. Please check that this is the app and the network you got the code in; if you have a backup file, restore that file.',
+  },
+  'backup-forgotten': {
+    ko: '올려 둔 백업을 저장소에서 지웠어요. 이 기기의 데이터는 그대로지만 백업이 없으니, 백업 버튼을 눌러 새로 준비해 주세요.',
+    en: 'Your backup was deleted from the app\'s store. The data on this device is unchanged but has no backup now, so please press the backup button to set one up again.',
   },
   'not-enough-funds': {
     ko: '지갑에 수수료로 쓸 DUST나 보낼 토큰이 모자라서 이 요청은 보내지 않았어요. 지갑 잔액을 확인하고, 채워지면 다시 해 주세요.',
@@ -612,9 +651,104 @@ export const SAY = {
     ko: '이 백업 파일은 네트워크가 새로 시작되기 전의 것이라 지금은 쓸 수 없고, 아무것도 바꾸지 않았어요. 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
     en: 'This backup file is from before the network was started over, so it cannot be used now and nothing was changed. Please keep the file and tell the app\'s team.',
   },
+  // I161-I166. 'backup-first' five times
+  confirmFirst: {
+    ko: '이 요청은 아직 보내지 않았어요. 복구 코드를 적어 뒀는지 먼저 확인하고, 다시 눌러 주세요.',
+    en: 'This request has not been sent yet. Please first check that you wrote the recovery code down, and then press again.',
+  },
+  fileFirst: {
+    ko: '이 계약의 데이터가 아직 백업 파일에 없어서 보내지 않았어요. 백업 파일을 만들어 저장하고, 다시 눌러 주세요.',
+    en: 'This request was not sent, because the data of this contract is in no backup file yet. Please make a backup file, save it, and then press again.',
+  },
+  notWritten: {
+    ko: '백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요.',
+    en: 'This request was not sent, because the backup could not be written first. Please press again.',
+  },
+  noFileChosen: {
+    ko: '백업 파일을 둘 곳을 고르지 않아서 백업을 준비하지 못했어요. 백업 버튼을 다시 눌러 주세요.',
+    en: 'No place for the backup file was chosen, so the backup is not ready. Please press the backup button again.',
+  },
+  notShared: {
+    ko: '백업 파일을 어디에도 보내지 않아서 백업을 준비하지 못했어요. 백업 버튼을 다시 눌러 주세요.',
+    en: 'The backup file was not sent anywhere, so the backup is not ready. Please press the backup button again.',
+  },
+  // 'backup-ready': what to do with the code
+  writeDown: {
+    ko: '백업 파일을 저장하고, 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요.',
+    en: 'Save the backup file, and write the recovery code down somewhere else than the file. You need both to get your data back.',
+  },
+  writeDownNoFile: {
+    ko: '복구 코드를 적어 두세요. 이 기기에 데이터가 생기면 백업 파일을 만들라고 알려 드려요.',
+    en: 'Write the recovery code down. Once there is data on this device, you will be asked to make a backup file.',
+  },
+  writeDownWindow: {
+    ko: '고른 파일에 저절로 백업해요. 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요.',
+    en: 'The backup goes into the file you chose by itself. Write the recovery code down somewhere else than the file; you need both to get your data back.',
+  },
+  writeDownStore: {
+    ko: '잠근 백업을 앱의 저장소에 저절로 올려요. 복구 코드를 적어 두고, 다른 사이트에는 넣지 마세요. 이 코드만으로 데이터와 서명 열쇠를 다 쓸 수 있어요.',
+    en: 'The sealed backup goes to the app\'s store by itself. Write the recovery code down, and never enter it on another site: this code alone is enough to use your data and your signing keys.',
+  },
+  readyByHand: {
+    ko: '확인했어요. 이제 요청을 보낼 수 있고, 데이터가 바뀌면 백업 파일을 새로 만들라고 알려 드려요.',
+    en: 'That is right. You can send requests now, and you will be asked for a new backup file when your data changes.',
+  },
+  readyNoFile: {
+    ko: '확인했어요. 이 기기에 데이터가 생기면 백업 파일을 만들라고 알려 드리니, 그때 바로 만들어 주세요.',
+    en: 'That is right. Once there is data on this device you will be asked for a backup file; please make it right then.',
+  },
+  // 'backup-code-wrong', and the question before it (codeQuestion)
+  codeQuestion: {
+    ko: '적어 둔 복구 코드의 {nth} 묶음 네 글자를 넣어 주세요.',
+    en: 'Please enter the four characters of the {nth} group of the recovery code you wrote down.',
+  },
+  labelTyped: {
+    ko: '그건 파일 이름의 글자예요. 코드의 {nth} 묶음을 넣어 주세요.',
+    en: 'Those are the characters in the file name. Please enter the {nth} group of the code.',
+  },
+  codeAgain: {
+    ko: '세 번 모두 달라서 코드를 다시 보여 드려요. 보면서 그대로 적어 두세요.',
+    en: 'It was different three times, so here is the code once more. Please write it down as it is shown.',
+  },
+  /** 'changed-elsewhere': another device restored this account's backup and writes it now (I164). */
+  otherDevice: {
+    ko: '다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 백업 버튼을 눌러 그 데이터를 가져오세요.',
+    en: 'Another device goes on with this data, so nothing is sent from this one. To use this device, press the backup button and bring that data here.',
+  },
+  /** 'backup-store-unreachable' twice, 'backup-unreadable', 'backup-not-found', 'auto-backup-off' */
+  restoreUnreachable: {
+    ko: '저장소에 닿지 못해서 아무것도 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
+    en: 'The app\'s backup store could not be reached, so nothing was changed. Please check your connection and try again.',
+  },
+  notForgotten: {
+    ko: '저장소에 닿지 못해서 올려 둔 백업을 지우지 못했어요. 잠시 뒤 다시 해 주세요.',
+    en: 'The app\'s backup store could not be reached, so your backup there was not deleted. Please try again in a moment.',
+  },
+  storeDamaged: {
+    ko: '저장소에서 받은 백업이 손상됐거나 이 앱의 것이 아니라서 아무것도 바꾸지 않았어요. 백업 파일이 있으면 그 파일로 복구하고, 없으면 앱 운영자에게 알려 주세요.',
+    en: 'The backup in the app\'s store is damaged or not one of this app, so nothing was changed. If you have a backup file, restore that one; if not, please tell the app\'s team.',
+  },
+  nothingStored: {
+    ko: '올려 둔 백업이 없어서 지운 것도 없어요. 이 기기의 데이터는 그대로예요.',
+    en: 'There was no backup in the app\'s store, so nothing was deleted. The data on this device is unchanged.',
+  },
+  storeOff: {
+    ko: '자동 백업을 껐어요. 올려 둔 백업은 그대로 남아 있지만 더는 새로 저장하지 않으니, 다시 켜려면 백업 버튼을 눌러 주세요.',
+    en: 'Automatic backup is off. The backup in the app\'s store stays but is no longer updated; press the backup button to switch it on again.',
+  },
+  /** 'app-config' of startCallGuard(): for the developer, on the day the option is missing. */
+  backupNoScreen: {
+    ko: "backup: 'first'에는 onBackupNeeded가 필요해요. 예전처럼 쓰려면 backup: 'remind'를 적으세요.",
+    en: "backup: 'first' needs onBackupNeeded. To keep the old way, write backup: 'remind'.",
+  },
 } satisfies Record<string, Record<Lang, string>>;
 /** What else is worth knowing about a backup or a restore that worked, added to its sentence (no second recommendation). */
 export const NOTE = {
+  /** onBackup, a file made by hand that is behind (S3). */
+  changedSince: {
+    ko: '그 파일 뒤로 {n}번 바뀌었어요.',
+    en: 'Changes since that file: {n}.',
+  },
   /** onBackup, while nothing or not everything is in a file: the browser did not promise to keep this site's data. */
   mayBeCleared: {
     ko: '이 브라우저는 공간이 모자라거나 오래 안 쓰면 저장된 데이터를 스스로 지울 수 있어요.',
@@ -712,10 +846,16 @@ export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = fals
   return failed ? saying(a, 'cancelAgain', c) : stage === 'turn' ? saying(a, 'walletTurn', c) : stage === 'wallet' ? saying(a, 'walletWaiting', c) : a;
 };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
-export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = []): Advice => {
+export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number } = {}): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
-  return { ...a, text: [what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' ').replaceAll('{min}', String(c.minutes ?? 12)) };
+  return { ...a, text: [what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' ').replaceAll('{min}', String(c.minutes ?? 12)).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)) };
 };
+const NTH: Record<Lang, string[]> = { ko: ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'], en: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'] };
+/** I161: a request stopped for the backup: nothing of it was sent. needs: the person has something to do first (the app's backup screen); else pressing again is enough. */
+export class BackupFirstError extends NotSentError {
+  readonly advice: Advice; readonly needs: boolean;
+  constructor(advice: Advice, needs: boolean) { super(`call-guard/start: ${advice.code}: stopped for the backup; not sent`); this.name = 'BackupFirstError'; this.advice = advice; this.needs = needs; }
+}
 /**
  * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one.
  * givenUp (I47): the wallet had refused it, and this different request went past it: pressing it again asks the chain about it first (S8).
@@ -827,6 +967,7 @@ const atProver = (e: unknown): boolean => { let x = e as { name?: unknown; metho
 /** One advice for anything callTx threw. Order matters: the most specific class first. */
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
+  if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: true }; // I161
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
   // I172: the wallet called the finished transaction invalid: a mistake of the app, but the chain has the last word on whether it went
   if (e instanceof CallNotStoredError && e.outcome === 'pending' && e.reason === 'not-on-chain' && walletSaid(e) === 'invalid') return { status: 'waiting', advice: saying(auto('app-bug', c), 'walletInvalid', c), sendAgain: false };

@@ -77,11 +77,11 @@ const MUTATIONS: Mutation[] = [
   { id: 'X9', name: '루트 검사 빼기 (root가 달라도 diverged 아님)', rule: '3.5 R', patches: [
     { file: R, from: "  if (d.root !== b.root) return 'diverged';\n", to: '' }] },
   { id: 'X10', name: "B.ancestry 경계 (D.gen = g를 diverged로)", rule: '3.5 R', patches: [
-    { file: R, from: "return d.generation <= inB ? 'newer' : 'diverged';", to: "return d.generation < inB ? 'newer' : 'diverged';" }] },
+    { file: R, from: "m.generation <= p.generation || (p.to", to: "m.generation < p.generation || (p.to" }] },
   { id: 'X11', name: 'D.ancestry에 있는 백업을 newer로 (되돌리기 뒤의 옛 백업이 덮음)', rule: '3.5 R, must-fix 4-2', patches: [
-    { file: R, from: "return b.generation <= inD ? 'older' : 'diverged';", to: "return b.generation <= inD ? 'newer' : 'diverged';" }] },
+    { file: R, from: "return along(b, inD) ? 'older'", to: "return along(b, inD) ? 'newer'" }] },
   { id: 'X12', name: '두 ancestry의 같은 계보를 diverged로 안 봄 (unknown으로 떨어짐)', rule: '3.5 R', patches: [
-    { file: R, from: "  if (b.ancestry.some((p) => at(d.ancestry, p.lineage) !== undefined)) return 'diverged';\n", to: '' }] },
+    { file: R, from: "    return passed(b, d, ofD) ? 'newer' : passed(d, b, ofB) ? 'older' : 'diverged';", to: "    return passed(b, d, ofD) ? 'newer' : passed(d, b, ofB) ? 'older' : 'unknown';" }] },
   { id: 'X13', name: '기기의 미정 호출을 busy로 안 봄', rule: '3.3 row 3', patches: [
     { file: I, from: "      else if (!entry || dev.id !== entry.id) return ['open-call', 'this device has an unsettled call on this key: reconcile() first'];\n", to: '' }] },
   { id: 'X14', name: '같은 id면 다른 호출이어도 이어 하기 (I42 ①)', rule: '3.3 row 3, 3.7', patches: [
@@ -137,9 +137,9 @@ const MUTATIONS: Mutation[] = [
   { id: 'X22', name: '안쪽 v와 겉 v 비교 빼기', rule: '2.1.2', patches: [
     { file: F, from: "  if (p.v !== outerV) bad('inner v differs from outer v');\n", to: '' }] },
   { id: 'X23', name: '공식 가져오기 개수 = points 수 검사 빼기', rule: '2.2.2, must-fix 1-3', patches: [
-    { file: N, from: '          if (r.imported !== want) throw new Unreadable(', to: '          if (false) throw new Unreadable(' }] },
+    { file: N, from: '      if (held.size !== want) throw new Unreadable(', to: '      if (false) throw new Unreadable(' }] },
   { id: 'X24', name: '상태 해시 = point.stateHash 검사 빼기', rule: '2.2.2', patches: [
-    { file: N, from: '          if (H(v) !== pt.stateHash) throw new Unreadable(', to: '          if (false) throw new Unreadable(' }] },
+    { file: N, from: '      if (H(v) !== pt.stateHash) throw new Unreadable(', to: '      if (false) throw new Unreadable(' }] },
   { id: 'X25', name: '가져올 때 실린 항목 검사 빼기 (조작된 항목을 받음)', rule: '2.2.2, must-fix 4-4', patches: [
     { file: N, from: '    const fault = entryFault(e, p.source.scope, p.network.genesis);', to: '    const fault = null;' }] },
   { id: 'X26', name: '실린 항목의 nextHash 검사 빼기', rule: '2.2.2', patches: [
@@ -163,14 +163,14 @@ const MUTATIONS: Mutation[] = [
   { id: 'X28', name: "'opaque' 키를 outside-range로 빼지 않음", rule: '2.3.1', patches: [
     { file: E, from: "    if (got.meta.stateHash === 'opaque') { skipped.push({ key: t.key, reason: 'outside-range' }); continue; }\n", to: '' }] },
   { id: 'X29', name: '백업 비밀번호 정책 검사 빼기', rule: '1.5.2', patches: [
-    { file: E, from: '  try { await withStaging(o.password, async () => {}); }', to: '  try { /* no policy check */ }' }] },
+    { file: E, from: '  if (!await passwordOk(o.password)) throw', to: '  if (false) throw' }] },
 
   // ---------------------------------------------------------------- extra probes: secrets (V-I16)
   { id: 'X30', name: '임시 저장소의 유도 키 캐시를 비우지 않음', rule: '1.3.4, V-I16, must-fix 8', patches: [
     { file: S, from: '    try { await p.invalidateEncryptionCache(); counters.invalidated++; } catch { /* nothing cached */ }', to: '    try { /* cache kept */ } catch { /* nothing cached */ }' }],
     note: 'P5 시험은 staging.ts의 셈으로 확인(Level의 모듈 안 캐시는 공개 면이 없음)' },
   { id: 'X31', name: '오류 문구에 비밀번호를 실음', rule: 'V-I16', patches: [
-    { file: E, from: "throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: (err as Error)?.name });", to: "throw new BackupExportError(`the backup password ${o.password} does not meet the storage password policy`, { cause: (err as Error)?.name });" }] },
+    { file: E, from: "throw new BackupExportError('the backup password does not meet the storage password policy (16+ characters, 3 of 4 character kinds, no runs)', { cause: 'PasswordValidationError' });", to: "throw new BackupExportError(`the backup password ${o.password} does not meet the storage password policy`);" }] },
   { id: 'X47', name: '알리지 않은 거절 표식(landed)이 있는 키를 백업에서 뺌 (자리·옆으로 옮긴 것)', rule: 'I35, ACCEPT-R3A', patches: [
     { file: E, from: '    if (entry?.landed !== undefined) { landed.add(t.key); seenLanded.add(entry.id); entry = null; }', to: '    if (false) entry = null;' },
     { file: E, from: 'if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (', to: 'if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); if (' }] },
@@ -194,6 +194,16 @@ const MUTATIONS: Mutation[] = [
     { file: I, from: '...deployed.map((x) => x.row.key!)]);', to: '...deployed.map((x) => x.row.key!)]).catch(() => {});' }] },
   { id: 'X56', name: '남의 기기가 만든 파일도 제 파일이라 함', rule: 'I53', patches: [
     { file: I, from: '...(p.source.vaultId === ctx.vault.vaultId ? { ownFile', to: '...(true ? { ownFile' }] },
+  { id: 'X64', name: '값만 같으면 같은 요청으로 봄 (두 기기가 따로 한 요청 하나를 잃음)', rule: 'I167', patches: [
+    { file: R, from: 'stepHere(m) === p.to', to: "m.stateHash.slice(0, 22) === p.to.split(' ')[0]" }] },
+  { id: 'X65', name: '같은 요청을 끝낸 두 기기를 갈라졌다고 함', rule: 'I167', patches: [
+    { file: R, from: '|| (p.to !== undefined && m.generation === p.generation + 1', to: '|| (false && m.generation === p.generation + 1' }] },
+  { id: 'X66', name: '제자리에서 더 간 기기와, 그 요청만 끝낸 기기를 갈라졌다고 함', rule: 'I167', patches: [
+    { file: R, from: 'p.to !== undefined && x.generation === p.generation + 1 &&', to: 'false && x.generation === p.generation + 1 &&' }] },
+  { id: 'X67', name: '그 요청 뒤에 제 요청을 더 한 기기도 뒤처졌다고 함 (새 데이터를 덮음)', rule: 'I167', patches: [
+    { file: R, from: 'p.to !== undefined && x.generation === p.generation + 1 &&', to: 'p.to !== undefined &&' }, { file: R, from: '`${x.generation} ${p.to}`', to: '`${p.generation + 1} ${p.to}`' }] },
+  { id: 'X68', name: '옛 판이 남겨 둔 요청 이름을 지금 값의 것으로 믿음', rule: 'I167', patches: [
+    { file: 'portable/format.ts', from: "m.by.startsWith(`${m.stateHash.slice(0, 22)} `)", to: 'true' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

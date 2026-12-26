@@ -21,7 +21,7 @@ const FIRST = { votes: 0, secret: 'board-1' }, LANDED = { votes: 1, secret: 'boa
 /** A call whose bytes reached the node; the page dies before the block. Returns the reopened session (its first recovery ran). */
 async function refreshedMidCall() {
   const io = memoryWorld(); const db = new MemoryLevel<string, string>(); const journal = new MemoryJournalStore(), copies = memoryCopies();
-  const start = (hooks: Hooks = {}) => startCallGuard({ providers: fakeProviders(io, hooks), name: 'h13', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
+  const start = (hooks: Hooks = {}) => startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'h13', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
     { journal, liveness: nodeLiveness(), locks: memoryLocks(), levelFactory: () => db, copies, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000 } });
   edit(io, (w) => { w.landOnSubmit = false; });
   const s = await start(); const j = await s.joinAsNew(SPEC, FIRST); assert.ok(j.ok);

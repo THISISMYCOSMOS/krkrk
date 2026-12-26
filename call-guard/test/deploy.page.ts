@@ -16,7 +16,7 @@ const providers = {
   midnightProvider: { submitTx: async (t: any) => { await post('/submit', { id: t.id, address: t.address }); return t.id; } },
 };
 const row = (r: any) => ({ code: r.advice.code, address: r.deployment?.onChain ? r.deployment.contractAddress : undefined });
-const cg = await startCallGuard({ providers, name: 'deploy-dapp', indexerUri: `${location.origin}/graphql`, lang: 'en', onChange: (rs) => { told.push(...rs.map(row)); cancel = rs.find((r) => r.cancel)?.cancel; } }, {
+const cg = await startCallGuard({ backup: 'remind', providers, name: 'deploy-dapp', indexerUri: `${location.origin}/graphql`, lang: 'en', onChange: (rs) => { told.push(...rs.map(row)); cancel = rs.find((r) => r.cancel)?.cancel; } }, {
   sdk: sdk as any, timing: { stallMs: 300 },
   find: async (p: any, o: any) => ({ era: 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: {}, deployTxData: { era: 'v9', private: { signingKey: await p.privateStateProvider.getSigningKey(o.contractAddress) }, public: { contractAddress: o.contractAddress } } }),
   buildDeploy: async (_p: any, o: any) => {

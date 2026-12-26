@@ -1,0 +1,92 @@
+// For test/backup-first.*.ts: the device of deploy.fixture.ts (its process can die before any one of its writes) with a backup store of the app, a file window and a phone's share sheet that can be
+// slow, silent, broken or lying; and what the outside saw: whether the envelope that is there at a hand-over holds that very request.
+import assert from 'node:assert/strict';
+import { ADVICE_CODES } from '../start/advice.ts';
+import { autoFile, type AutoRecord, type AutoStore } from '../start/autofile.ts';
+import type { KeptKey, KeyStore } from '../start/place.ts';
+import type { BackupNeed, BackupGateEvent, BackupStore, Joined, JoinSpec, StartOptions, StartSession } from '../start/index.ts';
+import { openBox } from '../portable/index.ts';
+import { Device, type Life, type More } from './deploy.fixture.ts';
+import { ADDR, edit, type Hooks, type WorldIo } from './start.fixture.ts';
+
+export const PSID = 'voter', SPEC: JoinSpec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: { name: 'Voting' } }, SPEC2: JoinSpec = { ...SPEC, contractAddress: 'b2'.repeat(32) };
+export const MARK = 'the-private-word-of-this-person';
+
+/** A store as an app would have one. mode: how it answers. */
+export class Shelf {
+  data = new Map<string, { text: string; version: string }>(); mode: 'up' | 'silent' | 'error' | 'junk' | 'lost answers' = 'up'; slowMs = 0; versions = true; n = 0; canDelete = true;
+  puts: { id: string; text: string; ok: boolean }[] = []; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
+  async turn(): Promise<void> { this.asked++; if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs)); if (this.mode === 'silent') await new Promise(() => {}); if (this.mode === 'error') throw new Error('503'); }
+  for(life?: Life): BackupStore {
+    return {
+      get: async (id) => { life?.live(); await this.turn(); life?.live(); if (this.mode === 'junk') return { body: 1 } as any; const x = this.data.get(id); return x ? { text: x.text, ...(this.versions ? { version: x.version } : {}) } : null; },
+      put: async (id, text, o) => {
+        life?.step('store put'); await this.turn(); this.during?.();
+        const x = this.data.get(id), late = this.versions && o?.ifVersion !== undefined && (x?.version ?? null) !== o.ifVersion;
+        this.puts.push({ id, text, ok: !late }); if (late) return { ok: false, conflict: true };
+        const version = `v${++this.n}`; this.data.set(id, { text, version }); life?.step('store put answered');
+        if (this.mode === 'junk') return { fine: true } as any; if (this.mode === 'lost answers') throw new Error('connection reset');
+        return { ok: true, ...(this.versions ? { version } : {}) };
+      },
+      ...(this.canDelete ? { delete: async (id: string) => { life?.step('store delete'); await this.turn(); this.data.delete(id); } } : {}),
+    };
+  }
+  get text(): string { return [...this.data.values()].at(-1)?.text ?? ''; }
+}
+/** A file as the browser gives it: what is written appears at close(), all of it or nothing. */
+export class Paper {
+  text = ''; permission = 'granted'; onAsk = 'granted'; asked = 0; picked = 0; closed = false; delay = 0;
+  record: AutoRecord | null = null; /** The page that has the handle now. */ life: Life | undefined;
+  /** make: autoFile() of another version. */
+  file(life?: Life, make = autoFile) {
+    const p = this; p.life = life; const handle = {
+      async getFile() { const t = p.text; return { size: t.length, text: async () => t }; },
+      async createWritable() { let next = ''; return { async write(x: unknown) { next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); p.text = next; } }; },
+      queryPermission: async () => p.permission, async requestPermission() { p.asked++; return p.permission = p.onAsk; },
+    };
+    const store: AutoStore = { async get() { life?.live(); return p.record; }, async set(r, was) { life?.step('handle record'); if (was !== undefined && p.record?.id !== was) return false; p.record = r; return true; } };
+    return make(store, async () => { p.picked++; if (p.closed) throw Object.assign(new Error('closed'), { name: 'AbortError' }); p.text = ''; return handle as any; });
+  }
+}
+
+/** For a store that says nothing: how long it is waited for. */
+export const QUICK: More = { timing: { fileMs: 500, laterMs: 60 } };
+
+export type Page = StartSession & { notices: (string | null)[]; texts: string[]; needs: BackupNeed[]; gates: BackupGateEvent[] };
+/** The outside of one person: devices, one shelf, and what every hand-over found there. */
+export class Person {
+  io: WorldIo; shelf = new Shelf(); codes = new Set<string>(); keys = new Map<Device, KeptKey | null>(); /** Every request the wallet was handed: whether the envelope there held it at that moment. */ went: { tx: string; held: Promise<boolean>; file: boolean }[] = [];
+  constructor(io: WorldIo) { this.io = io; }
+  /** The envelope there, opened with a code of this person, holds this transaction as one that is going. */
+  async holds(text: string, tx: string): Promise<boolean> {
+    if (!text) return false;
+    for (const code of this.codes) try { const { payload } = await openBox(text, code); return [...payload.journal, ...(payload.deployments ?? [])].some((e) => e.txIds?.includes(tx) && (e.phase === 'submitting' || e.phase === 'submitted')); } catch { /* another code */ }
+    return false;
+  }
+  async open(d: Device, o: { hooks?: Hooks; store?: boolean; paper?: Paper; opts?: Partial<StartOptions>; more?: More } = {}): Promise<Page> {
+    const notices: (string | null)[] = [], texts: string[] = [], needs: BackupNeed[] = [], gates: BackupGateEvent[] = [], hooks = o.hooks ?? {}, was = hooks.beforeSubmit;
+    hooks.beforeSubmit = () => { const text = o.paper ? o.paper.text : this.shelf.text, tx = d.life.handing; this.went.push({ tx, held: this.holds(text, tx), file: !!o.paper }); was?.(); };
+    const keys: KeyStore = { get: async () => { d.life.live(); return this.keys.get(d) ?? null; }, set: async (k) => { d.life.step('key'); this.keys.set(d, k); } };
+    const s = await d.open(hooks, { keys, ...(o.paper ? { autoFile: o.paper.file(d.life) } : {}), ...o.more, timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, fileMs: 5_000, laterMs: 3_000, retryMs: 40, tidyMs: 10, ...o.more?.timing },
+      opts: { backup: 'first', onBackupNeeded: (n) => { needs.push(n); }, onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? ''); }, onBackupGate: (e) => { gates.push(e); }, ...(o.store === false || o.paper ? {} : { backupStore: this.shelf.for(d.life) }), ...o.opts } });
+    return Object.assign(s, { notices, texts, needs, gates });
+  }
+  /** Every request that went was in the envelope that was there. */
+  async allHeld(): Promise<number> { for (const w of this.went) assert.ok(await w.held, `transaction ${w.tx.slice(0, 8)} went to the wallet before its envelope was there`); return this.went.length; }
+  /** As the START screen does it: set up, look at the code, hide it, answer. */
+  async ready(s: Page, o?: Parameters<StartSession['setUpBackup']>[0]): Promise<string> {
+    const b = await s.setUpBackup(o); assert.ok(b.ok, `${b.advice.code}: ${b.advice.text} ${String((b as any).error ?? '')}`); if (!b.ok) throw 0; this.codes.add(b.code);
+    if (!b.confirmed) { const q = s.codeQuestion(); assert.ok(q.group >= 1 && q.group <= 6); const c = await s.confirmCode(b.code.split('-')[q.group - 1]); assert.ok(c.ok, c.advice.text); }
+    return b.code;
+  }
+}
+export type Call = Record<string, (...a: unknown[]) => Promise<any>>;
+export const fresh = async (s: StartSession, spec = SPEC): Promise<Call> => { const j = await s.joinAsNew(spec, { votes: 0, secret: MARK }); assert.ok(j.ok, (j as any).advice?.text); return (j as { contract: Joined }).contract.callTx as Call; };
+export const join = async (s: StartSession, spec = SPEC): Promise<Call> => { const j = await s.join(spec); assert.ok(j.ok, `${(j as any).advice?.code} ${String((j as any).error)}`); return (j as { contract: Joined }).contract.callTx as Call; };
+export const state = (s: StartSession, spec = SPEC) => s.vault.forContract(spec.contractAddress).get(spec.privateStateId!) as Promise<any>;
+export const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+export const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 3_000) => { for (const end = performance.now() + ms; performance.now() < end;) { if (await f()) return; await wait(5); } assert.fail(`never: ${what}`); };
+/** What one press said: [ok, status, code, sendAgain, backup]. */
+export const said = (r: any): string => (r.ok ? `ok${r.backup ? ` ${r.backup}` : ''}` : `${r.status} ${r.advice.code}${r.sendAgain ? ' again' : ''}${r.backup ? ` ${r.backup}` : ''}`);
+export const plain = (text: string) => { assert.ok(text.length > 10 && !/[\n{}]/.test(text), text); return text; };
+export { ADVICE_CODES, Device, edit };

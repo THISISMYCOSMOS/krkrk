@@ -26,8 +26,9 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
     let salt = await req(m.get('salt')) as string | undefined; // one readwrite transaction at a time, also across tabs
     if (!salt) { salt = newSalt(); m.put(salt, 'salt'); }
     await done(t);
-    return { db, seals: await deriveKey(password, salt), tag: await deriveTagKey(password, salt) };
+    const [seals, tag] = await Promise.all([deriveKey(password, salt), deriveTagKey(password, salt)]); return { db, seals, tag };
   })().catch((e) => { opened = undefined; throw e; }));
+  void open().catch(() => {}); // its two keys are drawn while the page starts, not in the way of a restore or a first request (I160)
   const read = async (key: string, suffix: string): Promise<StateCopy | null> => {
     const { db, seals, tag } = await open(), name = await tagWith(tag, key);
     const raw = await req(db.transaction(ROWS).objectStore(ROWS).get(name + suffix));

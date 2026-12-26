@@ -24,7 +24,7 @@ const key = (n: string) => ({ tag: 'schnorr', value: n.repeat(32) });
 
 async function open(dir: string, dev: 'a' | 'b', hooks: Hooks = {}) {
   const io = fileWorld(path.join(dir, 'chain.json')); const notices: (string | null)[] = [];
-  const cg = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'kill-dapp', indexerUri: 'http://indexer.test', lang: 'en', onBackup: (a) => notices.push(a?.code ?? null) }, {
+  const cg = await startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'kill-dapp', indexerUri: 'http://indexer.test', lang: 'en', onBackup: (a) => notices.push(a?.code ?? null) }, {
     journal: new FileJournalStore(path.join(dir, dev, 'journal'), PW), liveness: nodeLiveness(), locks: memoryLocks(),
     levelFactory: (name: string) => new ClassicLevel(path.join(dir, dev, 'level', name), { createIfMissing: true }),
     password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind({ n: 0 }, key(dev === 'a' ? 'fa' : 'fb')), timing: { waitMs: 60, pollMs: 5, ttlMarginMs: 1_000, watchMinMs: 60_000 },

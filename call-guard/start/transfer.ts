@@ -36,7 +36,7 @@ export interface TransferSpec {
  */
 export type TransferOutcome =
   | { ok: true; paymentId: string; txId: string }
-  | { ok: false; paymentId: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; txId?: string };
+  | { ok: false; paymentId: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; txId?: string; /** As in CallOutcome: opens the app's backup screen. */ setUp?: () => void };
 
 /** What is used of the DApp connector's ConnectedAPI. */
 export interface TransferWallet {
@@ -74,6 +74,10 @@ export interface TransferDeps {
   providers: any;
   /** StartOptions.wallet. */
   wallet: TransferWallet | undefined;
+  /** I171: makeTransfer opens a window of the wallet too. */
+  walletTurn?: WalletTurn;
+  /** I162: the backup that holds the record of this payment is written, or it throws and nothing goes out. */
+  hold?: (address: string) => Promise<void>;
   chain: { chain: ChainReader } | { indexerUri: string };
   /** The journal of payments; null: this environment gave none (StartEnvironment.journal without transferJournal). */
   journal: () => JournalStore | null;
@@ -154,7 +158,7 @@ export function createTransfers(d: TransferDeps) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, walletProvider: payer, midnightProvider: sender, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
-      ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }), ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}),
+      ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }), ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.hold ? { beforeHandOver: (e) => d.hold!(e.contractAddress) } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });
@@ -276,11 +280,19 @@ export function createTransfers(d: TransferDeps) {
     } finally { over = true; }
   }
 
+  /** Throws: a mistake of the app, for the developer. */
+  function check(spec: TransferSpec): void {
+    if (!d.wallet || typeof d.wallet.makeTransfer !== 'function' || typeof d.wallet.submitTransaction !== 'function') throw new Error('call-guard/start: transfer() needs startCallGuard({ wallet }): the connected API of the wallet (await window.midnight.<wallet>.connect(networkId))');
+    if (!spec || typeof spec.paymentId !== 'string' || !spec.paymentId.trim()) throw new Error('call-guard/start: transfer({ paymentId, outputs }): paymentId is your own name for this payment (an order number), the same at every press of it');
+    if (!Array.isArray(spec.outputs) || !spec.outputs.length || spec.outputs.some((o: any) => !o || (o.kind !== 'shielded' && o.kind !== 'unshielded') || typeof o.type !== 'string' || typeof o.value !== 'bigint' || o.value <= 0n || typeof o.recipient !== 'string' || !o.recipient.trim())) throw new Error("call-guard/start: transfer({ outputs }): a list of { kind: 'shielded' | 'unshielded', type, value (a bigint above 0), recipient }");
+  }
+
   return {
+    check,
+    /** There is a record of this payment here: it may be under way, or paid. */
+    begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
     async transfer(spec: TransferSpec): Promise<TransferOutcome> {
-      if (!d.wallet || typeof d.wallet.makeTransfer !== 'function' || typeof d.wallet.submitTransaction !== 'function') throw new Error('call-guard/start: transfer() needs startCallGuard({ wallet }): the connected API of the wallet (await window.midnight.<wallet>.connect(networkId))');
-      if (!spec || typeof spec.paymentId !== 'string' || !spec.paymentId.trim()) throw new Error('call-guard/start: transfer({ paymentId, outputs }): paymentId is your own name for this payment (an order number), the same at every press of it');
-      if (!Array.isArray(spec.outputs) || !spec.outputs.length || spec.outputs.some((o: any) => !o || (o.kind !== 'shielded' && o.kind !== 'unshielded') || typeof o.type !== 'string' || typeof o.value !== 'bigint' || o.value <= 0n || typeof o.recipient !== 'string' || !o.recipient.trim())) throw new Error("call-guard/start: transfer({ outputs }): a list of { kind: 'shielded' | 'unshielded', type, value (a bigint above 0), recipient }");
+      check(spec);
       const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address);
       const stop = (r: { advice: Advice; sendAgain: boolean }, error: unknown): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error });
       const mine = !making.has(key);

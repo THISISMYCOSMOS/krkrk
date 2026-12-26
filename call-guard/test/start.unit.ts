@@ -28,7 +28,7 @@ function device(io: WorldIo) {
   const start = async (hooks: Hooks = {}, config?: Record<string, unknown>, extra: Partial<StartEnvironment> = {}) => {
     const chain = fakeChain(io);
     const env: StartEnvironment = { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain, sdk: fakeSdk(io, hooks), find: fakeFind(finds), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra };
-    return startCallGuard({ providers: fakeProviders(io, hooks, config), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, env);
+    return startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks, config), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, env);
   };
   return { db, journal, locks, finds, start };
 }
@@ -42,11 +42,11 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
 // ---- 1. options are checked before anything is opened
 {
   const io = memoryWorld(); const d = device(io);
-  await assert.rejects(startCallGuard({ providers: fakeProviders(io), name: '', indexerUri: 'http://x' } as any, {}), /name/);
-  await assert.rejects(startCallGuard({ providers: fakeProviders(io), name: 'a b', indexerUri: 'http://x' } as any, {}), /name/);
-  await assert.rejects(startCallGuard({ providers: fakeProviders(io), name: 'ok', indexerUri: 'ws://x' } as any, {}), /indexerUri/);
-  await assert.rejects(startCallGuard({ providers: { config: { networkId: 'undeployed' } }, name: 'ok', indexerUri: 'http://x' } as any, {}), /getCoinPublicKey/);
-  await assert.rejects(startCallGuard({ providers: { walletProvider: { getCoinPublicKey: () => COIN } }, name: 'ok', indexerUri: 'http://x' } as any, {}), /networkId/);
+  await assert.rejects(startCallGuard({ backup: 'remind', providers: fakeProviders(io), name: '', indexerUri: 'http://x' } as any, {}), /name/);
+  await assert.rejects(startCallGuard({ backup: 'remind', providers: fakeProviders(io), name: 'a b', indexerUri: 'http://x' } as any, {}), /name/);
+  await assert.rejects(startCallGuard({ backup: 'remind', providers: fakeProviders(io), name: 'ok', indexerUri: 'ws://x' } as any, {}), /indexerUri/);
+  await assert.rejects(startCallGuard({ backup: 'remind', providers: { config: { networkId: 'undeployed' } }, name: 'ok', indexerUri: 'http://x' } as any, {}), /getCoinPublicKey/);
+  await assert.rejects(startCallGuard({ backup: 'remind', providers: { walletProvider: { getCoinPublicKey: () => COIN } }, name: 'ok', indexerUri: 'http://x' } as any, {}), /networkId/);
   assert.equal(d.finds.n, 0);
   ok('options checked first: name, indexerUri, providers.walletProvider.getCoinPublicKey, providers.config.networkId');
 }
@@ -325,7 +325,7 @@ const te = new TextEncoder(), td = new TextDecoder();
 const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: number; resend?: boolean; waitMs?: number; stallMs?: number } = {}) => {
   const io = memoryWorld(); const d = device(io); const hooks: Hooks = {}; let handed = 0; hooks.beforeSubmit = () => { handed++; };
   const sdk = { ...fakeSdk(io, hooks), ...(extra.resend ? { txBytes: (tx: any) => te.encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(td.decode(b)) } : {}) };
-  const start = () => startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', ...(extra.onChange ? { onChange: extra.onChange } : {}) },
+  const start = () => startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', ...(extra.onChange ? { onChange: extra.onChange } : {}) },
     { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk, find: fakeFind(), timing: { waitMs: extra.waitMs ?? 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: extra.watchMinMs ?? 60_000, refusedSettleMs: 5, ...(extra.stallMs !== undefined ? { stallMs: extra.stallMs } : {}) } });
   /** The page (again): a session of its own over the same storage. */
   const open = async () => { const s = await start(); const j = await s.join(SPEC); if (!j.ok) throw new Error('join'); return { s, c: j.contract.callTx }; };
@@ -424,7 +424,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const PLAIN = { contractAddress: ADDR, compiledContract: { name: 'Board' } }; const io = memoryWorld(), d = device(io); const told: unknown[] = [];
   const open = async (hooks: Hooks = {}) => {
     const chain = fakeChain(io), env: StartEnvironment = { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain, sdk: fakeSdk(io, hooks), find: fakeFind(d.finds), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 0 } };
-    const s = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'ko', onBackup: (a) => told.push(a) }, env);
+    const s = await startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'ko', onBackup: (a) => told.push(a) }, env);
     const j = await s.join(PLAIN); assert.ok(j.ok, JSON.stringify(j)); assert.ok(!('privateStateId' in j.contract)); return { s, c: j.contract.callTx, contract: j.contract };
   };
   const landed = () => Object.keys(io.read().landed).length, land = () => edit(io, (w) => { for (const id of Object.keys(w.mempool)) { w.landed[id] = Object.keys(w.landed).length + 1; delete w.mempool[id]; } });
@@ -513,7 +513,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 {
   const io = memoryWorld(); const d = device(io);
   const seen: any[][] = [];
-  const s = await startCallGuard({ providers: fakeProviders(io), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => seen.push(rs) },
+  const s = await startCallGuard({ backup: 'remind', providers: fakeProviders(io), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => seen.push(rs) },
     { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind() });
   for (let i = 0; i < 50 && !seen.length; i++) await new Promise((r) => setTimeout(r, 10));
   s.stop();
@@ -552,7 +552,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     x.block(); await x.until(() => !x.ui.disabled, 'second'); assert.equal(x.ui.said.filter((y) => y === text('saved')).length, 2, 'one for each'); assert.ok(x.ui.rows.every((rs) => rs.every((r) => r.outcome !== 'busy'))); x.s.stop(); }
   // f) `recovered` was shown: onChange does not say the same again; an app that did not read it hears it from onChange
   for (const reads of [true, false]) { const w = await setup({ resend: true }); slow(w); notOk(await w.c.vote('yes')); w.s.stop(); w.block(); const said: string[] = [];
-    const s = await startCallGuard({ providers: fakeProviders(w.io, w.hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => { for (const r of rs) said.push(bare(r.advice.text)); } }, { journal: w.d.journal, liveness: nodeLiveness(), locks: w.d.locks, levelFactory: () => w.d.db, password: () => PW, chain: fakeChain(w.io), sdk: fakeSdk(w.io, w.hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, watchMinMs: 5 } });
+    const s = await startCallGuard({ backup: 'remind', providers: fakeProviders(w.io, w.hooks), name: 'unit-dapp', indexerUri: 'http://x', lang: 'ko', onChange: (rs) => { for (const r of rs) said.push(bare(r.advice.text)); } }, { journal: w.d.journal, liveness: nodeLiveness(), locks: w.d.locks, levelFactory: () => w.d.db, password: () => PW, chain: fakeChain(w.io), sdk: fakeSdk(w.io, w.hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, watchMinMs: 5 } });
     if (reads) for (const r of s.recovered) said.push(bare(r.advice.text)); await new Promise((r) => setTimeout(r, 60)); assert.deepEqual(said, [text('saved')], `recovered read: ${reads}`); s.stop(); }
   // g) an error nobody knows, with nothing left open: onChange follows, so the button is not off for good
   { const x = await page(); await x.look(); const n = x.ui.rows.length; const real = x.d.locks.request; (x.d.locks as any).request = (name: string, ...a: any[]) => (/backup/.test(name) ? Promise.reject(new Error('out of the blue')) : (real as any).call(x.d.locks, name, ...a));
@@ -600,17 +600,17 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   };
   const io = memoryWorld(); const d = device(io);
   const s = await d.start(); assert.ok((await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' })).ok); s.stop();
-  const withKey = (getCoinPublicKey: () => unknown) => startCallGuard({ providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
+  const withKey = (getCoinPublicKey: () => unknown) => startCallGuard({ backup: 'remind', providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
     { journal: d.journal, liveness: nodeLiveness(), locks: d.locks, levelFactory: () => d.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind() });
   await cannot('locked wallet', () => withKey(() => { throw new Error('wallet locked'); }), 'wallet-locked');
   for (const none of [undefined, null, '', ' ']) await cannot(`no account: ${none}`, () => withKey(() => none), 'wallet-locked');
   await cannot('disconnected wallet', () => withKey(async () => { throw Object.assign(new Error('x'), { type: 'DAppConnectorAPIError', code: 'Disconnected' }); }), 'wallet-locked');
   const other = await cannot('device secret changed', () => d.start({}, undefined, { password: () => 'Another-Device-Secret!7Kp' }), 'device-secret-changed');
   assert.equal((other.cause as Error).name, 'PrivateStateDecryptionError'); assert.match(other.advice.text, /do not clear/);
-  await cannot('no IndexedDB (this is Node, no replacements given)', () => startCallGuard({ providers: fakeProviders(io), name: 'x', indexerUri: 'http://x', lang: 'en' }), 'storage-unavailable');
+  await cannot('no IndexedDB (this is Node, no replacements given)', () => startCallGuard({ backup: 'remind', providers: fakeProviders(io), name: 'x', indexerUri: 'http://x', lang: 'en' }), 'storage-unavailable');
   await cannot('the device secret cannot be stored', () => d.start({}, undefined, { password: async () => { throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } }), 'storage-full');
   await cannot('the journal does not open', () => d.start({}, undefined, { journal: Object.assign(new MemoryJournalStore(), { list: async () => { throw new Error('closed'); } }) }), 'start-failed');
-  const ko = await cannot('in Korean', () => startCallGuard({ providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey: () => undefined } }, name: 'x', indexerUri: 'http://x', lang: 'ko' }), 'wallet-locked'); assert.match(ko.advice.text, /지갑을 열고/);
+  const ko = await cannot('in Korean', () => startCallGuard({ backup: 'remind', providers: { ...fakeProviders(io), walletProvider: { getCoinPublicKey: () => undefined } }, name: 'x', indexerUri: 'http://x', lang: 'ko' }), 'wallet-locked'); assert.match(ko.advice.text, /지갑을 열고/);
   const again = await d.start(); const j = await again.join(SPEC); assert.ok(j.ok, 'with the wallet and the secret back, the stored state opens: nothing was removed'); again.stop();
   // I23: one entry that breaks an invariant does not keep the app from starting; its own row says so
   const r = await (async () => { const x = await d.start({ afterSubmit: () => { edit(io, (w) => { w.offline = true; }); } }); const c = await x.join(SPEC); assert.ok(c.ok); if (c.ok) notOk(await c.contract.callTx.vote(1)); x.stop(); edit(io, (w) => { w.offline = false; });
@@ -641,7 +641,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   }
   // an address nobody deployed at: findDeployedContract would wait for ever, so it is asked first
   const asked: string[] = []; let state: (n: number) => unknown = () => null; const finds = { n: 0 };
-  const at = async (dev = d) => startCallGuard({ providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: async (a: string) => { asked.push(a); return state(asked.length); } } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
+  const at = async (dev = d) => startCallGuard({ backup: 'remind', providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: async (a: string) => { asked.push(a); return state(asked.length); } } }, name: 'unit-dapp', indexerUri: 'http://x', lang: 'en' },
     { journal: dev.journal, liveness: nodeLiveness(), locks: dev.locks, levelFactory: () => dev.db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io), find: fakeFind(finds), timing: { watchMinMs: 60_000, contractWaitMs: 100 } });
   let x = await at(); assert.equal(codeOf(await x.join(SPEC)), 'wrong-contract'); assert.deepEqual([asked[0], finds.n], [ADDR, 0]); assert.ok(asked.length >= 2, 'asked again before saying so (a contract deployed moments ago)');
   asked.length = 0; state = (n) => (n < 2 ? null : { data: 1 }); assert.ok((await x.join(SPEC)).ok, 'there after all'); assert.equal(finds.n, 1);
@@ -727,7 +727,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const doc = (f: string) => readFileSync(path.join(root, 'docs', f), 'utf8');
-  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 3, `${f}: the code, saveFile and deploying`); return m; };
+  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 3, `${f}: the code, showCode to saveFile, and deploying`); return m; };
   const [ko, save, deploy] = blocks('START.md'), [en, saveEn, deployEn] = blocks('START.en.md');
   const lines = ko.trimEnd().split('\n').length;
   assert.ok(lines <= 30, `START.md code is ${lines} lines`);
@@ -749,13 +749,15 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
+      'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
       'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));
     writeFileSync(path.join(dir, 'node-backup.ts'), nodeBackup);
-    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts'] }));
+    const client = (f: string) => /```ts\n([\s\S]*?)```/.exec(doc(f))![1]; assert.equal(code(client('BACKUP-STORE.md')), code(client('BACKUP-STORE.en.md')));
+    writeFileSync(path.join(dir, 'backup-store.ts'), `declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare function onBackupNeeded(): void; declare function onBackup(): void;\n${client('BACKUP-STORE.md').replace("'@proof-kit/call-guard/start'", from('start/index.ts'))}\nexport { cg };`);
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts', 'backup-store.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });
     assert.equal(tsc.status, 0, `the START code or the Node backup code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }

@@ -17,12 +17,14 @@ export interface FileHandleLike {
 /** wrote: the SHA-256 of what this device put there last, and of what it is about to put there. */
 /** id: of one choice of a file. set(r, was): only while the stored record is still that choice (one transaction); false: it is not. */
 export interface AutoRecord { id: string; handle: FileHandleLike; wrote: string[] }
-export interface AutoStore { get(): Promise<AutoRecord | null>; set(r: AutoRecord | null, was?: string): Promise<boolean> }
+export interface AutoStore<R = AutoRecord> { get(): Promise<R | null>; set(r: R | null, was?: string): Promise<boolean> }
 export interface AutoFile {
   /** Can this browser do it at all? */
   readonly able: boolean;
   /** From a press only, and before anything else is awaited: the picker, or the permission for the file picked before. null: closed without a choice. */
   choose(suggestedName: string): Promise<AutoState | null>;
+  /** From a press only: asks for the permission of the file that is chosen, and never opens the file window. */
+  ask?(): Promise<void>;
   state(): Promise<AutoState>;
   /** I90, I92: true when `text` is in the file now. */
   write(text: string): Promise<boolean>;
@@ -71,6 +73,7 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
       await store.set(known);
       const s = await stateNow(); return s === 'on' ? 'empty' : s; // whatever it holds, it is not this device's data yet
     },
+    async ask() { const h = (known ??= await store.get())?.handle; if (h && !(await allowed(h))) await h.requestPermission?.(MODE).catch(() => {}); },
     async write(text) {
       const r = known = await store.get();
       if (!r || !(await allowed(r.handle))) return false;
@@ -88,7 +91,7 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
 }
 
 /** One record per wallet account (`of`) in an IndexedDB of its own. Not made before something is written to it. */
-export function idbAuto(dbName: string, of: string, idb: IDBFactory | undefined = (globalThis as any).indexedDB): AutoStore {
+export function idbAuto<R extends { id: string } = AutoRecord>(dbName: string, of: string, idb: IDBFactory | undefined = (globalThis as any).indexedDB): AutoStore<R> {
   const open = () => new Promise<IDBDatabase>((ok, bad) => { const r = idb!.open(dbName, 1); r.onupgradeneeded = () => { r.result.createObjectStore('file'); }; r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
   const key = sha(of); // the account is not written down in the clear
   const there = async () => { try { return (await idb!.databases()).some((d) => d.name === dbName); } catch { return true; } };

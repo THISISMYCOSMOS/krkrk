@@ -141,7 +141,7 @@ await check('rebaseNetwork() works when only block 1 differs: archive, then the 
 // ---- the start path: join() refuses before a call can be made
 await check('start: join() and joinAsNew() on a store of another network -> advice store-other-network, VaultNetworkError, nothing sent; the state is still there', async () => {
   const io = memoryWorld(); const db = new MemoryLevel<string, string>(); const journal = new MemoryJournalStore();
-  const start = (networkId = 'undeployed') => startCallGuard({ providers: fakeProviders(io, {}, { networkId }), name: 'net-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
+  const start = (networkId = 'undeployed') => startCallGuard({ backup: 'remind', providers: fakeProviders(io, {}, { networkId }), name: 'net-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
     { journal, liveness: nodeLiveness(), locks: memoryLocks(), levelFactory: () => db, password: () => PW, chain: startChain(io), sdk: fakeSdk(io), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000 } });
   const spec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
   const s1 = await start(); assert.equal((await s1.joinAsNew(spec, { votes: 0, secret: 's' })).ok, true); s1.stop();
@@ -179,7 +179,7 @@ await check('I48 guard over the real vault: callTx and open() on a store of anot
 await check('I48 start: the network changes after join(): a call sends nothing, advice store-other-network', async () => {
   const io = memoryWorld(); const db = new MemoryLevel<string, string>(); const chain: any = startChain(io); let origin = B1;
   chain.identity = async () => ({ network: await chain.genesis(), origin: { hash: origin, time: new Date(BORN) } });
-  const s = await startCallGuard({ providers: fakeProviders(io, {}, { networkId: 'undeployed' }), name: 'net-dapp-2', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
+  const s = await startCallGuard({ backup: 'remind', providers: fakeProviders(io, {}, { networkId: 'undeployed' }), name: 'net-dapp-2', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' },
     { journal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), levelFactory: () => db, password: () => PW, chain, sdk: fakeSdk(io), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000 } });
   const spec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
   const j = await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.equal(j.ok, true); if (!j.ok) return;

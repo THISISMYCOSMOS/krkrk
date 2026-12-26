@@ -41,7 +41,7 @@ const seen = new Map<string, number>(); const count = (k: string) => seen.set(k,
 async function device(io: WorldIo, name: string, onBackup: (c: string | null) => void, next: { value: string } = { value: '' }) {
   const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = isolatedLocks(); const hooks = { nextState: () => ({ value: next.value }) };
   const key = { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') };
-  return async () => startCallGuard({ providers: fakeProviders(io, hooks), name: 'prop', indexerUri: 'http://x', lang: 'en', onBackup: (a) => onBackup(a?.code ?? null) },
+  return async () => startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'prop', indexerUri: 'http://x', lang: 'en', onBackup: (a) => onBackup(a?.code ?? null) },
     { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind({ n: 0 }, key), timing: { waitMs: 6, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } });
 }
 

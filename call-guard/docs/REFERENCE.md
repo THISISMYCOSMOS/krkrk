@@ -77,7 +77,7 @@ else {
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
-| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`) | `show` | 예 |
+| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`) | `show` | 예 |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
 | `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |
@@ -105,6 +105,15 @@ else {
 | `auto-backup-paused` | `keepBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
 | `auto-backup-other` | `keepBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
 | `auto-backup-unavailable` | `keepBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
+| `backup-first` | 백업이 아직 준비되지 않았거나 먼저 쓰지 못함(`backup: 'first'`). 보낸 것 없음 | `show` | 예 |
+| `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |
+| `backup-code-wrong` | `confirmCode`: 물어본 묶음과 다름 | `show` | – |
+| `backup-code-unconfirmed` | `onBackup`: 0.2.0 전에 백업한 사람이 코드를 아직 확인하지 않음. 요청은 막지 않음 | `show` | – |
+| `backup-behind` | `onBackup`: 마지막 변경이 저장소나 파일에 아직 없음. 저절로 다시 씀 | `show` | – |
+| `backup-without` | `continueWithout`·`onBackup`: 사람이 백업 없이 쓰기로 함 | `show` | – |
+| `backup-store-unreachable` | `setUpBackup`·`restoreBackup(null, 코드)`·`forgetBackup`: 저장소가 답하지 않음. 바뀐 것 없음 | `show` | – |
+| `backup-not-found` | `restoreBackup(null, 코드)`: 이 코드로 올라온 백업이 없음 | `show` | – |
+| `backup-forgotten` | `forgetBackup`: 올려 둔 백업을 지움 | `show` | – |
 | `authority-replaced` | `replaceAuthority`: 관리 서명 키가 바뀌었고 새 키가 이 기기에 있음 | `show` | – |
 | `authority-checking` | `replaceAuthority`: 보냈고 아직 모름. 새 키는 이 기기에 있음 | `show` | – |
 | `authority-refused` | `replaceAuthority`: 지갑이나 노드가 거절함. 다시 누르면 같은 새 키로 다시 보냄 | `show` | 예 |

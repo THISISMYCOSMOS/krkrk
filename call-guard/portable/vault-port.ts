@@ -16,18 +16,20 @@
 // includeSigningKeys (and judging a file with signing keys) refuses there before anything is written. A vault without
 // the members at all (an older copy) gets the noSigning error below. The journal rule archive() carries by is this
 // package's entryFault (format.ts), imported by vault/vault.ts: format.ts imports only src/, so no cycle.
-import type { NetworkIdentity } from './format.ts';
+import { stepHere, type NetworkIdentity } from './format.ts';
 import { PortRaceError, PortableConfigError } from './errors.ts';
 
 /** A point in a key's history (CONTRACTS 1.2). lineage = `${vaultId}.${uuid}`. */
-export interface Point { lineage: string; generation: number }
+/** to (I167, 0.2.0): the step (stepOf()) the lineage that followed left this point with, when it settled a request. Older versions write none and read past it. */
+export interface Point { lineage: string; generation: number; to?: string }
+export const pointOf = (p: Point): Point => ({ lineage: p.lineage, generation: p.generation, ...(typeof p.to === 'string' ? { to: p.to } : {}) });
 /** The parts of a vault KeyMeta (1.2) that portable reads and carries (KeyPoint without privateStateId). */
 /**
  * The parts of a vault KeyMeta (1.2) that portable reads and carries (KeyPoint without privateStateId). `undone`
  * (REPORT 2026-12-22 §2 사): a tombstone left by importBackup's put-back on a key the device never held; R reads it as
  * no record (fresh). It never travels in a backup (export writes points without it, judge reads backups without it).
  */
-export interface PortMeta { root: string; lineage: string; generation: number; ancestry: Point[]; stateHash: string; tombstone?: true; undone?: true }
+export interface PortMeta { root: string; lineage: string; generation: number; ancestry: Point[]; /** I167: stepOf() of this value, and `<generation> <step>` of the ones before it, most recent first. */ by?: string; past?: string[]; stateHash: string; tombstone?: true; undone?: true }
 /** A private state of one contract, or (includeSigningKeys) the signing key of one contract (1.4). */
 export type Slot =
   | { kind: 'state'; key: string; contractAddress: string; privateStateId: string }
@@ -72,13 +74,13 @@ export interface Vault13 {
 
 const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMeta & { key?: string }) | null => m === null ? null : ({
   root: m.root, lineage: m.lineage, generation: m.generation,
-  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map((p) => ({ lineage: p.lineage, generation: p.generation })),
+  ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map(pointOf), ...(stepHere(m) ? { by: m.by } : {}), ...(Array.isArray(m.past) ? { past: m.past.slice(0, 16) } : {}),
   stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}), ...(m.tombstone === true && m.undone === true ? { undone: true as const } : {}),
   // N3: the key of the slot the vault read (state slots: keyOf(address, id, scope)); the signing slot's key is the vault's own
   ...(keyed && typeof m.key === 'string' ? { key: m.key } : {}),
 });
 /** KeyMeta (1.2) from a carried point: v 2, the point as is, updatedAt (display only, 0.8). */
-const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), ...(p.tombstone && p.undone ? { undone: true } : {}), updatedAt: new Date().toISOString() });
+const keyMeta = (p: PortMeta) => ({ v: 2, root: p.root, lineage: p.lineage, generation: p.generation, ancestry: p.ancestry.map((a) => ({ ...a })), ...(p.by ? { by: p.by } : {}), ...(p.past ? { past: p.past } : {}), stateHash: p.stateHash, ...(p.tombstone ? { tombstone: true } : {}), ...(p.tombstone && p.undone ? { undone: true } : {}), updatedAt: new Date().toISOString() });
 /** The vault's VaultRaceError (1.3.2), told by name (two package copies may exist, 5.5). */
 const race = (err: unknown) => (err as { name?: unknown } | null)?.name === 'VaultRaceError' ? new PortRaceError(String((err as Error).message ?? err).slice(0, 160)) : err;
 const noSigning = (what: string) => new PortableConfigError(`this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord: a vault copy older than these members)`);

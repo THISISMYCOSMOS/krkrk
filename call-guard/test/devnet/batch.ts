@@ -54,7 +54,7 @@ type Disk = { db: any; journal: any; locks: any };
 /** (kept open: it is copied while the page writes) */
 const disk = (): Disk => ({ db: Object.assign(new MemoryLevel<string, string>(), { close: async () => {} }), journal: new MemoryJournalStore(), locks: isolatedLocks() });
 async function device(a?: string, on: Disk = disk(), first = true, extra: Record<string, unknown> = {}) {
-  const cg = await startCallGuard({ providers, name: 'batch-dev', indexerUri: INDEXER, lang: 'en', ...extra }, { journal: on.journal, deployJournal: new MemoryJournalStore(), liveness: pageLiveness(on.locks), locks: on.locks, password: () => 'a test password, 1', levelFactory: () => on.db });
+  const cg = await startCallGuard({ backup: 'remind', providers, name: 'batch-dev', indexerUri: INDEXER, lang: 'en', ...extra }, { journal: on.journal, deployJournal: new MemoryJournalStore(), liveness: pageLiveness(on.locks), locks: on.locks, password: () => 'a test password, 1', levelFactory: () => on.db });
   const spec = { privateStateId: 'me', compiledContract }; let c: any;
   if (a) { const j = first ? await cg.joinAsNew({ ...spec, contractAddress: a }, { steps: 0 }) : await cg.join({ ...spec, contractAddress: a }); if (!j.ok) throw new Error(j.advice.text); c = j.contract; } else { const d: any = await cg.deploy({ ...spec, initialPrivateState: { steps: 0 } }); if (!d.ok) throw new Error(`deploy: ${d.advice.text} ${inside(d.error)}`); c = d.contract; }
   return { cg, c, on, at: c.contractAddress as string, two: (n: number) => c.batch([{ circuit: 'take', args: [BigInt(n)] }, { circuit: 'double' }]), steps: async () => ((await cg.vault.forContract(c.contractAddress).get('me')) as any).steps as number };

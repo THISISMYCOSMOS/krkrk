@@ -38,7 +38,13 @@ export interface BackupPayload {
    * older files. A version that does not know the field reads the rest of the file and says nothing about it (docs/LIMITS.md).
    */
   deployments?: JournalEntry[];
+  /**
+   * I163 (0.2.0): which device wrote it (a random name, drawn once per device and account), the how-manieth it is at its place, and
+   * that place (./start storeId). In here only: a store sees none of it. Absent in older files, which read this one without it.
+   */
+  writer?: Writer;
 }
+export interface Writer { device: string; n: number; place?: string }
 
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
 export const DEPLOYMENT = '(deploy)';
@@ -58,6 +64,10 @@ export function H(s: unknown): string {
 }
 /** 'opaque' is unequal to every hash, itself included. */
 export const sameHash = (a: string, b: string) => a === b && a !== 'opaque';
+/** I167: a value and the request that led to it: enough of the hash to know it again, and the id of the journal entry, which a backup carries as it is. */
+export const stepOf = (hash: string, id: string) => `${hash.slice(0, 22)} ${id}`;
+/** The step a record or point is at. A version before 0.2.0 counts on and leaves `by` as it was: then it is of another value, and none. */
+export const stepHere = (m: { by?: string; stateHash: string }): string | undefined => (typeof m.by === 'string' && m.by.startsWith(`${m.stateHash.slice(0, 22)} `) ? m.by : undefined);
 /** CONTRACTS 0.5: genesis in lower case without 0x (= the journal's network). */
 export const normGenesis = (g: unknown) => typeof g === 'string' ? g.toLowerCase().replace(/^0x/, '') : '';
 /** JournalEntry.req (src/core/request.ts): anything else in a file is left out, as if the request were not known. */
@@ -81,8 +91,10 @@ function checkPoint(p: unknown, where: string): void {
   if (!isStr(o.root) || !isStr(o.lineage)) bad(`${where} has no root / lineage`);
   if (!isGen(o.generation)) bad(`${where}.generation is not a whole number >= 1`);
   if (!Array.isArray(o.ancestry) || o.ancestry.length > 16) bad(`${where}.ancestry is not a list of at most 16`);
-  for (const a of o.ancestry as unknown[]) if (!isObj(a) || !isStr(a.lineage) || !isGen(a.generation)) bad(`${where}.ancestry holds a bad point`);
+  for (const a of o.ancestry as unknown[]) if (!isObj(a) || !isStr(a.lineage) || !isGen(a.generation) || (a.to !== undefined && !isStr(a.to))) bad(`${where}.ancestry holds a bad point`);
   if (o.stateHash !== 'absent' && !(typeof o.stateHash === 'string' && HEX64.test(o.stateHash))) bad(`${where}.stateHash is not a state hash (opaque states are never carried)`);
+  if (o.by !== undefined && !isStr(o.by)) bad(`${where}.by is not a step`);
+  if (o.past !== undefined && !(Array.isArray(o.past) && o.past.length <= 16 && o.past.every(isStr))) bad(`${where}.past is not a list of at most 16`);
   if ((o.tombstone === true) !== (o.stateHash === 'absent')) bad(`${where}: tombstone and stateHash 'absent' go together`);
   if (o.tombstone !== undefined && o.tombstone !== true) bad(`${where}.tombstone is not true`);
 }
@@ -163,6 +175,7 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
   }
   if (!Array.isArray(p.journal)) bad('journal is not a list');
   if (p.deployments !== undefined && !Array.isArray(p.deployments)) bad('deployments is not a list');
+  if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)))) bad('writer is not { device, n, place? }');
   if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
 }

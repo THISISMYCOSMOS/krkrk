@@ -46,7 +46,7 @@ const onChain = async (tx: any) => { const id = tx.deserialize({ v9: Transaction
   const t = r.data?.transactions?.[0]; return t ? `block ${t.block.height} ${t.transactionResult.status} segments ${JSON.stringify(t.transactionResult.segments)?.replace(/"/g, '')}` : 'not on chain'; };
 async function device(a?: string) {
   const db = new MemoryLevel<string, string>(), locks = isolatedLocks();
-  const cg = await startCallGuard({ providers, name: 'partly-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
+  const cg = await startCallGuard({ backup: 'remind', providers, name: 'partly-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
   const spec = { privateStateId: 'me', compiledContract }; let c: any;
   if (a) { const j = await cg.joinAsNew({ ...spec, contractAddress: a }, { steps: 0 }); if (!j.ok) throw new Error(j.advice.text); c = j.contract; } else { const d: any = await cg.deploy({ ...spec, initialPrivateState: { steps: 0 } }); if (!d.ok) throw new Error(says(d)); c = d.contract; }
   return { cg, press: (what: string) => c.callTx[what](globalThis.crypto.getRandomValues(new Uint8Array(32))), at: c.contractAddress as string, steps: async () => ((await cg.vault.forContract(c.contractAddress).get('me')) as any).steps as number };

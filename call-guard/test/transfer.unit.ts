@@ -61,7 +61,7 @@ const record = async (s: StartSession) => { for (const e of (await s.vault.list(
 // ---- 2. row 1: before there is a transaction
 {
   const w = world(), s = await w.open(); w.ways.window = 'refused';
-  assert.deepEqual(said(await pay(s)), ['not-sent', 'not-sent', true]); assert.equal(await record(s), null); assert.equal(w.d.pays.m.size, 0);
+  assert.deepEqual(said(await pay(s)), ['not-sent', 'wallet-refused', true]); assert.equal(await record(s), null); assert.equal(w.d.pays.m.size, 0);
   w.ways.window = new Promise(() => {}); void pay(s); await until(() => w.d.asked === 2); s.stop(); const t = await (async () => { w.ways = {}; return w.again(); })(); // the page dies at the wallet's window
   assert.deepEqual(line(t.recovered), [], 'nothing of it was sent: nothing to say'); yes(await pay(t)); assert.deepEqual([w.bob(), w.d.handed.length], [5n, 1]); t.stop();
   const bad = world(), b = await bad.open({ tools: {} }, { ttlMs: NaN }); assert.deepEqual(said(await pay(b)).slice(1), ['not-sent', true]); assert.equal(bad.d.handed.length, 0, 'no TTL can be read: not sent, since "it did not land" could never be said'); assert.equal(await record(b), null); b.stop();
