@@ -20,6 +20,7 @@ Why we name the app and not the developer: apps that AI developers wrote from a 
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
+  onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // without a backup the first request is not sent, and this sentence comes
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // what became of one that had to wait
     sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state
@@ -30,14 +31,33 @@ else {
   if (!r.ok) show(r.advice.text);                       // one sentence for the person
   else if (r.earlier) show(r.earlier.advice.text);      // what became of the request pressed before
 }
+async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // chooses the place of the backup and shows the recovery code
 ```
 
 - **Pressing the same button again after a reload does not send it twice without knowing.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is limit 8 in [docs/START.en.md](START.en.md).
 - Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe.
 - Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0 (the vault uses it).
-- The full example (29 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
+- The full example (30 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
 
 - Its evidence, and what is not measured yet: [EVIDENCE.en.md](EVIDENCE.en.md#evidence-of-the-start-path).
+
+### Options of the start path (`startCallGuard`)
+
+| Option | What |
+|---|---|
+| `providers`, `name`, `indexerUri` | Required. The midnight-js providers, the app's name (letters, digits, `.`, `_`, `-`; at most 64), the indexer's http address |
+| `onChange(rows)` | What became of requests that were waited for (`Recovery[]`) |
+| `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Requests on a contract with private data, deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
+| `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()` |
+| `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a file |
+| `strict` | `true`: later requests do not go either before the backup holds them |
+| `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
+| `onBackupGate(e)` | Only for an app that counts how often the backup stopped a press |
+| `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
+| `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
+| `lang` | `'ko'` or `'en'`; without it the browser's language |
+
+The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup has `backup: 'behind'`.
 
 ### Advice codes of the start path (`advice.code`)
 

@@ -964,9 +964,10 @@ export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false
   }
 }
 /** What stopped a request before anything of it was made (start/precheck.ts, I173): pressing again is always fine. */
-export function adviceForPrecheck(stop: 'disconnected' | 'no-dust' | 'network' | 'indexer', c: AdviceContext, network: string): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+export function adviceForPrecheck(stop: 'disconnected' | 'locked' | 'no-dust' | 'network' | 'indexer', c: AdviceContext, network: string): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const a = (code: AdviceCode, what?: keyof typeof SAY) => ({ status: 'not-sent' as const, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain: true });
   if (stop === 'disconnected') return a('wallet-disconnected');
+  if (stop === 'locked') return a('wallet-locked', 'lockedNotSent');
   if (stop === 'no-dust') return a('not-enough-funds');
   if (stop === 'indexer') return a('network-down', 'indexerDown');
   const x = a('other-network', 'walletNetwork'); return { ...x, advice: { ...x.advice, text: x.advice.text.replaceAll('{network}', network) } };

@@ -11,11 +11,11 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 
 **무엇을 해 주나요.** 보내기 전에 새 상태를 암호화해 기기에 적어 두고(이 기록을 "일지"라고 불러요), 끊긴 뒤 다시 열면 체인에 물어 저장하거나 버려요. 같은 요청을 모르고 또 보내려 하면 한 번 멈추고 말해요.
 
-**어디까지 믿어도 되나요.** 목표는 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 0.1.1-rc3로 가짜 체인에서 쟀을 때 **불합격**이었어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md)): 165칸 중 세 칸이 걸렸어요. 둘은 rc4에서 고쳤고, 하나(기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우)는 못 고쳐요. rc4는 이 꾸러미를 묶을 때 아직 안 쟀어요. 먼저 잰 "더 잘 지키나" 시험도 **불합격**이었어요. 끊김 이야기 없이 과제만 준 AI 개발자의 앱 8개는 **상태를 하나도 잃지 않았어요**. 실제 Lace 지갑으로는 돌린 적이 없어요. 자세히: [확인한 것](#확인한-것과-아직-아닌-것)
+**어디까지 믿어도 되나요.** 목표는 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 0.1.1-rc3로 가짜 체인에서 쟀을 때 **불합격**이었어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md)): 165칸 중 세 칸이 걸렸어요. 둘은 rc4에서 고쳤고, 하나(기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우)는 못 고쳐요. rc4는 이 꾸러미를 묶을 때 아직 안 쟀어요. 먼저 잰 "더 잘 지키나" 시험도 **불합격**이었어요. 끊김 이야기 없이 과제만 준 AI 개발자의 앱 8개는 **상태를 하나도 잃지 않았어요**. 실제 Lace 지갑은 로컬 devnet에서만 붙여 봤어요. 자세히: [확인한 것](#확인한-것과-아직-아닌-것)
 
 **무엇을 지키지 않나요.** 다른 기기, 지운 브라우저 데이터, 앱이 저장된 상태를 스스로 덮어쓰는 것은 못 막아요. 자세히: [지키지 않는 것](#지키지-않는-것)
 
-**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 29줄)
+**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 30줄)
 
 ## 설치
 
@@ -45,6 +45,7 @@ import { startCallGuard } from '@proof-kit/call-guard/start';
 
 let sending = false;
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
+  onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않고 이 문장이 와요
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // 지난번에 끊긴 요청의 소식
@@ -57,9 +58,10 @@ else {
   show(r.ok ? '반영됐어요.' : r.advice.text);           // 실패마다 사람에게 보일 문장 하나
   if (r.ok && r.earlier) show(r.earlier.advice.text);   // 앞서 누른 요청이 어떻게 됐는지
 }
+async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고 복구 코드를 보여 줘요
 ```
 
-- `providers`는 앱이 이미 만드는 midnight-js providers 그대로예요. `show`와 `sendButton`은 앱 코드예요. `show`에 둘째 값이 오면 문장 옆에 "확인" 버튼을 두고 누를 때 불러 주세요. 그래야 다음에 열 때 같은 소식이 또 나오지 않아요.
+- `providers`는 앱이 이미 만드는 midnight-js providers 그대로예요. `show`, `sendButton`, `choice`는 앱 코드이고, `showCode`, `ask`, `saveFile`은 [START](docs/START.md)에 그대로 쓸 수 있는 것이 있어요. `show`에 둘째 값이 오면 문장 옆에 "확인" 버튼을 두고 누를 때 불러 주세요. 그래야 다음에 열 때 같은 소식이 또 나오지 않아요.
 - 실패하면 `advice`가 하나 있어요. 사람에게 보일 문장이거나, 앱이 알아서 체인을 다시 보면 되는 일이에요. 사람에게 무엇을 고르라고 하지 않아요.
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 안전해요.
 - `already-done`은 앞서 누른 요청이 이미 들어갔다는 뜻이에요. 이번 것은 보내지 않았어요. 하나 더 원하면 한 번 더 눌러요.
@@ -77,7 +79,7 @@ else {
 붙이기 전에 꼭 읽어 주세요. 번호 있는 전체 목록은 [docs/LIMITS.md](docs/LIMITS.md)예요.
 
 **이 기기 밖의 일**
-- 다른 기기에서 바꾼 상태는 몰라요(한계 5). 같은 요청을 다른 기기에서 또 누르면 둘 다 들어갈 수 있어요(한계 30).
+- 다른 기기에서 바꾼 상태는 몰라요. 앱에 `backupStore`가 있으면 다른 기기가 이어 쓰는 것을 알아채고 보내지 않아요(한계 5). 같은 요청을 다른 기기에서 또 누르면 둘 다 들어갈 수 있어요(한계 30).
 - 브라우저 데이터를 지우면 비공개 상태와 일지가 함께 사라져요. 시크릿 창은 닫을 때 지워지고, Safari는 오래 안 쓴 사이트의 저장소를 지울 수 있어요.
 
 **같은 요청 알아보기**
@@ -101,7 +103,11 @@ else {
 ### 백업
 
 <!-- BACKUP-START-PATH: 시작 길에 백업이 들어오면 표시 사이의 글을 바꿔요. README.en.md의 같은 표시, docs/START.md "지키지 않는 것" 2도 함께. -->
-시작 길에서 버튼 하나로 백업 파일을 만들고, 다른 기기에서 되살려요(`makeBackup`, `restoreBackup`). 파일은 암호화되고, 여는 데 복구 코드가 필요해요. 서버에는 올리지 않아요. **마지막 백업 뒤에 바뀐 것과 백업한 적 없는 것은 되살릴 수 없어요.** 로컬 devnet에서 Node와 Chromium으로 돌렸고, 실제 지갑과 함께는 아직 돌리지 않았어요([자세히](docs/START-DETAILS.md)).
+시작 길에서는 **백업이 준비된 뒤에 첫 요청이 나가요.** 사람이 한 번 버튼을 누르고 복구 코드를 적으면, 그 뒤로는 요청을 지갑에 넘기기 전에 백업에 먼저 담아요. 결제(`cg.transfer`)도 같아요. 백업은 앱이 준 저장소, 사람이 고른 파일, 내려받은 파일 가운데 하나에 가고, 어디에 있든 암호화돼서 복구 코드가 있어야 열려요. call-guard가 스스로 어디로 올리지는 않아요.
+
+- **되살릴 수 없는 것:** 백업한 적 없는 것, 그리고 백업에 담기지 못한 채 나간 것. 사람이 내려받은 파일이면 그 뒤에 바뀐 것, 저장소가 멈췄으면 `behind`로 나간 요청이에요.
+- **전처럼 알리기만 하려면** `backup: 'remind'`를 적어요. 둘 다 안 적으면 시작하지 않고 `app-config`로 말해요.
+- 백업 먼저는 가짜 체인과 Chromium에서만 시험했어요. 실제 지갑과 함께는 아직이에요([자세히](docs/START.md#백업)).
 <!-- /BACKUP-START-PATH -->
 
 ## 확인한 것과 아직 아닌 것
@@ -128,7 +134,7 @@ else {
 **아직 안 한 것**
 
 - "잘 짠 직접 구현과 같은 만큼 지킨다"를 재는 시험. "직접 짠 것보다 더 지킨다"는 주장하지 않아요.
-- 실제 Lace 지갑에 붙여 돌리기(한계 2). Firefox와 Safari. 브라우저 확인은 Chromium, 로컬 체인, 시험용 지갑까지예요.
+- 실제 Lace 지갑을 Preview나 mainnet에서 돌리기(한계 2. 로컬 devnet에서는 돌렸어요). Firefox와 Safari. 브라우저 확인은 Chromium, 로컬 체인, 시험용 지갑까지예요.
 - 사람이 실제로 쓴 기록.
 
 모든 표, 기록 파일, 다시 돌리는 법, 주장하지 않는 것: [docs/EVIDENCE.md](docs/EVIDENCE.md)

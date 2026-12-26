@@ -1,6 +1,6 @@
 // T3 harness smoke, BLIND: runs a few lab cells once per arm and prints ONLY harness facts, so that nothing about how an arm
 // did (verdict, device value, interventions, next call, times) is seen before the package is pinned (criteria v5, T3-PLAN-R2).
-//   node lab/t3/smoke.ts --subjects a,b [--cells k1,k2] [--scenes k1,k2] [--runs 1]
+//   node lab/t3/smoke.ts --subjects a,b [--cells k1,k2] [--scenes k1,k2] [--runs 1] [--module lab/subjects/t3/index-020.ts]
 // Printed per run: `ok` when the harness did its job (the warm-up call went through, the cut point fired, the script reached
 // the next call, every ok call went through the lab's proxy, no lab error), else which of these did not, and wiring errors
 // (TypeError, ReferenceError, "is not a function", "Cannot read ...", export / import / join that threw). The records are not
@@ -9,7 +9,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { stateHash } from '../../src/index.ts';
 import { FakeChain, hex } from '../engine/fake-chain.ts';
 import { hashTable } from '../engine/scenes.ts';
@@ -32,9 +32,9 @@ export function harnessFacts(r: any): string[] {
 }
 
 async function main(argv: string[]) {
-  let names: string[] = [], cells: string[] = [], scenes: string[] = [], runs = 1, slow = false;
-  for (let i = 0; i < argv.length; i++) { const k = argv[i]; if (k === '--subjects') names = argv[++i].split(','); else if (k === '--cells') cells = argv[++i].split(','); else if (k === '--scenes') scenes = argv[++i].split(','); else if (k === '--runs') runs = Number(argv[++i]); else if (k === '--slow') slow = true; }
-  const m = await import('../subjects/t3/index.ts'); const grid = readGrid();
+  let module = path.join('lab', 'subjects', 't3', 'index.ts'), names: string[] = [], cells: string[] = [], scenes: string[] = [], runs = 1, slow = false;
+  for (let i = 0; i < argv.length; i++) { const k = argv[i]; if (k === '--subjects') names = argv[++i].split(','); else if (k === '--module') module = argv[++i]; else if (k === '--cells') cells = argv[++i].split(','); else if (k === '--scenes') scenes = argv[++i].split(','); else if (k === '--runs') runs = Number(argv[++i]); else if (k === '--slow') slow = true; }
+  const m = await import(pathToFileURL(path.resolve(module === path.join('lab', 'subjects', 't3', 'index.ts') ? fileURLToPath(new URL('../subjects/t3/index.ts', import.meta.url)) : module)).href); const grid = readGrid();
   const picked = cells.length ? selectCells(expand(grid).cells, cells) : []; const defs = scenes.length ? SCENES.filter((d) => scenes.includes(d.key) || scenes.includes('all')) : [];
   const root = mkdtempSync(path.join(tmpdir(), 'cg-t3-smoke-'));
   const lab: LabRun = { chain: new FakeChain(), marker: `LAB-MARKER-${hex(12)}`, scope: 'lab-account-a', timing: { waitMs: 1500, pollMs: 2, ttlMarginMs: 120_000 }, contract: { address: `02${hex(32)}`, privateStateId: 'lab-ps', circuitId: 'increment' }, root };

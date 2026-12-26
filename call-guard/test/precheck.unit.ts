@@ -21,6 +21,7 @@ const says = async (w: unknown, o: { networkId?: string; indexerUri?: string; fe
   const stops: [string, unknown, PrecheckStop][] = [
     ['disconnected', st({ status: 'disconnected' }), 'disconnected'], ['the balance says the connection was lost', { ...good, getDustBalance: async () => { throw apiError('Disconnected'); } }, 'disconnected'],
     ['the status says the connection was lost', { ...good, getConnectionStatus: async () => { throw apiError('Disconnected'); } }, 'disconnected'],
+    ['locked, as Lace 2.5.3 says it', { ...good, getDustBalance: async () => { throw apiError('Rejected', 'Wallet is locked'); } }, 'locked'],
     ['another network', st({ status: 'connected', networkId: 'preview' }), 'network'], ['no DUST, none to come', dust({ balance: 0n, cap: 0n }), 'no-dust'], ['the same as numbers', dust({ balance: 0, cap: 0 }), 'no-dust'],
     ['only getDustBalance', { getDustBalance: async () => ({ balance: 0n, cap: 0n }) }, 'no-dust'], ['disconnected goes first', { ...dust({ balance: 0n, cap: 0n }), getConnectionStatus: async () => ({ status: 'disconnected' }) }, 'disconnected'],
   ];
@@ -28,7 +29,7 @@ const says = async (w: unknown, o: { networkId?: string; indexerUri?: string; fe
   const goes: [string, unknown][] = [
     ['all well', good], ['DUST that grows', dust({ balance: 0n, cap: 5n })], ['DUST at its end', dust({ balance: 5n, cap: 0n })], ['no cap said', dust({ balance: 0n })], ['no balance said', dust({ cap: 0n })], ['balance as text', dust({ balance: '0', cap: '0' })],
     ['nothing', dust(undefined)], ['null', dust(null)], ['a bare number', dust(0)], ['status unknown', st({ status: 'syncing' })], ['status undefined', st(undefined)], ['no network said', st({ status: 'connected' })], ['an empty network', st({ status: 'connected', networkId: ' ' })],
-    ['the network in capitals', st({ status: 'connected', networkId: ' Undeployed ' })], ['no methods', {}], ['every error but one', { getConnectionStatus: async () => { throw apiError('InternalError'); }, getDustBalance: async () => { throw apiError('Rejected', 'Wallet is locked'); } }],
+    ['the network in capitals', st({ status: 'connected', networkId: ' Undeployed ' })], ['no methods', {}], ['every error but one', { getConnectionStatus: async () => { throw apiError('InternalError'); }, getDustBalance: async () => { throw apiError('Rejected', 'User rejected'); } }],
     ['throws at once', { getConnectionStatus: () => { throw new Error('x'); }, getDustBalance: () => { throw 0; } }], ['not a promise', { getConnectionStatus: () => ({ status: 'disconnected' }), getDustBalance: () => 0 }],
     ['an error that only looks like it', { ...good, getDustBalance: async () => { throw new Error('Disconnected'); } }],
   ];
@@ -56,6 +57,7 @@ const T = { waitMs: 40, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refus
 const no = (r: { ok: boolean }) => { assert.equal(r.ok, false, JSON.stringify(r)); return r as Extract<CallOutcome, { ok: false }>; };
 const WHY: Record<Exclude<PrecheckStop, 'indexer'>, { w: WalletToAsk; code: AdviceCode; text: (l: 'ko' | 'en') => string }> = {
   disconnected: { w: { ...good, getConnectionStatus: async () => ({ status: 'disconnected' }) }, code: 'wallet-disconnected', text: (l) => textOf('wallet-disconnected', l) },
+  locked: { w: { ...good, getDustBalance: async () => { throw apiError('Rejected', 'Wallet is locked'); } }, code: 'wallet-locked', text: (l) => SAY.lockedNotSent[l] },
   'no-dust': { w: { ...good, getDustBalance: async () => ({ balance: 0n, cap: 0n }) }, code: 'not-enough-funds', text: (l) => textOf('not-enough-funds', l) },
   network: { w: { ...good, getConnectionStatus: async () => ({ status: 'connected', networkId: 'preview' }) }, code: 'other-network', text: (l) => SAY.walletNetwork[l].replaceAll('{network}', NET) },
 };
@@ -77,7 +79,7 @@ ok('disconnected, no DUST, another network, in two languages: a call (twice) and
 }
 { // left out, or a wallet that says nothing certain: as before
   const io = memoryWorld(), d = new Device(io), { c, h, sdk } = counting(io), s = await d.open(h, { timing: T, sdk }), k = await contract(s); assert.ok((await k.callTx.vote('yes')).ok); s.stop();
-  const t = await d.open(h, { timing: T, sdk, opts: { wallet: { getConnectionStatus: async () => { throw apiError('Rejected', 'Wallet is locked'); }, getDustBalance: async () => { throw apiError('InternalError'); } } } }), j = await t.join({ ...SPEC, contractAddress: ADDR }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote('yes')).ok); assert.deepEqual([c.proved, landed(io).length], [2, 2]); t.stop();
+  const t = await d.open(h, { timing: T, sdk, opts: { wallet: { getConnectionStatus: async () => { throw apiError('Rejected', 'x'); }, getDustBalance: async () => { throw apiError('InternalError'); } } } }), j = await t.join({ ...SPEC, contractAddress: ADDR }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote('yes')).ok); assert.deepEqual([c.proved, landed(io).length], [2, 2]); t.stop();
   ok('no wallet given, or one that gives no certain answer: the request goes as before');
 }
 { // the indexer and the proof server, each by its name, before any wallet window

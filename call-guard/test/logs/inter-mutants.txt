@@ -1,0 +1,100 @@
+call-guard mutation check of the parts together under backup: 'first', 2026-12-26T10:18:20.247Z
+source: git HEAD (23b79ab); node v22.23.5; copies: 2; stop at the first failing file
+tests (in this order): together.unit.ts, precheck.unit.ts, backup-first.unit.ts, autofile.unit.ts
+copies: /tmp/call-guard-inter-mutants-jFtLYu, /tmp/call-guard-inter-mutants-POm0jU (the real sources untouched)
+
+baseline (unmutated copy): together.unit.ts ok 100s, precheck.unit.ts ok 3s, backup-first.unit.ts ok 65s, autofile.unit.ts ok 9s
+
+J1 [I161] 백업이 없어도 결제의 거래를 지갑에 만들게 함: caught by together.unit.ts
+    together.unit.ts (6s): AssertionError [ERR_ASSERTION]: forgotten: stopped before the wallet is asked
+J2 [I162] 결제를 봉투 없이 넘김: caught by together.unit.ts
+    together.unit.ts (2s): TypeError: Cannot read properties of undefined (reading 'code')
+J3 [I161] 가는 중인 결제도 백업이 없다고 세움: caught by together.unit.ts
+    together.unit.ts (6s): AssertionError [ERR_ASSERTION]: forgotten: it goes on
+J4 [I183] 안 나간 결제라고 적지 않음 (봉투를 못 쓰면 보낸 것으로 알림): caught by together.unit.ts
+    together.unit.ts (2s): TypeError: Cannot read properties of undefined (reading 'code')
+J5 [I183] 안 나간 결제의 일지를 남겨 '확인하는 중'으로 알림: caught by together.unit.ts
+    together.unit.ts (4s): AssertionError [ERR_ASSERTION]: silent: nothing claims that it went
+J6 [I183] 다시 열면 안 나간 결제를 가는 중으로 알림: caught by together.unit.ts
+    together.unit.ts (3s): AssertionError [ERR_ASSERTION]: nor after the backup screen
+J7 [I161] 한 번 누르면 파일 권한을 두 번 물음: caught by together.unit.ts
+    together.unit.ts (9s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+J8 [I189] 이 기기에서 나간 결제를 다른 기기의 기록으로 덮음: caught by together.unit.ts
+    together.unit.ts (16s): AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+J9 [I183] 그만둔 결제를 나간 것으로 적음: caught by together.unit.ts
+    together.unit.ts (7s): AssertionError [ERR_ASSERTION]: nor by the backup screen
+J10 [I161] 단계의 결제·호출이 백업 문을 안 지남 (비공개 데이터가 없는 계약): caught by together.unit.ts
+    together.unit.ts (22s): AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+J11 [I161] 이미 가는 중인 단계도 백업이 없다고 세움: caught by together.unit.ts
+    together.unit.ts (7s): AssertionError [ERR_ASSERTION]: it is on its way, whatever became of the backup
+J12 [I162] 비공개 데이터가 없는 계약의 단계를 봉투 없이 넘김: caught by together.unit.ts
+    together.unit.ts (11s): AssertionError [ERR_ASSERTION]: plain true, cut false
+
+after restoring the copies: 5 patched files equal the source in every copy
+RESULT inter mutants: 12/12 caught
+call-guard mutation check of the parts together under backup: 'first', 2026-12-26T10:20:51.476Z
+source: git HEAD (23b79ab); node v22.23.5; copies: 2; stop at the first failing file
+tests (in this order): together.unit.ts, precheck.unit.ts, backup-first.unit.ts, autofile.unit.ts
+copies: /tmp/call-guard-inter-mutants-GctN9q, /tmp/call-guard-inter-mutants-wpFmTX (the real sources untouched)
+
+baseline (unmutated copy): together.unit.ts ok 107s, precheck.unit.ts ok 3s, backup-first.unit.ts ok 70s, autofile.unit.ts ok 9s
+
+J13 [I187] 봉투에 단계의 거래 번호가 없음 (비공개 데이터가 없는 계약): caught by together.unit.ts
+    together.unit.ts (19s): AssertionError [ERR_ASSERTION]: from the envelope of step 1: only the steps after it are done (each device does them again: this chain takes whatever comes)
+J14 [I187] 봉투를 쓰다 끊긴 단계를 봉투 없이 다시 보냄: caught by together.unit.ts
+    together.unit.ts (13s): AssertionError [ERR_ASSERTION]: plain true, cut true
+J15 [I187] 나간 단계를 안 나간 것으로 읽음 (두 번 함): caught by together.unit.ts
+    together.unit.ts (77s): AssertionError [ERR_ASSERTION]: no private state, now, cut 20 (calls remove), opened again
+J16 [I187] 다시 열 때 안 나간 단계를 가려내지 않음: caught by together.unit.ts
+    together.unit.ts (12s): AssertionError [ERR_ASSERTION]: plain true, cut true
+J17 [I187] 한 요청에 봉투를 두 번 씀: caught by together.unit.ts
+    together.unit.ts (16s): AssertionError [ERR_ASSERTION]: one envelope between the press and the hand-over
+J18 [I187] 단계의 답에 백업을 정하는 버튼이 없음: caught by together.unit.ts
+    together.unit.ts (9s): AssertionError [ERR_ASSERTION]: steps give the button too
+J19 [I187] 단계의 답에 'behind'가 없음: caught by together.unit.ts
+    together.unit.ts (13s): AssertionError [ERR_ASSERTION]: and that no backup knows it
+J20 [I189] 이 기기가 더 간 단계를 다른 기기의 기록으로 덮음: caught by together.unit.ts
+    together.unit.ts (17s): AssertionError [ERR_ASSERTION]: ahead true
+J21 [I189] 이 기기에서 나간 단계를 다른 기기의 기록으로 덮음: caught by together.unit.ts
+    together.unit.ts (16s): AssertionError [ERR_ASSERTION]: ahead false
+J22 [I189] 두 기기에서 시작한 결제가 끝내 갈라짐: caught by together.unit.ts
+    together.unit.ts (9s): AssertionError [ERR_ASSERTION]: backup-parted: what was never sent does not make two histories
+J23 [I189] 두 기기에서 시작한 단계가 끝내 갈라짐: caught by together.unit.ts
+    together.unit.ts (11s): AssertionError [ERR_ASSERTION]: backup-parted, plain false, cut false
+J24 [I189] 갈라진 기록을 보지 않고 다른 기기의 것으로 덮음: caught by together.unit.ts
+    together.unit.ts (17s): AssertionError [ERR_ASSERTION]: ahead false
+
+after restoring the copies: 5 patched files equal the source in every copy
+RESULT inter mutants: 12/12 caught
+call-guard mutation check of the parts together under backup: 'first', 2026-12-26T10:24:40.038Z
+source: git HEAD (23b79ab); node v22.23.5; copies: 2; stop at the first failing file
+tests (in this order): together.unit.ts, precheck.unit.ts, backup-first.unit.ts, autofile.unit.ts
+copies: /tmp/call-guard-inter-mutants-dmUFUD, /tmp/call-guard-inter-mutants-E7C9iu (the real sources untouched)
+
+baseline (unmutated copy): together.unit.ts ok 118s, precheck.unit.ts ok 3s, backup-first.unit.ts ok 78s, autofile.unit.ts ok 10s
+
+J25 [I52] 복원 결과에 결제·단계의 내용이 남음: caught by together.unit.ts
+    together.unit.ts (10s): AssertionError [ERR_ASSERTION]: and the report holds nothing of what was compared
+J26 [I183] 백업이 일부만 들어오면 그 안의 결제를 알리지 않음: caught by together.unit.ts
+    together.unit.ts (29s): AssertionError [ERR_ASSERTION]: the state parted; the payment came in and is under way here
+J27 [I171] 결제가 지갑 창의 줄에 서지 않음: caught by together.unit.ts
+    together.unit.ts (25s): AssertionError [ERR_ASSERTION]: never two windows at once: balance,payment,payment,balance,balance
+J28 [I173] 배포에서 DUST를 백업보다 먼저 말함: caught by together.unit.ts
+    together.unit.ts (26s): AssertionError [ERR_ASSERTION]: deploy: what the person has to do in any case, asked for while the press is fresh
+J29 [I173] 배포가 될 수 없는데 증명까지 함: caught by together.unit.ts
+    together.unit.ts (26s): TypeError: Cannot read properties of undefined (reading 'code')
+J35 [I173] 잠긴 지갑을 증명한 뒤에야 말함: caught by precheck.unit.ts
+    precheck.unit.ts (1s): AssertionError [ERR_ASSERTION]: locked, as Lace 2.5.3 says it
+J30 [I162] 넘기기 바로 전에 봉투를 기다리지 않음 (backup-first.mutants F8 자리): caught by together.unit.ts
+    together.unit.ts (12s): AssertionError [ERR_ASSERTION]: never: a way to stop
+J31 [I162] 쓰인 봉투에 그 요청이 있는지 보지 않음 (backup-first.mutants F7 자리): caught by together.unit.ts
+    together.unit.ts (12s): AssertionError [ERR_ASSERTION]: Missing expected rejection.
+J32 [I91] 넘기기 전에 파일을 쓰지 않음 (copies.mutants C18 자리): caught by autofile.unit.ts
+    autofile.unit.ts (1s): AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+J33 [I183] 백업이 준비 안 됐는데 결제의 누르기를 받음: caught by together.unit.ts
+    together.unit.ts (9s): AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+J34 [I183] 낸 결제인데 백업이 없다고 세움: caught by together.unit.ts
+    together.unit.ts (6s): AssertionError [ERR_ASSERTION]: forgotten: it goes on
+
+after restoring the copies: 5 patched files equal the source in every copy
+RESULT inter mutants: 11/11 caught

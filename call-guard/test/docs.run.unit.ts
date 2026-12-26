@@ -1,0 +1,76 @@
+// The code a person copies first, run as it stands: the first block of docs/START.md with its showCode / ask / saveFile, the block of README.md and the one of
+// docs/REFERENCE.md, both languages. Taken out of the docs, type-checked together with what the doc says the app has already, and run over the fake
+// chain with what a person does: "I am new", a press that is stopped for the backup, the button, the code, four letters of it, the press
+// again; then another device with the code. startCallGuard gets the test's stores and chain beside the doc's options, nothing else is replaced.
+//   node test/docs.run.unit.ts
+import './fast-kdf.ts';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import type { StartOptions, StartSession } from '../start/index.ts';
+import { Device, SPEC, memoryWorld, sent } from './deploy.fixture.ts';
+import { Person } from './backup-first.fixture.ts';
+import { ADDR } from './start.fixture.ts';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (f: string) => readFileSync(path.join(root, f), 'utf8');
+const IMPORT = "import { startCallGuard } from '@proof-kit/call-guard/start';\n";
+const blocks = (f: string) => [...read(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]);
+const short = (f: string) => { const b = blocks(f).filter((x) => x.includes('startCallGuard({')); assert.equal(b.length, 1, f); assert.ok(b[0].startsWith(IMPORT), f); return b[0]; };
+const starts = ['docs/START.md', 'docs/START.en.md'], shorts = ['README.md', 'README.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md'];
+let passed = 0; const ok = (what: string) => { passed++; console.log(`ok ${what}`); };
+
+{ // types: what the docs say the app has already, and nothing more
+  const dir = mkdtempSync(path.join(tmpdir(), 'cg-docs-run-')), at = JSON.stringify(path.join(root, 'start', 'index.ts'));
+  try {
+    const has = 'declare const providers: any, INDEXER_GRAPHQL_URL: string, contractAddress: string, compiledContract: unknown, sendButton: HTMLButtonElement, choice: string; declare function show(s: string, seen?: () => unknown): void; declare const codeBox: HTMLElement;';
+    const files = shorts.map((f, i) => { const n = `short${i}.ts`; writeFileSync(path.join(dir, n), `${has}\n${blocks('docs/START.md')[1]}\n${short(f).replace("'@proof-kit/call-guard/start'", at)}\nexport { cg };`); return n; });
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files }));
+    const r = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  ok(`${shorts.length} short examples type-check with nothing but what the page names`);
+}
+
+const Fn = Object.getPrototypeOf(async () => {}).constructor;
+/** A page made of the doc's code. */
+async function page(p: Person, d: Device, code: string, gives: string, given: Record<string, unknown> = {}) {
+  const said: string[] = [], notices: (string | undefined)[] = [], shown: string[] = [], files: File[] = [], asked: string[] = [], button = { disabled: false }, cancel: any = { hidden: true, onclick: null }; let s!: StartSession;
+  const box: any = { hidden: true, p: {}, b: {}, button: {}, querySelector: (x: string) => box[x] };
+  const names: Record<string, unknown> = {
+    startCallGuard: async (o: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = o; return s = await p.open(d, { store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, onBackupGate: undefined, ...opts } as any }); },
+    providers: {}, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), sendButton: button, cancelButton: cancel,
+    show: (x: string) => { said.push(x); }, backupNotice: (x?: string) => { notices.push(x); }, codeBox: box,
+    prompt: (q: string) => { asked.push(q); const g = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return g < 0 || asked.length > 1 ? null : shown.at(-1)!.split('-')[g]; },
+    document: { createElement: () => ({ click() {} }) }, URL: { createObjectURL: (f: File) => { files.push(f); return 'blob:x'; }, revokeObjectURL() {} }, setTimeout: (f: () => void, ms: number) => { const t = setTimeout(f, ms); t.unref(); return t; }, ...given,
+  };
+  // the person writes the code down and presses "I wrote it down"
+  let hidden = true; Object.defineProperty(box, 'hidden', { get: () => hidden, set: (x: boolean) => { hidden = x; if (!x) { shown.push(box.b.textContent); setTimeout(() => box.button.onclick(), 0); } } });
+  const js = ts.transpile(`${blocks('docs/START.md')[1]}\n${code.replace(IMPORT, '')}`, { target: ts.ScriptTarget.ES2022 });
+  const page: any = await new Fn(...Object.keys(names), `${js}\nreturn { ${gives} };`)(...Object.values(names));
+  return { ...page, s, said, notices, shown, files, asked, button, box };
+}
+const gone = (io: ReturnType<typeof memoryWorld>) => sent(io).length;
+
+for (const f of starts) {
+  const code = blocks(f)[0], io = memoryWorld(), p = new Person(io), gives = 'vote, onBackupButton, onRestoreButton, onNewParticipantButton, joined: () => joined';
+  assert.ok(code.trimEnd().split('\n').length <= 30); const a = await page(p, new Device(io), code, gives);
+  assert.ok(!a.joined() && a.button.disabled && a.said.length === 1, 'nothing here yet: said, and the button is off'); await a.onNewParticipantButton(); assert.ok(a.joined() && !a.button.disabled);
+  await a.vote('yes'); assert.equal(gone(io), 0, 'stopped for the backup'); assert.ok(!a.button.disabled); const n = a.said.length;
+  await a.onBackupButton(); assert.ok(a.said.length > n); assert.deepEqual([a.shown.length, a.asked.length, a.files.length], [1, 1, 1], 'the code, one question about it, a file'); assert.ok(a.box.hidden && a.box.b.textContent === '', 'the code is hidden before the question');
+  await a.vote('yes'); assert.equal(gone(io), 1, `and now it goes: ${a.said.at(-1)}`); assert.ok(!a.button.disabled);
+  const last = await a.s.makeBackup(); assert.ok(last.ok); if (!last.ok) throw 0; a.s.stop();
+  const b = await page(p, new Device(io), code, gives); assert.ok(!b.joined()); await b.onRestoreButton(last.file, a.shown[0]); assert.ok(b.joined(), b.said.at(-1)); await b.vote('no'); assert.equal(gone(io), 2, b.said.at(-1)); assert.equal(((await b.s.vault.forContract(ADDR).get('voter')) as any).votes, 2); b.s.stop();
+}
+ok('docs/START.md and START.en.md, run as they stand: nothing here, "I am new", a press stopped for the backup, the button (code, question, file), the press goes; another device: file and code, and it goes on');
+
+for (const f of shorts) {
+  const io = memoryWorld(), p = new Person(io), d = new Device(io), code = short(f), gives = 'cg, onBackupButton', first = await page(p, d, code, gives);
+  assert.equal(gone(io), 0); assert.equal(first.said.length, 1, 'no private data here: one sentence'); assert.ok((await first.s.joinAsNew({ contractAddress: ADDR, privateStateId: 'voter', compiledContract: SPEC.compiledContract }, { votes: 0, secret: 'mine' })).ok); first.s.stop();
+  const again = await page(p, d, code, gives); assert.equal(gone(io), 0, 'stopped for the backup'); assert.ok(!again.button.disabled, `${f}: the button is back`); await again.onBackupButton(); assert.equal(again.asked.length, 1); again.s.stop();
+  const third = await page(p, d, code, gives); assert.equal(gone(io), 1, `${f}: ${third.said.at(-1)}`); assert.ok(!third.button.disabled); third.s.stop();
+}
+ok('the short examples of README and REFERENCE, both languages, run as they stand: they start with the default, the press waits for the backup, its button makes one, the press goes');
+console.log(`docs run unit: ${passed} ok`);

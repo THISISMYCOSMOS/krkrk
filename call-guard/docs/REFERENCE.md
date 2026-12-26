@@ -20,6 +20,7 @@ call-guard가 돌려주는 값과 던지는 오류, 옵션, 앱이 해야 할 �
 import { startCallGuard } from '@proof-kit/call-guard/start';
 
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
+  onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않고 이 문장이 와요
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // 기다리던 요청의 결과
     sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // 저장된 상태를 열기만 해요
@@ -30,14 +31,33 @@ else {
   if (!r.ok) show(r.advice.text);                       // 사람에게 보일 문장 하나
   else if (r.earlier) show(r.earlier.advice.text);      // 앞서 누른 요청이 어떻게 됐는지
 }
+async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고 복구 코드를 보여 줘요
 ```
 
 - **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요(예외: 0.1.1-rc3 이하가 만든 백업으로 옮긴 요청은 어느 요청인지 몰라 같은 회로를 한 번 멈추고, 모른다고 말해요). 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
-- 전체 예시(29줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
+- 전체 예시(30줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
 
 - 이 길의 근거와 아직 재지 않은 것: [EVIDENCE.md](EVIDENCE.md#시작-길의-근거).
+
+### 시작 길의 옵션 (`startCallGuard`)
+
+| 옵션 | 무엇 |
+|---|---|
+| `providers`, `name`, `indexerUri` | 꼭 있어야 해요. midnight-js providers, 앱 이름(영문·숫자·`.`·`_`·`-`, 64자까지), 인덱서 http 주소 |
+| `onChange(rows)` | 기다리던 요청의 결과(`Recovery[]`) |
+| `backup` | `'first'`(기본) 백업이 준비된 뒤에만 보내요(I161·I162). 비공개 데이터가 있는 계약의 요청, 배포, 키 교체, `transfer()`, `steps()`가 기다려요. `'remind'` 알리기만 해요 |
+| `onBackupNeeded(need)` | `'first'`면 꼭 있어야 해요. 백업이 없어서 멈춘 누름마다 한 번. `need.advice.text`와 `setUpBackup()`을 부르는 버튼을 보여요 |
+| `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 파일이에요 |
+| `strict` | `true`면 뒤의 요청도 백업에 담기기 전에는 안 보내요 |
+| `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
+| `onBackupGate(e)` | 백업 때문에 멈춘 수를 앱이 셀 때만 |
+| `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요 |
+| `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
+| `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
+
+멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청에는 `backup: 'behind'`가 있어요.
 
 ### 시작 길의 권고 코드 (`advice.code`)
 

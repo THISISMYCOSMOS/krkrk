@@ -4,23 +4,30 @@
 
 ## 0.2.0 (만드는 중)
 
-- **백업 먼저.** **바뀐 동작:** `startCallGuard`의 `backup`이 `'first'`(기본)라서 `onBackupNeeded`가 없으면 `app-config`로 시작하지 않아요. 전처럼 쓰려면 `backup: 'remind'`를 적으세요.
-  - I160 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 파일 형식은 그대로고 rc5와 서로 열려요. `stop()` 뒤에는 저장소를 더 읽지 않아요. 기기를 옮길 때 call-guard가 쓰는 시간이 2.8초에서 0.7초가 됐어요(`test/backup-steps.ts`).
-  - I161 백업이 준비되기 전에는 새 요청이 `backup-first`로 멈춰요. `setUpBackup()`·`codeQuestion()`·`confirmCode()`·`continueWithout()`.
-  - I162 요청을 담은 백업이 쓰인 뒤에 지갑으로 가요. 첫 봉투가 안 쓰이면 안 보내고, 뒤의 요청은 `backup: 'behind'`로 가요. `strict`.
-  - I163 `backupStore`(예시 서버 `examples/backup-store.mjs`). 다른 기기가 이어 쓰면 `changed-elsewhere`, `takeOver()`.
-  - I164 `restoreBackup(null, 코드)`: 코드만으로 저장소에서 복구해요. `forgetBackup()`.
-  - I165 사람이 코드의 한 부분을 다시 적어야 확인돼요.
-  - I166 옛 판에서 온 사람의 백업은 백업으로 쳐요.
-  - I167 두 기기의 값을 요청 id로 비교해요. `createVault({ because })`, 점의 `by`·`past`·`to`.
-  - I168 배포가 들어간 것을 아직 못 들었을 때 다음 요청이 있으면 백업을 못 만들던 것을 고쳤어요(rc5에도 있음).
-  - I169 결과를 들은 요청은 1초쯤 뒤 백업에서 빠져요.
-- **지갑:** 새 조건 I170–I173. **바뀐 동작:** ① 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요(I170). ② 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요(I171): 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. ③ 승인 창에서 거절하면 `advice.code`가 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 새 `advice.code` `wallet-disconnected`·`wallet-permission`: 전에는 끊긴 지갑이 `wallet-locked`, 허용하지 않은 사이트가 `not-sent`였어요(I172). ④ 넘기기 전에 멈춘 키 교체의 `status`가 `not-sent`예요. 새로 생긴 것: `startCallGuard({ wallet })`(증명 전 점검, I173), guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
+**올릴 때 바꿀 것 (0.1.1-rc5에서)**
+
+1. `startCallGuard`에 `onBackupNeeded`를 주거나 `backup: 'remind'`를 적으세요. 둘 다 없으면 `app-config`로 시작하지 않아요. 전처럼 쓰려면 `'remind'`예요.
+2. 승인 창에서 거절한 요청의 `advice.code`는 이제 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 끊긴 지갑은 `wallet-locked`가 아니라 `wallet-disconnected`, 허용하지 않은 사이트는 `not-sent`가 아니라 `wallet-permission`이에요. `advice.text`만 보이는 앱은 바꿀 것이 없어요.
+3. 넘기기 전에 멈춘 키 교체의 `status`는 이제 `not-sent`예요.
+4. 백업 파일 형식은 그대로고 rc5와 서로 열려요.
+
+**바뀐 동작과 새로 생긴 것**
+
+- **백업 먼저 (I160–I169).** 백업이 준비되기 전에는 새 요청이 `backup-first`로 멈추고(`setUpBackup()`·`codeQuestion()`·`confirmCode()`·`continueWithout()`), 그 뒤로는 요청을 담은 백업이 쓰인 다음 지갑으로 가요. 첫 백업이 안 쓰이면 안 보내고, 뒤의 요청은 `backup: 'behind'`로 가요(`strict`면 안 가요).
+  - 앱의 저장소 `backupStore`(예시 서버 `examples/backup-store.mjs`): 코드만으로 복구해요(`restoreBackup(null, 코드)`, `forgetBackup()`). 다른 기기가 이어 쓰면 `changed-elsewhere`이고 `takeOver()`로 가져와요.
+  - 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 기기를 옮길 때 call-guard가 쓰는 시간이 2.8초에서 0.7초가 됐어요(`test/backup-steps.ts`).
+  - 사람이 코드의 한 부분을 다시 적어야 확인돼요(I165). 옛 판에서 만든 백업도 백업으로 쳐요(I166). 두 기기의 값을 요청 id로 비교해요(I167, `createVault({ because })`). 결과를 들은 요청은 1초쯤 뒤 백업에서 빠져요(I169).
+- **지갑 (I170–I173).** 지갑이 거절한 요청을 다시 누르면 30초를 기다리지 않고 같은 거래를 바로 이어 보내요. 이 사이트의 모든 탭이 지갑에 한 번에 하나만 물어요: 기다리는 요청은 `not-sent-yet`과 `cancel()`로 와요. `startCallGuard({ wallet })`를 주면 증명 전에 끊긴 지갑, 잠긴 지갑, 다른 네트워크, 없는 DUST를 말해요. guard 옵션 `walletTurn`, `stalled`의 단계 `'turn'`.
+- **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.
+- **지갑에서 보내기 한 번만 (I183–I186).** `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요.
+- **이어지는 단계 (I187–I189).** `contract.steps(name, [...])`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요.
+- **함께 쓸 때.** 결제와 단계도 백업을 기다려요. 비공개 데이터가 없는 계약도 단계면 기다려요. 백업을 못 써서 멈춘 결제와 단계는 "보냈다"고 하지 않아요. 두 기기가 같은 결제나 단계를 시작만 했으면 `takeOver()`가 다른 기기의 것으로 이어 가요. 단계 하나에 넘기기 전 백업 쓰기는 두 번이 아니라 한 번이에요. 시작 길의 `StepsOutcome`에 `setUp`·`backup`이 있어요.
+
+**고친 것**
+
 - **두 번 보냄 하나를 고쳤어요(I174):** 지갑이 받은 요청이 나중에 다시 넘길 때 거절되고, 다른 요청이 그것을 지나간 뒤 처음 요청을 다시 누르면 새 거래가 만들어졌어요. 이제 같은 거래를 이어 보내거나, 그럴 수 없으면 앞 거래가 더는 못 들어갈 때까지 `PendingCallError`로 기다려요. 전 판에도 있던 문제예요.
-- **쓰던 데이터 옮겨 오기:** 새 조건 I180–I182. 새로 생긴 것: `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요. 안 주면 달라지는 것이 없어요.
-- **지갑에서 보내기 한 번만:** 새 조건 I183–I186. 새로 생긴 것: `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요. 안 쓰면 달라지는 것이 없어요.
-- **이어지는 단계:** 새 조건 I187–I189. 새로 생긴 것: `contract.steps(name, [...])`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 안 쓰면 달라지는 것이 없어요.
-- **관리 키 교체의 `recover()`:** 감시가 같은 계약을 보고 있으면 그 계약을 건너뛰고 답했어요. 이제 기다렸다가 봐요.
+- 배포가 들어간 것을 아직 못 들었을 때 다음 요청이 있으면 백업을 못 만들던 것(I168, rc5에도 있음). `stop()` 뒤에도 저장소를 읽던 것.
+- 관리 키 교체의 `recover()`: 감시가 같은 계약을 보고 있으면 그 계약을 건너뛰고 답했어요. 이제 기다렸다가 봐요.
 
 ## 0.1.1까지
 

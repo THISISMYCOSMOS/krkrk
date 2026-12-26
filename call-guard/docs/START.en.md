@@ -88,7 +88,7 @@ function saveFile(file: File) {
 
 ## Backup
 
-**The first request of a contract with private data goes out only once the backup is ready.** Until then nothing is sent and `onBackupNeeded` is called. The person does this once: press the button, write down the recovery code, enter four characters of it. From then on every request is in the backup before it goes to the wallet. Checking or finishing a request that was sent already is never held up.
+**The first request of a contract with private data goes out only once the backup is ready.** Until then nothing is sent and `onBackupNeeded` is called. The person does this once: press the button, write down the recovery code, enter four characters of it. From then on every request is in the backup before it goes to the wallet. The same holds for transfers from the wallet (`cg.transfer`) and for steps (`steps`). Checking or finishing a request that was sent already is never held up.
 
 | App and browser | Where the backup goes | Needed to bring it back |
 |---|---|---|
@@ -132,6 +132,6 @@ async function onCreateButton() {
 3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup.
 4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract: one line, `once()`, in the circuit lets it land once, whatever device it is pressed on ([how](START-DETAILS.en.md#once-once-on-any-device)).
 5. Call `joinAsNew()` only when the person pressed "I am new". Someone who took part before and pressed it by mistake should restore their backup file **before sending any request**: the data of the file takes its place. Once a request was sent, the two have gone separate ways and cannot be joined.
-6. A cut during a deployment that does not go through `cg.deploy` (`deployContract`) is not guarded. Older data in another store is not moved.
+6. A cut during a deployment that does not go through `cg.deploy` (`deployContract`) is not guarded. Data in the store your app used before is not moved by itself; give `join` an [`adopt`](START-DETAILS.en.md#moving-the-data-people-already-have-adopt) to move it.
 
 All other limits, the values decided for you and the test results are in [START-DETAILS.en.md](START-DETAILS.en.md).

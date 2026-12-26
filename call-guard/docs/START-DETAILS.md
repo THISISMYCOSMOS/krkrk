@@ -111,6 +111,7 @@ const cg = await startCallGuard({ ...options, wallet });
 | 지갑의 답 | `advice.code` |
 |---|---|
 | 연결이 끊김(`getConnectionStatus()`) | `wallet-disconnected` |
+| 잠김(`Rejected`이고 까닭이 잠겼다고 함. Lace 2.5.3은 창 없이 바로 이렇게 답해요) | `wallet-locked` |
 | 앱과 다른 네트워크 | `other-network` |
 | DUST가 0이고 늘어날 것도 없음(`getDustBalance()`의 `balance`와 `cap`이 둘 다 0) | `not-enough-funds` |
 | 인덱서에 못 닿음 | `network-down` |
@@ -252,7 +253,7 @@ await cg.join({ ...spec, once: { ledger, circuits: { claim: ({ privateState }) =
 `cg.transfer({ paymentId, outputs })`. 지갑의 `makeTransfer`와 `submitTransaction`을 대신 불러요. `submitTransaction`은 답으로 아무것도 주지 않아서, 답이 없을 때 앱이 `makeTransfer`부터 다시 부르면 거래가 둘이 되고 돈이 두 번 나갈 수 있어요. `transfer`는 받은 거래를 먼저 적어 두고, 다시 눌러도 **같은 거래**만 보내요.
 
 ```ts
-const cg = await startCallGuard({ providers, name, indexerUri, wallet: connectedApi });
+const cg = await startCallGuard({ ...options, wallet: connectedApi });
 const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded', type, value: 5_000_000n, recipient }] });
 if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r.advice.text);
 ```
@@ -427,4 +428,4 @@ const voting = await cg.join(spec, {
 | `node test/devnet/deploy-same.ts` | 실제 devnet, Node, 거절했다고 말하고 거래를 쥐고 있다가 늦게 내는 대역 지갑. 만든 쪽이 돌림 | 같은 배포를 두 거래로: 계약 1개 6/6. 거절 뒤 또 누르고 거절된 거래도 들어감: 계약 1개 3/3, 키가 기기에 있고 호출도 됨. 다른 키로 다시 배포하면(비교용) 2개 3/3. 거절 직후 다시 누르면 46–47초(`test/logs/devnet-deploy-same.txt`) |
 | `node test/devnet/deploy-guard.ts run` | 실제 devnet, Node, 대역 지갑. DApp 프로세스를 SIGKILL하고 다시 열어 체인과 이 기기에 저장된 것을 셈 | `1a12bc3`: 증명 중 5회·수수료 맞추는 중 3회: 보낸 것 0, 남은 것 0, 다시 해도 된다고 말함. 적은 직후·넘긴 직후·첫 데이터와 키 저장 사이 각 5회: 체인의 계약 15개, 제 서명 키와 첫 데이터가 이 기기에 있는 것 15개, 모두 이어서 호출됨. 도중의 백업을 다른 기기에 복구 3/3, 지갑 거절 뒤 다시 1/1(계약 1개), 안 들어간 배포 1/1(남은 것 0). 만든 쪽이 돌림. 그 앞의 두 번은 시험 스크립트의 문제로 실패했어요(끊는 순간이 수수료 맞추기였고, 버려진 수수료 예약이 시험 지갑을 비움)(`test/logs/deploy-guard-devnet.txt`) |
 
-**정직한 상태:** 체인은 모두 가짜이고(`test/devnet/` 말고), `start.browser.ts` 말고는 Node예요. 배포는 실제 Chromium에서 가짜 체인·지갑으로 돌렸고(`test/deploy.browser.ts`), 실제 지갑(Lace)으로는 돌린 적이 없어요. 실제 devnet에서는 지갑 거절 장면 12회만 Node에서 돌렸어요([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절, 파일 일지와 `classic-level`). 답하지 않는 지갑은 devnet에서 대역 지갑으로 돌렸어요(R5, Node). 새로 고친 뒤의 같은 요청과 잠긴 지갑은 devnet에서 35회 돌렸어요(R7, Node, 대역 지갑, 고친 쪽이 돌림: 멈춘 누름 0.1초 안, 한 번 더 누르면 15.9–22.3초). 백업과 복구는 devnet에서 **아직 돌리지 않았어요**(`test/devnet/start-backup.ts`가 준비돼 있어요). 실제 Lace에서도 아직 돌리지 않았어요. 앞선 합격 시험([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 시작 길은 백업이 없어 기기를 잃는 칸을 모두 잃었고, 백업은 그 뒤에 붙었어요. 붙은 뒤로는 다시 재지 않았어요. Node 시험은 브라우저의 IndexedDB·Web Locks 대신 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
+**정직한 상태:** 체인은 모두 가짜이고(`test/devnet/` 말고), `start.browser.ts` 말고는 Node예요. 배포는 실제 Chromium에서 가짜 체인·지갑으로 돌렸고(`test/deploy.browser.ts`), 실제 지갑(Lace)으로는 로컬 devnet에서 배포와 호출만 돌렸어요. 실제 devnet에서는 지갑 거절 장면 12회만 Node에서 돌렸어요([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절, 파일 일지와 `classic-level`). 답하지 않는 지갑은 devnet에서 대역 지갑으로 돌렸어요(R5, Node). 새로 고친 뒤의 같은 요청과 잠긴 지갑은 devnet에서 35회 돌렸어요(R7, Node, 대역 지갑, 고친 쪽이 돌림: 멈춘 누름 0.1초 안, 한 번 더 누르면 15.9–22.3초). 백업과 복구는 devnet에서 **아직 돌리지 않았어요**(`test/devnet/start-backup.ts`가 준비돼 있어요). 실제 Lace에서도 아직 돌리지 않았어요. 앞선 합격 시험([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 시작 길은 백업이 없어 기기를 잃는 칸을 모두 잃었고, 백업은 그 뒤에 붙었어요. 붙은 뒤로는 다시 재지 않았어요. Node 시험은 브라우저의 IndexedDB·Web Locks 대신 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
