@@ -38,7 +38,9 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(from.privateStateId === to.privateStateId && (!stateless(to) || to.nextPrivateState === undefined), 'I56', 'an entry changed its private-state id, or carries a private state without an id to store it under');
   // I35 / I47 (REPORT §1, T3-RESULT): a refusal is never taken back, the slot an entry was moved aside from and the journaled
   // tx bytes never change, and the count of sends again never goes down
-  invariant(!from.refused || from.refused === to.refused, 'I13', 'the wallet refusal recorded on the entry was changed or dropped');
+  // I170: except in the write that counts the send again of these same bytes, on a press of the refused request itself. Never one the
+  // node refused, one a later call went past, or one out of its slot
+  invariant(!from.refused || from.refused === to.refused || (to.refused === undefined && !from.refusedBy && !from.passedBy && from.slot === undefined && !from.landed && !!to.tx && (to.resent ?? 0) > (from.resent ?? 0)), 'I13', 'the wallet refusal recorded on the entry was changed or dropped');
   // I35 / I47 (ACCEPTANCE-RC3-R2 CE1): `refused` is what callTx told its caller about its own hand-over. A refusal of a send again
   // (the caller was told 'pending') is `noResend`, and `refused` only once another request went past it (same time in both):
   // else the next, wanted call would be stopped as "refused, but landed"
@@ -169,10 +171,12 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
  * entry's. So the node gets the same transaction again, never a new one: the ledger applies one transaction id once
  * (replay protection). by: is it a press of this very request (circuit and arguments), did the wallet refuse the last
  * hand-over, and the most times it is sent again otherwise: one the wallet refused goes again only on such a press.
+ * back (I170): the app was told that the wallet refused it (e.refused), and this press takes that same request up again.
  */
-export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'carriedTx' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number }) {
+export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'carriedTx' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'> & Partial<Pick<JournalEntry, 'refusedBy' | 'passedBy' | 'slot'>>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number; back?: boolean }) {
   invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I47', `send again of a ${e.phase} entry (never handed to the node)`);
-  invariant(!e.refused && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');
+  invariant((!e.refused || !!by.back) && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');
+  invariant(!by.back || (by.press && !!e.refused && e.refusedBy === undefined && e.passedBy === undefined && e.slot === undefined), 'I170', 'a refusal the app was told of is taken back without a press of that same request, or although the node refused it or a later call went past it');
   invariant(by.press || !(e.noResend || by.refusedLast), 'I47', 'a call whose last hand-over the wallet refused is sent again without a press of that same request');
   invariant(by.press || !e.carriedTx, 'I152', 'a call that came with a backup is sent from here without a press of that same request');
   invariant((e.resent ?? 0) < by.max || (by.press && by.refusedLast), 'I47', `sent again more than ${by.max} times without the wallet having refused the last one`);
