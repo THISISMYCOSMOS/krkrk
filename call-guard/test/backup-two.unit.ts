@@ -11,6 +11,7 @@ import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, PW, fakeChain, fakeFind, fakeProviders, fakeSdk, type Hooks } from './start.fixture.ts';
 import { SPEC as DEPLOY, memoryWorld, pageLiveness, sent, type Device as Any } from './deploy.fixture.ts';
 import { Bank, NIGHT, PayDevice } from './transfer.fixture.ts';
+import { NAME, THREE, Together, room, said as told } from './together.fixture.ts';
 import { Device, Paper, Person, QUICK, SPEC, SPEC2, edit, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
@@ -195,6 +196,20 @@ test('8 a signing key that came while the window of the wallet was open, and the
   const { io, p, d } = world(), hooks: Hooks = {}, a = await p.open(d, { hooks }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(30); const n = sent(io).length;
   let go = () => {}; hooks.balance = new Promise<void>((r) => { go = r; }); hooks.asked = () => { hooks.asked = undefined; void a.vault.setSigningKey(ADDR as any, '7'.repeat(64) as any).then(() => { p.shelf.mode = 'error'; go(); }); };
   const r = await ca.vote('2'); assert.match(said(r), /^not-sent backup-first/); assert.equal(sent(io).length, n); p.shelf.mode = 'up'; hooks.balance = undefined; assert.equal(said(await ca.vote('2')), 'ok'); a.stop();
+});
+test('8 a step on a contract without private data whose earlier call was refused, pressed with another value, is a new transaction: with the store down the wallet is not asked for it', async () => {
+  let asked = 0; const w = new Together(), hooks: Hooks = { asked: () => { asked++; } }; w.more = { timing: { ...QUICK.timing, refusedSettleMs: 5 } }; const s = await w.open(undefined, { hooks }); await w.p.ready(s); const c = await room(s, { plain: true });
+  hooks.refuse = 'before'; assert.equal(told(await c.steps(NAME, THREE)), '1: refused wallet-refused again'); await wait(20); hooks.refuse = undefined; const n = asked, other = Object.assign(Array.isArray(THREE) ? [...THREE] : { ...THREE }, { [Object.keys(THREE)[0]]: (x: any) => x.callTx.reveal(8n) }) as typeof THREE; assert.ok(n > 0);
+  w.p.shelf.mode = 'error'; assert.equal(told(await c.steps(NAME, other)), '1: not-sent backup-first again'); assert.equal(asked, n, 'the wallet'); assert.deepEqual(w.a.times(), [0, 0, 0]);
+  w.p.shelf.mode = 'up'; assert.equal(told(await c.steps(NAME, other)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop();
+});
+test('4 steps on a contract without private data are all that knows what is done: none goes before its envelope, also when the store goes down while the window is open', async () => {
+  const w = new Together(), hooks: Hooks = {}; w.more = QUICK; const s = await w.open(undefined, { hooks }); await w.p.ready(s); const c = await room(s, { plain: true }); let n = 0; hooks.asked = () => { if (++n === 2) w.p.shelf.mode = 'error'; };
+  const r = await c.steps(NAME, THREE); assert.equal(told(r), '2: not-sent backup-first again'); assert.deepEqual([n, ...w.a.times()], [2, 1, 0, 0]); w.p.shelf.mode = 'up'; assert.equal(told(await c.steps(NAME, THREE)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop();
+});
+test('4 steps on a contract with private data, the store down: each goes as any later request does, and the result of the steps says that the backup is behind', async () => {
+  const w = new Together(); w.more = { timing: { ...QUICK.timing, laterMs: 3_000, retryMs: 60_000 } }; const s = await w.open(); await w.p.ready(s); const c = await room(s, { fresh: true }); assert.equal(said(await c.callTx.reveal(0n)), 'ok'); await wait(60);
+  w.p.shelf.mode = 'error'; const r = await c.steps(NAME, THREE); assert.equal(told(r), 'ok'); assert.equal(r.backup, 'behind'); w.p.shelf.mode = 'up'; const x = await c.steps(`${NAME} 2`, THREE); assert.equal(told(x), 'ok'); assert.equal(x.backup, undefined); s.stop();
 });
 test('8 replaceAuthority() while a deployment is open: that one does not open the gate', async () => {
   const { io, p, d } = world(), chain = new Contracts(io), tools = chain.tools(); let replaced = 0; const s = await p.open(d, { more: { ...QUICK, authority: { ...tools, now: async (a) => { replaced++; return tools.now(a); } } } }); await p.ready(s); const x = await s.deploy(DEPLOY); assert.ok(x.ok); if (!x.ok) throw 0; chain.at.set(x.contractAddress, { key: nameOf(await s.vault.getSigningKey(x.contractAddress as any) as any), counter: 0n });

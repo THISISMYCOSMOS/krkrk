@@ -467,8 +467,16 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const run = e.privateStateId === '' && !deploy ? await steps.ahead(e) : undefined;
     await backups.hold(e, { address: run?.address ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(run ? { steps: true as const } : {}) }); await run?.goes();
   } } : {});
-  /** I161: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. */
-  const askedFirst = (sdk: Sdk): Sdk => (!backupFirst ? sdk : { ...sdk, createUnprovenCallTx: async (p: any, o: any) => { if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); return sdk.createUnprovenCallTx(p, o); } });
+  /**
+   * I197: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. A step without private state is one
+   * too; the gate of the steps asks for it, unless an earlier call of that step was open (openStep): what comes here then is a new one all the same.
+   */
+  const askedFirst = (sdk: Sdk): Sdk => (!backupFirst ? sdk : { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
+    if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if (openStep && await isStep(o)) await backups.sure({ deploy: true });
+    return sdk.createUnprovenCallTx(p, o);
+  } });
+  let openStep = false;
+  const isStep = async (o: any) => { for (const e of (await journal.list()).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && await steps.ahead(e)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -545,7 +553,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000,
-    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }) } : {}) });
+    entries: async () => (await journal.list()).entries, settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
@@ -702,7 +710,10 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
     backups.look(); // findDeployedContract may have stored a signing key
-    const joined: Joined = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, steps: (name, list) => steps.steps(joined, name, list), deployed };
+    const joined: Joined = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, steps: async (name, list) => {
+      let last: CallOutcome | undefined; const heardOf = <A extends unknown[]>(f: (...a: A) => Promise<CallOutcome>) => async (...a: A) => (last = await f(...a)), each = (fs: Joined['callTx']): Joined['callTx'] => Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, heardOf(f)]));
+      const r = await steps.steps({ ...joined, callTx: each(callTx), callTxWith: (o) => each(of(o)), batch: heardOf(batch) }, name, list); return r.ok && last?.backup ? { ...r, backup: last.backup } : r;
+    }, deployed };
     return { ok: true, contract: joined };
   }
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"

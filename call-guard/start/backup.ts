@@ -582,7 +582,7 @@ export function createBackups(d: BackupDeps) {
     const k = (await read())!; if (asks(k) && (k.without || k.place !== 'store')) await askWhose(Math.min(LATER_MS, 500)); // (the write below asks it itself)
     if (k.without || k.place === 'hand') return;
     if (entry && !at.steps) going.set(entry.id, entry);
-    const must = d.strict || fresh || lacks(k.auto, await stored(), at.address), leads = at.steps ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
+    const must = d.strict || fresh || !!at.steps || lacks(k.auto, await stored(), at.address), leads = at.steps ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
     const w = writeAuto(), b = await within(w, () => null, must ? FILE_MS : LATER_MS), said = await read();
     if (!said?.other && b?.ok && !lacks(b.holds, await stored(), at.address) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (at.deploy || b.holds[leads].includes(entry!.nextHash!))))) return;
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for

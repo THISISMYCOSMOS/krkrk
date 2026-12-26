@@ -33,7 +33,7 @@ const MUTATIONS: Mutation[] = [
   one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    await adopt();", "    return;\n    await adopt();"),
   one('F3', 'I161', "코드를 확인하지 않아도 준비됐다고 봄", B, "if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };", ""),
   one('F4', 'I161', "열린 요청을 이어 가는 누름까지 막음", B, "if (!open) throw stop(why, why.what !== 'notWritten');", "throw stop(why, why.what !== 'notWritten');"),
-  one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "const must = d.strict || fresh || lacks(", "const must = d.strict || false && lacks("),
+  one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "d.strict || fresh || !!at.steps || lacks(k.auto", "d.strict || false && lacks(k.auto"),
   one('F6', 'I162', "strict인데도 뒤의 요청을 봉투 없이 보냄", B, "const must = d.strict || fresh", "const must = fresh"),
   one('F7', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음", B, "if (entry && !at.steps) going.set(entry.id, entry);", ""),
   one('F8', 'I162', "넘기기 바로 전에 기다리지 않음", S, "await backups.hold(e, { address: run", "void backups.hold(e, { address: run"),
@@ -69,7 +69,7 @@ const MUTATIONS: Mutation[] = [
   one('F37', 'I162', "조용한 쓰기가 닿지 않는 저장소에 쉬지 않고 물음", B, "if (tidy && !wrote && soon > 0) later = setTimeout(look, soon);", "if (tidy) later = setTimeout(() => { stock?.again(); look(); }, Math.max(0, soon));"),
   one('F38', 'I195', "그사이 다른 기기가 쓴 봉투를 지움", P, "await del(id, now.version)", "await del(id, undefined)"),
   { id: 'F39', rule: 'I195', name: "누구의 봉투인지 보지 않고 지움", patches: [{ file: P, from: "return now === 'off' ? true : now;\n        seen = null; if", to: "{ await del(id, undefined); return true; }\n        seen = null; if" }, { file: B, from: "if (k.other === 'device') return say({ code: 'changed-elsewhere', what: 'notYours' });", to: "" }] },
-  one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); ", ""),
+  one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if (openStep", "if (openStep"),
   one('F41', 'I197', "배포가 증명과 지갑 창 뒤에야 멈춤", S, "if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy", "return (env.buildDeploy"),
   one('F42', 'I197', "서명 키 바꾸기가 지갑 창 뒤에야 멈춤", S, "if (backupFirst) await backups.sure({ address: String(a[1]), deploy: true }); ", ""),
   one('F43', 'I197', "이체가 지갑 창 뒤에야 멈춤", S, "await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true });", "await backups.gate({ deploy: true, again: true });"),
@@ -90,6 +90,9 @@ const MUTATIONS: Mutation[] = [
   one('F58', 'I195', "거절된 쓰기가 본 것을 적어 두지 않음", B, "if (put) await verdict(put); else if (f !== stock)", "if (f !== stock)"),
   one('F59', 'I195', "다른 탭이 쓰는 사이의 빈자리를 없어진 백업으로 봄", B, "if (s === 'gone') return alone(async () => { const now = await ask(); await verdict(now); return now; });", ""),
   one('F60', 'I51', "지운 백업에 다 들어 있다고 봄", B, "'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) }", "'left', 'place') }"),
+  one('F61', 'I162', "비공개 데이터가 없는 단계가 백업보다 먼저 감", B, "d.strict || fresh || !!at.steps || lacks(k.auto", "d.strict || fresh || lacks(k.auto"),
+  one('F62', 'I197', "다시 누른 단계의 새 거래가 지갑 창 뒤에야 멈춤", S, "else if (openStep && await isStep(o)) await backups.sure({ deploy: true });", ""),
+  one('F63', 'I162', "단계의 결과가 백업이 밀렸다고 말하지 않음", S, "return r.ok && last?.backup ? { ...r, backup: last.backup } : r;", "return r;"),
 ];
 
 
@@ -107,7 +110,7 @@ function makeCopy(): string {
     mkdirSync(join(dir, 'docs'));
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, ...['backup-first', 'transfer', 'deploy', 'authority', 'start'].map((x) => `test/${x}.fixture.ts`), 'test/rc5.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, ...['backup-first', 'together', 'steps', 'transfer', 'deploy', 'authority', 'start'].map((x) => `test/${x}.fixture.ts`), 'test/rc5.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;

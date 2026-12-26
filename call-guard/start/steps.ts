@@ -24,7 +24,7 @@ export type Step = (contract: Pick<Joined, 'callTx' | 'callTxWith' | 'batch'>) =
 export interface StepResult { txId?: string; result?: unknown; resultMissing?: 'not-recorded' | 'not-encodable' | 'not-stored' | 'elsewhere'; /** CallOutcome.earlier of this step's call, at this press only. */ earlier?: Recovery }
 /** ok: false: `step` (from 1) of `of` is the one it stopped at, with that call's own advice; `results` are of the steps before it. sendAgain: these steps can be pressed again; those that are done are not called. */
 export type StepsOutcome =
-  | { ok: true; results: StepResult[] }
+  | { ok: true; results: StepResult[]; /** As in CallOutcome, of the last one of them: the backup has not all of it. */ backup?: 'behind' }
   | { ok: false; step: number; of: number; results: StepResult[]; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery; /** As in CallOutcome. */ setUp?: () => void; backup?: 'behind' };
 
 export interface StepsDeps {
