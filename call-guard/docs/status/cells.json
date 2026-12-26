@@ -114,7 +114,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > ok behind > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.call.s-wiped": {
    "status": "kept",
@@ -150,7 +150,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.call.t-frozen": {
    "status": "kept",
@@ -510,7 +510,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.batch.t-frozen": {
    "status": "kept",
@@ -653,7 +653,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > unknown unknown > not-sent not-sent again > waiting offline"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again"
   },
   "b.deploy.s-wiped": {
    "status": "kept",
@@ -713,7 +713,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.a-over]",
-   "says": "ok > (opened: nothing)"
+   "says": "ok > (opened: deployed)"
   },
   "b.deploy.a-nfc": {
    "status": "never",
@@ -1191,7 +1191,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent backup-first again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1233,7 +1233,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok"
   },
   "b.steps.t-over": {
    "status": "kept",
@@ -1371,7 +1371,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.s-fail]",
-   "says": "(opened: saved) > file backup-made > no file backup-failed > no file previous-call-open"
+   "says": "(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open"
   },
   "b.backup.s-wiped": {
    "status": "kept",
@@ -1722,7 +1722,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.s-fail]",
-   "says": "joined > storage-full"
+   "says": "storage-full > joined"
   },
   "b.adopt.s-wiped": {
    "status": "kept",
@@ -1780,7 +1780,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.a-over]",
-   "says": "joined > (opened: nothing)"
+   "says": "joined > (opened: nothing) > changed-elsewhere"
   },
   "b.adopt.a-nfc": {
    "status": "never",
@@ -1890,7 +1890,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.s-fail]",
-   "says": "joined > storage-full"
+   "says": "storage-full > joined"
   },
   "b.first.s-wiped": {
    "status": "kept",
@@ -2343,7 +2343,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.w-refuse]",
-   "says": "(row: not-sent-yet) > not-sent wallet-refused again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.w-silent": {
    "status": "kept",
@@ -2355,7 +2355,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.w-gone]",
-   "says": "(row: not-sent-yet) > not-sent wallet-disconnected again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.w-lied": {
    "status": "kept",
@@ -2436,10 +2436,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.s-wiped]",
-   "says": "(row: not-sent-yet) > not-sent not-sent again",
-   "also": [
-    "not-sent backup-first again"
-   ]
+   "says": "(row: not-sent-yet) > not-sent not-sent again"
   },
   "b.cancel.s-old": {
    "status": "kept",
@@ -2457,7 +2454,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.v-dust]",
-   "says": "(row: not-sent-yet) > not-sent not-enough-funds again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.t-late": {
    "status": "kept",
@@ -2612,7 +2609,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > ok behind > needs-person storage-full > (told: saved) > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > ok behind > needs-person storage-full > (told: saved) > not-sent not-sent again"
   },
   "b.docs.s-wiped": {
    "status": "kept",
@@ -2967,12 +2964,10 @@
    "says": "ok > showBusy open"
   },
   "n.plain.p-device": {
-   "status": "red",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.p-device]",
-   "says": "(2개를 썼어요 (all).) > ok",
-   "why": "in effect 2 times (after \"ok\")",
-   "root": "R3"
+   "says": "(3개를 썼어요 (all).) > (reveal: stored) > showDone stored"
   },
   "n.plain.p-account": {
    "status": "limit",
@@ -3029,11 +3024,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.t-frozen]",
-   "says": "showBusy open > (the one that woke up: ok)",
-   "also": [
-    "showDone stored",
-    "(the one that woke up: showPending busy)"
-   ]
+   "says": "showDone stored > (the one that woke up: showPending busy)"
   },
   "n.plain.t-over": {
    "status": "kept",
@@ -4323,7 +4314,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.t-both]",
-   "says": "2개를 썼어요 (all). > reveal: stored > ok > 0개를 썼어요 (all). > 안 바꾼 것: … (carried). a call pending on the source "
+   "says": "ok > 2개를 썼어요 (all). > 0개를 썼어요 (all)."
   },
   "n.restore.t-frozen": {
    "status": "kept",
@@ -4689,7 +4680,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.a-types]",
-   "says": "joined > (joined; no backup can be made of it, and the backup says so)"
+   "says": "(throws: JournalValueError)"
   },
   "n.first.a-over": {
    "status": "kept",
