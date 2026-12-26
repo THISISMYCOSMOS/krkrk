@@ -1,5 +1,5 @@
 // Mutants of backup: 'first' (start/backup.ts, start/place.ts and what start/index.ts, start/authority.ts, portable and vault do for it; INVARIANTS
-// I160-I169). Same harness and rules as test/more.mutants.ts. The relation of two devices (I167) is mutated in test/portable.mutants.ts (X57-X61).
+// I160-I169). Same harness and rules as test/more.mutants.ts. The relation of two devices (I167) is mutated in test/portable.mutants.ts (X64-X68).
 //
 //   node test/backup-first.mutants.ts [--ref HEAD] [--log test/logs/backup-first-mutants.txt] [--only F1,F3 | --check-sites] [--jobs 1]
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';

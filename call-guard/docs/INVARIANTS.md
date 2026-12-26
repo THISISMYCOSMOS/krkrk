@@ -1140,7 +1140,7 @@
 
 - **형식:** 새 값마다 `by = <값 해시 앞 22자> <일지 항목 id>`, 앞의 것은 `past`에 16개까지, 갈라진 점에는 `to`. 세대가 앞선 쪽의 길에 상대의 마지막 `by`가 있으면 같은 길, 다르면 갈라진 것. 적힌 것이 없으면 전처럼 값과 세대로만 봄.
 - **왜:** 두 기기가 같은 요청을 저마다 정하면 같은 길이고, 서로 다른 두 요청이 같은 값을 남기면 다른 길이에요. 값만 보면 둘째 경우에 요청 하나를 말없이 잃어요.
-- **지키는 곳:** `portable/relation.ts` `along`·`passed`, `portable/format.ts` `stepHere`, `vault/vault.ts` `after`·`split`. **검사:** `portable.verdicts.ts`, `backup-first.unit.ts` M6; 변이 X57–X61, F28.
+- **지키는 곳:** `portable/relation.ts` `along`·`passed`, `portable/format.ts` `stepHere`, `vault/vault.ts` `after`·`split`. **검사:** `portable.verdicts.ts`, `backup-first.unit.ts` M6; 변이 X64–X68, F28.
 - **남은 틈:** 16번 넘게 앞선 기기와는 전처럼 비교해요. 시작 길 밖에서 `createVault`를 쓰면 `because`를 줘야 적혀요.
 
 ### I168. 배포 표시가 가던 요청을 밀어내지 않아요 (새로, 0.2.0)
