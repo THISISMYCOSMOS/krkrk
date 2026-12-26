@@ -85,6 +85,7 @@ function saveFile(file: File) {
 - **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)).
 - **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
 - You can switch on `advice.code` to use your own words ([the codes](START-DETAILS.en.md#advicecode)).
+- **If your app has one of these:** an argument that is new at every press (`requestId`), a value the private state must hold before a request (`patchState`), two kinds of contracts (`providers`), a new version with another shape of the state (`version`, `migrate`): [one line each](START-DETAILS.en.md#what-your-app-can-say-besides)
 
 ## Backup
 

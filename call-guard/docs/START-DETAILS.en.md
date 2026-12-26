@@ -22,7 +22,7 @@ For looking things up once the code of START.en.md is in place. There is no need
 
 ### `advice.code`
 
-You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `contract-refused` (an `assert` in the circuit stopped it: nothing was sent, and the same press ends the same way, so `sendAgain` is false), `previous-done` (the request pressed first in another tab is finished: press now), `did-not-land`, `steps-left` (work done with [`steps()`](#several-steps-that-belong-together-steps) got part of the way; press again to go on), `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing` ([the recipient's key](#paying-a-shielded-coin-to-somebody-else) is missing, nothing was sent), `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked` (the wallet is locked), `wallet-disconnected` (the connection to the wallet was lost, not sent), `wallet-permission` (the wallet does not allow this site: the same until it is allowed, so `sendAgain` is false), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and five for refusals: `wallet-refused` (the wallet did not approve. `status` `not-sent`: certainly not sent; `refused`: it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `node-refused` (the network did not accept it, usually because somebody else changed the same contract first; pressed again, it asks about the earlier one first and sends a new transaction), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
+You can switch on `advice.code`. Requests, joining, starting: `saved`, `deployed` (a deployment that was cut off is done; its address is in the sentence and in `contractAddress`), `done-elsewhere` (a request with [`once()`](#once-once-on-any-device) is done already, and this device has no record of it), `not-sent`, `contract-refused` (an `assert` in the circuit stopped it: nothing was sent, and the same press ends the same way, so `sendAgain` is false), `previous-done` (the request pressed first in another tab is finished: press now), `did-not-land`, `steps-left` (work done with [`steps()`](#several-steps-that-belong-together-steps) got part of the way; press again to go on), `checking`, `offline`, `previous-call-open`, `not-sent-yet` (nothing was sent yet and it takes long; from `onChange`), `cancelled` (the person cancelled it, it was not sent), `cancel-too-late` (the wallet already had it), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `recipient-key-missing` ([the recipient's key](#paying-a-shielded-coin-to-somebody-else) is missing, nothing was sent), `app-outdated` ([a version with a higher number](#a-new-version-with-another-shape-of-the-state-version-migrate) has changed the data on this device or made the backup: load the page again), `stopped`, `unknown`, `state-missing`, `state-mismatch` (the stored state does not fit the chain), `store-other-network` (what is stored belongs to another network: switch back to it), `wrong-contract` (no contract at that address, or not this app's), `app-config`, `signing-keys-off`, `changed-elsewhere` (another tab just changed it), `network-down`, `wallet-locked` (the wallet is locked), `wallet-disconnected` (the connection to the wallet was lost, not sent), `wallet-permission` (the wallet does not allow this site: the same until it is allowed, so `sendAgain` is false), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed` (any other failure to connect), and five for refusals: `wallet-refused` (the wallet did not approve. `status` `not-sent`: certainly not sent; `refused`: it may still land. Also when the wallet was locked while the request pressed before was being sent on: open the wallet and press **the same request** again, and **the same transaction** is sent on), `node-refused` (the network did not accept it, usually because somebody else changed the same contract first; pressed again, it asks about the earlier one first and sends a new transaction), `refused-landed` (the request said to be refused landed after all and is saved; do not send again), `refused-gone` (a refused request moved aside never landed), `double-landing` (the refused request and the one after it may both have landed; a person's).
 
 Automatic backup: `auto-backup-on`, `auto-backup-off` and `auto-backup-unavailable` are results of `keepBackup()` and `stopKeepingBackup()`; `auto-backup-paused` (permission is needed again) and `auto-backup-other` (another device wrote the file) also come through `onBackup`. Why something could not go: `not-enough-funds` (too little DUST or token), `storage-full` (no space on the device). When it stopped before sending, the sentence says so.
 
@@ -45,7 +45,7 @@ News comes in the order of the presses: the oldest first, the newest last. The s
 
 A circuit's return value (a receipt number, a position in a queue) normally comes as `r.result.result`. **If the press was cut off before it ended**, the value is in `Recovery.result` of the stored request: in `cg.recovered`, `onChange`, `earlier`, and in `r.earlier.result` of the press that is stopped with `already-done`. `bigint`, bytes and nested objects come back as they were, until the person is told (`acknowledge()`, or that press).
 
-- When there is none to give, `resultMissing` says why: `'not-recorded'` (journaled by 0.1.1-rc3 or earlier) or `'not-encodable'` (a `Map`, a class instance: something the journal cannot carry exactly). The request is sent and saved all the same.
+- When there is none to give, `resultMissing` says why: `'not-recorded'` (journaled by 0.1.1-rc3 or earlier) or `'not-encodable'` (a class instance, for example: something the journal cannot carry exactly). The request is sent and saved all the same.
 - **It is private data.** It exists only encrypted, in the journal and in the backup file, never in sentences, errors or the diagnostic file. `result` is not enumerable, so a row that is logged whole or copied with `{ ...r }` does not take it along: read it off the row itself.
 
 Sentences are Korean when `navigator.language` starts with `ko`, English otherwise (`lang` overrides).
@@ -302,6 +302,64 @@ const voting = await cg.join(spec, {
 - **After the app was rolled back to its older version, the person is asked (I210).** Once in each page, `join` of the newer version reads the old store again. If it changed since the move, the result is `ok: false` (`changed-elsewhere`) and nothing is changed. It has `choose`, so show two buttons: `r.choose('old')` goes on with the data of the older version, `r.choose('here')` with what is here; both give the result of `join`. `cg.undoChange(spec)` takes `'old'` back. An old store that is gone or does not answer: joined as before.
 - **If `state` is given in another shape** than the old store has it, put the old value into `raw` as it is (`{ state: convert(s), signingKey, raw: s }`). Then a later version of the app that changes the shape is not taken for a change of the old store. Only a hash is kept.
 
+## What your app can say besides
+
+Some things only your app knows. Add what applies; an app that adds nothing works as before.
+
+### A name for the request: `requestId`
+
+```ts
+await room.callTxWith({ requestId: `deposit:${roomId}` }).deposit(randomNonce());
+```
+
+- With a random number or the time among the arguments, every press looks like another request. With a name, **the same circuit and the same name are the same request**, whatever the arguments are.
+- While the first one can still land, nothing new is sent. When it landed and nobody was told, the next press is stopped once (`already-done`). Where one the wallet refused is sent on, it goes with **the arguments of the first press**.
+- Once its result was told, the same name is a new request. Once for ever is [`once()`](#once-once-on-any-device).
+- The same in `batch(calls, { requestId })` and inside `steps`. 1 to 200 characters; it is never written down as it is, only a fingerprint.
+
+### A value for the request: `patchState`
+
+```ts
+await room.callTxWith({ patchState: (s) => ({ ...s, amount }) }).deposit(id);
+```
+
+- For a circuit that reads an amount or a new secret from the private state. An app that stores it first and calls then loses the way to save an earlier request that is still open (`landed-but-changed`).
+- It gets a copy of what is stored now and gives back the whole new state. It runs after the earlier requests are settled; while one is open it does not run (`previous-call-open`).
+- **What it put in stays when the request is not sent.** Run twice, it must give the same: make a new secret outside of the function. Otherwise it is `app-bug` and nothing is sent.
+- The value is in the backup before the request goes. Together with `requestId`, a request that is sent on goes with the value of the first press.
+
+### Contracts of more than one kind: `providers`
+
+```ts
+const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href);
+await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: httpClientProofProvider(PROOF_URL, zk) } });
+```
+
+- Each kind of contract has circuit keys of its own. Give them here instead of opening a second session: then there is **one backup and one recovery code**.
+- `join`, `joinAsNew`, `deploy` and `replaceAuthority` take it, and only these two: the wallet and the store are the session's. A proof provider is bound to the keys it was made with, so give both.
+
+### A new version with another shape of the state: `version`, `migrate`
+
+```ts
+await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }) });
+```
+
+- Raise `version` by 1 at every change of the shape. Data stored without a number has `0`. `migrate` gets the stored number (`from`) and gives back the whole new state.
+- It runs once, **and only while no request is open**. When one is, `join` waits a little, ends with `previous-call-open` and changes nothing; the sentence says when to load the page again (about 12 minutes at most, after a refused request). When it throws or gives nothing back, what is stored stays as it is: `app-bug`.
+- A page with a lower number (an old tab that is still open) writes nothing and sends nothing: `app-outdated`, and loading it again helps. An old backup can be restored; its data is changed before the next press.
+- **Once a number was used, the app cannot go back to call-guard 0.1.1.** The old version stops at "could not start". The data stays, and going up again goes on with it.
+- Give the number for a first state too: `joinAsNew(spec, state, { version: 2 })`, `deploy({ …, version: 2 })`.
+
+### What a private state can hold
+
+- Plain objects and arrays, strings, numbers, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, other arrays of numbers (`Float64Array`, ...), `NaN`, `Infinity`. They come back as the official store gives them back. A `Map` or `Set` filled in another order is another value.
+- Not: class instances, functions, `BigInt64Array`, `ArrayBuffer`, an invalid `Date`, `undefined` inside an object (leave the field out, or `null`), an object that holds itself. Joining or storing says so (`app-config`, `JournalValueError`), and nothing is written or sent.
+- Records and backups with such values (a `Map`, ...) cannot be read by 0.1.1: it says they are damaged and changes nothing.
+
+### How the wallet writes the account
+
+Nothing to do. When a new version of the wallet or the SDK gives the same public key in other letters (hex, bech32m), it is still the same account: the stored data and the backups go on.
+
 ## Backup and restore
 
 `makeBackup()` gives `{ ok: true, file, code, advice }` or `{ ok: false, advice }`; `restoreBackup(file, code)` gives `{ ok, advice, report? }`. Neither throws, and nothing is sent to a server. `report` is for a developer's log (keys and state hashes; no data, no code).
@@ -394,7 +452,7 @@ All this path knows is that a file with everything stored now was made on this d
 7. **`sendAgain: true` after a wallet refusal holds on this device and this journal only.** 0.1.1-rc2 adversarial review (2026-12-22) item 1 (after the wallet answers "rejected" the request can still land) is fixed in S8 (`wallet-refused` instead of `not-sent`). Sent again from another device, another tool or a cleared journal, the earlier request cannot be asked about and both may land. A `{ code: 'Rejected' }` without `type` (not a real DApp connector error) is not read as a refusal: `checking` (wait, `sendAgain: false`). An app that knows nothing was sent throws `NotSentError`. With the same journal too, a refused request that lands more than 30 s after the refusal can land together with the next one (`double-landing`; measured numbers: limit 21 in [LIMITS.en](LIMITS.en.md)). **A refusal given in the wallet while no page was open is heard by nobody**: the next start hands that request to the wallet once more; when the wallet asks again, refuse again.
 8. **"The same request again" is recognised on this device, in this journal, with the same arguments only.** In these cases the earlier request is not known and both can be sent. What must not happen twice has to be stopped by the contract: call [`once()`](#once-once-on-any-device) in the circuit, or make a nullifier of your own. What `once()` leaves: requests with other arguments but the same name are the same request; and the device that lost when two pressed at once keeps its record until its time + 2 minutes (about 12), so other requests on that private state and a restore have to wait until then.
    - Pressed on another device or in another browser, or after storage was cleared.
-   - A request with an argument the app makes anew at every press (a random number, the time): it looks new each time. If it is meant as a retry, the app has to use the same value again.
+   - A request with an argument the app makes anew at every press (a random number, the time): it looks new each time. With a name from the app, [`requestId`](#a-name-for-the-request-requestid), it is known as the same request.
    - An app that gives `createCallGuard` `holdUntold: false` (it sends, and says so in `earlier.sameRequest`), and a request that a tab of an older version (0.1.1-rc3 or before) settled.
    - The other way round, **someone who wants exactly the same request once more** has to press once more when nobody had heard the earlier result. A request that differs only in the private state or a witness, not in its arguments, looks the same and is stopped once too.
 9. **Cleaning up after a cancelled request is the wallet's part.** It is never sent, but the proof server finishes the proof it began, and the wallet's window does not close by itself. If the wallet does not let go of the coins it had set aside for that transaction, the next request can stop for lack of funds (midnight-wallet#705). A request of a frozen tab can be cancelled, but the next one cannot be pressed until that tab wakes up or is closed.

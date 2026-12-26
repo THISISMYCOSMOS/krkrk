@@ -59,6 +59,18 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
 
+### 시작 길의 요청과 참여 옵션
+
+| 자리 | 타입 | 무엇 |
+|---|---|---|
+| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | 앱이 준 이름. (회로, 이름)이 같으면 인자가 달라도 같은 요청이에요(I230) |
+| 〃 | `o.patchState?: (stored) => next` | 앞 요청이 끝난 뒤, 저장된 값 위에, 증명 전에 써요(I231) |
+| `join`·`joinAsNew`·`deploy`·`replaceAuthority`의 spec | `providers?: { zkConfigProvider?, proofProvider? }` | 이 계약의 회로 키와 증명기(I233) |
+| `join(spec, o)` | `o.version: number`, `o.migrate: (state, from) => next` | 비공개 상태 모양의 번호와 바꾸는 함수. 둘을 함께 줘요(I234) |
+| `joinAsNew(spec, state, o)`, `deploy({ version })` | `version?: number` | 첫 상태의 번호 |
+
+자세히: [START-DETAILS](START-DETAILS.md#앱이-더-말해-줄-수-있는-것). `createCallGuard`의 `callTx`·`batch`·`open`도 `requestId`를, `callTx`·`batch`는 `patchState`와 `providers`도 받아요.
+
 ### 시작 길의 권고 코드 (`advice.code`)
 
 `auto`는 앱이 묻지 않고 `advice.run()`으로 체인을 다시 보면 되는 것, `show`는 `advice.text` 한 문장을 보여 줄 것이에요. `sendAgain`이 "예"일 때만 다시 보내기 단추를 켜요. "–"는 보낼 요청이 없는 `join` 쪽이에요.
@@ -161,7 +173,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 전제 네 가지:
 - `createCallGuard`에 `indexerUri`(인덱서 GraphQL v4 주소) 또는 `chain`을 꼭 줘요. "안 들어간 거래"는 기기 시계가 아니라 체인 시간으로만 판정해요.
 - `providers.config.ttlSeconds`가 있어야 해요. midnight-js 6이 거래 TTL을 여기서 정하고, call-guard는 TTL 없는 거래를 보내지 않아요. 짧게(예: 600초) 잡기를 권해요. `pending`(인덱서가 "아직 없음"이라고 답함)인 호출은 체인 시간이 TTL + 여유를 넘으면 `dropped`로 풀려서, 같은 상태의 다음 호출을 막는 시간이 짧아져요. 단 `offline`(체인에 못 물음)은 연결이 돌아올 때까지, `conflict`·`undecidable`은 사람이 정할 때까지 막아요. 이 둘은 TTL과 상관없어요. **마감이 있는 회로**(투표 공개, 경매 마감)는 TTL + 여유를 마감까지 남은 시간보다 짧게 잡아요. 앞 호출이 `pending`이면 그동안 같은 상태의 다음 호출(예: 공개)이 막혀요.
-- **비공개 상태는 평범한 값이어야 해요**(I26): `null`, 불리언, 문자열, 유한한 수, `bigint`, `Uint8Array`, 그리고 이것들을 담은 배열·평범한 객체. `Map`·`Set`·`Date`·클래스 인스턴스·`Buffer`·다른 TypedArray·`NaN`·`Infinity`·객체 안의 `undefined`가 있으면 `callTx`가 **아무것도 보내기 전에** `JournalValueError`(`e.path`가 자리를 알려 줌, 예: `nextPrivateState.votes`)를 던져요. 일지가 이런 값을 정확히 되살리지 못해(예전에는 `Map`이 조용히 `{}`가 됐어요) 착지한 새 상태를 잃거나 망가뜨릴 수 있기 때문이에요. 상태를 평범한 객체·배열로 바꿔 저장하세요: `Map` → `[[k, v], …]`나 문자열 열쇠 객체, `Set` → 배열, `Date` → `getTime()` 수, `Buffer` → `new Uint8Array(buf)`, `undefined` 칸 → 지우거나 `null`. 열쇠가 `$b`나 `$u` 하나뿐인 객체도 일지 표지와 겹쳐서 거부해요.
+- **비공개 상태에 넣을 수 있는 값이 정해져 있어요**(I26, I235): `null`, 불리언, 문자열, 수, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열(`Float64Array` 등), 그리고 이것들을 담은 배열·평범한 객체. 클래스 인스턴스·함수·`BigInt64Array`·`ArrayBuffer`·잘못된 `Date`·객체 안의 `undefined`·순환이 있으면 `callTx`가 **아무것도 보내기 전에** `JournalValueError`(`e.path`가 자리를 알려 줌)를 던져요. 일지가 이런 값을 정확히 되살리지 못해 착지한 새 상태를 잃을 수 있기 때문이에요. 클래스 인스턴스는 평범한 객체로, `undefined` 칸은 지우거나 `null`로 바꾸세요. `Map`과 `Set`은 공식 저장소가 돌려주는 그대로 돌아오고, 순서가 다르면 다른 값이에요. **직접 만든 저장소가 `Map` 같은 값을 잃으면**(`JSON`으로만 적음) 저장한 뒤 다시 읽는 검사에서 걸려 일지 항목이 남아요. 0.1.1 이하는 이런 값이 든 일지와 백업을 손상됐다고 하고 바꾸지 않아요.
   - 끼우기 전에 `assertJournalable(await provider.get(id))`로 확인하세요(지금 저장된 상태가 범위 안인지 한 번에 알려 줘요). 공식 Level 비공개 상태 공급자는 `Buffer`와 객체 안의 `undefined` 칸을 정확히 되살리지만 call-guard는 둘 다 거부해요: `Buffer`는 `new Uint8Array(buf)`로, `undefined` 칸은 지우거나 `null`로 바꿔 저장하세요.
 - **계정이 둘 이상이면 `scope`를 넘겨요**(I27). 일지 저장소(같은 IndexedDB 이름·비밀번호, 같은 폴더)를 여러 계정이 볼 수 있으면 `scope`가 꼭 있어야 해요. 없으면 계정 B의 `reconcile()`이 계정 A의 후보를 B의 저장소에 저장할 수 있어요(두 계정의 시작 상태가 같을 때; 가짜 SDK로 재현, `test/settle.unit.ts` "I27 repro without scope"). 한 번 넘기기 시작하면 계속 넘겨요: `scope` 있는 항목은 `scope` 없는 guard에게도 `foreign`이에요.
   - **계정이 바뀌면 providers와 guard를 새로 만들어요**(I28). 지갑·제출자(`midnightProvider`)·비공개 상태 저장소가 모두 guard를 만든 계정에 묶여 있어야 해요. 저장소 객체 하나가 지갑의 "지금 계정"을 따라가면 `scope`만으로는 못 막아요. 그런 저장소를 꼭 써야 하면 `scopeNow`(지금 계정을 돌려주는 함수)를 같이 줘요. 그러면 다른 계정이 지금 계정일 때는 읽지도 쓰지도 않고(`foreign`), 증명 중에 계정이 바뀌면 제출하지 않아요(`NotSentError`, I28-1b). 아래 "브라우저"의 `connect()` 예시처럼 계정 하나로 모두 만드는 함수 하나를 두면 쉬워요.
@@ -271,7 +283,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 | `CallNotStoredError` | 노드에 넘긴 뒤 저장하지 못함(`wasNotSent` 거짓: 새 요청을 권하지 말고 `reconcile()`). `outcome`은 `pending`·`offline`·`dropped`·`undecidable`·`conflict`·`foreign`·`busy` 중 하나(아래 결과 9종), `retryAfterMs`는 `pending`일 때 다시 볼 때까지의 시간(일지의 바이트를 다시 보낼 수 있는 새 호출이면 길어야 30초, 아니면 TTL + 여유까지. 언제까지 걸릴 수 있는지는 `settlesAfter`), `storedHash`는 `conflict`·`undecidable`일 때 판정에 쓴 저장값(`resolve`에 넘김), `cleanup`은 실패한 정리 단계, `reason`은 이유를 기계가 읽는 꼴(아래 "`reason` 칸"), `fault`는 정리가 던진 오류의 이름(예: 저장소가 다른 망의 것이면 `VaultNetworkError`. `offline`이지만 기다려도 안 풀리는 것을 갈라요) | `e.journal`이 말함: 다시 읽어 그 항목이 있으면 `kept`, 없거나 못 읽으면 `unknown`(예: 일지 폴더가 지워짐, 이유는 `detail`; 그 항목이 없으면 `reconcile()`도 정리 못 함), `dropped`는 `removed`. 제출이 오류로 끝났으면 그 원래 오류가 `e.cause` | 그대로 |
 | `CoinConflictError` | Node에서 `coinCheck: true`일 때, 같은 지갑의 다른 진행 중 거래와 같은 코인을 써서 보내지 않음(`wasNotSent` 참) | 지움 | 그대로 |
 | `JournalUnreadableError` | 이 상태의 일지 항목을 복호화하지 못함(비밀번호 틀림, 파일 손상). 고치거나 `discard()`할 때까지 이 상태의 호출이 막혀요(`wasNotSent` 참) | 그대로 | 그대로 |
-| `JournalValueError` | 저장된 상태나 새 상태에 일지가 정확히 되살리지 못하는 값(`Map`·`Set`·`Date`·클래스 인스턴스 등)이 있어 **보내지 않음**(I26). `e.path`가 자리(예: `nextPrivateState{#1}[0]`), `e.kind`가 종류. `{#n}`은 그 객체의 n번째 열쇠예요: 열쇠 이름은 비밀일 수 있어 적지 않아요(`Object.keys(상태)[n - 1]`로 찾아요). 상태를 평범한 객체·배열로 바꾸세요(위 전제 셋째) | 지움 | 그대로 |
+| `JournalValueError` | 저장된 상태나 새 상태에 일지가 정확히 되살리지 못하는 값(클래스 인스턴스, 객체 안의 `undefined` 등)이 있어 **보내지 않음**(I26). `e.path`가 자리(예: `nextPrivateState{#1}[0]`), `e.kind`가 종류. `{#n}`은 그 객체의 n번째 열쇠예요: 열쇠 이름은 비밀일 수 있어 적지 않아요(`Object.keys(상태)[n - 1]`로 찾아요). 상태를 평범한 객체·배열로 바꾸세요(위 전제 셋째) | 지움 | 그대로 |
 | `InvariantError` | 불변 조건 위반(버그). 아무것도 지우지 않고 멈춤. 다음 `reconcile()`이 체인으로 정해요 | 남김 | 그대로 |
 | `WalletRefusedError`(`NotSentError`가 아님: `wasNotSent` **거짓**, `wasRefused` 참) | 제출 때 지갑이 거절했다고 답함(`type: 'DAppConnectorAPIError'`, `Rejected`·`PermissionRejected`, 또는 앱의 `submitTx`가 던진 `NotSentError`). 메시지는 "the wallet refused to send…", 지갑의 오류는 `e.cause`. `entry` 칸은 없고(앱이 `entry`를 "다른 호출이 자리를 쥠"으로 읽으니) 남긴 항목은 `e.refusedEntry`, `e.settlesAfter`까지 정해요. 새 요청을 권해도 되지만 **같은 guard로**: 그 guard가 먼저 앞 호출을 물어요 | **남김**(`refused` 표시, 다음 호출이 옆 `<자리>.r.<id>`로 옮김). 거절을 적지 못하면 이 오류가 아니라 `CallNotStoredError` | 그대로(앞 호출이 착지하면 그 상태가 저장됨) |
 | `NotSentError`(그 밖의 오류, `wasNotSent(e)` 참) | **노드에 넘기기 전에** 실패: 인덱서 못 닿음, 앞을 잘라 낸 인덱서(block 1이 없음: "Point indexerUri at an indexer with the whole chain"), 증명·witness 오류, TTL 없는 거래, 초 단위로 보이는 TTL(`< 1e12`), 지금 계정이 `scope`와 다름(`scopeNow`), 거절된 앞 호출을 마지막에 물을 수 없음, 비공개 상태 저장소가 다른 망의 것(vault의 `VaultNetworkError`, I48: 증명 전에 물어요) 등. 원래 오류는 `e.cause`예요. 이 호출은 노드에 가지 않았으니 새 요청을 권해도 돼요 | 지움(또는 만들지 않음) | 그대로 |
@@ -485,6 +497,8 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 - 모델 시험은 이 규칙대로만 다시 요청하는 모의 사용자로 이것을 봐요: N번 의도하면 체인 반영 N = 기기 합계 N, 남은 일지 0(`P-intent`, 1000명). 규칙을 모르고 "됐다"는 답을 들을 때까지 같은 버튼만 누르는 사용자도 `holdUntold`면 N번 원해서 N번 들어가요(`P-press`, 1000명; 결과를 돌려주는 몇 ms 사이에 죽은 경우는 따로 셈). 사람 사용자로는 재지 않았어요.
 
 ## 앱을 올릴 때
+
+**시작 길을 쓰면 `join(spec, { version, migrate })`가 이것을 다 해요**([자세히](START-DETAILS.md#상태의-모양이-바뀐-새-판-version-migrate)). 아래는 `createCallGuard`를 직접 쓰는 앱의 순서예요.
 
 새 판의 앱이 비공개 상태의 모양(형식)을 바꾸면, 옛 판이 남긴 일지 항목의 후보는 옛 모양이에요(I36). 순서를 지켜요.
 

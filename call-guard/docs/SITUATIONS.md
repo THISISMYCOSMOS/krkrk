@@ -136,7 +136,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.unit.ts` `[b.call.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.call.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.call.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.unit.ts` `[b.call.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.unit.ts` `[b.call.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.call.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -173,7 +173,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: state-missing)` | `situations.unit.ts` `[b.plain.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.plain.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.plain.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `(as an argument: ok) > ok > (as an argument: ok) > ok > (as an argument: ok) > ok` | `situations.unit.ts` `[b.plain.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(as an argument: ok) > ok` | `situations.unit.ts` `[b.plain.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.plain.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -210,7 +210,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.unit.ts` `[b.batch.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.batch.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.batch.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.unit.ts` `[b.batch.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.unit.ts` `[b.batch.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.batch.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -247,7 +247,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: state-missing)` | `situations.unit.ts` `[b.deploy.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.deploy.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.deploy.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.unit.ts` `[b.deploy.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (opened: deployed) > not-sent app-bug` | `situations.unit.ts` `[b.deploy.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: nothing)` | `situations.unit.ts` `[b.deploy.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -284,7 +284,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.unit.ts` `[b.key.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.unit.ts` `[b.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강**  | `ok` | `situations.unit.ts` `[b.key.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -321,7 +321,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: state-missing)` | `situations.unit.ts` `[b.pay.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.pay.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking again > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.pay.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok > (throws at once: Error) > ok > (throws at once: Error) > ok` | `situations.unit.ts` `[b.pay.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok` | `situations.unit.ts` `[b.pay.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.pay.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -358,7 +358,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.unit.ts` `[b.steps.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > ok` | `situations.unit.ts` `[b.steps.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.steps.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok` | `situations.unit.ts` `[b.steps.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: steps-left) > ok > 1: not-sent app-bug` | `situations.unit.ts` `[b.steps.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.steps.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -395,7 +395,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -432,7 +432,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `restored > already-done saved` | `situations.more.unit.ts` `[b.restore.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `restored > already-done saved` | `situations.more.unit.ts` `[b.restore.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > restored > ok` | `situations.more.unit.ts` `[b.restore.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > restored > ok` | `situations.more.unit.ts` `[b.restore.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > restored > (it was said to be saved)` | `situations.more.unit.ts` `[b.restore.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > restored` | `situations.more.unit.ts` `[b.restore.a-nfc]` |
 
@@ -469,7 +469,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: backup-parted)` | `situations.more.unit.ts` `[b.adopt.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.more.unit.ts` `[b.adopt.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `app-config > joined` | `situations.more.unit.ts` `[b.adopt.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > ok > app-config` | `situations.more.unit.ts` `[b.adopt.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.adopt.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -506,7 +506,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: restored)` | `situations.more.unit.ts` `[b.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.more.unit.ts` `[b.first.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (backup: backup-failed) > not-sent backup-first again` | `situations.more.unit.ts` `[b.first.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > ok > app-config` | `situations.more.unit.ts` `[b.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.first.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -543,7 +543,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `(checking)` | `situations.more.unit.ts` `[b.recover.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `(checking)` | `situations.more.unit.ts` `[b.recover.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (did-not-land) > ok` | `situations.more.unit.ts` `[b.recover.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > (nothing) > ok` | `situations.more.unit.ts` `[b.recover.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (nothing)` | `situations.more.unit.ts` `[b.recover.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -580,7 +580,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `(the value is there)` | `situations.more.unit.ts` `[b.result.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `(the value is there)` | `situations.more.unit.ts` `[b.result.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -654,7 +654,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.unit.ts` `[b.docs.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.docs.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.docs.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.unit.ts` `[b.docs.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (told: saved) > ok > not-sent app-bug` | `situations.unit.ts` `[b.docs.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.docs.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요) `start/index.ts :: deviceSecret` |  |
 
@@ -691,7 +691,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.node.unit.ts` `[n.call.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.call.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.call.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.node.unit.ts` `[n.call.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.node.unit.ts` `[n.call.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.node.unit.ts` `[n.call.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.a-nfc]` |
 
@@ -728,7 +728,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: state-missing)` | `situations.node.unit.ts` `[n.plain.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting checking > waiting checking` | `situations.node.unit.ts` `[n.plain.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.plain.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `(as an argument: ok) > ok > (as an argument: ok) > ok > (as an argument: ok) > ok` | `situations.node.unit.ts` `[n.plain.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(as an argument: ok) > ok` | `situations.node.unit.ts` `[n.plain.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.node.unit.ts` `[n.plain.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.a-nfc]` |
 
@@ -765,7 +765,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.node.unit.ts` `[n.batch.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.batch.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.batch.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.node.unit.ts` `[n.batch.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.node.unit.ts` `[n.batch.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.node.unit.ts` `[n.batch.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.a-nfc]` |
 
@@ -802,7 +802,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: state-missing)` | `situations.node.unit.ts` `[n.deploy.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.deploy.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.deploy.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.node.unit.ts` `[n.deploy.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (opened: deployed) > not-sent app-bug` | `situations.node.unit.ts` `[n.deploy.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: nothing)` | `situations.node.unit.ts` `[n.deploy.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.a-nfc]` |
 
@@ -839,7 +839,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.node.unit.ts` `[n.key.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.node.unit.ts` `[n.key.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok` | `situations.node.unit.ts` `[n.key.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.node.unit.ts` `[n.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | **빨강**  | `ok` | `situations.node.unit.ts` `[n.key.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.a-nfc]` |
 
@@ -876,7 +876,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: state-missing)` | `situations.node.unit.ts` `[n.pay.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.pay.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking again > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.pay.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok > (throws at once: Error) > ok > (throws at once: Error) > ok` | `situations.node.unit.ts` `[n.pay.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok` | `situations.node.unit.ts` `[n.pay.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.node.unit.ts` `[n.pay.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.pay.a-nfc]` |
 
@@ -913,7 +913,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.node.unit.ts` `[n.steps.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `1: waiting previous-call-open > 1: waiting checking > 2: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.steps.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `1: not-sent app-bug > ok > 1: not-sent app-bug > ok > 1: not-sent app-bug > ok` | `situations.node.unit.ts` `[n.steps.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: steps-left) > ok > 1: not-sent app-bug` | `situations.node.unit.ts` `[n.steps.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.node.unit.ts` `[n.steps.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.a-nfc]` |
 
@@ -950,7 +950,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.a-nfc]` |
 
@@ -987,7 +987,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > restored > ok` | `situations.node.unit.ts` `[n.restore.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > restored > ok` | `situations.node.unit.ts` `[n.restore.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > restored` | `situations.node.unit.ts` `[n.restore.a-nfc]` |
 
@@ -1024,7 +1024,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: backup-parted)` | `situations.node.unit.ts` `[n.adopt.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.node.unit.ts` `[n.adopt.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `app-config > joined` | `situations.node.unit.ts` `[n.adopt.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > ok > app-config` | `situations.node.unit.ts` `[n.adopt.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.node.unit.ts` `[n.adopt.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.a-nfc]` |
 
@@ -1061,7 +1061,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: restored)` | `situations.node.unit.ts` `[n.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | **빨강**  |  | `situations.node.unit.ts` `[n.first.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > (backup: backup-failed) > not-sent backup-first again` | `situations.node.unit.ts` `[n.first.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `joined > ok > app-config` | `situations.node.unit.ts` `[n.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.node.unit.ts` `[n.first.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.a-nfc]` |
 
@@ -1098,7 +1098,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `(checking)` | `situations.node.unit.ts` `[n.recover.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `(checking)` | `situations.node.unit.ts` `[n.recover.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (did-not-land) > ok` | `situations.node.unit.ts` `[n.recover.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > (nothing) > ok` | `situations.node.unit.ts` `[n.recover.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (nothing)` | `situations.node.unit.ts` `[n.recover.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.a-nfc]` |
 
@@ -1135,7 +1135,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `(the value is there)` | `situations.node.unit.ts` `[n.result.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `(the value is there)` | `situations.node.unit.ts` `[n.result.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.a-nfc]` |
 
@@ -1209,7 +1209,7 @@
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.node.unit.ts` `[n.docs.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.docs.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.node.unit.ts` `[n.docs.t-over]` |
-| 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.node.unit.ts` `[n.docs.a-types]` |
+| 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (told: saved) > ok > not-sent app-bug` | `situations.node.unit.ts` `[n.docs.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.node.unit.ts` `[n.docs.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.a-nfc]` |
 

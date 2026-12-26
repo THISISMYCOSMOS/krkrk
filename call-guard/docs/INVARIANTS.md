@@ -209,6 +209,7 @@
 | I232 | 계정은 코인 공개키 32바이트예요. 지갑이 그것을 어떻게 적든 같은 계정이에요 **(새로, 0.2.0)** |
 | I233 | 회로 키와 증명기는 계약마다 줄 수 있어요. 지갑·체인·저장소는 세션의 것 하나예요 **(새로, 0.2.0)** |
 | I234 | 비공개 상태에는 앱의 번호가 붙어요. 그 번호보다 낮은 페이지는 쓰지도 보내지도 않아요 **(새로, 0.2.0)** |
+| I235 | 공식 저장소가 되살리는 값(`Map`, `Set`, `Date`, `Buffer`, 숫자 배열 등)은 일지와 백업도 그대로 되살려요. 전부터 담던 값의 글과 해시는 그대로예요 **(새로, 0.2.0)** |
 
 ---
 
@@ -474,6 +475,7 @@
 - **왜:** `encode`는 `bigint`·`Uint8Array`만 따로 적고 나머지는 `JSON.stringify`에 맡겨서, `Map`·`Set`·`Date`·클래스 인스턴스는 내용과 상관없이 `{}`, `NaN`·`Infinity`는 `null`이 됐어요. 그래서 ① 호출이 `Map` 안만 바꾸면 `prevHash = nextHash`라 착지 뒤 "already saved"로 **저장 없이** 일지를 지웠고(끊김 없이도 새 상태를 잃음), ② 끊긴 뒤 `reconcile`은 일지에서 되읽은 `{}`를 저장해 상태를 **망가뜨렸어요**. I5의 다시 읽기 검사도 같은 해시라 못 봤어요. midnight-js의 Level 공급자는 superjson으로 이런 값을 그대로 저장하니 SDK에서는 정상인 상태예요. 코덱을 넓히는 대신(일지 형식이 바뀜) 닫힌 실패로 막았어요.
 - **지키는 곳:** `src/core/codec.ts` `assertJournalable`·`JournalValueError`·`canonical`, `src/core/hash.ts` `stateHash`(정규 문자열), `src/guard.ts:247, 250`(`callTx`: 바탕은 빌드 전, 후보는 `built` 전), `:174-180, 186`(`settle`), `:356`(`resolve`).
 - **검사:** unit `test/journalable.unit.ts`: 범위(허용 22꼴, 거부 26꼴과 경로), 열쇠 순서 무관 해시·왕복, `callTx`의 후보에 `Map`·`Set`·`Date`·클래스·`NaN` → `JournalValueError`(경로), 노드 호출 0, 일지 0, 사건 0, 다음 평범한 호출은 저장됨; 바탕에 `Map` → 빌드 전에 거부; 대기 중 앱이 `Map`을 써 넣은 뒤 `reconcile` → `conflict`(경로가 `detail`에), 저장소 그대로, 항목 남음; `resolve({ set: Map })` 거부, `resolve('store')`는 저장; 열쇠 순서가 바뀐 저장 상태도 `stored`. prop `I26 allowed range …`(왕복), `I26 stateHash injective …`(무작위 두 값: 해시가 같음 ⇔ 값이 같음, 작은 잎 도메인으로 `1`·`1n`·`"1"`, `[]`·`{}`, 바이트·배열, 표지 비슷한 열쇠가 실제로 만남), `I26 a value outside the range anywhere inside is refused with its path`. unit `hash.unit.ts`(정규 문자열 고정). 변이 X14(`callTx`의 검사 두 줄 뺌)·X15(`settle`이 범위 밖 저장 상태도 해시로 판정)를 `journalable.unit.ts`가 잡아요(`test/logs/mutants-F2.txt`).
+- **0.2.0부터:** `Map`·`Set`·`Date`·`Buffer` 같은 값도 돼요(I235). 이 절의 값 범위와 "옮기는 법"은 0.1.1까지의 것이에요. 거절하는 규칙과 까닭은 남은 값(클래스 인스턴스, 객체 안의 `undefined`, 함수 등)에 그대로예요.
 - **옮기는 법(사용자):** 상태에 `Map`·`Set`·`Date`·클래스 인스턴스·`Buffer`가 있으면 평범한 객체·배열로 바꿔 저장하세요(예: `Map` → `[[k, v], …]` 또는 문자열 열쇠 객체, `Set` → 배열, `Date` → 밀리초 수, `Buffer` → `new Uint8Array(buf)`). [REFERENCE](REFERENCE.md)의 전제와 [LIMITS](LIMITS.md) 참고.
 - **해시가 바뀜(판 올림 주의):** `stateHash`가 열쇠를 정렬하므로 rc1이 남긴 일지 항목의 `prevHash`·`nextHash`는 열쇠가 이미 정렬된 상태가 아니면 새 해시와 달라요. 그런 항목은 `conflict`(안전한 쪽, `resolve()`로 정함)가 돼요. `resolve(key, 'store')`는 rc2까지 일지의 `nextHash`(rc1 해시)와 비교해서 저장한 뒤 거짓 I5 오류를 냈어요. 0.1.0-rc3부터 방금 쓴 값의 `stateHash`와 비교해요(Fable F2 권장 1; unit `journalable.unit.ts` "rc1 entry …", 변이 X16). 올리기 전에 rc1로 `reconcile()`해서 일지를 비우는 게 깔끔해요.
 - **기계로 못 보는 것:** 실제 DApp 상태에 이런 값이 얼마나 흔한지는 조사하지 않았어요(Fable 검토도 추론). 범위는 닫힌 쪽이라, 예전에 조용히 통과하던 상태(예: 바이트를 `Buffer`로 든 상태)가 이제 `JournalValueError`로 멈춰요.
@@ -952,7 +954,7 @@
 - **까닭:** 공식 Level 저장소는 IndexedDB에 엄격 내구성을 달라고 하지 않고, 달라고 할 길도 없어요. 호출의 일지 항목은 저장 직후 지워지므로, 바로 뒤에 전원이 끊기면 착지한 상태가 일지와 저장소 양쪽에서 사라졌어요. 전원 끊김 시험에서 사본이 없으면 "저장됐다"고 들은 상태를 4번 중 4번 잃었어요.
 - **지키는 곳:** `vault/vault.ts`의 `writeSettled`, `start/copies.ts`(IndexedDB `<name>-call-guard-copies`, 일지와 같은 비밀번호로 봉인).
 - **검사:** `copies.unit.ts`(속성), `powercut.ts`(실제 Chromium, 루프 장치 위의 프로필).
-- **남은 틈:** 사본을 못 쓰면 쓰기는 그대로 가고 예전만큼만 안전해요. 그때는 다시 쓰고 사람에게 말해요(I208). `Map`·`Date`처럼 범위 밖 값은 앱이 쓸 때 거절해요(V-I20). 앱이 `cg.providers`로 직접 보낸 요청의 결과면 저장하고, 그 값은 사본이 없어요. 디스크가 "썼다"고 거짓으로 답하는 경우는 못 막아요.
+- **남은 틈:** 사본을 못 쓰면 쓰기는 그대로 가고 예전만큼만 안전해요. 그때는 다시 쓰고 사람에게 말해요(I208). 클래스 인스턴스처럼 범위 밖 값은 앱이 쓸 때 거절해요(V-I20). 앱이 `cg.providers`로 직접 보낸 요청의 결과면 저장하고, 그 값은 사본이 없어요. 디스크가 "썼다"고 거짓으로 답하는 경우는 못 막아요.
 
 ### I81. 저장소가 제 사본보다 뒤로 갔거나 흔적 없이 비었으면 사본이 돌아와요 (새로, 사본)
 
@@ -1611,6 +1613,15 @@
 - **검사:** `version.unit.ts`(rc5 코드로 연 저장소와 백업, 쓰기마다 끊기, 무작위 걷기 포함). 변이 V1–V18.
 - **남은 틈:** 번호를 한 번 쓴 기기에서 앱을 rc5로 되돌리면 시작하지 못해요. 데이터는 그대로이고, 0.2.0으로 다시 올리면 이어져요. 번호를 안 주는 앱은 전과 같아요(이 틈도 없고 보호도 없어요). rc5는 번호가 든 백업을 "손상됐거나 다른 코드"라고 말해요. `migrate()`가 같은 상태에 다른 값을 내면(무작위) 두 기기의 데이터가 갈라졌다고 말해요. 고르면 이어져요.
 
+### I235. 공식 저장소가 되살리는 값은 일지와 백업도 그대로 되살려요 (새로, 0.2.0)
+
+- **형식:** I26의 값 범위 `V`에 `Map`, `Set`, 유효한 `Date`, `URL`, `RegExp`(`lastIndex` 0), `Buffer`, 숫자 배열 여덟, `NaN`, `±Infinity`, `-0`, 열쇠가 `$b`나 `$u` 하나뿐인 객체를 더해요. 이 값들은 공식 Level 저장소(superjson)가 돌려주는 것과 같게 돌아와요. `V`에 원래 있던 값의 글과 해시는 한 글자도 바뀌지 않아요. `Map`과 `Set`의 순서는 해시에 들어가요. 새 값은 글 앞에 `cg2:`가 붙어요([JOURNAL-FORMAT](JOURNAL-FORMAT.md)).
+- **왜:** 공식 저장소에서는 되는 상태인데 call-guard를 넣으면 참여부터 거절됐어요. 앱이 상태의 모양을 바꿔야 넣을 수 있었어요.
+- **예전 판:** 0.1.1은 `cg2:`를 읽지 못해요. 일지는 `unreadable`, 백업은 `backup-unreadable`이고 아무것도 바꾸지 않아요. 앱의 `{ $m: … }`를 Map으로 읽는 일도, 그 반대도 없어요.
+- **지키는 곳:** `src/core/codec.ts` `encode`·`decode`·`canonical`·`assertJournalable`·`useBuffer`, `vault/vault.ts` `settleStored`(전에 해시를 못 냈던 값에 이제 진짜 해시를 줘요. 바뀐 것으로 세지 않아요).
+- **검사:** `values.unit.ts`(공식 저장소의 왕복과 비교, 예전 판의 글·해시와 비교), 상황 표의 `a-types` 칸, `deploy.browser.ts`(Chromium에서 죽인 뒤), `invariants.prop.ts`. 변이 W1–W9.
+- **남은 틈:** 객체 안의 `undefined`는 여전히 거절해요. 일지의 글에서 "칸이 없음"과 가릴 수 없어요. 클래스 인스턴스와 함수는 공식 저장소도 되살리지 못해요.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
@@ -1642,7 +1653,7 @@
 | I23 | unit, model, 변이 | unit `settle.unit.ts` "I23 one failing entry", "I33 a failed read again under the lock …"; B 묶음: unit `calltx.unit.ts` "B1 reconcile({ deadlineMs: 60 }) …", "B1 reconcile({ signal }) …", "B1 reconcile deadline while the journal lists …", model `reconcileA`; 변이 X29, X39·X40 | — (0.1.0 코드는 재조회 오류를 "없음"으로 삼켰어요, I33 가로 고침) |
 | I24 | model | model 마무리 단계 | 손상된 항목은 범위 밖 → I21 |
 | I25 | unit, model | unit `calltx.unit.ts` 14; model 모든 사건·오류·결과 | `JournalStore`를 직접 읽는 길(guard 밖) |
-| I26 | unit, prop, 변이 | unit `journalable.unit.ts` 6줄(범위, 해시·왕복, `callTx` 후보·바탕 거부, `settle` `conflict`·`resolve`, 열쇠 순서), `hash.unit.ts`; prop `I26 allowed range …`, `I26 stateHash injective …`, `I26 a value outside the range …`; 변이 X14·X15·X139 | 실제 DApp에서의 빈도는 조사 안 함; 닫힌 범위라 예전에 통과하던 `Buffer` 등이 이제 멈춤 |
+| I26 | unit, prop, 변이 | unit `journalable.unit.ts` 6줄(범위, 해시·왕복, `callTx` 후보·바탕 거부, `settle` `conflict`·`resolve`, 열쇠 순서), `hash.unit.ts`; prop `I26 allowed range …`, `I26 stateHash injective …`, `I26 a value outside the range …`; 변이 X14·X15·X139 | 실제 DApp에서의 빈도는 조사 안 함; 0.2.0에서 범위를 넓힘(I235) |
 | I27 | unit, prop, runtime, model, 변이, browser | unit `settle.unit.ts` "I27 …" 5줄; prop `I27 another account => foreign, no action`, `runtime checkDecision rejects 8 …`; runtime `checkDecision`; model `account`·`xresolve` + 고정 시나리오(A11); 변이 X18; 실제 Chromium `test/browser/run.ts` 7번 | `scope`를 안 주면 보호 없음(rc3과 같음); `scope` 없는 옛 항목은 I29; `scope` 값이 계정을 가르는지는 앱 몫; `scope`가 다르면 저장소도 달라야 함(바꾸거나 빼기 전에 일지 비움); 실제 지갑 계정 전환은 안 돌림; 따라가는 저장소는 I28 |
 | I28 | unit, runtime, model, 변이 | unit `settle.unit.ts` "I28 (가)"–"(마)", "I28-1b (바) …", "I28 switch between the read and the write …", "I28 scopeNow without scope …"; runtime `checkStoreScope`; model 호출 도중·증명 중 계정 전환; 변이 X23·X24·X35. Chromium 11·12·14는 A13(아직 안 돌림) | 확인과 `ps.set` 사이 비원자(3이 알리고 일지 지킴); `scopeNow`가 맞는지는 앱 몫; 제출 직전 확인과 지갑 서명 사이(I28-1b 남은 창, 모델이 따로 셈); Lace 탐침 미확인 |
 | I29 | unit, prop, model, 변이 | unit `settle.unit.ts` "I29 upgrade: …", "I29 B's scoped guard on A's unscoped entry …" 2줄, "I27 upgrade fail closed …" 2줄; prop `I27/I29 …` 2줄; model 올림 고정 시나리오 3개; 변이 X22. Chromium 10은 A13(아직 안 돌림) | — |
