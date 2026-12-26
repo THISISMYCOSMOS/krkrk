@@ -27,6 +27,7 @@
   - **`Map`·`Set`·`Date`를 상태에 넣으면 저장할 때 거절해요(V-I20).** 전에는 참여한 뒤 백업에서야 실패했어요. `join`·`joinAsNew`는 `app-config`, `cg.vault`의 쓰기는 `JournalValueError`예요. 새 export `uncarried(value)`, `forApp({ landed })`, 경고 `not-carried`.
   - **vault:** 새 저장소는 열기만 해서는 망을 정하지 않아요. 처음 쓸 때 적어요(V-I21). 비밀번호의 한글·악센트를 다른 꼴로 쳐도 열려요(V-I22). 프로필을 통째로 복사한 두 기기에서 앱이 바꾼 값도 갈라진 것으로 알아봐요(V-I23). `KeyMeta.opaqueHash`가 생겼어요(V-I24).
   - **두 번 된 것을 두 번이라고 말해요:** 거절된 단계가 늦게 들어갔을 때와, 옮겨 온 호출(`open()`) 옆에서 거절된 호출이 들어갔을 때 `double-landing`이에요.
+  - **앱을 예전 판으로 되돌려 쓴 사람(I210):** `join({ adopt })`이 예전 저장소가 바뀐 것을 알아보고 `choose('old' | 'here')`를 줘요. `OldData.raw`가 생겼어요.
   - **백업 저장소(`backupStore`)는 `version`을 꼭 줘야 해요(I209).** 안 주거나 견주지 않으면 첫 백업에서 `app-config`예요.
   - 인덱서와 지갑이 준 긴 글자는 자르고 제어 문자를 지워요.
   - **결과를 돌려준 뒤에 "알렸다"고 적어요(I206).** 결과를 받자마자 스스로 끝나는 프로그램은 `await cg.stop()` 뒤에 끝내세요. 아니면 다음 실행의 같은 요청이 한 번 멈춰요.

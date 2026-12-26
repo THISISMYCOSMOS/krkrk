@@ -292,14 +292,15 @@ const voting = await cg.join(spec, {
 });
 ```
 
-- **When it is asked.** Only when this device never held data for that contract and name, and no restore was cut off. With two tabs open, one asks; while a restore runs, it waits ([INVARIANTS](INVARIANTS.md) I180, Korean). Whether the contract is at that address is looked at first.
+- **When it is moved.** Only when this device never held data for that contract and name, and no restore was cut off. With two tabs open, one asks; while a restore runs, it waits ([INVARIANTS](INVARIANTS.md) I180, Korean). Whether the contract is at that address is looked at first.
 - **What it gives.** `{ state, signingKey }`. When the old store has no signing key, say so with `signingKey: null`; left out, it stops with `app-config`: moved without it, the deployer would lose the key that maintains the contract. When there is no data, return `null`, and `state-missing` stays as it is.
 - **`accountId`.** The coin public key of the wallet account in use. If the old store did not keep accounts apart, check here that the data is this person's.
 - **When reading fails.** If it throws, or gives no answer in 30 s, that is `join-failed` and nothing is written. The person is not told to join as new. It is asked again the next time.
 - **Order of writing.** The signing key, then the state. A tab closed in between asks again and ends the same. A different signing key already on this device is replaced only when the chain takes the old one and not this one (I181).
 - **`joinAsNew(spec, <the old value>)` does not do it.** The signing key does not come along (the official SDK draws a new one), restoring a backup can replace the moved data without a word, and data the app removed comes back. In 20 rounds in real Chromium `joinAsNew` lost the signing key 20 times; with `adopt` it was there 20 times (10 of them with the browser killed, `test/logs/adopt-browser.txt`).
 - **The old store is not touched.** Removing it is the app's decision; do it once there is a backup. Left there, a device whose storage was cleared starts again from the value before the move (a backup file can still be restored over it, I182).
-- **If the app is rolled back to its older version,** requests made there are only in the old store, and `adopt` is not asked again by the newer version. An app that may be rolled back has to compare the two stores itself.
+- **After the app was rolled back to its older version, the person is asked (I210).** Once in each page, `join` of the newer version reads the old store again. If it changed since the move, the result is `ok: false` (`changed-elsewhere`) and nothing is changed. It has `choose`, so show two buttons: `r.choose('old')` goes on with the data of the older version, `r.choose('here')` with what is here; both give the result of `join`. `cg.undoChange(spec)` takes `'old'` back. An old store that is gone or does not answer: joined as before.
+- **If `state` is given in another shape** than the old store has it, put the old value into `raw` as it is (`{ state: convert(s), signingKey, raw: s }`). Then a later version of the app that changes the shape is not taken for a change of the old store. Only a hash is kept.
 
 ## Backup and restore
 

@@ -98,7 +98,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
-| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup file). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup file), or the older version of the app was used since (`join({ adopt })`, it has `choose`). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |

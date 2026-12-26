@@ -5,6 +5,7 @@
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { textOf, SAY } from '../start/advice.ts';
+import { memoryCopies } from '../start/copies.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 import { CELLS, SPEC, device, held, key, move, oldStore, said, used } from './adopt.cells.ts';
 import { ADDR, COIN, PSID, memoryWorld, edit, fakeProviders, rawVault } from './start.fixture.ts';
@@ -25,12 +26,12 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   assert.deepEqual(js.map(said), ['joined', 'joined', 'joined']); assert.deepEqual(asked, [{ accountId: COIN }], 'three tabs: asked once, for this account');
   assert.equal((await rawVault(tabs[0].vault).meta(ADDR, PSID)).generation, 1);
   const j = js[0] as any; assert.equal((await j.contract.callTx.vote(1)).ok, true); tabs.forEach((t) => t.stop());
-  const later = await d.open(); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 1, 'it is here: never asked again'); assert.equal((await held(later)).votes, 6); later.stop();
+  const later = await d.open(); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 2, 'it is here: looked at once in this page, and it is as it was (I210)'); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 2); assert.equal((await held(later)).votes, 6); later.stop();
   assert.deepEqual([await old.get(PSID), await old.key()], [{ votes: 5, secret: 'old' }, key('aa')], 'the old store is as it was');
-  const fresh = await device(io).open(); const n = await fresh.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(n.ok); assert.equal(said(await fresh.join(SPEC, { adopt })), 'joined'); assert.equal((await held(fresh)).secret, 'new'); assert.equal(asked.length, 1); fresh.stop();
+  const fresh = await device(io).open(); const n = await fresh.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(n.ok); assert.equal(said(await fresh.join(SPEC, { adopt })), 'joined'); assert.equal((await held(fresh)).secret, 'new'); assert.equal(asked.length, 2); fresh.stop();
   // all of it removed by the app: "no data here", and joining draws no new signing key for it either
-  const gone = await device(io).open(), g = await gone.join(SPEC, { adopt }); assert.ok(g.ok); assert.equal(asked.length, 2, 'another device: asked there'); await gone.vault.forContract(ADDR).remove(PSID); await rawVault(gone.vault).removeSigningKey(ADDR);
-  failed(await gone.join(SPEC, { adopt }), 'state-missing'); assert.equal((await held(gone)).key, null); assert.equal(asked.length, 2); gone.stop();
+  const gone = await device(io).open(), g = await gone.join(SPEC, { adopt }); assert.ok(g.ok); assert.equal(asked.length, 3, 'another device: asked there'); await gone.vault.forContract(ADDR).remove(PSID); await rawVault(gone.vault).removeSigningKey(ADDR);
+  failed(await gone.join(SPEC, { adopt }), 'state-missing'); assert.equal((await held(gone)).key, null); assert.equal(asked.length, 3); gone.stop();
   ok('asked once for three tabs, with the account of this session, never again once something is stored; the old store is not touched');
 }
 
@@ -95,7 +96,39 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   ok('moved data has the reminder of a missing backup at once; a restore that runs in another tab goes first, and its data is the one that is used');
 }
 
-// ---- 7. the sentence
+// ---- 7. the app went back to its older version for a while (I210)
+{
+  const from = (old: any, o: { raw?: boolean; shape?: (s: any) => any } = {}) => ({ adopt: async () => { const s = await old.get(PSID); return { state: o.shape ? o.shape(s) : s, signingKey: await old.key(), ...(o.raw ? { raw: s } : {}) }; } });
+  const back = async (o: any = {}, now = o) => { const box = device(memoryWorld()), copies = memoryCopies(), d = { open: (x: any = {}) => box.open({ copies, ...x }) }, old = await used(), a = await d.open(), j = await a.join(SPEC, from(old, o)) as any; assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1)).ok); a.stop(); return { d, old, now: from(old, now) }; };
+  { // both went on: nothing is replaced, the person says which; each way, and the way back
+    for (const which of ['old', 'here'] as const) {
+      const { d, old, now } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const b = await d.open(), r = failed(await b.join(SPEC, now), 'changed-elsewhere');
+      assert.equal(r.advice.text, SAY.oldAppUsed.en); assert.equal((await held(b)).votes, 6, 'as it was'); assert.equal(typeof r.choose, 'function'); await assert.rejects(r.choose('both'));
+      failed(await b.join(SPEC, now), 'changed-elsewhere'); // asked for as long as it is not decided
+      const c = await r.choose(which); assert.equal(said(c), 'joined'); assert.equal((await held(b)).votes, which === 'old' ? 9 : 6); if (which === 'old') { assert.equal(await b.undoChange(SPEC), true); assert.equal((await held(b)).votes, 6, 'and back'); }
+      b.stop(); const n = await d.open(); assert.equal(said(await n.join(SPEC, now)), 'joined', 'decided once'); n.stop(); assert.equal((await old.get(PSID)).votes, 9, 'the old store is only read');
+    }
+  }
+  { // the state is the same, the key of the contract was replaced there: the chain says which one it takes
+    const { d, old, now } = await back(); await old.p.setSigningKey(ADDR, key('bb')); const b = await d.open({ authority: { now: async () => ({ keys: ['bb'], counter: 1n }), nameOf: async (k: any) => k.value.slice(0, 2) } as any }); assert.equal(said(await b.join(SPEC, now)), 'joined'); assert.equal((await held(b)).key, 'bb'); b.stop();
+  }
+  { // not to be told now: joined as before. A request that is open, an old store that is gone or silent, a function that gives another answer each time
+    const { d, old } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); let n = 0;
+    for (const adopt of [() => null, () => { throw new Error('gone'); }, () => ({ state: { votes: 9, secret: `${n++}` }, signingKey: null })] as any[]) { const b = await d.open(); assert.equal(said(await b.join(SPEC, { adopt })), 'joined'); assert.equal((await held(b)).votes, 6); b.stop(); }
+  }
+  { // a request on it is open: the question waits, and an answer that comes while one is open changes nothing
+    const { d, old, now } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const b = await d.open(), r = failed(await b.join(SPEC, now), 'changed-elsewhere');
+    await b.guard.open({ contractAddress: ADDR, privateStateId: PSID, circuitId: 'vote', txIds: ['cafe01'], ttl: new Date(Date.now() + 600_000), nextPrivateState: { votes: 7, secret: 'old' }, phase: 'submitting' } as any);
+    failed(await r.choose('old'), 'previous-call-open'); assert.equal((await held(b)).votes, 6); assert.equal(said(await b.join(SPEC, now)), 'joined'); b.stop();
+  }
+  { // a newer version of the app gives the same old data another shape: with raw that is no change, and a real change is still seen
+    const { d, old, now } = await back({ raw: true }, { raw: true, shape: (s: any) => ({ ...s, v: 2 }) }), b = await d.open(); assert.equal(said(await b.join(SPEC, now)), 'joined'); b.stop();
+    await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const c = await d.open(); failed(await c.join(SPEC, now), 'changed-elsewhere'); c.stop();
+  }
+  ok('the old store changed since: nothing is mixed or replaced, the person chooses once, and undoChange() goes back; a replaced signing key comes by the word of the chain; where it cannot be told, joined as before');
+}
+
+// ---- 8. the sentence
 for (const l of ['ko', 'en'] as const) assert.ok(SAY.adoptFailed[l] !== textOf('join-failed', l) && !/state|adopt|비공개 상태/i.test(SAY.adoptFailed[l]));
 void edit; void oldStore;
 console.log(`ok ${passed} groups: join({ adopt }) (I180-I182)`);

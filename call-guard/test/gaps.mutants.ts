@@ -25,7 +25,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
-const P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'];
+const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -107,6 +107,11 @@ const MUTATIONS: Mutation[] = [
   one('G69', 'I209', '버전 없는 저장소를 받음', TWO, P, "if (x.version === undefined) throw refuse(", "if (false) throw refuse("),
   one('G70', 'I209', '"아무것도 없을 때만"을 듣지 않는 저장소를 받음', TWO, P, "if (version === null) { if (", "if (version === null) { if (false && "),
   one('G71', 'I209', '옛 버전을 듣지 않는 저장소를 받음', TWO, P, "if (x.ok) refuse('put() wrote although", "if (false) refuse('put() wrote although"),
+  one('G72', 'I210', '예전 저장소가 바뀐 것을 말하지 않음', OLD, D2, "if (!same && !here) return old;", "if (false) return old;"),
+  one('G73', 'I210', '예전 것을 골랐는데 여기 것으로 이어 감', OLD, D2, "await d.put(old.state,", "if (false) await d.put(old.state,"),
+  one('G74', 'I210', '고른 것을 적지 않아 또 물음', OLD, D2, "await noted(d, address, privateStateId, old); return true;", "return true;"),
+  one('G75', 'I210', '물을 때마다 다른 답을 바뀐 것으로 침', OLD, D2, "|| H(printOf(twice)) !== H(is)) return null;", ") return null;"),
+  one('G76', 'I210', '요청이 열려 있는데 고르게 함', OLD, D2, "if (await d.open()) {", "if (false) {"),
 ];
 
 

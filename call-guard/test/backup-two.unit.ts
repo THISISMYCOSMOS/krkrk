@@ -235,6 +235,9 @@ test('9 a look that starts while a request asks what is in no backup does not em
 test('10 a write that was given up lands after forgetBackup(): taken away again', async () => {
   const { p, d } = world(); const a = await p.open(d, { more: { timing: { fileMs: 120, laterMs: 2_000, retryMs: 5_000 } } }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); await wait(20);
   let go = () => {}; p.shelf.hold = new Promise<void>((r) => { go = r; }); void ca.vote('4').catch(() => {}); await wait(250); p.shelf.hold = undefined; assert.equal((await a.forgetBackup()).code, 'backup-forgotten'); assert.equal(p.shelf.data.size, 0); go(); await wait(100); assert.equal(p.shelf.data.size, 0, 'it is not there again'); a.stop();
+  // the very first one: nothing was there when it was sent, and nothing is there when it lands
+  const w = world(), b = await w.p.open(w.d, { more: { timing: { fileMs: 120, laterMs: 2_000, retryMs: 5_000 } } }); await w.p.ready(b); w.p.shelf.hold = new Promise<void>((r) => { go = r; }); const cb = await fresh(b); void cb.vote('1').catch(() => {}); await wait(250); w.p.shelf.hold = undefined; await b.forgetBackup(); assert.equal(w.p.shelf.data.size, 0);
+  go(); await until('it landed', () => w.p.shelf.puts.some((x) => x.ok)); await until('taken away again', () => w.p.shelf.data.size === 0, 2_000); b.stop();
 });
 
 test('I209 a store that cannot keep two devices apart is refused before a request of its own goes: no version, or one that put() does not heed', async () => {

@@ -8,15 +8,20 @@
 //         except a signing key the chain says is of no use for this contract, by one it says is;
 //   I182  the point in history is made from the value: the same old value moved again (a store that was lost) is the past of the
 //         backups made after the first move, and another value is a stranger to them.
+//   I210  at a later join() the old store is looked at once more: the app may have gone back to its older version for a while, and what was done
+//         there is only there. Changed since: nothing is mixed or replaced by itself, the person says which of the two goes on.
 // The old store is not written to, and not removed: that is the app's to decide.
 import { answered } from './soon.ts';
 import { assertJournalable, keyOf } from '../src/browser.ts';
-import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { ABSENT, H, OPAQUE, oddHash } from '../vault/hash.ts';
+import { type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adoptFailed, type Advice, type AdviceContext } from './advice.ts';
 import type { AuthorityTools } from './authority.ts';
 
-/** What the old store holds for this contract and private state id. Nothing there: null, or state: null. signingKey: null only when the old store has none. */
-export interface OldData { state: unknown; signingKey: unknown }
+/** What the old store holds for this contract and private state id. Nothing there: null, or state: null. signingKey: null only when the old store has none.
+ * raw: what the old store itself holds, for a `state` that is made from it (another shape in each version of the app): then this is what says whether the old store changed since (I210). Only a hash of it is kept.
+ */
+export interface OldData { state: unknown; signingKey: unknown; raw?: unknown }
 /** accountId: the wallet account (coin public key) this session is for; an old value of another account is not this one's. */
 export type Adopt = (at: { accountId: string }) => OldData | null | undefined | Promise<OldData | null | undefined>;
 
@@ -32,6 +37,11 @@ export interface AdoptDeps {
   waitMs: number;
 }
 /** there: this device has the state now (moved here, or by another tab). none: the old store has none either. cut: a restore comes first. */
+/** vault.record('adopted'), by key: hashes of what the old store held when it was last taken over, or left aside. */
+interface Taken { v: 1; of: Record<string, { state: string; key: string }> }
+const print = (x: unknown) => { const h = H(x); return h === OPAQUE ? oddHash(x) : h; };
+const printOf = (o: OldData) => ({ state: 'raw' in o ? `raw ${print(o.raw)}` : print(o.state), key: o.signingKey === null || o.signingKey === undefined ? '' : print(o.signingKey) });
+const isOld = (o: unknown): o is OldData => typeof o === 'object' && o !== null && 'state' in o && 'signingKey' in o && o.state !== null && o.state !== undefined;
 export type Adoption = 'there' | 'none' | 'cut' | { advice: Advice; error: unknown };
 
 const wrong = (message: string, cause?: unknown) => Object.assign(new Error(`call-guard/start: adopt: ${message}`, cause === undefined ? undefined : { cause }), { name: 'InvalidArgumentError' });
@@ -43,10 +53,8 @@ export async function adoptInto(d: AdoptDeps, contractAddress: string, privateSt
     const m = await vault.meta(address, privateStateId); // another tab may have moved it while this one waited
     if (m) return m.stateHash === ABSENT ? 'none' : 'there';
     if (await d.cut()) return 'cut';
-    let old: OldData | null | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      old = await Promise.race([Promise.resolve({ accountId: vault.scope }).then(adopt), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`call-guard/start: adopt gave no answer in ${d.waitMs} ms`)), d.waitMs); })]);
-    } catch (error) { return { advice: adoptFailed(d.ctx), error }; } finally { clearTimeout(timer); }
+    let old: OldData | null | undefined;
+    try { old = await given(d, adopt, d.waitMs); } catch (error) { return { advice: adoptFailed(d.ctx), error }; }
     await d.account(); // (an old store that follows the wallet gave the data of the account it has now)
     if (old === null || old === undefined) return 'none';
     // a signing key that was forgotten here is lost with the old store: null has to be said
@@ -60,14 +68,54 @@ export async function adoptInto(d: AdoptDeps, contractAddress: string, privateSt
     if (signingKey !== null && signingKey !== undefined) {
       const had = await vault.signingKeyMeta(address), h = H(signingKey);
       if (!had) await vault.importSigningKeyRecord(address, signingKey, point(h), null, 'copy');
-      else if (had.stateHash === ABSENT || (had.stateHash !== h && await better(address, signingKey))) await vault.setSigningKey(address as never, signingKey as never);
+      else if (had.stateHash === ABSENT || (had.stateHash !== h && await better(d, address, signingKey))) await vault.setSigningKey(address as never, signingKey as never);
     }
+    await noted(d, address, privateStateId, old); // first: a tab that dies in between moves the same once more
     await vault.importRecord({ contractAddress: address, privateStateId }, state, point(H(state)), null, 'copy'); // null: only where nothing ever was
     return 'there';
   }));
-  /** Another key is stored for this contract (joining it with another private state id draws one): the chain says which one it takes. */
-  async function better(address: string, theirs: unknown): Promise<boolean> {
-    const { keys } = await answered(d.tools.now(address), 'which key the contract takes', d.waitMs), ours = await vault.getSigningKey(address as never);
-    return keys.includes(await d.tools.nameOf(theirs)) && !keys.includes(await d.tools.nameOf(ours));
-  }
+}
+async function given(d: AdoptDeps, adopt: Adopt, ms: number): Promise<OldData | null | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([Promise.resolve({ accountId: d.vault.scope }).then(adopt), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`call-guard/start: adopt gave no answer in ${ms} ms`)), ms); })]); }
+  finally { clearTimeout(timer); }
+}
+const noted = (d: AdoptDeps, address: string, id: string, old: OldData) => d.vault.record<Taken>('adopted', (r) => ({ v: 1, of: { ...r?.of, [keyOf(address, id, d.vault.scope)]: printOf(old) } }));
+/** Another key is stored for this contract (joining it with another private state id draws one): the chain says which one it takes. */
+async function better(d: AdoptDeps, address: string, theirs: unknown): Promise<boolean> {
+  const { keys } = await answered(d.tools.now(address), 'which key the contract takes', d.waitMs), ours = await d.vault.getSigningKey(address as never);
+  return keys.includes(await d.tools.nameOf(theirs)) && !keys.includes(await d.tools.nameOf(ours));
+}
+
+/** The old store holds something else than what was moved: which goes on, this device's data ('here') or the old store's ('old'). true: it is done. */
+export type Choose = (which: 'here' | 'old') => Promise<boolean>;
+/**
+ * I210: the old store, looked at once more at a later join(). null: as it was, or that cannot be told now (it does not answer, a request is open, another
+ * account: asked again at the next join). The old store is only read. An app's function that gives another answer each time says nothing.
+ * put: writes the state as a change of the app, so that undoChange() takes it back.
+ */
+export async function sinceAdopted(d: AdoptDeps & { open: () => Promise<boolean>; put: (state: unknown, was: string) => Promise<unknown> }, contractAddress: string, privateStateId: string, adopt: Adopt): Promise<Choose | null> {
+  const { vault } = d, address = contractAddress.toLowerCase(), key = keyOf(address, privateStateId, vault.scope);
+  const alone = <T>(fn: () => Promise<T>) => d.locks.request(`call-guard-start:${d.name}:adopt:${key}`, { mode: 'exclusive' }, () => d.during(fn));
+  const look = async (deciding?: Error): Promise<OldData | null> => {
+    const m = await vault.meta(address, privateStateId); if (!m || m.stateHash === ABSENT) return null;
+    const begun = `adopted.${address}.`, taken = (await vault.record<Taken>('adopted'))?.of[key] ?? (m.root.startsWith(begun) ? { state: m.root.slice(begun.length), key: undefined } : undefined); // (a restored one has no note of its own)
+    if (!taken) return null;
+    const old = await given(d, adopt, Math.min(d.waitMs, 5_000)); if (!isOld(old)) return null;
+    const is = printOf(old), same = is.state === taken.state || (taken.key === undefined && H(old.state) === taken.state), here = H(old.state) === m.stateHash;
+    if (same && (taken.key === undefined || is.key === taken.key)) return null;
+    assertJournalable(old.state, 'the old private state'); assertJournalable(old.signingKey ?? null, 'the old signing key');
+    const twice = await given(d, adopt, Math.min(d.waitMs, 5_000)); if (!isOld(twice) || H(printOf(twice)) !== H(is)) return null;
+    await d.account(); if (await d.cut()) return null;
+    if (await d.open()) { if (deciding) throw deciding; return null; }
+    if (!same && !here) return old;
+    await takeKey(old); await noted(d, address, privateStateId, old); return null; // the same state: only the key can be another
+  };
+  const takeKey = async (old: OldData) => { if (old.signingKey !== null && old.signingKey !== undefined && H(old.signingKey) !== (await vault.signingKeyMeta(address))?.stateHash && await better(d, address, old.signingKey)) await vault.setSigningKey(address as never, old.signingKey as never); };
+  if (!await alone(() => look()).catch(() => null)) return null;
+  return (which) => alone(async () => {
+    const old = await look(Object.assign(new Error('call-guard/start: a request on this data is open: choose once it is settled'), { name: 'PendingCallError' })); if (!old) return true; // (decided in another tab)
+    if (which === 'old') { await takeKey(old); await d.put(old.state, (await vault.meta(address, privateStateId))!.stateHash); }
+    await noted(d, address, privateStateId, old); return true;
+  });
 }

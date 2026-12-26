@@ -75,7 +75,7 @@ const MUTATIONS: Mutation[] = [
   one('F43', 'I197', "이체가 지갑 창 뒤에야 멈춤", S, "await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true });", "await backups.gate({ deploy: true, again: true });"),
   one('F44', 'I197', "쓰기를 안 받는 저장소를 지갑 창 뒤에야 앎", B, "(!failing && !none)", "!none"),
   one('F45', 'I197', "열린 배포가 있으면 서명 키 바꾸기가 백업 없이 지나감", S, ", open: () => authority.begun(spec.contractAddress) }", " }"),
-  one('F46', 'I195', "포기한 쓰기가 늦게 도착한 것을 다시 보지 않음", P, "() => d.late(true)", "undefined"),
+  one('F46', 'I195', "포기한 쓰기가 늦게 도착한 것을 다시 보지 않음", P, "() => d.late()", "undefined"),
   one('F47', 'I195', "지운 뒤에 도착한 쓰기를 치우지 않음", B, "if (stock!.drop && over(", "if (false && over("),
   one('F48', 'I166', "답 없는 옛 파일을 '백업 없음'으로 봄", B, "await within(d.auto.state(), () => null), now", "await within(d.auto.state(), () => 'off' as const), now"),
   one('F49', 'I198', "저장소를 떠나면서 남긴 봉투가 옛것이라고 적지 않음", B, "const b = await build(true, true); if (!b.ok) return;", "return; const b = await build(true, true); if (!b.ok) return;"),
