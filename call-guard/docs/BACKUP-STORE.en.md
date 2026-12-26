@@ -75,7 +75,7 @@ A store without `version` works as well. call-guard then reads and compares righ
 | When | What happens | What the person is told |
 |---|---|---|
 | Setting up the backup | It is not ready. No other way is taken by itself | "The app's backup store could not be reached, so the backup is not ready. Please try again, or save a backup file instead." |
-| The first request of a contract, a deployment, replacing a signing key | Waits 10 seconds and **does not send** | "This request was not sent, because the backup could not be written first. Please press again." |
+| The first request of a contract, a deployment, replacing a signing key, a payment, steps on a contract without private data | Waits 10 seconds and **does not send**. The wallet's window is not opened either (unless the store goes down while it is open) | "This request was not sent, because the backup could not be written first. Please press again." |
 | Later requests | Waits 3 seconds and sends. The result has `backup: 'behind'`. It is uploaded again by itself: after 30 seconds and then less and less often, when the internet is back, when the page is looked at again | The notice stays: "The last change is not in the backup yet. …" |
 | Later requests, `strict: true` | Does not send | As in the second row |
 | Restoring | Nothing is changed | Not reached and nothing under this code are different sentences |

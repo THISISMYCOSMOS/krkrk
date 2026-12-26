@@ -308,11 +308,19 @@ export interface StartSession {
   codeQuestion(): { group: number; text: string };
   /** The four characters asked for, or the whole code. After three wrong answers `code` is there again: show it once more. Never throws. */
   confirmCode(typed: string): Promise<ConfirmResult>;
-  /** This device goes on with this account: takes the newest backup from backupStore, and writes there from now on. Never throws. */
+  /**
+   * This device goes on with this account: takes the newest backup from backupStore, and writes there from now on. Never throws. ok: false
+   * with 'changed-elsewhere' (the other device's backup is not there any more) or 'backup-older' (what is there is an old one, I198):
+   * `advice` says so, and the same press once more goes on with what there is.
+   */
   takeOver(): Promise<RestoreResult>;
-  /** The last way out, for a person who can keep nothing anywhere: requests go without a backup from now on, and onBackup says so each time. Never throws. */
+  /**
+   * The last way out, for a person who can keep nothing anywhere: requests go without a backup from now on, and onBackup says so each time
+   * ('backup-without'). When another device goes on with this data, or may ('changed-elsewhere', 'backup-first'), this press only says what
+   * two devices from one state mean, and the same press once more goes on (I195). Never throws.
+   */
   continueWithout(): Promise<Advice>;
-  /** Deletes this account's backup in backupStore (needs its delete()). The data on this device stays. Never throws. */
+  /** Deletes what this device put into backupStore (needs its delete()): 'backup-forgotten'. What another device wrote there since stays: 'changed-elsewhere'. The data on this device stays. Never throws. */
   forgetBackup(): Promise<Advice>;
   /** Which button to show: 'unavailable' (no keepBackup() in this browser), 'off', 'on' ('empty': on, not written yet), 'paused' or 'other' (press keepBackup() again). */
   autoBackup(): Promise<AutoState | 'unavailable'>;
