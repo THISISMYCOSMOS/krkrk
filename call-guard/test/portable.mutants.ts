@@ -77,11 +77,11 @@ const MUTATIONS: Mutation[] = [
   { id: 'X9', name: '루트 검사 빼기 (root가 달라도 diverged 아님)', rule: '3.5 R', patches: [
     { file: R, from: "  if (d.root !== b.root) return 'diverged';\n", to: '' }] },
   { id: 'X10', name: "B.ancestry 경계 (D.gen = g를 diverged로)", rule: '3.5 R', patches: [
-    { file: R, from: "return d.generation <= inB ? 'newer' : 'diverged';", to: "return d.generation < inB ? 'newer' : 'diverged';" }] },
+    { file: R, from: "m.generation <= p.generation || (p.to", to: "m.generation < p.generation || (p.to" }] },
   { id: 'X11', name: 'D.ancestry에 있는 백업을 newer로 (되돌리기 뒤의 옛 백업이 덮음)', rule: '3.5 R, must-fix 4-2', patches: [
-    { file: R, from: "return b.generation <= inD ? 'older' : 'diverged';", to: "return b.generation <= inD ? 'newer' : 'diverged';" }] },
+    { file: R, from: "return along(b, inD) ? 'older'", to: "return along(b, inD) ? 'newer'" }] },
   { id: 'X12', name: '두 ancestry의 같은 계보를 diverged로 안 봄 (unknown으로 떨어짐)', rule: '3.5 R', patches: [
-    { file: R, from: "  if (b.ancestry.some((p) => at(d.ancestry, p.lineage) !== undefined)) return 'diverged';\n", to: '' }] },
+    { file: R, from: "    return passed(b, d, ofD) ? 'newer' : passed(d, b, ofB) ? 'older' : 'diverged';", to: "    return passed(b, d, ofD) ? 'newer' : passed(d, b, ofB) ? 'older' : 'unknown';" }] },
   { id: 'X13', name: '기기의 미정 호출을 busy로 안 봄', rule: '3.3 row 3', patches: [
     { file: I, from: "      else if (!entry || dev.id !== entry.id) return ['open-call', 'this device has an unsettled call on this key: reconcile() first'];\n", to: '' }] },
   { id: 'X14', name: '같은 id면 다른 호출이어도 이어 하기 (I42 ①)', rule: '3.3 row 3, 3.7', patches: [
@@ -194,6 +194,16 @@ const MUTATIONS: Mutation[] = [
     { file: I, from: '...deployed.map((x) => x.row.key!)]);', to: '...deployed.map((x) => x.row.key!)]).catch(() => {});' }] },
   { id: 'X56', name: '남의 기기가 만든 파일도 제 파일이라 함', rule: 'I53', patches: [
     { file: I, from: '...(p.source.vaultId === ctx.vault.vaultId ? { ownFile', to: '...(true ? { ownFile' }] },
+  { id: 'X57', name: '값만 같으면 같은 요청으로 봄 (두 기기가 따로 한 요청 하나를 잃음)', rule: 'I167', patches: [
+    { file: R, from: 'stepHere(m) === p.to', to: "m.stateHash.slice(0, 22) === p.to.split(' ')[0]" }] },
+  { id: 'X58', name: '같은 요청을 끝낸 두 기기를 갈라졌다고 함', rule: 'I167', patches: [
+    { file: R, from: '|| (p.to !== undefined && m.generation === p.generation + 1', to: '|| (false && m.generation === p.generation + 1' }] },
+  { id: 'X59', name: '제자리에서 더 간 기기와, 그 요청만 끝낸 기기를 갈라졌다고 함', rule: 'I167', patches: [
+    { file: R, from: 'p.to !== undefined && x.generation === p.generation + 1 &&', to: 'false && x.generation === p.generation + 1 &&' }] },
+  { id: 'X60', name: '그 요청 뒤에 제 요청을 더 한 기기도 뒤처졌다고 함 (새 데이터를 덮음)', rule: 'I167', patches: [
+    { file: R, from: 'p.to !== undefined && x.generation === p.generation + 1 &&', to: 'p.to !== undefined &&' }, { file: R, from: '`${x.generation} ${p.to}`', to: '`${p.generation + 1} ${p.to}`' }] },
+  { id: 'X61', name: '옛 판이 남겨 둔 요청 이름을 지금 값의 것으로 믿음', rule: 'I167', patches: [
+    { file: 'portable/format.ts', from: "m.by.startsWith(`${m.stateHash.slice(0, 22)} `)", to: 'true' }] },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
