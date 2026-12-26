@@ -1164,7 +1164,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
   /**
    * Read the stored private state's hash, only while this guard's account is current (I28: looked at before and after
-   * the read). I26: a stored state outside the journalable range can't be compared by hash (a Map hashes as {}). It can't
+   * the read). I26: a stored state outside the journalable range can't be compared by hash (undefined inside it hashes as an absent field). It can't
    * be the journaled prev or next (both are in range), so it is marked "out-of-range:<path>" (a place, never a key name: it is shown and logged): decide() gives 'conflict'
    * (nothing written, entry kept, resolve() decides). Never 'already saved', never a save over it.
    */

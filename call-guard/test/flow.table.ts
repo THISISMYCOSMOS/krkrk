@@ -132,7 +132,7 @@ for (const [row, state, start, sent, how] of [
   lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} RefusedCallLandedError of an entry the intent did not record as refused`);
 }
 {
-  const r = await createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => [] }, readState: async () => ({ m: new Map() }) }).call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });
+  const r = await createFlow({ guard: { callTx: async () => { throw new Error('unexpected callTx'); }, reconcile: async () => [] }, readState: async () => ({ m: undefined }) }).call({ contractAddress: 'c1', privateStateId: 'ps', circuitId: 'increment' });
   const row = 'needs-decision.not-comparable';
   assert.equal(r.decision?.row, row); assert.equal(r.sends, 0); seen.add(row); pass++;
   lines.push(`ok  ${row.padEnd(30)} ${VERDICTS[row].padEnd(6)} call() on a stored state outside I26`);
