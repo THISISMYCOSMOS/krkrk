@@ -727,7 +727,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
   const doc = (f: string) => readFileSync(path.join(root, 'docs', f), 'utf8');
-  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 3, `${f}: the code, saveFile and deploying`); return m; };
+  const blocks = (f: string) => { const m = [...doc(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((x) => x[1]); assert.equal(m.length, 3, `${f}: the code, showCode to saveFile, and deploying`); return m; };
   const [ko, save, deploy] = blocks('START.md'), [en, saveEn, deployEn] = blocks('START.en.md');
   const lines = ko.trimEnd().split('\n').length;
   assert.ok(lines <= 30, `START.md code is ${lines} lines`);
@@ -749,13 +749,15 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare function showCode(s: string): void; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
+      'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
       'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));
     writeFileSync(path.join(dir, 'node-backup.ts'), nodeBackup);
-    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts'] }));
+    const client = (f: string) => /```ts\n([\s\S]*?)```/.exec(doc(f))![1]; assert.equal(code(client('BACKUP-STORE.md')), code(client('BACKUP-STORE.en.md')));
+    writeFileSync(path.join(dir, 'backup-store.ts'), `declare const providers: any; declare const INDEXER_GRAPHQL_URL: string; declare function onBackupNeeded(): void; declare function onBackup(): void;\n${client('BACKUP-STORE.md').replace("'@proof-kit/call-guard/start'", from('start/index.ts'))}\nexport { cg };`);
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts', 'backup-store.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });
     assert.equal(tsc.status, 0, `the START code or the Node backup code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }

@@ -76,7 +76,7 @@ else {
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
-| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`) | `show` | yes |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
@@ -102,6 +102,15 @@ else {
 | `auto-backup-paused` | `keepBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
 | `auto-backup-other` | `keepBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
 | `auto-backup-unavailable` | `keepBackup`: this browser cannot write a file again | `show` | – |
+| `backup-first` | the backup is not ready, or could not be written first (`backup: 'first'`); nothing was sent | `show` | yes |
+| `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |
+| `backup-code-wrong` | `confirmCode`: not the group that was asked for | `show` | – |
+| `backup-code-unconfirmed` | `onBackup`: someone who had a backup before 0.2.0 has not confirmed the code yet; requests go on | `show` | – |
+| `backup-behind` | `onBackup`: the last change is not in the store or the file yet; it is written again by itself | `show` | – |
+| `backup-without` | `continueWithout`, `onBackup`: the person chose to go on without a backup | `show` | – |
+| `backup-store-unreachable` | `setUpBackup`, `restoreBackup(null, code)`, `forgetBackup`: the store does not answer; nothing changed | `show` | – |
+| `backup-not-found` | `restoreBackup(null, code)`: there is no backup under this code | `show` | – |
+| `backup-forgotten` | `forgetBackup`: the uploaded backup was deleted | `show` | – |
 | `authority-replaced` | `replaceAuthority`: the maintenance signing key was replaced, and the new one is on this device | `show` | – |
 | `authority-checking` | `replaceAuthority`: sent, not known yet; the new key is on this device | `show` | – |
 | `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes |

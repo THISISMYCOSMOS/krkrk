@@ -7,17 +7,18 @@
 - 요청 도중에 탭이 닫히거나 죽어도, 다시 열면 체인을 보고 비공개 데이터를 저장해요.
 - 결과를 못 들은 요청을 또 누르면 한 번 멈추고 말해요. 모르고 두 번 보내지 않아요.
 - 비공개 데이터가 없는 기기에서 조용히 새로 시작하지 않아요.
-- 기기를 잃어도 **백업 파일과 복구 코드**가 있으면 다른 기기에서 되찾아요.
+- 첫 요청을 보내기 전에 **백업부터** 준비하게 해요. 기기를 잃어도 다른 기기에서 되찾아요.
 
 노리는 것은 직접 짜지 않고도 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘"이 아니고, "같은 만큼"도 아직 보이지 못했어요. 0.1.1-rc3로 가짜 체인에서 쟀을 때 **불합격**이었어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md)): 165칸 중 세 칸이 걸렸어요. 둘은 rc4에서 고쳤고, 하나(기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우)는 못 고쳐요. rc4는 이 꾸러미를 묶을 때 아직 안 쟀어요. 나머지 근거는 [우리 시험](START-DETAILS.md#시험)이에요.
 
-## 코드 (29줄)
+## 코드 (30줄)
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
 let joined = false, sending = false, checking = false;
 const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
+  onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않아요. 문장 옆 버튼이 백업을 준비해요
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과. 하나에 한 번만 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // 확인 중인 것이 없으면 버튼이 돌아와요
@@ -34,14 +35,14 @@ async function vote(choice: number) {
   show(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
   return r.result;                                          // 체인에 들어갔고 저장까지 끝남
 }
-async function onBackupButton() { const b = await cg.makeBackup(); show(b.advice.text); if (b.ok) { saveFile(b.file); showCode(b.code); } }
-async function onRestoreButton(file: File, code: string) {
+async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고, 코드를 보여 주고, 적었는지 물어요
+async function onRestoreButton(file: File | null, code: string) { // null: 앱의 저장소에서
   const b = await cg.restoreBackup(file, code); show(b.advice.text);
   voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text);
 }
 async function onNewParticipantButton() {                   // 사람이 "처음 참여"를 눌렀을 때만
   voting = await cg.joinAsNew(spec, freshPrivateState()); joined = voting.ok; button();
-  show(voting.ok ? '참여했어요. 백업 파일을 만들어 두세요.' : voting.advice.text);
+  show(voting.ok ? '참여했어요.' : voting.advice.text);
 }
 ```
 
@@ -51,13 +52,22 @@ async function onNewParticipantButton() {                   // 사람이 "처음
 
 | 이름 | 무엇 |
 |---|---|
-| `show(문장, 확인?)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요. **둘째 값이 오면** 문장 옆에 "확인" 버튼을 두고, 누를 때 그것을 부르고 문장을 지워요. **이 문장은 확인을 누를 때까지 남기고 새 문장은 그 아래에 보여요.** 끊긴 요청이 들어갔거나 안 들어갔다는 소식이고, 확인을 누르기 전까지는 열 때마다 다시 와요. 새 요청이 성공하면(`ok: true`) 남은 문장을 화면에서 치우세요: 아직 볼 것이 있으면 다음에 열 때 다시 와요 |
+| `show(문장, 확인?)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요. **둘째 값이 오면** 문장 옆에 "확인" 버튼을 두고, 누를 때 문장을 지우고 그것을 불러요. **이 문장은 확인을 누를 때까지 남기고 새 문장은 그 아래에 보여요.** 끊긴 요청이 들어갔거나 안 들어갔다는 소식이고, 확인을 누르기 전까지는 열 때마다 다시 와요. 새 요청이 성공하면(`ok: true`) 남은 문장을 화면에서 치우세요: 아직 볼 것이 있으면 다음에 열 때 다시 와요 |
 | `backupNotice(문장)` | 백업 버튼 옆 문장. `undefined`가 오면 지워요 |
-| `showCode(코드)` | 복구 코드. **화면에만** 보이고, 로그나 서버로 보내지 마세요. 파일 이름과 함께 적어 두게 하세요 |
-| 복구 칸 | 파일 고르기(`<input type="file">`)와 코드 넣기(`<input autocomplete="off">`: 없으면 브라우저가 친 코드를 디스크에 남겨요). `join`이 안 됐을 때도 보여야 해요 |
-| `saveFile(파일)` | 내려받기. 아래 그대로 써도 돼요 |
+| `showCode(코드, 문장)` | 문장과 복구 코드를 보이고, 사람이 "적었어요"를 누르면 **코드를 가린 뒤에** 끝나요. 코드는 **화면에만** 보이고, 로그나 서버로 보내지 마세요 |
+| `ask(물음)` | 물음 하나와 글자 칸. 친 글자를 돌려주고, 닫으면 `null`이에요 |
+| 복구 칸 | 파일 고르기(`<input type="file">`)와 코드 넣기(`<input autocomplete="off">`: 없으면 브라우저가 친 코드를 디스크에 남겨요). `join`이 안 됐을 때도 보여야 해요. 앱에 저장소가 있으면 파일은 안 골라도 돼요 |
+| `saveFile(파일)` | 내려받기 |
+
+`showCode`, `ask`, `saveFile`은 아래 그대로 써도 돼요. `codeBox`는 `<div hidden><p></p><b></b> <button>적었어요</button></div>`예요.
 
 ```ts
+const showCode = (code: string, text: string) => new Promise<void>((done) => {
+  const [say, box, wrote] = ['p', 'b', 'button'].map((x) => codeBox.querySelector<HTMLElement>(x)!);
+  say.textContent = text; box.textContent = code; codeBox.hidden = false;
+  wrote.onclick = () => { box.textContent = ''; codeBox.hidden = true; done(); };
+});
+const ask = async (question: string) => prompt(question);
 function saveFile(file: File) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
@@ -78,12 +88,22 @@ function saveFile(file: File) {
 
 ## 백업
 
-- **파일 하나에 다 들어가요:** 지금 계정의 비공개 데이터, 계약 관리용 서명 키, 아직 끝나지 않은 요청. 요청 도중에 만들어도 되고, 복구한 기기가 체인에 물어 그 요청을 이어서 끝내요.
-- **파일과 복구 코드는 지갑 계정마다 따로예요.** 파일에는 지금 연결한 계정의 데이터만 들어요. 같은 기기라도 다른 계정을 쓰면 그 계정으로 따로 만들어야 하고 코드도 달라요. 한 계정에서는 누를 때마다 같은 코드가 나오고, 새 기기는 복구에 쓴 코드를 이어 써요.
-- **파일 이름의 네 글자가 같으면 같은 코드로 열려요.** 예: `my-dapp-7QK2-2026-12-23-0915.cgbackup`. 이 글자로는 어느 계정인지 알 수 없어요. 파일과 코드를 함께 가진 사람은 비공개 데이터와 서명 키를 다 쓸 수 있으니, 서로 다른 곳에 두게 하세요.
-- **`backupNotice`는 "지금 데이터가 다 든 파일을 만들었는가"만 알려요.** 첫 참여 뒤와 데이터가 바뀔 때마다 문장이 오고, 파일을 만들면 사라져요. 사람이 그 파일을 저장했는지는 몰라요. 그래서 `makeBackup()`은 버튼에만 두고 저절로 부르지 마세요.
-- **자동 백업(선택, Chrome·Edge):** 버튼에서 `await cg.keepBackup()`을 부르면 사람이 파일을 하나 고르고, 그 뒤로는 데이터가 바뀔 때마다, 그리고 요청을 지갑에 넘기기 전에 그 파일을 저절로 다시 써요. 처음에는 끔이에요. `makeBackup()`처럼 `advice.text`와 `code`를 보여 주세요. 동기화되는 폴더의 파일을 고르면 기기를 잃어도 남아요. 다른 브라우저에서는 `cg.autoBackup()`이 `'unavailable'`이니 버튼을 숨기고 백업 버튼만 두세요([자세히](START-DETAILS.md#자동-백업)).
-- 새 데이터를 덮어쓰지 않아요. 저장해 둔 파일을 같은 기기에서 다시 골라 보면 파일과 코드가 맞는지 확인할 수 있어요.
+**비공개 데이터가 있는 계약의 첫 요청은 백업이 준비된 뒤에만 나가요.** 준비가 안 됐으면 보내지 않고 `onBackupNeeded`를 불러요. 사람이 할 일은 한 번이에요: 버튼을 누르고, 복구 코드를 적고, 그중 네 글자를 넣어요. 그 뒤로는 요청을 지갑에 넘기기 전에 백업에 먼저 담아요. 이미 보낸 요청을 확인하고 이어 가는 일은 막지 않아요.
+
+| 앱과 브라우저 | 백업이 가는 곳 | 되찾을 때 필요한 것 |
+|---|---|---|
+| 앱이 `backupStore`를 줘요 | 앱의 저장소. 저절로 올라가요 ([붙이기, 서버 예시 48줄](BACKUP-STORE.md)) | 코드 |
+| 저장소가 없고 Chrome·Edge | 사람이 고른 파일 하나. 저절로 다시 써요 | 파일과 코드 |
+| 저장소가 없고 나머지 브라우저 | 휴대폰은 공유 창, 아니면 내려받기. 새 계약마다 파일 하나가 있어야 요청이 나가고, 그 뒤에 바뀐 것은 `backupNotice`가 몇 번인지 말해요 | 파일과 코드 |
+
+- **백업에는 다 들어가요:** 지금 계정의 비공개 데이터, 계약 관리용 서명 키, 아직 끝나지 않은 요청. 복구한 기기가 체인에 물어 그 요청을 이어서 끝내요. 새 데이터를 덮어쓰지 않아요.
+- **저장소를 쓰면 이 코드 하나가 전부예요.** 코드를 다른 사이트에 넣지 말라고 알려 주세요. 이 코드만으로 데이터와 서명 키를 다 쓸 수 있어요. 파일로 할 때는 파일과 코드를 서로 다른 곳에 두게 하세요.
+- **저장소를 돌리는 쪽은 내용을 못 읽지만, 언제 어느 인터넷 주소에서 썼는지는 봐요.** 체인에 올라간 거래와 시각을 맞춰 볼 수 있어요. 비공개가 가장 중요한 앱이면 저장소를 주지 말고 파일을 쓰게 하세요. 저장소는 내용에는 믿음이 필요 없고, 새것인지에는 믿음이 필요해요.
+- **네 글자를 묻는 것은 적어 뒀을 가능성을 높일 뿐이에요.** 증명은 아니에요. 계정마다 한 번만 묻고, 복구해서 들어온 기기에는 묻지 않아요.
+- **백업과 코드는 지갑 계정마다 따로예요.** 한 계정에서는 늘 같은 코드가 나오고, 새 기기는 복구에 쓴 코드를 이어 써요. 이름의 네 글자가 같은 파일은 같은 코드로 열려요(`my-dapp-7QK2-…`).
+- **저장소가 멈췄을 때:** 새 계약의 첫 요청과 배포는 보내지 않아요. 그 뒤의 요청은 3초 기다렸다 보내고 결과에 `backup: 'behind'`를 실어요. 값이 큰 데이터면 `strict: true`로 늘 멈추게 하세요.
+- 아무 데도 저장할 수 없는 사람에게는 `cg.continueWithout()`을 부르는 버튼을 하나 주세요. 그 뒤로는 백업 없이 나가고, 알림이 계속 말해요.
+- 예전처럼 알리기만 하려면 `backup: 'remind'`를 적어요. 그때는 `makeBackup()`과 `keepBackup()`을 버튼에 두면 돼요([자세히](START-DETAILS.md#자동-백업)).
 
 ## 계약을 배포하는 앱이라면
 
@@ -102,13 +122,14 @@ async function onCreateButton() {
 
 - 주소, 서명 키, 첫 비공개 데이터를 **보내기 전에** 이 기기에 암호화해 적어요. 도중에 끊겨도 다시 열면 "배포됐어요(주소)"와 "배포되지 않았어요" 중 하나로 끝나요. 배포됐으면 바로 쓸 수 있고, 안 됐으면 남겨 둔 키도 지워요.
 - 결과를 못 들은 채 또 누르면 모르고 계약을 두 개 만들지 않아요. 확인하는 동안은 보내지 않고, 이미 배포됐으면 한 번 멈춰 그 주소를 알려요.
-- 가던 배포도 백업 파일에 들어가요. **계약 종류마다 `privateStateId`를 다르게** 주세요. 같으면 다른 종류의 앞 배포 때문에 멈추고 그 계약의 주소가 와요. 비공개 데이터가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 빼고 `kind: 'token'`처럼 종류 이름을 줘요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. 자세한 것: [START-DETAILS.md](START-DETAILS.md#계약-배포).
+- 배포도 백업이 준비된 뒤에 나가고, 주소와 서명 키가 백업에 먼저 담겨요. 사람이 파일을 받는 길에서는 배포가 끝난 뒤에 새 파일을 만들라고 해요: **그 파일을 만들기 전에 기기를 잃으면 그 계약의 서명 키를 잃어요.**
+- **계약 종류마다 `privateStateId`를 다르게** 주세요. 같으면 다른 종류의 앞 배포 때문에 멈추고 그 계약의 주소가 와요. 비공개 데이터가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 빼고 `kind: 'token'`처럼 종류 이름을 줘요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. 자세한 것: [START-DETAILS.md](START-DETAILS.md#계약-배포).
 
 ## 꼭 알아 둘 한계
 
-1. **마지막 백업 파일 뒤에 바뀐 것과, 백업한 적 없는 데이터는 기기를 잃으면 되찾지 못해요.** 복구한 기기는 자기가 받은 파일이 가장 새것인지 늘 알지는 못해요(파일 이름에 날짜와 시각이 있어요).
-2. **한 번에 한 기기에서만 써야 해요.** 같은 백업을 두 기기에 복구해 둘 다 쓰면 데이터가 갈라지고, 다시 합치지 못해요.
-3. **이 기기를 쓸 수 있는 사람과 이 사이트의 코드는 데이터와 복구 코드를 읽을 수 있어요.** 브라우저 데이터를 지우면 백업 파일 말고는 남지 않아요.
+1. **마지막 백업 뒤에 바뀐 것은 기기를 잃으면 되찾지 못해요.** 저장소나 저절로 쓰는 파일이면 보낸 요청까지 들어 있어요(저장소가 멈춰서 `behind`로 보낸 것은 빼고). 사람이 받은 파일이면 그 뒤에 한 것이 없어요. 복구한 기기는 받은 백업이 가장 새것인지 늘 알지는 못해요.
+2. **한 번에 한 기기에서만 써야 해요.** 같은 백업을 두 기기에 복구해 둘 다 쓰면 데이터가 갈라지고, 다시 합치지 못해요. 앱에 저장소가 있으면 마지막에 복구한 기기만 보내요(옛 기기가 저장소에 닿을 때).
+3. **이 기기를 쓸 수 있는 사람과 이 사이트의 코드는 데이터와 복구 코드를 읽을 수 있어요.** 브라우저 데이터를 지우면 백업 말고는 남지 않아요.
 4. **다른 기기에서 보낸 요청은 몰라요.** 두 번 하면 안 되는 일은 계약이 막아야 해요. 회로에 `once()` 한 줄을 넣으면 어느 기기에서 눌러도 한 번만 들어가요([방법](START-DETAILS.md#once-어느-기기에서든-한-번)).
 5. `joinAsNew()`는 사람이 "처음 참여"를 눌렀을 때만 불러요. 전에 참여한 사람이 잘못 눌렀으면 **아무 요청도 보내기 전에** 백업 파일로 복구하세요. 그러면 파일의 데이터로 돌아와요. 요청을 하나라도 보낸 뒤에는 예전 것과 갈라져서 되돌리지 못해요.
 6. `cg.deploy`를 거치지 않은 배포(`deployContract`)의 끊김은 지키지 않아요. 다른 저장소에 있던 예전 데이터도 옮기지 않아요.
