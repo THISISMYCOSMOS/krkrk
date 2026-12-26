@@ -2,7 +2,7 @@
 //   node test/node.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSession } from '../start/node.ts';
@@ -39,6 +39,14 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   await refused(openNode(w, { backupDir, recoveryCode: await newRecoveryCode() }), 'backup-code-wrong', /started with/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'Another-Pass-2026!x' }), 'device-secret-changed', /another password/);
   const t = await openNode(w, { backupDir }); assert.equal(said(await (await again(t)).callTx.vote()), 'ok', 'a folder that has its code needs none at the start'); await t.close();
   ok('I225 no place, no code, a weak or another password, another code, a backup folder inside the data or on a disk that is not there: each refused at the start with what to do');
+}
+
+{ // on the same disk: it goes, and the operator is told at every start
+  const { backupDir, ...w } = place(), code = await newRecoveryCode(), warned: string[] = [], note = (e: any) => { if (e.code === 'CALL_GUARD_SAME_DISK') warned.push(e.message); }; process.on('warning', note);
+  await (await openNode(w, { backupDir, recoveryCode: code })).close(); assert.equal(warned.length, 1); assert.ok(warned[0].includes(backupDir) && /same disk/.test(warned[0]));
+  const shm = existsSync('/dev/shm') && statSync('/dev/shm').dev !== statSync(tmpdir()).dev ? mkdtempSync('/dev/shm/cg-node-') : undefined;
+  if (shm) try { await (await openNode({ ...w, dir: `${w.dir}-2` }, { backupDir: path.join(shm, 'b'), recoveryCode: await newRecoveryCode() })).close(); assert.equal(warned.length, 1, 'another disk: nothing to say'); } finally { rmSync(shm, { recursive: true, force: true }); }
+  process.off('warning', note); ok(`I224 a backup folder on the disk of the data (a share that is not mounted looks like this) is said at the start${shm ? '; on another disk nothing is' : ' (no second disk here)'}`);
 }
 
 { // F29: the same letters

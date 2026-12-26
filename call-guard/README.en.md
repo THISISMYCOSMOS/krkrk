@@ -72,7 +72,8 @@ Other ways:
 
 - **Several calls in one transaction, a shielded coin to somebody else, deploying, replacing the key.** All on the start path: [docs/START-DETAILS.en.md](docs/START-DETAILS.en.md)
 - **See it first, without a wallet.** One file shows a cut and the recovery: [docs/TRY.en.md](docs/TRY.en.md)
-- **On Node, or to choose the stores yourself.** Use `createCallGuard`: [docs/REFERENCE.en.md](docs/REFERENCE.en.md#adopting-it-with-the-real-sdk-node). Backup on Node: [docs/TOOLS.en.md](docs/TOOLS.en.md#portable-backup-export-and-import)
+- **A Node app (server, script, CI).** The same start path over one folder: [docs/START-NODE.en.md](docs/START-NODE.en.md)
+- **To choose the stores yourself.** Use the piece, `createCallGuard`: [docs/REFERENCE.en.md](docs/REFERENCE.en.md#adopting-it-with-the-real-sdk-node)
 
 ## What it does not protect
 

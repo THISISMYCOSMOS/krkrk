@@ -4,7 +4,7 @@
 //   node test/situations.more.unit.ts [part of an id...]
 import assert from 'node:assert/strict';
 import { ACTS, HOUR, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, rejected, sentence, stateKept, statuses, until, wait, type Page } from './situations.fixture.ts';
-import { cells, type Cell } from './situations.run.ts';
+import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { PW, pageLiveness } from './deploy.fixture.ts';
 import { fakeProviders } from './start.fixture.ts';
@@ -147,7 +147,7 @@ const STOP: Record<string, (x: X, s: { p: Promise<any>; answer(): void; refuse(e
   async 'p-same'(x, s) { await Promise.all([s.row.cancel(), s.row.cancel(), s.row.cancel()]); x.w.hit('stopped three times'); },
   async 'p-diff'(x, s) { await s.row.cancel(); await s.p; x.calm(); x.w.hit('another one at once'); const q = await x.press(x.p, 2); assert.ok(q.ok, codeOf(q)); },
   async 'p-tab'(x, s) { const t = await x.w.page(x.p.d); await joined(t, false); const r = await x.press(t, 2, { alone: false }); assert.ok(!r.ok); x.w.hit('another tab waits'); await s.row.cancel(); await s.p; const q = await x.press(t, 2, { alone: false }); assert.ok(q.ok, codeOf(q)); },
-  async 'p-device'(x, s) { await s.row.cancel(); await s.p; x.calm(); await wait(30); const b = await fresh(x), r = await b.s.restoreBackup(null, x.w.code); x.w.hit('another device'); assert.ok(r.ok, r.advice.code); await joined(b, false); await b.s.recover(); assert.equal(x.w.all().length, 0, 'the other device sent what was stopped here'); await x.follow(b); return 'done'; },
+  async 'p-device'(x, s) { await s.row.cancel(); await s.p; x.calm(); await until('its backup is up', () => x.w.p.shelf.puts.length > 0); const b = await fresh(x), r = await b.s.restoreBackup(null, x.w.code); x.w.hit('another device'); assert.ok(r.ok, r.advice.code); await joined(b, false); await b.s.recover(); assert.equal(x.w.all().length, 0, 'the other device sent what was stopped here'); await x.follow(b); return 'done'; },
   async 'p-account'(x, s) { x.f.account = 'c1'.repeat(32); x.w.hit('another account now'); await s.row.cancel(); await s.p; x.f.account = 'c0'.repeat(32); },
   async 's-fail'(x, s) { x.p.d.life.on = (what) => { if (/hand over|store put/.test(what)) return; x.w.hit('a write failed'); throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); }; await s.row.cancel(); x.p.d.life.on = undefined; if (!(await Promise.race([s.p.then(() => true), wait(200).then(() => false)]))) { const row: any = x.p.s.rows.findLast((r) => r.cancel); assert.ok(row, 'it could not be stopped, and nothing says so'); x.say(`(row: ${row.advice.code})`); await row.cancel(); } },
   async 's-wiped'(x, s) { x.p.d.journal.m = new Map(); await x.p.d.level.clear().catch(() => {}); x.w.hit('the browser cleared it all'); await s.row.cancel(); s.answer(); const r = await s.p; x.say(codeOf(r)); assert.ok(!r.ok); await wait(20); assert.equal(x.w.all().length, 0, 'stopped by the person, and it went'); return 'done'; },
@@ -196,4 +196,5 @@ const jobs = [
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, run: (x: X) => JOIN[col](x, row) }))),
   ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })), { row: 'cancel', col: 's-old', run: stopOld },
 ];
-await cells('b', jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } })));
+export const MORE: Job[] = jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } }));
+if (process.argv[1]?.endsWith('situations.more.unit.ts')) await cells('b', MORE);

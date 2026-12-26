@@ -17,7 +17,7 @@ vault가 더하는 것은 일곱이에요.
 앱 상태는 `forContract(앱 주소)`에 공식 형식 그대로 있어요. vault를 빼도 같은 `midnightDbName`·`accountId`·비밀번호의 맨 Level이 다 읽어요(V-I7). vault 메타는 고정 주소 `META`(32바이트 0)에 있고 Level이 같이 암호화해요.
 
 ```ts
-import { createVault, deviceSecret } from '@proof-kit/call-guard/vault'; // Node: locks: memoryLocks(), levelFactory: () => new Level(dir)도 넘겨요(9.1.3). memoryLocks()는 프로세스에 하나라 vault마다 불러도 같은 표예요(1.2.6.1)
+import { createVault, deviceSecret } from '@proof-kit/call-guard/vault'; // Node: 프로세스 하나면 locks: memoryLocks(), levelFactory: () => new Level(dir). 여럿이면 start/node의 fileLocks·fileLevel·fileCopies, 앱이면 startCallGuardNode(). memoryLocks()는 프로세스에 하나라 vault마다 불러도 같은 표예요(1.2.6.1)
 const vault = await createVault({
   name: 'my-dapp', accountId: coinPublicKey,          // accountId = vault scope = guard scope (1.3.5)
   password: () => passphrase,                          // 또는 deviceSecret('my-dapp') (1.5.1, 기기 안 공격에 보호 0)
@@ -50,7 +50,7 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 9. `archive({ journal })`은 portable 가져오기와 같은 규칙(`portable/format.ts`의 `entryFault`, 2.2.2)을 지나는 항목만, 키마다 하나 실어요. `network`가 없거나 다른 망·다른 계정·`nextHash`가 안 맞는 항목, 같은 키의 둘째 항목은 빠지고 `archive-skipped` 경고에 개수가 나와요.
 10. `findDeployedContract`에 `initialPrivateState`를 넘기면 6.0.0은 저장된 값을 보지 않고 `set`해요(`dist/index.js` 5253행). vault에는 이것이 호출 뒤 저장과 같은 보통 쓰기라 **덮어쓰기를 막지 못해요.** `open()`/`create()` 뒤 `initialPrivateState` 없이 find를 부르세요. 그 줄은 audit `A-join-overwrite`·`A-silent-fresh`가 찾아요(정적 경고, 실행 중 막음은 `open()` 쪽만).
 11. `create()`는 사람이 "새 참가자"를 고른 때를 앱이 가려 불러야 해요. 기존 참가자에게 앱이 `create()`를 부르면 vault는 그것을 새 참가자와 구분하지 못해요(`open({ check })`의 체인 비교가 있을 때만 다음 열기에서 드러남).
-12. 한 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요(1.2.6.1). 브라우저 `navigator.locks`와 Node `memoryLocks()`는 알아서 그래요(`memoryLocks()`는 프로세스마다 표 하나, REPORT 2026-12-22 §2 바). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 넘기면 vault는 알아보지 못하고, 그때는 `create()` 둘 다 성공·`update()` 잃음이 다시 생겨요(`test/vault.unit.ts`의 대조군 `isolatedLocks()`가 20/20 잃음). 프로세스가 다르면(두 Node 프로세스가 한 디렉터리) 이 잠금은 닿지 않아요. Level 6.0.0은 연산마다 열고 닫아서 두 프로세스의 연산이 사이사이 끼어들 수 있고, vault는 그것을 막지 않아요.
+12. 한 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요(1.2.6.1). 브라우저 `navigator.locks`와 Node `memoryLocks()`는 알아서 그래요(`memoryLocks()`는 프로세스마다 표 하나, REPORT 2026-12-22 §2 바). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 넘기면 vault는 알아보지 못하고, 그때는 `create()` 둘 다 성공·`update()` 잃음이 다시 생겨요(`test/vault.unit.ts`의 대조군 `isolatedLocks()`가 20/20 잃음). 프로세스가 다르면(두 Node 프로세스가 한 폴더) `memoryLocks()`는 닿지 않아요. `@proof-kit/call-guard/start/node`의 `fileLocks(폴더)`는 닿아요(I222). `startCallGuardNode()`는 늘 이것을 써요.
 
 13. **망이 적히지 않은 옛 저장소는 처음 본 망을 자기 망으로 적어요.** 0.1.1-rc3까지의 판이 오프라인에서 만든 저장소에는 망이 없고, 온라인에서 만든 저장소에는 블록 1이 없어요. 새 판은 그대로 열고(상태·세대 그대로) 빠진 값을 한 번 적어요(`networkSince: 'adopted'`는 망 전체를 뒤늦게 적었을 때만). 그 첫 열기가 이미 다른 망이면(예: rc3로 만든 뒤 devnet을 다시 만들고 나서 처음 열기) vault가 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 새 판이 만든 저장소는 오프라인이어도 `networkId`는 적어요.
 14. **비밀번호는 vault 저장소에서는 글자 그대로 견줘요.** 같은 한글·악센트 글자를 NFC와 NFD로 쳐서 넣으면 Level이 다른 비밀번호로 봐요(`PrivateStateDecryptionError`, 지우는 것 없음). 앱이 `password`에서 `.normalize('NFC')`를 하세요. 백업 파일을 열 때는 portable이 두 꼴을 다 시도해요.

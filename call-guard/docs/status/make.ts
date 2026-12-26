@@ -5,7 +5,7 @@
 //   node docs/status/make.ts --check      nothing is written: exits 1 when a page or the table is not what its sources say
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { faults, LIMIT_OF, page } from './not-done.ts';
-import { ABSENT, COLS, EXTRA, LATE, NEVER, PATHS, ROOTS, ROWS, SAME, testOf } from './table.ts';
+import { COLS, EXTRA, LATE, NEVER, PATHS, ROOTS, ROWS, SAME, testOf } from './table.ts';
 
 const HERE = new URL('./', import.meta.url), ROOT = new URL('../../', HERE), CELLS = new URL('cells.json', HERE);
 const text = (f: string) => { const u = new URL(f, ROOT); return existsSync(u) ? readFileSync(u, 'utf8') : null; };
@@ -30,7 +30,6 @@ export function build(ran: Record<string, CellRow>): Record<string, CellRow> {
   for (const p of Object.keys(PATHS)) for (const row of Object.keys(ROWS)) for (const col of Object.keys(COLS)) {
     const id = `${p}.${row}.${col}`, no = NEVER.find((n) => n.path === p && n.rows.includes(row) && n.cols.includes(col));
     if (ran[id]) cells[id] = { ...ran[id], ...(root.has(id) && ran[id].status === 'red' ? { root: root.get(id) } : {}) };
-    else if (p === 'n' && ABSENT[row]) cells[id] = { status: 'limit', limit: '본체가 안 하는 일', why: ABSENT[row].why, silent: ABSENT[row].silent };
     else if (no) cells[id] = { status: 'never', why: no.why, at: no.at };
     else if (SAME[id]) cells[id] = { status: 'blank', same: SAME[id][0], why: SAME[id][1] };
     else cells[id] = { status: 'blank', why: '시험이 없어요' };
@@ -65,9 +64,8 @@ function situations(t: Table): string {
   for (const [p, name] of Object.entries(PATHS)) {
     say('', `## ${name} 한눈에`, '', '✓ 지킴 · 일어날 수 없음 △ 안 지킴 ✗ 빨강', ''); const rows = Object.keys(ROWS); say(`| 상황 | ${rows.map((r) => ROWS[r]).join(' | ')} |`, `|--|${rows.map(() => '--').join('|')}|`); for (const [col, [g, what]] of Object.entries(COLS)) say(`| ${g}: ${what} | ${rows.map((r) => { const c = cells[`${p}.${r}.${col}`]; return MARK[c.status] + (c.silent ? '!' : ''); }).join(' | ')} |`); say('', '`△!`는 안 지키면서 사람에게도 말하지 않는 칸이에요. 상태를 잃거나 두 번 될 수 있어요.');
   }
-  say('', '## 칸마다', '', '"보이는 것"은 시험이 그 칸에서 차례로 들은 것이에요. 시작 길은 권고 코드이고(문장은 맨 아래), 괄호 안은 버튼이나 새로 고침 뒤에 나온 것이에요. Node 길은 문서 예시가 부르는 함수 이름이에요. 시험 파일을 `WRITE=1 node <파일> <칸>`으로 돌리면 그 줄이 나와요.');
+  say('', '## 칸마다', '', '"보이는 것"은 시험이 그 칸에서 차례로 들은 것이에요. 두 길 다 권고 코드이고(문장은 맨 아래), 괄호 안은 버튼을 누르거나 다시 연 뒤에 나온 것이에요. 시험 파일을 `WRITE=1 node <파일> <칸>`으로 돌리면 그 줄이 나와요.');
   for (const [p, name] of Object.entries(PATHS)) for (const [row, what] of Object.entries(ROWS)) {
-    if (p === 'n' && ABSENT[row]) { say('', `### ${name}: ${what}`, '', `모든 칸이 **안 지킴**이에요([LIMITS](LIMITS.md) "본체가 안 하는 일"). ${ABSENT[row].why}.`); continue; }
     say('', `### ${name}: ${what}`, '', '| 상황 | 결과 | 보이는 것이나 까닭 | 시험 |', '|--|--|--|--|');
     for (const [col, [g, w]] of Object.entries(COLS)) { const c = cells[`${p}.${row}.${col}`], res = c.status === 'limit' ? `안 지킴 (${/^\d/.test(c.limit!) ? `[한계 ${c.limit}](LIMITS.md)` : c.limit}).${silent(c)}` : c.status === 'red' ? `**빨강** ${c.root ?? ''}` : NAME[c.status];
       say(`| ${g}: ${w} | ${res} | ${cell([c.same ? `${c.why} (\`${c.same}\`)` : c.status === 'red' || c.status === 'kept' || c.status === 'limit' ? '' : c.why ?? '', c.says ? `\`${c.says.replaceAll('`', "'")}\`` : '', c.at ? `\`${c.at}\`` : ''].filter(Boolean).join(' '))} | ${c.test ? `\`${c.test.replace('test/', '')}\` \`${c.line}\`` : ''} |`); }

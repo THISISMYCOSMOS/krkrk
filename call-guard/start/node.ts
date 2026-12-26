@@ -5,7 +5,7 @@
 // no request on private state leaves before a backup of it is somewhere else and somebody has the code.
 //   <dir>/<name>-call-guard/journal, deploys, payments   the open requests          level    the official private state store
 //                          /copies                       the second place of every value     locks    see filelocks.ts
-import { mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { thisOwner } from '../src/lock/owner.ts';
@@ -20,6 +20,8 @@ import { terminalScreen } from './terminal.ts';
 
 export * from './index.ts';
 export { folderStore, terminalScreen, drawCode as newRecoveryCode };
+/** The pieces, for who puts a vault together by hand (vault/README.md): the locks of several processes, the second place of every value, a Level folder that several processes use in turn. */
+export { fileLocks, fileCopies, levelIn as fileLevel };
 
 type Given = string | (() => string | Promise<string>);
 export interface NodeStartOptions extends StartOptions {
@@ -53,6 +55,10 @@ const SAYS = {
   notACode: {
     ko: 'recoveryCode가 복구 코드가 아니에요. `npx call-guard code`가 준 것을 그대로 넣어 주세요.',
     en: 'recoveryCode is not a recovery code. Give exactly what `npx call-guard code` printed.',
+  },
+  sameDisk: {
+    ko: 'backupDir이 dir과 같은 디스크에 있어요. 디스크가 고장 나면 둘 다 잃어요. 다른 디스크나 공유 폴더인지, 붙어 있는지 봐 주세요.',
+    en: 'backupDir is on the same disk as dir: if that disk breaks, both are gone. Is it meant to be another disk or a share, and is that mounted?',
   },
   otherCode: {
     ko: '이 폴더의 백업은 다른 복구 코드로 잠겨 있어요. 처음에 쓰던 코드를 recoveryCode로 주세요. 코드는 바꿀 수 없어요.',
@@ -102,6 +108,8 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
     const b = path.resolve(backupDir);
     try { mkdirSync(b, { mode: 0o700 }); } catch (e: any) { if (e?.code !== 'EEXIST') throw new Error(`call-guard/start/node: backupDir ${b} cannot be made (is the disk or the share it is on there?)`, { cause: e }); }
     if (inside(realpathSync(b), realpathSync(path.resolve(dir)))) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other');
+    // (also when a share is not mounted: its empty mount point is a folder of the disk under it)
+    if (statSync(b).dev === statSync(path.resolve(dir)).dev) process.emitWarning(`call-guard: ${SAYS.sameDisk[lang]} (${b})`, { code: 'CALL_GUARD_SAME_DISK' });
     store = folderStore(b);
   }
   const locks = own.locks ?? fileLocks(at('locks')), copies = fileCopies(at('copies'), password);

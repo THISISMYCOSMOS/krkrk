@@ -7,6 +7,7 @@ import type { JoinSpec } from '../start/index.ts';
 import { ADDR, PW, fakeFind, fakeProviders, type Hooks, type World, type WorldIo } from './start.fixture.ts';
 import { buildDeploy, chainOf, sdkOf, type Made } from './deploy.fixture.ts';
 
+process.removeAllListeners('warning'); // (the folders of a test are on one disk, and each start would say so)
 export const T0 = Date.parse('2026-12-22T00:00:00Z'), CODE = 'N0DE-F1XT-URE0-C0DE-7W9K-M3PR-0000';
 export const SPEC: JoinSpec = { contractAddress: ADDR, privateStateId: 'voter', compiledContract: { name: 'Voting' } };
 /** landed/<tx> and mempool/<tx>; `time` when it was moved on. sent.log: every hand-over, one line each. */

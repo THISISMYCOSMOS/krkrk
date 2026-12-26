@@ -72,7 +72,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 - **한 거래에 여러 호출, 다른 사람에게 비공개 코인, 배포, 키 교체.** 모두 시작 길에 있어요: [docs/START-DETAILS.md](docs/START-DETAILS.md)
 - **지갑 없이 먼저 보기.** 파일 하나로 끊김과 복구를 볼 수 있어요: [docs/TRY.md](docs/TRY.md)
-- **Node이거나 저장소를 직접 고르고 싶을 때.** `createCallGuard`를 써요: [docs/REFERENCE.md](docs/REFERENCE.md#node). Node의 백업은 [docs/TOOLS.md](docs/TOOLS.md#portable-백업-내보내기가져오기)
+- **Node 앱(서버, 스크립트, CI).** 같은 시작 길을 폴더 하나로 써요: [docs/START-NODE.md](docs/START-NODE.md)
+- **저장소를 직접 고르고 싶을 때.** 조각인 `createCallGuard`를 써요: [docs/REFERENCE.md](docs/REFERENCE.md#node)
 
 ## 지키지 않는 것
 

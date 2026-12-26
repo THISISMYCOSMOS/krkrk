@@ -1,0 +1,57 @@
+# Node 앱에서 시작하기: 서버, 스크립트, CI
+
+> English: [START-NODE.en.md](START-NODE.en.md) · 브라우저 앱은 [START.md](START.md) · 결과의 칸과 모든 한계: [START-DETAILS.md](START-DETAILS.md)
+
+브라우저의 시작 길과 같은 코드예요. 다른 것은 두 가지예요. 저장하는 곳이 브라우저 대신 **폴더 하나**이고, 코드를 적어 두는 "사람"이 **앱을 돌리는 운영자**예요.
+
+## 코드
+
+```ts
+import { startCallGuardNode } from '@proof-kit/call-guard/start/node';
+const cg = await startCallGuardNode({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL,
+  dir: './data',                            // 열린 요청, 비공개 상태, 관리 키가 잠긴 채로 여기 있어요. 앱을 다시 배포해도 남는 디스크여야 해요
+  password: process.env.STORE_PASSWORD!,    // dir을 잠그는 비밀번호. 16자 이상이고, 바꿀 수 없어요
+  recoveryCode: process.env.RECOVERY_CODE,  // `npx call-guard code`로 한 번 만들어요. 백업은 이것으로 잠겨요
+  backupDir: process.env.BACKUP_DIR,        // 다른 디스크나 공유 폴더. 아니면 backupStore(S3, 데이터베이스)
+  onChange: (rs) => { for (const r of rs) log(r.advice.text); }, // "확인하고 있어요"라던 요청이 어떻게 됐는지. 하나에 한 번만 와요
+}).catch((e) => { log(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김, 비밀번호가 다름
+for (const r of cg.recovered) log(r.advice.text); // 지난번에 끊긴 요청마다 문장 하나
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+const voting = process.argv.includes('--new') ? await cg.joinAsNew(spec, freshPrivateState()) : await cg.join(spec); // --new: 맨 처음 한 번만
+if (!voting.ok) { log(voting.advice.text); await cg.close(); throw new Error(voting.advice.code); }
+const { contract } = voting;
+async function vote(choice: number) {
+  const r = await contract.callTx.vote(choice);            // submitCallTx 대신. 던지지 않아요
+  log(r.ok ? '반영됐어요.' : r.advice.text);
+  return r;                                                // 다시 불러도 되는 것은 r.sendAgain이 참일 때뿐이에요
+}
+```
+
+`providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `log`는 앱 것이에요.
+
+## 처음 한 번
+
+1. `npx call-guard code`로 복구 코드를 만들어 비밀 저장소에 넣어요. **백업과 같은 곳에 두지 마세요.** 코드와 백업을 다 가진 사람은 모든 것을 읽을 수 있어요.
+2. `STORE_PASSWORD`를 정해 비밀 저장소에 넣어요. 짧거나 단순하면 시작할 때 말해요.
+3. `BACKUP_DIR`에 `dir`과 **다른 디스크**의 폴더를 줘요. 같은 폴더 안이면 시작하지 않아요. 같은 디스크로 보이면 시작할 때마다 경고해요(`CALL_GUARD_SAME_DISK`. 공유 폴더가 안 붙은 채로 켰을 때도 이것이 나와요).
+4. 계약에 처음 참여할 때만 `--new`로 켜요. 상태가 이미 있으면 덮어쓰지 않고 그것으로 붙어요.
+
+터미널에서 손으로 켜는 도구라면 `recoveryCode`를 빼도 돼요. 처음 켤 때 코드를 한 번 보여 주고, 적었는지 네 글자를 물은 뒤 화면에서 지워요. 물어볼 터미널이 없으면 그렇다고 말하고 시작하지 않아요.
+
+## 지켜지는 것
+
+- 프로세스가 어느 순간에 죽어도, 다시 켜면 체인을 보고 끊긴 요청을 마저 저장해요.
+- 결과를 못 들은 요청을 다시 부르면 한 번 멈추고 말해요(`already-done`).
+- 백업이 `backupDir`에 있기 전에는 비공개 상태를 쓰는 요청을 보내지 않아요. 준비는 스스로 해요. 묻지 않아요.
+- 배포(`cg.deploy`), 관리 키 바꾸기(`replaceAuthority`), 이체(`transfer`), 여러 단계(`steps`), 옮겨 오기(`adopt`)가 브라우저와 같아요. 쓰는 법은 [START-DETAILS](START-DETAILS.md)에 있어요.
+
+## 알아 둘 것
+
+- **다시 부르는 코드를 둘 때.** `r.sendAgain`이 참일 때만 다시 불러요. 아니면 `onChange`를 기다려요. 무조건 다시 부르면 "이미 됐어요"를 들은 다음에 한 번 더 보내요.
+- **새 기계.** `dir`이 비어 있고 같은 `RECOVERY_CODE`와 `BACKUP_DIR`이면 가장 새로운 백업에서 스스로 이어 가요. 이미 쓰던 `dir`은 스스로 넘겨받지 않아요. 다른 기계가 이어 갔다면 요청이 `changed-elsewhere`로 멈추고, 여기서 하려면 `cg.takeOver()`를 불러요.
+- **프로세스 여럿.** 한 컴퓨터에서 같은 `dir`을 함께 써도 돼요(`worker_threads`도). 컴퓨터가 다르면 `dir`을 나누지 마세요. 지갑 계정 하나는 한 번에 한 기계에서만 써요.
+- **끝나는 프로그램**은 마지막에 `await cg.close()`를 불러요. 적고 있던 백업을 마치고 닫아요.
+- **백업할 곳이 안 닿으면** 시작할 때 경고(`CALL_GUARD_BACKUP`)를 내고, 첫 요청 때 다시 해 봐요. 그때도 안 되면 보내지 않고 `backup-first`라고 해요.
+- **비밀번호나 코드를 잃으면** 대신 열어 줄 수 있는 것이 없어요. 비밀번호를 잃으면 새 `dir`에서 코드로 되찾고, 코드를 잃으면 이 `dir`이 하나뿐인 사본이에요.
+- 잃어도 되는 데이터면 `backup: 'remind'`를 적어요. 그러면 백업 없이도 보내요.
+- 시작 길의 조각만 따로 쓰려면 [REFERENCE의 `createCallGuard`](REFERENCE.md#node)를 봐요. 거기에는 배포, 키 바꾸기, 이체, 여러 단계, 백업 먼저가 없어요.
