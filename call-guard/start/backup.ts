@@ -67,6 +67,15 @@ export type BackupPlace = 'store' | 'window' | 'share' | 'file';
  * file: to be saved (how: 'file'), or a copy of what was shared. None: nothing is stored on this device yet.
  */
 export type SetUpResult = { ok: true; how: BackupPlace; code: string; confirmed: boolean; file?: File; advice: Advice } | { ok: false; advice: Advice; error?: unknown };
+/** What the app's backup screen can do. With showCode and ask, setUpBackup() goes through to the end by itself. */
+export interface BackupScreen {
+  /** Show the code with this sentence until the person presses "I wrote it down", hide it, and only then resolve. */
+  showCode?: (code: string, text: string) => Promise<unknown>;
+  /** Ask this question; what the person typed, or null when they closed it. */
+  ask?: (question: string) => Promise<string | null>;
+  /** Download this file. */
+  saveFile?: (file: File) => unknown;
+}
 /** code: only after three wrong answers: show it once more. */
 export type ConfirmResult = { ok: true; advice: Advice } | { ok: false; advice: Advice; code?: string };
 /** A request waits for the backup: `advice` says why. Open the app's backup screen; its button calls setUpBackup(), which does what is missing. */
@@ -445,7 +454,19 @@ export function createBackups(d: BackupDeps) {
 
   let setting: Promise<SetUpResult> | null = null;
   /** One at a time: a button that is pressed twice opens one file window. */
-  const setUpBackup = (o: { with?: BackupPlace } = {}): Promise<SetUpResult> => setting ??= setUp(o).finally(() => { setting = null; told = '\0'; look(); });
+  const setUpBackup = (o: { with?: BackupPlace } & BackupScreen = {}): Promise<SetUpResult> => setting ??= through(o).finally(() => { setting = null; told = '\0'; look(); });
+  /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
+  async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
+    const b = await setUp(o); if (!b.ok) return b;
+    if (b.how === 'file' && b.file) await o.saveFile?.(b.file);
+    if (b.confirmed || !o.showCode || !o.ask) return b;
+    for (let code: string | undefined = b.code, text = b.advice.text; ;) {
+      if (code) { await o.showCode(code, text); text = codeQuestion().text; }
+      const typed = await o.ask(text); if (typed === null) return { ...b, advice: say({ code: 'backup-code-unconfirmed' }) };
+      const c = await confirmCode(typed); if (c.ok) return { ...b, confirmed: true, advice: c.advice };
+      code = c.code; text = c.advice.text;
+    }
+  }
   async function setUp(o: { with?: BackupPlace }): Promise<SetUpResult> {
     const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s) });
     const yes = async (how: BackupPlace, advice?: Advice, file?: File): Promise<SetUpResult> => {

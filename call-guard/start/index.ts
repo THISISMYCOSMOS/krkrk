@@ -25,7 +25,7 @@ import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain,
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
-import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
+import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
@@ -35,7 +35,7 @@ import { authorityTools, createAuthority, type AuthorityOutcome, type AuthorityS
 import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
-export type { BackupGateEvent, BackupNeed, BackupPlace, BackupResult, ConfirmResult, KeepResult, RestoreResult, SetUpResult } from './backup.ts';
+export type { BackupGateEvent, BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, KeepResult, RestoreResult, SetUpResult } from './backup.ts';
 export type { BackupStore } from './place.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
@@ -255,10 +255,12 @@ export interface StartSession {
   /**
    * I161: for the button of the backup screen. Prepares the backup in the best place there is (backupStore, the browser's file
    * window, a phone's share sheet, a file to save; or the one in `with`), and does whatever is missing when it is pressed again:
-   * a permission, a new file, taking over from another device. ok: save `file` if there is one, show `code` until the person says
-   * it is written down, hide it, then ask codeQuestion() and pass the answer to confirmCode(); confirmed: that was done before. Never throws.
+   * a permission, a new file, taking over from another device. With showCode and ask it also shows the recovery code and asks a
+   * part of it back: afterwards only `advice` is left to show. Without them the app does that: save `file` if there is one, show
+   * `code` until the person says it is written down, hide it, ask codeQuestion() and pass the answer to confirmCode(). confirmed:
+   * that is done. Throws only what showCode, ask or saveFile throw.
    */
-  setUpBackup(options?: { with?: BackupPlace }): Promise<SetUpResult>;
+  setUpBackup(options?: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult>;
   /** Which part of the code to ask for: `text` is the question. */
   codeQuestion(): { group: number; text: string };
   /** The four characters asked for, or the whole code. After three wrong answers `code` is there again: show it once more. Never throws. */
