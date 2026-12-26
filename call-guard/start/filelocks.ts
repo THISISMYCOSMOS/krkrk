@@ -53,7 +53,7 @@ function levelPresence(dir: string): Presence {
     const db = new Level(folder, { createIfMissing: false } as any);
     try { await db.open(); await db.close(); return true; }
     catch (e: any) { // damaged, or a file of it is missing (cut while it was made, a power cut): nobody has it. Held, or not known (no more files can be opened): not ended
-      const c = e?.cause, says = String(c?.message ?? e); return /No such file/i.test(says) || (c?.code !== 'LEVEL_LOCKED' && c?.code !== 'LEVEL_IO_ERROR' && !/lock|too many open/i.test(says));
+      const code = e?.cause?.code; return code !== 'LEVEL_LOCKED' && (code !== 'LEVEL_IO_ERROR' || /: No such file or directory/.test(String(e.cause.message))); // (the message has the path in it: nothing else of it is looked at)
     }
   };
   const isGone = (r: string): Promise<boolean> => {
