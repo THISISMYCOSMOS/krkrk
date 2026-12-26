@@ -76,8 +76,8 @@ const MUTATIONS: Mutation[] = [
     "=> new File([b.text]",
     "=> (console.debug('backup', b.code), 0) || new File([b.text]"),
   one('B14', 'I52', "코드가 저장소의 (암호화되지 않는) 키 이름에 들어감", V,
-    "await writeRow(ROW.r(name), next);",
-    "await writeRow(ROW.r(name), next); await writeRow(`${ROW.r(name)}~${JSON.stringify(next)}`, 1);"),
+    "if (!copies) { await writeRow(ROW.r(name), next); return next; }",
+    "if (!copies) { await writeRow(ROW.r(name), next); await writeRow(`${ROW.r(name)}~${JSON.stringify(next)}`, 1); return next; }"),
   // ---- I51: what a file holds, and what is said about it
   one('B15', 'I51', "서명 키를 빼고 만듦", S,
     "includeSigningKeys: true",

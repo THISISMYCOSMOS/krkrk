@@ -24,7 +24,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 
 const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M = 'portable/import.ts', N = 'portable/inner.ts', G = 'src/guard.ts', A = 'start/authority.ts', V = 'vault/vault.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
-const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
+const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -82,6 +82,15 @@ const MUTATIONS: Mutation[] = [
   one('G47', 'V-I20', '들어간 호출의 결과일 수 있는데 거절함', VAULT, V, "if (!landed) throw bad;", "throw bad;"),
   one('G48', 'V-I20', '백업에 못 담는 값을 저장하고 말하지 않음', VAULT, V, "    carried(slot, value, true); // (set()", "    // (set()"),
   one('G49', 'V-I20', '백업에 못 담는 값을 가져옴', VAULT, V, "      carried(slot, state, false);\n", ""),
+  // I207: the vault's own rows in the second place; I208: a value without its copy is said
+  one('G50', 'I207', '백업 기록을 둘째 자리에 안 적음 (전원이 끊기면 다른 기기가 있다고 함)', [...COPIES, ...cells('b.call.power')], V, "        await copyRecord(name, n + 1, next);\n", ""),
+  one('G51', 'I207', '옛 판이 적은 기록을 제 걸음으로 세지 않음', COPIES, V, "await copyRecord(name, n + 1, cur); await writeRow(ROW.n(name), n + 1); return { cur, n: n + 1 };", "await copyRecord(name, n, cur); return { cur, n };"),
+  one('G52', 'I207', '저장소가 거절한 기록이 사본에 남음', COPIES, V, "catch (e) { await copyRecord(name, n, cur); throw e; }", "catch (e) { throw e; }"),
+  one('G53', 'I207', '이름표를 둘째 자리에 안 적음 (새 키가 있는 줄 모름)', [...COPIES, ...cells('b.key.power')], V, "if (opts.copies) await copyAside(ROW.index, 1, idx);", ""),
+  one('G54', 'I207', '다른 망의 기록을 가져옴', COPIES, V, "if (is === null || (c!.network && header.network && !sameNet(c!.network, header.network)))", "if (is === null)"),
+  one('G55', 'I208', '사본이 없는 것을 말하지 않음', SPARE, B, "if (bare !== undefined && (code === null", "if (false && (code === null"),
+  one('G56', 'I208', '못 쓴 사본을 다시 쓰지 않음', SPARE, V, "for (const again of [...lacking.values()]) await again().catch((e) => { refused = e; });", ""),
+  one('G57', 'I208', '사본이 생겨도 없다고 셈', SPARE, V, "kept); lacking.delete(slot.metaRow); }", "kept); }"),
 ];
 
 

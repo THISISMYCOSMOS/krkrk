@@ -400,7 +400,8 @@ export function createBackups(d: BackupDeps) {
           const soon = due - Date.now(); clearTimeout(later); if (tidy && !wrote && soon > 0) later = setTimeout(look, soon); // not in the way of a press that comes at once: its envelope is without it anyway
           else if ((auto === 'on' || auto === 'empty' || auto === 'stuck') && (code !== null || tidy) && !stopped) { later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); wait = Math.min(wait * 2, 300_000); } else wait = 0;
           (later as any)?.unref?.();
-          const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false, s = notice(code, k, holds, now, auto !== 'off');
+          const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false, bare = await vault.uncopied(), s = notice(code, k, holds, now, auto !== 'off', bare?.error);
+          if (bare && !wait && !(tidy && soon > 0) && !stopped) { clearTimeout(later); later = setTimeout(look, first); (later as any)?.unref?.(); } // I208: until every value has its second copy
           const sig = s === null ? '' : `${s.code} ${s.what ?? ''} ${[...now].map(([key, x]) => `${key} ${x.hash}`).join(' ')}`;
           if (sig !== told && !stopped) { told = sig; try { if (d.onBackup && s?.what === 'storeLost') warned = 'gone'; d.onBackup?.(s === null ? null : say(mayGo ? { ...s, notes: [...(s.notes ?? []), 'mayBeCleared'] } : s)); } catch { /* an app handler must not stop this */ } }
         } catch { /* the store cannot be read now: looked at again after the next call */ }
@@ -410,8 +411,9 @@ export function createBackups(d: BackupDeps) {
   }
 
   /** The sentence for what the notice found; with backup: 'first' a few of its own. */
-  function notice(code: AdviceCode | null, k: Kept | null | undefined, holds: Held | undefined, now: Now, itself: boolean): Say | null {
+  function notice(code: AdviceCode | null, k: Kept | null | undefined, holds: Held | undefined, now: Now, itself: boolean, /** I208: why a stored value has no second copy. */ bare?: unknown): Say | null {
     if (code === 'changed-elsewhere') return k!.other === 'gone' ? { code: 'backup-missing', what: 'storeLost' } : elsewhere(k!) ?? SAYS.device;
+    if (bare !== undefined && (code === null || code === 'backup-stale' || code === 'backup-missing')) return codeOfCause(bare) === 'storage-full' ? { code: 'storage-full', what: 'copyFull' } : { code: 'storage-unavailable', what: 'copyFailed' };
     if (code !== 'restore-unfinished' && d.first && k?.without && now.size) return { code: 'backup-without' };
     if (code === null) return d.first && k?.confirmed === 'later' && now.size ? { code: 'backup-code-unconfirmed' } : null;
     if ((code === 'backup-stale' || code === 'backup-missing') && itself && (d.first || k?.place === 'store')) return { code: 'backup-behind' };

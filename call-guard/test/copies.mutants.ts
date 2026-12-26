@@ -33,11 +33,11 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 
 const MUTATIONS: Mutation[] = [
   one('C1', 'I80', "사본을 쓰지 않음", V,
-    "    try { await copies!.put(copyKey(slot), copyOf(meta, value), kept); }", "    try { }"),
+    "    try { await copies!.put(copyKey(slot), copyOf(meta, value), kept); lacking.delete(slot.metaRow); }", "    try { }"),
   one('C2', 'I80', "거부된 쓰기의 사본을 되돌리지 않음", V,
     "await putCopy(slot, base ?? { ...next, stateHash: ABSENT, tombstone: true }, s, had);", ""),
   one('C3', 'I80', "사본을 못 쓰면 쓰기도 실패함", V,
-    "    catch (e) { emit({ kind: 'warning', code: 'copy-failed'", "    catch (e) { throw e; emit({ kind: 'warning', code: 'copy-failed'"),
+    "    catch (e) { lacks(slot.metaRow, e,", "    catch (e) { throw e; lacks(slot.metaRow, e,"),
   one('C4', 'I81', "뒤로 간 저장소를 되돌리지 않음", V,
     "was.meta ? behind(was.meta, c.meta) : c.meta.stateHash !== ABSENT;", "false;"),
   one('C5', 'I81', "해시가 다르기만 하면 사본으로 덮음 (옛 판의 탭이 쓴 값을 잃음)", V,

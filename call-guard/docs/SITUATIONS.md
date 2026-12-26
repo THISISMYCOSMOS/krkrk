@@ -6,7 +6,7 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 394 | 37 | 9 | 0 | 10 | 0 |
+| 브라우저 시작 길 | 402 | 37 | 9 | 0 | 2 | 0 |
 | Node 길 | 253 | 23 | 160 | 138 | 14 | 0 |
 | 문서·도구·API | 14 | 0 | 0 | 0 | 0 | 2 |
 
@@ -17,7 +17,6 @@
 | # | 심함 | 무엇 | 칸 |
 |--|--|--|--|
 | R3 | 1 | Node 예시로 만든 백업을 다른 기기에서 복구하면, 결과를 못 들은 채 들어간 요청이 다시 눌렸을 때 한 번 더 나가요. 파일의 `untold`에는 적혀 있는데 `importBackup`이 그 요청을 멈춰 세우지 않고, 문서 예시도 화면에 말하지 않아요 | `n.call.p-device` `n.plain.p-device` `n.batch.p-device` `n.restore.cut-before` `n.restore.cut-after` `n.restore.cut-landed` `n.restore.c-index` `n.restore.c-other` `n.restore.p-device` `n.restore.s-old` `n.result.p-device` |
-| R6 | 2 | 전원이 끊겨 저장소가 뒤로 가면 상태는 돌아오는데, 다음 요청이 "다른 기기가 이 데이터를 이어 가고 있어요"로 멈춰요. 다른 기기는 없어요. `takeOver()`를 누르면 풀려요. 백업 기록이 둘째 자리(I80)에 없어요 | `b.call.power` `b.plain.power` `b.batch.power` `b.deploy.power` `b.key.power` `b.pay.power` `b.steps.power` `b.docs.power` |
 | R8 | 2 | 새 기기가 다른 망(또는 새로 만들기 전의 망)에서 페이지를 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요. 제 망으로 돌아와도 복구와 참여가 "다른 네트워크의 데이터가 저장돼 있어요"로 막히고 푸는 길이 없어요. 저장된 것은 없어요 | `b.restore.c-other` |
 | R9 | 2 | 인덱서가 연결만 받고 답하지 않으면 Node 예시의 `join()`이 끝나지 않고 아무 말도 없어요. 브라우저 시작 길은 고쳤어요(I203) | `n.first.t-over` `n.adopt.t-over` |
 | R10 | 2 | 단계 하나가 거절된 뒤 다시 눌러 들어가고, 거절됐다던 것이 늦게 또 들어가면 "다른 곳에서 바뀌었어요"라고 말해요. 두 번 됐다는 말이 아니에요 | `b.steps.w-lied-late` |
@@ -32,7 +31,7 @@
 | 끊김: 넘기기 전에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 끊김: 넘긴 직후에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 끊김: 들어간 뒤 저장 전에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 연결 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
@@ -112,7 +111,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.call.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.call.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.call.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.w-gone]` |
@@ -147,7 +146,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok` | `situations.unit.ts` `[b.plain.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.plain.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.plain.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.plain.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.plain.w-gone]` |
@@ -182,7 +181,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.batch.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.batch.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.batch.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.w-gone]` |
@@ -217,7 +216,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-same) > ok` | `situations.unit.ts` `[b.deploy.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.deploy.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed` | `situations.unit.ts` `[b.deploy.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done deployed` | `situations.unit.ts` `[b.deploy.w-gone]` |
@@ -252,7 +251,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: authority-checking) > ok` | `situations.unit.ts` `[b.key.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: restored) > ok` | `situations.unit.ts` `[b.key.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused authority-refused again > ok` | `situations.unit.ts` `[b.key.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok` | `situations.unit.ts` `[b.key.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.unit.ts` `[b.key.w-gone]` |
@@ -287,7 +286,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > ok` | `situations.unit.ts` `[b.pay.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > already-done saved > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.pay.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.pay.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved` | `situations.unit.ts` `[b.pay.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.unit.ts` `[b.pay.w-gone]` |
@@ -322,7 +321,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > 1: not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.steps.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.power]` |
 | 지갑: 거절 | 지킴 | `1: not-sent wallet-refused again > 1: refused wallet-refused again > ok` | `situations.unit.ts` `[b.steps.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `1: not-sent wallet-disconnected again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-gone]` |
@@ -357,7 +356,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > file backup-made > (place: backup-older)` | `situations.more.unit.ts` `[b.backup.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.power]` |
 | 지갑: 거절 | 지킴 | `refused wallet-refused again > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-gone]` |
@@ -497,7 +496,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > (nothing)` | `situations.more.unit.ts` `[b.recover.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.power]` |
 | 지갑: 거절 | 지킴 | `refused wallet-refused again > (wallet-refused) > ok` | `situations.more.unit.ts` `[b.recover.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `waiting checking > (checking)` | `situations.more.unit.ts` `[b.recover.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > (checking)` | `situations.more.unit.ts` `[b.recover.w-gone]` |
@@ -532,7 +531,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > (the value is there)` | `situations.more.unit.ts` `[b.result.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.power]` |
 | 지갑: 거절 | 지킴 | `refused wallet-refused again > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `waiting checking > (the value is there)` | `situations.more.unit.ts` `[b.result.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > (the value is there)` | `situations.more.unit.ts` `[b.result.w-gone]` |
@@ -602,7 +601,7 @@
 | 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-landed]` |
-| 끊김: 전원 끊김(저장소가 뒤로 감) | **빨강** R6 | `ok > (opened: nothing) > not-sent changed-elsewhere again > (taken over: backup-older) > ok` | `situations.unit.ts` `[b.docs.power]` |
+| 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > (told: saved)` | `situations.unit.ts` `[b.docs.power]` |
 | 지갑: 거절 | 지킴 | `not-sent wallet-refused again > refused wallet-refused again > ok` | `situations.unit.ts` `[b.docs.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.w-gone]` |
@@ -1122,7 +1121,7 @@
 | 60 | `b.cancel.v-silent` 지킴, `b.cancel.w-silent` 지킴 |
 | 61 | `b.result.cut-landed` 지킴 |
 | 62 | `b.key.cut-landed` 지킴, `b.key.cut-after` 지킴 |
-| 63 | `b.call.power` 빨강, `n.call.power` 안 지킴 |
+| 63 | `b.call.power` 지킴, `n.call.power` 안 지킴 |
 | 64 | `b.call.p-device` 지킴, `b.deploy.w-refuse` 지킴 |
 | 65 | `b.call.s-wiped` 지킴 |
 | 66 | `b.restore.power` 지킴, `n.restore.power` 지킴 |

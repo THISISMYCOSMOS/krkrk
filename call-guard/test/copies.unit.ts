@@ -45,6 +45,21 @@ await check('I81: never across networks; offline, a lost store is looked at agai
   const q = await d.open(); assert.equal(await q.v.forContract(A).get(ID), null); d.genesis = G1; assert.deepEqual(await q.v.open(A, ID), at(1));
   d.level = []; d.genesis = G2; const r = await d.open(); assert.equal(await r.v.forContract(A).get(ID), null, 'another chain');
 });
+await check('I207: a record of the layer above comes back as well; the row of a version without copies is the newer one; a refused write leaves no copy', async () => {
+  const d = new Disk(), p = await d.open(), R = <T>(v: Vault, x?: T) => v.record<any>('backup', x === undefined ? undefined : () => x); await R(p.v, { n: 1, not: undefined }); const old = await p.save(); await R(p.v, { n: 2 }); await R(p.v, { n: 3 }); d.level = old;
+  const q = await d.open(); assert.deepEqual(await R(q.v), { n: 3 }); assert.deepEqual(q.warned, ['rolled-back']); assert.deepEqual(await q.v.record<any>('backup', (k) => ({ n: k.n + 1 })), { n: 4 }); const four = await q.save();
+  const o = await d.open({ copies: false }); await R(o.v, { n: 5 }); await o.save(); const r = await d.open(); assert.deepEqual(await R(r.v), { n: 5 }); assert.deepEqual(r.warned, []); d.level = four; assert.deepEqual(await R((await d.open()).v), { n: 5 }, 'written without a copy, and copied when it was read');
+  d.level = []; assert.deepEqual(await (await d.open()).v.record<any>('backup', (k) => k ?? { n: 'first' }), { n: 5 }, 'the whole store is gone'); d.level = []; d.genesis = G2; const other = await d.open(); assert.equal(await R(other.v), null, 'another chain'); await R(other.v, { n: 'there' }); await other.save(); assert.deepEqual(await R((await d.open()).v), { n: 'there' });
+  // Level takes nothing any more: the caller hears it, and no later page brings the value in
+  const s = await d.open(), db = s.db as any, put = db.put; await R(s.v); db.put = async () => { throw new Error('full'); }; await assert.rejects(R(s.v, { n: 'refused' })); db.put = put; await s.save(); assert.deepEqual(await R((await d.open()).v), { n: 'there' });
+  const m = await d.open(); await R(m.v, { m: new Map([[1, 2]]) }); await m.save(); assert.deepEqual(await R((await d.open()).v), { m: new Map([[1, 2]]) }, 'what a copy cannot hold is not taken from one');
+});
+await check('I207: a state, a signing key and a record that are new since what the disk has are found by whoever asks for all of them', async () => {
+  const d = new Disk(), p = await d.open(), B = 'cd'.repeat(32); await p.v.create(A, ID, at(1)); const old = await p.save(); await p.v.create(B, 'new', at(2)); await p.v.setSigningKey(B as any, K1 as any); d.level = old;
+  const names = async (v: Vault) => [(await v.list()).entries.map((e) => e.privateStateId).sort(), await v.listSigningKeys()]; const q = await d.open(); assert.deepEqual(await names(q.v), [[ID, 'new'], [B]]); assert.deepEqual(await q.v.open(B, 'new'), at(2));
+  d.level = []; d.genesis = G2; assert.deepEqual(await names((await d.open()).v), [[], []], 'another chain: a name without its value is none');
+  d.genesis = G1; d.level = old; d.copies.clear(); assert.deepEqual(await names((await d.open()).v), [[ID], []]); d.level = []; assert.deepEqual(await names((await d.open()).v), [[ID], []], 'a store from before this rule: its names are copied when it is opened');
+});
 await check('I80: a write the store refused leaves no copy; a copy that cannot be written does not stop the write; an unreadable one is ignored', async () => {
   const d = new Disk(); const p = await d.open(); await p.v.create(A, ID, at(1));
   await assert.rejects(p.v.update(A, ID, () => { throw new Error('app'); })); await assert.rejects(p.v.forContract(A).set(ID, { f: () => 1, toJSON() { throw new Error('cannot be carried'); } }));
@@ -94,15 +109,15 @@ await check('I80-I82: random histories of writes, pages without copies, refused 
     { weight: 2, arbitrary: fc.record({ k: fc.constant('old' as const), x: fc.integer({ min: 0, max: 3 }) }) }, { weight: 1, arbitrary: fc.constant({ k: 'refused' as const, x: 0 }) });
   const seen: Record<string, number> = {};
   await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 14 }), async (steps) => {
-    const d = new Disk(); let p = await d.open(), want: number | null = null; let pictures: Rows[] = [[]]; // since the last write without copies: that one a cut may take back only as far as it is on the disk
-    const get = async () => (await p.v.forContract(A).get(ID) as { n: number } | null)?.n ?? null;
-    for (const s of steps) {
+    const d = new Disk(); let p = await d.open(), want: number | null = null; let pictures: Rows[] = [[]], note: any = null; const write = async (v: Vault, i: number) => { note = { i }; await v.record('r', () => note); }; // since the last write without copies: that one a cut may take back only as far as it is on the disk
+    const get = async () => { assert.deepEqual(await p.v.record('r'), note, 'the record (I207)'); return (await p.v.forContract(A).get(ID) as { n: number } | null)?.n ?? null; };
+    for (const [i, s] of steps.entries()) {
       seen[s.k] = (seen[s.k] ?? 0) + 1;
-      if (s.k === 'set') { await p.v.forContract(A).set(ID, at(s.x)); want = s.x; pictures.push(await p.save()); }
+      if (s.k === 'set') { await p.v.forContract(A).set(ID, at(s.x)); want = s.x; if (i % 2) await write(p.v, i); pictures.push(await p.save()); }
       else if (s.k === 'remove') { await p.v.forContract(A).remove(ID); want = null; pictures.push(await p.save()); }
       else if (s.k === 'refused') { await assert.rejects(p.v.update(A, ID, () => { throw new Error('no'); })); await p.v.forContract(A).set(ID, { toJSON() { throw new Error('no'); } }).catch(() => {}); if (await get() !== want) return; await p.save(); }
       else if (s.k === 'reopen') { await p.save(); p = await d.open(); assert.equal(await get(), want, 'reopened'); }
-      else if (s.k === 'old') { await p.save(); const o = await d.open({ copies: false }); await o.v.forContract(A).set(ID, at(s.x)); want = s.x; pictures = [await o.save()]; p = await d.open(); assert.equal(await get(), want, 'written on purpose by an older version'); pictures.push(await p.save()); }
+      else if (s.k === 'old') { await p.save(); const o = await d.open({ copies: false }); await o.v.forContract(A).set(ID, at(s.x)); want = s.x; if (i % 2) await write(o.v, i); pictures = [await o.save()]; p = await d.open(); assert.equal(await get(), want, 'written on purpose by an older version'); pictures.push(await p.save()); }
       else { d.level = pictures[Math.max(0, pictures.length - 1 - s.x)]; p = await d.open(); assert.equal(await get(), want, 'after a power cut'); pictures = [await p.save()]; }
     }
   }), { numRuns: Number(process.env.FC_RUNS ?? 25), ...(process.env.FC_SEED ? { seed: Number(process.env.FC_SEED) } : {}) });

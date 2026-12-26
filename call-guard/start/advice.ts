@@ -759,6 +759,15 @@ export const SAY = {
     ko: '세 번 모두 달라서 코드를 다시 보여 드려요. 보면서 그대로 적어 두세요.',
     en: 'It was different three times, so here is the code once more. Please write it down as it is shown.',
   },
+  /** I208: 'storage-full' and 'storage-unavailable' in onBackup: stored, but not in the second place that a power cut leaves alone. */
+  copyFull: {
+    ko: '저장은 됐지만 이 기기의 저장 공간이 모자라요. 지금 전원이 갑자기 꺼지면 마지막 변경을 잃을 수 있어요. 이 사이트의 데이터는 지우지 말고, 다른 파일을 지워 공간을 비워 주세요.',
+    en: 'It is saved, but this device is short of space: if the power goes now, the last change can be lost. Please do not clear this site\'s data; free some space elsewhere.',
+  },
+  copyFailed: {
+    ko: '저장은 됐지만, 지금 전원이 갑자기 꺼지면 마지막 변경을 잃을 수 있어요. 하던 일을 마치고 이 페이지를 새로 고쳐 주세요.',
+    en: 'It is saved, but if the power goes now, the last change can be lost. Please finish what you are doing and reload this page.',
+  },
   /** 'changed-elsewhere': another device restored this account's backup and writes it now (I164). */
   otherDevice: {
     ko: '다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 백업 버튼을 눌러 그 데이터를 가져오세요.',

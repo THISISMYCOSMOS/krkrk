@@ -425,6 +425,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const password = env.password ?? deviceSecret(`${name}-call-guard`);
   const journalPassword = await stage('storage-unavailable', () => password());
   const journal = env.journal ?? new IndexedDbJournalStore(`${name}-call-guard-journal`, journalPassword);
+  let bare = () => {}; // I208: set when there is somebody to tell
   const made = await stage('start-failed', () => createVault({
     name: `${name}-call-guard`, accountId, password, networkId,
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
@@ -432,6 +433,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${name}-call-guard-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
+    onEvent: (e) => { if (e.code === 'copy-failed') setTimeout(bare, 0); },
   }));
   const vault = env.store?.(made) ?? made;
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
@@ -449,7 +451,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     };
   }
   let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
-  const midnight = given.midnightProvider && Object.create(given.midnightProvider, { submitTx: { value: async (tx: unknown) => { sentByApp = true; return given.midnightProvider.submitTx(tx); } } });
+  // the app's own object, all but this: what it changes in it reaches the requests of the guard as before
+  const midnight = given.midnightProvider && new Proxy(given.midnightProvider, { get: (o: any, k) => (k === 'submitTx' ? async (tx: unknown) => { sentByApp = true; return o.submitTx(tx); } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp });
   const t = env.timing ?? {};
@@ -548,6 +551,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
+  bare = backups.look;
   await backups.cut(); await backups.adopt();
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
   const withResult = <T extends object>(row: T, r: SettleResult): T => {

@@ -25,7 +25,7 @@ import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, N
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
 export const META = '0'.repeat(64);
-const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}`, r: (n: string) => `cg~r~${n}` };
+const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}`, r: (n: string) => `cg~r~${n}`, n: (n: string) => `cg~n~${n}` };
 const ANCESTRY_MAX = 16;
 
 interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
@@ -119,8 +119,14 @@ export interface Vault extends SigningKeyMembers {
    * vault's own meta rows, so encrypted and re-encrypted (changePassword) as they are; it is not a private state: never in
    * list(), an archive() or a backup, and clearAll() leaves it. fn runs under the record's own lock (all tabs): it gets the
    * stored value and returns the one to store; undefined, or no fn, writes nothing. Resolves to what is stored then.
+   * With VaultOptions.copies a power cut does not take it back (I207).
    */
   record<T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null>;
+  /**
+   * I208: values written in this page whose second copy (VaultOptions.copies) failed: tried once more now; null when every one has its
+   * copy (or there are no copies), else how many have none and what the last try said. A power cut can still take those back.
+   */
+  uncopied(): Promise<{ values: number; error: unknown } | null>;
 }
 
 interface Slot {
@@ -251,19 +257,45 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (other) { warnForeign(header); throw new VaultNetworkError(other.stored, other.now); }
   };
 
+  // ---- rows of the vault's own in the second place (I207). No point of a history: a number says which of two is the later one.
+  const asideKey = (row: string) => `${scope}|${row}`;
+  /** Here a member that is undefined is as good as none. */
+  const bare = (v: any): any => (Array.isArray(v) ? v.map(bare) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, bare(x)])) : v);
+  /** Never throws (I80). */
+  /** I208: what has no copy although it is stored, and how to write it once more. */
+  const lacking = new Map<string, () => Promise<unknown>>(); let refused: unknown;
+  const lacks = (key: string, e: unknown, what: string, again: () => Promise<unknown>, at?: string) => {
+    const known = lacking.has(key); lacking.set(key, again); refused = e;
+    if (!known) emit({ kind: 'warning', code: 'copy-failed', ...(at ? { key: at } : {}), detail: `the second copy of ${what} could not be written (${String((e as Error)?.name ?? e).slice(0, 60)}); ${at ? 'the value' : 'the row'} itself is stored as usual` });
+  };
+  const copyAside = async (row: string, n: number, value: unknown): Promise<void> => {
+    if (uncarried(bare(value))) return; // the copy stays behind the row, and is not used
+    try { await opts.copies!.put(asideKey(row), { meta: { v: 2, root: 'row', lineage: 'row', generation: n, ancestry: [], stateHash: 'row', updatedAt: new Date().toISOString() }, ...(header.network ? { network: header.network } : {}), value: { is: value } }); lacking.delete(row); }
+    catch (e) { lacks(row, e, row, () => copyAgain(row)); }
+  };
+
   // ---- index (V-I5: index ⊇ keys with meta; it only grows, so a positive cache is safe across tabs).
   const known = new Set<string>();
   const readIndex = async (): Promise<IndexRow> => (await readRow<IndexRow>(ROW.index)) ?? { v: 2, keys: [], signing: [] };
+  /** I207: the names go to the second place as well: a value the store lost with its name is found by nobody who asks for all of them. */
+  const writeIndex = async (idx: IndexRow) => { if (opts.copies) await copyAside(ROW.index, 1, idx); await writeRow(ROW.index, idx); };
   const ensureIndexed = (e: IndexEntry) => known.has(e.key) ? Promise.resolve() : indexLock(async () => {
     const idx = await readIndex();
-    if (!idx.keys.some((x) => x.key === e.key)) await writeRow(ROW.index, { ...idx, keys: [...idx.keys, e] });
+    if (!idx.keys.some((x) => x.key === e.key)) await writeIndex({ ...idx, keys: [...idx.keys, e] });
     known.add(e.key);
   });
   const ensureSigningIndexed = (addr: string) => known.has('s~' + addr) ? Promise.resolve() : indexLock(async () => {
     const idx = await readIndex();
-    if (!idx.signing.includes(addr)) await writeRow(ROW.index, { ...idx, signing: [...idx.signing, addr] });
+    if (!idx.signing.includes(addr)) await writeIndex({ ...idx, signing: [...idx.signing, addr] });
     known.add('s~' + addr);
   });
+  /** Names that only the copy has are taken in: settle() says of each whether its value comes back (I81). */
+  const mendIndex = () => allShared(() => indexLock(async () => {
+    let was: IndexRow | undefined; try { was = ((await opts.copies!.get(asideKey(ROW.index)))?.value as { is?: IndexRow } | undefined)?.is; } catch { return; }
+    const idx = await readIndex(), all: IndexRow = { ...idx, keys: [...idx.keys, ...(was?.keys ?? []).filter((x) => !idx.keys.some((y) => y.key === x.key))], signing: [...new Set([...idx.signing, ...(was?.signing ?? [])])] };
+    const n = (x?: IndexRow) => (x ? x.keys.length + x.signing.length : 0);
+    if (n(all) > n(idx)) await writeRow(ROW.index, all); if (n(all) > n(was)) await copyAside(ROW.index, 1, all);
+  }));
 
   // ---- slots: a state key (contract, id) or a signing key (contract).
   const addrOf = (a: string) => {
@@ -342,8 +374,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const copyOf = (meta: KeyMeta, value: unknown): StateCopy => ({ meta: strip(meta), ...(header.network ? { network: header.network } : {}), ...(meta.stateHash === ABSENT || meta.stateHash === OPAQUE ? {} : { value }) });
   /** Never throws: without a copy a write is as safe as it was before there were copies, and an older one is never put over a newer state. */
   const putCopy = async (slot: Slot, meta: KeyMeta, value: unknown, kept?: StateCopy | null): Promise<void> => {
-    try { await copies!.put(copyKey(slot), copyOf(meta, value), kept); }
-    catch (e) { emit({ kind: 'warning', code: 'copy-failed', key: slot.key, detail: `the second copy of this value could not be written (${String((e as Error)?.name ?? e).slice(0, 60)}); the value itself is stored as usual` }); }
+    try { await copies!.put(copyKey(slot), copyOf(meta, value), kept); lacking.delete(slot.metaRow); }
+    catch (e) { lacks(slot.metaRow, e, 'this value', () => withKey(slot, async () => { const r = await settleStored(slot, 'access'); if (r.meta) await putCopy(slot, r.meta, r.state); else lacking.delete(slot.metaRow); }), slot.key); }
   };
   /** Is what the store holds an earlier point of the copy's own history (position() 'newer', I81)? Equal hashes say nothing here: A -> B -> A. */
   const behind = (d: KeyMeta, c: KeyMeta): boolean => d.root === c.root && (d.lineage === c.lineage ? d.generation < c.generation
@@ -590,6 +622,37 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       return { state: next, meta: await writeSettled(slot, meta, nextOf(meta, H(next)), next === null || next === undefined ? 'remove' : 'write', next, o?.keep ? { state } : undefined) };
     });
   };
+  // ---- records (I207): copied like a value (I80), counted by a number of their own beside the row. The row goes first: a page that dies between the two
+  // finds the copy ahead and takes it, the same value; a version that knows no copies writes the row alone, so at an equal number the row is the newer one.
+  const countOf = async (name: string) => Number(await readRow<number>(ROW.n(name))) || 0;
+  const sameRecord = (a: unknown, b: unknown) => encode({ a }) === encode({ a: b });
+  const copyRecord = (name: string, n: number, value: unknown) => copyAside(ROW.r(name), n, value);
+  /** Once per record and page (a power cut comes between two): the row as it is, or put back from a copy that is ahead of it. n: the number to count on from. */
+  const settleRecord = async <T>(name: string, cur: T | null): Promise<{ cur: T | null; n: number }> => {
+    const n = await countOf(name);
+    if (looked.has(`r~${name}`)) return { cur, n };
+    let c: StateCopy | null; const done = () => { looked.add(`r~${name}`); };
+    try { c = await copies!.get(asideKey(ROW.r(name))); } catch { done(); return { cur, n }; } // unreadable: the next write replaces it
+    const at = c?.meta.generation ?? 0, is = (c?.value as { is?: T } | undefined)?.is ?? null;
+    if (at <= n) {
+      done(); if (cur === null || (c && at === n && sameRecord(cur, is))) return { cur, n };
+      await copyRecord(name, n + 1, cur); await writeRow(ROW.n(name), n + 1); return { cur, n: n + 1 }; // written without a copy: a step of its own
+    }
+    if (c!.network && !header.network) return { cur, n: at };                                        // whose it is, is not known yet: asked again (as I81)
+    done();
+    if (is === null || (c!.network && header.network && !sameNet(c!.network, header.network))) return { cur, n: at };
+    if (sameRecord(cur, is)) { await writeRow(ROW.n(name), at); return { cur, n: at }; }
+    await writeRow(ROW.r(name), is); await writeRow(ROW.n(name), at);
+    emit({ kind: 'warning', code: 'rolled-back', detail: `the store had lost its last write of the record "${name}" (power cut); it was put back from its copy` });
+    return { cur: is, n: at };
+  };
+
+  /** I208, for a row: as it is stored now, under the lock it is written under. */
+  const copyAgain = (row: string): Promise<unknown> => allShared(() => (row === ROW.index ? indexLock(async () => copyAside(row, 1, await readIndex())) : keyLock(row.slice('cg~'.length), async () => {
+    const name = row.slice('cg~r~'.length), cur = await readRow(row), n = await countOf(name); if (cur === null) { lacking.delete(row); return; }
+    await copyAside(row, n + 1, cur); if (!lacking.has(row)) await writeRow(ROW.n(name), n + 1);
+  })));
+
   const vault: Vault = {
     get vaultId() { return vaultId; },
     get scope() { return scope; },
@@ -795,14 +858,20 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     record: async <T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null> => {
       if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new InvalidArgumentError('call-guard vault: record() name must be 1-32 lower-case letters, digits or "-"');
       return allShared(() => keyLock(`r~${name}`, async () => {
-        const cur = await readRow<T>(ROW.r(name));
+        let cur = await readRow<T>(ROW.r(name)), n = 0;
+        if (copies && (fn || !looked.has(`r~${name}`))) ({ cur, n } = await settleRecord(name, cur));
         const next = fn?.(cur);
         if (next === undefined) return cur;
-        await writeRow(ROW.r(name), next);
+        if (!copies) { await writeRow(ROW.r(name), next); return next; }
+        await copyRecord(name, n + 1, next);
+        try { await writeRow(ROW.r(name), next); } catch (e) { await copyRecord(name, n, cur); throw e; } // not accepted: not in the copy either
+        await writeRow(ROW.n(name), n + 1).catch(() => {});                                            // (the copy is ahead then, with this very value)
         return next;
       }));
     },
+    uncopied: async () => { for (const again of [...lacking.values()]) await again().catch((e) => { refused = e; }); return lacking.size ? { values: lacking.size, error: refused } : null; },
   };
+  if (copies) await mendIndex();
   // V-I19: a store the app used before the vault: every state and key in it is taken into the index now, as the first access
   // would (1.2.2). Else list(), and a backup of "every key", would not know of one that nothing has read yet.
   const held = [...(names ?? new Map<string, string[]>()).values()].flat(); names = null;

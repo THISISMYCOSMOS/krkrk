@@ -21,8 +21,8 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   async 'cut-landed'(x) { await x.start(); await x.cut('landed'); await x.again(); await x.follow(); },
   async power(x) { // what the browser said it had written is gone from the Level store (it is written without 'strict'); the journal and the second place are not
     await x.start(); let disk = await x.w.disk(x.p.d); assert.ok((await x.press()).ok); await wait(20); x.w.hit('the store went back'); await x.again({ level: disk }); if (x.a.row === 'pay') { const r = await x.press(); assert.equal(r.status, 'already-done', codeOf(r)); } await x.end();
-    const q = await x.press(x.p, 2); if (!q.ok) { const o = await x.p.s.takeOver(); x.say(`(taken over: ${o.advice.code})`); await x.a.prep(x.w, x.p, false); await x.follow(x.p, 2); await x.end(x.p, 1, 2); assert.notEqual(q.advice.code, 'changed-elsewhere', 'after a power cut the next request is stopped with "another device goes on with this data": there is no other device'); }
-    return; disk = await x.w.disk(x.p.d); await x.cut('landed', 2); x.w.hit('the store went back, in the middle'); await x.again({ level: disk }); await x.follow(x.p, 2); await x.end(x.p, 1, 2);
+    // the next one goes (it was stopped with "another device goes on with this data": R6), and the power goes in the middle of it
+    disk = await x.w.disk(x.p.d); await x.cut('landed', 2); x.w.hit('the store went back, in the middle'); await x.again({ level: disk }); await x.follow(x.p, 2); await x.end(x.p, 1, 2);
   },
   async 'w-refuse'(x) {
     await x.start(); x.f.window = { then: (_a: any, b: any) => { x.w.hit('refused in the window'); return Promise.reject(rejected()).then(_a, b); } } as any; assert.ok(!(await x.press()).ok); x.calm();

@@ -41,7 +41,6 @@ export const ABSENT: Record<string, { why: string; silent: 'loss' | 'double' }> 
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [
   { id: 'R3', sev: 1, what: 'Node 예시로 만든 백업을 다른 기기에서 복구하면, 결과를 못 들은 채 들어간 요청이 다시 눌렸을 때 한 번 더 나가요. 파일의 `untold`에는 적혀 있는데 `importBackup`이 그 요청을 멈춰 세우지 않고, 문서 예시도 화면에 말하지 않아요', cells: ['n.call.p-device', 'n.plain.p-device', 'n.batch.p-device', 'n.restore.cut-before', 'n.restore.cut-after', 'n.restore.cut-landed', 'n.restore.c-index', 'n.restore.c-other', 'n.restore.p-device', 'n.restore.s-old', 'n.result.p-device'] },
-  { id: 'R6', sev: 2, what: '전원이 끊겨 저장소가 뒤로 가면 상태는 돌아오는데, 다음 요청이 "다른 기기가 이 데이터를 이어 가고 있어요"로 멈춰요. 다른 기기는 없어요. `takeOver()`를 누르면 풀려요. 백업 기록이 둘째 자리(I80)에 없어요', cells: ['b.call.power', 'b.plain.power', 'b.batch.power', 'b.deploy.power', 'b.key.power', 'b.pay.power', 'b.steps.power', 'b.docs.power'] },
   { id: 'R8', sev: 2, what: '새 기기가 다른 망(또는 새로 만들기 전의 망)에서 페이지를 한 번 열기만 해도 빈 저장소가 그 망의 것이 돼요. 제 망으로 돌아와도 복구와 참여가 "다른 네트워크의 데이터가 저장돼 있어요"로 막히고 푸는 길이 없어요. 저장된 것은 없어요', cells: ['b.restore.c-other'] },
   { id: 'R9', sev: 2, what: '인덱서가 연결만 받고 답하지 않으면 Node 예시의 `join()`이 끝나지 않고 아무 말도 없어요. 브라우저 시작 길은 고쳤어요(I203)', cells: ['n.first.t-over', 'n.adopt.t-over'] },
   { id: 'R10', sev: 2, what: '단계 하나가 거절된 뒤 다시 눌러 들어가고, 거절됐다던 것이 늦게 또 들어가면 "다른 곳에서 바뀌었어요"라고 말해요. 두 번 됐다는 말이 아니에요', cells: ['b.steps.w-lied-late'] },
