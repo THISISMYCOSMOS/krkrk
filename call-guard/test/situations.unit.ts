@@ -6,7 +6,7 @@
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
 import assert from 'node:assert/strict';
 import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, OTHER, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, rejected, sentence, statuses, until, wait, type Act, type Page, type Rows } from './situations.fixture.ts';
-import { cells, type Cell } from './situations.run.ts';
+import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { held, PW, pageLiveness, sdkOf } from './deploy.fixture.ts';
 import { fakeProviders } from './start.fixture.ts';
@@ -96,7 +96,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     const next = await d.died(), left = [...(await next.journal.list()).entries, ...(await next.deploys.list()).entries]; assert.ok(left.length >= 1); w.hits += left.length; w.why['entries rc5 left'] = left.length; w.disks.set(next, w.disks.get(d)!); w.d = next;
     x.p = await w.page(next, { timing: x.a.timing }); x.say(`(opened: ${x.p.s.recovered.map((r) => r.advice.code).join(', ') || 'nothing'})`); w.code = await w.p.ready(x.p.s); await x.a.prep(w, x.p, false); if (x.a.row === 'steps') { const r = await x.press(); if (r.ok || !r.sendAgain) { const c = x.a.count(w, 1); assert.deepEqual(c.slice(1), r.ok ? [1, 1] : [0, 0]); } } await x.follow();
   },
-  async 'v-silent'(x) { x.w.stallMs = 20; await x.start(); x.f.prove = x.w.never('no proof'); const p = x.press(); p.catch(() => {}); await until('the proof is asked for', () => x.w.hits > 0); /* (the row may come before that: 20 ms are here what a minute is) */ await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); assert.equal(x.sum(), 0); await x.follow(); },
+  async 'v-silent'(x) { x.w.stallMs = 20; await x.start(); x.f.prove = x.w.never('no proof'); const p = x.press(); p.catch(() => {}); await until('the proof is asked for', () => x.w.hits > 0); /* (the row may come before that: 20 ms are here what a minute is) */ await until('the proof is asked', () => x.w.hits > 0, 10_000); await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); assert.equal(x.sum(), 0); await x.follow(); },
   async 'v-dust'(x) { // none at all, which the wallet can say before the proof; and too little, which it says when it is asked to pay
     await x.start(); x.f.dust = { balance: 0n, cap: 0n }; x.w.hit('no DUST at all'); const r = await x.press(); if (r.ok) return x.end(); assert.equal(r.advice.code, 'not-enough-funds'); x.calm();
     x.f.window = { then: (a: any, b: any) => { x.w.hit('too little'); return Promise.reject(noDust()).then(a, b); } } as any; const q = await x.press(); assert.equal(q.advice?.code, 'not-enough-funds', codeOf(q)); assert.equal(x.sum(), 0); x.calm(); await x.follow();
@@ -139,5 +139,6 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   },
 };
 
-if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', [...ACTS, DOCS].flatMap((a) => Object.keys(SITUATIONS).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } }))));
+export const jobsOf = (acts: Act[]): Job[] => acts.flatMap((a) => Object.keys(SITUATIONS).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } })));
+if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', jobsOf([...ACTS, DOCS]));
 void GENESIS; void held; void sdkOf;

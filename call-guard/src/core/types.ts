@@ -7,7 +7,8 @@ export type Phase =
   | 'submitting'  // tx ids and TTL known, handed to the node (it may or may not have arrived): only the chain decides
   | 'submitted';  // node accepted it: only the chain decides
 
-export interface Owner { pid: number; host: string; run: string }
+/** `start` and `thread` (I221, Node only): when that process started and which of its threads it is. A pid alone is given out again, and worker threads share one. Absent: 0.1.1-rc5 or earlier, or a browser. */
+export interface Owner { pid: number; host: string; run: string; start?: string; thread?: string }
 
 /**
  * Why a settle ended where it did: SettleResult.reason, CallNotStoredError.reason and the 'settled' event's reason

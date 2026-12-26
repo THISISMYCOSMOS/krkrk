@@ -2,7 +2,7 @@
 
 [한국어](BACKUP-STORE.md) · [Back to Getting started](START.en.md#backup)
 
-If your app has a server, use this. The sealed backup is uploaded by itself, so people only write down **the recovery code**: no file to choose or download, in every browser. Without a server you do not need this page: Chrome and Edge write one file by themselves, and elsewhere the person downloads a file.
+If your app has a server, use this. The sealed backup is uploaded by itself, so people only write down **the recovery code**: no file to choose or download, in every browser. A Node app can give a folder as `backupDir` instead of this code ([START-NODE](START-NODE.en.md)). Without a server you do not need this page: Chrome and Edge write one file by themselves, and elsewhere the person downloads a file.
 
 ## Adding it to your app
 

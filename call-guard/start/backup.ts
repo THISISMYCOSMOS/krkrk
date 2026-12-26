@@ -147,7 +147,7 @@ export interface BackupDeps {
   first?: boolean;
   /** Every request waits for its envelope, not only the first ones (I162). */
   strict?: boolean;
-  store?: BackupStore; keys: KeyStore; share?: ShareSheet;
+  store?: BackupStore; keys: KeyStore; share?: ShareSheet; /** Instead of one drawn here (StartEnvironment.code). */ code?: string;
   onNeeded?: (need: BackupNeed) => void; onGate?: (e: BackupGateEvent) => void;
   /** How long a request waits for an envelope that is not the first one of its contract, and when a store that failed is tried again. */
   laterMs?: number; retryMs?: number; /** How long nothing happens before the envelope is written once more only to leave a told request out (I169). */ tidyMs?: number; /** How long a request waits for its person to save the file that holds it (I205). */ handMs?: number;
@@ -504,7 +504,7 @@ export function createBackups(d: BackupDeps) {
   // ---- I161, I162: the backup first
   /** The code of this account: drawn here when there is none, also before anything is stored. */
   async function ownCode(): Promise<string> {
-    const k = await read(), had = k?.code ?? k?.restoring?.code, drawn = had ?? await drawCode(), code = (await keep((c) => (c.code ? undefined : { ...c, code: drawn })))!.code!;
+    const k = await read(), had = k?.code ?? k?.restoring?.code, drawn = had ?? (d.code ?? await drawCode()), code = (await keep((c) => (c.code ? undefined : { ...c, code: drawn })))!.code!;
     void sealKey(code).catch(() => {}); // its key now, not in the first request's way
     return code;
   }
@@ -781,7 +781,7 @@ export function createBackups(d: BackupDeps) {
         const n = k!.n!; let r: ExportResult, left: (Say & { forGood: boolean }) | null, used: Going;
         const shared = itself && k!.going?.length ? await vault.record<Going>('going') ?? {} : {}; // (one writes at a time: writeAuto())
         do {
-          code = k?.code ?? k?.restoring?.code ?? (code || await drawCode()); used = {};
+          code = k?.code ?? k?.restoring?.code ?? (code || (d.code ?? await drawCode())); used = {};
           device = k?.device ?? (device || globalThis.crypto.randomUUID()); const deploys = await d.deploys.recorded();
           writer = { device, n, ...(itself && (leaving || k?.place === 'store') ? { place: await placeOf(code) } : {}), ...(leaving ? { left: true } : {}) };
           r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: port, journal: itself ? ahead(d.journal, shared, used) : d.journal, ...(deploys ? { deploys: itself ? ahead(deploys, shared, used) : deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer });
@@ -949,6 +949,8 @@ export function createBackups(d: BackupDeps) {
       const m = await vault.signingKeyMeta(a); return !m || m.stateHash === ABSENT;
     },
     get restoringHere() { return restoringHere; },
+    /** A process ends: a told request is taken out of the envelope now and not in a second (I169), or the next start hears of it again. */
+    finish: async (): Promise<void> => { for (const end = Date.now() + FILE_MS; Date.now() < end && !stopped && target(await read().catch(() => null));) { due = 1; look(); while (looking && Date.now() < end) await new Promise((r) => setTimeout(r, 5)); if (!failing && !(await leftover(await read().catch(() => null)).catch(() => false))) return; await new Promise((r) => setTimeout(r, 200)); } },
     stop: () => { stopped = true; clearTimeout(later); page.removeEventListener?.('online', again_); page.document?.removeEventListener?.('visibilitychange', seen); },
   };
 }

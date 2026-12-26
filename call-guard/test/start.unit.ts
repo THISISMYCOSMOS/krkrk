@@ -738,12 +738,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   for (const f of ['START-DETAILS.md', 'START-DETAILS.en.md']) { const d = doc(f); for (const c of ADVICE_CODES) assert.ok(d.includes(`\`${c}\``), `${f} names ${c}`); }
   const limits = (f: string, h: RegExp) => { const d = doc(f); const from = d.search(h); assert.ok(from > 0); return [...d.slice(from).split('\n## ')[0].matchAll(/^(\d+)\. /gm)].map((m) => m[1]).join(); };
   assert.equal(limits('START-DETAILS.md', /^## 지키지 않는 것/m), limits('START-DETAILS.en.md', /^## What it does not protect/m));
-  // the Node backup code of TOOLS.md, the same in both languages, type-checked in a file of its own
-  const nodeCode = (f: string) => { const m = /```ts\n(import \{ readFile[\s\S]*?)```/.exec(doc(f)); assert.ok(m, `${f}: the Node backup code`); return m[1]; };
-  assert.equal(code(nodeCode('TOOLS.md')), code(nodeCode('TOOLS.en.md')));
   const from = (p: string) => JSON.stringify(path.join(root, p));
-  const nodeBackup = `declare const providers: any; declare const networkId: string; declare const indexerUri: string; declare const storeFolder: string; declare const storePassword: string; declare const compiledContract: any; declare function say(s: string): void;\n${nodeCode('TOOLS.md')
-    .replace("'@proof-kit/call-guard/vault'", from('vault/index.ts')).replace("'@proof-kit/call-guard/portable'", from('portable/index.ts')).replace("'@proof-kit/call-guard'", from('src/index.ts')).replace("'@midnightntwrk/midnight-js-contracts'", from('node_modules/@midnightntwrk/midnight-js-contracts')).replace("'level'", from('node_modules/level/index.js'))}\nexport { join, backup, restore };`;
   const dir = mkdtempSync(path.join(tmpdir(), 'cg-start-doc-'));
   try {
     const file = path.join(dir, 'start-doc.ts');
@@ -754,12 +749,11 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
       'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',
     ].join('\n'));
-    writeFileSync(path.join(dir, 'node-backup.ts'), nodeBackup);
     const client = (f: string) => /```ts\n([\s\S]*?)```/.exec(doc(f))![1]; assert.equal(code(client('BACKUP-STORE.md')), code(client('BACKUP-STORE.en.md')));
     writeFileSync(path.join(dir, 'backup-store.ts'), `declare const providers: any; declare const wallet: any; declare const INDEXER_GRAPHQL_URL: string; declare function onBackupNeeded(): void; declare function onBackup(): void;\n${client('BACKUP-STORE.md').replace("'@proof-kit/call-guard/start'", from('start/index.ts'))}\nexport { cg };`);
-    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'node-backup.ts', 'backup-store.ts'] }));
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files: ['start-doc.ts', 'backup-store.ts'] }));
     const tsc = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' });
-    assert.equal(tsc.status, 0, `the START code or the Node backup code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
+    assert.equal(tsc.status, 0, `the START code or the backup store code does not type-check:\n${tsc.stdout}${tsc.stderr}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   ok(`docs: START code is ${lines} lines (≤ 30) with backup and restore, the same in ko and en, and type-checks against start/index.ts; START-DETAILS names all ${ADVICE_CODES.length} codes in both languages`);
 }

@@ -2,7 +2,7 @@
 
 > English: [START.en.md](START.en.md) · 자세한 것과 모든 한계: [START-DETAILS.md](START-DETAILS.md)
 
-공식 안내대로 만든 Midnight 브라우저 DApp에 함수 하나로 붙여요. 붙이면 이렇게 돼요.
+공식 안내대로 만든 Midnight 브라우저 DApp에 함수 하나로 붙여요(서버, 스크립트, CI는 [START-NODE.md](START-NODE.md)). 붙이면 이렇게 돼요.
 
 - 요청 도중에 탭이 닫히거나 죽어도, 다시 열면 체인을 보고 비공개 데이터를 저장해요.
 - 결과를 못 들은 요청을 또 누르면 한 번 멈추고 말해요. 모르고 두 번 보내지 않아요.

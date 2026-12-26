@@ -1,0 +1,59 @@
+# Starting in a Node app: servers, scripts, CI
+
+> 한국어: [START-NODE.md](START-NODE.md) · Browser apps: [START.en.md](START.en.md) · The fields of a result and all limits: [START-DETAILS.en.md](START-DETAILS.en.md)
+
+It is the same code as the browser's start path. Two things differ. What a browser keeps is in **one folder** here, and the "person" who keeps the code is **the operator** of the app.
+
+## The code
+
+```ts
+import { startCallGuardNode } from '@proof-kit/call-guard/start/node';
+const cg = await startCallGuardNode({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL,
+  dir: './data',                            // open requests, private states and authority keys, locked. On a disk that stays when the app is deployed again
+  password: process.env.STORE_PASSWORD!,    // what locks dir. 16 characters or more; it cannot be changed
+  recoveryCode: process.env.RECOVERY_CODE,  // made once with `npx call-guard code`. The backups are locked with it
+  backupDir: process.env.BACKUP_DIR,        // another disk or a share. Or backupStore (S3, a database)
+  onChange: (rs) => { for (const r of rs) log(r.advice.text); }, // how a request that was "being checked" ended. Once for each
+}).catch((e) => { log(e.advice?.text ?? String(e)); throw e; }); // it cannot start: the wallet is locked, the password is another one
+for (const r of cg.recovered) log(r.advice.text); // one sentence for each request that was cut off last time
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+const voting = process.argv.includes('--new') ? await cg.joinAsNew(spec, freshPrivateState()) : await cg.join(spec); // --new: the very first time only
+if (!voting.ok) { log(voting.advice.text); await cg.close(); throw new Error(voting.advice.code); }
+const { contract } = voting;
+async function vote(choice: number) {
+  const r = await contract.callTx.vote(choice);            // instead of submitCallTx. It does not throw
+  log(r.ok ? 'Done.' : r.advice.text);
+  return r;                                                // call it again only when r.sendAgain is true
+}
+```
+
+`providers` (your midnight-js providers as they are), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data) and `log` are the app's.
+
+## Once, at the beginning
+
+1. Make a recovery code with `npx call-guard code` and put it in your secret store. **Not where the backups are.** Whoever has the code and the backups can read everything.
+2. Choose `STORE_PASSWORD` and put it in the secret store. If it is too short or too simple, the start says so.
+3. Give `BACKUP_DIR` a folder on **another disk** than `dir`. Inside `dir` it does not start. When it looks like the same disk it warns at every start (`CALL_GUARD_SAME_DISK`; this is also what you see when a share is not mounted).
+4. Start with `--new` only when you take part in the contract for the first time. A state that is there already is not written over; it is joined.
+
+For a tool you start by hand at a terminal you can leave `recoveryCode` out. The first start shows a code once, asks for four letters of it, and takes it off the screen. With no terminal to ask at, it says so and does not start.
+
+## What is kept
+
+- Whenever the process dies, the next start looks at the chain and finishes the request that was cut off.
+- A request whose result nobody heard is stopped once when it is made again, and says so (`already-done`).
+- No request on private state is sent before a backup is in `backupDir`. It prepares that by itself, without asking.
+- Deployments (`cg.deploy`), replacing the authority key (`replaceAuthority`), payments (`transfer`), several steps (`steps`) and moving data in (`adopt`) are the same as in the browser: see [START-DETAILS](START-DETAILS.en.md).
+
+## Good to know
+
+- **Code that tries again.** Only when `r.sendAgain` is true. Otherwise wait for `onChange`. Code that always tries again hears "it is done already" and then sends one more.
+- **A new machine.** With an empty `dir` and the same `RECOVERY_CODE` and `BACKUP_DIR` it goes on from the newest backup by itself. A `dir` that was in use before never takes over by itself: if another machine went on, requests stop with `changed-elsewhere`, and `cg.takeOver()` goes on here.
+- **Several processes** of one computer may share a `dir` (`worker_threads` too). Different computers must not share it. Use one wallet account on one machine at a time.
+- **A Node app that is in use already.** Start with a new `dir` and move the old state and authority key in with `cg.join(spec, { adopt })` ([how](START-DETAILS.en.md#moving-the-data-people-already-have-adopt)). If the app used `createCallGuard`, first run `guard.reconcile()` with the old code until `guard.pending()` is empty: open requests are not moved.
+- **Time.** Each request writes one backup and waits for it. With a fake wallet a request took 0.4 to 0.8 s on the machine it was tested on (without proving and blocks), and 2 to 3 s when other processes sent requests in the same `dir` too.
+- **A program that ends** calls `await cg.close()` last. It finishes the backup that is being written.
+- **When the backup place cannot be reached** the start warns (`CALL_GUARD_BACKUP`) and the first request tries again. If it still cannot be reached the request is not sent: `backup-first`.
+- **A lost password or code** cannot be replaced by anybody. With the password lost, start a new `dir` with the code. With the code lost, this `dir` is the only copy.
+- For data you can lose, write `backup: 'remind'`. Requests then go without a backup.
+- For the pieces alone see [`createCallGuard` in REFERENCE](REFERENCE.en.md#node). They have no deployments, key replacement, payments, steps or backup-first.

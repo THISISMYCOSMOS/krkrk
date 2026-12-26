@@ -1,0 +1,101 @@
+# test/powercut.node.ts, 78d07f8 plus the change of start/filelocks.ts that goes with this log. Two runs: --rounds 40 --control 8, --seed 7 and --seed 11
+as it is      round 1: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 2: 1 request, cut 263 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 3: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 4: 1 request, cut 1005 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+as it is      round 5: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 6: 1 request, cut 674 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 7: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 8: 1 request, cut 1020 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+as it is      round 9: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 10: 1 request, cut 54 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 11: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 12: 1 request, cut 941 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+as it is      round 13: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 14: 1 request, cut 397 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 15: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 16: 1 request, cut 58 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 17: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 18: 1 request, cut 76 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 19: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 20: 1 request, cut 1082 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+as it is      round 21: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 22: 1 request, cut 1070 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+as it is      round 23: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 24: 1 request, cut 584 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 25: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 26: 1 request, cut 497 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 27: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 28: 1 request, cut 603 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 29: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 30: 1 request, cut 666 ms into the last one: the chain has 1, the device 1; pressed again: already-done saved: fine
+as it is      round 31: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 32: 1 request, cut 855 ms into the last one: the chain has 1, the device 1; pressed again: already-done saved: fine
+as it is      round 33: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 34: 1 request, cut 858 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+as it is      round 35: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 36: 1 request, cut 460 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 37: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 38: 1 request, cut 522 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 39: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 40: 1 request, cut 937 ms after "done": the chain has 1, the device 1; pressed again: ok: fine
+AS IT IS: 40 power cuts (13 inside of a request, 2 of them with it on the chain already), 0 wrong
+without fsync round 1: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 2: 1 request, cut 399 ms into the last one: the chain has 0, the device 0; pressed again: waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open: WRONG
+without fsync round 3: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 4: 1 request, cut 530 ms into the last one: the chain has 0, the device 0; pressed again: waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open: WRONG
+without fsync round 5: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 6: 1 request, cut 101 ms into the last one: the chain has 0, the device 0; pressed again: waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open: WRONG
+without fsync round 7: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 8: 1 request, cut 824 ms into the last one: the chain has 1, the device 1; pressed again: already-done saved: fine
+CONTROL, WITHOUT fsync: 8 power cuts (4 inside of a request, 1 of them with it on the chain already), 3 wrong
+as it is      round 1: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 2: 1 request, cut 264 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 3: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 4: 1 request, cut 304 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 5: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 6: 1 request, cut 386 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 7: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 8: 1 request, cut 83 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 9: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 10: 1 request, cut 787 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 11: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 12: 1 request, cut 931 ms into the last one: the chain has 1, the device 1; pressed again: already-done saved: fine
+as it is      round 13: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 14: 1 request, cut 94 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 15: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 16: 1 request, cut 789 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 17: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 18: 1 request, cut 114 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 19: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 20: 1 request, cut 235 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 21: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 22: 1 request, cut 866 ms into the last one: the chain has 1, the device 1; pressed again: already-done saved: fine
+as it is      round 23: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 24: 1 request, cut 298 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 25: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 26: 1 request, cut 395 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 27: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 28: 1 request, cut 391 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 29: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 30: 1 request, cut 570 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 31: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 32: 1 request, cut 706 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 33: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 34: 1 request, cut 432 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 35: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 36: 1 request, cut 527 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 37: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 38: 1 request, cut 735 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+as it is      round 39: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+as it is      round 40: 1 request, cut 439 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+AS IT IS: 40 power cuts (20 inside of a request, 2 of them with it on the chain already), 0 wrong
+without fsync round 1: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 2: 1 request, cut 139 ms into the last one: the chain has 0, the device 0; pressed again: waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open | waiting previous-call-open: WRONG
+without fsync round 3: 2 requests, cut 40 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 4: 1 request, cut 806 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+without fsync round 5: 2 requests, cut 400 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 6: 1 request, cut 850 ms into the last one: the chain has 1, the device 1; pressed again: already-done saved: fine
+without fsync round 7: 2 requests, cut 0 ms after "done": the chain has 2, the device 2; pressed again: ok: fine
+without fsync round 8: 1 request, cut 40 ms into the last one: the chain has 0, the device 0; pressed again: ok: fine
+CONTROL, WITHOUT fsync: 8 power cuts (4 inside of a request, 1 of them with it on the chain already), 1 wrong

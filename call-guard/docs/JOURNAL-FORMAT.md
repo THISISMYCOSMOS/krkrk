@@ -22,7 +22,7 @@
 | `privateStateId` | `string` | reserved | 비공개 상태 id. **빈 문자열이면 비공개 상태가 없는 호출이에요(I56, X2).** 그때 `prevHash`와 `nextHash`는 둘 다 `stateHash(undefined)`이고 `nextPrivateState`는 없어요. 그래서 이 형식을 모르는 옛 판이 정리해도 "이미 저장됨"으로 보고 저장소에 아무것도 쓰지 않아요. |
 | `circuitId` | `string` | reserved | 호출한 회로 이름. 오류 문구와 로그에만 써요. |
 | `phase` | `Phase` | reserved부터 단계마다 | `reserved`·`built`·`submitting`·`submitted` 중 하나. 뒤로 가지 않아요(3절). |
-| `owner` | `Owner` | reserved | 이 호출을 돌리는 쪽. `{ pid, host, run }`. 제출 전 단계에서 "주인이 살아 있나"를 볼 때만 써요. |
+| `owner` | `Owner` | reserved | 이 호출을 돌리는 쪽. `{ pid, host, run, start?, thread? }`. `start`는 프로세스가 시작한 시각, `thread`는 스레드예요(0.2.0부터, I221. 옛 항목에는 없고 그때는 예전 규칙대로 봐요). 제출 전 단계에서 "주인이 살아 있나"를 볼 때만 써요. |
 | `prevHash` | `string?` | built | 호출을 시작할 때 저장돼 있던 비공개 상태의 해시(`stateHash`). 저장 상태가 이것과 다르면 덮어쓰지 않아요(`conflict`). |
 | `nextHash` | `string?` | built | `nextPrivateState`의 해시. 저장 상태가 이미 이것이면 "이미 저장됨"으로 보고 끝내요. |
 | `nextPrivateState` | `unknown?` | built | 거래가 들어가면 저장소에 넣을 새 비공개 상태 자체. 증명 **전에** 적어요. 밖으로 내보내는 사본에서는 빠져요(4절). |
@@ -130,7 +130,8 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `<dir>/salt` | 소금(32바이트, 16진수 문자열). 처음 열 때 한 번만 만들어요: 임시 파일에 쓰고 fsync → `link()` → 폴더 fsync. 다른 프로세스가 반쯤 쓴(빈) 소금을 읽는 순간이 없어요. |
 | `<dir>/<key>.entry` | 항목 하나의 봉투. 보이는 순간 언제나 내용이 다 들어 있어요(아래 `create()`). |
 | `<dir>/<key>.entry.<uuid>.tmp` | `create()`·`put()` 도중에만 있는 임시 파일. |
-| `<dir>/<key>.lock` | `put()`·`remove()`가 몇 밀리초 잡는 키별 작업 잠금. 내용은 `{pid, host, run, at, n}` JSON이고, 역시 임시 파일 + `link()`로 만들어요. |
+| `<dir>/<key>.lock` | `put()`·`remove()`가 몇 밀리초 잡는 키별 작업 잠금. 내용은 `{pid, host, run, start, thread, at, n}` JSON이고, 역시 임시 파일 + `link()`로 만들어요. |
+| `<dir>/<잠금 이름>.<n>.brk` | 잠금 파일의 내용을 바꾸거나 깰 권리(I220). 내용마다 하나만 만들 수 있고, 몇 밀리초 뒤 없어져요. |
 | `<dir>/<key>.hold` | guard가 그 비공개 상태를 읽고 짓고 넘기고 정리하고 쓰는 동안 잡는 키별 프로세스 간 잠금(I18). 지갑의 답과 블록을 기다리는 동안은 놓아요(R5, I49). 내용 형식은 `.lock`과 같아요. |
 | `<dir>/<key>.call.hold` | 호출 잠금(`callLockOf(key)`, R5): `callTx`·`open()`이 시작부터 끝까지 잡아요. 항목이 아니에요. |
 | `<dir>/<key>.go.hold` | 결정 잠금(`goLockOf(key)`, I54, X2): 지갑에 넘기기 전의 단계 쓰기와 `cancel()`이 아주 잠깐 잡아요. 항목이 아니에요. |
@@ -140,9 +141,9 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `get()`: 파일이 없으면 `null`. **빈 파일도 `null`**이에요(옛 판 `create()` 잔해). 풀 수 없으면 `JournalUnreadableError`. 잠그지 않아요.
 - `list()`: `.entry` 파일 전부. 못 읽는 항목은 던지지 않고 `unreadable`에 담아요. 항목은 `createdAt` 순. `listInfo()`는 같은 목록을 `EntryInfo`(평문 `nextPrivateState` 없는 동결 사본)로 돌려줘요.
 - `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 빈 파일이면 그대로 둬요. 저장된 항목의 `id`를 읽지 못하면 아무것도 지우지 않고 던져요(0.1.1, I33 나). `id` 없는 `remove(key)`만 읽지 않고 지워요(읽을 수 없는 항목의 `discard`). 지운 뒤 폴더 fsync. 지운 뒤 fsync가 실패하면 `removed: true`를 실은 오류를 던져요(지워졌지만 지속은 확인 못 함; guard는 이것을 `journal: 'unknown'`으로 알려요, I31).
-- `hold(key)`: guard가 쓰는 프로세스 간 잠금. 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요). 해제가 실패하면(잠금 파일 지우기 `EIO` 등) 그 토큰을 이 프로세스의 "버려진 토큰" 목록에 넣고 오류를 던져요. 같은 프로세스는 그 잠금을 곧바로 다시 잡아요(같은 폴더를 연 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요(0.1.1, I30). 작업 잠금(`.lock`)도 같아요.
+- `hold(key)`: guard가 쓰는 프로세스 간 잠금. **직접 만든 `JournalStore`에도 있어야 해요:** 없으면 Node의 `createCallGuard`가 거절해요(프로세스를 하나만 띄우면 `oneProcess: true`, I226). 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요). 해제가 실패하면(잠금 파일 지우기 `EIO` 등) 그 토큰을 이 프로세스의 "버려진 토큰" 목록에 넣고 오류를 던져요. 같은 프로세스는 그 잠금을 곧바로 다시 잡아요(같은 폴더를 연 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요(0.1.1, I30). 작업 잠금(`.lock`)도 같아요.
 - `reopenable()`(S8, I31): 재시작 뒤 이 폴더의 항목을 읽을 수 있는지 봐요. 소금 파일을 다시 읽어, 없거나 못 읽거나 이 저장소가 열 때 읽은 소금과 다르면(다른 프로세스가 폴더를 지우고 다시 만듦) 그 이유를, 아니면 `null`을 돌려줘요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요. `JournalStore`의 선택 메서드라 메모리 저장소에는 없어요(IndexedDB는 아래).
-- 잠금이 버려졌다고 보는 경우: 같은 호스트에서 그 pid가 죽었거나, pid가 이 프로세스와 같은데 `run`이 다름(재시작), 마지막 부팅 전에 잡힘(`os.uptime()`), 내용이 깨짐, 또는 한도보다 오래됨(작업 잠금 30초, `hold`는 `holdStaleMs` 기본 30분: 다른 호스트는 살았는지 못 봐서 한도까지 기다려요). 버릴 때는 잠금 파일을 고유한 이름으로 `rename` 하고(원자적), 옮긴 내용이 버리기로 판단한 그 내용인지 확인해요. 그 사이 다른 쪽이 새 잠금을 잡았으면 `link()`로 되돌려 놓아요.
+- 잠금이 버려졌다고 보는 경우: 같은 호스트에서 그 pid가 죽었거나, pid는 있지만 `start`가 달라 다른 프로세스임(재시작, 다시 쓰인 pid), 그 스레드만 끝났음(Linux), 마지막 부팅 전에 잡힘(`os.uptime()`), 내용이 깨짐, 또는 한도보다 오래됨(작업 잠금 30초, `hold`는 `holdStaleMs` 기본 30분: 다른 호스트는 살았는지 못 봐서 한도까지 기다려요). 버릴 때는 그 내용의 `.brk`를 먼저 만들고, 만든 하나만 내용을 다시 확인한 뒤 지워요. 그래서 여럿이 함께 깨도 새로 잡힌 잠금은 지워지지 않아요(I220. 0.1.1까지는 `rename` 뒤 확인이라 셋 이상이면 둘이 쥘 수 있었어요).
 - `FileJournalStore.open(dir, password, { readOnly: true })`: 폴더나 `salt`가 없으면 던지고, 폴더·소금·잠금을 만들지 않아요. `get`·`list`·`listInfo`만 되고 `create`·`put`·`remove`·`hold`는 던져요(`doctor`가 써요).
 - 남는 전제: 파일 시스템이 `link()`·`rename()`을 원자적으로 해야 해요(로컬 파일 시스템은 그래요. NFS 등 네트워크 파일 시스템은 전제 밖). `link()`를 못 하는 파일 시스템(일부 FAT·exFAT)에서는 `create()`가 던져요.
 
@@ -183,7 +184,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `privateStateId` | 있음(비공개 상태가 없는 호출은 빈 문자열) | 예 |
 | `circuitId` | 있음 | 예 |
 | `phase` | 있음 | 예 |
-| `owner` (`pid`, `host`, `run`) | 있음 | 예(얼린 복사본) |
+| `owner` (`pid`, `host`, `run`, 선택 `start`·`thread`) | 있음 | 예(얼린 복사본) |
 | `prevHash` | 있음 | 예 |
 | `nextHash` | 있음 | 예 |
 | `nextPrivateState` | 있음 | **아니요**(I25) |

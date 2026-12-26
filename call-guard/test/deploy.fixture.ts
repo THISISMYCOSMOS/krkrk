@@ -51,7 +51,10 @@ export interface More extends Partial<StartEnvironment> { opts?: Partial<StartOp
 /** One device: `open` a page on it; `died()` is the same device after its process ended, wherever that was. */
 export class Device {
   io: WorldIo; made: Made[]; life = new Life(); level: Disk; journal: Journal; deploys: Journal; locks = isolatedLocks();
+  /** test/situations.node.fixture.ts: the same device under the Node start path. `heir`: `to` is `from` after its process ended. */
+  static node?: { start(d: Device, opts: StartOptions, env: StartEnvironment): Promise<StartSession>; heir(from: Device, to: Device): void };
   constructor(io: WorldIo, made: Made[] = [], from?: Device) {
+    if (from) Device.node?.heir(from, this);
     this.io = io; this.made = made; this.level = new Disk(this.life);
     this.journal = new Journal(this.life, 'calls', from?.journal); this.deploys = new Journal(this.life, 'deploys', from?.deploys);
   }
@@ -68,7 +71,7 @@ export class Device {
     const providers = fakeProviders(io, hooks, { networkId: networkId ?? 'undeployed', ...(ttlSeconds ? { ttlSeconds } : {}) });
     if (coin) providers.walletProvider.getCoinPublicKey = coin;
     const submit = providers.midnightProvider.submitTx; providers.midnightProvider.submitTx = async (tx) => { life.handing = tx.id; life.step('hand over'); const id = await submit(tx); life.step('answered'); return id; };
-    return startCallGuard({ backup: 'remind', providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts }, {
+    return (Device.node ? (o: StartOptions, e: StartEnvironment) => Device.node!.start(this, o, e) : startCallGuard)({ backup: 'remind', providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts }, {
       journal: this.journal, deployJournal: this.deploys, liveness: pageLiveness(this.locks), locks: this.locks, levelFactory: () => this.level, password: () => PW, chain: chainOf(io), sdk: sdkOf(io, hooks), find: fakeFind(),
       buildDeploy: buildDeploy(io, made), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...env });
   }

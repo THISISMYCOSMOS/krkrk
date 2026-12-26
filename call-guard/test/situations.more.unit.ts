@@ -4,7 +4,7 @@
 //   node test/situations.more.unit.ts [part of an id...]
 import assert from 'node:assert/strict';
 import { ACTS, HOUR, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, rejected, sentence, stateKept, statuses, until, wait, type Page } from './situations.fixture.ts';
-import { cells, type Cell } from './situations.run.ts';
+import { cells, type Cell, type Job } from './situations.run.ts';
 import { X } from './situations.x.ts';
 import { PW, pageLiveness } from './deploy.fixture.ts';
 import { fakeProviders } from './start.fixture.ts';
@@ -196,4 +196,5 @@ const jobs = [
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, run: (x: X) => JOIN[col](x, row) }))),
   ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })), { row: 'cancel', col: 's-old', run: stopOld },
 ];
-await cells('b', jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } })));
+export const MORE: Job[] = jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } }));
+if (process.argv[1]?.endsWith('situations.more.unit.ts')) await cells('b', MORE);

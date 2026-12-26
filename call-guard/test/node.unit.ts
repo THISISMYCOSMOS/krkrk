@@ -1,0 +1,114 @@
+// The Node start path (start/node.ts, I222-I225) in one process: what it does by default, what it refuses, and who "the person" is.
+//   node test/node.unit.ts
+import './fast-kdf.ts';
+import assert from 'node:assert/strict';
+import fs, { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSession } from '../start/node.ts';
+import { PW, edit } from './start.fixture.ts';
+import { SPEC, dirWorld, handed, openNode } from './node.fixture.ts';
+import { said } from './backup-first.fixture.ts';
+
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'cg-node-')), ok = (m: string) => console.log(`ok ${m}`);
+const place = () => { const at = tmp(); return { world: path.join(at, 'world'), dir: path.join(at, 'data'), backupDir: path.join(at, 'backup') }; };
+const refused = async (p: Promise<unknown>, code: string, text: RegExp) => { await assert.rejects(p, (e: any) => { assert.ok(e instanceof StartError, String(e)); assert.equal(e.advice.code, code); assert.match(e.advice.text, text); return true; }); };
+const first = async (s: StartSession) => { const j = await s.joinAsNew(SPEC, { votes: 0 }); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); return j.contract; };
+const again = async (s: StartSession) => { const j = await s.join(SPEC); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); return j.contract; };
+const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contractAddress).get('voter') as any)?.votes;
+
+{ // the whole of it, without a screen
+  const { backupDir, ...w } = place(), code = await newRecoveryCode();
+  let s = await openNode(w, { backupDir, recoveryCode: code }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
+  assert.equal(readdirSync(backupDir).length, 1, 'one envelope'); assert.equal(handed(w.world).length, 2);
+  s = await openNode(w, { backupDir, recoveryCode: code }); assert.equal(await votes(s), 2, 'after a restart'); assert.deepEqual(s.recovered, []); await s.close();
+  const other = { ...w, dir: path.join(path.dirname(w.dir), 'data-2') };
+  s = await openNode(other, { backupDir, recoveryCode: code }); assert.equal(await votes(s), 2, 'a new machine with the same secret goes on from the backup'); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
+  s = await openNode(w, { backupDir, recoveryCode: code }); for (let i = 0; i < 4; i++) { const r = await (await again(s)).callTx.vote(); assert.equal(said(r), 'not-sent changed-elsewhere again', 'the old machine does not take over by itself, however often it is asked'); } assert.equal(handed(w.world).length, 3);
+  assert.ok((await s.takeOver()).ok); assert.equal(said(await (await again(s)).callTx.vote()), 'ok', 'only when somebody says so'); assert.equal(await votes(s), 4); await s.close();
+  ok('I225 with recoveryCode: the first request goes with nobody at a screen; after a restart it is all there; a new machine with the same secret goes on; the old one stops');
+}
+
+{ // a dir that cannot be used says so at the start, not at the first request
+  const { backupDir, ...w } = place(), recoveryCode = await newRecoveryCode(), real = fs.linkSync;
+  (fs as any).linkSync = () => { throw Object.assign(new Error('EPERM: operation not permitted, link'), { code: 'EPERM', syscall: 'link' }); }; syncBuiltinESMExports();
+  try { await refused(openNode(w, { backupDir, recoveryCode }), 'app-config', /hard links.*Nothing was sent/); } finally { (fs as any).linkSync = real; syncBuiltinESMExports(); }
+  const file = path.join(tmp(), 'file'); writeFileSync(file, ''); await refused(openNode({ ...w, dir: file }, { backupDir, recoveryCode }), 'app-config', /cannot be written.*Nothing was sent/);
+  const s = await openNode(w, { backupDir, recoveryCode }); assert.deepEqual(readdirSync(path.join(w.dir, 'node-dapp-call-guard')).filter((f) => f.startsWith('.')), []); await s.close();
+  ok('I225 a dir on a disk without hard links, or that cannot be written to: a sentence with what to do, before anything');
+}
+
+{ // what it refuses, and says what to do; nothing is made by then but the folder
+  const { backupDir, ...w } = place(), code = await newRecoveryCode();
+  await refused(openNode(w, {}), 'app-config', /backupDir/); await refused(openNode(w, { backupDir }), 'app-config', /npx call-guard code/);
+  await refused(openNode(w, { backupDir, recoveryCode: `${code.slice(0, -1)}${code.at(-1) === 'A' ? 'B' : 'A'}` }), 'app-config', /not a recovery code/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'short' }), 'app-config', /16 characters/);
+  await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'backup'), recoveryCode: code }), /inside dir/); await assert.rejects(openNode(w, { backupDir: path.join(backupDir, 'not', 'mounted'), recoveryCode: code }), /is the disk or the share/);
+  await assert.rejects(openNode(w, { backupDir, backupStore: folderStore(backupDir), recoveryCode: code }), /not both/); await assert.rejects(openNode({ ...w, dir: '' }, { backupDir }), /dir .* is required/); await assert.rejects(openNode(w, { name: '../up', backupDir }), /name must be/);
+  const s = await openNode(w, { backupDir, recoveryCode: async () => code.toLowerCase() }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
+  await refused(openNode(w, { backupDir, recoveryCode: await newRecoveryCode() }), 'backup-code-wrong', /started with/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'Another-Pass-2026!x' }), 'device-secret-changed', /another password/);
+  const t = await openNode(w, { backupDir }); assert.equal(said(await (await again(t)).callTx.vote()), 'ok', 'a folder that has its code needs none at the start'); await t.close();
+  ok('I225 no place, no code, a weak or another password, another code, a backup folder inside the data or on a disk that is not there: each refused at the start with what to do');
+}
+
+{ // on the same disk: it goes, and the operator is told at every start
+  const { backupDir, ...w } = place(), code = await newRecoveryCode(), warned: string[] = [], note = (e: any) => { if (e.code === 'CALL_GUARD_SAME_DISK') warned.push(e.message); }; process.on('warning', note);
+  await (await openNode(w, { backupDir, recoveryCode: code })).close(); assert.equal(warned.length, 1); assert.ok(warned[0].includes(backupDir) && /same disk/.test(warned[0]));
+  const shm = existsSync('/dev/shm') && statSync('/dev/shm').dev !== statSync(tmpdir()).dev ? mkdtempSync('/dev/shm/cg-node-') : undefined;
+  if (shm) try { await (await openNode({ ...w, dir: `${w.dir}-2` }, { backupDir: path.join(shm, 'b'), recoveryCode: await newRecoveryCode() })).close(); assert.equal(warned.length, 1, 'another disk: nothing to say'); } finally { rmSync(shm, { recursive: true, force: true }); }
+  process.off('warning', note); ok(`I224 a backup folder on the disk of the data (a share that is not mounted looks like this) is said at the start${shm ? '; on another disk nothing is' : ' (no second disk here)'}`);
+}
+
+{ // F29: the same letters
+  const { backupDir, ...w } = place(), code = await newRecoveryCode(), pw = 'Cañón-Passphrase-Ünï-7391'; assert.notEqual(pw.normalize('NFC'), pw.normalize('NFD'));
+  let s = await openNode(w, { backupDir, recoveryCode: code, password: pw.normalize('NFD') }); await (await first(s)).callTx.vote(); await s.close();
+  s = await openNode(w, { backupDir, recoveryCode: code, password: () => pw.normalize('NFC') }); assert.equal(await votes(s), 1); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
+  ok('F29 the password in another Unicode form of the same letters opens the same folder');
+}
+
+{ // a terminal: once
+  const { PassThrough } = await import('node:stream'); const { backupDir, ...w } = place();
+  const input = new PassThrough(), output = new PassThrough(); let out = '', code = '', wrong = true, shown = 0;
+  output.on('data', (b) => {
+    const text = String(b); out += text; const c = /[0-9A-Z]{4}(-[0-9A-Z]{4}){6}/.exec(text); if (c) { code = c[0]; shown++; }
+    if (/Press Enter/.test(text)) setTimeout(() => input.write('\n'), 5);
+    const q = /the (first|second|third|fourth|fifth|sixth|\d)\w* group/.exec(text), n = q ? ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].indexOf(q[1]) + 1 || Number(q[1]) : 0; if (n && !/Press Enter/.test(text) && code) setTimeout(() => { input.write(wrong ? 'ZZZZ\n' : `${code.split('-')[n - 1]}\n`); wrong = false; }, 5);
+  });
+  const s = await openNode(w, { backupDir, screen: terminalScreen({ lang: 'en', input, output }) }); assert.ok(code, 'the code was shown'); assert.equal(shown, 1, 'once');
+  assert.ok(out.indexOf('\x1b[?1049h') < out.indexOf(code) && out.indexOf(code) < out.indexOf('\x1b[?1049l'), 'on the second screen, which is gone afterwards'); assert.equal(out.split(code).length, 2);
+  assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
+  const t = await openNode(w, { backupDir }); assert.equal(said(await (await again(t)).callTx.vote()), 'ok', 'later as a service, without a terminal'); await t.close();
+  const u = await openNode({ ...w, dir: `${w.dir}-2` }, { backupDir, recoveryCode: code }); assert.equal(await votes(u), 2, 'the code that was written down opens it elsewhere'); await u.close();
+  ok('I225 at a terminal: the code is shown once, on a screen that is gone afterwards, a part of it is asked back, and from then on the app starts without one');
+}
+
+{ // the place is not there now
+  const { backupDir, ...w } = place(), code = await newRecoveryCode(), real = folderStore((await import('node:fs')).mkdtempSync(path.join(tmpdir(), 'cg-node-s-'))); let down = true;
+  const backupStore = Object.fromEntries((['get', 'put', 'delete'] as const).map((k) => [k, async (...a: any[]) => { if (down) throw new Error('ECONNREFUSED'); return (real[k] as any)(...a); }])) as any;
+  const warned: string[] = [], note = (e: any) => { if (e.code === 'CALL_GUARD_BACKUP') warned.push(e.message); }; process.on('warning', note); const needs: string[] = [];
+  const s = await openNode({ ...w, env: { timing: { fileMs: 1_000, laterMs: 1_000 } } }, { backupStore, recoveryCode: code, onBackupNeeded: (n) => { needs.push(n.advice.text); } }); await new Promise((r) => setTimeout(r, 10)); process.off('warning', note);
+  assert.equal(warned.length, 1); assert.match(warned[0], /could not be reached/i); const c = await first(s), r = await c.callTx.vote(); assert.equal(r.ok, false); assert.equal(handed(w.world).length, 0, said(r)); assert.equal((r as any).sendAgain, true);
+  down = false; let last = ''; for (let i = 0; i < 100 && last !== 'ok'; i++) { last = said(await c.callTx.vote()); if (process.env.SAY) console.log(i, performance.now().toFixed(0), last); await new Promise((x) => setTimeout(x, 20)); } assert.equal(last, 'ok', 'there again: the set-up is done by itself'); await s.close();
+  ok('I225 the backup place cannot be reached at the start: the app starts with a warning, nothing goes, and once it is there requests go without anybody doing anything');
+}
+
+{ // two copies of the session in one process (as two tabs), backup: 'remind', close()
+  const { backupDir, ...w } = place(), code = await newRecoveryCode(), o = { backupDir, recoveryCode: code };
+  const [a, b] = await Promise.all([openNode(w, o), openNode(w, o)]); const [x, y] = await Promise.all([a.joinAsNew(SPEC, { votes: 0 }), b.joinAsNew(SPEC, { votes: 0 })]); assert.ok(x.ok && y.ok, 'both started a new folder at once');
+  const rs = await Promise.all([x.contract.callTx.vote(), y.contract.callTx.vote()]); const sent = handed(w.world).length; assert.ok(rs.filter((r) => r.ok).length === sent && sent >= 1, rs.map(said).join(' | ')); assert.equal(await votes(a), sent);
+  await Promise.all([a.close(), b.close()]);
+  const box = await openNode({ ...w, dir: `${w.dir}-2` }, o); assert.deepEqual(box.recovered, [], 'close() left nothing in the envelope that was told already'); assert.equal(await votes(box), sent); await box.close();
+  const r = place(), s = await openNode({ world: r.world, dir: r.dir }, { backup: 'remind' }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok', "backup: 'remind' asks for nothing"); await s.close(); assert.equal(existsSync(r.backupDir), false);
+  ok('F11 two sessions that start a new folder at the same moment; close() leaves the envelope without what was told; backup: "remind" goes without one');
+}
+{ // an app that had the official store before (with createCallGuard or without): its data and its signing key move in, once
+  const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, at = path.join(path.dirname(w.dir), 'old-store'), key = `0${'7'.repeat(63)}`;
+  const { levelPrivateStateProvider } = await import('@midnightntwrk/midnight-js-level-private-state-provider'), { Level } = await import('level');
+  const store = () => levelPrivateStateProvider<string, any>({ midnightDbName: at, accountId: 'the-old-account', privateStoragePasswordProvider: () => 'An-Old-Password-2025!', levelFactory: (n: string) => new Level(n) as any });
+  await store().forContract(SPEC.contractAddress as any).set('voter', { votes: 5 }); await store().setSigningKey(SPEC.contractAddress as any, key as any); let asked = 0;
+  const adopt = async () => { asked++; const old = store(); return { state: await old.forContract(SPEC.contractAddress as any).get('voter'), signingKey: await old.getSigningKey(SPEC.contractAddress as any) as any }; };
+  for (const n of [6, 7]) { const s = await openNode(w, o), j = await s.join(SPEC, { adopt }); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); assert.equal(said(await j.contract.callTx.vote()), 'ok'); assert.equal(await votes(s), n); assert.deepEqual(await s.vault.getSigningKey(SPEC.contractAddress as any), await store().getSigningKey(SPEC.contractAddress as any)); await s.close(); }
+  assert.equal(asked, 1, 'only when nothing was here'); assert.deepEqual(await store().forContract(SPEC.contractAddress as any).get('voter'), { votes: 5 }, 'the old store is left as it was');
+  ok('I180 data of the official Level store of an older Node app moves in with its signing key, once');
+}
+void PW; void edit; void dirWorld;

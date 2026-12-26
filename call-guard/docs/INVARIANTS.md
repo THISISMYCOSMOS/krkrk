@@ -197,6 +197,13 @@
 | I208 | 사본이 없는 값이 있으면 다시 쓰고, 사람에게 말해요 **(새로, 0.2.0, vault와 시작 길)** |
 | I209 | 두 기기를 가리지 못하는 백업 저장소는 첫 백업에서 거절해요 **(새로, 0.2.0, 시작 길)** |
 | I210 | 옮겨 온 뒤 예전 저장소가 바뀌었으면 이어받거나 사람에게 물어요 **(새로, 0.2.0, 시작 길)** |
+| I220 | 잠금 파일은 그것을 바꿀 권리를 먼저 얻은 하나만 바꾸거나 깨요 **(새로, 0.2.0, Node)** |
+| I221 | 잠금의 주인은 pid가 아니라 "언제 시작한 프로세스의 어느 스레드"예요 **(새로, 0.2.0, Node)** |
+| I222 | Node 시작 길의 잠금은 운영 체제가 쥐고 있어서, 주인이 끝나면 곧 풀리고 멈춰 있으면 안 풀려요 **(새로, 0.2.0, Node)** |
+| I223 | Node 시작 길이 적었다고 한 것은 디스크에 있고, 값은 두 자리에 있어요 **(새로, 0.2.0, Node)** |
+| I224 | 백업 폴더에는 읽은 것 위에만 써요. 데이터와 같은 디스크면 말해요 **(새로, 0.2.0, Node)** |
+| I225 | 화면이 없는 곳에서도 백업과 코드가 먼저예요. 쓰던 기계는 스스로 넘겨받지 않아요 **(새로, 0.2.0, Node)** |
+| I226 | 프로세스 사이를 지킬 수 없는 일지는 받지 않아요. 일지가 갈라진 저장소는 말해요 **(새로, 0.2.0, Node)** |
 
 ---
 
@@ -228,7 +235,7 @@
 - **지키는 곳:** `src/core/decide.ts:61-63`. 저장 상태는 체인이 SucceedEntirely일 때 판정 직전에 읽어요(`src/guard.ts:172`).
 - **검사:** prop `I2/I8 save only on SucceedEntirely and only over prevHash`; runtime `checkDecision`; model은 앱이 직접 상태를 쓰는 단계(`external`)를 섞고, 저장소 `set`마다 "덮어쓰는 값 = 이 후보가 만들어진 바탕"을 봐요.
 - **예외(사람의 결정):** `resolve('store' | {set})`는 개발자가 고른 덮어쓰기라 이 조건 밖이에요. I11이 대신 지켜요.
-- **남은 틈(좁힘, T10 2차):** "읽고 판정하고 쓰기"는 비공개 상태 저장소 차원에서 원자적이지 않아요. 같은 프로세스 안은 I18의 `HELD`가, **같은 파일 일지 폴더를 쓰는 다른 프로세스**는 이제 I18의 프로세스 간 `hold`(`<key>.hold`)가 막아요: 한 키의 `settle`은 한 번에 한 프로세스만 해요. 실제 2프로세스 시험 `test/twoproc/twoproc.ts`(덮어쓰기 감지기 포함) 3경우 × 50회를 씨앗 둘로 돌려 둘 다 50/50(`test/logs/twoproc-fixed.txt`, `twoproc-fixed2.txt`). 남는 것: ① 프로세스마다 **다른** 일지 폴더(또는 `hold`가 없는 직접 만든 `JournalStore`)로 같은 비공개 상태 저장소를 쓰면 못 막아요. ② 앱이 guard 밖에서 저장소에 직접 쓰는 경우(`conflict`로 잡히지만 읽기-쓰기 사이 창은 남음). ③ `hold`는 F2부터 쥔 쪽이 `holdStaleMs / 3`마다 시각을 새로 적어요. 그래서 살아 있는 주인의 `hold`는 호출이 아무리 길어도(증명·기다림) 깨지지 않아요. `holdStaleMs`(기본 30분) 동안 새로 적히지 않은 `hold`만 나이로 깨요: 다른 호스트(NFS 등)의 죽은 주인, 재사용된 pid, 그리고 **30분 넘게 멈춘(얼어붙은) 프로세스**. 마지막 경우에 멈춘 주인이 깨어나 계속하면 겹칠 수 있어요(F까지는 같은 호스트의 살아 있는 주인도 30분 뒤 깨졌어요, Fable F 권장 3).
+- **남은 틈(좁힘, T10 2차):** "읽고 판정하고 쓰기"는 비공개 상태 저장소 차원에서 원자적이지 않아요. 같은 프로세스 안은 I18의 `HELD`가, **같은 파일 일지 폴더를 쓰는 다른 프로세스**는 이제 I18의 프로세스 간 `hold`(`<key>.hold`)가 막아요: 한 키의 `settle`은 한 번에 한 프로세스만 해요. 실제 2프로세스 시험 `test/twoproc/twoproc.ts`(덮어쓰기 감지기 포함) 3경우 × 50회를 씨앗 둘로 돌려 둘 다 50/50(`test/logs/twoproc-fixed.txt`, `twoproc-fixed2.txt`). 남는 것: ① 프로세스마다 **다른** 일지 폴더로 같은 비공개 상태 저장소를 쓰면 경고만 해요(I226. `hold`가 없는 직접 만든 `JournalStore`는 시작할 때 거절해요). 시작 길은 폴더를 하나로 정해서 해당이 없어요(I222). ② 앱이 guard 밖에서 저장소에 직접 쓰는 경우(`conflict`로 잡히지만 읽기-쓰기 사이 창은 남음). ③ `hold`는 F2부터 쥔 쪽이 `holdStaleMs / 3`마다 시각을 새로 적어요. 그래서 살아 있는 주인의 `hold`는 호출이 아무리 길어도(증명·기다림) 깨지지 않아요. `holdStaleMs`(기본 30분) 동안 새로 적히지 않은 `hold`만 나이로 깨요: 다른 호스트(NFS 등)의 죽은 주인, Linux가 아닌 곳에서 재사용된 pid(I221), 그리고 **30분 넘게 멈춘(얼어붙은) 프로세스**. 마지막 경우에 멈춘 주인이 깨어나 계속하면 겹칠 수 있어요(F까지는 같은 호스트의 살아 있는 주인도 30분 뒤 깨졌어요, Fable F 권장 3).
 
 ### I3. 바이트가 노드로 가기 전에 일지가 지속 저장돼 있어요
 
@@ -237,7 +244,8 @@
 - **지키는 곳:** `src/guard.ts:268-269`(`update`가 `put`을 기다린 뒤에야 다음 줄).
 - **지속의 뜻(12/20 2차 필수 5):** 프로세스 죽음·탭 닫기뿐 아니라 **OS 충돌·전원 차단**까지. `FileJournalStore`는 내용을 보이게 하기 전에 fsync하고, 이름이 바뀐 뒤 디렉터리를 fsync해요: `create`는 임시 파일 쓰기 → 임시 파일 fsync → `link(tmp, <key>.entry)` → 디렉터리 fsync(T10 2차, `src/journal/file.ts` `create`·`linkNew`; 0.1.0-rc1의 `O_EXCL` 열기 → 쓰기는 그 사이 빈 파일이 다른 프로세스에 보였어요), `put`은 임시 파일 쓰기 → 임시 파일 fsync → rename(이름이 사라졌으면 `link`) → 디렉터리 fsync, `remove`도 디렉터리 fsync, 소금 파일도 임시 파일 → fsync → `link`. 디렉터리 fsync를 지원하지 않는 곳(Windows: 디렉터리 열기·fsync에서 `EISDIR`/`EPERM`, 일부 파일 시스템 `EINVAL`/`ENOTSUP`/`EBADF`)은 건너뛰어요(`syncDir`, `:27-32`); 그 밖의 오류(`EIO` 등)는 던져요. IndexedDB는 `durability: 'strict'`예요.
 - **검사:** runtime `checkSubmittable`(`src/core/invariants.ts:64`, `src/guard.ts:269`)이 제출 직전에 일지를 **다시 읽어** 확인해요; model의 가짜 노드가 바이트를 받는 순간 일지를 봐요(`submitting` 쓰기를 빼면 model이 바로 잡아요); unit `journal.unit.ts` "I3 file journal"(`node:fs`를 감싸 순서를 기록: 소금·create = 임시 fsync, link, 디렉터리 fsync; put = 임시 fsync, rename, 디렉터리 fsync; 디렉터리 fsync `EISDIR`·`EPERM`은 넘어가고 쓰기 성공, `EIO`는 던짐).
-- **기계로 못 보는 것:** 실제 전원 차단은 시험하지 않았어요(호출 순서만 봐요). rename의 원자성과 fsync가 정말 디스크에 닿는다는 건 OS·파일 시스템 전제예요. 디렉터리 fsync를 건너뛰는 플랫폼에서는 전원 차단 때 rename이 사라질 수 있어요(내용은 fsync됨). `create` 뒤 디렉터리 fsync가 `EIO`로 실패하면 파일은 이미 있는데 `callTx`가 던져, 살아 있는 주인의 `reserved`가 남아요(I20 남은 틈과 같은 꼴, `maxBuildMs` 뒤 풀림). `link()`를 못 하는 파일 시스템(일부 FAT·exFAT, 일부 네트워크 파일 시스템)에서는 `create`가 던져요(안전한 쪽: 호출이 시작되지 않음). 잠금 파일(`.lock`·`.hold`)은 fsync하지 않아요: 충돌 뒤엔 주인이 없으니 버려진 잠금으로 깨져요(I18).
+- **전원 차단:** Node의 시작 길을 ext4 디스크 그림 위에서 요청 도중에 80번 끊었고 잘못된 것이 0이었어요(`test/powercut.node.ts`, `test/logs/powercut-node.txt`. fsync를 끈 대조는 16번 가운데 4번).
+- **기계로 못 보는 것:** 실제 기계의 전원은 뽑지 않았어요. 그림을 뜬 파일 시스템은 ext4 하나예요. rename의 원자성과 fsync가 정말 디스크에 닿는다는 건 OS·파일 시스템 전제예요. 디렉터리 fsync를 건너뛰는 플랫폼에서는 전원 차단 때 rename이 사라질 수 있어요(내용은 fsync됨). `create` 뒤 디렉터리 fsync가 `EIO`로 실패하면 파일은 이미 있는데 `callTx`가 던져, 살아 있는 주인의 `reserved`가 남아요(I20 남은 틈과 같은 꼴, `maxBuildMs` 뒤 풀림). `link()`를 못 하는 파일 시스템(일부 FAT·exFAT, 일부 네트워크 파일 시스템)에서는 `create`가 던져요(안전한 쪽: 호출이 시작되지 않음). 잠금 파일(`.lock`·`.hold`)은 fsync하지 않아요: 충돌 뒤엔 주인이 없으니 버려진 잠금으로 깨져요(I18).
 
 ### I4. 거래 번호와 TTL은 제출 전에 적혀 있어요
 
@@ -286,9 +294,9 @@
 - **0.1.0 코드:** `file.ts:130`의 `catch { cur = undefined }`가 복호화 실패뿐 아니라 `EIO`도 삼키고 덮어써요. `remove(k, id)`도 읽기 실패 뒤 지워요. `memory.ts`도 같아요. IndexedDB는 `#id` 칸으로 비교하지만, 항목이 있는데 `#id`가 없으면 그냥 덮고 지워요(Astra 8229cb2 가정 4-1). 고치는 일은 J 갈래(MASTER-PLAN A10)예요.
 - **왜:** 늦게 뜬 `reconcile`이 다른 호출의 새 일지를 지우면 I3가 깨져요.
 - **지키는 곳:** 저장소 `put`/`remove`(`src/journal/memory.ts`, `src/journal/file.ts`, `src/journal/indexeddb.ts`), guard의 `journal.remove(…, e.id)` 호출부(`settle`, `callTxLocked`, `resolveLocked`, `discardLocked`).
-- **찾은 구멍(T3 버그 2, T10 2차 고침):** 0.1.0-rc1의 파일 `remove(k, id)`는 `get()`으로 id를 보고 나서 `rmSync` 했어요. 그 사이 다른 프로세스가 그 항목을 지우고 같은 키로 **새 항목**을 만들면, 늦은 `rmSync`가 새 항목을 지웠어요(2프로세스 시험 case 3, 50회 중 1회: 정리하는 쪽이 옛 id로 지우는 동안 호출하는 쪽이 이미 정리하고 다음 호출을 예약함). `put`의 확인-rename도 같은 꼴이었어요. 고친 것: `put`·`remove`는 키별 **작업 잠금**(`<key>.lock`, 완성된 임시 파일을 `link()`, 내용은 pid·호스트·실행 난수) 아래에서 다시 읽어 id를 보고 rename/unlink 해요. 잠금을 쥔 동안 다른 `put`·`remove`는 끼어들 수 없고, `create`(잠그지 않음)는 이름이 있는 동안 실패하니 확인과 실행 사이에 새 항목이 생길 수 없어요. `put`은 이름이 사라졌으면 `link()`로만 다시 만들어서, 그 사이 `create`가 이긴 이름을 덮지 않아요(`EEXIST` → `JournalOwnershipError`). 주인이 죽은 잠금(같은 호스트의 죽은 pid, 같은 pid의 다른 실행, 부팅 전, 깨진 내용, 30초 넘음)은 `rename`-확인으로 깨요.
+- **찾은 구멍(T3 버그 2, T10 2차 고침):** 0.1.0-rc1의 파일 `remove(k, id)`는 `get()`으로 id를 보고 나서 `rmSync` 했어요. 그 사이 다른 프로세스가 그 항목을 지우고 같은 키로 **새 항목**을 만들면, 늦은 `rmSync`가 새 항목을 지웠어요(2프로세스 시험 case 3, 50회 중 1회: 정리하는 쪽이 옛 id로 지우는 동안 호출하는 쪽이 이미 정리하고 다음 호출을 예약함). `put`의 확인-rename도 같은 꼴이었어요. 고친 것: `put`·`remove`는 키별 **작업 잠금**(`<key>.lock`, 완성된 임시 파일을 `link()`, 내용은 pid·호스트·실행 난수) 아래에서 다시 읽어 id를 보고 rename/unlink 해요. 잠금을 쥔 동안 다른 `put`·`remove`는 끼어들 수 없고, `create`(잠그지 않음)는 이름이 있는 동안 실패하니 확인과 실행 사이에 새 항목이 생길 수 없어요. `put`은 이름이 사라졌으면 `link()`로만 다시 만들어서, 그 사이 `create`가 이긴 이름을 덮지 않아요(`EEXIST` → `JournalOwnershipError`). 주인이 죽은 잠금(같은 호스트의 죽은 pid, 같은 pid의 다른 실행, 부팅 전, 깨진 내용, 30초 넘음)은 깰 권리를 먼저 얻은 하나만 깨요(I220. 전에는 `rename`-확인이었어요).
 - **검사:** unit `settle.unit.ts`(늦은 reconcile); unit `journal-xproc.unit.ts` "2 processes x 400 …"(서로 남의 id로 `remove`를 섞음: 잃은 항목 0), "put/remove id-conditional; put re-creates a removed entry only if the name is still free", "locks: live holder blocks … remove waits"; `test/twoproc/repro-stale-remove.ts`(고치기 전 종료 1, 지금 0); 2프로세스 시험 case 3 50/50 × 2; model(guard가 남의 항목에 `put` 시도, 항목이 있는데 id 없이 `remove` 하면 위반). 변이 X11(잠금 안 재확인 없앰)을 repro가 잡아요.
-- **남은 틈:** ① 잠금 깨기 경합: 주인이 죽은 잠금을 **셋 이상**이 같은 순간 깨려 하면, 되돌려 놓는 사이에 셋째가 잠금을 잡아 둘이 동시에 쥘 수 있어요(충돌 직후 + 3프로세스 + 마이크로초 창; 시험 안 함). 같은 경합에서 살아 있는 주인의 잠금이 되돌려지지 못하면 그 주인 프로세스가 `unlock`을 못 해 최대 30초(작업)·`holdStaleMs`(hold) 동안 막힐 수 있어요. ② 다른 호스트의 잠금은 살았는지 못 봐서 한도(30초)를 넘겨야 깨요. 몇 밀리초 걸리는 작업이라 실제로 겹치려면 30초 넘게 멈춘 프로세스가 필요해요. ③ 전제: `link()`·`rename()`이 원자적인 로컬 파일 시스템. IndexedDB는 한 트랜잭션이라 정확해요.
+- **남은 틈:** ① 잠금 깨기 경합은 I220이 없앴어요(전에는 주인이 죽은 잠금을 셋 이상이 함께 깨면 둘이 쥐었어요. 네 프로세스로 300번 가운데 24번을 봤어요). ② 다른 호스트의 잠금은 살았는지 못 봐서 한도(30초)를 넘겨야 깨요. 몇 밀리초 걸리는 작업이라 실제로 겹치려면 30초 넘게 멈춘 프로세스가 필요해요. ③ 전제: `link()`·`rename()`이 원자적인 로컬 파일 시스템. IndexedDB는 한 트랜잭션이라 정확해요.
 
 ### I10. TTL 없는 거래는 보내지 않아요
 
@@ -365,7 +373,7 @@
 - **검사:** reg `I18`; unit `settle.unit.ts` "HELD shared across two copies"(`owner.ts`를 다른 URL로 두 번 불러온 두 사본: 한쪽이 잡은 키를 다른 쪽이 `BUSY`로 봄); model(같은 프로세스 동시 `reconcile` 둘, `callTx`+`reconcile` 동시).
 - **프로세스 사이(T10 2차):** `JournalStore`에 선택 메서드 `hold(key)`를 두고, guard는 `Liveness.withLock` 안에서 그것도 잡아요(`src/guard.ts` `withLock`). `FileJournalStore.hold`는 `<key>.hold` 잠금 파일(완성된 임시 파일을 `link()`, 내용은 pid·호스트·실행 난수·시각)이고 기다리지 않아요: 살아 있는 다른 주인이 쥐고 있으면 `BUSY` → `reconcile`은 `busy`, `callTx`는 `PendingCallError`. 주인이 죽었으면(같은 호스트의 죽은 pid, 같은 pid의 다른 실행, 부팅 전, 깨진 내용) 바로 깨요. 나이 한도 `holdStaleMs`(기본 30분)는 **새로 적힌 뒤로** 센 시간이에요: 쥔 쪽이 `holdStaleMs / 3`마다 같은 내용에 시각만 바꿔 원자적으로(rename) 다시 적으니, 살아 있는 주인은 호스트와 상관없이 한도에 닿지 않아요(F2, Fable F 권장 3: F까지는 처음 잡은 시각부터 세서 같은 호스트의 살아 있는 주인도 30분 뒤 깨졌어요. 문서는 "다른 호스트"만 적었어요). unit `journal.unit.ts` "hold: a live holder keeps it past holdStaleMs (refreshed) …". 브라우저는 Web Locks가 이미 탭 사이라 `hold`가 없어요.
 - **검사(프로세스 사이):** unit `journal-xproc.unit.ts` "guard takes the journal's cross-process hold: other process holding the key -> reconcile busy, callTx refused; released -> settles", "locks: …"; 2프로세스 시험 3경우 × 50회 × 씨앗 2개 모두 50/50(case 2·3의 `rec:busy`가 이 잠금). 변이 X13(guard가 `hold`를 안 잡음)을 unit이 잡아요.
-- **남은 틈:** ① 프로세스마다 다른 일지 폴더, 또는 `hold`가 없는 직접 만든 `JournalStore`면 프로세스 사이는 못 막아요(I2 ①). ② 다른 호스트·잠금 깨기 경합은 I9 남은 틈과 같아요. ③ 충돌 직후 같은 호스트에서 pid가 재사용되면(다른 프로그램이 그 pid를 받음) 그 `hold`는 `holdStaleMs`까지 살아 있는 것으로 보여요(부팅 전 잠금은 `os.uptime()`으로 바로 깸). ④ 빌드·증명이 멈춘 채 **살아 있는** 프로세스는 `hold`를 계속 새로 적으니, 그 키는 그 프로세스가 끝날 때까지 다른 프로세스에서도 `busy`예요(F까지는 30분 뒤 넘겨받았어요; 안전 문제는 아님, [LIMITS](LIMITS.md) 12). ⑤ **(0.1.1, I34 지원 범위로 바꿈)** `holdStaleMs`보다 오래 멈춘(얼어붙은) 프로세스의 `hold`는 깨져요. 0.1.1부터 `settle`·`resolve`·`discard`는 `ps.set` 직전과 `journal.remove` 직전에 `held()`를 다시 보고, 잃었으면 쓰지 않아요(I34). 그래서 겹칠 수 있는 창은 30분 넘게에서 밀리초로 줄어요. 남는 것: 확인과 `set` 사이는 원자적이지 않아서, "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. 비공개 상태 저장소에 조건부 쓰기가 없어 0으로는 못 만들어요. 같은 기계가 통째로 잠들면 안 생기고, SIGSTOP·VM 일시정지·공유 폴더에서만 생겨요. 이것이 지원 범위의 끝이에요. (0.1.0-rc3부터 이미 있는 것: 새로 적다가 남의 내용을 보면 `hold`를 잃은 것으로 표시하고, `callTx`는 보내기 직전에 그 표시를 보고 잃었으면 보내지 않아요; unit `journal.unit.ts` "callTx under a hold taken over …", 변이 X17. `holdStaleMs`는 유한한 양수만 받고 새로 적는 간격은 `2**31-1`ms로 묶어요, Fable F2 권장 2.) **0.1.0 코드:** `held()`는 제출 직전에만 봐요. `settle`의 판정과 `ps.set` 사이에서 오래 멈추면 겹칠 수 있어요(Astra 8229cb2 가정 4-3).
+- **남은 틈:** ① 프로세스마다 다른 일지 폴더면 경고만 해요(I2 ①, I226). ② 다른 호스트는 I9 남은 틈과 같아요. ③ 충돌 직후 같은 호스트에서 pid가 재사용되면(다른 프로그램이 그 pid를 받음) Linux에서는 시작한 시각으로 알아봐요(I221). 그 밖의 시스템에서는 그 `hold`는 `holdStaleMs`까지 살아 있는 것으로 보여요(부팅 전 잠금은 `os.uptime()`으로 바로 깸). ④ 빌드·증명이 멈춘 채 **살아 있는** 프로세스는 `hold`를 계속 새로 적으니, 그 키는 그 프로세스가 끝날 때까지 다른 프로세스에서도 `busy`예요(F까지는 30분 뒤 넘겨받았어요; 안전 문제는 아님, [LIMITS](LIMITS.md) 12). ⑤ **(0.1.1, I34 지원 범위로 바꿈)** `holdStaleMs`보다 오래 멈춘(얼어붙은) 프로세스의 `hold`는 깨져요. 0.1.1부터 `settle`·`resolve`·`discard`는 `ps.set` 직전과 `journal.remove` 직전에 `held()`를 다시 보고, 잃었으면 쓰지 않아요(I34). 그래서 겹칠 수 있는 창은 30분 넘게에서 밀리초로 줄어요. 남는 것: 확인과 `set` 사이는 원자적이지 않아서, "`holdStaleMs`보다 오래 멈춘 프로세스 + 같은 일지 폴더를 쓰는 다른 프로세스"에서 그 밀리초 창에 깨어나면 옛 후보가 덮을 수 있어요. 비공개 상태 저장소에 조건부 쓰기가 없어 0으로는 못 만들어요. 같은 기계가 통째로 잠들면 안 생기고, SIGSTOP·VM 일시정지·공유 폴더에서만 생겨요. 이것이 지원 범위의 끝이에요. (0.1.0-rc3부터 이미 있는 것: 새로 적다가 남의 내용을 보면 `hold`를 잃은 것으로 표시하고, `callTx`는 보내기 직전에 그 표시를 보고 잃었으면 보내지 않아요; unit `journal.unit.ts` "callTx under a hold taken over …", 변이 X17. `holdStaleMs`는 유한한 양수만 받고 새로 적는 간격은 `2**31-1`ms로 묶어요, Fable F2 권장 2.) **0.1.0 코드:** `held()`는 제출 직전에만 봐요. `settle`의 판정과 `ps.set` 사이에서 오래 멈추면 겹칠 수 있어요(Astra 8229cb2 가정 4-3).
 - **B 묶음(B1):** `callTx`·`open()`이 자리에 남은 앞 호출을 정리하는 것도 이 조건 안이에요. 새 호출이 이미 쥔 잠금(`Liveness.withLock` + `hold`) 안에서 `settle()`을 불러서, `reconcile()`과 겹치지 않아요. `reconcile({ deadlineMs, signal })`이 멈춰도 정리 중이던 항목은 잠금을 쥔 채 끝까지 가요(결과는 `busy`, 끝나면 자기 `settled` 사건). 잠금을 놓고 다른 쪽에 넘기는 일은 없어요. unit `calltx.unit.ts` "B1 the next callTx without reconcile(): …", "B1 reconcile({ deadlineMs: 60 }) …"; model `reconcileA`(`signal`이 한 정리를 멈춘 사이).
 - **ACCEPTANCE-RC3 주의 2(0.1.1-rc3): 이 guard 자신의 정리는 남의 `busy`가 아니에요.** 찾은 것: 다시 연 세션이 계속 `busy`라고 답했어요(lab `S4.refresh.reopen` 30회 중 6회에서 11번 연속, 인수 40회 중 6회). 잠금을 쥔 쪽은 세션 자신의 `watch()`였어요: ① 그 차례가 착지한 호출의 상태를 저장하는 동안(암호화 저장 약 42 ms)이나 인덱서 답을 기다리는 동안 앱이 `recover()`를 부르면 그때마다 `busy`, 그 사이의 누름은 `PendingCallError`였어요. lab은 1 ms마다 물어서 길게 보였지만, 인덱서가 느리면 실제로도 길어요. ② 끊긴 호출의 바이트를 다시 보낸 뒤(I47) 블록을 기다리는 동안(`waitMs`, 기본 120초) 잠금을 쥐었어요. 고른 동작: 한 guard의 두 번째 차례는 진행 중인 정리의 결과를 같이 받고(`ownSettle`: 정리 한 번, 저장 한 번, `settled` 사건 하나), `callTx`·`open()`·`resolve()`·`discard()`·`acknowledge()`는 그 정리가 끝나기를 최대 10초 기다렸다가 자기 차례를 해요(`lockAfterOwn`). 기다리는 대상은 **정리뿐**이에요: 진행 중인 호출(증명이 길 수 있음)과 다른 탭·프로세스가 쥔 것은 예전처럼 바로 `busy`예요. [읽기 … 실행] 구간이 겹치지 않는 것은 그대로예요(잠금은 언제나 하나). ②는 I47에 적었어요. 검사: unit `busy.unit.ts`(6줄, 980147d에서 여섯 모두 실패), Chromium 16번(진짜 Web Locks), 변이 X127·X130. 고친 뒤 lab 같은 칸 20회와 `S4.*.reopen` 120회에서 `busy` 0.
 - **R5(I49): 잠금이 둘이에요.** 비공개 상태의 잠금 `k`(위의 것)는 읽기·짓기·넘기기·판정·쓰기 동안만 쥐고, 지갑과 블록을 기다리는 동안은 놓아요. 호출 잠금 `callLockOf(k)`(`k` + `.call`, 같은 `withLock` + `hold`)는 `callTx`·`open()`이 시작부터 끝까지 쥐어요. 그래서 ① 두 번째 누름은 예전처럼 바로 `PendingCallError`이고, ② 기다리는 동안 다른 탭·프로세스의 `reconcile()`은 `busy`가 아니라 그 항목을 정리할 수 있고, ③ 호출이 도는 동안 아무도 그 바이트를 또 보내지 않고(`callRunning`, I47), 사람의 결정(`resolve`·`discard`·`acknowledge`)도 받지 않아요. 이 guard 자신의 `reconcile()`·`watch()`는 자기 `callTx`가 넘긴 항목을 건드리지 않아요(`busy`, `inFlight`): 그 호출이 정리하고 `settled` 사건도 하나예요. [읽기 … 실행] 구간이 겹치지 않는 것은 그대로예요. **순서:** `callTx`는 호출 잠금 → `k`, 정리는 `k`를 쥔 채 호출 잠금을 물어봐요. 두 잠금 모두 기다리지 않고 바로 `BUSY`라 서로 물리지 않아요. `Liveness.withLock`이나 `journal.hold`를 직접 만들면 꼭 바로 `BUSY`(`null`)를 줘야 해요(V-I17의 순서 시험에 호출 잠금을 더함). **섞어 쓰기:** 이 판 전의 탭은 `k`만 알아서, 새 탭의 호출이 기다리는 동안 누르면 그 항목을 앞 호출로 정리해요(착지했으면 저장하고 새 호출을 보냄, 아니면 다시 보내고 `pending`). 저장은 제대로 되지만 새 탭이 아는 것을 옛 탭은 몰라요: ① 옛 탭은 `earlier`로 알리지 않고, 표시(I50)도 남기지 않아요. ② R4까지의 탭은 다시 보낸 것이 거절되면 새 탭의 항목에 `refused`를 적고, 그다음 누름이 그것을 옆으로 옮기고 지나가요. **고친 것(R7, 검토 2026-12-23):** 그때 새 탭의 `callTx`가 자리에 제 항목을 하나 더 만들었어요. 옆 사본에 적힌 `passedBy`가 없는 사본이라, 둘 다 착지하면 "이미 저장됨"으로 조용히 끝날 수 있었어요(전에 여기 적었던 "잃는 것은 없지만"은 틀린 말이었어요). 이제 옆 키(`sideKey(k, id)`)를 먼저 보고, 있으면 그 사본의 표시대로 정리해요(`double-landing`은 사람 몫). 검사: unit `told.unit.ts` "I35 its entry moved aside by another tab …", 변이 X195.
@@ -1503,6 +1511,61 @@
 - **지키는 곳:** `start/adopt.ts` `sinceAdopted`, `start/index.ts` `join`. **검사:** `adopt.unit.ts` 7절; 변이 G72–G76.
 - **남은 틈:** 예전 저장소가 5초 안에 답하지 않거나, 이 데이터의 요청이 열려 있거나, 물을 때마다 다른 답을 주는 함수면 그 페이지에서는 말하지 않고 붙어요. 다음 페이지에서 다시 봐요. 두 데이터를 합치지는 못해요.
 
+### I220. 잠금 파일은 바꿀 권리를 먼저 얻은 하나만 바꿔요 (새로, 0.2.0, Node)
+
+- **형식:** 내용이 `S`인 잠금 파일을 지우거나 바꾸려면 `<잠금>.<S의 이름>.brk`를 `link()`로 먼저 만들고, 만든 뒤 내용이 아직 `S`인지 다시 봐요. `S`에는 난수가 있어서 같은 내용이 다시 나타나지 않아요. 권리도 잠금 파일이라, 쥔 쪽이 그 사이에 죽으면 같은 방법으로 깨요.
+- **왜:** "주인이 죽은 것을 보고 지운다"는 두 걸음이에요. 그 사이에 남이 깨고 새로 잡으면, 늦게 온 쪽이 살아 있는 잠금을 지워서 둘이 쥐었어요(네 프로세스, 300번 가운데 24번과 48번).
+- **지키는 곳:** `src/lock/lockfile.ts` `changeLock`. 쓰는 곳: `src/journal/file.ts`(`.lock`, `.hold`), `start/filelocks.ts`(`.gate`), `src/inflight.ts`(코인 등록부).
+- **검사:** `locks.unit.ts` 1(하나가 깨는 동안 파일 호출마다 다른 둘이 끼어드는 순서 전부), 2(네 프로세스 × 300번), 5(코인 등록부). 깨던 쪽이 도중에 죽거나 멈춘 때는 `filelocks.unit.ts` 6. 변이 N1, N2, N26, N27.
+- **남은 틈:** 전제는 `link()`가 원자적인 디스크예요. 옛 판(0.1.1)의 프로세스가 같은 폴더를 함께 쓰는 동안에는 그쪽이 권리를 묻지 않아요.
+
+### I221. 잠금의 주인은 어느 프로세스의 어느 스레드예요 (새로, 0.2.0, Node)
+
+- **형식:** 주인 = (컴퓨터, pid, 프로세스가 시작한 시각, 스레드, 실행 난수). pid가 같아도 시작한 시각이 다르면 앞 프로세스는 끝난 것, 시작한 시각까지 같으면 같은 프로세스의 다른 스레드라서 살아 있는 것이에요.
+- **왜:** 실행 난수만 보고 "같은 pid, 다른 실행 = 죽음"으로 정해서, 워커 둘이 서로의 잠금을 깼어요. 반대로 남의 프로그램이 pid를 받으면 30분을 막았어요.
+- **지키는 곳:** `src/lock/owner.ts` `ownerState`. 옛 항목(시각과 스레드 없음)은 예전 규칙대로예요.
+- **검사:** `locks.unit.ts` 3(워커 둘, 끝낸 워커), 4(다시 쓰인 pid). 변이 N3–N5.
+- **남은 틈:** macOS와 Windows는 다른 프로세스의 시작한 시각과 혼자 죽은 워커를 알려 주지 않아요. 그때는 `holdStaleMs`까지 기다려요(안전한 쪽).
+
+### I222. Node 시작 길의 잠금은 운영 체제가 쥐어요 (새로, 0.2.0, Node)
+
+- **형식:** 잠금은 `<dir>/…/locks/q`의 줄에서 맨 앞에 있는 쪽의 것이에요(공유끼리는 함께). 쥔 쪽이 끝났는지는 그 스레드가 살아 있는 동안 열어 두는 Level 저장소가 열리는지로만 정해요. 시계, pid, 컴퓨터 이름으로 짐작하지 않아요.
+- **왜:** 시작 길은 두 탭 사이의 모든 것을 `navigator.locks`에 맡겨요(요청 하나씩, 첫 상태, 배포, 결제, 지갑의 줄). `memoryLocks()`는 한 프로세스 안에서만 서로를 봐서, 두 프로세스가 처음 참여하면 하나의 상태가 덮였어요. 나이로 깨는 잠금은 멈췄다 깬 프로세스와 겹쳐요.
+- **지키는 곳:** `start/filelocks.ts`, `start/node.ts`. Level 폴더는 여러 프로세스가 차례로 열어요(`start/files.ts` `levelIn`).
+- **검사:** `filelocks.unit.ts`(두 탭의 규칙과 같은지, 죽은 주인, 파일이 깨진 죽은 주인), `node.procs.unit.ts` first·crowd·pause(SIGSTOP)·end. 변이 N6–N9, N25.
+- **남은 틈:** 폴더 하나를 여러 컴퓨터가 함께 쓰는 것(NFS)은 지원하지 않아요. 멈춘 프로세스가 쥔 자리는 그 프로세스가 끝나거나 깰 때까지 남도 기다려요. 말은 해요(`previous-call-open`).
+
+### I223. Node에서 적었다고 한 것은 디스크에 있어요 (새로, 0.2.0, Node)
+
+- **형식:** 사본·일지·백업은 임시 파일을 fsync한 뒤 이름을 붙이고, 그 뒤 폴더를 fsync해요. Level의 쓰기는 모두 `sync`예요. 비공개 상태와 앱이 바꾼 바로 앞 값은 `copies` 폴더에도 있어요(I80–I84가 Node에서도 성립).
+- **왜:** Level의 기본 쓰기는 전원이 끊기면 마지막 몇 개를 잃고, 예전 상태가 말없이 돌아와요.
+- **지키는 곳:** `start/files.ts` `beside`·`fileCopies`·`levelIn`. `createVault()`에 `copies`가 없으면 한 번 말해요(`CALL_GUARD_ONE_COPY`, `vault/vault.ts`).
+- **검사:** `node.files.unit.ts`(fsync 순서, `sync`), `test/powercut.node.ts`(디스크 그림 80번). 변이 N10–N13.
+- **남은 틈:** 디스크가 "썼다"고 거짓으로 답하는 것(I80과 같음).
+
+### I224. 백업 폴더에는 읽은 것 위에만 써요 (새로, 0.2.0, Node)
+
+- **형식:** `folderStore`의 봉투마다 번호가 하나씩 커지고, 번호는 한 번만 얻어요. `ifVersion`이 지금 것이 아니면 쓰지 않고 `conflict`예요. 들어갔다고 답한 것은 그 순간 맨 위에 있었어요.
+- **왜:** 두 기계가 함께 쓰는 공유 폴더에서 나중 것이 앞 것을 말없이 덮으면 백업 하나를 잃어요.
+- **지키는 곳:** `start/files.ts` `folderStore`. 백업 폴더가 `dir` 안이면 시작하지 않고, 같은 디스크면 시작할 때마다 말해요(`CALL_GUARD_SAME_DISK`).
+- **검사:** `node.files.unit.ts` 세 프로세스가 함께 쓰기(하드 링크가 없는 디스크도), `node.unit.ts`. 변이 N14–N16.
+- **남은 틈:** 같은 디스크인지는 장치 번호로만 봐요. 한 디스크의 두 파티션은 다른 디스크로 보여요.
+
+### I225. 화면이 없어도 백업과 코드가 먼저예요 (새로, 0.2.0, Node)
+
+- **형식:** `backup: 'first'`에서 비공개 상태를 쓰는 첫 요청 전에 백업할 곳(`backupDir`나 `backupStore`)과 코드를 가진 사람이 있어야 해요. 코드는 `recoveryCode`(비밀 저장소)로 받거나 터미널에 한 번 보여 주고 네 글자를 되물어요. 둘 다 안 되면 시작하지 않고 할 일을 말해요. 새 기계는 같은 코드로 스스로 이어 가지만, 한 번이라도 요청을 준비한 기계는 `takeOver()`를 불러야만 해요.
+- **왜:** 서버에는 화면을 볼 사람이 없어요. 물을 곳이 없다고 규칙을 건너뛰면 디스크 하나를 잃을 때 비밀이 없어져요. 반대로 쓰던 기계가 스스로 넘겨받으면 두 기계가 번갈아 서로를 밀어내요.
+- **지키는 곳:** `start/node.ts` `prepare`·`passedOn`, `start/terminal.ts`. 준비는 폴더의 프로세스 가운데 하나만 해요(잠금 `call-guard-node:prepare`).
+- **검사:** `node.unit.ts`, `node.procs.unit.ts` newcut(이어받는 도중 kill -9)·machine(새 기계의 두 프로세스). 변이 N17–N22.
+- **남은 틈:** 코드가 백업과 같은 곳에 있는지는 알 수 없어요. 문서가 말해요(START-NODE).
+
+### I226. 프로세스 사이를 지킬 수 없는 일지는 받지 않아요 (새로, 0.2.0, Node)
+
+- **형식:** `createCallGuard`(Node)는 `hold()`가 없는 일지를 거절해요. `oneProcess: true`나 자기 `liveness`를 주면 받아요. vault는 함께 쓰는 일지의 표를 기억하고, 다른 표의 일지가 오면 경고해요(`CALL_GUARD_OTHER_JOURNAL`).
+- **왜:** 두 프로세스가 서로의 열린 요청을 못 보면 같은 요청이 두 번 나가고 한쪽 상태가 덮여요. 지금까지는 아무 말이 없었어요.
+- **지키는 곳:** `src/index.ts`. **검사:** `journal-hold.unit.ts`; 변이 N23, N24.
+- **남은 틈:** vault가 아닌 비공개 상태 저장소에는 표를 둘 곳이 없어요. 일부러 폴더를 한 번 옮긴 앱도 한 번은 이 경고를 봐요.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
@@ -1510,14 +1573,14 @@
 | ID | 검사 종류 | 시험 이름 (또는 실행 중 검사) | 남은 틈 / 기계로 안 봄 |
 |---|---|---|---|
 | I1 | prop, reg, unit, runtime, model | prop `I1 delete only with chain proof…`, `I1 time-monotone…`, `I1 FailEntirely…`; reg `indexer: time from R1…`; unit `calltx.unit.ts` 6–6d, `settle.unit.ts`; runtime `checkDecision`; model | 부하 분산기 뒤 복제본, 인덱서 전제, 거절 문구 |
-| I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더·`hold` 없는 저장소, 다른 호스트 30분 한도 |
-| I3 | runtime, unit, model | runtime `checkSubmittable`; unit `journal.unit.ts` "I3 file journal"(소금·create = 임시 fsync → link → 디렉터리 fsync); model 가짜 노드 | 실제 전원 차단, 디렉터리 fsync 못 하는 곳, `link()` 못 하는 파일 시스템(던짐) |
+| I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더(경고, I226), 다른 호스트 30분 한도 |
+| I3 | runtime, unit, model | runtime `checkSubmittable`; unit `journal.unit.ts` "I3 file journal"(소금·create = 임시 fsync → link → 디렉터리 fsync); model 가짜 노드 | 실제 기계의 전원(디스크 그림으로는 80번, `powercut.node.ts`), 디렉터리 fsync 못 하는 곳, `link()` 못 하는 파일 시스템(던짐) |
 | I4 | runtime, model | runtime `checkSubmittable`; model 일지 `put`·노드; S8: unit `calltx.unit.ts` 31절 실제 ledger-v9 거래가 `loadSdk().inspect`를 지남(식별자 전부, 밀리초 TTL); 변이 X97·X98 | — |
 | I5 | runtime, reg, unit, model | runtime `invariant('I5')`; reg `I5 runtime`; unit `settle.unit.ts` "I5 resolve", `calltx.unit.ts` 13, "I31 remove fails before deleting, after the save …"(삭제 실패 뒤에도 `stored` + `journal` 칸) | — (0.1.0 코드는 삭제만 실패해도 `offline`이었어요, I31로 고침) |
 | I6 | unit, model, 2proc | unit `calltx.unit.ts` 2, `journal-xproc.unit.ts` "2 processes x 400 …", "empty journal file …"; `repro-empty-create.ts`; `twoproc.ts` case 1; model 키 검사; S8: 옆 항목은 빼고 셈(`slot`), unit 16절 거절 표; 변이 X85 | `link()`·`rename()` 원자성 전제 |
 | I7 | prop, runtime, model | prop `I7 no chain answer => no action`; runtime `checkDecision`; model 인덱서 내림 전후(discard·force 포함) | — |
 | I8 | prop, runtime, model | prop `I2/I8…`; runtime `checkDecision`; model 저장 이력 | — |
-| I9 | unit, model, 2proc, 변이 | unit `journal-contract.unit.ts` "journal contract: 72 cases over 3 stores …", `settle.unit.ts` "remove/put by entry id", `journal-xproc.unit.ts` "put/remove id-conditional …", "locks: …"; `repro-stale-remove.ts`; `twoproc.ts` case 3; model `put`/`remove`; 변이 X30a–X30e | 잠금 깨기 3자 경합, 다른 호스트 30초 한도 (0.1.0 코드는 읽기 실패 때 id 비교를 건너뛰었어요, I33 나로 고침) |
+| I9 | unit, model, 2proc, 변이 | unit `journal-contract.unit.ts` "journal contract: 72 cases over 3 stores …", `settle.unit.ts` "remove/put by entry id", `journal-xproc.unit.ts` "put/remove id-conditional …", "locks: …"; `repro-stale-remove.ts`; `twoproc.ts` case 3; model `put`/`remove`; 변이 X30a–X30e | 다른 호스트 30초 한도 (0.1.0 코드는 읽기 실패 때 id 비교를 건너뛰었어요, I33 나로 고침) |
 | I10 | unit, model | unit `calltx.unit.ts` 9; model TTL 없는 거래 | — |
 | I11 | unit, model | unit `settle.unit.ts` "resolve refused…"; model 무작위 `resolve` | — |
 | I12 | runtime, reg, model | runtime `checkTransition`; reg `I12/I13 runtime`; model | — |
@@ -1526,7 +1589,7 @@
 | I15 | prop | prop `I15 decide is total…`, `I15 an observation of the wrong kind…`, `runtime checkDecision accepts every decide() result` | — |
 | I16 | unit, browser | unit `journal.unit.ts` 평문 없음; 실제 Chromium `test/browser/plaintext.ts`(C-B3: IndexedDB 덤프·저장소·프로필 파일에 표지 0건, 대조군은 찾힘) | — |
 | I17 | prop, unit, model | prop `I17 retryAfterMs…`, `I17 boundary`, `I17 unparseable TTL -> undecidable…`; unit `settle.unit.ts` "I21 damaged entries", `calltx.unit.ts` "I17 …"(R4); model(깨진 TTL 포함); 변이 X144·X145 | — |
-| I18 | reg, unit, model, 2proc | reg `I18 concurrent settle…`; unit "HELD shared across two copies", `journal-xproc.unit.ts` "guard takes the journal's cross-process hold …"; model `reconcile2`·`race`; `twoproc.ts` 3경우 ; unit `busy.unit.ts`(이 guard 자신의 정리는 `busy`가 아님) | 다른 일지 폴더·`hold` 없는 저장소, pid 재사용(30분 한도), 다른 호스트; 오래 멈춘 프로세스의 밀리초 창(I34 지원 범위) |
+| I18 | reg, unit, model, 2proc | reg `I18 concurrent settle…`; unit "HELD shared across two copies", `journal-xproc.unit.ts` "guard takes the journal's cross-process hold …"; model `reconcile2`·`race`; `twoproc.ts` 3경우 ; unit `busy.unit.ts`(이 guard 자신의 정리는 `busy`가 아님) | 다른 일지 폴더(경고, I226), Linux 밖의 pid 재사용(30분 한도), 다른 호스트; 오래 멈춘 프로세스의 밀리초 창(I34 지원 범위) |
 | I19 | reg, model | reg `I19 journal write fails before submit…`; model `CallNotStoredError` 대조, "`kept`면 일지에 그 id"; runtime `checkCleanupClaim`; unit `calltx.unit.ts` "I31 …" 4줄 | — (0.1.0 코드는 삭제 직후 동기화 실패 때 근거 없이 "kept"였어요, I31로 고침) |
 | I20 | model | model 매 `callTx` 뒤 | 제출 전 실패 뒤 `journal.remove` 실패 시 예약 남음(`maxBuildMs` 뒤 풀림) |
 | I21 | runtime, unit, prop, model | runtime `checkSubmittable`(16진수); unit `calltx.unit.ts` 12, `settle.unit.ts` "I21 …" 5줄; prop `I21 every entry stuckReason()…`, `I21 force discard over … random journals`; model `damage`·`force` + I21 마무리 | 인덱서가 뒤처진 동안 깨진 TTL 항목의 `force`(사람이 고르는 손실), 비16진수에 답하는 직접 만든 리더 |
@@ -1624,7 +1687,7 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 - 실제 디스크 `EIO`(I30·I31·I33): 시험은 `node:fs`나 해제 함수를 감싸 오류를 주입해요. 실제 디스크 오류는 만들지 않았어요.
 - 오래 멈춘 프로세스의 밀리초 창(I34): `held()` 확인과 `ps.set` 사이에 `holdStaleMs`보다 오래 멈췄다 깨어나는 경우는 시험하지 않아요(지원 범위의 끝). 판정 뒤·`ps.set` 앞에서 멈춘 프로세스는 실제 두 프로세스로 돌렸어요(`test/logs/twoproc-A15-file.txt`: 네 자리 × 5번, 깨어난 쪽의 쓰기 0·삭제 0).
 - I28-1b 남은 창: 제출 직전 `scopeNow` 확인과 지갑의 실제 서명·제출 사이의 전환. 모델은 세기만 하고 막지 못해요(지갑 몫). Lace는 확인 안 함.
-- Node `worker_threads`(G 권장 10): 한 프로세스의 두 워커는 서로를 "같은 pid, 다른 실행 = 죽은 주인"으로 봐서 살아 있는 워커의 `hold`를 깰 수 있어요. I34가 제출·저장 직전에 막지만 **지원 범위 밖**이에요. 시험하지 않아요.
+- 혼자 죽은 `worker_threads` 워커를 macOS·Windows에서 알아보기(I221): 거기서는 `holdStaleMs`까지 기다려요. 시험은 Linux에서만 해요.
 - I43의 실제 v8 핸들, I37·I38의 실제 ledger-v10 SDK: 가짜 SDK·가짜 핸들의 `era` 값으로만 봐요.
 - I36 앱 전제(형식 번호, 시작 순서, 일지 이름 유지): guard 밖의 앱 규칙이라 기계로 못 봐요. 전제를 어긴 틈은 unit "I36 …"이 재현으로 남겨요.
 - S7 I14: 실제 devnet `down` + `up` 뒤 block 1 해시가 바뀌는지는 이 갈래에서 다시 만들지 않았어요(다른 갈래가 같은 devnet을 써서). 근거는 실행 중인 devnet의 읽기(block 0 시각 2025-08-05 고정, block 1 시각 = 체인 시작 시각)와 적대적 E2E의 관찰(다시 만든 뒤 제네시스 같음)이에요. 다음 devnet 시험에서 `{ block(offset: { height: 1 }) { hash } }`를 다시 만들기 전후로 비교해야 해요.
@@ -1894,4 +1957,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X336 | I56 | 시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 27개(N1–N27)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).

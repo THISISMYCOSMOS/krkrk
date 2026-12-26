@@ -54,6 +54,7 @@ export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { Adopt, OldData } from './adopt.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
+export { idbCopies } from './copies.ts';
 export { newOnceSecret, onceId, type OnceRequest, type OnceSpec } from './once.ts';
 
 export interface StartOptions {
@@ -158,6 +159,8 @@ export interface StartEnvironment {
   autoFile?: AutoFile;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
+  /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
+  code?: string;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
   timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
@@ -361,6 +364,8 @@ export interface StartSession {
   readonly deployGuard: ReturnType<typeof createCallGuard> | undefined;
   /** Stops the built-in watch. A program that ends itself right after waits for it: what its last presses told is written down then (I206, half a second at most). */
   stop(): Promise<void>;
+  /** For a program that ends by itself (Node): what is still to be written into the backup is written, 10 seconds at most, then stop(). Never throws. */
+  close(): Promise<void>;
 }
 
 /**
@@ -548,7 +553,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
-    keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
+    ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
@@ -808,6 +813,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
 
   const sinceSeen = new Set<string>(); // I210: looked at once in a page
+  const stop = () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
   const session: StartSession = {
     async join(spec, { adopt } = {}) {
       checkSpec(spec);
@@ -887,7 +893,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(midnight ? { midnightProvider: midnight } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop: () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; },
+    stop, close: async () => { await telling.now(); await backups.finish(); await stop(); },
   };
   return session;
 }

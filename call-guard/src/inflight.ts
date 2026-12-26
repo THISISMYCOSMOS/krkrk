@@ -3,7 +3,11 @@
 // A small registry shared by every process on this machine records the nullifiers of txs on their way to the node.
 // Note: in the midnight-js contract-call path coins are picked at balance time, AFTER the contract proof,
 // so this check saves the submit and the confusing rejection, not the contract proof itself.
-import { readFileSync, writeFileSync, openSync, closeSync, unlinkSync, statSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { changeLock, linkNew, readOrNull } from './lock/lockfile.ts';
+import { ownerState, thisOwner } from './lock/owner.ts';
+
+const STALE_MS = 30_000; // what is done under the lock takes a millisecond: a lock this old is nobody's, wherever its owner is
 
 export interface InflightRecord { label: string; pid: number; at: number; ttl: number; zswap: string[]; dust: string[] }
 export interface Conflict { other: InflightRecord; zswap: string[]; dust: string[] }
@@ -18,17 +22,21 @@ export class InflightRegistry {
     catch { return []; }
   }
   private async locked<T>(fn: () => T): Promise<T> {
-    const lock = this.file + '.lock'; const t = Date.now();
-    for (;;) {
-      try { closeSync(openSync(lock, 'wx')); break; }
-      catch {
-        try { if (Date.now() - statSync(lock).mtimeMs > 30_000) unlinkSync(lock); } catch {}
-        if (Date.now() - t > 30_000) throw new Error('in-flight registry lock timeout');
-        await new Promise((r) => setTimeout(r, 20));
-      }
+    const lock = `${this.file}.lock`, t = Date.now(), token = () => JSON.stringify({ ...thisOwner(), at: Date.now(), n: globalThis.crypto.randomUUID() }), mine = token();
+    const gone = (seen: string): boolean => {
+      try { const o = JSON.parse(seen); return ownerState(o) === 'gone' || Date.now() - o.at > STALE_MS; }
+      catch { try { return Date.now() - statSync(lock).mtimeMs > STALE_MS; } catch { return true; } } // (an empty one: of a version before 0.2)
+    };
+    for (; !linkNew(lock, mine, false);) {
+      const seen = readOrNull(lock);
+      if (seen !== null && gone(seen) && changeLock(lock, seen, gone, token)) continue; // (I220: only one takes it away)
+      if (Date.now() - t > STALE_MS + 5_000) throw new Error('in-flight registry lock timeout');
+      await new Promise((r) => setTimeout(r, 20));
     }
-    try { return fn(); } finally { try { unlinkSync(lock); } catch {} }
+    try { return fn(); } finally { if (readOrNull(lock) === mine) rmSync(lock, { force: true }); }
   }
+  /** (Beside it, then renamed: whoever reads finds the old list or the new one, also after a kill.) */
+  private write(all: InflightRecord[]) { const tmp = `${this.file}.${globalThis.crypto.randomUUID()}.tmp`; writeFileSync(tmp, JSON.stringify(all)); renameSync(tmp, this.file); }
   /** Check against other in-flight txs and, if clear, register this one. Atomic across processes. */
   async claim(rec: InflightRecord): Promise<Conflict[]> {
     return this.locked(() => {
@@ -36,11 +44,11 @@ export class InflightRegistry {
       const conflicts = all
         .map((o) => ({ other: o, zswap: rec.zswap.filter((n) => o.zswap.includes(n)), dust: rec.dust.filter((n) => o.dust.includes(n)) }))
         .filter((c) => c.zswap.length || c.dust.length);
-      if (!conflicts.length) writeFileSync(this.file, JSON.stringify([...all, rec]));
+      if (!conflicts.length) this.write([...all, rec]);
       return conflicts;
     });
   }
   async release(label: string) {
-    await this.locked(() => writeFileSync(this.file, JSON.stringify(this.read().filter((e) => e.label !== label))));
+    await this.locked(() => this.write(this.read().filter((e) => e.label !== label)));
   }
 }

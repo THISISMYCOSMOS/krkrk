@@ -21,33 +21,26 @@ export interface Never { path: string; rows: string[]; cols: string[]; why: stri
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
   { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '`vault.create()`와 `vault.open()`은 저장소만 써요. 지갑의 승인, 증명 서버, 노드를 부르지 않아요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'vault/index.ts :: create' },
+  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
   { path: 'b', rows: [...REQUESTS, 'backup', 'adopt', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요)', at: 'start/index.ts :: deviceSecret' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '`guard.cancel(key, { id })`은 앱의 값을 받지도 저장하지도 않아요', at: 'src/guard.ts :: cancel(' },
+  { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
+  { path: 'n', rows: Object.keys(ROWS), cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄)', at: 'start/node.ts :: -call-guard`' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
-  'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`handed-over`) 보통 호출과 같아요'],
-  'n.backup.a-nfc': ['n.restore.a-nfc', '백업 파일의 비밀번호는 복구할 때 두 꼴이 다 맞는지로 봐요'], 'n.recover.a-nfc': ['n.call.a-nfc', '저장소가 열리지 않아 앱이 시작에서 멈춰요'], 'n.result.a-nfc': ['n.call.a-nfc', '저장소가 열리지 않아 앱이 시작에서 멈춰요'], 'n.cancel.a-nfc': ['n.call.a-nfc', '저장소가 열리지 않아 앱이 시작에서 멈춰요'],
-};
-/** Not kept and not a matter of one test: the Node path has no such function (docs/LIMITS.md, "본체가 안 하는 일"). */
-export const ABSENT: Record<string, { why: string; silent: 'loss' | 'double' }> = {
-  deploy: { why: '`createCallGuard`에는 배포가 없어요. midnight-js의 `deployContract`를 바로 부르면 끊겼을 때 주소와 관리 키와 첫 상태를 잃을 수 있어요', silent: 'loss' },
-  key: { why: '`createCallGuard`에는 관리 키 교체가 없어요. midnight-js의 것을 바로 부르면 끊겼을 때 새 키를 잃을 수 있어요', silent: 'loss' },
-  pay: { why: '`createCallGuard`에는 지갑 이체가 없어요. 지갑을 바로 부르면 끊긴 뒤 다시 눌러 두 번 나갈 수 있어요', silent: 'double' },
-  steps: { why: '`createCallGuard`에는 여러 단계 묶기가 없어요. 단계마다 `callTx`를 부르면 어디까지 했는지는 앱이 알아야 해요', silent: 'double' },
+  'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'],
 };
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [
-  { id: 'R3', sev: 1, what: 'Node 예시로 만든 백업을 다른 기기에서 복구하면, 결과를 못 들은 채 들어간 요청이 다시 눌렸을 때 한 번 더 나가요. 파일의 `untold`에는 적혀 있는데 `importBackup`이 그 요청을 멈춰 세우지 않고, 문서 예시도 화면에 말하지 않아요', cells: ['n.call.p-device', 'n.batch.p-device', 'n.restore.cut-before', 'n.restore.cut-after', 'n.restore.cut-landed', 'n.restore.c-index', 'n.restore.c-other', 'n.restore.p-device', 'n.restore.s-old', 'n.result.p-device'] },
-  { id: 'R9', sev: 2, what: '인덱서가 연결만 받고 답하지 않으면 Node 예시의 `join()`이 끝나지 않고 아무 말도 없어요. 브라우저 시작 길은 고쳤어요(I203)', cells: ['n.first.t-over', 'n.adopt.t-over'] },
-  { id: 'R11', sev: 2, what: 'Node 예시에서 복구를 잇달아 두 번 누르면 하나가 파일 시스템 오류(`ENOENT … restore-unfinished.tmp`)로 던져져요. 두 누름이 같은 임시 파일 이름을 써요. 잃는 것은 없고 다른 하나가 복구를 끝내요', cells: ['n.restore.p-same'] },
 ];
 /** Things late defects were found in that are no action of a person or an app: the claims, the measuring tools, the tools beside the library. `line`: a text of the check's own ok line. */
 export const EXTRA: Record<string, { what: string; test: string; line: string } | { what: string; blank: string }> = {
   'x.docs.claims': { what: '문서의 숫자·링크·설치 줄이 코드와 기록에 맞음', test: 'test/docs.check.ts', line: 'console.log(' },
   'x.docs.run': { what: '문서의 START 예시가 그대로 돌아감', test: 'test/docs.run.unit.ts', line: 'console.log(' },
+  'x.docs.node': { what: '문서의 Node 예시(START-NODE, REFERENCE의 조각)가 그대로 돌아감', test: 'test/docs.node.unit.ts', line: 'run as it stands: done, refused, not sent' },
+  'x.node.procs': { what: 'Node: 프로세스를 요청의 쓰기마다 kill -9로 죽이고, 셋이 함께 쓰고, 멈췄다 깨움', test: 'test/node.procs.unit.ts', line: 'killed with SIGKILL before a write of a request' },
+  'x.node.power': { what: 'Node: 요청 도중에 전원이 끊김(디스크 그림)', test: 'test/powercut.node.ts', line: 'power cuts (' },
   'x.docs.brag': { what: '문서가 잰 것보다 크게 말하지 않음', blank: '사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요' },
   'x.tool.audit': { what: 'audit: 놓침과 잘못 짚음', test: 'test/audit.unit.ts', line: 'C-call-no-journal' },
   'x.tool.flow': { what: 'flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음', test: 'test/flow.run.ts', line: 'console.log(' },
