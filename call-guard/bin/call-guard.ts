@@ -6,6 +6,7 @@
 //             (support/bundle.ts collectBundle: one JSON support bundle, no private state, no password)
 //   audit   static look at a DApp's source (audit/cli.ts):  npx call-guard audit <folder> [--json] [--include-tests] [--notes]
 //   lab     the loss tester (lab/cli.ts):                    npx call-guard lab [--runner fake|kill|tab|all] [--runs N] ...
+//   code    a new recovery code for a server (start/node.ts, recoveryCode):  npx call-guard code
 // audit and lab are loaded only when asked for (dynamic import), so `doctor` never loads their code.
 // doctor is read-only: it never creates the folder or its salt file and never writes, renames or removes an entry.
 // Settling (saving or dropping) is done by the DApp itself with guard.reconcile(): only it can open its private-state store.
@@ -22,6 +23,7 @@ const USAGE = 'usage: CALL_GUARD_PASSWORD=<journal password, 12+ chars> npx call
 const USAGE_ALL = [
   USAGE,
   '       CALL_GUARD_PASSWORD=<journal password, 12+ chars> npx call-guard doctor --bundle --journal <dir> [--indexer <graphql url>] [--out file.json]',
+  '       npx call-guard code',
   '       npx call-guard audit <folder> [--json] [--include-tests] [--notes]',
   '       npx call-guard lab [--runner fake|kill|tab|all] [--subjects a,b] [--scenes a,b] [--runs N] [--out DIR] [--quiet]  (lab --help for all)',
 ].join('\n');
@@ -31,7 +33,10 @@ const argv = process.argv.slice(2);
 const flag = (n: string) => { const i = argv.indexOf(`--${n}`); const v = i >= 0 ? argv[i + 1] : undefined; return v && !v.startsWith('--') ? v : undefined; };
 
 // audit / lab: hand the rest of argv to their own main(); their exit code is ours.
-if (argv[0] === 'audit' || argv[0] === 'lab') {
+if (argv[0] === 'code') { // on stdout alone, so that it can go straight into a secret store
+  const { drawCode } = await import('../start/code.ts'); console.log(await drawCode());
+  if (process.stdout.isTTY) console.error('Keep it with your secrets, not beside the backups, and give it to startCallGuardNode as recoveryCode. Whoever has it and the backups can read everything in them. It is not kept anywhere.');
+} else if (argv[0] === 'audit' || argv[0] === 'lab') {
   const cmd = argv[0];
   try {
     const m = cmd === 'audit' ? await import('../audit/cli.ts') : await import('../lab/cli.ts');
