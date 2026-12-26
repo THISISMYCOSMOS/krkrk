@@ -1,0 +1,98 @@
+// call-guard/start: the place an app gives for the backups (StartOptions.backupStore; INVARIANTS I163, I164): the same sealed file as
+// everywhere else, put where the recovery code alone finds it. Written as the file of autofile.ts is (the same shape), and by
+// the same rule (I92): what this device did not write last is not written over. A store is not trusted with anything but
+// keeping: it sees sealed text and an id made from the code, never the code, the wallet account or the device.
+import type { AutoFile, AutoState } from './autofile.ts';
+
+/**
+ * What an app gives: two functions over its own server (docs/START.md has one of 20 lines). version: anything that changes with every write (an ETag). With it a write that comes
+ * too late is refused by the store (put: ifVersion; null: nothing may be there yet). Without it call-guard reads right before
+ * it writes, and two devices that write in the same moment can still meet in between.
+ */
+export interface BackupStore {
+  get(id: string): Promise<{ text: string; version?: string } | null>;
+  put(id: string, text: string, opts?: { ifVersion?: string | null }): Promise<{ ok: true; version?: string } | { ok: false; conflict: true }>;
+  delete?(id: string): Promise<void>;
+}
+
+const ABC = '0123456789abcdefghjkmnpqrstvwxyz'; // the letters of the code (code.ts), in lower case for a URL
+const sha = async (s: string) => new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+export const hashOf = async (s: string) => Array.from(await sha(s), (b) => b.toString(16).padStart(2, '0')).join('');
+/** Where the envelopes of a code are, 52 letters: 120 random bits behind a hash, so nobody guesses it and nobody gets the code from it. Its own prefix: not the label in a file name, not the key. */
+export async function storeId(app: string, networkId: string, code: string): Promise<string> {
+  const h = await sha(`call-guard store id 1:${app}:${networkId}:${code}`); let bits = '';
+  for (const b of h) bits += b.toString(2).padStart(8, '0');
+  return bits.padEnd(260, '0').match(/.{5}/g)!.map((x) => ABC[parseInt(x, 2)]).join('');
+}
+
+/** The store did not answer in time, or answered something that is no answer. */
+export class StoreError extends Error { constructor(why: string, cause?: unknown) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; } }
+/** Its answers, each within ms: nothing waits for a server that says nothing. */
+export function asked(store: BackupStore, ms: number) {
+  const inTime = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    try { return await Promise.race([Promise.resolve().then(run), new Promise<never>((_, no) => { t = setTimeout(() => no(new StoreError(`${what} did not answer in ${ms} ms`)), ms); })]); }
+    catch (e) { throw e instanceof StoreError ? e : new StoreError(`${what} failed`, e); } finally { clearTimeout(t); }
+  };
+  const versionOf = (x: { version?: unknown }) => (typeof x.version === 'string' ? x.version : undefined);
+  return {
+    get: (id: string) => inTime('get()', async () => {
+      const x = await store.get(id) as unknown; if (x === null || x === undefined) return null;
+      if (typeof (x as { text?: unknown }).text !== 'string') throw new StoreError('get() gave neither null nor { text }');
+      return { text: (x as { text: string }).text, version: versionOf(x as object) };
+    }),
+    put: (id: string, text: string, ifVersion: string | null | undefined) => inTime('put()', async () => {
+      const r = await store.put(id, text, ifVersion === undefined ? {} : { ifVersion }) as { ok?: unknown; conflict?: unknown; version?: unknown } | undefined;
+      if (r?.ok === true) return { ok: true as const, version: versionOf(r) };
+      if (r?.ok === false && r.conflict === true) return { ok: false as const };
+      throw new StoreError('put() gave neither { ok: true } nor { ok: false, conflict: true }'); // taken for "not written": never for a write
+    }),
+    delete: store.delete ? (id: string) => inTime('delete()', () => store.delete!(id)) : undefined,
+  };
+}
+
+export interface StoreFileDeps {
+  store: BackupStore; ms: number;
+  id: () => Promise<string | null>;
+  /** The hashes of what this device put there, the last one first; and one more, written down before it is put. */
+  sent: () => Promise<readonly string[]>; sending: (hash: string) => Promise<void>;
+  /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. */
+  whose: (text: string) => Promise<'old' | 'other'>;
+}
+export type StoreFile = AutoFile & { /** Forget what this page knows of it: the next look asks the store. */ again(): void };
+/**
+ * The store as an AutoFile. state() asks the store once per page and then goes by the answers to its own writes; again() makes
+ * it ask once more. 'empty' is also a text of this device that is not the last one it wrote: the store lost or never got that one.
+ */
+export function storeFile(d: StoreFileDeps): StoreFile {
+  const at = asked(d.store, d.ms);
+  let seen: { version: string | null | undefined; state: 'on' | 'empty' } | null = null;
+  const look = async (): Promise<AutoState> => {
+    const id = await d.id(); if (id === null) return 'off';
+    const x = await at.get(id); if (!x) { seen = { version: null, state: 'empty' }; return 'empty'; }
+    const h = await hashOf(x.text), sent = await d.sent();
+    if (!sent.includes(h) && await d.whose(x.text) === 'other') { seen = null; return 'other'; }
+    return (seen = { version: x.version, state: sent[0] === h ? 'on' : 'empty' }).state;
+  };
+  return {
+    able: true, choose: look, state: async () => (await d.id() === null ? 'off' : seen?.state ?? look()), again: () => { seen = null; },
+    async write(text) {
+      const id = await d.id(); if (id === null) return false;
+      const h = await hashOf(text);
+      for (let i = 0; i < 3; i++) {
+        if (!seen || seen.version === undefined) { if (await look() === 'other') return false; }
+        const { version } = seen!; seen = null; // whatever happens now, only an answer says what is there
+        await d.sending(h);
+        const r = await at.put(id, text, version);
+        if (r.ok) { seen = { version: r.version, state: 'on' }; return true; }
+      }
+      return false;
+    },
+    async off() { seen = null; },
+  };
+}
+
+/** The key of this account's envelopes, so that no request waits for its 600,000 rounds again (I160). It cannot be read out of the CryptoKey. of: which code it is of (a hash). */
+export interface KeptKey { id: string; salt: string; key: CryptoKey }
+export interface KeyStore { get(): Promise<KeptKey | null>; set(k: KeptKey | null): Promise<unknown> }
+export const memoryKeys = (): KeyStore => { let k: KeptKey | null = null; return { get: async () => k, set: async (x) => { k = x; } }; };

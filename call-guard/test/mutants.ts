@@ -784,7 +784,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X307', name: 'I54: 넘기기 전에 사라진 항목을 다시 만들어 보냄', inv: 'I54', tests: CANCEL_TESTS, patches: [
     { file: G, from: "      if (s?.id !== e.id) throw new NotSentError(\"call-guard: this call's journal entry is gone", to: "      if (s && s.id !== e.id) throw new NotSentError(\"call-guard: this call's journal entry is gone" }] },
   { id: 'X308', name: 'I54/I35: 그만둔 호출도 옆의 거절된 호출을 지나갔다고 적음', inv: 'I54', tests: CANCEL_TESTS, patches: [
-    { file: G, from: "        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) }, cleanup, async () => {\n          const past = open.length ? await markPassed(open, entry, held) : [];", to: "        const past = open.length ? await markPassed(open, entry, held) : [];\n        await stepOn(entry, { phase: 'submitting', txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) }, cleanup, async () => {" }] },
+    { file: G, from: "        await stepOn(entry, goes, cleanup, async () => {\n          const past = open.length ? await markPassed(open, entry, held) : [];", to: "        const past = open.length ? await markPassed(open, entry, held) : [];\n        await stepOn(entry, goes, cleanup, async () => {" }] },
   { id: 'X309', name: 'I54: 그만둔 항목을 정리하지 않음 (주인이 살아 있으면 남김)', inv: 'I54', tests: CANCEL_TESTS, patches: [
     { file: D, from: "if (e.cancelled) return", to: "if (e.cancelled && false) return" }] },
   { id: 'X310', name: 'I54: 일지가 답하지 않아도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, patches: [

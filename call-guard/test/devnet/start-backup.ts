@@ -47,7 +47,7 @@ async function device(dir: string, wallet: string, address: string, steps: strin
     balanceTx: async (tx: any, ttl?: Date) => { const j = await ask('/balance', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex'), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); },
     submitTx: async (tx: any) => { const go = ask('/submit', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex') }); setTimeout(() => taken?.(), 300); return (await go).txId; } };
   const levels = new Map<string, unknown>(); fs.mkdirSync(dir, { recursive: true });
-  const cg = await startCallGuard({ providers: { zkConfigProvider: P.zk, publicDataProvider: P.pdp, proofProvider: P.proof, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } }, name: 'backup-dev', indexerUri: INDEXER, lang: 'en' },
+  const cg = await startCallGuard({ backup: 'remind', providers: { zkConfigProvider: P.zk, publicDataProvider: P.pdp, proofProvider: P.proof, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } }, name: 'backup-dev', indexerUri: INDEXER, lang: 'en' },
     { journal: new FileJournalStore(path.join(dir, 'journal'), 'Device-Journal-Pass#2026!'), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: (n: string) => { let l = levels.get(n); if (!l) levels.set(n, l = new Level(path.join(dir, `level-${n}`))); return l; } });
   const spec = { contractAddress: address, privateStateId: PSID, compiledContract: P.compiledContract }, say = (s: string, x: unknown) => console.log(`@ ${s} ${JSON.stringify(x)}`);
   let j: any;

@@ -36,7 +36,7 @@ function startSubject(name: string, pressesNew: boolean): LabSubject {
       let last: Extract<CallOutcome, { ok: false }> | undefined; let ownDone = false;
       const start = async () => {
         if (!s) {
-          s = await startCallGuard({ providers: { ...ctx.providers, walletProvider: { ...ctx.providers.walletProvider, getCoinPublicKey: () => ctx.scope }, config: { networkId: ctx.network.networkId } }, name: `lab-${ctx.storage.id}`.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64), indexerUri: 'http://lab.invalid', lang: 'en' }, {
+          s = await startCallGuard({ backup: 'remind', providers: { ...ctx.providers, walletProvider: { ...ctx.providers.walletProvider, getCoinPublicKey: () => ctx.scope }, config: { networkId: ctx.network.networkId } }, name: `lab-${ctx.storage.id}`.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 64), indexerUri: 'http://lab.invalid', lang: 'en' }, {
             journal: new cg.FileJournalStore(path.join(ctx.storage.dir, 'journal'), LAB_JOURNAL_PASSWORD), liveness: cg.nodeLiveness(), locks: memoryLocks(),
             levelFactory: kvLevelFactory(ctx.storage), password: () => LAB_STORE_PASSWORD,
             chain: { ...ctx.providers.indexer, anchor: async () => ({ height: 0, blockHash: 'lab-fake-chain', chainTime: (await ctx.providers.indexer.observe([])).time.toISOString() }) } as any,

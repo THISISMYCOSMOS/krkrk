@@ -16,7 +16,7 @@ const inFile = async () => (await (await mine()).getFile()).text();
 if (new URLSearchParams(location.search).has('file')) (window as any).showSaveFilePicker = mine;
 const notices: (string | null)[] = [], seen: { ms: number; file: number }[] = []; let pressed = 0;
 const cg = await startCallGuard({
-  name: 'cut', onBackup: (a) => { notices.push(a?.code ?? null); }, indexerUri: `${location.origin}/graphql`, lang: 'en', providers: {
+  backup: 'remind', name: 'cut', onBackup: (a) => { notices.push(a?.code ?? null); }, indexerUri: `${location.origin}/graphql`, lang: 'en', providers: {
     config: { networkId: 'undeployed' }, walletProvider: { getCoinPublicKey: () => 'c0'.repeat(32) }, publicDataProvider: { queryContractState: async () => ({}) },
     midnightProvider: { submitTx: async (t: any) => { seen.push({ ms: Math.round(performance.now() - pressed), file: (await inFile()).length }); await post('/submit', { id: t.id }); return t.id; } },
   },

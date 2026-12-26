@@ -77,7 +77,7 @@ function device(zk: any, dir?: string) {
   const db = new MemoryLevel<string, string>(), journal = dir ? new FileJournalStore(dir, 'Device-Store-Pass#2026!x') : new MemoryJournalStore(), locks = memoryLocks();
   return { journal, async tab(timing: Record<string, number> = {}) {
     const told: string[] = [], rows: any[] = [];
-    const cg = await startCallGuard({ providers: providersOf(zk), name: 'x2-dev', indexerUri: INDEXER, lang: 'en', onChange: (rs) => { rows.splice(0, rows.length, ...rs); for (const r of rs) told.push(`${r.advice.code}${r.reason ? `(${r.reason})` : ''}`); } },
+    const cg = await startCallGuard({ backup: 'remind', providers: providersOf(zk), name: 'x2-dev', indexerUri: INDEXER, lang: 'en', onChange: (rs) => { rows.splice(0, rows.length, ...rs); for (const r of rs) told.push(`${r.advice.code}${r.reason ? `(${r.reason})` : ''}`); } },
       { journal, liveness: nodeLiveness(), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db, timing: { waitMs: 60_000, stallMs: 1_500, ...timing } });
     /** the page's cancel button, once it shows */
     const button = async (ms = 90_000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) { const r = rows.find((x) => x.cancel); if (r) return r.cancel as () => Promise<void>; } throw new Error(`no cancel button: ${told.join(', ')}`); };

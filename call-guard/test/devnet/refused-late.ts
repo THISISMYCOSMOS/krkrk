@@ -64,7 +64,7 @@ const chain = async (address: string) => { const r: any = await pdp.queryContrac
 /** A new device: its own store, journal and locks. waitMs: how long a press waits; a block takes 13 to 23 s, so 30 s lets a sent call end by itself, and 5 s lets a relayed one be refused before it shows. */
 async function device(waitMs = 30_000) {
   const db = new MemoryLevel<string, string>(), told: string[] = [];
-  const cg = await startCallGuard({ providers, name: 'refused-dev', indexerUri: INDEXER, lang: 'en', onChange: (rs) => { for (const r of rs) told.push(`${r.advice.code}${r.reason ? `(${r.reason})` : ''}`); } },
+  const cg = await startCallGuard({ backup: 'remind', providers, name: 'refused-dev', indexerUri: INDEXER, lang: 'en', onChange: (rs) => { for (const r of rs) told.push(`${r.advice.code}${r.reason ? `(${r.reason})` : ''}`); } },
     { journal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db, timing: { waitMs } });
   return { cg, told };
 }

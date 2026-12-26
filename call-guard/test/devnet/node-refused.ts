@@ -47,7 +47,7 @@ const chain = async (a: string) => { const l = app.ledger(((await pdp.queryContr
 const says = (r: any) => (r.ok ? 'ok' : `${r.status}/${r.advice.code}`), report = (what: string, i: number, ok: boolean, line: string) => { if (!ok) bad++; log(`${ok ? 'PASS' : 'FAIL'} ${what} ${i}: ${line}`); };
 async function device(a?: string) {
   const db = new MemoryLevel<string, string>(), locks = isolatedLocks();
-  const cg = await startCallGuard({ providers, name: 'node-refused-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
+  const cg = await startCallGuard({ backup: 'remind', providers, name: 'node-refused-dev', indexerUri: INDEXER, lang: 'en' }, { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: pageLiveness(locks), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db });
   const spec = { privateStateId: 'me', compiledContract }; let c: any;
   if (a) { const j = await cg.joinAsNew({ ...spec, contractAddress: a }, { steps: 0 }); if (!j.ok) throw new Error(j.advice.text); c = j.contract; } else { const d: any = await cg.deploy({ ...spec, initialPrivateState: { steps: 0 } }); if (!d.ok) throw new Error(says(d)); c = d.contract; }
   return { cg, take: (n: number) => c.callTx.take(BigInt(n)), at: c.contractAddress as string, steps: async () => ((await cg.vault.forContract(c.contractAddress).get('me')) as any).steps as number };

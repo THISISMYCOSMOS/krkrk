@@ -16,23 +16,27 @@
 //   - deploy() (start/deploy.ts, I60-I65): a contract deployment whose address, signing key and first private state are written
 //     before it is sent, so one that is cut off ends as "deployed at this address" or "not deployed";
 //   - a backup (start/backup.ts, I51-I53): makeBackup() gives one encrypted file with everything this device holds and the
-//     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old.
+//     recovery code that opens it, restoreBackup() brings it onto another device, onBackup says when a file is missing or old;
+//   - the backup first (I161-I166): a request on a contract with private state goes out only once the backup that holds it is in
+//     its place, and the person has the code: setUpBackup(), codeQuestion(), confirmCode().
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { batchName, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { createVault, deviceSecret, webLocks, VaultStateMissingError, VaultStateExistsError, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { idbCopies } from './copies.ts';
-import { createBackups, type BackupResult, type KeepResult, type RestoreResult } from './backup.ts';
-import { autoFile, idbAuto, type AutoFile, type AutoState } from './autofile.ts';
+import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
+import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
+import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
-import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { aboutWhen, adviceForEarlier, adviceForError, adviceForOutcome, adviceForStall, codeOfCause, detailOf, doneElsewhere, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
-export type { BackupResult, KeepResult, RestoreResult } from './backup.ts';
+export type { BackupGateEvent, BackupNeed, BackupPlace, BackupResult, ConfirmResult, KeepResult, RestoreResult, SetUpResult } from './backup.ts';
+export type { BackupStore } from './place.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
@@ -61,6 +65,24 @@ export interface StartOptions {
    * was made counts, whether the person saved it or not: this cannot be known here.
    */
   onBackup?: (advice: Advice | null) => void;
+  /**
+   * 'first' (default): a request on a contract with private state goes to the wallet only once a backup that holds that state
+   * is in its place and the person gave a part of the recovery code back; before that it ends as 'not-sent' ('backup-first',
+   * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it, and a contract without
+   * private state never waits. Needs onBackupNeeded. 'remind': only the notice (onBackup), as before 0.2.0.
+   */
+  backup?: 'first' | 'remind';
+  /** Open the app's backup screen, with need.advice.text: its button calls setUpBackup(). Called after a press that was stopped for the backup, once per press. */
+  onBackupNeeded?: (need: BackupNeed) => void;
+  /**
+   * Where the app keeps its users' backups (docs/START.md has a server of 60 lines): sealed text under an id made from the
+   * recovery code. With it the code alone brings everything back. Without it: a file the browser writes by itself, or one the person saves.
+   */
+  backupStore?: BackupStore;
+  /** Every request waits until the backup holds it, also the later ones on a contract: no backup place, no request. */
+  strict?: boolean;
+  /** For the app's own numbers: how many presses the backup held up, and how many of them went on. Sent nowhere by this package. */
+  onBackupGate?: (e: BackupGateEvent) => void;
   /**
    * Only for an app that holds the wallet itself (a server, a wallet inside the app): gives back what the wallet booked for a
    * request that was stopped after the wallet had balanced it, and never sent. tx: what your walletProvider.balanceTx returned.
@@ -102,7 +124,11 @@ export interface StartEnvironment {
   authority?: AuthorityTools;
   /** The file keepBackup() writes (default: the browser's file window; with `journal` and without it: none). */
   autoFile?: AutoFile;
-  timing?: { backupMs?: number; fileMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
+  /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
+  keys?: KeyStore;
+  /** The phone's share sheet (default: navigator.share). */
+  share?: ShareSheet;
+  timing?: { backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -151,10 +177,12 @@ export interface Recovery {
 /**
  * earlier (ACCEPTANCE-RC3-R2 CE1b): this press found an earlier request of the same private state still open, and this is what became of
  * it (or how it stands). With ok: true and advice 'saved', BOTH requests are on chain: show earlier.advice.text too.
+ * setUp: this press was stopped for the backup; calls onBackupNeeded once more (for a button beside the sentence).
+ * backup: 'behind': the request went, and its backup could not be written in time; it is tried again by itself, and onBackup says so until then.
  */
 export type CallOutcome =
-  | { ok: true; result: CallResult; earlier?: Recovery }
-  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery };
+  | { ok: true; result: CallResult; earlier?: Recovery; backup?: 'behind' }
+  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery; backup?: 'behind'; setUp?: () => void };
 
 /** privateStateId: left out for a contract without private state (I56): join() then needs nothing stored, and its calls are guarded all the same. */
 export interface JoinSpec { contractAddress: string; privateStateId?: string; compiledContract: unknown; circuitIds?: readonly string[];
@@ -224,13 +252,31 @@ export interface StartSession {
   keepBackup(): Promise<KeepResult>;
   /** Ends it; the file stays as it is. */
   stopKeepingBackup(): Promise<Advice>;
+  /**
+   * I161: for the button of the backup screen. Prepares the backup in the best place there is (backupStore, the browser's file
+   * window, a phone's share sheet, a file to save; or the one in `with`), and does whatever is missing when it is pressed again:
+   * a permission, a new file, taking over from another device. ok: save `file` if there is one, show `code` until the person says
+   * it is written down, hide it, then ask codeQuestion() and pass the answer to confirmCode(); confirmed: that was done before. Never throws.
+   */
+  setUpBackup(options?: { with?: BackupPlace }): Promise<SetUpResult>;
+  /** Which part of the code to ask for: `text` is the question. */
+  codeQuestion(): { group: number; text: string };
+  /** The four characters asked for, or the whole code. After three wrong answers `code` is there again: show it once more. Never throws. */
+  confirmCode(typed: string): Promise<ConfirmResult>;
+  /** This device goes on with this account: takes the newest backup from backupStore, and writes there from now on. Never throws. */
+  takeOver(): Promise<RestoreResult>;
+  /** The last way out, for a person who can keep nothing anywhere: requests go without a backup from now on, and onBackup says so each time. Never throws. */
+  continueWithout(): Promise<Advice>;
+  /** Deletes this account's backup in backupStore (needs its delete()). The data on this device stays. Never throws. */
+  forgetBackup(): Promise<Advice>;
   /** Which button to show: 'unavailable' (no keepBackup() in this browser), 'off', 'on' ('empty': on, not written yet), 'paused' or 'other' (press keepBackup() again). */
   autoBackup(): Promise<AutoState | 'unavailable'>;
   /**
    * Brings a backup file (what the person picked) onto this device with the recovery code they typed, and goes on with the
    * calls that were open. Never overwrites a newer state or one that went another way. Then join() again. Never throws.
+   * file null: the newest backup in backupStore, with the code alone.
    */
-  restoreBackup(file: Blob | string, code: string): Promise<RestoreResult>;
+  restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult>;
   /** What recover() found when the session started. Once read here, an outcome is not given to onChange a second time. */
   readonly recovered: Recovery[];
   /**
@@ -273,6 +319,9 @@ const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEn
   },
 });
 
+/** The key beside the file handle: a CryptoKey that cannot be read out goes into IndexedDB as it is. */
+const keptKeys = (s: AutoStore<KeptKey>): KeyStore => ({ get: () => s.get(), set: (k) => s.set(k) });
+
 const langNow = (): Lang => String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en';
 
 export async function startCallGuard(opts: StartOptions, env: StartEnvironment = {}): Promise<StartSession> {
@@ -287,6 +336,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   if (typeof wallet?.getCoinPublicKey !== 'function') throw new Error('call-guard/start: providers.walletProvider.getCoinPublicKey() is required (it names the account)');
   const lang = opts.lang ?? langNow();
   const show = (code: AdviceCode): Advice => ({ kind: 'show', code, text: textOf(code, lang) });
+  if (opts.backup !== undefined && opts.backup !== 'first' && opts.backup !== 'remind') throw new Error("call-guard/start: backup must be 'first' or 'remind'");
+  if (opts.backupStore !== undefined && (typeof opts.backupStore?.get !== 'function' || typeof opts.backupStore.put !== 'function')) throw new Error('call-guard/start: backupStore must have get(id) and put(id, text, { ifVersion })');
+  const backupFirst = opts.backup !== 'remind';
+  // said on the first day of development, not at a user's first request: without a screen every request would only be turned away
+  if (backupFirst && typeof opts.onBackupNeeded !== 'function') throw new StartError({ ...show('app-config'), text: SAY.backupNoScreen[lang] }, new Error("backup: 'first' (the default) needs onBackupNeeded; or write backup: 'remind'"));
   /** One stage of starting: what it throws becomes a StartError, by its own kind or else by the stage. */
   const stage = async <T>(otherwise: AdviceCode, run: () => T | Promise<T>): Promise<T> => {
     try { return await run(); } catch (error) { throw new StartError(show(codeOfCause(error) ?? otherwise), error); }
@@ -351,6 +405,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
   const release = opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {};
+  const holding = (deploy?: true) => (backupFirst ? { beforeHandOver: (e: JournalEntry) => backups.hold(e, { address: e.contractAddress, ...(deploy ? { deploy } : {}) }) } : {}); // I162
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -360,7 +415,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(env.chain ? { chain: env.chain } : { indexerUri }),
     scope: vault.scope, scopeNow: () => vault.scope,
     onEvent: (e) => seen(guard, e),
-    ...release,
+    ...release, ...holding(),
     ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
     ...(env.sdk ? { sdk: once.sdk(env.sdk) } : { loadSdk: async () => once.sdk(await loadSdk()) }),
     ...(env.liveness ? { liveness: env.liveness } : {}),
@@ -385,9 +440,12 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
+    first: backupFirst, ...(opts.strict ? { strict: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
+    keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${name}-call-guard-autofile`, `${networkId} ${vault.scope} key`))),
+    ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
-  await backups.cut();
+  await backups.cut(); await backups.adopt();
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
   const withResult = <T extends object>(row: T, r: SettleResult): T => {
     const x = guard.circuitResult(r);
@@ -396,7 +454,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
   const deploysName = `${name}-call-guard-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploys = createDeploys({
-    ...release,
+    ...release, ...holding(true),
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
     journal: () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal),
     exists: async () => {
@@ -409,7 +467,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     timing: t, during: backups.during, attach, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const authority = createAuthority({
-    ...release,
+    ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
     name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: env.authority ?? authorityTools(() => given.publicDataProvider),
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
@@ -508,17 +566,18 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0;
     mine.set(slot, others + 1); waitingFor.delete(slot);
     try {
+      if (press.privateStateId !== undefined) await backups.gate({ address: press.contractAddress, slot, circuit: press.circuitId }); // first: the browser asks for a file's permission only right after a press
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const result = await backups.during(fn);
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
-      return { ok: true, result, ...beside(result.earlier, true) };
+      return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot) };
     } catch (error) {
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
       const said = adviceForError(error, ctx);
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       if (slot && !others && error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') void Promise.resolve().then(() => waitForOther(slot, error, press.circuitId));
-      return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)) };
+      return { ok: false, ...said, error, ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot) };
     } finally { mine.set(slot, (mine.get(slot) ?? 1) - 1); backups.look(); }
   };
 
@@ -585,6 +644,19 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     checkOnce(spec.once);
   };
 
+  async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
+    const r = await backups.restoreBackup(file, code); await afterRestore(r.ok); return r;
+  }
+  async function afterRestore(ok: boolean): Promise<void> {
+    if (during) change(during);
+    // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
+    // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
+    for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
+    const keys = ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); }
+  }
+  /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
+  const gated = async (at: Parameters<typeof backups.gate>[0]) => { try { await backups.gate(at); return null; } catch (error) { return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
+
   deploys.look();
   /** A deployment of this very contract that is not settled here comes first (I65). */
   const deploying = async (spec: JoinSpec): Promise<JoinResult | null> => {
@@ -628,15 +700,18 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       return attach(spec);
     },
-    async replaceAuthority(spec) { try { return await authority.replace(spec); } finally { backups.look(); } },
-    async deploy(spec) { try { const r = await deploys.deploy(spec); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
+    async replaceAuthority(spec) {
+      try {
+        const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
+        const r = await authority.replace(spec); return r.ok ? r : { ...r, ...backups.beside(r.error) };
+      } finally { backups.look(); }
+    },
+    async deploy(spec) { try { const no = await gated({ deploy: true }); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : { ...d, ...backups.beside(d.error) }; if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { backups.look(); } },
     recover,
     makeBackup: backups.makeBackup, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
-    async restoreBackup(file, code) { const r = await backups.restoreBackup(file, code); if (during) change(during);
-      // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
-      // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
-      for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
-      const keys = r.ok ? await authority.settleAll().catch(() => []) : []; if (keys.length) { backups.look(); tellRows(keys); } return r; },
+    async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
+    codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
+    restoreBackup, takeOver: async () => (opts.backupStore ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
     get recovered() { first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;

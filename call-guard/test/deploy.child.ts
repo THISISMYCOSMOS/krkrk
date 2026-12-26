@@ -19,7 +19,7 @@ const hooks: Hooks = { beforeSubmit: () => die('journaled'), afterSubmit: () => 
 if (mode === 'deploy') edit(io, (w) => { w.landOnSubmit = moment === 'handed over'; });
 const sdk = sdkOf(io, hooks);
 
-const cg = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'kill-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, {
+const cg = await startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'kill-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, {
   journal: new FileJournalStore(path.join(dir, 'journal'), PW), deployJournal: new FileJournalStore(path.join(dir, 'deploys'), PW), liveness: nodeLiveness(), locks: memoryLocks(),
   levelFactory: (name: string) => new ClassicLevel(path.join(dir, 'level', name), { createIfMissing: true }),
   password: () => PW, chain: chainOf(io), sdk: { ...sdk, submitTxAsync: async (p: any, o: any) => { die('proving'); return sdk.submitTxAsync(p, o); } }, find: fakeFind(), buildDeploy: buildDeploy(io, made),

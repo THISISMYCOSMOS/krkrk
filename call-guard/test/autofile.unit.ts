@@ -27,7 +27,7 @@ function device(io: WorldIo, name: string) {
   return { store, picks, asked: () => asked, async open(hooks: Hooks = {}, extra: Partial<StartEnvironment> = {}, able = true) {
     hooks.nextState ??= (c: any) => ({ ...c, votes: c.votes + 1, at: `${c.at ?? ''}${name}` });
     const notices: (string | null)[] = [], texts: string[] = [];
-    const s = await startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit', indexerUri: 'http://indexer.test/', lang: 'en', onBackup: (a) => { notices.push(a?.code ?? null); if (a) texts.push(a.text); } },
+    const s = await startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'unit', indexerUri: 'http://indexer.test/', lang: 'en', onBackup: (a) => { notices.push(a?.code ?? null); if (a) texts.push(a.text); } },
       { journal, liveness: nodeLiveness(), locks, levelFactory: () => db as any, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks) as any, find: fakeFind({ n: 0 }, { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') }),
         autoFile: autoFile(store, able ? async () => { asked++; const d = picks.shift(); if (!d) throw Object.assign(new Error('closed'), { name: 'AbortError' }); if (d instanceof Error) throw d; d.text = ''; return d.handle(); } : undefined),
         timing: { waitMs: 3_000, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...extra });

@@ -48,7 +48,7 @@ export interface DeploySpec {
  */
 export type DeployOutcome =
   | { ok: true; contractAddress: string; contract: Joined }
-  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; contractAddress?: string };
+  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; contractAddress?: string; /** As in CallOutcome (I161). */ setUp?: () => void };
 
 export interface DeployDeps {
   name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike;
@@ -65,6 +65,8 @@ export interface DeployDeps {
   build: (providers: any, options: any) => Promise<any>;
   /** sameDeploy of start/again.ts (I73). */
   same: SameDeploy;
+  /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
+  beforeHandOver?: (entry: JournalEntry) => Promise<void>;
   timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number };
   /** Runs beside other calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
@@ -165,7 +167,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: () => vault.scope, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}),
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });

@@ -24,7 +24,7 @@ const until = async (what: string, f: () => boolean) => { for (let i = 0; !f(); 
 const no = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extract<CallOutcome, { ok: false }>; };
 function device(io: WorldIo) {
   const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = memoryLocks();
-  return { journal, open: (hooks: Hooks = {}, onChange?: (rs: Recovery[]) => void, env: Partial<StartEnvironment> = {}) => startCallGuard({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'ko', ...(onChange ? { onChange } : {}) }, {
+  return { journal, open: (hooks: Hooks = {}, onChange?: (rs: Recovery[]) => void, env: Partial<StartEnvironment> = {}) => startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'ko', ...(onChange ? { onChange } : {}) }, {
     journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind(), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...env }) };
 }
 
