@@ -315,7 +315,7 @@ let fileMid: File; const B = device(io, 'B');
 }
 { // the reminder ends only once the caller has had the file: a page that dies in between asks again
   const D = device(memoryWorld()), d = await D.open(); await newcomer(d); const rec = d.vault.record.bind(d.vault); const wrote: any[] = []; rawVault(d.vault).record = async (n: string, fn?: (x: any) => any) => rec(n, fn && ((k: any) => { const y = fn(k); wrote.push(y); return y; }));
-  const b = made(await d.makeBackup()); assert.deepEqual(wrote.map((y) => [y.code, y.holds]), [[b.code, undefined]], 'the code is kept before the file is out, what it holds after'); await new Promise((r) => setTimeout(r, 30)); assert.ok((await rec<any>('backup')).holds[SLOT]);
+  const b = made(await d.makeBackup()); assert.deepEqual(wrote.filter((y) => y.code).map((y) => [y.code, y.holds]), [[b.code, undefined]], 'the code is kept before the file is out, what it holds after'); await new Promise((r) => setTimeout(r, 30)); assert.ok((await rec<any>('backup')).holds[SLOT]);
   // another tab or a restore wrote down more in that moment: this file's list does not replace it
   await d.makeBackup(); await rec('backup', (k: any) => ({ ...k, holds: { 'signing-key:x': ['newer'] } })); await new Promise((r) => setTimeout(r, 30)); assert.deepEqual((await rec<any>('backup')).holds, { 'signing-key:x': ['newer'] });
   const P = device(memoryWorld()), p = await P.open(); await newcomer(p); const real = globalThis.setTimeout; (globalThis as any).setTimeout = () => 0; let q!: BackupResult; try { q = await p.makeBackup(); } finally { globalThis.setTimeout = real; } p.stop(); // the page is gone at that moment

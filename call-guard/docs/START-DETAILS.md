@@ -30,7 +30,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 백업과 복구: `backup-missing`(아직 만든 파일이 없음)·`backup-stale`(마지막 파일에 지금 데이터가 다 없음)·`restore-unfinished`(복구가 도중에 끊김. 같은 파일로 한 번 더) 셋은 `onBackup`으로 와요. `backup-made`·`backup-partial`(일부는 못 담음)·`backup-failed`는 `makeBackup()`, `restored`·`backup-same`·`backup-older`·`backup-parted`·`backup-unreadable`·`backup-code-typo`·`backup-code-other`·`backup-other-account`·`backup-other-network`는 `restoreBackup()`의 결과예요(뜻은 아래 [복구 결과](#복구-결과)). 두 함수는 `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down`, `app-config`도 써요. 이때는 문장이 백업·복구에 맞게 달라요.
 
-백업 먼저(`backup: 'first'`, 기본): `backup-first`(준비가 안 됐거나 먼저 쓰지 못해서 보내지 않음)는 요청·배포·서명 키 바꾸기의 결과로 와요. 그 결과에는 백업 화면을 다시 여는 `setUp()`이 있어요(다시 누르기만 하면 되는 때는 없어요). `backup-ready`·`backup-store-unreachable`은 `setUpBackup()`, `backup-code-wrong`은 `confirmCode()`, `backup-not-found`는 `restoreBackup(null, 코드)`, `backup-forgotten`은 `forgetBackup()`, `backup-without`은 `continueWithout()`의 결과예요. `onBackup`으로는 `backup-behind`(마지막 변경이 아직 백업에 없음)·`backup-code-unconfirmed`(0.2.0 전부터 쓰던 사람에게 코드를 물음)·`backup-without`이 와요. 다른 기기가 이어 쓰고 있으면 `changed-elsewhere`예요.
+백업 먼저(`backup: 'first'`, 기본): `backup-first`(준비가 안 됐거나 먼저 쓰지 못해서 보내지 않음)는 요청·배포·서명 키 바꾸기의 결과로 와요. 그 결과에는 백업 화면을 다시 여는 `setUp()`이 있어요(다시 누르기만 하면 되는 때는 없어요). `backup-ready`·`backup-store-unreachable`은 `setUpBackup()`, `backup-code-wrong`은 `confirmCode()`, `backup-not-found`는 `restoreBackup(null, 코드)`, `backup-forgotten`은 `forgetBackup()`, `backup-without`은 `continueWithout()`의 결과예요. `onBackup`으로는 `backup-behind`(마지막 변경이 아직 백업에 없음)·`backup-code-unconfirmed`(0.2.0 전부터 쓰던 사람에게 코드를 물음)·`backup-without`이 와요. 다른 기기가 이어 쓰고 있으면 `changed-elsewhere`예요. 이 기기는 그것을 적어 두고, 사람이 백업 버튼이나 `takeOver()`를 누를 때까지 보내지 않아요. 올려 둔 백업이 저장소에서 없어졌으면 `backup-missing`(알림)과 `backup-first`(요청)가 와요: 그동안 다른 기기가 이어 썼는지 알 수 없어서, 백업 버튼을 한 번 눌러야 이어 가요([두 기기](BACKUP-STORE.md#기기가-둘일-때)).
 
 - **0.2.0 전부터 쓰던 사람:** 지금 데이터가 든 파일을 만들었거나 자동 백업을 켰으면 요청이 막히지 않고, 코드를 적었는지만 알림으로 물어요. 백업한 적이 없으면 다음 요청 전에 준비하라고 해요. 이미 보낸 요청을 확인하고 이어 가는 일은 막지 않아요.
 - **넘기기 전의 쓰기:** 계약의 첫 백업, 배포, 새 서명 키는 10초(`fileMs`)까지 기다리고 못 쓰면 보내지 않아요. 그 뒤의 요청은 3초예요. 앱이 스스로 재고 싶으면 `onBackupGate`가 몇 번 멈췄고 몇 번 이어졌는지 말해요. 어디로도 보내지 않아요.
@@ -325,7 +325,7 @@ const voting = await cg.join(spec, {
 - **사람이 켜야만 해요.** `cg.keepBackup()`은 버튼에서만 불러요(브라우저가 누른 직후에만 파일 창을 열어요). `{ ok, advice, code }`를 줘요. `cg.stopKeepingBackup()`이 끄고, `cg.autoBackup()`은 `'unavailable'`·`'off'`·`'on'`·`'empty'`(켰고 아직 못 씀)·`'paused'`·`'other'`를 줘요. `'paused'`와 `'other'`면 `keepBackup()` 버튼을 다시 보여 주세요.
 - **언제 쓰나:** 저장된 상태나 서명 키가 바뀔 때, 그리고 요청이나 배포를 지갑에 넘기기 직전이에요. `backup: 'remind'`면 넘기기 전에 1.5초까지만 기다리고, 늦으면 그대로 보내고 파일은 뒤따라 써요. 끝내 못 쓰면 `backup-stale`이 와요. 이때는 파일 때문에 요청이 실패하지 않아요. 기본(`'first'`)은 [위](#advicecode)에 있어요.
 - **어디에 두나:** 동기화되는 폴더를 권하세요. call-guard는 어디로도 올리지 않아요. 복구 코드는 파일과 다른 곳에 적어야 해요: 파일이 새어도 코드 없이는 못 열어요.
-- **파일 하나에 기기 하나예요.** 다른 기기가 마지막으로 쓴 파일은 덮어쓰지 않고 `auto-backup-other`라고 말해요. 지갑 계정마다 따로 켜요.
+- **파일 하나에 기기 하나예요.** 다른 기기가 마지막으로 쓴 파일은 덮어쓰지 않고 `auto-backup-other`라고 말해요. 기본(`'first'`)에서 그것이 이 계정으로 이어 쓰는 다른 기기의 백업이면 `changed-elsewhere`이고 보내지 않아요. 지갑 계정마다 따로 켜요.
 - **허락:** "이번만 허용"이면 이 사이트의 탭을 다 닫을 때 풀려요. 그러면 `auto-backup-paused`가 오고, 버튼을 누르면 같은 파일로 이어 가요.
 - **되는 곳:** 페이지에서 파일 창을 여는 브라우저(Chrome·Edge 86부터)예요. Firefox와 Safari는 안 돼요. 실제 파일 창과 허락 창은 아직 시험하지 않았어요([LIMITS](LIMITS.md) 32).
 - 브라우저가 저장소를 지킨다고 약속하지 않았으면(`navigator.storage.persisted()`가 `false`) `backup-missing`·`backup-stale` 문장이 "스스로 지울 수 있어요"를 덧붙여요.

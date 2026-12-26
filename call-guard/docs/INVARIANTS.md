@@ -181,6 +181,10 @@
 | I190 | 지갑이 거절한 단계는 체인에 나타날 시간을 준 뒤에만 지나가요. 인자가 달라도 같아요 **(새로, 이어지는 단계, 시작 길)** |
 | I191 | 단계는 앱이 붙인 이름으로 알아요. 끝난 단계가 새 목록의 앞부분과 다르면 아무것도 부르지 않아요 **(새로, 이어지는 단계, 시작 길)** |
 | I192 | 유효 시간(TTL)이 거의 지난 거래는 지갑에 승인을 묻지도, 넘기지도 않아요 **(새로, 0.2.0)** |
+| I195 | 다른 기기가 이어 쓴다는 것은 기기에 적어 두고, 사람이 눌러야만 끝나요. 두 기기가 함께 쓰는 일은 말없이 생기지 않아요 **(새로, 0.2.0, 백업 먼저)** |
+| I196 | 저장소로 백업하는 동안 나간 요청은 봉투에 있거나, 결과가 `backup: 'behind'`라고 말해요. 다른 탭이 쓴 봉투도 같아요 **(새로, 0.2.0, 백업 먼저)** |
+| I197 | 백업 때문에 보내지 않을 것이 분명하면 증명과 지갑 창보다 먼저 멈춰요 **(새로, 0.2.0, 백업 먼저)** |
+| I198 | 백업을 다른 곳으로 옮긴 기기는 저장소에 남은 봉투에 옛것이라고 적어요 **(새로, 0.2.0, 백업 먼저)** |
 
 ---
 
@@ -1130,15 +1134,16 @@
 
 ### I162. 요청은 그것을 담은 백업이 쓰인 뒤에 가요 (새로, 0.2.0)
 
-- **형식:** 일지가 `submitting`을 적기 바로 전에 그 항목을 담은 봉투를 씀. 그 계약·배포·새 서명 키의 첫 봉투이거나 `strict`이면 `확인된 봉투 ∌ e ⇒ 보내지 않음`(10초). 뒤의 요청은 3초 기다리고 보내되 결과에 `backup: 'behind'`. 결제는 늘 첫 봉투로 봐요: 못 쓰면 보내지 않음. 이미 지갑이 받았던 거래는 다시 넘길 때 기다리지 않음. 한 요청에 넘기기 전 쓰기는 한 번.
-- **지키는 곳:** `src/guard.ts` `beforeHandOver`, `start/backup.ts` `hold`, `start/authority.ts`. **검사:** `backup-first.unit.ts` M4 (b)–(d), 쓰기마다 죽이기, `backup-first.browser.ts`; 변이 F5–F10.
+- **형식:** 일지가 `submitting`을 적기 바로 전에 그 항목을 담은 봉투를 씀. 그 계약·배포·새 서명 키의 첫 봉투이거나 `strict`이면 `확인된 봉투 ∌ e ⇒ 보내지 않음`(10초). 뒤의 요청은 3초 기다리고 보내되 결과에 `backup: 'behind'`(단계는 `StepsOutcome`에). 결제와, 비공개 상태가 없는 계약의 단계는 늘 첫 봉투로 봐요: 그 기록만이 무엇을 했는지 알아서, 못 쓰면 보내지 않음. 이미 지갑이 받았던 거래는 다시 넘길 때 기다리지 않음. 한 요청에 넘기기 전 쓰기는 한 번.
+- **지키는 곳:** `src/guard.ts` `beforeHandOver`, `start/backup.ts` `hold`, `start/authority.ts`, `start/index.ts` `steps`. **검사:** `backup-first.unit.ts` M4 (b)–(d), 쓰기마다 죽이기, `backup-first.browser.ts`, `backup-two.unit.ts` 4·5·8·9번; 변이 F5–F10, F37, F61, F63.
+- **쉬지 않고 묻지 않아요:** 저장소에 다시 묻는 타이머는 조용한 쓰기(I169)까지 모두 `retryMs`부터 점점 늦어져요. 0ms 타이머는 없어요.
 - **남은 틈:** 백업은 됐지만 요청이 안 간 채 기기가 죽으면, 새 기기는 그 요청을 유효 시간이 끝나거나 다시 누를 때까지 가던 것으로 봐요(I152).
 
 ### I163. 다른 기기가 이어 쓰면 덮어쓰지도 보내지도 않아요 (새로, 0.2.0)
 
-- **형식:** 봉인 안 `writer = { device, n, place }`. `writer.device ≠ 나 ∨ 뒤 판의 봉투 ⇒ 'other'`: 쓰지 않고 `changed-elsewhere`. 쓰기는 본 `version`이 그대로일 때만. 제 옛 봉투와 이 코드로 안 열리는 글은 덮어씀.
-- **지키는 곳:** `start/place.ts` `storeFile`, `start/backup.ts` `whose`·`takeOver`. **검사:** `backup-first.unit.ts` M6, `backup-store.unit.ts`; 변이 F11–F15, F27.
-- **남은 틈:** 저장소에 닿지 못하는 옛 기기는 모르고 보낼 수 있어요(`strict`면 안 보냄). `version`이 없는 저장소는 두 기기가 같은 순간에 쓰면 하나를 잃어요.
+- **형식:** 봉인 안 `writer = { device, n, place }`. `writer.device ≠ 나 ∨ 뒤 판의 봉투 ⇒ 'other'`: 쓰지 않고 `changed-elsewhere`. 쓰기와 지우기는 본 `version`이 그대로일 때만. 제 옛 봉투, 이어받을 때(`past`)보다 앞선 그 기기의 봉투, 이 코드로 안 열리는 글은 덮어씀. `n`은 한 기기 안에서만 비교해요. 이름이 같아도 여기서 보낸 적 없는 봉투면 복사된 브라우저 프로필의 것으로 보고 다른 기기로 쳐요.
+- **지키는 곳:** `start/place.ts` `storeFile`, `start/backup.ts` `whose`·`takeOver`. **검사:** `backup-first.unit.ts` M6, `backup-store.unit.ts`, `backup-two.unit.ts` 3·6번; 변이 F11–F15, F27, F33, F34, F38, F39.
+- **남은 틈:** 저장소에 닿지 못하는 옛 기기는 모르고 보낼 수 있어요(`strict`면 안 보냄). `version`이 없는 저장소는 두 기기가 같은 순간에 쓰면 하나를 잃어요. 그런 저장소에서 포기한 쓰기가 늦게 도착하면 다시 읽어서 고쳐요(페이지를 닫았으면 다음에 열 때).
 
 ### I164. 그 자리에 쓰인 백업만 복구해요 (새로, 0.2.0)
 
@@ -1154,8 +1159,8 @@
 
 ### I166. 옛 판의 백업을 버리지 않아요 (새로, 0.2.0)
 
-- **형식:** 옛 판이 적은 백업 기록에서, 자동 파일이 있거나 `파일 ⊇ 지금 있는 모든 계약`이면 준비된 것으로 침. 코드 확인은 알림으로만 청함. 하나라도 빠졌으면 다음 요청 전에 준비를 청함.
-- **지키는 곳:** `start/backup.ts` `adopt`. **검사:** `backup-first.unit.ts` M9(rc5의 실제 코드로 만든 저장소); 변이 F22·F23.
+- **형식:** 옛 판이 적은 백업 기록에서(자동 파일이 답하지 않으면 "없음"으로 치지 않고 다음 누름에 다시 봄), 자동 파일이 있거나 `파일 ⊇ 지금 있는 모든 계약`이면 준비된 것으로 침. 코드 확인은 알림으로만 청함. 하나라도 빠졌으면 다음 요청 전에 준비를 청함.
+- **지키는 곳:** `start/backup.ts` `adopt`. **검사:** `backup-first.unit.ts` M9(rc5의 실제 코드로 만든 저장소), `backup-two.unit.ts` 11번; 변이 F22·F23·F48.
 
 ### I167. 값이 아니라 요청으로 비교해요 (새로, 0.2.0)
 
@@ -1368,6 +1373,35 @@
 - **지키는 곳:** `src/core/time.ts`, `src/guard.ts` `seenBalancing`·`checkBeforeSend`, `start/wallet.ts` `inLine`(키 교체).
 - **검사:** `wallet-late.unit.ts` 4·5절; 변이 K1–K6·L16.
 - **남은 틈:** 결제(`transfer`)는 지갑이 거래를 만들어서 묻기 전에 TTL을 알 수 없어요. 그 거래는 이 조건 밖이에요.
+
+### I195. 다른 기기가 이어 쓴다는 것은 적어 두고, 눌러야만 끝나요 (새로, 0.2.0)
+
+- **형식:** 백업 기록의 `other ∈ { device, file, gone }`. `device`: 저장소에 다른 기기의 봉투가 있었음. `file`: 이 기기의 백업 파일에 이 계정의 다른 기기가 썼음. `gone`: 이 기기의 봉투를 저장소가 받았거나 거기서 봤는데(`there`) 지금 아무것도 없음. `other ≠ ⊥ ⇒ 새로 보내는 것 없음`, 저장소가 답하지 않아도, `continueWithout` 뒤에도, 새 페이지에서도. 끝내는 것은 `takeOver`·`restoreBackup`·`setUpBackup`·`continueWithout`의 누름뿐이고, `gone`은 제 봉투가 다시 보이면 스스로 끝나요.
+- **옛 기기로 이어 쓰려면 두 번:** 다른 기기 곁에서 이어 가게 되는 누름은 첫 번에 뜻만 말하고(`ok: false`), 이 페이지에서 그것을 말한 뒤의 누름만 이어 가요. 다른 기기의 봉투는 그때도 덮거나 지우지 않아요.
+- **왜:** 전에는 이 판정이 페이지 기억에만 있어서, 새 기기의 봉투가 없어지고 옛 기기를 다시 열면 둘 다 보냈어요.
+- **지키는 곳:** `start/backup.ts` `verdict`·`askStore`·`notReady`·`warn`·`decided`, `start/place.ts` `there`·`late`·`drop`. **검사:** `backup-two.unit.ts` 1·2·3·6·10번과 파일 장면, 무작위 `backup-two.prop.ts` a·b; 변이 F30–F34, F38, F39, F46, F47, F51–F59.
+- **남은 틈:** 첫 쓰기의 답을 못 받은 채 봉투가 없으면 도착하지 않은 것으로 봐요([LIMITS](LIMITS.md) 34 ⑪).
+
+### I196. 나간 요청은 봉투에 있거나 밀렸다고 말해요 (새로, 0.2.0)
+
+- **형식:** 저장소로 백업하는 동안 넘긴 요청 `e`마다: 넘길 때의 봉투 `∋ e`, 아니면 결과의 `backup = 'behind'`. `hold()`가 쓴 봉투의 `e`는 백업 기록 `going`에 적혀, `submitting`이 되기 전에 다른 탭이 쓰는 봉투에도 들어가요. 넘기기 바로 전에 한 번 더 보고, 빠졌으면 `behind`.
+- **왜:** 다른 탭의 일지에는 아직 `reserved`라서, 그 탭이 쓴 봉투가 이 요청을 빼 버렸어요.
+- **지키는 곳:** `start/backup.ts` `ahead`·`beforeHandOver`. **검사:** `backup-two.unit.ts` 4번, `backup-two.prop.ts` c; 변이 F35, F36.
+- **남은 틈:** 그 확인과 넘김 사이 몇 ms에 저장소가 봉투를 잃는 것.
+
+### I197. 분명히 멈출 것은 지갑보다 먼저 멈춰요 (새로, 0.2.0)
+
+- **형식:** 새 상태 변경·배포·결제·서명 키 바꾸기·비공개 상태가 없는 계약의 단계는 증명과 지갑 창 전에 `sure()`: `hold()`가 지금 멈출 까닭(다른 기기, 답 없는 저장소와 `must`, 쓰지 못하는 파일)이 있으면 거기서 `BackupFirstError`. 이미 있는 거래를 다시 넘기는 누름은 묻지 않아요.
+- **왜:** 증명 30초와 승인을 시킨 뒤에 "보내지 않았어요"라고 했어요.
+- **지키는 곳:** `start/backup.ts` `sure`, `start/index.ts` `askedFirst`·`gated`. **검사:** `backup-two.unit.ts` 8번, `together.unit.ts` 2·3·5·6·10번, `backup-two.prop.ts` d; 변이 F40–F45, F62.
+- **남은 틈:** 지갑 창이 열린 사이에 저장소가 멈추거나 다른 기기가 이어받으면 창 뒤에 멈춰요.
+
+### I198. 저장소를 떠난 기기는 남은 봉투에 옛것이라고 적어요 (새로, 0.2.0)
+
+- **형식:** 백업할 곳이 저장소에서 다른 곳으로 바뀌면 저장소의 제 봉투를 `writer.left = true`로 한 번 더 씀. 다른 기기가 그런 봉투로 복구하거나 이어받으려 하면 첫 누름은 `backup-older`로 말하고, 한 번 더 누르면 가져와요.
+- **왜:** 옮긴 기기는 계속 쓰는데 저장소에는 옛 봉투가 남아, 다른 기기가 그것을 가장 새것으로 알고 이어 썼어요(무작위 시험이 찾음).
+- **지키는 곳:** `start/backup.ts` `leave`·`restoreBackup`. **검사:** `backup-two.unit.ts` "move out of the store", `backup-two.prop.ts` f; 변이 F49, F50.
+- **남은 틈:** 저장소에 닿지 못하면 적지 못하고, 볼 때마다 다시 해요.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
@@ -1761,4 +1795,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X337 | I56 | 시작 길: 백업 파일에 없는 요청 기록이 있다고 말하지 않음 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 32개(C1–C32)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).

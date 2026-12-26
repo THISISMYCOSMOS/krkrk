@@ -34,7 +34,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `missing?` | 수(선택, I144). `partial: true`로 만들 때 빠진 값의 개수. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `deployments?` | 항목 배열(선택, I64, 2026-12-24). 시작 길의 배포 기록([JOURNAL-FORMAT](JOURNAL-FORMAT.md) 6절)에서 가던 배포는 항목 전체(주소·서명 키·첫 상태·거래), 들어갔는데 아무도 못 들은 배포는 표시만. 없으면 칸도 없어요 |
-| `writer?` | `{ device, n, place? }`(선택, I163, 0.2.0). 저절로 쓰는 자리에 누가 썼는지. `n`은 그 기기에서 늘기만 하고, `place`는 저장소의 id예요. 0.1.1은 이 칸을 보지 않고 열어요 |
+| `writer?` | `{ device, n, place?, left? }`(선택, I163, 0.2.0). 누가 만들었는지. `n`은 그 기기에서 늘기만 하고, 다른 기기의 `n`과는 비교하지 않아요. `place`는 저장소의 id예요. `left: true`는 그 기기가 이제 다른 곳에 백업한다는 뜻이에요(I198). 0.1.1은 이 칸을 보지 않고 열어요 |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
 

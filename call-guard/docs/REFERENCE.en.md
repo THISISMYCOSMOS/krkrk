@@ -57,7 +57,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
 
-The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup has `backup: 'behind'`.
+The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup has `backup: 'behind'`. So does the result of `steps`.
 
 ### Advice codes of the start path (`advice.code`)
 
@@ -97,7 +97,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app | `show` | – |
-| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`) | `show` | yes |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup file). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
@@ -110,14 +110,14 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `storage-full` | no space on the device; says that it was not sent when that is so | `show` | yes |
 | `not-enough-funds` | too little DUST for the fee, or of the token; not sent. With `wallet`, no DUST at all is said before the proof (I173) | `show` | yes |
 | `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
-| `backup-missing` | `onBackup`: something is stored and no backup file was made yet | `show` | – |
+| `backup-missing` | `onBackup`: something is stored and no backup file was made yet, or the uploaded backup is gone from the store (with another sentence) | `show` | – |
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
 | `backup-made` | `makeBackup`: a file was made (whether it was saved is not known) | `show` | – |
 | `backup-partial` | `makeBackup`: a file was made, but some of the data could not be put in | `show` | – |
 | `backup-failed` | `makeBackup`: no file could be made | `show` | – |
 | `restored` | `restoreBackup`: the backup is on this device now | `show` | – |
 | `backup-same` | `restoreBackup`: everything in the file is already here (file and code work together) | `show` | – |
-| `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed | `show` | – |
+| `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed. Or the backup in the store is an old one (its device backs up elsewhere now): one more press brings it | `show` | – |
 | `backup-parted` | `restoreBackup`: the data of the device and of the file went separate ways, not overwritten | `show` | – |
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
 | `auto-backup-on` | `keepBackup`: the chosen file is written again by itself | `show` | – |
@@ -125,7 +125,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `auto-backup-paused` | `keepBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
 | `auto-backup-other` | `keepBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
 | `auto-backup-unavailable` | `keepBackup`: this browser cannot write a file again | `show` | – |
-| `backup-first` | the backup is not ready, or could not be written first (`backup: 'first'`); nothing was sent | `show` | yes |
+| `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent | `show` | yes |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |
 | `backup-code-wrong` | `confirmCode`: not the group that was asked for | `show` | – |
 | `backup-code-unconfirmed` | `onBackup`: someone who had a backup before 0.2.0 has not confirmed the code yet; requests go on | `show` | – |

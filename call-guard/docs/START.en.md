@@ -92,7 +92,7 @@ function saveFile(file: File) {
 
 | App and browser | Where the backup goes | Needed to bring it back |
 |---|---|---|
-| Your app gives a `backupStore` | The app's store, by itself ([how, with a server of 48 lines](BACKUP-STORE.en.md)) | The code |
+| Your app gives a `backupStore` | The app's store, by itself ([how, with a server of 52 lines](BACKUP-STORE.en.md)) | The code |
 | No store, Chrome or Edge | One file the person chooses. It is written again by itself | The file and the code |
 | No store, other browsers | The share sheet on a phone, else a download. Requests on a new contract wait for one file, and `backupNotice` says how often the data changed since | The file and the code |
 
@@ -101,8 +101,8 @@ function saveFile(file: File) {
 - **Whoever runs the store cannot read the content, but sees when it was written and from which internet address.** That can be matched with the transactions on chain. If privacy matters most in your app, give no store and let people use a file. The store need not be trusted with the content; it has to be trusted for being up to date.
 - **Asking for four characters only makes it more likely that the code was written down.** It is no proof. It is asked once per account, and not on a device that was restored.
 - **Backups and codes are separate for each wallet account.** Within one account the code is always the same, and a new device goes on with the code it was restored with. Files whose names have the same four characters open with the same code (`my-dapp-7QK2-…`).
-- **When the store is down:** the first request of a new contract, and a deployment, are not sent. Later ones wait 3 seconds, go, and the result has `backup: 'behind'`. If the data is worth much, `strict: true` stops those too.
-- For a person who can save nothing anywhere, give one button that calls `cg.continueWithout()`. Requests then go without a backup, and the notice keeps saying so.
+- **When the store is down:** the first request of a new contract, and a deployment, are not sent. Later ones wait 3 seconds, go, and the result has `backup: 'behind'`. A payment, and steps on a contract without private data, always wait. When it is certain that a request will not be sent, the wallet's window is not opened either. If the data is worth much, `strict: true` stops those too.
+- For a person who can save nothing anywhere, give one button that calls `cg.continueWithout()`. Requests then go without a backup, and the notice keeps saying so. When another device goes on with this data, the first press only says what that means (`changed-elsewhere`), and it takes one more to go on. So do show the sentence it gives back.
 - To be reminded only, as before, write `backup: 'remind'` and put `makeBackup()` and `keepBackup()` on buttons ([more](START-DETAILS.en.md#automatic-backup)).
 
 ## If your app deploys contracts
@@ -128,7 +128,7 @@ async function onCreateButton() {
 ## Limits you must know
 
 1. **What changed after the last backup cannot be brought back when the device is lost.** In a store, or in a file that is written by itself, every request that was sent is in it (but for one that went as `behind` because the store was down). In a file the person downloaded, nothing after it is. A restored device cannot always tell whether the backup it got is the newest one.
-2. **Use one device at a time.** When the same backup is restored on two devices and both are used, their data goes separate ways and cannot be joined again. With a store of the app, only the device that restored last sends (as long as the old one can reach the store).
+2. **Use one device at a time.** When the same backup is restored on two devices and both are used, their data goes separate ways and cannot be joined again. With a store of the app, only the device that restored last sends. Once the old one has found out, it sends nothing even when the store cannot be reached; if it could not reach the store before that, it does not know, and may send.
 3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup.
 4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract: one line, `once()`, in the circuit lets it land once, whatever device it is pressed on ([how](START-DETAILS.en.md#once-once-on-any-device)).
 5. Call `joinAsNew()` only when the person pressed "I am new". Someone who took part before and pressed it by mistake should restore their backup file **before sending any request**: the data of the file takes its place. Once a request was sent, the two have gone separate ways and cannot be joined.

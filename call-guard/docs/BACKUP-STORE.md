@@ -21,7 +21,11 @@ const backupStore: BackupStore = {
     if (r.status === 412) return { ok: false, conflict: true }; // 그사이에 다른 기기가 썼어요
     return { ok: true, version: answer(r).headers.get('etag') ?? undefined };
   },
-  async delete(id) { answer(await fetch(at(id), { method: 'DELETE' })); },
+  async delete(id, { ifVersion } = {}) {
+    const r = await fetch(at(id), { method: 'DELETE', headers: ifVersion ? { 'If-Match': ifVersion } : {} });
+    if (r.status === 412) return { ok: false, conflict: true }; // 그사이에 쓴 다른 기기의 백업이에요
+    answer(r); return { ok: true };
+  },
 };
 const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, backupStore, onBackupNeeded, onBackup });
 ```
@@ -30,7 +34,7 @@ const cg = await startCallGuard({ providers, name: 'my-dapp', indexerUri: INDEXE
 
 ## 서버
 
-[`examples/backup-store.mjs`](../examples/backup-store.mjs)를 복사해 쓰세요. Node만 있으면 되고 48줄이에요.
+[`examples/backup-store.mjs`](../examples/backup-store.mjs)를 복사해 쓰세요. Node만 있으면 되고 52줄이에요.
 
 ```sh
 DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
@@ -42,6 +46,7 @@ DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
 |---|---|
 | `If-Match`가 다르면 412를 주고 **아무것도 쓰지 않아요**. 비교와 쓰기 사이에 다른 쓰기가 끼면 안 돼요 | 두 기기가 같은 때에 쓰면 늦은 쪽이 새 백업을 지워요 |
 | `If-None-Match: *`이면 아무것도 없을 때만 써요 | 위와 같아요 |
+| 지울 때도 `If-Match`가 다르면 412를 주고 지우지 않아요 | 옛 기기의 지우기 버튼이 새 기기의 백업을 지워요 |
 | id는 `0-9a-hjkmnp-tv-z` 52자만 받아요 | 아무 이름이나 받는 파일 창고가 되지 않게 해요 |
 | 목록 보기를 만들지 않아요. 접속 기록에도 id를 남기지 마세요 | id를 아는 사람은 그 자리의 백업을 받고, 덮어쓰고, 지울 수 있어요 |
 | 크기(예시는 256KB)와 주소별 횟수(1분 120번)를 제한해요 | 디스크를 채우는 사람을 늦춰요. 상태가 큰 앱은 크기를 늘리세요 |
@@ -49,7 +54,7 @@ DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
 
 요청 하나에 두 번 올려요. 보내기 바로 전에 한 번, 결과를 알리고 1초쯤 뒤에 한 번이에요. 두 번째는 끝난 요청을 빼려는 것이라, 못 올려도 사람에게 알리지 않고 다시 해요.
 
-`version`을 안 주는 저장소도 돼요. 그때는 call-guard가 쓰기 바로 전에 읽어서 비교해요. **두 기기가 바로 그 사이에 함께 쓰면 하나가 지워질 수 있어요.**
+`version`을 안 주는 저장소도 돼요. 그때는 call-guard가 쓰기 바로 전에 읽어서 비교해요. **두 기기가 바로 그 사이에 함께 쓰면 하나가 지워질 수 있어요.** 답이 늦어서 포기한 쓰기가 나중에 도착해 새 백업을 덮을 수도 있어요. 페이지가 열려 있으면 call-guard가 다시 읽어서 고쳐 써요. 그 전에 페이지를 닫으면 다음에 열 때 고쳐요. `version`을 주면 둘 다 일어나지 않아요.
 
 ## 이 코드 하나가 전부예요
 
@@ -63,14 +68,14 @@ DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
 - **언제, 어느 인터넷 주소에서 썼는지는 봐요.** 요청을 보내기 바로 전에 쓰니까, 그 시각을 체인에 올라간 거래와 맞춰 볼 수 있어요. 누가 무엇을 했는지 짐작할 수 있다는 뜻이에요.
 - **그래서 비공개가 가장 중요한 앱에는 저장소보다 브라우저 파일(`setUpBackup({ with: 'window' })`, Chrome과 Edge)을 권해요.** 그 파일은 기기를 떠나지 않아요.
 - **저장소는 내용에는 믿음이 필요 없고, 새것인지에는 믿음이 필요해요.** 저장소가 옛 백업을 주면 새 기기는 그것이 옛것인지 알 수 없어요. 쓰던 기기는 알아보고 다시 써요.
-- 저장소가 백업을 지우거나 안 줄 수도 있어요. 이 기기의 데이터는 그대로이고, 다음 요청 때 다시 올려요.
+- 저장소가 백업을 지우거나 안 줄 수도 있어요. 이 기기의 데이터는 그대로예요. 다만 있던 백업이 없어지면 그동안 다른 기기가 이어 썼는지 아무도 알 수 없어서, 보내지 않고 사람에게 물어요: "저장소에 이 기기의 백업이 없어서 이 기기에서는 보내지 않아요. …" 백업 버튼을 한 번 누르면 다시 올리고 이어 써요.
 
 ## 저장소에 닿지 못할 때
 
 | 때 | 되는 일 | 사람이 듣는 말 |
 |---|---|---|
 | 백업을 준비할 때 | 준비가 안 돼요. 다른 길로 저절로 넘어가지 않아요 | "저장소에 닿지 못해서 백업을 준비하지 못했어요. 다시 하거나 파일로 저장해 주세요." |
-| 그 계약의 첫 요청, 배포, 서명 키 바꾸기 | 10초 기다리고 **보내지 않아요** | "백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요." |
+| 그 계약의 첫 요청, 배포, 서명 키 바꾸기, 결제, 비공개 데이터가 없는 계약의 단계 | 10초 기다리고 **보내지 않아요**. 지갑 창도 열지 않아요(창이 열린 사이에 멈춘 저장소만 빼고) | "백업을 먼저 두지 못해서 보내지 않았어요. 다시 눌러 주세요." |
 | 그 뒤의 요청 | 3초 기다리고 보내요. 결과에 `backup: 'behind'`가 있어요. 저절로 다시 올려요: 30초 뒤부터 점점 늦게, 인터넷이 돌아올 때, 화면을 다시 볼 때 | 알림이 남아요: "마지막 변경이 아직 백업에 없어요. …" |
 | 그 뒤의 요청, `strict: true` | 보내지 않아요 | 둘째 줄과 같아요 |
 | 복구할 때 | 아무것도 바꾸지 않아요 | 닿지 못했을 때와 이 코드로 올라온 것이 없을 때의 문장이 달라요 |
@@ -83,9 +88,14 @@ DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
 
 - **마지막에 복구한 기기가 이어 써요.** 새 기기에서 `cg.restoreBackup(null, 코드)`로 복구하면 그 기기가 바로 자기 백업을 올려요.
 - 옛 기기는 시작할 때와 요청을 보내기 전에 그것을 알아보고 보내지 않아요: `changed-elsewhere`, "다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. …" 백업 버튼(`setUpBackup()`)이나 `cg.takeOver()`가 새 데이터를 가져와서 이 기기가 다시 이어 써요.
-- 옛 기기가 저장소에 닿지 못하면 이것을 모르고 보낼 수 있어요. `strict: true`면 그때도 보내지 않아요.
+- 이 사실은 옛 기기에 적어 둬요. 새 기기의 백업이 나중에 저장소에서 없어지거나 저장소에 닿지 못해도, 페이지를 다시 열어도, 옛 기기는 사람이 누를 때까지 보내지 않아요.
+- 지갑을 열기 전에 물어봐요. 보내지 않을 것이 분명하면 증명도 지갑 창도 시작하지 않아요.
+- **옛 기기로 꼭 이어 써야 하면** 두 번 눌러야 해요. `continueWithout()`이나 다른 곳으로 하는 백업(`setUpBackup({ with: 'file' })`)을 처음 누르면 `ok: false`와 함께 "두 기기에서 함께 쓰면 데이터가 서로 갈라져서 다시 합칠 수 없으니 한 기기만 쓰세요."라고 하고, 같은 버튼을 한 번 더 누르면 이어 써요. 이어 써도 새 기기의 백업은 덮지 않아요.
+- 새 기기의 백업이 저장소에서 없어졌으면 `takeOver()`가 가져올 것이 없어요. 그 기기에서 백업 파일을 만들어 오라고 말하고, 한 번 더 누르면 이 기기의 예전 데이터로 이어 가요.
+- 옛 기기가 저장소에 닿지 못하면 새 기기가 이어 쓰는 것을 모르고 보낼 수 있어요. 그 요청의 결과에는 `backup: 'behind'`가 있어요. `strict: true`면 그때도 보내지 않아요.
+- 백업을 저장소에서 파일로 옮긴 기기는 저장소의 백업에 "예전 것"이라고 적어 둬요. 다른 기기가 그것을 가져오려고 하면 먼저 알려 주고(`backup-older`), 한 번 더 누르면 가져와요. 저장소에 닿지 못하면 적지 못하고, 닿을 때 적어요.
 - 두 기기의 데이터를 합치지는 않아요. 이미 갈라졌으면 `backup-parted`예요.
 
 ## 지우기
 
-`cg.forgetBackup()`은 올려 둔 백업을 지워요(저장소에 `delete`가 있어야 해요). 기기의 데이터는 그대로이고, 다음 요청 전에 백업을 다시 준비하라고 해요.
+`cg.forgetBackup()`은 이 기기가 올려 둔 백업을 지워요(저장소에 `delete`가 있어야 해요). 기기의 데이터는 그대로이고, 다음 요청 전에 백업을 다시 준비하라고 해요. 다른 기기가 이어 쓰고 있으면 그 기기의 백업은 지우지 않고 `ok: false`로 알려요.

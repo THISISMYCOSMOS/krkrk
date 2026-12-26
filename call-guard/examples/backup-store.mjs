@@ -26,14 +26,18 @@ export function backupStore({ dir, origin = '*', maxBytes = 256 * 1024, perMinut
       seen.set(from, n); if (n > perMinute) return end(429, 'too many requests', { 'Retry-After': '60' });
       const id = ID.exec(req.url)?.[1]; if (!id) return end(404);
       if (req.method === 'GET') { const text = read(id); return text === null ? end(404) : end(200, text, { ETag: tagOf(text) }); }
-      if (req.method === 'DELETE') { rmSync(path.join(dir, id), { force: true }); return end(204); }
+      const want = req.headers['if-match']?.replace(/^W\//, ''); // (a proxy that compresses makes tags weak)
+      if (req.method === 'DELETE') { // one device never takes away what another one wrote since
+        const there = read(id); if (want && there !== null && want !== tagOf(there)) return end(412);
+        rmSync(path.join(dir, id), { force: true }); return end(204);
+      }
       if (req.method !== 'PUT') return end(405);
       const parts = []; let size = 0;
       for await (const part of req) { size += part.length; if (size > maxBytes) return end(413, 'too large', { Connection: 'close' }); parts.push(part); }
       const text = Buffer.concat(parts).toString('utf8');
       if (!text.slice(0, 300).includes('"call-guard-backup"')) return end(400, 'not a call-guard backup'); // no free file host
       // from here to the rename nothing else runs: two devices that write at once cannot both match
-      const there = read(id), want = req.headers['if-match']?.replace(/^W\//, ''); // (a proxy that compresses makes tags weak)
+      const there = read(id);
       if (!want && req.headers['if-none-match'] !== '*') return end(428, 'If-Match or If-None-Match: * is required');
       if (want ? there === null || want !== tagOf(there) : there !== null) return end(412);
       writeFileSync(path.join(dir, `${id}.new`), text, { flush: true }); renameSync(path.join(dir, `${id}.new`), path.join(dir, id));

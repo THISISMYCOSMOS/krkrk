@@ -15,20 +15,21 @@ export const MARK = 'the-private-word-of-this-person';
 /** A store as an app would have one. mode: how it answers. */
 export class Shelf {
   data = new Map<string, { text: string; version: string }>(); mode: 'up' | 'silent' | 'error' | 'junk' | 'lost answers' = 'up'; slowMs = 0; versions = true; n = 0; canDelete = true;
-  puts: { id: string; text: string; ok: boolean }[] = []; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
+  puts: { id: string; text: string; ok: boolean; /** What was there. */ over: string }[] = []; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
+  /** Run inside get() and delete(); hold: a write that begins now lands when this resolves. */ getting: (() => void) | undefined; deleting: (() => Promise<void>) | undefined; /** It is gone, and its answer waits. */ deleted: (() => Promise<void>) | undefined; hold: Promise<void> | undefined;
   async turn(): Promise<void> { this.asked++; if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs)); if (this.mode === 'silent') await new Promise(() => {}); if (this.mode === 'error') throw new Error('503'); }
   for(life?: Life): BackupStore {
     return {
-      get: async (id) => { life?.live(); await this.turn(); life?.live(); if (this.mode === 'junk') return { body: 1 } as any; const x = this.data.get(id); return x ? { text: x.text, ...(this.versions ? { version: x.version } : {}) } : null; },
+      get: async (id) => { life?.live(); await this.turn(); this.getting?.(); life?.live(); if (this.mode === 'junk') return { body: 1 } as any; const x = this.data.get(id); return x ? { text: x.text, ...(this.versions ? { version: x.version } : {}) } : null; },
       put: async (id, text, o) => {
-        life?.step('store put'); await this.turn(); this.during?.();
+        life?.step('store put'); const { hold } = this; await this.turn(); this.during?.(); if (hold) await hold;
         const x = this.data.get(id), late = this.versions && o?.ifVersion !== undefined && (x?.version ?? null) !== o.ifVersion;
-        this.puts.push({ id, text, ok: !late }); if (late) return { ok: false, conflict: true };
+        this.puts.push({ id, text, ok: !late, over: x?.text ?? '' }); if (late) return { ok: false, conflict: true };
         const version = `v${++this.n}`; this.data.set(id, { text, version }); life?.step('store put answered');
         if (this.mode === 'junk') return { fine: true } as any; if (this.mode === 'lost answers') throw new Error('connection reset');
         return { ok: true, ...(this.versions ? { version } : {}) };
       },
-      ...(this.canDelete ? { delete: async (id: string) => { life?.step('store delete'); await this.turn(); this.data.delete(id); } } : {}),
+      ...(this.canDelete ? { delete: async (id: string, o?: { ifVersion?: string }) => { life?.step('store delete'); await this.turn(); await this.deleting?.(); const x = this.data.get(id); if (o?.ifVersion !== undefined && x && x.version !== o.ifVersion) return { ok: false as const, conflict: true as const }; this.data.delete(id); await this.deleted?.(); } } : {}),
     };
   }
   get text(): string { return [...this.data.values()].at(-1)?.text ?? ''; }

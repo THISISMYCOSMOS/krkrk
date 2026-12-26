@@ -57,7 +57,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
 | `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
 
-멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청에는 `backup: 'behind'`가 있어요.
+멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
 
 ### 시작 길의 권고 코드 (`advice.code`)
 
@@ -97,7 +97,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음 | `show` | – |
-| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`) | `show` | 예 |
+| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 파일). `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
 | `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |
@@ -110,14 +110,14 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `storage-full` | 기기에 저장할 공간이 없음. 보내기 전이면 보내지 않았다고 말함 | `show` | 예 |
 | `not-enough-funds` | 수수료로 쓸 DUST나 보낼 토큰이 모자라 보내지 않음. `wallet`을 주면 DUST가 하나도 없는 것은 증명 전에 말해요(I173) | `show` | 예 |
 | `start-failed` | `startCallGuard`: 그 밖의 까닭으로 시작 못 함(`StartError`) | `show` | – |
-| `backup-missing` | `onBackup`: 저장된 데이터가 있는데 만든 백업 파일이 없음 | `show` | – |
+| `backup-missing` | `onBackup`: 저장된 데이터가 있는데 만든 백업 파일이 없음, 또는 올려 둔 백업이 저장소에서 없어짐(문장이 달라요) | `show` | – |
 | `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
 | `backup-made` | `makeBackup`: 파일을 만듦(저장했는지는 모름) | `show` | – |
 | `backup-partial` | `makeBackup`: 파일을 만들었지만 일부는 못 담음 | `show` | – |
 | `backup-failed` | `makeBackup`: 파일을 만들지 못함 | `show` | – |
 | `restored` | `restoreBackup`: 백업을 이 기기에 넣음 | `show` | – |
 | `backup-same` | `restoreBackup`: 파일에 든 것이 이미 다 있음(파일과 코드가 맞음) | `show` | – |
-| `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음 | `show` | – |
+| `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음. 또는 저장소의 백업이 예전 것(그 기기가 다른 곳에 백업함): 한 번 더 누르면 가져옴 | `show` | – |
 | `backup-parted` | `restoreBackup`: 이 기기와 파일의 데이터가 갈라져 덮어쓰지 않음 | `show` | – |
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
 | `auto-backup-on` | `keepBackup`: 고른 파일에 저절로 다시 씀 | `show` | – |
@@ -125,7 +125,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `auto-backup-paused` | `keepBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
 | `auto-backup-other` | `keepBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
 | `auto-backup-unavailable` | `keepBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
-| `backup-first` | 백업이 아직 준비되지 않았거나 먼저 쓰지 못함(`backup: 'first'`). 보낸 것 없음 | `show` | 예 |
+| `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음 | `show` | 예 |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |
 | `backup-code-wrong` | `confirmCode`: 물어본 묶음과 다름 | `show` | – |
 | `backup-code-unconfirmed` | `onBackup`: 0.2.0 전에 백업한 사람이 코드를 아직 확인하지 않음. 요청은 막지 않음 | `show` | – |
