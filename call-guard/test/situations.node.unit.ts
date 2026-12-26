@@ -113,7 +113,7 @@ async function failing(x: N) { // each write of the machine fails, once or from 
 }
 const NFC = 'Pässwört-Test!x9Q'.normalize('NFC');
 async function nfc(x: N) { // the password of the store, typed on a keyboard that decomposes it
-  const { w } = x; if (x.row === 'docs') { x.w.hit('the password of the journal'); const one = w.journalOf(w.d, NFC), key = 'k'; void key; await one.list(); assert.equal((await w.journalOf(w.d, NFC.normalize('NFD')).list()).unreadable?.length ?? 0, 0); return x.say('(the journal reads both forms)'); }
+  const { w } = x; if (x.row === 'docs') { x.w.hit('the password of the journal'); const now = new Date().toISOString(); assert.ok(await w.journalOf(w.d, NFC).create({ key: 'ab'.repeat(32), id: 'one', ...at, circuitId: 'castVote', phase: 'reserved', createdAt: now, updatedAt: now })); const l = await w.journalOf(w.d, NFC.normalize('NFD')).list(); assert.deepEqual([l.entries.map((e: any) => e.id), l.unreadable.length], [['one'], 0]); return x.say('(the journal reads both forms)'); }
   x.m = await w.machine(w.d, { f: x.f, password: NFC }); await x.m.vault.create(at.contractAddress, at.privateStateId, FIRST); assert.ok((await x.press()).found); w.hit('the password in the other form'); let e: any; await x.again({ password: NFC.normalize('NFD') }).catch((y) => { e = y; }); if (e) { x.say(`(start: ${e.name})`); }
   else if (x.row === 'plain') { assert.ok((await x.w.call(x.m, 'plain', [2n])).found); return x.say('(nothing of the store is needed)'); } else { const r = await x.w.call(x.m, x.row, x.row === 'batch' ? [2n, 12n] : [2n]); x.say(r.showed.at(-1)?.what ?? 'ok'); assert.ok(!r.found); assert.equal(w.all().length, 1); }
   await x.again({ password: NFC }); await x.kept(); if (!e || x.row !== 'plain') x.cell.limit('28');

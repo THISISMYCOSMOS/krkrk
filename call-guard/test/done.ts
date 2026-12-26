@@ -138,7 +138,7 @@ function cellsHold(w: Where): string[] {
     if (gone.length) out.push(`${t}: 기록에 이 결과가 없는 칸 ${gone.length}: ${few(gone)}`); if (idle.length) out.push(`${t}: 상황이 걸리지 않은 칸 ${idle.length}: ${few(idle)}`); }
   const never = runs.find((r) => r.run === 'never-review'), nots = of('never'), denied = nots.filter((id) => !never?.list?.upheld?.includes(id)); if (never) out.push(...w.stale(never, ['docs/status/cells.json'])); if (denied.length) out.push(`"일어날 수 없음"을 다른 세션이 반박해 보지 않은 칸 ${denied.length}`);
   const mut = runs.find((r) => r.run === 'mutants'), red = new Set(mut ? [...w.log(mut).matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1]) : []), held = cells.filter(([id, x]) => x.status === 'kept' && !x.same && /^[bn]\./.test(id) && !red.has(id)).map(([id]) => id);
-  if (mut) out.push(...w.stale(mut, cellDeps(''), true)); if (held.length) out.push(`판정 코드를 고장 내도 빨개진 적이 없는 칸 ${held.length}`);
+  if (mut) out.push(...w.stale(mut, cellDeps(''), true)); else out.push('고장 시험 기록 없음: mutants'); if (mut && held.length) out.push(`판정 코드를 고장 내도 빨개진 적이 없는 칸 ${held.length}`);
   const ok = approved(w), limits = new Set(cells.flatMap(([, x]) => (x.status === 'limit' ? LIST?.LIMIT_OF[x.limit!] ?? [`${x.limit}`] : []))), open = [...limits].filter((id) => !ok.has(id)); if (open.length) out.push(`"안 지킴" ${of('limit').length}칸의 까닭이 승인되지 않았어요: ${few(open, 8)}`);
   return out;
 }

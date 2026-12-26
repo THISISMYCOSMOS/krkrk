@@ -3,7 +3,7 @@
 // npm run done reads those lines (docs/status/records/13.json, run "mutants").
 //
 //   node test/situations.mutants.ts --log test/logs/situations-mutants.txt          # adds to the log, so that one mutant at a time can be run
-//   node test/situations.mutants.ts --only Q1,Q4 | --check-sites | --left <log>     # --left: only the cells no line of the log reddens
+//   node test/situations.mutants.ts --only Q1,Q4 [--cells b.cancel] | --check-sites | --left <log>     # --left: only the cells no line of the log reddens
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,8 @@ const PKG = resolve(import.meta.dirname, '..'), args = process.argv.slice(2), op
 const ONLY = opt('--only')?.split(','), LOG = opt('--log'), TESTS = ['test/situations.unit.ts', 'test/situations.more.unit.ts', 'test/situations.node.unit.ts'];
 const say = (s: string) => { console.log(s); if (LOG) appendFileSync(resolve(PKG, LOG), `${s}\n`); };
 const D = 'src/core/decide.ts', G = 'src/guard.ts', V = 'vault/vault.ts', R = 'portable/relation.ts', S = 'start/index.ts', A = 'start/advice.ts';
-const M: [id: string, what: string, file: string, from: string, to: string][] = [
+/** `more`: further places in the same file, where several things stop the same harm and each is enough. */
+const M: [id: string, what: string, file: string, from: string, to: string, more?: [from: string, to: string][]][] = [
   ['Q0', 'nothing is broken (no cell may differ)', D, 'const late = time.getTime() > deadline;', 'const late = time.getTime() > deadline;'],
   ['Q1', 'a landed request is not seen on the chain', D, 'const { time, found } = o.chain.answer;', 'const { time } = o.chain.answer, found = null as ChainAnswer[\'found\'];'],
   ['Q2', 'a request that is not on the chain yet is given up at once', D, 'const late = time.getTime() > deadline;', 'const late = true; void deadline;'],
@@ -28,18 +29,27 @@ const M: [id: string, what: string, file: string, from: string, to: string][] = 
   ['Q11', 'a landed request leaves no mark for the person who was not told', G, 'const mark = d.outcome === \'stored\' && !told && (after || holdUntold);', 'const mark = d.outcome === \'stored\' && !told && after && Date.now() < 0;'],
   ['Q12', 'a landed request is said not to have landed', A, "case 'stored': return { advice: d.plain ? saying(show('saved', c), 'landedPlain', c) : show('saved', c), sendAgain: false };", "case 'stored': return { advice: show('did-not-land', c), sendAgain: true };"],
   ['Q13', 'a device without private state joins with none and says nothing', V, 'if (state === null || state === undefined) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);\n      if (o?.check', 'if (Date.now() < 0) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);\n      if (o?.check'],
+  ['Q14', 'a new key the contract took is not noticed', 'start/authority.ts', 'if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;', 'if (now) continue;'],
+  ['Q15', 'joining for the first time stores nothing', V, '=> (await createIn(contractAddress, privateStateId, initial)).state as PS,', '=> { void createIn; void contractAddress; void privateStateId; return initial; },'],
+  ['Q16', 'a password counts in the form it was typed in only', 'src/core/seal.ts', "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", '[password]'],
+  ['Q17', 'a backup file holds no private state', 'portable/export.ts', '    contracts, ...(signingKeys ?', '    contracts: [], ...(signingKeys ?'],
+  ['Q18', 'a state from before the vault is not taken over', V, "    if (!m && s !== null) {                                // 1.2.2", "    if (!m && s !== null && how === 'access') return { meta: null, state: null };\n    if (!m && s !== null) {                                // 1.2.2"],
+  ['Q19', 'what an older version stored is called missing', V, '    return { meta: m, state: s };\n  };', '    return m && !m.by && m.generation === 1 && s !== null ? { meta: null, state: null } : { meta: m, state: s };\n  };'],
+  ['Q20', 'joining for the first time writes over what is there', V, 'if (state !== null && state !== undefined) throw new VaultStateExistsError(', 'if (Date.now() < 0) throw new VaultStateExistsError('],
+  ['Q21', 'a request another tab is making is taken for a dead one', D, 'return o.ownerAlive\n', 'return o.ownerAlive && Date.now() < 0\n'],
+  ['Q22', 'a request another tab is making is said not to have landed', A, "case 'busy': return { advice: auto('checking', c), sendAgain: false };", "case 'busy': return { advice: show('did-not-land', c), sendAgain: true };"],
 ];
 const table: Record<string, any> = JSON.parse(readFileSync(join(PKG, 'docs/status/cells.json'), 'utf8')).cells;
 const left = (log: string) => { const red = new Set([...log.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])), held = Object.entries(table).filter(([id, c]) => c.status === 'kept' && !c.same && /^[bn]\./.test(id)).map(([id]) => id), no = held.filter((id) => !red.has(id)); console.log(`kept cells ${held.length}, reddened ${held.length - no.length}, by nothing ${no.length}${no.length ? `: ${no.join(' ')}` : ''}`); };
 function copy(): string { const dir = mkdtempSync(join(tmpdir(), 'cg-sit-mutant-')); for (const f of ['src', 'start', 'portable', 'vault', 'support', 'flow', 'compact', 'docs', 'test', 'package.json', 'README.md']) cpSync(join(PKG, f), join(dir, f), { recursive: true, filter: (s) => !/\/(logs|gate3|browser|lace)$/.test(s) }); symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir'); return dir; }
-const run = (dir: string, f: string) => new Promise<{ out: string; code: number | null }>((done) => { const p = spawn(process.execPath, [f], { cwd: dir, env: { ...process.env, MUTANT: '1', LANES: '3', UPGRADE_GIT_DIR: PKG }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; }); const t = setTimeout(() => p.kill('SIGKILL'), 280_000); p.on('close', (code) => { clearTimeout(t); done({ out, code }); }); });
+const run = (dir: string, f: string) => new Promise<{ out: string; code: number | null }>((done) => { const p = spawn(process.execPath, [f, ...(opt('--cells')?.split(',') ?? [])], { cwd: dir, env: { ...process.env, MUTANT: '1', LANES: '3', UPGRADE_GIT_DIR: PKG }, stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; p.stdout.on('data', (x) => { out += x; }); p.stderr.on('data', (x) => { out += x; }); const t = setTimeout(() => p.kill('SIGKILL'), 280_000); p.on('close', (code) => { clearTimeout(t); done({ out, code }); }); });
 
 if (opt('--left')) left(readFileSync(resolve(PKG, opt('--left')!), 'utf8')); else {
   const chosen = M.filter(([id]) => !ONLY || ONLY.includes(id)); let bad = 0;
-  for (const [id, what, file, from, to] of chosen) {
-    const text = readFileSync(join(PKG, file), 'utf8'), n = text.split(from).length - 1; if (n !== 1) { bad++; console.log(`${id}: ERROR the place is found ${n} times in ${file}`); continue; } if (args.includes('--check-sites')) { console.log(`${id}: ok`); continue; }
+  for (const [id, what, file, from, to, more = []] of chosen) {
+    const text = readFileSync(join(PKG, file), 'utf8'), all: [string, string][] = [[from, to], ...more], n = all.map(([f]) => text.split(f).length - 1).find((x) => x !== 1) ?? 1; if (n !== 1) { bad++; console.log(`${id}: ERROR the place is found ${n} times in ${file}`); continue; } if (args.includes('--check-sites')) { console.log(`${id}: ok`); continue; }
     const dir = copy(); try {
-      writeFileSync(join(dir, file), text.replace(from, () => to)); const [a, ...rest] = TESTS, got = (await Promise.all([run(dir, a), (async () => { const r = []; for (const f of rest) r.push(await run(dir, f)); return r; })()])).flat(), cells = [...new Set(got.flatMap((g) => [...g.out.matchAll(/^DIFFERS ([\w.-]+)$/gm)].map((m) => m[1])))].sort(), cut = got.filter((g) => !/^situations [bn]: /m.test(g.out)).length;
+      writeFileSync(join(dir, file), all.reduce((t, [f, r]) => t.replace(f, () => r), text)); const [a, ...rest] = TESTS, got = (await Promise.all([run(dir, a), (async () => { const r = []; for (const f of rest) r.push(await run(dir, f)); return r; })()])).flat(), cells = [...new Set(got.flatMap((g) => [...g.out.matchAll(/^DIFFERS ([\w.-]+)$/gm)].map((m) => m[1])))].sort(), cut = got.filter((g) => !/^situations [bn]: /m.test(g.out)).length;
       if (id === 'Q0') for (const g of got) for (const l of g.out.split('\n')) if (l.startsWith('NOT AS')) console.log(l.slice(0, 260)); say(`${id} ${what}: ${cells.length} cells${cut ? ` (${cut} of 3 tests did not get to the end)` : ''}`); if (cut) for (const g of got) if (!/^situations [bn]: /m.test(g.out)) console.log(`   exit ${g.code}: ${g.out.split('\n').filter((l) => !/^(ok|RED|LIMIT|DIFFERS)/.test(l)).slice(-14).join('\n   ').slice(0, 1500)}`); for (const c of cells) say(`${id === 'Q0' ? 'BASE' : 'REDDENS'} ${id} ${c}`); if (id === 'Q0' ? cells.length || cut : !cells.length) { bad++; say(id === 'Q0' ? 'ERROR the copy without a mutant is not as the table: nothing below counts' : `SURVIVED ${id}`); }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
