@@ -1041,6 +1041,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     ? `this entry was written without a scope, so its account is unknown (I29: ${UNSCOPED_WAY})`
     : `this entry was written for another account (scope ${String(e.scope).slice(0, 12)}…)`;
 
+  /** I250: from when on an absence is final for this entry, and since when it can be on chain. */
+  const overOf = (e: JournalEntry) => (validTtl(e.ttl) ? { until: Date.parse(e.ttl) + margin, since: e.since ?? e.createdAt } : undefined);
   /**
    * One look at the chain for this entry. Never throws: no answer is { ok: false }.
    * The network comes from the same indexer request as the lookups (I14): a cached or separately read genesis could
@@ -1048,7 +1050,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function look(e: JournalEntry): Promise<Extract<Observation, { pre: false }>['chain']> {
     try {
-      const answer = await chain.observe(e.txIds!);
+      const answer = await chain.observe(e.txIds!, overOf(e));
       if (e.network && !answer.network) return { ok: false, why: 'the chain reader gave no network (genesis hash) with its answer' };
       return { ok: true, answer, network: answer.network };
     } catch (err) { const fault = schemaFault(err); return { ok: false, why: why(err), ...(fault ? { fault } : {}) }; } // I241
@@ -2088,7 +2090,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (privateStateId !== '') await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing
     else await allReadable();
     const entry: JournalEntry = {
-      key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here),
+      key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here), ...(Number.isSafeInteger(here.height) ? { since: here.height } : {}),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
     if (privateStateId === '') await bringHere(key, contractAddress, request, held);
@@ -2761,7 +2763,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I1 for force: if any id can be asked, the chain must answer and must not show it landed.
     let a: ChainAnswer | undefined;
     if (!isPreSubmit(e) && e.txIds?.some((t) => normTxId(t) === t)) {
-      try { a = await chain.observe(e.txIds); }
+      try { a = await chain.observe(e.txIds, overOf(e)); }
       catch (err) { throw new Error(`call-guard: cannot ask the chain about this entry's tx ids, so nothing is changed: ${why(err)}`); }
       if (e.network && a.network !== e.network) throw new Error('call-guard: the chain answer is not from this entry\'s network; nothing is changed');
       if (e.origin && a.origin?.hash !== e.origin && !(a.pruned && a.origin === null)) throw new Error('call-guard: the chain answer is not from the instance of the network this entry was made on (block 1 differs or is not given); nothing is changed');
@@ -2923,6 +2925,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}),
           ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}), ...(taken ? { noResend: new Date(refused).toISOString() } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { carriedTx: spec.tx } : {}),
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
+          ...(phase === 'submitted' && spec.createdAt === undefined ? { since: new Date(Math.min(Date.parse(ttl), Date.now()) - 2 * 3_600_000).toISOString() } : {}), // I250: it went at a time nobody named
         };
         if (none && next) await bringHere(key, contractAddress, next, held);
         await legacyBlocks(contractAddress, privateStateId, next, known);

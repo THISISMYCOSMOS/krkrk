@@ -48,7 +48,7 @@ export interface StepsDeps {
 }
 
 /** One call of the step under way. step: its name (I191; a record from before has none). id: of its journal entry on the device that made it; without txIds nothing of it was handed over. entry: only without private state, where a backup does not carry the journal's entry (I56). */
-interface Call { id: string; step?: string; txIds?: string[]; ttl?: number; result?: RecordedResult; entry?: JournalEntry }
+interface Call { id: string; step?: string; txIds?: string[]; ttl?: number; /** I250: JournalEntry.since, or when it was made. */ since?: number | string; result?: RecordedResult; entry?: JournalEntry }
 type Sent = Call & { txIds: string[]; ttl: number };
 interface Done { id?: string; step?: string; txId?: string; result?: RecordedResult; elsewhere?: true }
 /** going: the calls made for step done.length + 1, more than one after a refusal. told: how many steps the person knows of. */
@@ -100,7 +100,7 @@ export function createSteps(d: StepsDeps) {
     if (!run.going.length) return run;
     const es = next ? [next] : await d.entries(), going = run.going.map((g): Call => {
       const e = es.find((x) => x.id === g.id); if (!e?.txIds?.length || !e.ttl) return g;
-      return { ...g, id: e.id, txIds: [...e.txIds], ttl: Date.parse(e.ttl), ...(e.result ? { result: e.result } : {}), ...(run.privateStateId === undefined ? { entry: e } : {}) };
+      return { ...g, id: e.id, txIds: [...e.txIds], ttl: Date.parse(e.ttl), since: e.since ?? e.createdAt, ...(e.result ? { result: e.result } : {}), ...(run.privateStateId === undefined ? { entry: e } : {}) };
     });
     return JSON.stringify(going.map(brief)) === JSON.stringify(run.going.map(brief)) ? run : { ...run, going };
   }
@@ -188,7 +188,7 @@ export function createSteps(d: StepsDeps) {
       if (!by.txIds) { over.add(by.id); continue; } // the journal has let go of it, and it had not been handed over
       // it landed and the page died before that was written here, its time is over, or it came with a backup without its entry
       try {
-        await vault.checkNetwork(); const { found, time, pruned } = await d.chain.observe(by.txIds);
+        await vault.checkNetwork(); const { found, time, pruned } = await d.chain.observe(by.txIds, { until: by.ttl! + d.ttlMarginMs, since: by.since ?? by.entry?.createdAt }); // (I250)
         if (found?.status === 'SucceedEntirely') return { is: 'landed', by, run };
         if (found?.status === 'FailFallible' && !by.entry) left.add('part'); // (with its entry the guard says what became of it)
         else if (pruned) left.add('offline'); // (it has no history to say "never" from: decide())
