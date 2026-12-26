@@ -10,6 +10,8 @@ import { PW, pageLiveness } from './deploy.fixture.ts';
 import { fakeProviders } from './start.fixture.ts';
 import { node196 } from './transfer.fixture.ts';
 import { Fault } from './situations.fixture.ts';
+import { MemoryLevel } from 'memory-level';
+import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 
 const CALL = ACTS[0], KEY5 = { tag: 'schnorr', value: 'fe'.repeat(32) }, never = new Promise<never>(() => {});
 const stateOf = (p: Page) => rawVault(p.s.vault).forContract(SPEC.contractAddress).get(SPEC.privateStateId!) as Promise<any>;
@@ -104,11 +106,19 @@ const ways = { first: (p: Page, v: any = { votes: 0, secret: 's' }) => p.s.joinA
 type Join = 'first' | 'adopt';
 const isThere = async (x: X, r: Join, p = x.p) => { assert.deepEqual(await stateOf(p), want[r]); if (r === 'adopt') assert.deepEqual(await p.s.vault.getSigningKey(SPEC.contractAddress as any), KEY5); };
 const go = async (x: X, r: Join, p = x.p, v?: any) => { const j: any = await ways[r](p, v); x.cell.also(j.ok ? 'joined' : j.advice.code); if (!j.ok) sentence(j.advice); return j; };
+/** The wallet is asked for its account before anything is stored, and it does not say. */
+async function asked(x: X, r: Join, what: string, says: () => Promise<any>) {
+  let bad = true; const f = new Fault(), w = x.w.connected(x.w.d, f) as any, real = w.getShieldedAddresses; w.getShieldedAddresses = () => { if (!bad) return real(); x.w.hit(what); return says(); };
+  x.p = await x.w.page(undefined, { f, opts: { wallet: w }, timing: { accountMs: 80 } }); const t = performance.now(), j = await go(x, r); assert.ok(performance.now() - t < 3_000, 'it ends');
+  if (!j.ok) { assert.equal((await rawVault(x.p.s.vault).list()).entries.length, 0, 'something was written'); bad = false; assert.ok((await go(x, r)).ok); } bad = false; await isThere(x, r);
+}
 const JOIN: Record<string, (x: X, r: Join) => Promise<void>> = {
   async 'cut-before'(x, r) { // killed before each of its writes
     for (let k = 0; k < 40; k++) { const y = new X(CALL, x.cell); y.p = await y.w.page(); const { life } = y.p.d; life.at = life.steps.length + k; let done = false; void ways[r](y.p).catch(() => {}).finally(() => { done = true; }); for (let i = 0; !life.dead && !done && i < 400; i++) await wait(2); const dead = life.dead; if (dead) x.w.hit('killed'); y.p = await y.w.again(y.p); const j = await go(x, r, y.p); assert.ok(j.ok, `killed at write ${k}: ${j.advice?.code}`); await isThere(y, r, y.p); y.w.stop(); if (!dead) return; }
   },
   async power(x, r) { x.p = await x.w.page(); const disk = await x.w.disk(x.p.d); assert.ok((await go(x, r)).ok); await wait(10); x.w.hit('the store went back'); x.p = await x.w.again(x.p, { level: disk }); const j: any = await x.p.s.join(SPEC); x.say(j.ok ? '(still there)' : `(${j.advice.code})`); assert.ok(j.ok, 'what was stored is gone after a power cut'); await isThere(x, r); },
+  async 'w-silent'(x, r) { return asked(x, r, 'the wallet does not say which account it has', () => never); }, // (I199: joining asks for nothing else)
+  async 'w-gone'(x, r) { return asked(x, r, 'disconnected', async () => { throw api('Disconnected', 'the connection was lost'); }); },
   async 'c-index'(x, r) { let down = true; const find = (x.w.env(x.w.d, new Fault(), {}) as any).find; x.p = await x.w.page(undefined, { env: { find: async (...a: any[]) => { if (down) { x.w.hit('nobody answers'); throw new TypeError('fetch failed'); } return find(...a); } } }); const j = await go(x, r); assert.ok(!j.ok); down = false; if (!j.ok) assert.ok((await go(x, r)).ok); await isThere(x, r); },
   async 'c-other'(x, r) { x.p = await x.w.page(); assert.ok((await x.p.s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 7, secret: 'x' })).ok); const was = x.w.io.read(); x.p.s.stop(); x.w.io.write({ ...was, genesis: 'ff'.repeat(32) }); x.w.hit('another chain'); x.p = await remade(x, (env) => x.w.again(x.p, { env })); const j = await go(x, r); assert.ok(!j.ok, 'stored beside the data of another chain'); x.w.io.write(was); x.p = await x.w.again(x.p); assert.ok((await go(x, r)).ok); await isThere(x, r); },
   async 'c-new'(x, r) { let e: Error | undefined; const find = (x.w.env(x.w.d, new Fault(), {}) as any).find; x.p = await x.w.page(undefined, { env: { find: async (...a: any[]) => { if (e) { x.w.hit('of a newer ledger'); throw e; } return find(...a); } } }); for (e of upgraded()) { const j = await go(x, r); assert.ok(!j.ok); assert.equal(j.advice.code, 'app-outdated', `${e.name}: ${j.advice.code}`); } e = undefined; assert.ok((await go(x, r)).ok); await isThere(x, r); },
@@ -188,6 +198,17 @@ const RESTORE: Record<string, (x: X) => Promise<void>> = {
     await x.start(); assert.ok((await x.press()).ok); await wait(30); const wide = (s: string) => [...s].map((c) => (c >= '!' && c <= '~' ? String.fromCharCode(c.charCodeAt(0) + 0xfee0) : c)).join(''); for (const [what, typed] of [['small letters', x.w.code.toLowerCase()], ['spaces', ` ${x.w.code.replaceAll('-', ' ')} `], ['full width', wide(x.w.code)], ['NFD', x.w.code.normalize('NFD')]]) { const b = await fresh(x), r = await b.s.restoreBackup(null, typed); x.w.hit(what); x.cell.also(r.advice.code); assert.ok(r.ok || r.advice.code === 'backup-code-typo', `${what}: ${r.advice.code} ${r.advice.text}`); if (!r.ok) x.say(`(${what} is not taken)`); b.s.stop(); b.closed = true; }
   },
 };
+/** The app's own old store (the official one) has a password that the person types, and it is typed on another keyboard: nothing comes in and nothing is written; tried in both forms (docs/START-DETAILS.md, `adopt`), it does. */
+export async function adoptTyped(x: X) {
+  let db!: MemoryLevel<string, string>; const at = SPEC.contractAddress, made = '우리집-Pässwort-19!', old = (typed: string) => levelPrivateStateProvider({ midnightDbName: 'old-app', accountId: 'c0'.repeat(32), privateStoragePasswordProvider: () => typed, levelFactory: () => db } as any) as any;
+  for (const form of ['NFC', 'NFD'] as const) {
+    db = new MemoryLevel<string, string>(); const was = old(made.normalize(form)); await was.forContract(at).set(SPEC.privateStateId, OLD.state); await was.setSigningKey(at, KEY5); const typed = made.normalize(form === 'NFC' ? 'NFD' : 'NFC'); assert.notEqual(typed, made.normalize(form)); x.w.hit('typed in the other form');
+    const read = (pw: string) => async () => { const o = old(pw); return { state: await o.forContract(at).get(SPEC.privateStateId), signingKey: await o.getSigningKey(at) }; }; const y = new X(CALL, x.cell); y.p = await y.w.page();
+    try { const j = await go(x, 'adopt', y.p, read(typed)); assert.ok(!j.ok); assert.equal(j.advice.code, 'join-failed', j.advice.text); assert.equal((await rawVault(y.p.s.vault).list()).entries.length, 0, 'something was written');
+      const both = await go(x, 'adopt', y.p, async () => { let e: unknown; for (const pw of new Set([typed, typed.normalize('NFC'), typed.normalize('NFD')])) try { return await read(pw)(); } catch (err) { e = err; } throw e; }); assert.ok(both.ok); await isThere(x, 'adopt', y.p);
+    } finally { y.w.stop(); }
+  }
+}
 const FAIL: Record<string, Do> = {
   async backup(x) { await x.start(); await x.cut('after'); await x.again(); for (const read of [false, true]) for (let k = 1; k < 40; k++) { let i = 0, struck = 0; const level: any = x.p.d.level, get = level._get; if (read) level._get = async (...a: unknown[]) => { if (++i === k) { struck++; x.w.hit('a read failed'); throw new Error('the disk cannot be read'); } return get(...a); }; else x.p.d.life.on = (what) => { if (/store put|^key$/.test(what)) return; if (++i === k) { struck++; x.w.hit('a write failed'); throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); } }; const r = await x.p.s.makeBackup(); level._get = get; x.p.d.life.on = undefined; sentence(r.advice); x.cell.also(`${r.ok ? 'file' : 'no file'} ${r.advice.code}`); if (r.ok) await worth(x, r.file, `${read ? 'read' : 'write'} ${k} failed`); else { const z = await x.p.s.makeBackup(); assert.ok(z.ok, z.advice.code); } if (!struck) break; } if (!x.w.hits) x.w.hit('none to fail'); },
   async recover(x) { for (const all of [false, true]) for (let k = 1; k < 30; k++) { const y = new X(CALL, x.cell); y.say = x.cell.also; await y.start(); y.w.waitMs = 60; await y.cut('after'); let i = 0, struck = 0; const next = await y.w.again(y.p).catch((e) => { throw e; }); y.p = next; await joined(y.p, false); y.p.s.stop(); void i; edit(y.w.io, () => {}); y.w.stop(); { const z = new X(CALL, x.cell); z.say = x.cell.also; z.w.waitMs = 60; await z.start(); z.w.later(); await z.press(z.p, 1, { quiet: true }); block(z.w.io); z.p.d.life.on = (what) => { if (/store put|^key$|hand over|answered/.test(what)) return; if (++i === k || (all && i > k)) { struck++; x.w.hit('a write failed'); throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); } }; const rows = await z.p.s.recover(); for (const r of rows) { sentence(r.advice); x.cell.also(r.advice.code); } z.calm(); if (struck) { await z.p.s.recover(); await stateKept(z.w, z.p).catch((e) => { throw new Error(`write ${k}: ${e.message}`); }); z.say = x.cell.also; await z.follow(); } z.w.stop(); } if (!struck) break; } },
@@ -197,7 +218,7 @@ const FAIL: Record<string, Do> = {
 const COLS = Object.keys(STRUCK).concat('s-fail'); void doc; void PW;
 const jobs = [
   ...Object.keys(ROWS).flatMap((row) => COLS.map((col) => ({ row, col, run: async (x: X) => { const own = row === 'restore' ? RESTORE[col] : col === 's-fail' ? (y: X) => FAIL[row](y, col, undefined) : undefined; if (own) return own(x); if (row === 'restore' && col === 's-wiped') await STRUCK['s-wiped'](x).then(() => ROWS.restore(x, col, undefined)); else await ROWS[row](x, col, await STRUCK[col](x)); } }))),
-  { row: 'restore', col: 'a-nfc', run: RESTORE['a-nfc'] },
+  { row: 'restore', col: 'a-nfc', run: RESTORE['a-nfc'] }, { row: 'adopt', col: 'a-nfc', run: adoptTyped },
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, run: (x: X) => JOIN[col](x, row) }))),
   ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })), { row: 'cancel', col: 's-old', run: stopOld },
 ];

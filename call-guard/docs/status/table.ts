@@ -16,16 +16,16 @@ export const COLS: Record<string, [string, string]> = {
 };
 /** Which test prints the line of a cell. */
 export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'adopt', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
-const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-refuse', 'w-silent', 'w-gone', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
+const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-refuse', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑의 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'adopt', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요)', at: 'start/index.ts :: deviceSecret' },
+  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 "옮겨 오기" 줄에서 봐요', at: 'start/index.ts :: deviceSecret' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
   { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'n', rows: Object.keys(ROWS), cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄)', at: 'start/node.ts :: -call-guard`' },
+  { path: 'n', rows: Object.keys(ROWS), cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄)', at: 'start/node.ts :: <name>-call-guard/journal' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {

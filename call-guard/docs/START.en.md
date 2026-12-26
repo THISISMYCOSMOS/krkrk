@@ -94,7 +94,7 @@ function saveFile(file: File) {
 |---|---|---|
 | Your app gives a `backupStore` | The app's store, by itself ([how, with a server of 52 lines](BACKUP-STORE.en.md)) | The code |
 | No store, Chrome or Edge | One file the person chooses. It is written again by itself | The file and the code |
-| No store, other browsers | The share sheet on a phone, else a download. The first request on a contract, and every deployment, payment, step and key replacement, waits until the file that holds it is saved. For other calls `backupNotice` says how often the data changed since | The file and the code |
+| No store, other browsers | The share sheet on a phone (there is no phone wallet yet; this is for when there is), else a download. The first request on a contract, and every deployment, payment, step and key replacement, waits until the file that holds it is saved. For other calls `backupNotice` says how often the data changed since | The file and the code |
 
 - **Everything is in the backup:** the private data of the account in use, contract signing keys and requests that are not finished. The device that restores it asks the chain and finishes them. It never overwrites newer data.
 - **With a store, this code alone is everything.** Tell people not to enter it on another site: the code is enough to use the data and the signing keys. With a file, have people keep the file and the code in different places.
