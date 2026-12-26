@@ -97,4 +97,12 @@ async function main() {
     if (process.platform === 'linux') { assert.ok(after, 'the lock of a thread that ended is free at once'); await after!(); }
     console.log('ok F12: a thread and its workers never hold one lock at once; the lock of a worker that was ended is free');
   }
+
+  // 4. a pid that another program has by now (I221): on Linux the process's start time tells
+  if (process.platform === 'linux') {
+    const dir = fs.mkdtempSync(path.join(tmpdir(), 'locks-pid-')), j = new FileJournalStore(dir, PW), other = fork(HERE, ['breaker', dir, '1']); await new Promise((r) => other.once('message', r));
+    fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!, { start: 't1', thread: `${other.pid}.1` })); const rel = await j.hold('k'); assert.ok(rel, 'the lock of a process that ended, whose pid another program has now, is not free'); await rel();
+    fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!)); assert.equal(await j.hold('k'), null, 'an older version wrote no start time: it is taken for alive'); other.kill('SIGKILL');
+    console.log('ok I221 a lock whose pid belongs to another program by now is free at once');
+  }
 }

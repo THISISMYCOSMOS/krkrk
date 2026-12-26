@@ -46,6 +46,7 @@
     "test:backup-steps": "node test/backup-steps.ts",
     "test:backup-first-mutants": "node test/backup-first.mutants.ts --ref HEAD --log test/logs/backup-first-mutants.txt",
     "test:start-mutants": "node test/start.backup.mutants.ts --ref HEAD --log test/logs/start-backup-mutants.txt",
+    "test:node-mutants": "node test/node.mutants.ts --ref HEAD --log test/logs/node-mutants.txt",
     "test:ui-react": "node test/ui/scenarios/screens.ts && node test/ui/scenarios/vote.ts && node test/ui/scenarios/demo.ts && tsc -p ui/react/tsconfig.json && tsc -p playground/tsconfig.json",
     "test:resume": "node test/twoproc/repro-resume.ts",
     "test:powercut-node": "node test/powercut.node.ts --rounds 40 --control 8 --log test/logs/powercut-node.txt",

@@ -25,7 +25,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   s = await openNode(w, { backupDir, recoveryCode: code }); assert.equal(await votes(s), 2, 'after a restart'); assert.deepEqual(s.recovered, []); await s.close();
   const other = { ...w, dir: path.join(path.dirname(w.dir), 'data-2') };
   s = await openNode(other, { backupDir, recoveryCode: code }); assert.equal(await votes(s), 2, 'a new machine with the same secret goes on from the backup'); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
-  s = await openNode(w, { backupDir, recoveryCode: code }); const r = await (await again(s)).callTx.vote(); assert.equal(said(r), 'not-sent changed-elsewhere again', 'the old machine does not take over by itself'); assert.equal(handed(w.world).length, 3);
+  s = await openNode(w, { backupDir, recoveryCode: code }); for (let i = 0; i < 4; i++) { const r = await (await again(s)).callTx.vote(); assert.equal(said(r), 'not-sent changed-elsewhere again', 'the old machine does not take over by itself, however often it is asked'); } assert.equal(handed(w.world).length, 3);
   assert.ok((await s.takeOver()).ok); assert.equal(said(await (await again(s)).callTx.vote()), 'ok', 'only when somebody says so'); assert.equal(await votes(s), 4); await s.close();
   ok('I225 with recoveryCode: the first request goes with nobody at a screen; after a restart it is all there; a new machine with the same secret goes on; the old one stops');
 }

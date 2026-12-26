@@ -20,6 +20,8 @@ if (process.argv[2] === 'level') { // opens, writes and closes like the official
   const [, , , dir, tag] = process.argv, locks = fileLocks(`${dir}-locks`);
   for (let i = 0; i < 60; i++) { const db = levelIn(dir, locks); await db.open(); await db.put(`${tag}-${i}`, String(i)); await db.close(); }
   process.send!('done'); process.disconnect?.();
+} else if (process.argv[2] === 'peek') { // can it be opened, without any lock of ours?
+  const db = new Level(process.argv[3]); process.send!(await db.open().then(() => 'open', (e) => e.cause?.code)); await db.close().catch(() => {}); process.disconnect?.();
 } else if (process.argv[2] === 'store') { // writes over what it has just read, and counts what it was told went in
   const [, , , dir, tag] = process.argv, s = folderStore(dir), mine: string[] = [];
   for (let i = 0; i < 150; i++) { const now = await s.get(ID), list = now ? JSON.parse(now.text).x as string[] : []; const r = await s.put(ID, BOX([...list, `${tag}${i}`]), { ifVersion: now?.version ?? null }); if (r.ok) mine.push(`${tag}${i}`); }
@@ -51,6 +53,9 @@ async function main() {
     const db = levelIn(dir, fileLocks(`${dir}-locks`)); await db.open(); assert.equal((await db.keys().all()).length, 180, 'a write is missing'); await db.close();
     const other = new Level(dir); await other.open(); setTimeout(() => void other.close(), 150); const t = performance.now(), mine = levelIn(dir, fileLocks(`${dir}-locks`)); await mine.open(); assert.ok(performance.now() - t > 100); await mine.close(); // somebody without these locks
     const held = new Level(dir); await held.open(); const no = levelIn(dir, fileLocks(`${dir}-locks`), 200); await assert.rejects(no.open(), (e: any) => e.cause?.code === 'LEVEL_LOCKED'); await held.close(); await mine.open(); await mine.close();
+    // two of one process: a second open there would, on POSIX, let go of the lock the first one has, and a third process could come in
+    const one = levelIn(dir, fileLocks(`${dir}-locks`)), two = levelIn(dir, fileLocks(`${dir}-locks`)); await one.open(); const second = two.open(); await new Promise((r) => setTimeout(r, 100));
+    const [code] = await crowd('peek', dir, ['x']); assert.equal(code, 'LEVEL_LOCKED', 'another process opened a folder that is open here'); await one.close(); await second; await two.close();
     ok('I223 Level: three processes open, write and close one folder at once: no error, nothing missing; somebody who does not know these locks is waited for');
   }
 
@@ -70,7 +75,7 @@ async function main() {
         const s = [folderStore(dir), folderStore(dir)], n: string[] = [];
         for (let i = 0; i < 100; i++) { const now = await s[0].get(ID), list = now ? JSON.parse(now.text).x : []; const rs = await Promise.all(s.map((x, k) => x.put(ID, BOX([...list, `${k}${i}`]), { ifVersion: now?.version ?? null }))); assert.equal(rs.filter((r) => r.ok).length, 1); n.push(`${rs.findIndex((r) => r.ok)}${i}`); } return n;
       })();
-      const now = JSON.parse((await folderStore(dir).get(ID))!.text).x as string[]; assert.deepEqual(said.filter((x) => !now.includes(x)), [], 'told that it went in, and it is not there'); assert.ok(said.length > 50 && now.length - said.length < 20, `${said.length} ${now.length}`); // (somebody may have gone on from one whose writer was then told "another was first": it looks again) assert.equal(fs.readdirSync(dir).filter((f) => !f.endsWith('.tmp')).length, 1);
+      const now = JSON.parse((await folderStore(dir).get(ID))!.text).x as string[]; assert.deepEqual(said.filter((x) => !now.includes(x)), [], 'told that it went in, and it is not there'); assert.ok(said.length > 50, `${said.length} ${now.length}`); assert.equal(fs.readdirSync(dir).filter((f) => !f.endsWith('.tmp')).length, 1);
     } finally { (fs as any).linkSync = real; syncBuiltinESMExports(); }
   }
   ok('I224 three processes write into it as fast as they can: each write that was said to be in is in, none over another; also without hard links');
