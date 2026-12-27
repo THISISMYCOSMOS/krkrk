@@ -794,6 +794,19 @@ export const SAY = {
     ko: '이 기기에 있던 예전 데이터를 읽지 못해서 멈췄고, 아무것도 지우거나 바꾸지 않았어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
     en: 'The data you had here before could not be read, so this was stopped; nothing was removed or changed. Please reload this page, and if it says the same again, tell the app\'s team.',
   },
+  /** I261, from join({ adopt }): the requests of the version before (createCallGuard) cannot be brought over now. */
+  oldCallsUnread: {
+    ko: '이 앱의 예전 버전이 보낸 요청의 기록을 이어받지 못해서 멈췄고, 아무것도 지우거나 바꾸지 않았어요. 그냥 이어 가면 이미 된 요청을 한 번 더 보낼 수 있어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
+    en: 'What the older version of this app had sent could not be taken over, so this was stopped; nothing was removed or changed. Going on without it could send a request twice. Please reload this page, and if it says the same again, tell the app\'s team.',
+  },
+  oldCallsAtWork: {
+    ko: '이 앱의 예전 버전이 다른 탭이나 창에서 아직 요청을 보내고 있어서 멈췄어요. 그 탭을 닫거나 끝날 때까지 기다린 뒤 다시 열어 주세요.',
+    en: 'The older version of this app is still at work on a request in another tab or window, so this was stopped. Please close that tab, or wait until it is done, and open this again.',
+  },
+  oldCallsBoth: {
+    ko: '이 앱의 예전 버전이 보낸 요청과 새 버전이 보낸 요청이 함께 남아 있어서 멈췄어요. 체인에서 확인되는 대로 이어지니, 잠시 뒤에 다시 열어 주세요.',
+    en: 'A request of the older version of this app and one of the new version are both still open, so this was stopped. It goes on as soon as the chain has shown what became of them; please open this again in a little while.',
+  },
   /** 'changed-elsewhere', from join({ adopt }): the older version of the app was used after the data was moved (I210). */
   oldAppUsed: {
     ko: '이 앱의 예전 판에서 그 뒤에 한 일이 이 기기에 따로 저장돼 있어요. 둘은 합칠 수 없어서 멈췄고, 아무것도 바꾸지 않았어요. 어느 쪽으로 이어 갈지 골라 주세요. 고르는 버튼이 없으면 앱 운영자에게 알려 주세요.',
@@ -1360,6 +1373,8 @@ export const versionWaits = (c: AdviceContext): Advice => { const a = saying(sho
 /** I180: the old store could not be read (start/adopt.ts). */
 export const oldStoreChanged = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppUsed', c);
 export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-failed', c), 'adoptFailed', c);
+/** I261 (start/adopt.ts). */
+export const oldCalls = (c: AdviceContext, why: 'unread' | 'atWork' | 'both' | 'shape'): Advice => (why === 'atWork' || why === 'both' ? saying(show('previous-call-open', c), why === 'both' ? 'oldCallsBoth' : 'oldCallsAtWork', c) : saying(show('join-failed', c), 'oldCallsUnread', c));
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);

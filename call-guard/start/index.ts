@@ -43,7 +43,7 @@ import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './pla
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { givenWith, type CallTxOptions } from './given.ts';
-import { adoptInto, sinceAdopted, type Adopt } from './adopt.ts';
+import { adoptInto, bringCalls, isUntaken, sinceAdopted, type Adopt, type AdoptCalls, type OldCalls } from './adopt.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
@@ -63,7 +63,7 @@ export type { BackupStore } from './place.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
-export type { Adopt, OldData } from './adopt.ts';
+export type { Adopt, AdoptCalls, OldCalls, OldData } from './adopt.ts';
 export type { CallTxOptions } from './given.ts';
 export type { ContractProviders } from '../src/providers.ts';
 export type { Migrate, VersionOptions } from './version.ts';
@@ -305,7 +305,7 @@ export interface StartSession {
    * stored without one has 0. A lower number here: migrate(state, from) makes the new state, once, while no request is open. A higher one: this page is the
    * old one, and it writes and sends nothing for this contract ('app-outdated': load the page again). Data that adopt gives has version 0.
    */
-  join(spec: JoinSpec, options?: { adopt?: Adopt } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult>;
+  join(spec: JoinSpec, options?: { adopt?: Adopt | AdoptCalls } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
   joinAsNew(spec: JoinSpec, initialPrivateState: unknown, options?: { /** Of the first state; left out: the one join() was called with on this page. */ version?: number; migrate?: VersionOptions['migrate'] }): Promise<JoinResult>;
   /**
@@ -904,15 +904,24 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   };
 
   const sinceSeen = new Set<string>(); // I210: looked at once in a page
+  const whose = (spec: JoinSpec) => `${spec.contractAddress.toLowerCase()} ${spec.privateStateId ?? ''}`;
+  type NotJoined = Extract<JoinResult, { ok: false }>; const untaken = new Map<string, NotJoined>(); // I261: a join({ adopt }) of this page could not take over the journal of the version before: joinAsNew() does not go past it, nor a join() without adopt
   const stop = () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
   const session: StartSession = {
     async join(spec, options = {}) {
       const { adopt } = options, { version, migrate } = options as Partial<VersionOptions>;
       checkSpec(spec); checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
-      if (adopt !== undefined && (typeof adopt !== 'function' || spec.privateStateId === undefined)) throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey } of the old store, for a spec with a privateStateId (a signing key alone: cg.vault.setSigningKey())');
-      const open = await deploying(spec); if (open) return open;
-      if (spec.privateStateId === undefined) return attach(spec); // I56: nothing is stored for it
-      const id = spec.privateStateId, looked = `${spec.contractAddress.toLowerCase()} ${id}`, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(vault.scope, networkId), waitMs: t.contractWaitMs ?? 30_000 };
+      if (adopt !== undefined && typeof adopt !== 'function') throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey, journal } of the version before; for a spec without a privateStateId only { journal }');
+      const open = (adopt ? undefined : untaken.get(whose(spec))) ?? await deploying(spec); if (open) return open;
+      const id = spec.privateStateId ?? '', looked = whose(spec), left = (no: NotJoined) => { if (isUntaken(no.error)) untaken.set(looked, no); return no; }, asked: { old?: OldCalls | null } = {}, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(vault.scope, networkId), waitMs: t.contractWaitMs ?? 30_000, bring: guard.bring };
+      /** I261: before anything can be sent. */
+      const brought = async () => {
+        if (!adopt || sinceSeen.has(looked)) return null;
+        const r = await bringCalls(old, spec.contractAddress, id, adopt, asked).catch((error) => ({ advice: joinAdvice(error), error })); if ('advice' in r) return left({ ok: false, ...r }); untaken.delete(looked);
+        if (r.brought) { const rs = await settleAll(); await keepNews(rs); await changed('calls', rs); } return null;
+      };
+      if (spec.privateStateId === undefined) { const no = await brought(); if (no) return no; sinceSeen.add(looked); return attach(spec); } // I56: nothing is stored for it
+      let fresh = false; // moved here at this very join
       try { await vault.open(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // nothing stored for this address: is it the address that is wrong? ("bring it from a backup" would not help then)
@@ -923,27 +932,28 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
           if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
         }
         const moved = adopt && error instanceof VaultStateMissingError
-          ? await adoptInto(old, spec.contractAddress, spec.privateStateId, adopt).catch((e) => ({ advice: joinAdvice(e), error: e }))
+          ? await adoptInto(old, spec.contractAddress, spec.privateStateId, adopt as Adopt, asked).catch((e) => ({ advice: joinAdvice(e), error: e }))
           : 'none';
-        if (typeof moved === 'object') return { ok: false, ...moved };
+        if (typeof moved === 'object') return left({ ok: false, ...moved });
         if (moved !== 'there') return { ok: false, advice: moved === 'cut' ? show('restore-unfinished') : joinAdvice(error), error };
-        sinceSeen.add(looked);
+        fresh = true;
       }
       // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
       if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
-      if (adopt && !sinceSeen.has(looked)) { // I210
+      { const no = await brought(); if (no) return no; }
+      if (adopt && !fresh && !sinceSeen.has(looked)) { // I210
         const open = () => guard.pending().then((p) => p.entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === id && e.landed === undefined));
         const put = (state: unknown, was: string) => vault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; }, { keep: true, shape: 0 }); // (as at the first move: of no version)
-        const choose = await sinceAdopted({ ...old, open, put }, spec.contractAddress, id, adopt);
+        const choose = await sinceAdopted({ ...old, open, put }, spec.contractAddress, id, adopt as Adopt, asked);
         if (choose) return { ok: false, advice: oldStoreChanged(ctx), error: new Error('call-guard/start: the old store changed since its data was moved (the older version of the app was used): choose(\'here\') or choose(\'old\')'),
           choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { return { ok: false, advice: (error as Error)?.name === 'PendingCallError' ? show('previous-call-open') : joinAdvice(error), error }; } return session.join(spec, options); } };
-        sinceSeen.add(looked);
       }
+      if (adopt) sinceSeen.add(looked);
       return await fitted(spec) ?? attach(spec);
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
       checkSpec(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
-      const open = await deploying(spec); if (open) return open;
+      const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
         return attach(spec);

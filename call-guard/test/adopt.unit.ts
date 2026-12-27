@@ -21,43 +21,43 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
 // ---- 2. when it is asked, with what, and how often
 {
   const io = memoryWorld(), d = device(io), old = await used(), asked: unknown[] = [];
-  const adopt = async (at: unknown) => { asked.push(at); return { state: await old.get(PSID), signingKey: await old.key() }; };
+  const adopt = async (at: unknown) => { asked.push(at); return { state: await old.get(PSID), signingKey: await old.key(), journal: null }; };
   const tabs = await Promise.all([1, 2, 3].map(() => d.open())), js = await Promise.all(tabs.map((t) => t.join(SPEC, { adopt })));
-  assert.deepEqual(js.map(said), ['joined', 'joined', 'joined']); assert.deepEqual(asked, [{ accountId: COIN }], 'three tabs: asked once, for this account');
+  assert.deepEqual(js.map(said), ['joined', 'joined', 'joined']); assert.deepEqual(asked, [{ accountId: COIN }, { accountId: COIN }, { accountId: COIN }], 'three tabs: moved once, for this account; each page looks once whether the version before left a request (I261)');
   assert.equal((await rawVault(tabs[0].vault).meta(ADDR, PSID)).generation, 1);
   const j = js[0] as any; assert.equal((await j.contract.callTx.vote(1)).ok, true); tabs.forEach((t) => t.stop());
-  const later = await d.open(); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 2, 'it is here: looked at once in this page, and it is as it was (I210)'); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 2); assert.equal((await held(later)).votes, 6); later.stop();
+  const later = await d.open(); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 4, 'it is here: looked at once in this page, and it is as it was (I210)'); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 4); assert.equal((await held(later)).votes, 6); later.stop();
   assert.deepEqual([await old.get(PSID), await old.key()], [{ votes: 5, secret: 'old' }, key('aa')], 'the old store is as it was');
-  const fresh = await device(io).open(); const n = await fresh.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(n.ok); assert.equal(said(await fresh.join(SPEC, { adopt })), 'joined'); assert.equal((await held(fresh)).secret, 'new'); assert.equal(asked.length, 2); fresh.stop();
+  const fresh = await device(io).open(); const n = await fresh.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(n.ok); assert.equal(said(await fresh.join(SPEC, { adopt })), 'joined'); assert.equal((await held(fresh)).secret, 'new', 'what is stored here is not replaced'); assert.equal(asked.length, 5, 'only looked at for its journal (I261)'); fresh.stop();
   // all of it removed by the app: "no data here", and joining draws no new signing key for it either
-  const gone = await device(io).open(), g = await gone.join(SPEC, { adopt }); assert.ok(g.ok); assert.equal(asked.length, 3, 'another device: asked there'); await gone.vault.forContract(ADDR).remove(PSID); await rawVault(gone.vault).removeSigningKey(ADDR);
-  failed(await gone.join(SPEC, { adopt }), 'state-missing'); assert.equal((await held(gone)).key, null); assert.equal(asked.length, 3); gone.stop();
-  ok('asked once for three tabs, with the account of this session, never again once something is stored; the old store is not touched');
+  const gone = await device(io).open(), g = await gone.join(SPEC, { adopt }); assert.ok(g.ok); assert.equal(asked.length, 6, 'another device: asked there'); await gone.vault.forContract(ADDR).remove(PSID); await rawVault(gone.vault).removeSigningKey(ADDR);
+  failed(await gone.join(SPEC, { adopt }), 'state-missing'); assert.equal((await held(gone)).key, null); assert.equal(asked.length, 6); gone.stop();
+  ok('moved once for three tabs, with the account of this session, never again once something is stored; looked at once in a page; the old store is not touched');
 }
 
 // ---- 3. what the app's function gives
 {
   const io = memoryWorld(), d = device(io), cg = await d.open({ timing: { contractWaitMs: 60 } }), text = SAY.adoptFailed.en;
   for (const none of [null, undefined, { state: null, signingKey: key('aa') }, { state: undefined, signingKey: null }]) failed(await cg.join(SPEC, { adopt: () => none as any }), 'state-missing');
-  for (const forgot of [{ state: { votes: 5 } }, { votes: 5, secret: 'old' }, 'old', 7]) assert.match(String(failed(await cg.join(SPEC, { adopt: () => forgot as any }), 'app-config').error), /give \{ state, signingKey \}/);
+  for (const forgot of [{ state: { votes: 5 } }, { votes: 5, secret: 'old' }, 'old', 7, { state: { votes: 5, secret: 'old' }, signingKey: null }, { state: { votes: 5, secret: 'old' }, signingKey: null, journal: '/a/folder' }]) assert.match(String(failed(await cg.join(SPEC, { adopt: () => forgot as any }), 'app-config').error), /give (\{ state, signingKey \}|journal as well)/);
   // a missing state of the old store thrown as an error, a store that is damaged, one that never answers: never "no data here"
   for (const name of ['PrivateStateNotFoundError', 'VaultStateMissingError', 'Error']) { const j = failed(await cg.join(SPEC, { adopt: async () => { throw Object.assign(new Error('x'), { name }); } }), 'join-failed'); assert.equal(j.advice.text, text); }
   assert.equal(failed(await cg.join(SPEC, { adopt: () => { throw new Error('at once'); } }), 'join-failed').advice.text, text);
   let late!: (x: any) => void; const t = performance.now(), slow = failed(await cg.join(SPEC, { adopt: () => new Promise((r) => { late = r; }) }), 'join-failed');
-  assert.ok(performance.now() - t < 2_000 && slow.advice.text === text); late({ state: { votes: 99, secret: 'late' }, signingKey: null }); await new Promise((r) => setTimeout(r, 30));
+  assert.ok(performance.now() - t < 2_000 && slow.advice.text === text); late({ state: { votes: 99, secret: 'late' }, signingKey: null, journal: null }); await new Promise((r) => setTimeout(r, 30));
   await nothing(cg);
   // a value the journal cannot keep exactly is refused before it is moved, and the same page takes a Map (I235)
-  const odd = failed(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, seen: { 'private words': () => 1 } }, signingKey: null }) }), 'app-config'); assert.ok(!String(odd.error?.cause).includes('private words')); await nothing(cg);
-  assert.equal(said(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, secret: 'old', seen: new Map([['private words', 1]]) }, signingKey: null }) })), 'joined'); assert.deepEqual(await held(cg), { votes: 5, secret: 'old', key: 'fe' }, 'no old key: midnight-js draws one as before'); cg.stop();
+  const odd = failed(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, seen: { 'private words': () => 1 } }, signingKey: null, journal: null }) }), 'app-config'); assert.ok(!String(odd.error?.cause).includes('private words')); await nothing(cg);
+  assert.equal(said(await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, secret: 'old', seen: new Map([['private words', 1]]) }, signingKey: null, journal: null }) })), 'joined'); assert.deepEqual(await held(cg), { votes: 5, secret: 'old', key: 'fe' }, 'no old key: midnight-js draws one as before'); cg.stop();
   ok('nothing there: "no data here"; a function that throws or never answers: its own sentence, nothing written, a late answer is not used; a forgotten signingKey or a function in the state: "app-config", nothing written');
 }
 
 // ---- 4. before anything is asked: the contract is there, the network answers
 {
-  const io = memoryWorld(), d = device(io); let asked = 0; const adopt = () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null }; };
+  const io = memoryWorld(), d = device(io); let asked = 0; const adopt = () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null, journal: null }; };
   const at = async (query: () => Promise<unknown>) => { const cg = await d.open({ timing: { contractWaitMs: 5 } }, { providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: query } } }), j = await cg.join(SPEC, { adopt }); await nothing(cg); cg.stop(); return j; };
   failed(await at(async () => null), 'wrong-contract'); failed(await at(async () => { throw new TypeError('fetch failed'); }), 'network-down'); failed(await at(() => new Promise(() => {})), 'network-down'); assert.equal(asked, 0); // (I203: it takes the question and says nothing)
-  const cg = await d.open(); for (const bad of [[SPEC, { adopt: 1 }], [{ contractAddress: ADDR, compiledContract: {} }, { adopt }]] as any[]) await assert.rejects(cg.join(bad[0], bad[1]), /adopt is a function/); cg.stop();
+  const cg = await d.open(); for (const bad of [[SPEC, { adopt: 1 }], [{ contractAddress: ADDR, compiledContract: {} }, { adopt: 1 }]] as any[]) await assert.rejects(cg.join(bad[0], bad[1]), /adopt is a function/); cg.stop();
   ok('an address nobody deployed at, or a network that does not answer: the old store is not asked and nothing is written; a wrong option throws at the developer');
 }
 
@@ -66,7 +66,7 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   const other = { ...SPEC, privateStateId: 'second' }, nameOf = async (k: any) => k.value.slice(0, 2);
   const at = async (now: () => Promise<any>) => {
     const io = memoryWorld(), cg = await device(io).open({ authority: { now, nameOf } as any }); assert.ok((await cg.joinAsNew(other, { votes: 0, secret: 'x' })).ok); assert.equal((await held(cg)).key, 'fe');
-    const j = await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, secret: 'old' }, signingKey: key('aa') }) }), h = await held(cg); cg.stop(); return [said(j), h.key, h.votes];
+    const j = await cg.join(SPEC, { adopt: () => ({ state: { votes: 5, secret: 'old' }, signingKey: key('aa'), journal: null }) }), h = await held(cg); cg.stop(); return [said(j), h.key, h.votes];
   };
   assert.deepEqual(await at(async () => ({ keys: ['aa'], counter: 0n })), ['joined', 'aa', 5], 'the old one manages the contract, the one here does not');
   assert.deepEqual(await at(async () => ({ keys: ['fe'], counter: 0n })), ['joined', 'fe', 5]); assert.deepEqual(await at(async () => ({ keys: ['aa', 'fe'], counter: 0n })), ['joined', 'fe', 5]); assert.deepEqual(await at(async () => ({ keys: ['99'], counter: 0n })), ['joined', 'fe', 5]);
@@ -85,20 +85,20 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   let at!: () => void, go!: () => void; const there = new Promise<void>((r) => { at = r; }), gate = new Promise<void>((r) => { go = r; });
   const slow = (v: any) => new Proxy(v, { get: (o, p) => { const f = o[p]; return typeof f !== 'function' ? f : p === 'importRecord' ? async (...a: unknown[]) => { at(); await gate; return f.apply(o, a); } : f.bind(o); } });
   const d2 = device(io), one = await d2.open({ locks, store: slow }), two = await d2.open({ locks }); const restoring = one.restoreBackup(b.file, b.code); await there;
-  let asked = 0; const joining = two.join(SPEC, { adopt: () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null }; } }); await new Promise((r) => setTimeout(r, 40)); assert.equal(asked, 0, 'not beside a restore'); go();
-  assert.equal((await restoring).advice.code, 'restored'); assert.equal(said(await joining), 'joined'); assert.equal((await held(two)).secret, 'file'); assert.equal(asked, 0); one.stop(); two.stop();
+  let asked = 0; const joining = two.join(SPEC, { adopt: () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null, journal: null }; } }); await new Promise((r) => setTimeout(r, 40)); assert.equal(asked, 0, 'not beside a restore'); go();
+  assert.equal((await restoring).advice.code, 'restored'); assert.equal(said(await joining), 'joined'); assert.equal((await held(two)).secret, 'file'); assert.equal(asked, 1, 'for its journal alone (I261)'); one.stop(); two.stop();
   // that restore ends half-way (its tab dies): the file has to be restored once more; the old value does not come in its place
   let hold!: () => void; const held3 = new Promise<void>((r) => { hold = r; }); let began!: () => void; const begun = new Promise<void>((r) => { began = r; });
   // dead from the first write on: a closed tab does not take back its own mark either
   let dead = false; const dies = (v: any) => new Proxy(v, { get: (o, p) => { const f = o[p]; return typeof f !== 'function' ? f : async (...a: unknown[]) => { if (dead) throw new Error('gone'); if (p !== 'importRecord') return f.apply(o, a); dead = true; began(); await held3; throw new Error('gone'); }; } });
   const d3 = device(io), l3 = isolatedLocks(), x = await d3.open({ locks: l3, store: dies }), y = await d3.open({ locks: l3 }), r3 = x.restoreBackup(b.file, b.code); await begun;
-  const j3 = y.join(SPEC, { adopt: () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null }; } }); await new Promise((r) => setTimeout(r, 40)); hold(); await r3; failed(await j3, 'restore-unfinished'); assert.equal(asked, 0); assert.equal((await held(y)).votes, null); x.stop(); y.stop();
+  const j3 = y.join(SPEC, { adopt: () => { asked++; return { state: { votes: 5, secret: 'old' }, signingKey: null, journal: null }; } }); await new Promise((r) => setTimeout(r, 40)); hold(); await r3; failed(await j3, 'restore-unfinished'); assert.equal(asked, 1, 'not asked again'); assert.equal((await held(y)).votes, null); x.stop(); y.stop();
   ok('moved data has the reminder of a missing backup at once; a restore that runs in another tab goes first, and its data is the one that is used');
 }
 
 // ---- 7. the app went back to its older version for a while (I210)
 {
-  const from = (old: any, o: { raw?: boolean; shape?: (s: any) => any } = {}) => ({ adopt: async () => { const s = await old.get(PSID); return { state: o.shape ? o.shape(s) : s, signingKey: await old.key(), ...(o.raw ? { raw: s } : {}) }; } });
+  const from = (old: any, o: { raw?: boolean; shape?: (s: any) => any } = {}) => ({ adopt: async () => { const s = await old.get(PSID); return { state: o.shape ? o.shape(s) : s, signingKey: await old.key(), journal: null, ...(o.raw ? { raw: s } : {}) }; } });
   const back = async (o: any = {}, now = o) => { const box = device(memoryWorld()), copies = memoryCopies(), d = { open: (x: any = {}) => box.open({ copies, ...x }) }, old = await used(), a = await d.open(), j = await a.join(SPEC, from(old, o)) as any; assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1)).ok); a.stop(); return { d, old, now: from(old, now) }; };
   { // both went on: nothing is replaced, the person says which; each way, and the way back
     for (const which of ['old', 'here'] as const) {
@@ -114,7 +114,7 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   }
   { // not to be told now: joined as before. A request that is open, an old store that is gone or silent, a function that gives another answer each time
     const { d, old } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); let n = 0;
-    for (const adopt of [() => null, () => { throw new Error('gone'); }, () => ({ state: { votes: 9, secret: `${n++}` }, signingKey: null })] as any[]) { const b = await d.open(); assert.equal(said(await b.join(SPEC, { adopt })), 'joined'); assert.equal((await held(b)).votes, 6); b.stop(); }
+    for (const adopt of [() => null, () => { throw new Error('gone'); }, () => ({ state: { votes: 9, secret: `${n++}` }, signingKey: null, journal: null })] as any[]) { const b = await d.open(); assert.equal(said(await b.join(SPEC, { adopt })), 'joined'); assert.equal((await held(b)).votes, 6); b.stop(); }
   }
   { // a request on it is open: the question waits, and an answer that comes while one is open changes nothing
     const { d, old, now } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const b = await d.open(), r = failed(await b.join(SPEC, now), 'changed-elsewhere');

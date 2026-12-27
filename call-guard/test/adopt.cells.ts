@@ -24,7 +24,7 @@ export function device(io: WorldIo, store?: StartEnvironment['store']) {
 }
 export type Way = 'new' | 'new+key' | 'adopt';
 export async function move(cg: StartSession, old: Old, way: Way): Promise<JoinResult> {
-  if (way === 'adopt') return cg.join(SPEC, { adopt: async () => ({ state: await old.get(PSID), signingKey: await old.key() }) });
+  if (way === 'adopt') return cg.join(SPEC, { adopt: async () => ({ state: await old.get(PSID), signingKey: await old.key(), journal: null }) });
   const j = await cg.join(SPEC);
   if (j.ok || j.advice.code !== 'state-missing') return j;
   const state = await old.get(PSID); if (state === null) return j;

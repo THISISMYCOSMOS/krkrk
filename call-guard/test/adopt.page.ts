@@ -37,7 +37,7 @@ if (q.get('v') === '1') {
   let asked = 0;
   say('moving');
   let j: any;
-  if (q.get('way') === 'adopt') j = await cg.join(spec, { adopt: async () => { asked++; return { state: await old.forContract(contractAddress).get(PSID), signingKey: await old.getSigningKey(contractAddress) }; } });
+  if (q.get('way') === 'adopt') j = await cg.join(spec, { adopt: async () => { asked++; return { state: await old.forContract(contractAddress).get(PSID), signingKey: await old.getSigningKey(contractAddress), journal: null }; } });
   else { j = await cg.join(spec); if (!j.ok && j.advice.code === 'state-missing') { const state = await old.forContract(contractAddress).get(PSID); if (state !== null) j = await cg.joinAsNew(spec, state); } }
   say('moved');
   (window as any).t = {

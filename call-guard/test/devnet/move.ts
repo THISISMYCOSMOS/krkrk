@@ -62,7 +62,7 @@ async function page(dir: string, wallet: string, address: string, todo: string[]
     const [what, arg] = x.split('=');
     if (what === 'new') { j = await cg.joinAsNew(spec, { privateCounter: 0 }); say('new', j.ok || j.advice.code); }
     else if (what === 'join') { j = await cg.join(spec); say('join', j.ok || j.advice.code); }
-    else if (what === 'adopt') { let asked = 0; j = await cg.join(spec, { adopt: async () => { asked++; const s = old(); s.setContractAddress?.(address); const r = { state: await (s.forContract?.(address) ?? s).get(PSID), signingKey: await s.getSigningKey(address) }; if (arg === 'cut') { say('cut', true); setTimeout(die, 40); } return r; } }); say('adopt', [j.ok || j.advice.code, asked]); }
+    else if (what === 'adopt') { let asked = 0; j = await cg.join(spec, { adopt: async () => { asked++; const s = old(); s.setContractAddress?.(address); const r = { state: await (s.forContract?.(address) ?? s).get(PSID), signingKey: await s.getSigningKey(address), journal: null }; if (arg === 'cut') { say('cut', true); setTimeout(die, 40); } return r; } }); say('adopt', [j.ok || j.advice.code, asked]); }
     else if (what === 'steps') {
       if (arg) { const [step, at] = arg.split(':'); kill = { step: Number(step), at }; } const said: string[] = [];
       for (let i = 0; i < 60; i++) { const r = await j.contract.steps('three', { first: (c: any) => c.callTx.increment(), second: (c: any) => c.callTx.increment(), third: (c: any) => c.callTx.increment() }); said.push(r.ok ? 'done' : `${r.advice.code} at ${r.step}`); if (r.ok) break; await sleep(3000); }
