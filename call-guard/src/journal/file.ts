@@ -16,7 +16,7 @@
 //  A lock this process failed to release is abandoned (I30): this process breaks it at once (see ABANDONED).
 // Verification (I33 나): put() and remove(key, id) read the entry's id under the operation lock before anything changes.
 //  Only a missing file is "none". A file that exists but whose id cannot be read (wrong password, damaged, I/O error)
-//  makes them throw with nothing changed; an empty file is never the caller's entry (ours are linked whole).
+//  makes them throw with nothing changed (an empty file too: ours are linked whole).
 // Durability (I3): data is fsynced before it is made visible (tmp fsync, then link / rename), and the directory is
 // fsynced after the name changes, so an OS crash or power cut cannot roll back a write that returned.
 import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, openSync, writeSync, closeSync, fsyncSync, statSync, unlinkSync } from 'node:fs';
@@ -57,11 +57,6 @@ function removedNotSynced(err: unknown): unknown {
 const uid = () => globalThis.crypto.randomUUID();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Debris: an empty .entry file is only left by a crash inside create() of call-guard before T10 round 2 (the first
- *  0.1.0-rc1 package: open 'wx', then write).
- *  The current create() never shows an empty file, but an old process may still be inside that window, so an empty file
- *  counts as debris only once it is older than this. */
-export const EMPTY_DEBRIS_MS = 60_000;
 /** Operation locks (put/remove) are held for milliseconds; one older than this is broken even if its holder can't be checked. */
 const OP_LOCK_STALE_MS = 30_000;
 /** How long put/remove wait for the operation lock before throwing. */
@@ -69,7 +64,7 @@ const OP_LOCK_WAIT_MS = 15_000;
 
 interface LockRec extends Owner { at: number }
 /** What is under an entry's name, as put/remove see it under the operation lock. */
-type Current = { kind: 'none' } | { kind: 'empty' } | { kind: 'entry'; e: JournalEntry };
+type Current = { kind: 'none' } | { kind: 'entry'; e: JournalEntry };
 
 export interface FileJournalOptions {
   /** Open an existing journal without writing anything: no mkdir, no salt file; create/put/remove/hold throw. */
@@ -147,19 +142,8 @@ export class FileJournalStore implements JournalStore {
   async create(e: JournalEntry) {
     this.writable();
     const box = await this.box(e);
-    for (let attempt = 0; ; attempt++) {
-      if (linkNew(this.file(e.key), box, true)) { syncDir(this.dir); return true; }
-      // Taken. Only provable debris (empty AND older than EMPTY_DEBRIS_MS) is cleared, under the key's operation lock.
-      if (attempt > 0 || !(await this.clearDebris(e.key))) return false;
-    }
-  }
-
-  /** Remove the key's file only if it is empty and old (debris of an old create() crash). true if removed. */
-  private async clearDebris(key: string) {
-    const f = this.file(key);
-    const isDebris = () => { try { const s = statSync(f); return s.size === 0 && Date.now() - s.mtimeMs > EMPTY_DEBRIS_MS; } catch { return false; } };
-    if (!isDebris()) return false;
-    return this.withOpLock(key, async () => { if (!isDebris()) return false; rmSync(f, { force: true }); syncDir(this.dir); return true; });
+    if (!linkNew(this.file(e.key), box, true)) return false;
+    syncDir(this.dir); return true;
   }
 
   async put(e: JournalEntry) {
@@ -169,8 +153,6 @@ export class FileJournalStore implements JournalStore {
       const f = this.file(e.key);
       const cur = await this.current(e.key); // I33 (나): a file whose id cannot be read throws here, nothing written
       if (cur.kind === 'entry' && cur.e.id !== e.id) throw new JournalOwnershipError(e.key);
-      // An empty file is never this call's entry (create() links whole files); it may be an old create() still writing.
-      if (cur.kind === 'empty') throw new JournalOwnershipError(e.key);
       if (cur.kind === 'none') {
         // Gone (settled or dropped meanwhile): re-created only if still free, never over a create() that won the name.
         if (!linkNew(f, box, true)) throw new JournalOwnershipError(e.key);
@@ -188,7 +170,6 @@ export class FileJournalStore implements JournalStore {
   get(key: string) { return this.read(key); }
   private async read(key: string): Promise<JournalEntry | null> {
     const cur = await this.current(key);
-    // Empty: debris of an old create() crash (see EMPTY_DEBRIS_MS) or such a create() still writing; nothing was built, so none.
     return cur.kind === 'entry' ? cur.e : null;
   }
   /**
@@ -199,7 +180,6 @@ export class FileJournalStore implements JournalStore {
   private async current(key: string): Promise<Current> {
     const raw = readOrNull(this.file(key));
     if (raw === null) return { kind: 'none' };
-    if (raw.trim() === '') return { kind: 'empty' };
     let e: JournalEntry;
     try { e = decode<JournalEntry>(await unsealAny(await this.k, raw)); }
     catch (err) { throw new JournalUnreadableError(key, err); }
@@ -226,8 +206,8 @@ export class FileJournalStore implements JournalStore {
   }
 
   /**
-   * With id (I9, I33 나): removes the entry only if it reads as that call. None (no file), an empty file or another
-   * call's entry: nothing changes. A file whose id cannot be read: throws, nothing changes. Without id: removes whatever
+   * With id (I9, I33 나): removes the entry only if it reads as that call. None (no file) or another call's entry: nothing
+   * changes. A file whose id cannot be read: throws, nothing changes. Without id: removes whatever
    * is there, unread (discard of an unreadable entry). If the unlink happened but the directory fsync failed, the error
    * carries removed: true.
    */
@@ -235,7 +215,7 @@ export class FileJournalStore implements JournalStore {
     this.writable();
     if (id !== undefined) { // cheap pre-check without the lock; the check that counts is repeated under it
       const pre = await this.get(key).catch(() => undefined); // a failed read is decided under the lock
-      if (pre === null) return; // no file, or an empty one (never this call's)
+      if (pre === null) return; // no file
       if (pre && pre.id !== id) return;
     }
     await this.withOpLock(key, async () => {

@@ -4,6 +4,7 @@
 // Level store imports.
 //   node test/portable.export.ts
 import assert from 'node:assert/strict';
+import { decode, encode } from '../src/core/codec.ts';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { FakeNet, makeDevice, pendingCall, sk, test, finish, A1, A2, BPW, NETWORK_ID, backupOf, doImport, rowOf, openPayload, forge, type Device } from './portable.fixture.ts';
@@ -26,17 +27,17 @@ test('2.3.1-2.3.3: skipped busy (built entry, unreadable entry, unscoped entry, 
   const base = { circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: now, updatedAt: now };
   const k1 = sk(a, A1, 's1'), k2 = sk(a, A1, 's2'), kx = sk(a, A2, 'x');
   // s1: a call still before submit (built)
-  a.journal.m.set(k1, JSON.stringify({ ...base, key: k1, id: 'b1', contractAddress: A1, privateStateId: 's1', phase: 'built', scope: a.accountId }));
+  a.journal.m.set(k1, encode({ ...base, key: k1, id: 'b1', contractAddress: A1, privateStateId: 's1', phase: 'built', scope: a.accountId }));
   // s2: an unreadable entry
   a.journal.m.set(k2, '{broken');
   // x: a submitted entry of another network (never carried, 2.2.2)
-  a.journal.m.set(kx, JSON.stringify({ ...base, key: kx, id: 'n1', contractAddress: A2, privateStateId: 'x', phase: 'submitted', scope: a.accountId, network: 'cd'.repeat(32), txIds: ['ab'], ttl: now, prevHash: 'p', nextHash: 'n', nextPrivateState: null }));
+  a.journal.m.set(kx, encode({ ...base, key: kx, id: 'n1', contractAddress: A2, privateStateId: 'x', phase: 'submitted', scope: a.accountId, network: 'cd'.repeat(32), txIds: ['ab'], ttl: now, prevHash: 'p', nextHash: 'n', nextPrivateState: null }));
   // y: outside I26 (Map), stored through the vault ('opaque')
   await a.vault.forContract(A2).set('y', { k: undefined });
   // z: an unscoped call still open on the pair (I29)
   await a.vault.forContract(A2).set('z', v(4));
   const legacy = keyOf(A2, 'z');
-  a.journal.m.set(legacy, JSON.stringify({ ...base, key: legacy, id: 'u1', contractAddress: A2, privateStateId: 'z', phase: 'submitted', txIds: ['ab'], ttl: now }));
+  a.journal.m.set(legacy, encode({ ...base, key: legacy, id: 'u1', contractAddress: A2, privateStateId: 'z', phase: 'submitted', txIds: ['ab'], ttl: now }));
   // w: a call submitting: carried
   await a.vault.forContract(A2).set('w', v(5));
   const pw = await pendingCall(a, A2, 'w', v(6));
@@ -96,7 +97,7 @@ test('2.3.2 / V-I13: per key the journal is read before the vault; a call settle
 test('I35: a landed marker (in the slot, moved aside, unscoped) does not keep a key out of the backup and is not carried; a refused call not seen landed still does', async () => {
   const { net, a } = await source();
   const at = new Date(net.time).toISOString();
-  const mark = (key: string, psid: string, addr: string, st: unknown, over: object = {}) => a.journal.m.set(key, JSON.stringify({ circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, key, id: `m-${psid}`,
+  const mark = (key: string, psid: string, addr: string, st: unknown, over: object = {}) => a.journal.m.set(key, encode({ circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, key, id: `m-${psid}`,
     contractAddress: addr, privateStateId: psid, phase: 'submitted', scope: a.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: stateHash(st), nextPrivateState: null, refused: 'User rejected', landed: at, ...over }));
   const k1 = sk(a, A1, 's1'), k2 = sk(a, A1, 's2'), kx = sk(a, A2, 'x');
   mark(k1, 's1', A1, v(1));                                                                   // in its slot
@@ -121,7 +122,7 @@ test('I35: importing onto a key with a landed marker (in the slot or moved aside
     const b = await makeDevice(`B-${where}`, net); const key = sk(b, A1, 's1'); const at = new Date(net.time).toISOString();
     const e = { circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, id: 'mk1', contractAddress: A1, privateStateId: 's1', phase: 'submitted', scope: b.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: 'n', nextPrivateState: null, refused: 'User rejected', landed: at };
     const at2 = where === 'slot' ? key : sideKey(key, 'mk1');
-    b.journal.m.set(at2, JSON.stringify({ ...e, key: at2, ...(where === 'aside' ? { slot: key } : {}) }));
+    b.journal.m.set(at2, encode({ ...e, key: at2, ...(where === 'aside' ? { slot: key } : {}) }));
     const r = rowOf(await doImport(b, file), key);
     assert.equal(r.verdict, 'busy', where); assert.match(r.detail, /landed after all.*guard\.acknowledge\(\)/); assert.doesNotMatch(r.detail, /reconcile\(\)/); assert.equal(r.changed, false);
     assert.equal(await b.vault.forContract(A1).get('s1'), null, `${where}: nothing written`);
@@ -132,12 +133,12 @@ test('I35: importing onto a key with a landed marker (in the slot or moved aside
 
 test('I50: a marker of a call nobody refused (in the slot or aside) holds up no import, also of a carried call; the request fingerprint is carried with it (I144), inside the seal', async () => {
   const net = new FakeNet(); const src = await makeDevice('S', net); await src.vault.forContract(A1).set('s1', v(5));
-  const p = await pendingCall(src, A1, 's1', v(6)); const k = sk(src, A1, 's1'); src.journal.m.set(k, JSON.stringify({ ...JSON.parse(src.journal.m.get(k)!), req: `${'5a'.repeat(32)}.${'c3'.repeat(32)}` }));
+  const p = await pendingCall(src, A1, 's1', v(6)); const k = sk(src, A1, 's1'); src.journal.m.set(k, encode({ ...decode<any>(src.journal.m.get(k)!), req: `${'5a'.repeat(32)}.${'c3'.repeat(32)}` }));
   const { file, carried } = await backupOf(src); assert.equal(carried, 1);
   const pay = await openPayload(file); assert.equal(pay.journal[0].req, `${'5a'.repeat(32)}.${'c3'.repeat(32)}`); assert.ok(!file.includes('c3'.repeat(32)));
   for (const where of ['slot', 'aside']) {
     const b = await makeDevice(`M-${where}`, net); const key = sk(b, A1, 's1'); const at = new Date(net.time).toISOString(); const at2 = where === 'slot' ? key : sideKey(key, 'mk1');
-    b.journal.m.set(at2, JSON.stringify({ key: at2, ...(where === 'aside' ? { slot: key } : {}), circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, id: 'mk1', contractAddress: A1, privateStateId: 's1', phase: 'submitted', scope: b.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: 'n', refused: '', landed: at }));
+    b.journal.m.set(at2, encode({ key: at2, ...(where === 'aside' ? { slot: key } : {}), circuitId: 'c', owner: { pid: 1, host: 'h', run: 'r' }, createdAt: at, updatedAt: at, id: 'mk1', contractAddress: A1, privateStateId: 's1', phase: 'submitted', scope: b.accountId, network: net.genesisHash, txIds: ['ab'], ttl: at, prevHash: 'p', nextHash: 'n', refused: '', landed: at }));
     const r = rowOf(await doImport(b, file), key);
     assert.deepEqual([r.verdict, r.carriedEntry, r.changed], ['carried', 'written', true], `${where}: ${r.detail}`);
     const left = (await b.guard.pending()).entries.map((e) => [e.id, e.key, e.landed !== undefined]).sort();

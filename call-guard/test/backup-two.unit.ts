@@ -5,8 +5,6 @@ import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { openBox } from '../portable/index.ts';
 import { autoFile } from '../start/autofile.ts';
-import { startCallGuard } from '../start/index.ts';
-import { rc5 } from './rc5.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, PW, fakeChain, fakeFind, fakeProviders, fakeSdk, type Hooks } from './start.fixture.ts';
 import { SPEC as DEPLOY, memoryWorld, pageLiveness, sent, type Device as Any } from './deploy.fixture.ts';
@@ -137,7 +135,7 @@ test("4 two tabs: the envelope another tab writes between hold() and the hand-ov
   const put = d.journal.put.bind(d.journal); let once = false; d.journal.put = async (e) => { if (e.phase === 'submitting' && e.contractAddress === ADDR && !once) { once = true; assert.equal(said(await c2.vote('y')), 'ok'); p.shelf.mode = 'error'; } return put(e); };
   assert.equal(said(await c1.vote('1')), 'ok'); assert.ok(once); assert.equal(await p.allHeld(), 2); s1.stop(); s2.stop();
 });
-test('4 the envelope with the request is replaced before the hand-over (a tab with an older version of this code) and the store is down: it goes, and its result says so', async () => {
+test('4 the envelope with the request is replaced before the hand-over (another page put an earlier one there) and the store is down: it goes, and its result says so', async () => {
   let vault: any; const { p, d } = world(), s = await p.open(d, { more: { store: (v) => vault = v as any, timing: { backupMs: 100, fileMs: 500 } } }), code = await p.ready(s), c = await fresh(s); assert.equal(said(await c.vote('0')), 'ok'); await quiet(p, code); await wait(30);
   const [id] = [...p.shelf.data.keys()], old = p.shelf.data.get(id)!, was = await vault.record('backup'), put = d.journal.put.bind(d.journal); let once = false;
   d.journal.put = async (e) => { if (e.phase === 'submitting' && !once) { once = true; p.shelf.data.set(id, old); await vault.record('backup', (k: any) => ({ ...k, auto: was.auto, holds: was.holds })); p.shelf.mode = 'silent'; } return put(e); };
@@ -267,14 +265,6 @@ test('I209 a store that cannot keep two devices apart is refused before a reques
   const w = world(), shelf = w.p.shelf, make = shelf.for.bind(shelf); (shelf as any).for = (l: any) => { const s = make(l); return { ...s, put: async (...x: Parameters<typeof s.put>) => { const r = await s.put(...x); return r.ok ? { ok: true as const } : r; } }; };
   const c = await w.p.open(w.d); await w.p.ready(c); const cc = await fresh(c); assert.equal(said(await cc.vote('1')), 'ok'); assert.equal(said(await cc.vote('2')), 'ok'); c.stop();
   const h = world(); h.p.shelf.byText = (t) => `${t.length}-${t.slice(-40)}`; const e = await h.p.open(h.d); await h.p.ready(e); const ce = await fresh(e); for (const x of ['1', '2', '3']) assert.equal(said(await ce.vote(x)), 'ok', 'a version made from the text'); e.stop();
-});
-
-test('11 the automatic file of an older version does not answer at the start: it is not taken for "no backup", and counts once it does', async () => {
-  const { startCallGuard: start5 } = await rc5<{ startCallGuard: typeof startCallGuard }>('start/index.ts'), auto5 = await rc5<{ autoFile: typeof autoFile }>('start/autofile.ts');
-  const { io, p, d } = world(), paper = new Paper(), hooks: Hooks = {}, o = await start5({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks) as any, find: fakeFind(), autoFile: paper.file(d.life, auto5.autoFile), timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } });
-  const c = await fresh(o); const k = await o.keepBackup(); assert.ok(k.ok); if (!k.ok) throw 0; p.codes.add(k.code); assert.ok((await c.vote('a')).ok); await wait(60); o.stop();
-  let slow: Promise<void> | undefined = new Promise(() => {}); const file = paper.file(d.life), s = await p.open(d, { more: { timing: { fileMs: 80 }, autoFile: { ...file, able: true, state: async () => { await slow; return file.state(); } } }, store: false }), v = await join(s), r = await v.vote('b');
-  assert.match(said(r), /^not-sent backup-first/); assert.doesNotMatch(r.advice.text, /set up a backup first/, 'there is one'); slow = undefined; assert.equal(said(await v.vote('b')), 'ok', 'the file counts'); await until('its code is asked for by the notice', () => s.notices.at(-1) === 'backup-code-unconfirmed'); s.stop();
 });
 
 test('the file window: another device of the same account writes into the file of this one: stopped, kept, told once more before going on beside it', async () => {

@@ -11,7 +11,7 @@ export const COLS: Record<string, [string, string]> = {
   'c-node': ['체인', '노드 거절'], 'c-part': ['체인', '일부만 성공'], 'c-index': ['체인', '인덱서 멈춤이나 틀린 답'], 'c-other': ['체인', '다른 망, 새로 만든 망'], 'c-new': ['체인', 'SDK나 네트워크가 새 판'],
   'p-same': ['사람', '같은 요청 다시'], 'p-diff': ['사람', '다른 요청'], 'p-tab': ['사람', '두 번째 탭이나 프로세스'], 'p-device': ['사람', '다른 기기'], 'p-account': ['사람', '계정 바꿈'],
   'p-spell': ['사람', '계정 표기가 바뀜'], 'p-fresh': ['사람', '누를 때마다 새 인자'],
-  's-fail': ['저장', '쓰기·읽기 실패'], 's-wiped': ['저장', '저장소 지워짐'], 's-old': ['저장', '옛 판(0.1.1-rc5)의 데이터'], 'v-silent': ['증명', '증명 서버 답 없음'], 'v-dust': ['증명', 'DUST 부족'],
+  's-fail': ['저장', '쓰기·읽기 실패'], 's-wiped': ['저장', '저장소 지워짐'], 's-old': ['저장', '옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지)'], 'v-silent': ['증명', '증명 서버 답 없음'], 'v-dust': ['증명', 'DUST 부족'],
   't-late': ['때', '늦게 온 옛 답'], 't-both': ['때', '두 작업이 동시에'], 't-frozen': ['때', '멈췄다 깬 탭이나 프로세스'], 't-over': ['때', '약속한 기다림을 넘김'],
   'a-types': ['앱', 'Map·Set·Date 같은 값'], 'a-over': ['앱', '앱이 상태를 새 값으로 덮어씀'], 'a-nfc': ['앱', '비밀번호의 NFC·NFD'],
 };
@@ -30,9 +30,8 @@ export const NEVER: Never[] = [
   { path: 'n', rows: ['docs'], cols: ['p-fresh'], why: 'START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요', at: 'docs/START-NODE.md :: callTx.vote(choice)' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
   { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'n', rows: ['deploy', 'key', 'pay', 'steps'], cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요', at: 'start/node.ts :: <name>-call-guard/journal' },
-  { path: 'n', rows: ['cancel'], cols: ['s-old'], why: '예전 판이 요청을 만들고 있는 동안에는 옮겨 오기가 문장과 함께 멈춰요. 넘긴 요청만 넘어오고, 그것은 그만둘 수 없어요', at: 'start/adopt.ts :: the version before is at work' },
-  { path: 'n', rows: ['docs'], cols: ['s-old'], why: 'START-NODE의 예시는 새로 만드는 앱이에요. 쓰던 앱을 옮기는 것은 "옮겨 오기" 줄이 봐요', at: 'docs/START-NODE.md :: callTx.vote(choice)' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
+  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
@@ -57,7 +56,7 @@ export const EXTRA: Record<string, { what: string; test: string; line: string } 
   'x.api.assert': { what: '회로가 막은 요청(assert)', test: 'test/accept.unit.ts', line: 'I142: a failed assert is contract-refused' },
   'x.api.release': { what: '보내지 않은 거래가 지갑 코인을 묶어 두지 않음', test: 'test/release.unit.ts', line: 'cancelled while the wallet was asked: released' },
   'x.api.window': { what: '두 탭의 승인 창이 겹치지 않음', test: 'test/wallet-window.unit.ts', line: 'two tabs, two contracts, pressed together' },
-  'x.api.scope': { what: '계정 표시(`scope`)가 없는 옛 항목', test: 'test/upgrade.unit.ts', line: 'ok(' },
+  'x.api.scope': { what: '계정 표시(`scope`)가 없는 항목', test: 'test/settle.unit.ts', line: 'I29 upgrade: an unscoped entry is foreign' },
   'x.api.resolve': { what: '오래된 확인창의 `resolve()`가 새 거래를 덮지 않음', test: 'test/settle.unit.ts', line: 'resolve' },
   'x.api.block1': { what: '블록 1을 모르는 인덱서', test: 'test/silent.unit.ts', line: 'no block 1 yet' },
   'x.api.open': { what: '`open()`: 같은 id의 다른 거래, 바탕 없는 항목', test: 'test/told.unit.ts', line: 'open({ id }) with the id of a call that landed' },
@@ -65,8 +64,8 @@ export const EXTRA: Record<string, { what: string; test: string; line: string } 
 };
 /** Number of docs/LATE-DEFECTS.md -> the cells that would show it. */
 export const LATE: Record<number, string[]> = {
-  1: ['b.call.a-types', 'n.call.a-types'], 2: ['b.recover.p-account', 'n.recover.p-account'], 3: ['n.call.s-old', 'b.call.s-old'], 4: ['b.call.p-account', 'n.call.p-account'], 5: ['x.api.scope'], 6: ['x.harness.models'], 7: ['x.docs.brag'], 8: ['n.call.s-fail', 'b.call.s-fail'], 9: ['n.call.s-fail'], 10: ['x.api.resolve', 'n.recover.p-tab'],
-  11: ['n.recover.s-fail'], 12: ['n.call.t-frozen', 'b.call.t-frozen'], 13: ['n.recover.p-tab', 'b.recover.p-tab'], 14: ['b.call.p-account'], 15: ['x.harness.models'], 16: ['x.api.open'], 17: ['n.recover.s-old', 'x.api.scope'], 18: ['b.recover.cut-after', 'n.recover.cut-after'], 19: ['b.recover.c-index', 'b.first.t-over'], 20: ['n.result.cut-landed', 'b.result.cut-landed'],
+  1: ['b.call.a-types', 'n.call.a-types'], 2: ['b.recover.p-account', 'n.recover.p-account'], 3: ['n.adopt.s-old', 'b.adopt.s-old', 'x.api.scope'], 4: ['b.call.p-account', 'n.call.p-account'], 5: ['x.api.scope'], 6: ['x.harness.models'], 7: ['x.docs.brag'], 8: ['n.call.s-fail', 'b.call.s-fail'], 9: ['n.call.s-fail'], 10: ['x.api.resolve', 'n.recover.p-tab'],
+  11: ['n.recover.s-fail'], 12: ['n.call.t-frozen', 'b.call.t-frozen'], 13: ['n.recover.p-tab', 'b.recover.p-tab'], 14: ['b.call.p-account'], 15: ['x.harness.models'], 16: ['x.api.open'], 17: ['x.api.scope'], 18: ['b.recover.cut-after', 'n.recover.cut-after'], 19: ['b.recover.c-index', 'b.first.t-over'], 20: ['n.result.cut-landed', 'b.result.cut-landed'],
   21: ['n.call.v-dust', 'n.docs.v-dust'], 22: ['x.tool.flow', 'b.call.p-tab'], 23: ['x.tool.flow', 'b.call.p-tab'], 24: ['b.restore.p-device', 'n.restore.a-over'], 25: ['b.call.w-refuse', 'n.call.w-refuse'], 26: ['b.call.w-lied'], 27: ['n.cancel.s-wiped', 'b.cancel.s-wiped'], 28: ['b.call.c-other', 'n.call.c-other'], 29: ['n.first.p-tab', 'n.first.p-same'], 30: ['n.restore.power', 'b.restore.power'],
   31: ['x.api.block1', 'n.call.c-index'], 32: ['x.harness.models'], 33: ['x.docs.claims'], 34: ['x.tool.audit'], 35: ['b.first.s-wiped', 'n.first.s-wiped'], 36: ['n.restore.p-diff', 'b.restore.p-diff'], 37: ['x.docs.brag'], 38: ['b.first.p-device'], 39: ['b.call.cut-before'], 40: ['b.recover.w-lied', 'n.recover.w-lied'],
   41: ['b.call.w-lied', 'n.call.w-lied'], 42: ['n.call.w-lied'], 43: ['n.call.c-node'], 44: ['x.tool.lab'], 45: ['b.call.a-over', 'n.call.a-over'], 46: ['b.first.c-other', 'n.first.c-other'], 47: ['b.first.c-index'], 48: ['n.call.a-nfc', 'n.restore.a-nfc'], 49: ['b.call.w-silent', 'n.call.w-silent'], 50: ['x.tool.lab'],

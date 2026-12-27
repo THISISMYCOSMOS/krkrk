@@ -85,11 +85,8 @@ async function fileHarness(): Promise<Harness> {
       return JSON.stringify({ names, entry: fs.existsSync(f) ? realRead(f, 'utf8') : null });
     },
     failReads(key) { fileFail = key; },
-    extra: {
-      // An empty file is never a call's entry (create() links whole files); a young one may be an old create() still
-      // writing (test/twoproc/repro-empty-create.ts), so put does not write over it and remove(key, id) leaves it.
-      empty: { put: OWNER, removeId: 'unchanged', removeAll: 'gone', get: null, why: 'empty file (an old create() in progress or its debris)' },
-    },
+    // An empty file is no entry either (create() links whole files): it cannot be read, as any damaged one
+    extra: { empty: { put: UNREADABLE, removeId: UNREADABLE, removeAll: 'gone', get: 'unreadable', why: 'empty file' } },
   };
   return h;
 }

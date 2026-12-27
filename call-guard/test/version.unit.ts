@@ -1,6 +1,6 @@
 // I234: the shape of the private data changes with a version of the app: join(spec, { version, migrate }). The data of a device that was not here for a while,
-// a tab with the old code that is still open, a backup from before or after the change, a second device, a deployment, a cut, an old store that is moved in,
-// and call-guard 0.1.1-rc5, which knows nothing of numbers: it must stop, and say so. The last test walks through all of it at random.
+// a tab with the old code that is still open, a backup from before or after the change, a second device, a deployment, a cut, and an old store that is moved in.
+// The last test walks through all of it at random. A store, a journal and a backup of a format that this version does not know: test/format.unit.ts.
 //   node test/version.unit.ts [part of a name]        SEED=<n> ROUNDS=<n> for the walk
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
@@ -41,14 +41,6 @@ const leave = (p: Page) => { p.s.stop(); p.closed = true; };
 /** What an old page may do to it: nothing. */
 const same = async (p: Page, f: () => Promise<unknown>) => { const was = JSON.stringify(await rawVault(p.s.vault).meta(A, ID)); await f(); assert.equal(JSON.stringify(await rawVault(p.s.vault).meta(A, ID)), was, 'the old page wrote'); };
 const OLD = 'app-outdated pageOld';
-/** The store as it is on the disk, with nothing of call-guard between: what a version before this reads. */
-const diskOf = async (d: PayDevice, scope: string) => { const s = (await import('@midnightntwrk/midnight-js-level-private-state-provider') as any).levelPrivateStateProvider({ midnightDbName: 'unit-dapp-call-guard@undeployed', privateStoragePasswordProvider: () => PW, accountId: scope, levelFactory: () => d.level }); return { header: s.forContract('0'.repeat(64)), state: () => s.forContract(A).get(ID) as Promise<any> }; };
-/** 0.1.1-rc5 on this device. */
-async function rc5(w: World, d: PayDevice, o: Record<string, unknown> = {}): Promise<{ s: StartSession; f: Fault }> {
-  const old = await (await import('./rc5.ts')).rc5<typeof import('../start/index.ts')>('start/index.ts'), f = new Fault(), hooks = w.hooksOf(d, f);
-  return { f, s: await old.startCallGuard({ providers: fakeProviders(w.io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...o } as any, { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, ...w.env(d, f, hooks), timing: { waitMs: 300, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } } as any) };
-}
-
 test('the next version of the app opens it: the data is changed once, and the page after it finds it so', async () => {
   const { w, p } = await used(0, 2), seen: string[] = []; leave(p); const q = await w.page(p.d); await okay(q, 2, seen); assert.deepEqual(await fits(q), { votes: 2, secret: 's', n: 2, v2: 'from 0' }); assert.ok((await press(q)).ok); assert.equal((await fits(q)).votes, 3); leave(q);
   const r = await w.page(p.d); await okay(r, 2, seen); assert.deepEqual(seen, ['0>2']); leave(r); const t = await w.page(p.d); await okay(t, 5, seen); assert.deepEqual(seen, ['0>2', '2>5']); assert.ok((await press(t, 2n)).ok); assert.equal((await fits(t)).n, 5); w.stop();
@@ -114,17 +106,12 @@ test('a page that dies at any write of the change: the next one has the old stat
   for (let k = 1; k < 40; k++) {
     const { w, p } = await used(0); leave(p); const q = works(await w.page(p.d), 2); let left = k; const { life } = q.d; life.on = () => { if (--left === 0) { life.dead = true; life.on = undefined; throw new Error('killed'); } };
     const j = await Promise.race([q.s.join(SPEC, opts(2) as any).catch(() => null), until('dead', () => life.dead, 10_000).then(() => null)]); life.on = undefined; if (!life.dead) { assert.ok(j?.ok); w.stop(); break; } cuts++;
-    const disk = await diskOf(await q.d.died(), q.s.vault.scope); if (N(await disk.state())) assert.equal((await disk.header.get('cg~vault')).v, 3, 'a new state in a store that older versions can open');
     const seen: string[] = [], r = await w.again(q), had = await fits(r); await okay(r, 2, seen); assert.deepEqual(seen, N(had) ? [] : ['0>2']); assert.deepEqual(await fits(r), { votes: 1, secret: 's', n: 2, v2: 'from 0' }); assert.ok((await press(r)).ok); w.stop();
   }
   assert.ok(cuts >= 4, `${cuts} cuts`);
 });
 test('a power cut takes the store back to before the change: the second copy has the state and its number', async () => {
-  const { w, p } = await used(0); leave(p); const level = await w.disk(p.d), q = await w.page(p.d); await okay(q, 2); const r = await w.again(q, { level }), seen: string[] = []; await okay(r, 2, seen); assert.deepEqual(seen, []); assert.equal((await fits(r)).n, 2);
-  // the header went back with it, and says again that older versions stay out
-  const { header } = await diskOf(r.d, r.s.vault.scope), h = await header.get('cg~vault'); assert.deepEqual([h.v, h.network.genesis], [3, true]);
-  // an old tab wrote the header it had read before that: the next page says it again
-  const { net, ...o } = h; await header.set('cg~vault', { ...o, v: 2, network: net }); leave(r); const t = await w.page(r.d); await okay(t, 2); assert.equal((await header.get('cg~vault')).v, 3); w.stop();
+  const { w, p } = await used(0); leave(p); const level = await w.disk(p.d), q = await w.page(p.d); await okay(q, 2); const r = await w.again(q, { level }), seen: string[] = []; await okay(r, 2, seen); assert.deepEqual(seen, []); assert.equal((await fits(r)).n, 2); w.stop();
 });
 test('a deployment: the first state has the number, also when another page or another device brings it to its end', async () => {
   for (const other of [false, true]) {
@@ -138,31 +125,11 @@ test('an old store of the app is moved in as version 0, now and when it changed 
   const w = new World(), p = works(await w.page(undefined, { opts: { backup: 'remind' } }), 2), seen: string[] = []; let theirs: any = { state: { votes: 4, secret: 's' }, signingKey: { tag: 'schnorr', value: 'fe'.repeat(32) }, journal: null }; const adopt = async () => theirs, j = await p.s.join(SPEC, { adopt, ...opts(2, seen) } as any); assert.ok(j.ok, String((j as any).error)); assert.deepEqual([seen, (await fits(p)).votes], [['0>2'], 4]); leave(p);
   theirs = { ...theirs, state: { votes: 6, secret: 's' } }; const q = works(await w.page(p.d, { opts: { backup: 'remind' } }), 2), k: any = await q.s.join(SPEC, { adopt, ...opts(2, seen) } as any); assert.ok(!k.ok && k.choose); const l = await k.choose('old'); assert.ok(l.ok, String(l.error)); assert.deepEqual([seen, (await fits(q)).votes], [['0>2', '0>2'], 6]); w.stop();
 });
-test('0.1.1-rc5 on such a device: it does not start, and says to load the page again; an rc5 tab that is open sends and writes nothing', async () => {
-  const w = new World(), old = await rc5(w, w.d), j = await old.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.reveal(1n)).ok);
-  const p = await w.page(w.d, { opts: { backup: 'remind' } }); await okay(p, 2); const n = w.all().length;
-  await same(p, async () => {
-    const r: any = await j.contract.callTx.reveal(2n); assert.deepEqual([r.ok, r.status, r.advice.code], [false, 'not-sent', 'not-sent'], codeOf(r)); assert.equal(w.all().length, n); const k = await old.s.join(SPEC); assert.equal(k.ok, false); await assert.rejects(old.s.vault.update(A, ID, (x: any) => ({ ...x, votes: 99 }))); assert.equal((await old.s.makeBackup()).ok, false); old.s.stop();
-    for (let i = 0; i < 2; i++) await assert.rejects(rc5(w, w.d), (e: any) => { assert.equal(e.advice.code, 'start-failed'); assert.match(e.advice.text, /reload this page/); return true; });
-  });
-  assert.ok((await press(p, 2n)).ok); assert.deepEqual(await fits(p), { votes: 2, secret: 's', n: 2, v2: 'from 0' }); w.stop();
-});
-test('0.1.1-rc5 and a backup with a number in it: not taken, nothing is stored; one of an app that gives no numbers is still taken', async () => {
-  for (const v of [2, 0]) { const { w, p } = await used(v), file = await p.s.makeBackup(); assert.ok(file.ok); const d = new PayDevice(w.bank); w.disks.set(d, new Map()); const old = await rc5(w, d), r = await old.s.restoreBackup(file.file, w.code); assert.equal(r.ok, !v, r.advice.text); assert.equal((await old.s.vault.list()).entries.length, v ? 0 : 1); if (v) { const q = await old.s.join(SPEC); assert.equal(q.ok, false); } old.s.stop(); w.stop(); }
-});
-test('a store and a backup of a version that is not written yet: this page is old, nothing is changed', async () => {
-  const { w, p } = await used(2), file = await p.s.makeBackup(); assert.ok(file.ok); const { payload } = await openBox(await file.file.text(), w.code) as any; payload.contracts[0].points[0].v = 4; const later = await sealPayload(payload, w.code);
-  const d = new PayDevice(w.bank); w.disks.set(d, new Map()); const q = await w.page(d, { store: false }), r = await q.s.restoreBackup(later, w.code); assert.deepEqual([r.ok, r.advice.code, textCode(r.advice.text)], [false, 'app-outdated', 'newerFile']); sentence(r.advice); assert.equal((await q.s.vault.list()).entries.length, 0);
-  const outer = JSON.stringify({ ...JSON.parse(await file.file.text()), v: 3 }), s = await q.s.restoreBackup(outer, w.code); assert.equal(textCode(s.advice.text), 'newerFile'); w.stop();
-  // the store itself: a header of v 4
-  const { createVault, memoryLocks, VaultOutdatedError } = await import('../vault/index.ts'), { MemoryLevel } = await import('memory-level'), l = new MemoryLevel(), o: any = { name: 'later', accountId: 'ab'.repeat(32), password: () => PW, networkId: 'undeployed', chain: { genesis: async () => 'g' }, levelFactory: () => l, locks: memoryLocks(), signingKeys: 'include' }; await createVault(o);
-  const { levelPrivateStateProvider } = await import('@midnightntwrk/midnight-js-level-private-state-provider') as any, raw = levelPrivateStateProvider({ midnightDbName: 'later', privateStoragePasswordProvider: () => PW, accountId: o.accountId, levelFactory: () => l }).forContract('0'.repeat(64)); await raw.set('cg~vault', { ...await raw.get('cg~vault'), v: 4 }); await assert.rejects(createVault(o), (e: any) => e instanceof VaultOutdatedError);
-});
 test('work in steps that the old version began goes on in the new one, and nothing goes twice', async () => {
   const { w, p } = await used(0), work = { a: (c: any) => c.callTx.reveal(11n), b: (c: any) => c.callTx.claimItem(12n) }; const seen: string[] = []; let n = 0; p.f.submit = () => { if (++n === 2) w.later(); }; const r: any = await p.c!.steps('settle', work); assert.deepEqual([r.ok, r.step], [false, 2]); leave(p);
   block(w.io); w.later(false); const q = await w.page(p.d); await okay(q, 2, seen); const s: any = await q.c!.steps('settle', work); assert.ok(s.ok, codeOf(s)); assert.deepEqual([w.landed('reveal(11)').length, w.landed('claimItem(12)').length, seen, (await fits(q)).votes], [1, 1, ['0>2'], 3]); w.stop();
 });
-test('on Node: the service is started with the next version of its code; the old one stops there' /* (0.1.1-rc5 had no start on Node) */, async () => {
+test('on Node: the service is started with the next version of its code; the old one stops there', async () => {
   const { CODE, openNode, SPEC: AT, handed } = await import('./node.fixture.ts'), root = await mkdtemp(path.join(tmpdir(), 'cg-version-')), at = { world: path.join(root, 'world'), dir: path.join(root, 'data'), hooks: { nextState: (cur: any) => ({ ...cur, votes: cur.votes + 1 }) } as any }, seen: string[] = []; await mkdir(at.world, { recursive: true });
   const a = await openNode(at, { recoveryCode: CODE, backup: 'remind' }), j = await a.joinAsNew(AT, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.reveal(1n)).ok); a.stop();
   const b = await openNode(at, { recoveryCode: CODE, backup: 'remind' }), k = await b.join(AT, opts(2, seen) as any); assert.ok(k.ok, String((k as any).error)); assert.ok((await k.contract.callTx.reveal(2n)).ok); assert.deepEqual([seen, await b.vault.forContract(AT.contractAddress as any).get(AT.privateStateId!)], [['0>2'], { votes: 2, secret: 's', n: 2, v2: 'from 0' }]); b.stop();

@@ -95,18 +95,17 @@ export type Observation =
 /** B8: the ledger era call-guard builds and reads today (midnight-js CURRENT_LEDGER_ERA for ledger-v9). */
 export const LEDGER_ERA = 'v9';
 /**
- * B8: the era of an entry written before entries carried one (call-guard 0.1.1-rc1 and earlier). Those builds read and
- * wrote ledger-v9 transactions only (the SDK loader deserializes with { v9: Transaction }), so an unmarked entry is v9.
+ * B8: the era of an entry that carries none (every entry of this package does): the ledger this package began with.
  */
 export const UNMARKED_ERA = 'v9';
-/** B8: an entry's ledger era, unmarked entries read as UNMARKED_ERA (backward compatible). */
+/** B8: an entry's ledger era, unmarked entries read as UNMARKED_ERA. */
 export const eraOf = (e: { era?: unknown }) => (typeof e.era === 'string' && e.era ? e.era : UNMARKED_ERA);
 /** I37: the guard reads another ledger era than the entry was written for (o.era undefined: not compared). */
 export const otherEra = (e: { era?: unknown }, o: { era?: string }) => o.era !== undefined && eraOf(e) !== o.era;
 
 /**
  * I27/I29: the entry is not this guard's account's: e.scope ≠ scope, with "no scope" (⊥) as a value of its own.
- * An entry written without a scope (rc3, or a scope-less guard) is settled only by a guard without scope; a guard
+ * An entry written without a scope (a scope-less guard) is settled only by a guard without scope; a guard
  * with scope never saves, deletes or resolves it, because it cannot tell which account wrote it (I29).
  * I232: a call with private state belongs to the store it was made with, so to the very spelling of the account; one without any has no store, and
  * belongs to the account, however its key was written when it was made.
@@ -124,8 +123,8 @@ const foreignScope = (e: EntryFacts, o: Observation): Decision => ({ outcome: 'f
 /**
  * I14: why an entry is not from the chain instance `now` (block 1 of the chain, as the reader gave it), or null.
  * - the entry carries block 1's hash: another hash is another instance;
- * - the entry carries none (written by 0.1.1-rc1 or earlier): block 1 made after its TTL + margin means the chain began
- *   after the call could last land, so it was made on an earlier instance (the upgrade path for old entries).
+ * - the entry carries none (the chain's reader gave no block 1): block 1 made after its TTL + margin means the chain began
+ *   after the call could last land, so it was made on an earlier instance.
  * now undefined (the reader gives no block 1) or null (the indexer has no block 1: a network re-created a moment ago, or
  * an indexer re-syncing from block 0): not compared, nothing is known; decide() reads an entry WITH an origin as offline.
  */

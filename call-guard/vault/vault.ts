@@ -38,18 +38,13 @@ const ANCESTRY_MAX = 16;
 interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
 type AnyMeta = KeyMeta | ProvisionalMeta;
 const isProv = (m: AnyMeta): m is ProvisionalMeta => (m as ProvisionalMeta).provisional === true;
-/**
- * I234: `network` as stored in a header of v 3. Up to 0.1.1-rc5 the header was read without a look at `v`, so its value is what stops them: it
- * belongs to no network, and genesis is no text, so they throw on it before they write anything or say anything of "another network".
- */
-const SHUT = { networkId: '(needs call-guard 0.2.0 or later)', genesis: true } as unknown as NetworkIdentity;
 const shaped = (m: KeyMeta, n: number | undefined): KeyMeta => { if (n === undefined || (m.shape ?? 0) === n) return m; const { shape: _s, ...o } = m; return n > 0 ? { ...o, shape: n } : o; };
 const strip = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest; };
 const sameNet = (a?: NetworkIdentity, b?: NetworkIdentity) => !!a && !!b && a.genesis === b.genesis && a.networkId === b.networkId && !(a.origin && b.origin && a.origin !== b.origin);
 const normGenesis = (g: string) => String(g).toLowerCase().replace(/^0x/, '');
 
 export type NetworkState = 'same' | 'foreign-network' | 'unchecked';
-export type KeyPoint = Omit<KeyMeta, 'v' | 'next' | 'updatedAt' | 'outsideWrites'> & { v: 2 | 3; privateStateId: string };
+export type KeyPoint = Omit<KeyMeta, 'v' | 'next' | 'updatedAt' | 'outsideWrites'> & { v: 2; privateStateId: string };
 
 export interface VaultEnvironment {
   persisted: boolean | 'unknown'; webLocks: boolean; indexedDB: boolean; signingKeys: 'off' | 'include';
@@ -103,8 +98,6 @@ export interface Vault extends SigningKeyMembers {
    * landed: did this app hand a transaction over by itself? Then a set() may be what came of it, and is not refused for its kind (V-I20).
    */
   forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean; shape?: (contractAddress: string, privateStateId: string) => number }): Vault;
-  /** I234: shuts versions of call-guard that know no shapes out of this store, before there is one in it. They say that the page could not start, and to load it again. */
-  shutOlder(): Promise<void>;
   /** I204: the signing key the app last replaced or removed here, or null. */
   keptSigningKey(contractAddress: string): Promise<unknown | null>;
   /** I84: the value the app last replaced or removed here, or null. */
@@ -224,12 +217,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const readRow = <T>(r: string) => whole(metaView.get(r)) as Promise<T | null>;
   const writeRow = (r: string, v: unknown) => metaView.set(r, v);
   const delRow = (r: string) => metaView.remove(r);
+  /** I283: a header of another number than ours was written by a version that knows more: nothing is read on, and nothing written. */
   const readHeader = async (): Promise<VaultHeader | null> => {
-    const raw = await readRow<VaultHeader & { net?: NetworkIdentity }>(ROW.header); if (!raw || raw.v === 2) return raw;
-    if (raw.v !== 3) throw new VaultOutdatedError('a newer version of call-guard has written this store');
-    const { net, network: _shut, ...h } = raw; return { ...h, ...(net ? { network: net } : {}) };
+    const h = await readRow<VaultHeader>(ROW.header); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); return h;
   };
-  const writeHeader = ({ network, ...h }: VaultHeader) => writeRow(ROW.header, h.v === 3 ? { ...h, network: SHUT, ...(network ? { net: network } : {}) } : { ...h, ...(network ? { network } : {}) });
+  const writeHeader = (h: VaultHeader) => writeRow(ROW.header, h);
   const emit = (e: VaultEvent) => { try { opts.onEvent?.(e); } catch { /* an app handler must not break a write */ } };
 
   // ---- locks (1.2.6, V-I17): key op = all(shared) -> <key> -> index; multi-key op = all(exclusive).
@@ -250,19 +242,19 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     } catch { return undefined; }
   };
   /**
-   * What the header learns from the network read now, or null. A store with no network (made offline, or by an older
-   * version) takes the one seen first, unless its networkId says otherwise; one without the chain instance (0.1.1-rc3 or
-   * earlier, or made before block 1) takes that. Never replaces anything recorded.
+   * What the header learns from the network read now, or null. A store with no network (made offline) takes the one
+   * seen first, unless its networkId says otherwise; one without the chain instance (made before block 1) takes that.
+   * Never replaces anything recorded.
    */
   const learn = (h: VaultHeader, c: NetworkIdentity): VaultHeader | null => {
-    if (!h.network) return h.networkId === undefined || h.networkId === c.networkId ? { ...h, network: c, networkSince: 'adopted' } : null;
+    if (!h.network) return h.networkId === c.networkId ? { ...h, network: c, networkSince: 'adopted' } : null;
     return c.origin && !h.network.origin && sameNet(h.network, c) ? { ...h, network: { ...h.network, origin: c.origin } } : null;
   };
   /** V-I21: a store takes a network with the first thing kept in it, or the first request made with it, not by being opened. */
-  const settled = (h: VaultHeader) => h.network !== undefined || h.networkId !== undefined;
+  const settled = (h: VaultHeader) => h.networkId !== undefined;
   /** The two networks when the store belongs to another one than now, else null. Another networkId needs no chain read. */
   const otherNet = (h: VaultHeader, cur: NetworkIdentity | undefined): { stored: KnownNetwork; now: KnownNetwork } | null => {
-    const stored: KnownNetwork | undefined = h.network ?? (h.networkId !== undefined ? { networkId: h.networkId } : undefined);
+    const stored: KnownNetwork | undefined = h.network ?? (settled(h) ? { networkId: h.networkId! } : undefined);
     if (!stored) return null;
     if (stored.networkId !== opts.networkId || (cur && h.network && !sameNet(h.network, cur))) return { stored, now: cur ?? { networkId: opts.networkId } };
     return null;
@@ -308,15 +300,13 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (!current) await refreshNet();
   };
   /** The network of a store that has none, taken now. In the locks of whoever writes: under the index lock, the last of all. */
-  const takeNetwork = async (since: 'created' | 'adopted' = 'created') => {
+  const takeNetwork = async () => {
     if (settled(header)) return;
     await indexLock(async () => {
       const h = (await readHeader()) ?? header; if (settled(h)) { header = h; return; }
-      header = { ...h, networkId: opts.networkId, ...(current ? { network: current, networkSince: since } : {}) }; await writeHeader(header);
+      header = { ...h, networkId: opts.networkId, ...(current ? { network: current, networkSince: 'created' } : {}) }; await writeHeader(header);
     });
   };
-  /** I234: before the first shape is written. In the locks of whoever writes. */
-  const shut = () => (header.v === 3 ? Promise.resolve() : indexLock(async () => { const h = (await readHeader()) ?? header; header = h.v === 3 ? h : { ...h, v: 3 }; if (h.v !== 3) await writeHeader(header); }));
   /** Whose store this is; before it took a network, the one it would take. */
   const whose = () => header.network ?? (settled(header) ? undefined : current);
   /** Inside the lock of a write or an open(): the header as stored now (another tab may have rebased), against the current network. */
@@ -421,6 +411,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * how = 'import': a change found right after an official import is counted without a warning (1.3 table ③).
    */
   const settleStored = async (slot: Slot, how: 'access' | 'import'): Promise<{ meta: KeyMeta | null; state: unknown; changed?: true }> => {
+    await readHeader(); // I283: every look at a value, and what is written with it, begins here
     let m = await readRow<AnyMeta>(slot.metaRow);
     const s = await slot.read();
     const h = H(s);
@@ -435,8 +426,6 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       outside = how === 'access'; m = isProv(m) ? null : strip(m);
       if (!m) await delRow(slot.metaRow);
     } else if (m && isProv(m)) { await delRow(slot.metaRow); m = null; }   // defensive: a provisional row always has next
-    // I235: a value that a version before could not carry and this one can: the same value, and it has a hash from now on
-    if (m && m.stateHash === OPAQUE && h !== OPAQUE && h !== ABSENT) { const { opaqueHash, ...o } = m as KeyMeta; if (opaqueHash === undefined || opaqueHash === oddHash(s)) await writeRow(slot.metaRow, m = { ...o, stateHash: h }); }
     const odd = m && h === OPAQUE && m.stateHash === OPAQUE ? oddHash(s) : undefined; // V-I24
     if (odd !== undefined && (m as KeyMeta).opaqueHash === undefined) { m = { ...(m as KeyMeta), opaqueHash: odd }; await writeRow(slot.metaRow, m); }
     if (m && (h !== m.stateHash || (odd !== undefined && odd !== m.opaqueHash))) {
@@ -473,11 +462,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   /**
    * settleStored(), and once per key in this page (a power cut comes between two pages): I81, a store that went back behind its
    * copy, or lost the key without a trace, gets the copy's value and point again. Anything else in the store is newer than the
-   * copy (an older version's tab, an import) and is copied as it is.
+   * copy (an import, a write outside the vault) and is copied as it is.
    */
   const settle = async (slot: Slot, how: 'access' | 'import' = 'access'): Promise<{ meta: KeyMeta | null; state: unknown }> => {
     let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
-    if (was.meta?.shape && header.v !== 3) await shut(); // (a power cut took the header's last write)
     if (!copies) return was;
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
     let c: StateCopy | null;
@@ -543,7 +531,6 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     }
   };
   const writeStored = async (slot: Slot, base: KeyMeta | null, next: KeyMeta, via: Via, value: unknown): Promise<KeyMeta> => {
-    if (next.shape) await shut();
     await slot.index();                                                                      // ②
     const mark: AnyMeta = base ? { ...base, next: { meta: next, via } } : { v: 2, provisional: true, next: { meta: next, via } };
     await writeRow(slot.metaRow, mark);                                                      // ③
@@ -710,7 +697,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     throw new VaultOfflineError('archive needs indexerUri (or a chain with anchor())');
   };
   const pointOf = (m: KeyMeta, privateStateId: string): KeyPoint => {
-    const { next: _n, updatedAt: _u, outsideWrites: _o, undone: _x, ...p } = m; return { ...p, v: p.shape ? 3 : 2, privateStateId };
+    const { next: _n, updatedAt: _u, outsideWrites: _o, undone: _x, ...p } = m; return { ...p, privateStateId };
   };
 
   const createIn = async (contractAddress: string, privateStateId: string, initial: unknown, shape = 0): Promise<{ state: unknown; meta: KeyMeta }> => {
@@ -739,7 +726,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     });
   };
   // ---- records (I207): copied like a value (I80), counted by a number of their own beside the row. The row goes first: a page that dies between the two
-  // finds the copy ahead and takes it, the same value; a version that knows no copies writes the row alone, so at an equal number the row is the newer one.
+  // finds the copy ahead and takes it, the same value; a page without copies writes the row alone, so at an equal number the row is the newer one.
   const countOf = async (name: string) => Number(await readRow<number>(ROW.n(name)).catch((e) => { if (isDamaged(e)) return 0; throw e; })) || 0; // (damaged: the copy is ahead then, or the row is copied anew)
   const sameRecord = (a: unknown, b: unknown) => encode({ a }) === encode({ a: b });
   const copyRecord = (name: string, n: number, value: unknown) => copyAside(ROW.r(name), n, value);
@@ -794,7 +781,6 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       return state as PS;
     },
     create: async <PS>(contractAddress: string, privateStateId: string, initial: PS, o?: { shape?: number }): Promise<PS> => (await createIn(contractAddress, privateStateId, initial, o?.shape)).state as PS,
-    shutOlder: async () => { await beforeWrite(); await allShared(async () => { await assertNetwork(); await shut(); }); },
     update: async <PS>(contractAddress: string, privateStateId: string, fn: (cur: PS | null, shape: number) => PS | Promise<PS>, o?: UpdateOptions) =>
       (await updateIn(contractAddress, privateStateId, (cur, meta) => fn(cur as PS | null, meta?.shape ?? 0), o)).state as PS,
     keptState: async (contractAddress, privateStateId) => {
@@ -983,6 +969,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     record: async <T>(name: string, fn?: (cur: T | null) => T | undefined, o: { anew?: boolean } = {}): Promise<T | null> => {
       if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new InvalidArgumentError('call-guard vault: record() name must be 1-32 lower-case letters, digits or "-"');
       return allShared(() => keyLock(`r~${name}`, async () => {
+        await readHeader(); // (I283)
         let n = 0, cur = await readRow<T>(ROW.r(name)).catch(async (e) => {
           let is: T; try { is = await ofCopy<T>(ROW.r(name), e); } catch (x) {
             if (!o.anew || !isDamaged(x)) throw x; if (copies) await copies.get(asideKey(ROW.r(name))).catch((y) => { if (silent(y)) throw y; }); // (a copy that only does not answer now can have it)
@@ -1003,7 +990,6 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     },
     uncopied: async () => { for (const again of [...lacking.values()]) await again().catch((e) => { refused = e; }); return lacking.size ? { values: lacking.size, error: refused } : null; },
   };
-  if (current && !settled(header)) { const i = await readIndex(); if (i.keys.length || i.signing.length) await allShared(() => takeNetwork('adopted')); } // (a header from before networks were kept)
   if (copies) await mendIndex();
   // V-I19: a store the app used before the vault: every state and key in it is taken into the index now, as the first access
   // would (1.2.2). Else list(), and a backup of "every key", would not know of one that nothing has read yet.

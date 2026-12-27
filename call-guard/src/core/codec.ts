@@ -6,10 +6,8 @@
 // (class instances, undefined inside a value, functions, ...) would encode to {} / null and be lost or confused
 // silently, so the guard refuses it before anything is sent.
 //
-// Two forms of text (I235). Whatever versions before 0.2.0 could carry is written as they wrote it, letter for letter. A value with anything else in it
-// (Map, Set, Date, other typed arrays, Buffer, URL, RegExp, NaN, an infinity, -0, a plain object whose only key is `$b` or `$u`) is written as
-// `cg2:` and JSON in which an object with one key that begins with '$' is a tag, and a plain object of that look stands inside `$o`. The older
-// versions cannot read that text: they say that the record is damaged and leave it, and never take `{ $m: ... }` of an app for a Map, nor the reverse.
+// The text (I235, I283) is `cg2:` and JSON in which an object with one key that begins with '$' is a tag, and a plain object of that look stands inside `$o`: `{ $m: ... }` of an
+// app is never taken for a Map, nor the reverse. The number is that of the form: a text that begins in another way, or with a tag this version does not know, is refused, not guessed at.
 import { NotSentError } from './errors.ts';
 export const toHex = (u: Uint8Array) => Array.from(u, (b) => b.toString(16).padStart(2, '0')).join('');
 export function fromHex(h: string): Uint8Array<ArrayBuffer> {
@@ -31,35 +29,24 @@ const VIEW_OF = new Map([...VIEWS.values()].map((c) => [c.name, c]));
 const odd = (x: number) => !Number.isFinite(x) || Object.is(x, -0), oddText = (x: number) => (Object.is(x, -0) ? '-0' : String(x));
 /** By value, not by byte: the official store writes values, and gives every NaN back as the same one. */
 const itemsOf = (x: object) => Array.from(x as ArrayLike<number>, oddText).join(',');
-/** Only the second form carries this value itself (not what is in it). A value neither form carries: false, and it is written as ever; assertJournalable() has refused it where it matters. */
-const isNew = (x: unknown): boolean => {
+/** This value itself (not what is in it) stands behind a tag. One that the codec does not carry: false, and it is written as JSON has it; assertJournalable() has refused it where it matters. */
+const needsTag = (x: unknown): boolean => {
   if (typeof x === 'number') return odd(x);
   if (x === null || typeof x !== 'object' || Array.isArray(x)) return false;
   const p = Object.getPrototypeOf(x);
   if (p === Object.prototype || p === null) { const k = Object.keys(x); return k.length === 1 && (k[0] === '$b' || k[0] === '$u'); }
   return p === Map.prototype || p === Set.prototype || (p === Date.prototype && !Number.isNaN((x as Date).getTime())) || p === URL.prototype || p === RegExp.prototype || VIEWS.has(p) || (x instanceof Uint8Array && isBuffer(x));
 };
-const NEW = 'cg2:';
+const FORM = 'cg2:';
 
-export function encode(value: unknown): string {
-  let more = false;
-  const text = JSON.stringify(value, function (this: Record<string, unknown>, k: string) {
-    const x = this[k];
-    if (typeof x === 'bigint') return { $b: x.toString() };
-    if (isNew(x)) { more = true; return null; }
-    if (x instanceof Uint8Array) return { $u: toHex(x) };
-    return x;
-  });
-  return more ? `${NEW}${JSON.stringify(tagged(value))}` : text;
-}
-/** The second form, before it is text. */
+export const encode = (value: unknown): string => `${FORM}${JSON.stringify(tagged(value))}`;
 function tagged(x: unknown): unknown {
   if (typeof x === 'bigint') return { $b: x.toString() };
   if (typeof x === 'number') return odd(x) ? { $n: oddText(x) } : x;
   if (x === null || typeof x !== 'object') return x;
   if (Array.isArray(x)) return x.map((v) => (v === undefined ? null : tagged(v)));
   if (x instanceof Uint8Array) return isBuffer(x) ? { $f: toHex(x) } : { $u: toHex(x) };
-  if (isNew(x)) {
+  if (needsTag(x)) {
     if (x instanceof Map) return { $m: Array.from(x, ([k, v]) => [tagged(k), tagged(v)]) };
     if (x instanceof Set) return { $s: Array.from(x, tagged) };
     if (x instanceof Date) return { $d: x.getTime() };
@@ -92,12 +79,8 @@ function untagged(x: unknown): unknown {
   throw new Error('codec: written by a later version'); // (a tag this one does not know)
 }
 export function decode<T = unknown>(text: string): T {
-  if (text.startsWith(NEW)) return untagged(JSON.parse(text.slice(NEW.length))) as T;
-  return JSON.parse(text, (_k, x) => {
-    if (x && typeof x === 'object' && typeof x.$b === 'string' && Object.keys(x).length === 1) return BigInt(x.$b);
-    if (x && typeof x === 'object' && typeof x.$u === 'string' && Object.keys(x).length === 1) return fromHex(x.$u);
-    return x;
-  }) as T;
+  if (!text.startsWith(FORM)) throw new Error('codec: written in another form than this version reads');
+  return untagged(JSON.parse(text.slice(FORM.length))) as T;
 }
 
 /**
@@ -155,7 +138,7 @@ function walk(x: unknown, path: string, seen: Set<object>): void {
       return;
     }
     if (proto !== Object.prototype && proto !== null) {
-      if (!isNew(x)) throw new JournalValueError(path, kindOf(x));
+      if (!needsTag(x)) throw new JournalValueError(path, kindOf(x));
       if (Reflect.ownKeys(x).length !== (x instanceof RegExp ? 1 : 0) || (x instanceof RegExp && x.lastIndex !== 0)) throw new JournalValueError(path, `${kindOf(x)} with properties of its own`);
       if (x instanceof Map || x instanceof Set) { let i = 0; for (const y of x) { const at = nth(path, i++); for (const z of x instanceof Map ? (y as [unknown, unknown]) : [y]) walk(z, at, seen); } }
       return;
@@ -175,8 +158,8 @@ function walk(x: unknown, path: string, seen: Set<object>): void {
 /**
  * Canonical text of an allowed value for hashing: like encode(), but object keys sorted (code-unit order), so two
  * stores that give the keys back in another order still hash the same (Fable recommendation 5). Not used for the
- * journal itself (its format is unchanged).
- * I235: what only the second form of text carries stands here in marks that are no JSON (`Map[...]`), so no value hashes as another one, and the text of
+ * journal itself.
+ * I235: what a tag of the text carries stands here in marks that are no JSON (`Map[...]`), so no value hashes as another one, and the text of
  * all the others is what it was. The order of a Map or a Set is part of it. A Buffer is its bytes: whoever has no Buffer goes on with a Uint8Array.
  */
 export function canonical(x: unknown): string {
@@ -185,7 +168,7 @@ export function canonical(x: unknown): string {
   if (typeof x === 'number' && odd(x)) return `Number(${oddText(x)})`;
   if (x instanceof Uint8Array) return `{"$u":"${toHex(x)}"}`;
   if (Array.isArray(x)) return `[${x.map(canonical).join(',')}]`;
-  if (typeof x === 'object' && isNew(x)) {
+  if (typeof x === 'object' && needsTag(x)) {
     if (x instanceof Map) return `Map[${Array.from(x, ([k, v]) => `[${canonical(k)},${canonical(v)}]`).join(',')}]`;
     if (x instanceof Set) return `Set[${Array.from(x, canonical).join(',')}]`;
     if (x instanceof Date) return `Date(${x.getTime()})`;

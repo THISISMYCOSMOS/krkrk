@@ -10,7 +10,6 @@ import { relation } from '../portable/relation.ts';
 import { PW, ADDR_A, ADDR_B, G1, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
-import { oddHash } from '../vault/hash.ts';
 
 const key = (addr: string, id: string, scope = 'acct-1') => keyOf(addr.toLowerCase(), id, scope);
 const SK1 = { tag: 'schnorr', value: '11'.repeat(32) } as any;
@@ -199,12 +198,7 @@ await check(`V-I8: undefined inside a value, in every kind of holder, is stored 
     const n = (await v.meta(ADDR_A, 'o' + i))!.generation; await bare(e).forContract(ADDR_A).set('o' + i, await A.get('o' + i)); assert.equal((await v.meta(ADDR_A, 'o' + i))!.generation, n);
     await bare(e).forContract(ADDR_A).set('o' + i, val); for (let k = 0; k < 2; k++) { const m = (await v.meta(ADDR_A, 'o' + i))!; assert.equal(m.outsideWrites, 1, String(i)); assert.equal(m.generation, n + 1); }
   }
-  // I235: a value that a version before could not hash, and this one can: the same value with its hash; another value than the one it was is a change from outside
-  for (const same of [true, false]) {
-    const id = `was-${same}`, val = { m: new Map([[1n, 'a']]) }; await A.set(id, val); const { stateHash: h, ...m } = await metaRow(e, key(ADDR_A, id)); await bare(e).forContract(META).set('cg~m~' + key(ADDR_A, id), { ...m, stateHash: 'opaque', opaqueHash: oddHash(same ? val : { m: new Map() }) });
-    const now = (await v.meta(ADDR_A, id))! as any; assert.deepEqual([now.stateHash, now.opaqueHash, now.generation, now.outsideWrites], same ? [h, undefined, 1, undefined] : [h, undefined, 2, 1]);
-  }
-  // a store from before: the first look takes the value as it is, and the next change is seen
+  // a row without it: the first look takes the value as it is, and the next change is seen
   const row = await metaRow(e, key(ADDR_A, 'o1')); delete row.opaqueHash; await bare(e).forContract(META).set('cg~m~' + key(ADDR_A, 'o1'), row); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 1); await bare(e).forContract(ADDR_A).set('o1', new Set([9, undefined])); assert.equal((await v.meta(ADDR_A, 'o1'))!.outsideWrites, 2);
 });
 
@@ -235,7 +229,7 @@ await check('V-I23: a store that was copied whole: what the app wrote in the two
   const w = await open(f), step = (x: Vault, n: bigint) => x.forContract(ADDR_A).set('k', { n }), at = async (x: Vault) => (await x.meta(ADDR_A, 'k'))! as any; assert.equal(w.vaultId, v.vaultId); await step(v, 2n); const a2 = await at(v); await step(w, 3n); const b2 = await at(w);
   assert.equal(relation(base as any, a2), 'newer'); assert.equal(relation(a2, base as any), 'older'); assert.equal(relation(a2, b2), 'diverged');
   await step(v, 5n); const a3 = await at(v); assert.equal(relation(b2, a3), 'diverged'); assert.equal(relation(a3, b2), 'diverged'); assert.equal(relation(a2, a3), 'newer'); assert.equal(relation(a3, a2), 'older');
-  const old = (m: any) => { const { by: _b, past: _p, ...o } = m; return o; }; assert.equal(relation(old(b2), a3), 'newer', 'an older version says nothing'); for (let i = 0; i < 17; i++) await step(v, BigInt(10 + i)); assert.equal(relation(b2, await at(v)), 'newer', 'more than 16 steps on');
+  const old = (m: any) => { const { by: _b, past: _p, ...o } = m; return o; }; assert.equal(relation(old(b2), a3), 'newer', 'one without steps says nothing'); for (let i = 0; i < 17; i++) await step(v, BigInt(10 + i)); assert.equal(relation(b2, await at(v)), 'newer', 'more than 16 steps on');
 });
 
 // ---------- V-I20 what no backup can hold is refused where it is written

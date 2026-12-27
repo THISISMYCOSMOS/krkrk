@@ -12,6 +12,7 @@
 //   node test/deploy.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/deploy.prop.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
+import { decode } from '../src/core/codec.ts';
 import * as fc from 'fast-check';
 import type { DeployOutcome, StartSession } from '../start/index.ts';
 import type { JournalEntry } from '../src/browser.ts';
@@ -40,7 +41,7 @@ async function run(ops: Op[]) {
   const io = memoryWorld(), facts: Fact[] = [], given: unknown[] = [], files: { file: File; code: string; holds: Fact[] }[] = [];
   const devs = [0, 1].map(() => new Device(io)), hooks: Hooks[] = [{}, {}], tabs: StartSession[][] = [[], []]; let broken: unknown = null, wallet: Wallet = 'answers';
   const onChain = (m: Made) => io.read().landed[m.tx] !== undefined && !statuses.has(m.tx), underWay = (m: Made) => io.read().mempool[m.tx] !== undefined;
-  const entries = (d: number) => [...devs[d].deploys.m.values()].map((x) => JSON.parse(x) as JournalEntry), entryOf = (d: number, m: Made) => entries(d).find((e) => e.contractAddress === m.address); // read as it lies in the store
+  const entries = (d: number) => [...devs[d].deploys.m.values()].map((x) => decode<JournalEntry>(x)), entryOf = (d: number, m: Made) => entries(d).find((e) => e.contractAddress === m.address); // read as it lies in the store
   /** Before the bytes go. A check that fails here is kept for later (`broken`): call-guard would turn it into a result. */
   const handOver = (d: number, id: string) => {
     const same = facts.find((x) => x.tx === id); if (same) { assert.ok(!same.refused, 'the wallet refused these bytes'); count('the same bytes again'); return; } // I47: one contract, whatever comes of it

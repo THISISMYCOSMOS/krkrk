@@ -110,7 +110,7 @@ export interface DiscardOptions {
  * (false: another tab or process runs it and has not let go yet, e.g. a frozen tab: it still never sends it).
  * cancelled: false: nothing was changed, and `reason` says why: 'handed-over' (the wallet has the transaction: only the chain
  * says what becomes of it), 'gone' (no such call is waiting: it ended, or another one took its place), 'not-cancellable'
- * (started by call-guard 0.1.1-rc3 or earlier in another tab, or opened with open(): whoever runs it would not ask first),
+ * (opened with open(): whoever runs it would not ask first),
  * 'busy' (the decision lock was not free in time: try again).
  */
 export interface CancelResult { cancelled: boolean; freed: boolean; reason?: 'handed-over' | 'gone' | 'not-cancellable' | 'busy'; detail: string }
@@ -287,7 +287,7 @@ export interface SettleResult {
   /**
    * I50: only on an earlier call that a callTx / open() found (CallResult.earlier, PendingCallError.settled): was it the same
    * request, i.e. the same circuit with the same arguments? Absent: the same circuit, but the arguments of one of the two are
-   * not known (journaled by 0.1.1-rc3 or earlier, by open() without args, or arguments that cannot be compared).
+   * not known (journaled by open() without args, or arguments that cannot be compared).
    */
   sameRequest?: boolean;
   /** I260: only beside sameRequest true of a press that was held: how many more landings of this same request wait to be told, one per press. */
@@ -599,7 +599,7 @@ export interface GuardOptions {
    * When set, it is written into every entry and mixed into the journal key; an entry written for another scope is
    * 'foreign' (kept, never saved into this account's store or deleted), and resolve()/discard() refuse it
    * (only discard({ force: true, reason, allowOtherScope: true }) goes on, under its own rules). I29: an entry written
-   * WITHOUT a scope (rc3 and earlier, or a guard without scope) is foreign too, since its account is unknown: settle it
+   * WITHOUT a scope (a guard without scope) is foreign too, since its account is unknown: settle it
    * on the account that made it with a guard without scope, then pass scope. Until then a scoped call on the same
    * contract and private-state id is refused (one open call per private state). Pass it whenever one journal store can
    * see more than one account; once passed, keep passing it.
@@ -998,7 +998,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const store = providers.privateStateProvider as { checkNetwork?: unknown } | undefined;
     if (typeof store?.checkNetwork === 'function') await store.checkNetwork();
   }
-  /** I56: the hash both states of a call without private state have. An older version reads it as "already saved" and writes nothing. */
+  /** I56: the hash both states of a call without private state have. */
   const NO_STATE = stateHash(undefined);
   /**
    * I56: privateStateId as given to callTx / open() / wrap(): left out, '' (the call has no private state); else a real id. An
@@ -1871,7 +1871,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   type Past = {
     wait?: { entry: JournalEntry; ms: number; note: () => string; held: () => boolean; ans?: Look; /** I170: it is this very press now; gives what the wallet said to it. */ mine?: () => unknown; /** I174: the wallet had taken it before. */ took?: true }; earlier?: SettleResult;
-    /** I174 (checkAside): this very request, aside, that the wallet had taken before it refused it; and how it stands. More than one only in a journal an older version wrote. */
+    /** I174 (checkAside): this very request, aside, that the wallet had taken before it refused it; and how it stands. */
     twins?: { s: JournalEntry; x: SettleResult }[];
     /** When this press began, if it may take its refused twin up again (I170); and what became of that one, once it landed. */
     began?: number; mine?: Settled;
@@ -2341,7 +2341,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           try { const c = await inSlot(); here = c !== null; if (c && isLandedMark(c)) mine = c; } catch { here = null; }
           // Gone, and the chain does not show it landed: no settle took it away (only a landing or an ended TTL does), the site data or
           // the folder was wiped. Written again (create: never over anything) while this call still holds both locks, so it can be settled.
-          // Unless a call of another tab (an older version, which knows no call lock) moved it aside as a refused call: that copy is this
+          // Unless a call of another tab (one that has run since this one's locks were lost) moved it aside as a refused call: that copy is this
           // call then, with what was journaled on it (refused, passedBy). A second one in the slot would be settled without those
           // marks, and a double landing would pass as "already saved" (independent review 2026-12-23).
           let seen = w.seen;
@@ -2721,9 +2721,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (action !== 'drop') {
       if (stateless(e)) throw new Error(`call-guard: this call has no private state, so there is nothing to store: resolve(key, 'drop', seen) clears it once a person has seen it (I56). Nothing is changed`);
       const value = action === 'store' ? e.nextPrivateState : action.set;
-      // Compared with the hash of the value just written, not e.nextHash: an rc1 entry carries an rc1-style (key order)
-      // hash, which would report a false I5 after a successful store (Fable F2 recommendation 1). For an rc2+ entry the
-      // two are equal (the journaled candidate is in the I26 range).
+      // Compared with the hash of the value just written, not e.nextHash: the value may be the person's own (action.set).
       const want = stateHash(value);
       if (!held()) throw new Error(`call-guard: ${LOST}; resolve() wrote nothing (I34). Nothing is changed: run reconcile() and decide again`);
       const gate = await scopeHere('before resolve() writes its private state');
@@ -2896,7 +2894,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (otherScope(s, scope)) throw new Error(`call-guard: ${notOurs(s)}; cancel() it with a guard for that account. Nothing is changed`);
       if (s.cancelled) return null;
       if (!isPreSubmit(s)) return no('handed-over', 'too late to cancel: the wallet has been handed the transaction, so it may be on its way. Nothing was changed; the chain says what becomes of it');
-      if (!s.mayCancel) return no('not-cancellable', 'whoever runs this call would not ask before sending it (call-guard 0.1.1-rc3 or earlier in another tab, or open()): close or reload that page to stop it. Nothing was changed');
+      if (!s.mayCancel) return no('not-cancellable', 'whoever runs this call would not ask before sending it (open()): close or reload that page to stop it. Nothing was changed');
       await update(s, { cancelled: iso() });
       return null;
     });

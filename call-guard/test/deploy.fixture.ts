@@ -1,6 +1,7 @@
 // For test/deploy.*.ts: a device whose process can die before any one of its writes or hand-overs, a midnight-js-like deployment
 // builder (createUnprovenDeployTx), and a chain that can give a deployment any status. Built on test/start.fixture.ts.
 import assert from 'node:assert/strict';
+import { decode, encode } from '../src/core/codec.ts';
 import { randomBytes } from 'node:crypto';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type StartEnvironment, type StartOptions, type StartSession } from '../start/index.ts';
@@ -116,4 +117,4 @@ export function clean(value: unknown, made: readonly Made[]): void {
 export type { JournalStore };
 export { COIN as ACCOUNT };
 /** I206: the marker of what a press said itself goes a moment later: until no landed entry is left (or as long as that takes to be sure). */
-export const emptied = async (d: Device) => { for (let i = 0; i < 80; i++) { if (![...d.journal.m.values(), ...d.deploys.m.values()].some((x) => JSON.parse(x).landed)) return; await new Promise((r) => setTimeout(r, 5)); } };
+export const emptied = async (d: Device) => { for (let i = 0; i < 80; i++) { if (![...d.journal.m.values(), ...d.deploys.m.values()].some((x) => decode<JournalEntry>(x).landed)) return; await new Promise((r) => setTimeout(r, 5)); } };

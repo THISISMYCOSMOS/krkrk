@@ -50,8 +50,6 @@ const MUTATIONS: Mutation[] = [
   one('F19', 'I165', "아무 글자나 확인으로 받음", B, "&& !(group !== null && part === code.split('-')[group - 1])", "&& !(group !== null && part)"),
   one('F20', 'I165', "창을 닫아도 확인했다고 봄", B, "if (typed === null) return { ...b, advice", "if (typed === null) return { ...b, confirmed: true, advice"),
   one('F21', 'I165', "틀린 답 셋 뒤에 코드를 다시 보이지 않음", B, "if (++wrong >= 3)", "if (++wrong >= 99)"),
-  one('F22', 'I166', "옛 판의 백업을 백업으로 치지 않음", B, "...(had && c.code ? { place: had,", "...(false && c.code ? { place: had!,"),
-  one('F23', 'I166', "빠진 계약이 있는 옛 파일도 백업으로 침", B, "k.holds && !lacks(k.holds, now) ? 'hand'", "k.holds ? 'hand'"),
   one('F24', 'I168', "들어간 배포와 요청이 함께 있으면 봉투를 못 만듦", E, "for (let i = deployments.length; i--;) if (", "for (let i = deployments.length; i--;) if (false && "),
   one('F25', 'I169', "끝난 요청을 봉투에서 빼지 않음", B, "return k.open.some((id) => !now.has(id));", "return false;"),
   one('F26', 'I169', "빼는 쓰기가 늦으면 백업이 밀렸다고 말함", B, "const tidy = code === null && ", "if (code === null && await leftover(k)) code = 'backup-stale';\n          const tidy = false && "),
@@ -77,7 +75,6 @@ const MUTATIONS: Mutation[] = [
   one('F45', 'I197', "열린 배포가 있으면 서명 키 바꾸기가 백업 없이 지나감", S, ", open: () => authority.begun(spec.contractAddress) }", " }"),
   one('F46', 'I195', "포기한 쓰기가 늦게 도착한 것을 다시 보지 않음", P, "() => d.late()", "undefined"),
   one('F47', 'I195', "지운 뒤에 도착한 쓰기를 치우지 않음", B, "if (stock!.drop && over(", "if (false && over("),
-  one('F48', 'I166', "답 없는 옛 파일을 '백업 없음'으로 봄", B, "await within(d.auto.state(), () => null), now", "await within(d.auto.state(), () => 'off' as const), now"),
   one('F49', 'I198', "저장소를 떠나면서 남긴 봉투가 옛것이라고 적지 않음", B, "const b = await build(true, true); if (!b.ok) return;", "return; const b = await build(true, true); if (!b.ok) return;"),
   one('F50', 'I198', "옛것이라고 적힌 봉투를 말없이 가져옴", B, "if (w.left && w.device !== mine?.device && toldLeft !== there.text && !hadFile)", "if (false)"),
   one('F51', 'I195', "답을 못 받은 첫 쓰기를 '있었다'고 적음 (없어졌다고 잘못 말함)", B, "await keep((k) => ({ ...k, sent: [`${h} ${n}`", "await keep((k) => ({ ...k, there: true, sent: [`${h} ${n}`"),
@@ -122,7 +119,7 @@ function makeCopy(): string {
     mkdirSync(join(dir, 'docs'));
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, ...['backup-first', 'together', 'steps', 'transfer', 'deploy', 'authority', 'start'].map((x) => `test/${x}.fixture.ts`), 'test/rc5.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, ...['backup-first', 'together', 'steps', 'transfer', 'deploy', 'authority', 'start'].map((x) => `test/${x}.fixture.ts`), 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;

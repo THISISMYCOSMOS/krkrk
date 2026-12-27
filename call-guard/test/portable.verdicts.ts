@@ -4,6 +4,7 @@
 // and every journal entry.
 //   node test/portable.verdicts.ts
 import assert from 'node:assert/strict';
+import { encode } from '../src/core/codec.ts';
 import {
   FakeNet, makeDevice, cloneDb, pendingCall, snapshot, diff, sk, test, finish, A1, A2, BPW, NETWORK_ID, H, stateHash,
   backupOf, inspect, doImport, rowOf, forge, officialExport, openPayload, type Device,
@@ -169,7 +170,7 @@ test('3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-ne
   b.journal.m.clear();
   // (c) an unscoped (I29) entry on the pair
   const legacy = keyOf(A1, 's1');
-  b.journal.m.set(legacy, JSON.stringify({ key: legacy, id: 'old', contractAddress: A1, privateStateId: 's1', circuitId: 'x', phase: 'submitted', owner: { pid: 1, host: 'h', run: 'r' }, txIds: ['ab'], ttl: new Date(net.time).toISOString(), createdAt: 'x', updatedAt: 'x' }));
+  b.journal.m.set(legacy, encode({ key: legacy, id: 'old', contractAddress: A1, privateStateId: 's1', circuitId: 'x', phase: 'submitted', owner: { pid: 1, host: 'h', run: 'r' }, txIds: ['ab'], ttl: new Date(net.time).toISOString(), createdAt: 'x', updatedAt: 'x' }));
   await row(b, file, { key: k, verdict: 'busy', changed: false });
   b.journal.m.clear();
   // (d) the vault is on another network

@@ -15,9 +15,9 @@ export interface NetworkIdentity { networkId: string; genesis: string; origin?: 
 export interface Point { lineage: string; generation: number; to?: string }
 
 export interface VaultHeader {
-  /** 3 (I234): something in this store carries a `shape`. As stored, `network` is then one that no earlier version can open (SHUT), and the real one is in `net`. */
-  v: 2 | 3; vaultId: string; scope: string; network?: NetworkIdentity;
-  /** The networkId the store was first opened with, written even when the chain could not be read then (ACCEPTANCE-RC3 #9). Absent: made by 0.1.1-rc3 or earlier. */
+  /** I283: the number of this format. A store of another number is refused before anything is written (VaultOutdatedError). */
+  v: 2; vaultId: string; scope: string; network?: NetworkIdentity;
+  /** The networkId the store was first opened with, written even when the chain could not be read then (ACCEPTANCE-RC3 #9). Absent: nothing is kept in it yet (V-I21). */
   networkId?: string;
   networkSince?: 'created' | 'adopted';
   archived?: { backupId: string; at: string; digest: string };
@@ -27,9 +27,9 @@ export type Via = 'write' | 'remove' | 'copy' | 'rollback';
 export interface KeyMeta {
   v: 2; root: string; lineage: string; generation: number;
   ancestry: Point[];          // most recent first, at most 16
-  /** I167: the request this value came from (stepOf(): its hash and the id of the journal entry), and `<generation> <by>` of the ones before it, most recent first, at most 16. Two devices that settled one request hold the same. Versions before 0.2.0 write neither, and leave what is there as it is. */
+  /** I167: the request this value came from (stepOf(): its hash and the id of the journal entry), and `<generation> <by>` of the ones before it, most recent first, at most 16. Two devices that settled one request hold the same. */
   by?: string; past?: string[];
-  /** I234: the app's own number of the shape of this value (join({ version })); absent: 0. It travels with the value. Only in a store whose header is v 3: versions before 0.2.0 cannot open that. */
+  /** I234: the app's own number of the shape of this value (join({ version })); absent: 0. It travels with the value. */
   shape?: number;
   stateHash: string;          // H(S): 'absent' for a tombstone, 'opaque' outside I26
   /** V-I24: of a value outside I26 ('opaque'), as the store gives it back: only to see that it was changed outside the vault. Never in a backup, never compared with another device's. */

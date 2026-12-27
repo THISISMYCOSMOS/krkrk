@@ -30,7 +30,7 @@ export const oneStep = (d: PortMeta, b: PortMeta): boolean => d.root === b.root 
 
 /**
  * V-I23: one lineage is written by one store, but a store can be copied whole (a browser profile). Then the later one of the two does not have, at the
- * place of the earlier one, the step that one was made by. Only where both say it: older versions, and more than 16 steps between them, say nothing.
+ * place of the earlier one, the step that one was made by. Only where both say it: the first value of a store, and more than 16 steps between them, say nothing.
  */
 const forked = (x: PortMeta, y: PortMeta): boolean => {
   const [a, b] = x.generation <= y.generation ? [x, y] : [y, x], by = stepHere(a); if (by === undefined) return false;

@@ -1,7 +1,7 @@
 // The two official export files (midnight-js 6.0.0: PrivateStateExport, SigningKeyExport), written and read here with a key that
 // is derived already. The official functions derive a new key on every call (600,000 rounds each): a backup of one contract took
 // ten derivations and a restore five, about a second of a request's way to the wallet. The files stay the official ones, both
-// ways (test/portable.official.ts, with midnight-js itself and with 0.1.1-rc5):
+// ways (test/portable.official.ts, with midnight-js itself):
 //   encryptedPayload = base64(2 | salt 32 | iv 12 | tag 16 | AES-256-GCM), key = PBKDF2-SHA256(password, salt, 600,000)
 // which is the derivation of the box around them (seal.ts deriveKey), so one salt makes one key for the whole file. An export of
 // another layout (the first byte, or `version` inside) is not judged here: it goes to the official import (inner.ts).

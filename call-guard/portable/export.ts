@@ -238,7 +238,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   for (const [addr, l] of byAddr) {
     const live = l.filter((t) => !t.point.tombstone);
     const exp = live.length ? await writeStates(by, live.map((t) => [t.slot.privateStateId, t.state])) : null;
-    contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: t.point.shape ? 3 : 2, ...t.point, privateStateId: t.slot.privateStateId })) });
+    contracts.push({ contractAddress: addr, export: exp, points: l.map((t): KeyPoint => ({ v: 2, ...t.point, privateStateId: t.slot.privateStateId })) });
   }
   if (signing.length) signingKeys = { export: await writeSigningKeys(by, signing.map((s) => [s.addr, s.key])), points: signing.map((s): SigningPoint => ({ v: 2, ...s.point, contractAddress: s.addr })) };
 

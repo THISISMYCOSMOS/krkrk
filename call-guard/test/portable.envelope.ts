@@ -39,7 +39,7 @@ test('password: NFC and NFD forms of the same letters open each other\'s file (e
 test('errors: every exported error class is thrown with its own name (never "Error"), misuse included', async () => {
   const classes = { ...V, ...P } as Record<string, any>; let n = 0;
   for (const [k, C] of Object.entries(classes)) {
-    if (typeof C !== 'function' || !(C.prototype instanceof Error) || k === 'VaultForeignNetworkError') continue;
+    if (typeof C !== 'function' || !(C.prototype instanceof Error)) continue;
     const e = new C({ networkId: 'a' }.networkId, { networkId: 'b' } as any, null); assert.equal(e.name, k); n++;
   }
   assert.ok(n >= 15, `${n} classes`);

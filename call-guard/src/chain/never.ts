@@ -17,7 +17,7 @@
 export interface Over {
   /** Chain time (ms) after which none of them can land any more: the latest TTL + margin. */
   until: number;
-  /** The indexer's head before the first of them was made (JournalEntry.since), or, where that is not known, the device's time then (ISO). */
+  /** The indexer's head before the first of them was made (JournalEntry.since), or, where that is not known, the device's time then (ISO). Neither: no absence is concluded. */
   since?: number | string;
 }
 /** The time of a block as the indexer gives it: ms, or s before 1e12. Not a number: no answer. */
@@ -27,8 +27,6 @@ type Block = { timestamp: Date; transactions?: unknown };
 
 /** A device whose clock was ahead by less than this when it made the call is no danger to a walk that begins at a time (Over.since is no height). */
 const CLOCK_MS = 30 * 60_000;
-/** No time at all is known (a record of an older version): no wallet or SDK makes a transaction that can land for longer than this. */
-const LONGEST_MS = 2 * 3_600_000;
 /** How often a request is made that an indexer answered which is behind the one before it. */
 export const TRIES = 3;
 const TOO_MUCH = /too (complex|large|many|big|deep)|complexity|recursion|exceed/i;
@@ -73,8 +71,9 @@ export function neverLanded(post: Post) {
    */
   return async function never(ids: readonly string[], over: Over, head: number, origin?: string): Promise<number | null> {
     const want = new Set(ids.map(plain)), key = [origin, over.until, ...[...want].sort()].join();
-    const time = typeof over.since === 'string' && Number.isFinite(Date.parse(over.since)) ? Date.parse(over.since) - CLOCK_MS : over.until - LONGEST_MS;
-    let h = walked.get(key) ?? (Number.isSafeInteger(over.since) ? Math.max(0, Math.min(over.since as number, head)) : await blockAt(time, head, origin));
+    const known = Number.isSafeInteger(over.since), time = typeof over.since === 'string' ? Date.parse(over.since) - CLOCK_MS : NaN;
+    if (!known && !Number.isFinite(time)) throw new Error('when this transaction was made is not known, so its absence cannot be told: no answer'); // I284
+    let h = walked.get(key) ?? (known ? Math.max(0, Math.min(over.since as number, head)) : await blockAt(time, head, origin));
     while (h <= head) {
       const next = Array.from({ length: Math.min(32, head - h + 1) }, (_, i) => h + i); let got: Block[] = [];
       // (one that is behind: the next request may well be answered by another, and with them in turn every look would end at the same one)

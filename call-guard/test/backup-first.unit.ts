@@ -1,15 +1,13 @@
-// backup: 'first' (I161-I166, docs/product/BACKUP-REVIEW.md): no request on a contract with private state goes to the wallet before the envelope that holds it is where the
+// backup: 'first' (I161-I165, docs/product/BACKUP-REVIEW.md): no request on a contract with private state goes to the wallet before the envelope that holds it is where the
 // person chose, over the fake world of start.fixture.ts and the real vault, guard and portable. One row for each line of the review's tables M4 (the store does not answer) and
-// M9 (who comes from an older version), the rule for two devices, and the process killed before every single write.
-//   node test/backup-first.unit.ts       (rc5: test/rc5.ts)
+// M9 (an app that had 'remind' before), the rule for two devices, and the process killed before every single write.
+//   node test/backup-first.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
-import type { autoFile } from '../start/autofile.ts';
 import { NEXT_KEY } from '../start/authority.ts';
 import { startCallGuard, StartError, type StartOptions } from '../start/index.ts';
 import { openBox } from '../portable/index.ts';
 import { storeId } from '../start/place.ts';
-import { rc5 } from './rc5.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, PW, fakeChain, fakeFind, fakeProviders, fakeSdk, type Hooks } from './start.fixture.ts';
 import { PSID as OWNER, SPEC as DEPLOY, memoryWorld, pageLiveness, sent, landed, block, type More } from './deploy.fixture.ts';
@@ -247,45 +245,12 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
   ok('I162: replaceAuthority(): the new key is in the envelope before it goes, a device lost at that moment gets it back; not written -> not sent, and the key drawn is dropped');
 }
 
-// ---------------------------------------------------------------- M9: who comes from 0.1.1-rc5 (its own code, from git)
+// ---------------------------------------------------------------- M9: an app that had backup: 'remind' gives 'first' from now on
 {
-  const { startCallGuard: startRc5 } = await rc5<{ startCallGuard: typeof startCallGuard }>('start/index.ts'), auto5 = await rc5<{ autoFile: typeof autoFile }>('start/autofile.ts');
-  /** rc5's page on this device. */
-  const old = async (io: ReturnType<typeof memoryWorld>, d: Device, paper?: Paper, hooks: Hooks = {}) => startRc5({ providers: fakeProviders(io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' }, { journal: d.journal, deployJournal: d.deploys, liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks) as any, find: fakeFind(),
-    ...(paper ? { autoFile: paper.file(d.life, auto5.autoFile) } : {}), timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } });
-  { // a file with everything
-    const { io, p, d } = world(), o = await old(io, d), c = await fresh(o); assert.ok((await c.vote('a')).ok); const f = await o.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; p.codes.add(f.code); await wait(10); o.stop();
-    const s = await p.open(d, { store: false }); await until('asked by the notice only', () => s.notices.at(-1) === 'backup-code-unconfirmed'); plain(s.texts.at(-1)!); assert.equal(said(await (await join(s)).vote('b')), 'ok'); assert.equal(s.needs.length, 0);
-    const b = await s.setUpBackup(); assert.ok(b.ok && !b.confirmed && b.code === f.code, 'the same code'); const q = s.codeQuestion(); assert.ok((await s.confirmCode(f.code.split('-')[q.group - 1])).ok); await until('over', () => s.notices.at(-1) === null); s.stop();
-    // the same person, and the app has a store from this version on: still not stopped, and the button moves the backup there
-    const e = world(), oo = await old(e.io, e.d), cc = await fresh(oo); assert.ok((await cc.vote('a')).ok); const g = await oo.makeBackup(); assert.ok(g.ok); await wait(10); oo.stop();
-    const t = await e.p.open(e.d); assert.equal(said(await (await join(t)).vote('b')), 'ok'); assert.equal(e.p.shelf.data.size, 0); e.p.went.length = 0; await e.p.ready(t); assert.equal(e.p.shelf.data.size, 1); assert.equal(said(await (await join(t)).vote('c')), 'ok'); assert.equal(await e.p.allHeld(), 1); t.stop();
-  }
-  ok('M9 a file with everything, made by rc5: requests go on; the code is asked for by the notice; with a store the button moves the backup there');
-  for (const [onAsk, opts] of [['granted', {}], ['denied', {}], ['denied', { strict: false }]] as const) { // the automatic file: on, then paused
-    const { io, p, d } = world(), paper = new Paper(), o = await old(io, d, paper), c = await fresh(o); const k = await o.keepBackup(); assert.ok(k.ok); if (!k.ok) throw 0; p.codes.add(k.code); assert.ok((await c.vote('a')).ok); await wait(60); o.stop();
-    if (onAsk === 'granted') { const s = await p.open(d, { paper }); await until('the notice', () => s.notices.at(-1) === 'backup-code-unconfirmed'); assert.equal(said(await (await join(s)).vote('b')), 'ok'); assert.equal(await p.allHeld(), 1); assert.equal(s.needs.length, 0); assert.equal(paper.asked, 0); s.stop(); p.went.length = 0; }
-    paper.permission = 'prompt'; paper.onAsk = onAsk; const t = await p.open(d, { paper, opts }); await until('paused', () => t.notices.at(-1) === 'auto-backup-paused'); const r = await (await join(t)).vote('c'); assert.equal(paper.asked, 1, 'asked with that press');
-    assert.equal(said(r), onAsk === 'granted' ? 'ok' : 'strict' in opts ? 'ok behind' : 'not-sent backup-first again'); if (onAsk === 'granted') assert.equal(await p.allHeld(), 1); else await until('it stays said', () => t.notices.at(-1) === 'auto-backup-paused'); t.stop();
-  }
-  ok('M9 the automatic file of rc5: on -> requests go, in the file first; paused -> the press asks for the permission; refused -> nothing goes (strict: false: it does) and the notice stays');
-  { // a state and never a backup
-    const { io, p, d } = world(), o = await old(io, d), c = await fresh(o); assert.ok((await c.vote('a')).ok); o.stop(); const n = sent(io).length;
-    const s = await p.open(d), v = await join(s); assert.equal(said(await v.vote('b')), 'not-sent backup-first again'); assert.equal(sent(io).length, n); await p.ready(s); assert.equal(said(await v.vote('b')), 'ok'); assert.equal(await p.allHeld(), 1); s.stop();
-    // a file, and then a contract that is in none: the same
-    const e = world(), oo = await old(e.io, e.d); await fresh(oo); assert.ok((await oo.makeBackup()).ok); await wait(10); await fresh(oo, SPEC2); oo.stop(); const t = await e.p.open(e.d, { store: false }); assert.equal(said(await (await join(t, SPEC2)).vote('b')), 'not-sent backup-first again'); assert.equal(said(await (await join(t)).vote('b')), 'not-sent backup-first again', 'a file that lacks a contract is no backup of this device'); t.stop();
-  }
-  ok('M9 a state and no backup (or a contract that is in none): stopped at the next request');
-  { // open requests: settled, held, sent on again, cancelled, as before
-    const { io, p, d } = world(), o = await old(io, d), c = await fresh(o); edit(io, (w) => { w.landOnSubmit = false; }); const r = await c.vote('a'); assert.ok(!r.ok); o.stop(); assert.equal(sent(io).length, 1);
-    const s = await p.open(d), v = await join(s); const again = await v.vote('a'); assert.equal(again.advice.code, 'previous-call-open', said(again)); assert.equal(s.needs.length, 0, 'the open request is not stopped for the backup'); block(io); edit(io, (w) => { w.landOnSubmit = true; });
-    const x = await v.vote('a'); assert.notEqual(x.advice?.code, 'backup-first', said(x)); assert.equal((await state(s)).votes, 1); assert.equal(sent(io).length, 1, 'found, not sent twice'); for (const y of s.recovered) await y.acknowledge?.(); await s.recover().then((rs) => Promise.all(rs.map((y) => y.acknowledge?.())));
-    assert.equal(said(await v.vote('b')), 'not-sent backup-first again', 'the next new one is'); s.stop();
-    // handed over and lost on the way, its bytes kept: the same transaction is sent on, with no backup; and a refused one of the wallet is told as before
-    const e = world(), hooks: Hooks = { bytes: true }, oo = await old(e.io, e.d, undefined, hooks), cc = await fresh(oo); edit(e.io, (w) => { w.landOnSubmit = false; }); await cc.vote('a'); oo.stop(); const [tx] = sent(e.io); assert.ok(tx); edit(e.io, (w) => { w.mempool = {}; w.landOnSubmit = true; });
-    const t = await e.p.open(e.d, { hooks: { bytes: true } }), w = await (await join(t)).vote('a'); assert.deepEqual(landed(e.io), [tx], `sent on: ${said(w)}`); assert.equal(said(w), 'already-done saved', 'and the press hears that it landed'); assert.equal((await state(t)).votes, 1); assert.equal(said(await (await join(t)).vote('b')), 'not-sent backup-first again'); t.stop();
-  }
-  ok('M9 an open request: found, told, sent on as before; only a new one is stopped');
+  const { io, p, d } = world(), o = await p.open(d, { store: false, opts: { backup: 'remind' } }), c = await fresh(o); assert.ok((await c.vote('a')).ok); const f = await o.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; p.codes.add(f.code); edit(io, (w) => { w.landOnSubmit = false; }); const open = await c.vote('b'); assert.ok(!open.ok); o.stop(); const n = sent(io).length;
+  const s = await p.open(d), v = await join(s); assert.equal(said(await v.vote('b')), 'waiting checking'); assert.equal(s.needs.length, 0, 'the open request is not stopped for the backup'); block(io); edit(io, (w) => { w.landOnSubmit = true; }); await s.recover().then((rs) => Promise.all(rs.map((y) => y.acknowledge?.())));
+  assert.equal(said(await v.vote('c')), 'not-sent backup-first again', 'the next new one is'); assert.equal(sent(io).length, n); await p.ready(s); assert.deepEqual([...p.codes], [f.code], 'the code its person has is the code'); assert.equal(said(await v.vote('c')), 'ok'); assert.equal((await state(s)).votes, 3); s.stop();
+  ok('M9 an app that had backup: \'remind\' gives \'first\': an open request is found and told as before, the next new one waits for the set-up, and the code stays the one its person has');
 }
 
 // ---------------------------------------------------------------- killed before every write

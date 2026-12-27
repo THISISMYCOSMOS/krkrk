@@ -7,20 +7,19 @@ import type { PortMeta } from './vault-port.ts';
 export const FORMAT = 'call-guard-backup';
 export const VERSION = 2;
 /** source.callGuard of files this code writes (display only). */
-export const PORTABLE_SOURCE = 'call-guard-portable/0.1.1-rc1';
+export const PORTABLE_SOURCE = 'call-guard-portable/0.2.0';
 /** Official limit of one export (PROBE-Q1 1). */
 export const MAX_STATES = 10_000;
 
 /** CONTRACTS 0.5: genesis decides; networkId alone cannot tell a restarted network. */
-/** origin (ACCEPTANCE-RC3 #9): block 1, the chain instance; files written up to 0.1.1-rc3 have none. */
+/** origin (ACCEPTANCE-RC3 #9): block 1, the chain instance; absent where the chain's reader gives none. */
 export interface NetworkIdentity { networkId: string; genesis: string; origin?: string }
 export interface Anchor { height: number; blockHash: string; chainTime: string }
 /** The official export of one contract (PROBE-Q1 1): exactly these three fields. */
 export interface PrivateStateExport { format: 'midnight-private-state-export'; encryptedPayload: string; salt: string }
 export interface SigningKeyExport { format: 'midnight-signing-key-export'; encryptedPayload: string; salt: string }
 /** CONTRACTS 2.2 KeyPoint = KeyMeta without next / updatedAt / outsideWrites, with the private-state id. */
-/** v 3 (I234): it has a `shape`. Versions up to 0.1.1-rc5 refuse the whole file for it: they would give the app a value of a shape it does not know. */
-export type KeyPoint = { v: 2 | 3 } & PortMeta & { privateStateId: string };
+export type KeyPoint = { v: 2 } & PortMeta & { privateStateId: string };
 export type SigningPoint = { v: 2 } & PortMeta & { contractAddress: string };
 export interface BackupPayload {
   v: 2; kind: 'backup' | 'archive'; backupId: string; createdAt: string; network: NetworkIdentity;
@@ -28,7 +27,7 @@ export interface BackupPayload {
   contracts: Array<{ contractAddress: string; export: PrivateStateExport | null; points: KeyPoint[] }>;
   signingKeys?: { export: SigningKeyExport; points: SigningPoint[] };
   journal: JournalEntry[];
-  /** Journal keys whose state holds a call that landed and that nobody had been told of when the file was made (I50, I35): another device cannot know it otherwise. Absent in files up to 0.1.1-rc3 and when there is none. */
+  /** Journal keys whose state holds a call that landed and that nobody had been told of when the file was made (I50, I35): another device cannot know it otherwise. Absent when there is none. */
   untold?: string[];
   /** I144: how many values the maker's vault held that are not in here (exportBackup({ partial: true })). To tell, never to judge by. */
   missing?: number;
@@ -59,7 +58,7 @@ export const DEPLOYMENT = '(deploy)';
 /** The privateStateId in the entry of a deployment of a contract without private state: this and the app's own name for that kind of contract. Its DeploymentState has no `state`. */
 export const NO_STATE_ID = '(no private state) ';
 export const hasNoState = (id: string) => id.startsWith(NO_STATE_ID);
-export interface DeploymentState { v: 1; signingKey: unknown; state?: unknown; /** I234: of `state`. Versions up to 0.1.1-rc5 take no deployment that has one. */ shape?: number }
+export interface DeploymentState { v: 1; signingKey: unknown; state?: unknown; /** I234: of `state`. */ shape?: number }
 export const isDeploymentState = (x: unknown): x is DeploymentState => isObj(x) && x.v === 1 && isObj(x.signingKey) && ('state' in x ? x.state !== undefined && x.state !== null && ('shape' in x ? isGen(x.shape) && Object.keys(x).length === 4 : Object.keys(x).length === 3) : Object.keys(x).length === 2);
 /** The outer file (plain JSON, .cgbackup): exactly these four fields (2.1.1). */
 export interface BackupFile { format: typeof FORMAT; v: 2; salt: string; box: string }
@@ -74,7 +73,7 @@ export function H(s: unknown): string {
 export const sameHash = (a: string, b: string) => a === b && a !== 'opaque';
 /** I167: a value and the request that led to it: enough of the hash to know it again, and the id of the journal entry, which a backup carries as it is. */
 export const stepOf = (hash: string, id: string) => `${hash.slice(0, 22)} ${id}`;
-/** The step a record or point is at. A version before 0.2.0 counts on and leaves `by` as it was: then it is of another value, and none. */
+/** The step a record or point is at: one that names another value is none. */
 export const stepHere = (m: { by?: string; stateHash: string }): string | undefined => (typeof m.by === 'string' && m.by.startsWith(`${m.stateHash.slice(0, 22)} `) ? m.by : undefined);
 /** CONTRACTS 0.5: genesis in lower case without 0x (= the journal's network). */
 export const normGenesis = (g: unknown) => typeof g === 'string' ? g.toLowerCase().replace(/^0x/, '') : '';
@@ -97,9 +96,9 @@ const newer = (why: string): never => { throw Object.assign(new Unreadable(why),
 function checkPoint(p: unknown, where: string): void {
   if (!isObj(p)) bad(`${where} is not an object`);
   const o = p as Record<string, unknown>;
-  if (Number.isSafeInteger(o.v) && (o.v as number) > 3) newer(`${where}.v is ${o.v}`);
-  if (o.v !== 2 && o.v !== 3) bad(`${where}.v is not 2 or 3`);
-  if (o.v === 3 ? !isGen(o.shape) : o.shape !== undefined) bad(`${where}: v 3 and a shape (a whole number >= 1) go together`);
+  if (Number.isSafeInteger(o.v) && (o.v as number) > 2) newer(`${where}.v is ${o.v}`);
+  if (o.v !== 2) bad(`${where}.v is not 2`);
+  if (o.shape !== undefined && !isGen(o.shape)) bad(`${where}.shape is not a whole number >= 1`);
   if (!isStr(o.root) || !isStr(o.lineage)) bad(`${where} has no root / lineage`);
   if (!isGen(o.generation)) bad(`${where}.generation is not a whole number >= 1`);
   if (!Array.isArray(o.ancestry) || o.ancestry.length > 16) bad(`${where}.ancestry is not a list of at most 16`);

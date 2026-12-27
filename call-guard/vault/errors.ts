@@ -26,13 +26,7 @@ export class VaultNetworkError extends Error {
     super(`call-guard vault: this store belongs to another network (stored: ${say(storedNetwork)}; now: ${say(currentNetwork)}); nothing was written or deleted. Connect to the stored network, or use archive() and rebaseNetwork() to move on.`);
     this.name = 'VaultNetworkError'; this.storedNetwork = storedNetwork; this.currentNetwork = currentNetwork;
   }
-  /** The field names up to 0.1.1-rc3. */
-  get recorded() { return this.storedNetwork; }
-  get current() { return this.currentNetwork; }
 }
-/** The class name up to 0.1.1-rc3: the same class (instanceof works with either). */
-export const VaultForeignNetworkError = VaultNetworkError;
-export type VaultForeignNetworkError = VaultNetworkError;
 /** 1.3.2 / V-I10: importRecord found another (generation, state hash) than expected. Nothing was written. */
 export class VaultRaceError extends Error {
   readonly code = 'CALL_GUARD_VAULT_RACE';

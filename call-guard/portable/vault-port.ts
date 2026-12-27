@@ -14,13 +14,13 @@
 // passes over it for state keys and signing keys. The real importRecord(ref: KeyRef, ...) takes the pair, as this file
 // passes it (plus the key, ignored). signingKeys: 'off' vaults throw VaultSigningKeysOffError from the three members, so
 // includeSigningKeys (and judging a file with signing keys) refuses there before anything is written. A vault without
-// the members at all (an older copy) gets the noSigning error below. The journal rule archive() carries by is this
+// the members at all gets the noSigning error below. The journal rule archive() carries by is this
 // package's entryFault (format.ts), imported by vault/vault.ts: format.ts imports only src/, so no cycle.
 import { stepHere, type NetworkIdentity } from './format.ts';
 import { PortRaceError, PortableConfigError } from './errors.ts';
 
 /** A point in a key's history (CONTRACTS 1.2). lineage = `${vaultId}.${uuid}`. */
-/** to (I167, 0.2.0): the step (stepOf()) the lineage that followed left this point with, when it settled a request. Older versions write none and read past it. */
+/** to (I167, 0.2.0): the step (stepOf()) the lineage that followed left this point with, when it settled a request. */
 export interface Point { lineage: string; generation: number; to?: string }
 export const pointOf = (p: Point): Point => ({ lineage: p.lineage, generation: p.generation, ...(typeof p.to === 'string' ? { to: p.to } : {}) });
 /** The parts of a vault KeyMeta (1.2) that portable reads and carries (KeyPoint without privateStateId). */
@@ -69,7 +69,7 @@ export interface Vault13 {
   dropDamaged?(ref: { contractAddress: string; privateStateId?: string }): Promise<boolean>;
   network(): Promise<PortNetwork>;
   getSigningKey?(addr: string): Promise<unknown>;
-  // Signing keys with points (1.4.2 'include'), vault/vault.ts beside the 1.3 members. Optional: older vault copies lack them.
+  // Signing keys with points (1.4.2 'include'), vault/vault.ts beside the 1.3 members. Optional.
   signingKeyMeta?(addr: string): Promise<PortMeta | null>;
   listSigningKeys?(): Promise<string[]>;
   importSigningKeyRecord?(addr: string, key: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
@@ -88,7 +88,7 @@ export const pointFields = (m: PortMeta): PortMeta => ({ root: m.root, lineage: 
 const keyMeta = (p: PortMeta) => ({ v: 2, ...pointFields(p), ...(p.tombstone && p.undone ? { undone: true } : {}), updatedAt: new Date().toISOString() });
 /** The vault's VaultRaceError (1.3.2), told by name (two package copies may exist, 5.5). */
 const race = (err: unknown) => (err as { name?: unknown } | null)?.name === 'VaultRaceError' ? new PortRaceError(String((err as Error).message ?? err).slice(0, 160)) : err;
-const noSigning = (what: string) => new PortableConfigError(`this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord: a vault copy older than these members)`);
+const noSigning = (what: string) => new PortableConfigError(`this vault does not expose ${what} (signing keys need signingKeyMeta / listSigningKeys / importSigningKeyRecord)`);
 
 export function fromVault(v: Vault13): VaultPort {
   return {

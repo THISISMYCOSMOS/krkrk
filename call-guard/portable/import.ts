@@ -161,7 +161,7 @@ export interface ImportReport {
    * 'partial' = a failure left keys written (an undo failed, or a carried call was journaled before the failure).
    */
   applied?: 'all' | 'none' | 'partial';
-  /** I144: how many values of the device that made the file it does not hold (exportBackup({ partial: true })). Absent: none, or made by 0.1.1-rc3 or earlier. */
+  /** I144: how many values of the device that made the file it does not hold (exportBackup({ partial: true })). Absent: none. */
   missing?: number;
 }
 
@@ -224,7 +224,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   if (genesis !== p.network.genesis) return wholeFile('foreign', 'a backup of another (pre-restart) network: its genesis hash differs from this network\'s', p.network.networkId === ctx.networkId ? 'restarted' : 'network', head);
   if (p.network.networkId !== ctx.networkId) return wholeFile('foreign', `a backup of another network (${p.network.networkId.slice(0, 24)})`, 'network', head);
   // ACCEPTANCE-RC3 #9: a re-created devnet keeps its networkId and its genesis; block 1 tells the two apart. A file without
-  // it (0.1.1-rc3 or earlier) was read at anchor.chainTime (a block >= 1 of its chain): before this chain's block 1 = another chain
+  // it (the reader gave none) was read at anchor.chainTime (a block >= 1 of its chain): before this chain's block 1 = another chain
   if (origin && (p.network.origin ? p.network.origin !== origin.hash : p.kind === 'backup' && p.anchor.height >= 1 && Date.parse(p.anchor.chainTime) < Date.parse(origin.time))) {
     return wholeFile('foreign', 'a backup from before this network was re-created: the same genesis, another block 1', 'restarted', head);
   }

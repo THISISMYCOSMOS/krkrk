@@ -40,7 +40,7 @@ export function sha256hex(text: string): string {
 }
 
 /**
- * Journal key. Without scope: sha256(contract \0 psid), as in rc3 (old entries keep their key). With scope (I27, the
+ * Journal key. Without scope: sha256(contract \0 psid). With scope (I27, the
  * account): sha256(scope \0 contract \0 psid), so two accounts sharing one journal store never share a slot.
  */
 export const keyOf = (contractAddress: string, privateStateId: string, scope?: string): string =>

@@ -1,6 +1,5 @@
 // I235: what the official private state store gives back as it was, call-guard carries through its journal, its hashes, the second copy and a backup:
-// Map, Set, Date, URL, RegExp, the typed arrays, Buffer, NaN, the infinities, -0. The official store is asked itself, with values made at random. What
-// was written before reads and hashes as it did, and 0.1.1-rc5 stops on the new text instead of reading it as something else.
+// Map, Set, Date, URL, RegExp, the typed arrays, Buffer, NaN, the infinities, -0. The official store is asked itself, with values made at random.
 //   node test/values.unit.ts [part of a name]        SEED=<n> ROUNDS=<n>
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
@@ -53,18 +52,16 @@ function hasUndefined(x: any): boolean { if (x === undefined) return true; if (x
 const plain = (x: any): any => (x instanceof Uint8Array ? new Uint8Array(x) : x instanceof Map ? new Map([...x].map(([k, v]) => [plain(k), plain(v)])) : x instanceof Set ? new Set([...x].map(plain)) : Array.isArray(x) ? x.map(plain) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v)])) : x);
 const same = (a: unknown, b: unknown) => { const order = (x: any): any => (x instanceof Map || x instanceof Set ? [x.constructor.name, ...[...x].map(order)] : Array.isArray(x) ? x.map(order) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, order(v)])) : x); try { assert.deepStrictEqual(order(plain(a)), order(plain(b))); return true; } catch { return false; } };
 
-test('two values have the same hash exactly when they are the same; a value of before has the text and the hash of before', async () => {
-  const seen = new Map<string, unknown>(); let old = 0, more = 0; const old5 = await (await import('./rc5.ts')).rc5<any>('src/core/codec.ts');
+test('two values have the same hash exactly when they are the same', async () => {
+  const seen = new Map<string, unknown>(); let plainJson = 0, more = 0;
   for (let i = 0; i < ROUNDS; i++) {
     const { one, rnd } = values(SEED0 + i * 104729), v = one(rnd(4), false); if (!carried(v)) continue; const h = canonical(v), t = encode(v);
     if (seen.has(h)) assert.ok(same(seen.get(h), v), `one hash for two: ${h}`); else seen.set(h, v);
-    let was = true; try { old5.assertJournalable(v); } catch { was = false; }
-    if (was) { old++; assert.deepEqual([t, h], [old5.encode(v), old5.canonical(v)], 'the text or the hash of before has changed'); assert.deepStrictEqual(decode(old5.encode(v)), v); }
-    else { more++; assert.ok(t.startsWith('cg2:'), t); assert.throws(() => old5.decode(t), SyntaxError); let bytes = true; try { old5.assertJournalable(plain(v)); } catch { bytes = false; } if (!bytes) assert.throws(() => JSON.parse(h), SyntaxError, `the hash of before can be one of ${h}`); } // (a Buffer hashes as the bytes it is)
+    try { JSON.parse(h); plainJson++; } catch { more++; } assert.ok(t.startsWith('cg2:'), t);
     assert.deepStrictEqual(decode(t), v);
   }
   const list = [...seen.values()]; for (let i = 0; i < 20_000; i++) { const a = list[(i * 7) % list.length], b = list[(i * 13 + 1) % list.length]; if (same(a, b)) assert.equal(canonical(a), canonical(b)); }
-  assert.ok(old > 100 && more > 300, `${old} ${more}`); console.log(`   ${seen.size} different values: ${old} that versions before could carry, ${more} they could not`);
+  assert.ok(plainJson > 100 && more > 300, `${plainJson} ${more}`); console.log(`   ${seen.size} different values: ${plainJson} whose hash is of plain JSON, ${more} with marks of their own`);
 });
 test('by hand: the ones that are close to each other, and to the tags', async () => {
   const one = [new Map(), new Set(), {}, [], new Map([[1, 2], [3, 4]]), new Map([[3, 4], [1, 2]]), new Set([1, 2]), new Set([2, 1]), [[1, 2], [3, 4]], new Map<unknown, unknown>([[1, 'a'], ['1', 'b']]), new Date(5), 5, '5', 5n, { $b: '5' }, { $o: { $b: '5' } }, { $o: 5n }, { $m: [[1, 2], [3, 4]] }, { $s: [1, 2] }, { $d: 5 }, { $n: 'NaN' }, NaN, 'NaN', null, 0, -0, Infinity, -Infinity,
@@ -72,7 +69,7 @@ test('by hand: the ones that are close to each other, and to the tags', async ()
   for (const v of one) { assert.ok(carried(v)); assert.deepStrictEqual(decode(encode(v)), v); } assert.equal(new Set(one.map(stateHash)).size, one.length, 'two of them have one hash');
   assert.equal(stateHash(Buffer.from([255])), stateHash(new Uint8Array([255])), 'a Buffer is its bytes'); assert.ok(Buffer.isBuffer(decode(encode({ a: Buffer.from([1]) }) as string).a as any)); assert.equal(decode(encode({ a: new Uint8Array([1]), b: new Set() }) as string).a.constructor, Uint8Array);
   const strange = new Float32Array(new Uint32Array([0x7fa00001]).buffer), store = official(); await store.set('v', strange); assert.equal(stateHash(await store.get('v')), stateHash(strange), 'a NaN with other bits comes back as the usual one');
-  assert.equal(encode({ a: undefined, when: 1 }), '{"when":1}', 'a field of the journal that is not there'); assert.deepStrictEqual(decode(encode({ a: undefined, m: new Map() })), { m: new Map() }); assert.throws(() => decode('cg2:{"a":{"$q":1}}'), /later version/);
+  assert.equal(encode({ a: undefined, when: 1 }), 'cg2:{"when":1}', 'a field of the journal that is not there'); assert.deepStrictEqual(decode(encode({ a: undefined, m: new Map() })), { m: new Map() }); assert.throws(() => decode('cg2:{"a":{"$q":1}}'), /later version/);
   assert.deepStrictEqual(Object.keys(decode(encode(JSON.parse('{"__proto__":{"$b":"1"},"a":1}'))) as object), ['__proto__', 'a']);
   for (const [v, path] of [[{ a: new Map([['k', undefined]]) }, 'state{#1}{#1}'], [{ a: new Set([undefined]) }, 'state{#1}{#1}'], [Object.assign(new Map(), { x: 1 }), 'state'], [Object.assign(/a/g, { lastIndex: 1 }), 'state'], [new Date(NaN), 'state'], [new (class M extends Map {})(), 'state'], [new Map([[1, () => 1]]), 'state{#1}']] as const) assert.throws(() => assertJournalable(v), (e: any) => e.path === path, String(path));
   const cyc = new Map<string, unknown>(); cyc.set('me', cyc); assert.throws(() => assertJournalable(cyc), /a cycle/);
@@ -81,32 +78,8 @@ test('by hand: the ones that are close to each other, and to the tags', async ()
 const V = Object.fromEntries(KINDS), A = SPEC.contractAddress, ID = SPEC.privateStateId!, stateOf = (p: Page) => rawVault(p.s.vault).forContract(A).get(ID) as Promise<any>, metaOf = (p: Page) => rawVault(p.s.vault).meta(A, ID) as Promise<any>;
 /** A person whose state has all of them, after one request. */
 async function used() { const w = new World(); w.extra = V; const p = await w.page(), j = await p.s.joinAsNew(SPEC, { votes: 0, secret: 's', extra: V }); assert.ok(j.ok); p.c = j.contract; w.code = await w.p.ready(p.s); assert.ok((await p.c.callTx.reveal(1n)).ok); await stateKept(w, p); return { w, p }; }
-async function rc5Page(w: World, d: PayDevice) {
-  const { rc5 } = await import('./rc5.ts'), old = await rc5<typeof import('../start/index.ts')>('start/index.ts'), { MemoryJournalStore } = await rc5<any>('src/index.ts'), f = new Fault(), hooks = w.hooksOf(d, f);
-  const its = (j: any) => { const own = new MemoryJournalStore(); own.m = j.m; if (j.tagKey !== undefined) own.tagKey = j.tagKey; return own; }; // (its own reading of the text that is there)
-  return old.startCallGuard({ providers: fakeProviders(w.io, hooks), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en' } as any, { journal: its(d.journal), deployJournal: its(d.deploys), liveness: pageLiveness(d.locks), locks: d.locks, levelFactory: () => d.level, password: () => PW, ...w.env(d, f, hooks), timing: { waitMs: 300, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 } } as any);
-}
 test('the last write of the store is lost in a power cut: the second copy has the value, whole', async () => {
   const { w, p } = await used(), level = await w.disk(p.d); assert.ok((await p.c!.callTx.reveal(2n)).ok); await wait(20); const q = await w.again(p, { level }); assert.ok((await q.s.join(SPEC)).ok); await stateKept(w, q); w.stop();
-});
-test('0.1.1-rc5 opens a device with such a value: it sends nothing, changes nothing and says so; this version goes on there', async () => {
-  const { w, p } = await used(); p.s.stop(); p.closed = true; const old = await rc5Page(w, p.d), n = w.all().length, j: any = await old.join(SPEC);
-  if (j.ok) { const r: any = await j.contract.callTx.reveal(2n); assert.ok(!r.ok); assert.equal(r.status, 'not-sent'); console.log(`   (it says ${r.advice.code}: ${r.advice.text})`); } else console.log(`   (it says ${j.advice.code}: ${j.advice.text})`);
-  assert.equal(w.all().length, n); old.stop(); const q = await w.page(p.d); assert.ok((await q.s.join(SPEC)).ok); await stateKept(w, q); q.c = (await q.s.join(SPEC) as any).contract; assert.ok((await q.c!.callTx.reveal(3n)).ok); await stateKept(w, q); w.stop();
-});
-test('0.1.1-rc5 and a request under way with such a value in its journal: it calls the record damaged, and removes nothing; this version settles it', async () => {
-  const { w, p } = await used(); w.later(); assert.ok(!(await p.c!.callTx.reveal(2n)).ok); p.s.stop(); p.closed = true; const [text] = [...(p.d.journal as any).m.values()]; assert.ok(String(text).startsWith('cg2:'));
-  const old = await rc5Page(w, p.d), n = w.all().length, codes = old.recovered.map((r: any) => r.advice.code), j: any = await old.join(SPEC); if (j.ok) { const r: any = await j.contract.callTx.reveal(3n); assert.ok(!r.ok); codes.push(r.advice.code); } else codes.push(j.advice.code); console.log(`   (it says ${codes.join(', ')})`); assert.ok(codes.includes('unreadable'), codes.join()); assert.equal(w.all().length, n); old.stop();
-  assert.equal([...(p.d.journal as any).m.values()][0], text); block(w.io); w.later(false); const q = await w.page(p.d); assert.ok(q.s.recovered.some((r) => r.advice.code === 'saved')); assert.ok((await q.s.join(SPEC)).ok); await stateKept(w, q); w.stop();
-});
-test('0.1.1-rc5 is given a backup with such a value, and one with a request under way in it: not taken, nothing is stored', async () => {
-  for (const open of [false, true]) {
-    const { w, p } = await used(); if (open) { w.later(); assert.ok(!(await p.c!.callTx.reveal(2n)).ok); } const file = await p.s.makeBackup(); assert.ok(file.ok); const d = new PayDevice(w.bank); w.disks.set(d, new Map()); const old = await rc5Page(w, d), r: any = await old.restoreBackup(file.file, w.code); assert.ok(!r.ok); console.log(`   (it says ${r.advice.code}: ${r.advice.text})`); assert.equal((await old.vault.list()).entries.length, 0); old.stop();
-    const b = await w.page(new PayDevice(w.bank), { store: false }); assert.ok((await b.s.restoreBackup(file.file, w.code)).ok); block(w.io); w.later(false); await b.s.recover(); assert.ok((await b.s.join(SPEC)).ok); await stateKept(w, b); w.stop();
-  }
-});
-test('a value that an older version stored without a hash has one now: the same value, not a change from outside', async () => {
-  const { w, p } = await used(); p.s.stop(); p.closed = true; const old = await rc5Page(w, p.d); await old.vault.list(); const m0 = await (old.vault as any).meta(A, ID); assert.equal(m0.stateHash, 'opaque'); old.stop(); const q = await w.page(p.d), m = await metaOf(q); assert.equal(m.stateHash, stateHash(await stateOf(q))); assert.deepEqual([m.generation, m.outsideWrites, 'opaqueHash' in m], [m0.generation, m0.outsideWrites, false]); assert.ok((await q.s.makeBackup()).ok); await stateKept(w, q); w.stop();
 });
 test('a page that has no Buffer of its own takes the one of the official store; without one, the bytes', async () => {
   const had = globalThis.Buffer, text = encode({ a: Buffer.from('hi') }); let codec: typeof import('../src/core/codec.ts');

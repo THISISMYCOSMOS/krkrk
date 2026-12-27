@@ -25,7 +25,7 @@ export class InflightRegistry {
     const lock = `${this.file}.lock`, t = Date.now(), token = () => JSON.stringify({ ...thisOwner(), at: Date.now(), n: globalThis.crypto.randomUUID() }), mine = token();
     const gone = (seen: string): boolean => {
       try { const o = JSON.parse(seen); return ownerState(o) === 'gone' || Date.now() - o.at > STALE_MS; }
-      catch { try { return Date.now() - statSync(lock).mtimeMs > STALE_MS; } catch { return true; } } // (an empty one: of a version before 0.2)
+      catch { try { return Date.now() - statSync(lock).mtimeMs > STALE_MS; } catch { return true; } }
     };
     for (; !linkNew(lock, mine, false);) {
       const seen = readOrNull(lock);

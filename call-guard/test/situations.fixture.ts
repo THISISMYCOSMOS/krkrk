@@ -134,7 +134,7 @@ export interface Act {
   /** n: 1 the request, 2 another one of the same kind. */ press(w: World, p: Page, n?: number): Promise<any>;
   /** What the request is, on the chain. */ labels(n: number): string[]; /** How often each part of it took effect. */ count(w: World, n: number): number[];
   /** What must be on the device when it did. */ kept(w: World, p: Page): Promise<void>; /** The hand-over that is struck, of the ones a press makes. */ nth: number; /** It holds private data of the person. */ holds: boolean;
-  /** The private state it works on, and the call an older version left under way. */ id: string; open: string; /** The person has read by now that it is done: nobody presses again. */ told?(w: World, p: Page, n: number): string | undefined; timing?: Record<string, number>; ready?(w: World, p: Page): Promise<void>;
+  /** The private state it works on. */ id: string; /** The person has read by now that it is done: nobody presses again. */ told?(w: World, p: Page, n: number): string | undefined; timing?: Record<string, number>; ready?(w: World, p: Page): Promise<void>;
 }
 export const joined = async (p: Page, fresh: boolean) => { const j = fresh ? await p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }) : await p.s.join(SPEC); if (!j.ok) throw Object.assign(new Error(`join: ${j.advice.code}`), { said: j.advice.code, cause: j.error }); p.c = j.contract; };
 const bare = async (p: Page) => { const j = await p.s.join(PLAIN); if (!j.ok) throw Object.assign(new Error(`join: ${j.advice.code}`), { said: j.advice.code, cause: j.error }); p.plain = j.contract; };
@@ -144,7 +144,7 @@ export async function stateKept(w: World, p: Page, psid = SPEC.privateStateId!) 
   assert.ok(x, 'the private state is not on the device'); assert.equal(x.votes, n, `the state on the device counts ${x.votes} requests, the chain ${n}`); assert.equal(x.secret, 's'); if (w.extra !== undefined) assert.deepStrictEqual(x.extra, w.extra);
 }
 const plainCount = (labels: (n: number) => string[]) => (w: World, n: number) => labels(n).map((l) => w.landed(l).length);
-const act = (a: Omit<Act, 'count' | 'nth' | 'holds' | 'kept' | 'id' | 'open'> & Partial<Act>): Act => ({ count: plainCount(a.labels), nth: 1, holds: true, id: SPEC.privateStateId!, open: 'reveal', kept: (w, p) => stateKept(w, p), ...a });
+const act = (a: Omit<Act, 'count' | 'nth' | 'holds' | 'kept' | 'id'> & Partial<Act>): Act => ({ count: plainCount(a.labels), nth: 1, holds: true, id: SPEC.privateStateId!, kept: (w, p) => stateKept(w, p), ...a });
 const STEP = ['reveal', 'claimItem', 'claimProceeds'];
 export const ACTS: Act[] = [
   act({ row: 'call', prep: (_w, p, fresh) => joined(p, fresh), press: (_w, p, n = 1) => p.c!.callTx.reveal(BigInt(n)), labels: (n) => [`reveal(${n})`] }),
@@ -197,7 +197,7 @@ export async function docPage(p: Page): Promise<Doc> {
   const page: any = await new Fn(...Object.keys(names), `${ts.transpile(`${START[1]}\n${START[0].replace(/^import .*\n/, '')}`, { target: ts.ScriptTarget.ES2022 })}\nreturn { vote, onNewParticipantButton, joined: () => joined };`)(...Object.values(names)); Object.assign(d, page); docs.set(p, d); return d;
 }
 export const DOCS: Act = act({
-  row: 'docs', id: 'voter', open: 'vote', timing: { watchMinMs: 5 }, labels: (n) => [`vote(${n})`], kept: (w, p) => stateKept(w, p, 'voter'),
+  row: 'docs', id: 'voter', timing: { watchMinMs: 5 }, labels: (n) => [`vote(${n})`], kept: (w, p) => stateKept(w, p, 'voter'),
   prep: async (_w, p, fresh) => { const d = await docPage(p); if (fresh) await d.onNewParticipantButton(); if (!d.joined()) { const c = textCode(d.shown.at(-1)!); throw Object.assign(new Error(`the page did not join: ${d.shown.at(-1)}`), { said: c }); } },
   /** A person presses the button; one that is off cannot be pressed. What the page shows at the end is what the press said. */
   press: async (_w, p, n = 1) => {

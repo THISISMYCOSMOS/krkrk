@@ -22,7 +22,7 @@ await assert.rejects(new FileJournalStore(dir, 'wrong password here').get(key), 
 const l = await new FileJournalStore(dir, 'wrong password here').list();
 assert.equal(l.entries.length, 0); assert.equal(l.unreadable.length, 1); console.log('ok list reports unreadable instead of throwing');
 writeFileSync(path.join(dir, `${keyOf('c', 'other')}.entry`), '');
-assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty leftover of a crash inside create() reads as none');
+await assert.rejects(s.get(keyOf('c', 'other')), JournalUnreadableError); assert.equal(await s.create({ ...e, key: keyOf('c', 'other'), id: 'x3' }), false); await s.remove(keyOf('c', 'other')); console.log('ok an empty file is a record that cannot be read, and holds its place: create() links whole files');
 
 // I3 durability: create() fsyncs the file and then the directory; put() fsyncs the tmp file BEFORE rename and the
 // directory AFTER it. Traced by patching node:fs (syncBuiltinESMExports updates the ESM bindings file.ts imported).
@@ -198,7 +198,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
   assert.deepEqual(Object.keys(S).sort(), ['PBKDF2_ITERATIONS', 'decode', 'deriveKey', 'deriveTagKey', 'encode', 'newSalt', 'seal', 'tagWith', 'unseal']);
   const d = tempDir('cg-seal-'); const pw = 'correct horse battery';
   const st = new FileJournalStore(d, pw);
-  const old = { ...e, key: keyOf('c', 'sealed'), id: 's1' }; // an entry without era (as 0.1.1-rc1 wrote): read back unchanged
+  const old = { ...e, key: keyOf('c', 'sealed'), id: 's1' }; // an entry without era: read back unchanged
   await st.create(old);
   const k = await S.deriveKey(pw, readFileSync(path.join(d, 'salt'), 'utf8').trim());
   const opened = S.decode<any>(await S.unseal(k, readFileSync(path.join(d, `${old.key}.entry`), 'utf8')));
@@ -212,14 +212,13 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 }
 
 // R4 (was README limit): the same password typed on another system arrives in another Unicode form (NFC / NFD). The journal
-// seals with the password as typed (so a journal made before this still opens, and an older version opens the new boxes),
-// and reads with the other form too. A box that names another key derivation is unreadable by name, never tried.
+// seals with the password as typed, and reads with the other form too. A box that names another key derivation is unreadable by name, never tried.
 {
   const nfc = '비밀번호를아주길게씁니다é'.normalize('NFC'), nfd = nfc.normalize('NFD'); assert.notEqual(nfc, nfd);
   const S = await import('../src/seal.ts');
   for (const [made, typed] of [[nfc, nfd], [nfd, nfc], [nfd, nfd]]) {
     const d = tempDir('cg-nf-'); const key = keyOf('c', 'nf');
-    // the box as every version up to 0.1.1-rc3 sealed it: the key of the raw typed password alone
+    // the box is sealed with the key of the password as typed, alone
     const st0 = new FileJournalStore(d, made); await st0.create({ ...e, key, id: 'n1' });
     const salt = readFileSync(path.join(d, 'salt'), 'utf8').trim(), file = path.join(d, `${key}.entry`);
     assert.equal(S.decode<any>(await S.unseal(await S.deriveKey(made, salt), readFileSync(file, 'utf8'))).id, 'n1', 'sealed with the password as typed');

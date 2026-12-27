@@ -71,9 +71,11 @@ console.log('ok I250 blocks shown without their transactions, or a lookup that f
   // every other request goes to one that is behind: a walk that was cut short goes on where it was, so it ends all the same
   const flaky = readerOf(Array.from({ length: 400 }, (_, i) => (i % 3 === 2 ? still(AT + 20) : still(HEAD))), FIELDS); let looks = 0, o = ''; for (; o !== 'dropped' && looks < 20; looks++) o = await verdict(flaky);
   assert.equal(o, 'dropped');
-  // an entry without the height it was made at (an older version's, one from a backup): by the time it was made
+  // an entry without the height it was made at (from open()): by the time it was made
   world.asked = 0; assert.equal(await ask([still(HEAD)], FIELDS, { until: over.until, since: entry.createdAt }), 'dropped'); const byTime = world.asked;
   world.lands = true; assert.equal(await ask([still(HEAD), catching(2, HEAD, 5), still(HEAD)], FIELDS, { until: over.until, since: entry.createdAt }), 'stored'); // (it is shown by a block: the lookup is asked again)
+  // I284: neither a height nor a time, or a time that is none: from where on to look is not known, so an absence is never concluded, whatever the TTL says. One that is there is found all the same
+  for (const since of [undefined, 'long ago']) { const o = { until: over.until, ...(since ? { since } : {}) } as typeof over; world.lands = false; assert.equal(await ask([still(HEAD)], FIELDS, o), 'offline', `made at ${since}: "did not land" was a guess`); world.lands = true; assert.equal(await ask([still(HEAD)], FIELDS, o), 'stored'); }
   // two in turn, one of them behind for good: both verdicts are reached all the same (a look that ended at the second one every time would say "checking" for ever)
   const turns = () => readerOf(Array.from({ length: 200 }, (_, i) => still(i % 2 ? AT - 20 : HEAD)), FIELDS), within = async (want: string) => { const r = turns(); for (let i = 1; i <= 5; i++) if (await verdict(r) === want) return true; return false; };
   world.lands = false; assert.ok(await within('dropped')); world.lands = true; assert.ok(await within('stored')); world.lands = false;

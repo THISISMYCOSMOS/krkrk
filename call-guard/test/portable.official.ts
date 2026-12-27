@@ -1,21 +1,15 @@
 // portable/official.ts (I160): the file is made with one key derivation and opened with one, and it stays the file it was: what this
-// checkout writes is read by midnight-js itself and by 0.1.1-rc5 (its code from git), and what rc5 wrote is read here.
-//   node test/portable.official.ts      (rc5: test/rc5.ts)
+// checkout writes is read by midnight-js itself.   node test/portable.official.ts
 import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
-import * as nowStart from '../start/index.ts';
+import { startCallGuard } from '../start/index.ts';
 import * as port from '../portable/index.ts';
 import { MemoryJournalStore } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { deriveKey, encode, seal, unseal, decode } from '../src/seal.ts';
 import { isolatedLocks } from '../vault/locks.ts';
-import { rc5 } from './rc5.ts';
 import { ADDR, PSID, PW, memoryWorld, fakeChain, fakeProviders, fakeSdk, fakeFind, type WorldIo } from './start.fixture.ts';
-
-const oldStart: typeof nowStart = await rc5('start/index.ts');
-const oldPort: typeof port = await rc5('portable/index.ts');
-assert.ok(!('keyring' in oldPort), 'rc5 already has this');
 
 let n = 0; const ok = (what: string) => { n++; console.log(`ok ${what}`); };
 let derived = 0; const s = globalThis.crypto.subtle as any;
@@ -25,9 +19,9 @@ const count = async <T>(fn: () => Promise<T>): Promise<[T, number]> => { const w
 const official = (password = 'Another-Store-Pass!7') => { const db = new MemoryLevel<string, string>(); return levelPrivateStateProvider<string, unknown>({ levelFactory: () => db as never, midnightDbName: `o${Math.random()}`, accountId: 'o', privateStoragePasswordProvider: () => password }); };
 const STATE = { votes: 3n, big: -(2n ** 80n), secret: new Uint8Array([0, 1, 255]), nested: { list: [1, 'ünï 한국어', null, { b: 0n }], 'a.b': 7n, empty: {}, none: [] }, twice: new Uint8Array(40).fill(9) };
 let device = 0;
-async function open(start: typeof nowStart, io: WorldIo) {
+async function open(io: WorldIo) {
   const db = new MemoryLevel<string, string>(), name = `D${device++}`;
-  const se = await start.startCallGuard({ providers: fakeProviders(io, { nextState: (c: any) => ({ ...c, votes: c.votes + 1n }) }), name: 'both', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...(start === nowStart ? { backup: 'remind' } : {}) } as any,
+  const se = await startCallGuard({ providers: fakeProviders(io, { nextState: (c: any) => ({ ...c, votes: c.votes + 1n }) }), name: 'both', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', backup: 'remind' } as any,
     { journal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: isolatedLocks(), levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, { nextState: (c: any) => ({ ...c, votes: c.votes + 1n }) }), find: fakeFind({ n: 0 }, { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') }), timing: { waitMs: 200, pollMs: 2, watchMinMs: 60_000, refusedSettleMs: 5 } } as any);
   return se;
 }
@@ -35,22 +29,22 @@ const ADDR2 = 'b2'.repeat(32), SPEC = { contractAddress: ADDR, privateStateId: P
 const state = (x: any, a = ADDR) => x.vault.forContract(a).get(PSID);
 const PASS = 'Backup-Pass-Word-4z#';
 
-for (const [maker, reader, what, restores] of [[nowStart, oldStart, 'made here, restored by rc5', null], [oldStart, nowStart, 'made by rc5, restored here', 4], [nowStart, nowStart, 'made and restored here', 1]] as const) {
-  const io = memoryWorld(), a = await open(maker, io);
+{
+  const io = memoryWorld(), a = await open(io);
   const j = await a.joinAsNew(SPEC, STATE); assert.ok(j.ok); assert.ok((await (j as any).contract.callTx.vote('yes')).ok); assert.ok((await a.joinAsNew(SPEC2, { votes: 1n, other: 'x' })).ok);
-  const [f, made] = await count(() => a.makeBackup()); assert.ok(f.ok, f.advice.text); if (maker === nowStart) assert.equal(made, 1, 'one derivation per backup of two contracts and two signing keys');
+  const [f, made] = await count(() => a.makeBackup()); assert.ok(f.ok, f.advice.text); assert.equal(made, 1, 'one derivation per backup of two contracts and two signing keys');
   const was = await state(a), was2 = [await a.vault.getSigningKey(ADDR), await a.vault.getSigningKey(ADDR2)]; a.stop(); await new Promise((r) => setTimeout(r, 300));
-  const b = await open(reader, io); // now: two devices in one process share midnight-js's key cache, and would derive for each other
+  const b = await open(io); // now: two devices in one process share midnight-js's key cache, and would derive for each other
   const [r, opened] = await count(() => b.restoreBackup((f as any).file, (f as any).code)); assert.deepEqual([r.ok, r.advice.code], [true, 'restored'], r.advice.text + JSON.stringify(r.report));
-  if (restores !== null) assert.equal(opened, restores);
+  assert.equal(opened, 1);
   assert.deepEqual(await state(b), { ...STATE, votes: 4n }); assert.deepEqual(await state(b), was); assert.deepEqual(await state(b, ADDR2), { votes: 1n, other: 'x' });
   assert.deepEqual([await b.vault.getSigningKey(ADDR), await b.vault.getSigningKey(ADDR2)], was2);
   const jb = await b.join(SPEC); assert.ok(jb.ok); assert.ok((await (jb as any).contract.callTx.vote('yes')).ok, 'and goes on');
-  b.stop(); ok(`${what}: states (bigint, bytes, text), signing keys and the next request${restores === null ? '' : `; ${opened} derivation(s) to restore`}`);
+  b.stop(); ok('made and restored here: states (bigint, bytes, text), signing keys and the next request; 1 derivation to restore');
 }
 
 { // the exports inside, by midnight-js alone
-  const io = memoryWorld(), a = await open(nowStart, io); await a.joinAsNew(SPEC, STATE); await a.vault.forContract(ADDR).set('second', { v: 2n });
+  const io = memoryWorld(), a = await open(io); await a.joinAsNew(SPEC, STATE); await a.vault.forContract(ADDR).set('second', { v: 2n });
   const f: any = await a.makeBackup(); const outer = JSON.parse(await f.file.text()); const p: any = decode(await unseal(await deriveKey(f.code, outer.salt), outer.box));
   assert.deepEqual([Object.keys(outer), p.contracts[0].export.salt, p.signingKeys.export.salt], [['format', 'v', 'salt', 'box'], outer.salt, outer.salt], 'one salt, the same outer file');
   const o = official(); assert.deepEqual(await o.forContract(ADDR).importPrivateStates(p.contracts[0].export, { password: f.code }), { imported: 2, skipped: 0, overwritten: 0 });
@@ -61,7 +55,7 @@ for (const [maker, reader, what, restores] of [[nowStart, oldStart, 'made here, 
 
   // what is damaged, or says another thing than it holds
   const again = async (edit: (p: any) => unknown) => { const q = structuredClone(p); await edit(q); return JSON.stringify({ ...outer, box: await seal(await deriveKey(f.code, outer.salt), encode(q)) }); };
-  const why = async (text: string) => { const b = await open(nowStart, io); const r = await b.restoreBackup(text, f.code); b.stop(); return [r.advice.code, r.report?.rows[0].why, await state(b)]; };
+  const why = async (text: string) => { const b = await open(io); const r = await b.restoreBackup(text, f.code); b.stop(); return [r.advice.code, r.report?.rows[0].why, await state(b)]; };
   const bytes = (x: any, fn: (u: Buffer) => Buffer | void) => { const u = Buffer.from(x.encryptedPayload, 'base64'); x.encryptedPayload = (fn(u) ?? u).toString('base64'); };
   const wrap = async (payload: object) => { const k = await deriveKey(f.code, outer.salt), iv = globalThis.crypto.getRandomValues(new Uint8Array(12)); const c = Buffer.from(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(payload)))); return Buffer.concat([Buffer.from([2]), Buffer.from(outer.salt, 'hex'), iv, c.subarray(-16), c.subarray(0, -16)]).toString('base64'); };
   const bad: Record<string, (q: any) => unknown> = {
@@ -74,11 +68,11 @@ for (const [maker, reader, what, restores] of [[nowStart, oldStart, 'made here, 
   ok(`${Object.keys(bad).length} damaged or false exports: unreadable, nothing written`);
   // written in a way this code does not read (here: the other base64 alphabet), and midnight-js does
   const url = (x: any) => { x.encryptedPayload = x.encryptedPayload.replaceAll('+', '-').replaceAll('/', '_'); };
-  const text = await again((q) => { url(q.contracts[0].export); url(q.signingKeys.export); }); const b = await open(nowStart, io); const r = await b.restoreBackup(text, f.code); assert.deepEqual([r.ok, r.advice.code], [true, 'restored'], JSON.stringify(r.report)); assert.deepEqual(await state(b), STATE); b.stop(); a.stop();
+  const text = await again((q) => { url(q.contracts[0].export); url(q.signingKeys.export); }); const b = await open(io); const r = await b.restoreBackup(text, f.code); assert.deepEqual([r.ok, r.advice.code], [true, 'restored'], JSON.stringify(r.report)); assert.deepEqual(await state(b), STATE); b.stop(); a.stop();
   ok('an export of a layout this code does not know: the installed midnight-js reads it');
 }
 { // keys known already
-  const by = await port.newBackupKey(PASS); assert.equal(by.key.extractable, false); const io = memoryWorld(), a = await open(nowStart, io); await a.joinAsNew(SPEC, STATE);
+  const by = await port.newBackupKey(PASS); assert.equal(by.key.extractable, false); const io = memoryWorld(), a = await open(io); await a.joinAsNew(SPEC, STATE);
   const { exportBackup, inspectBackup, fromVault, keyring } = port; const o = { password: PASS, vault: fromVault(a.vault), journal: new MemoryJournalStore(), networkId: 'undeployed', anchor: { read: async () => ({ genesis: 'ab'.repeat(32), height: 1, blockHash: 'cd'.repeat(32), chainTime: new Date().toISOString() }) } as any };
   const [f, d1] = await count(() => exportBackup({ ...o, sealKey: by })), [g, d2] = await count(() => exportBackup(o)); assert.deepEqual([d1, d2], [0, 1]); assert.equal(JSON.parse(f.file).salt, by.salt); assert.notEqual(JSON.parse(g.file).salt, by.salt);
   const ctx = { password: PASS, vault: fromVault(a.vault), guard: a.guard as any, networkId: 'undeployed', anchor: o.anchor, keys: keyring() };

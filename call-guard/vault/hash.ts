@@ -16,7 +16,7 @@ export function uncarried(s: unknown): JournalValueError | null {
   try { assertJournalable(s, 'the private state'); return null; } catch (e) { if (e instanceof JournalValueError) return e; throw e; }
 }
 
-/** V-I24: a hash of a value outside I26 as the store reads it back (undefined inside it; up to 0.1.1 Map, Set, Date, NaN and others too, so they stay here: I235): each kind under a tag of its own. */
+/** V-I24: a hash of a value outside I26 as the store reads it back (undefined inside it): each kind under a tag of its own. */
 export function oddHash(s: unknown): string {
   const flat = (x: any): unknown => {
     if (x === undefined) return ['undefined']; if (typeof x === 'number') return ['n', Object.is(x, -0) ? '-0' : String(x)];

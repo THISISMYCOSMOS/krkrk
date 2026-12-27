@@ -1,12 +1,11 @@
 // ACCEPTANCE-RC3 #9 (F9): a store made on another network. open() / create() / join() refuse with VaultNetworkError
 // (storedNetwork, currentNetwork) before anything is sent; nothing is written or deleted; plain reads still work. The
 // identity is networkId + genesis (block 0) + block 1 (the chain instance, I14: a re-created devnet keeps its networkId and
-// its genesis). Migration of stores written by older versions: a header with no network, with no chain instance, or no
-// header at all opens, learns what is missing once, and keeps every state.
+// its genesis). A store made before block 1, and a plain official store with no header at all, opens, learns what is missing once, and keeps every state.
 //   node test/vault.network.ts
 import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
-import { META, VaultNetworkError, VaultForeignNetworkError, VaultStateMissingError, type Vault } from '../vault/index.ts';
+import { META, VaultNetworkError, VaultStateMissingError, type Vault } from '../vault/index.ts';
 import { fromVault, exportBackup, inspectBackup, importBackup } from '../portable/index.ts';
 import { openFile, sealPayload } from '../portable/inner.ts';
 import { MemoryJournalStore, createCallGuard, wasNotSent } from '../src/index.ts';
@@ -26,8 +25,6 @@ function chainWith(e: Env, origin: string | null = B1) {
   return c as { g: string; origin: string | null; offline: boolean; reads: number; identity: unknown };
 }
 const header = (e: Env) => bare(e).forContract(META).get('cg~vault') as Promise<any>;
-/** Rewrites the header the way an older version left it. */
-const asOlder = async (e: Env, f: (h: any) => any) => { const m = bare(e).forContract(META); await m.set('cg~vault', f(await m.get('cg~vault'))); };
 const unchanged = async (e: Env, f: () => Promise<unknown>) => {
   const a = await rawRows(e); await f(); const b = await rawRows(e);
   assert.deepEqual([...b.entries()].sort(), [...a.entries()].sort(), 'not one raw row changed');
@@ -37,8 +34,6 @@ const refused = async (p: Promise<unknown>, stored: object, current: object) => 
   assert.ok(err instanceof VaultNetworkError, `VaultNetworkError, got ${err === null ? 'no error' : err}`);
   assert.equal(err.name, 'VaultNetworkError'); assert.equal(err.code, 'CALL_GUARD_VAULT_FOREIGN_NETWORK');
   assert.deepEqual(err.storedNetwork, stored); assert.deepEqual(err.currentNetwork, current);
-  assert.ok(err instanceof VaultForeignNetworkError, 'the name up to rc3 is the same class');
-  assert.deepEqual([err.recorded, err.current], [stored, current], 'the field names up to rc3 still read');
 };
 const seeded = async (origin: string | null = B1) => {
   const e = env(); const c = chainWith(e, origin); const v = await open(e);
@@ -99,29 +94,14 @@ await check('a store made offline keeps its networkId: on another networkId it r
   assert.deepEqual((await header(e)).network, { networkId: 'undeployed', genesis: G1, origin: B1 });
 });
 
-// ---- migration: what versions up to 0.1.1-rc3 left
-await check('migration: a header with no network and no networkId (older version, made offline) opens with its states, records the network seen first (adopted), and from then on refuses another', async () => {
-  const { e, c, v } = await seeded(); await v.forContract(ADDR_A).set('j', { s: 'two' }); const id = v.vaultId;
-  await asOlder(e, ({ v: ver, vaultId, scope }) => ({ v: ver, vaultId, scope }));
-  const v2 = await open(e);
-  assert.equal(v2.vaultId, id); assert.deepEqual(await v2.open(ADDR_A, 'k'), { n: 1n }); assert.deepEqual(await v2.open(ADDR_A, 'j'), { s: 'two' });
-  assert.equal((await v2.meta(ADDR_A, 'k'))!.generation, 1, 'the point did not move');
-  const h = await header(e); assert.equal(h.networkSince, 'adopted'); assert.deepEqual(h.network, { networkId: 'undeployed', genesis: G1, origin: B1 });
-  c.g = G2; await assert.rejects((await open(e)).open(ADDR_A, 'k'), VaultNetworkError);
-});
-await check('migration: the same store opened while offline opens too, and writes nothing about the network', async () => {
-  const { e, c } = await seeded(); await asOlder(e, ({ v: ver, vaultId, scope }) => ({ v: ver, vaultId, scope }));
-  c.offline = true;
-  assert.deepEqual(await (await open(e)).open(ADDR_A, 'k'), { n: 1n }); assert.equal((await header(e)).network, undefined);
-});
-await check('migration: a header with a network but no block 1 (0.1.1-rc3) opens and learns block 1 once; networkSince is kept; a re-created devnet is refused after that', async () => {
-  const { e, c } = await seeded(); await asOlder(e, ({ networkId: _n, ...h }) => ({ ...h, network: { networkId: h.network.networkId, genesis: h.network.genesis } }));
+await check('a store made on a chain that had no block 1 yet opens and learns block 1 once; networkSince is kept; a re-created devnet is refused after that', async () => {
+  const { e, c } = await seeded(null); assert.equal((await header(e)).network.origin, undefined); c.origin = B1;
   const v = await open(e); assert.deepEqual(await v.open(ADDR_A, 'k'), { n: 1n });
   const h = await header(e); assert.deepEqual(h.network, { networkId: 'undeployed', genesis: G1, origin: B1 }); assert.equal(h.networkSince, 'created');
   await unchanged(e, async () => { await (await open(e)).open(ADDR_A, 'k'); });
   c.origin = B1b; await assert.rejects((await open(e)).open(ADDR_A, 'k'), VaultNetworkError);
 });
-await check('migration: a plain official Level store with no vault header opens with its states', async () => {
+await check('a plain official Level store with no vault header opens with its states', async () => {
   const e = env(); chainWith(e); await bare(e).forContract(ADDR_A).set('old', { n: 7n });
   const v = await open(e); assert.deepEqual(await v.open(ADDR_A, 'old'), { n: 7n }); assert.equal((await v.network()).state, 'same');
 });
@@ -203,7 +183,7 @@ await check('portable: a backup carries block 1; on the re-created devnet (same 
   const e3 = env(); chainWith(e3); const v3 = await open(e3);
   assert.equal((await importBackup(file, ctxOf(v3, anchorAt(B1, BORN)))).rows[0].verdict, 'fresh'); assert.deepEqual(await v3.open(ADDR_A, 'k'), { n: 1n });
 });
-await check('portable: a file without block 1 (0.1.1-rc3): made before this chain\'s block 1 -> foreign; made after it, or a reader without block 1 -> judged as before', async () => {
+await check('portable: a file without block 1 (its reader gave none): made before this chain\'s block 1 -> foreign; made after it, or a reader without block 1 -> judged as before', async () => {
   const { v } = await seeded();
   const { file } = await exportBackup({ password: PW, vault: fromVault(v), journal: new MemoryJournalStore(), networkId: 'undeployed', anchor: anchorAt(B1, BORN) });
   const p = await openFile(file, PW); delete p.network.origin; const old = await sealPayload(p, PW);

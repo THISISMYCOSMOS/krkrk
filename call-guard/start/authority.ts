@@ -63,8 +63,8 @@ export function authorityTools(publicData: () => any): AuthorityTools {
 }
 
 /** A key on its way: counter is what the contract had when its transaction was made; ttl (ms) the last time any of them can land. */
-/** since (I250): when the first of txIds was made (ISO); not in a record of 0.1.1-rc5 or earlier. */
-interface Next { v: 1; signingKey: unknown; counter: string; ttl: number; txIds: string[]; since?: string }
+/** since (I250): when the first of txIds was made (ISO). */
+interface Next { v: 1; signingKey: unknown; counter: string; ttl: number; txIds: string[]; since: string }
 const isNext = (x: any): x is Next => x?.v === 1 && x.signingKey !== undefined && typeof x.counter === 'string' && Number.isFinite(x.ttl) && Array.isArray(x.txIds);
 
 export interface AuthorityDeps {
@@ -210,7 +210,7 @@ export function createAuthority(d: AuthorityDeps) {
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
             was = { state: await vault.forContract(address).get(id) ?? null };
-            await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], ...(w ? (w.since ? { since: w.since } : {}) : { since: new Date().toISOString() }) }; }); // I100
+            await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
             await d.hold?.(address); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)

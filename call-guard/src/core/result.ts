@@ -8,7 +8,7 @@ export interface RecordedResult { value?: unknown; lost?: string }
 
 /**
  * What guard.circuitResult(r) says. known: the value as the circuit returned it (a copy). Otherwise why not, never a guess:
- * 'not-recorded' (journaled by 0.1.1-rc3 or earlier, by open() without `result`, or not a result of this guard),
+ * 'not-recorded' (journaled by open() without `result`, or not a result of this guard),
  * 'not-encodable' (the journal cannot carry it exactly, I26; `detail` says where), 'not-stored' (the call is not known to
  * have landed with its private state stored, so there is no result yet, or none at all).
  */
@@ -28,7 +28,7 @@ export function takeResult(r: unknown): RecordedResult {
 }
 /** The journaled one, as handed out: a copy, so nothing the caller holds aliases the journal's (I25). */
 export function givenResult(r: RecordedResult | undefined): CircuitResult {
-  if (!r || typeof r !== 'object') return { known: false, why: 'not-recorded', detail: 'the journal entry of this call has no return value (written by call-guard 0.1.1-rc3 or earlier, or by open() without one)' };
+  if (!r || typeof r !== 'object') return { known: false, why: 'not-recorded', detail: 'the journal entry of this call has no return value (written by open() without one)' };
   if (r.lost !== undefined) return { known: false, why: 'not-encodable', detail: `the journal cannot carry the return value exactly: ${r.lost}` };
   return { known: true, value: r.value === undefined ? undefined : decode(encode(r.value)) };
 }

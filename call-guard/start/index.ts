@@ -101,7 +101,7 @@ export interface StartOptions {
    * 'first' (default): a request on a contract with private state goes to the wallet only once a backup that holds that state
    * is in its place and the person gave a part of the recovery code back; before that it ends as 'not-sent' ('backup-first',
    * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it, and a contract without
-   * private state never waits, except for steps(): how far they are is kept on this device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup), as before 0.2.0.
+   * private state never waits, except for steps(): how far they are is kept on this device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup).
    */
   backup?: 'first' | 'remind';
   /**
@@ -204,7 +204,7 @@ export interface Recovery {
   /**
    * I55: what the circuit returned, on a request that is stored ('saved', 'refused-landed'): the press that made it never got it.
    * It stays until acknowledge() or the press that is told. Absent when there is none to give; resultMissing then says why:
-   * 'not-recorded' (made by 0.1.1-rc3 or earlier) or 'not-encodable' (a Map, a class instance... which the journal cannot carry).
+   * 'not-recorded' (nothing was noted for this one) or 'not-encodable' (a Map, a class instance... which the journal cannot carry).
    * Private data: `advice`, `detail` and the errors never carry it, and it is not enumerable: a row that is logged or sent as JSON
    * does not take it along (nor does a copy made with { ...row }: read it off the row itself).
    */
@@ -642,7 +642,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
   bare = backups.look;
-  await backups.cut(); await backups.adopt();
+  await backups.cut();
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
   const withResult = <T extends object>(row: T, r: SettleResult): T => {
     const x = guard.circuitResult(r);

@@ -2,8 +2,7 @@
 // transaction with durability 'strict' (Chrome's default is relaxed), and a call goes on only after the
 // transaction completes. create() uses add(): it fails if the key exists. put/remove check the entry id inside
 // the same transaction, so they are exact even across tabs.
-// The id is the plaintext <key>#id record written in the same transaction as the box by every version of this store
-// (since it was added, 1d50b5f, still labelled 0.1.0-rc1). I33 (나): a box without its #id cannot be checked, so
+// The id is the plaintext <key>#id record written in the same transaction as the box. I33 (나): a box without its #id cannot be checked, so
 // put/remove(key, id) refuse it with nothing changed, and get/list report it unreadable (discard(key) removes it).
 // A failed read inside the transaction aborts it: nothing is written.
 import { encode, decode } from '../core/codec.ts';

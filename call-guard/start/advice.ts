@@ -571,7 +571,7 @@ export const SAY = {
     ko: '앞서 누른 이 요청이 한 번이 아니라 여러 번 반영됐어요. 이번 것은 보내지 않았으니, 그래도 하나 더 하려면 다시 눌러 주세요.',
     en: 'This request of yours is done more than once already. This one was not sent; press again only if you still want one more.',
   },
-  /** I144: the same circuit, but not known whether the same arguments (a backup of 0.1.1-rc3 or earlier, arguments that cannot be compared). */
+  /** I144: the same circuit, but not known whether the same arguments (arguments that cannot be compared). */
   earlierLandedUnknown: {
     ko: '앞서 누른 비슷한 요청이 이미 반영됐어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 다른 요청이거나 하나 더 하려면 다시 눌러 주세요.',
     en: 'A similar request you made before is already done. It is not known whether it was this same one, so this one was not sent; press again if it is a different request or you want one more.',
@@ -1129,7 +1129,7 @@ export const NOTE = {
 // what has no name of its own: a failed connection in a browser (TypeError 'Failed to fetch' / 'Load failed'), a part of the page that is gone, the
 // ledger's own words for bytes of another version.
 const BY_NAME: Record<string, AdviceCode> = {
-  VaultNetworkError: 'store-other-network', VaultForeignNetworkError: 'store-other-network',
+  VaultNetworkError: 'store-other-network',
   VaultStateMissingError: 'state-missing',
   VaultStateMismatchError: 'state-mismatch', VaultRaceError: 'changed-elsewhere', VaultOfflineError: 'network-down',
   VaultConfigError: 'app-config', PrivateStateIdMissingError: 'app-config', VaultSigningKeysOffError: 'signing-keys-off', VaultSecretError: 'storage-unavailable',
