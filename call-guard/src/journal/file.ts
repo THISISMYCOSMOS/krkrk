@@ -78,6 +78,11 @@ export interface FileJournalOptions {
    *  looks alive (another host, a reused pid, a frozen process). A live holder refreshes it every holdStaleMs / 3.
    *  Default 30 min, the default maxBuildMs. */
   holdStaleMs?: number;
+  /**
+   * I282: another lock that everybody who opens this folder goes through (./start/node: the system's own). Given: this store makes no lock files. It has no hold(): what that would
+   * guard is the caller's Liveness to lock. put() and remove() run their short step in it: it waits for its turn, and ends with fn.
+   */
+  lock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
 }
 
 /** One encrypted file per (contract, private state). See the header for the cross-process rules. */
@@ -89,6 +94,7 @@ export class FileJournalStore implements JournalStore {
   private tagKey: () => Promise<CryptoKey>;
   readonly readOnly: boolean;
   private holdStaleMs: number;
+  private lock: FileJournalOptions['lock'];
   private me: Owner;
   /** I31 (REPORT §2 마): the salt the key was derived from, compared with the salt file by reopenable(). */
   private salt: string;
@@ -105,6 +111,7 @@ export class FileJournalStore implements JournalStore {
     if (typeof stale !== 'number' || !Number.isFinite(stale) || stale <= 0) throw new Error(`call-guard: holdStaleMs must be a finite positive number of milliseconds (got ${String(stale)})`);
     this.holdStaleMs = stale;
     this.me = nodeLiveness().me();
+    if ((this.lock = opts.lock)) (this as { hold?: unknown }).hold = undefined;
     const saltFile = path.join(dir, 'salt');
     if (this.readOnly) {
       if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`call-guard: no journal folder at ${dir}`);
@@ -283,6 +290,7 @@ export class FileJournalStore implements JournalStore {
   // ---------- locks ----------
 
   private async withOpLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    if (this.lock) return this.lock(key, fn);
     const f = path.join(this.dir, `${key}.lock`);
     const end = Date.now() + OP_LOCK_WAIT_MS;
     let token: string | null;

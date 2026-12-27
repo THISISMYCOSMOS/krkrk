@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { Device, PW, SPEC, block, edit, held, memoryWorld } from './deploy.fixture.ts';
 
-const NAME = 'unit-dapp-call-guard-deploys', names = async () => (await indexedDB.databases()).map((d) => d.name).sort();
+const NAME = 'unit-dapp-call-guard@undeployed-deploys', names = async () => (await indexedDB.databases()).map((d) => d.name).sort();
 const raw = async (name: string) => {
   const db: IDBDatabase = await new Promise((ok, no) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), out: unknown[] = [name];
   for (const store of db.objectStoreNames) { const os = db.transaction(store).objectStore(store); for (const what of [os.getAllKeys(), os.getAll()]) out.push(await new Promise((ok, no) => { what.onsuccess = () => ok(what.result); what.onerror = () => no(what.error); })); }
@@ -19,7 +19,7 @@ const io = memoryWorld(), d = new Device(io);
   console.log('ok an app that never deploys: no second database, and deployGuard is undefined');
 }
 edit(io, (w) => { w.landOnSubmit = false; }); const s = await d.open({}, own), r = await s.deploy(SPEC); assert.ok(!r.ok && r.advice.code === 'checking', r.ok ? '' : String((r.error as any)?.stack)); const [m] = d.made;
-const text = await raw(NAME); assert.ok(text.length > 500); for (const secret of [m.key.value, m.state.secret, Buffer.from(m.key.value, 'hex').toString('latin1'), PW]) for (const t of [text, await raw('unit-dapp-call-guard-journal')]) assert.ok(!t.includes(secret), 'a secret lies in the database as it is');
+const text = await raw(NAME); assert.ok(text.length > 500); for (const secret of [m.key.value, m.state.secret, Buffer.from(m.key.value, 'hex').toString('latin1'), PW]) for (const t of [text, await raw('unit-dapp-call-guard@undeployed-journal')]) assert.ok(!t.includes(secret), 'a secret lies in the database as it is');
 assert.ok(s.deployGuard && (await s.deployGuard.pending()).entries.length === 1); assert.equal((await s.guard.pending()).entries.length, 0, 'not in the journal of calls, which older versions read too'); s.stop();
 console.log('ok a deployment is journaled in a database of its own, sealed: no signing key and no private state readable in it');
 { // a browser that cannot list its databases, or lists them only with an error

@@ -59,12 +59,12 @@ test('every record of the start path is looked at when a page starts (I242): one
   assert.ok(kept.size >= 9, [...kept].join()); assert.deepEqual([...kept].filter((x) => !looked.includes(x)), []);
 });
 test('"app-outdated" has two meanings, and each has its own sentence: the store was written by a newer version of the app or of call-guard, and the network is a newer one', async () => {
-  const io = memoryWorld(), b = new Browser(io); await usedStart(b); const l = b.levels.get(`${b.name}-call-guard`)!, { levelPrivateStateProvider } = await import('@midnightntwrk/midnight-js-level-private-state-provider') as any, { deviceSecret } = await import('../vault/index.ts');
-  const raw = levelPrivateStateProvider({ midnightDbName: `${b.name}-call-guard`, privateStoragePasswordProvider: deviceSecret(`${b.name}-call-guard`), accountId: b.coin, levelFactory: () => l }).forContract('0'.repeat(64)); await raw.set('cg~vault', { ...await raw.get('cg~vault'), v: 4 });
+  const io = memoryWorld(), b = new Browser(io); await usedStart(b); const l = b.levels.get(`${b.name}-call-guard@undeployed`)!, { levelPrivateStateProvider } = await import('@midnightntwrk/midnight-js-level-private-state-provider') as any, { deviceSecret } = await import('../vault/index.ts');
+  const raw = levelPrivateStateProvider({ midnightDbName: `${b.name}-call-guard@undeployed`, privateStoragePasswordProvider: deviceSecret(`${b.name}-call-guard@undeployed`), accountId: b.coin, levelFactory: () => l }).forContract('0'.repeat(64)); await raw.set('cg~vault', { ...await raw.get('cg~vault'), v: 4 });
   for (const lang of ['ko', 'en'] as const) { b.lang = lang; const e = await b.refused(); assert.deepEqual([e.advice.code, e.advice.text, e.setAside], ['app-outdated', SAY.pageOld[lang], undefined], 'to begin afresh would leave good data behind'); }
   for (const e of upgraded()) { const a = adviceForFailure(new Error('x', { cause: e }), 'start-failed', 'en'); assert.deepEqual([a.code, a.text], ['app-outdated', textOf('app-outdated', 'en')], e.name); }
 });
-const voter = (v: number) => ({ version: v, migrate: migrate(v) }), left = (b: Browser) => forget(`call-guard-vault-secret:${b.name}-call-guard`), ask = 'device-secret-changed';
+const voter = (v: number) => ({ version: v, migrate: migrate(v) }), left = (b: Browser) => forget(`call-guard-vault-secret:${b.name}-call-guard@undeployed`), ask = 'device-secret-changed';
 test('setAside() x everything an app gives: a named request with a value of its own comes back with the backup of the old version, is waited for by the new one, and is not sent twice', async () => {
   for (const respelled of [false, true]) {
     const io = memoryWorld(), b = new Browser(io); b.hooks.nextState = (cur) => ({ ...cur, votes: cur.votes + 1 }); { const s = await b.start(), code = await b.ready(s); assert.ok(code); const j = await s.joinAsNew(VOTING, { votes: 0, secret: 's' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1n)).ok);

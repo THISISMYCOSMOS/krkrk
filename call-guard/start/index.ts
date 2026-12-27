@@ -26,7 +26,7 @@ import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
 import { otherScope } from '../src/core/decide.ts';
-import { accountHere, usual } from './spelling.ts';
+import { usual } from './spelling.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
 import { batchArgs } from '../src/batch.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
@@ -488,10 +488,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');
     return String(k);
   });
+  const accountId = accountText(spelled); // I281: the account is the bytes of the key, not the way this wallet writes them
 
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
-  asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${name}-call-guard-aside`, accountText(spelled))); where = await stage('storage-unavailable', async () => await asides?.get() ?? null);
-  const base = baseOf(name, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
+  asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${baseOf(name, networkId)}-aside`, accountId)); where = await stage('storage-unavailable', async () => await asides?.get() ?? null);
+  const base = baseOf(name, networkId, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
   const password = env.password ?? deviceSecret(base);
   const journalPassword = await stage('storage-unavailable', () => password());
   const journal = env.journal ?? new IndexedDbJournalStore(`${base}-journal`, journalPassword);
@@ -501,9 +502,6 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   const deploysName = `${base}-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploysHere = () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal);
-  // I232: the account is the key, not the way this wallet writes it today: the spelling this device has data under
-  const accountId = await stage('start-failed', () => accountHere(spelled, networkId, { dbName: base, ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
-    open: async () => (await there(deploysName, deployJournal) ? (await deploysHere()!.list()).entries : []).flatMap((e) => (e.scope === undefined || e.landed !== undefined ? [] : [e.scope])) }));
   let bare = () => {}; // I208: set when there is somebody to tell
   const made = await stage('start-failed', () => createVault({
     name: base, accountId, password, networkId,
@@ -932,7 +930,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       checkSpec(spec); checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       if (adopt !== undefined && typeof adopt !== 'function') throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey, journal } of the version before; for a spec without a privateStateId only { journal }');
       const open = (adopt ? undefined : untaken.get(whose(spec))) ?? await deploying(spec); if (open) return open;
-      const id = spec.privateStateId ?? '', looked = whose(spec), left = (no: NotJoined) => { if (isUntaken(no.error)) untaken.set(looked, no); return no; }, asked: Seen = {}, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(vault.scope, networkId), waitMs: t.contractWaitMs ?? 30_000 };
+      const id = spec.privateStateId ?? '', looked = whose(spec), left = (no: NotJoined) => { if (isUntaken(no.error)) untaken.set(looked, no); return no; }, asked: Seen = {}, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(spelled, networkId), waitMs: t.contractWaitMs ?? 30_000 };
       /** I280: before anything is written or sent. */
       const inOld = async () => {
         if (!adopt || asked.clear || sinceSeen.has(looked)) return null;

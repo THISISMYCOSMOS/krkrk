@@ -28,8 +28,8 @@ export class Browser {
   async ready(s: StartSession): Promise<string> { const b = await s.setUpBackup(); assert.ok(b.ok, b.advice.text); if (!b.ok) throw 0; if (!b.confirmed) { const c = await s.confirmCode(b.code.split('-')[s.codeQuestion().group - 1]); assert.ok(c.ok, c.advice.text); } this.codes.push(b.code); return b.code; }
   /** Everything in every database of the set that was used first (the device secret apart: a new one is drawn where it is gone), as text. */
   async dump(): Promise<string> {
-    const out: unknown[] = []; for (const [n, l] of [...this.levels].sort()) if (!/-call-guard-\d/.test(n)) { if (l.status !== 'open') await l.open(); out.push(n, await l.iterator().all()); }
-    for (const { name } of (await indexedDB.databases()).sort((a, b) => (a.name! < b.name! ? -1 : 1))) if (name!.includes(this.name) && !/-call-guard-(\d|aside)|^call-guard-vault-secret/.test(name!)) {
+    const out: unknown[] = []; for (const [n, l] of [...this.levels].sort()) if (!/-call-guard@undeployed@\d/.test(n)) { if (l.status !== 'open') await l.open(); out.push(n, await l.iterator().all()); }
+    for (const { name } of (await indexedDB.databases()).sort((a, b) => (a.name! < b.name! ? -1 : 1))) if (name!.includes(this.name) && !/-call-guard@undeployed(@\d|-aside)|^call-guard-vault-secret/.test(name!)) {
       const db: IDBDatabase = await new Promise((y, n) => { const r = indexedDB.open(name!); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); });
       for (const t of db.objectStoreNames) { const s = db.transaction(t).objectStore(t); for (const q of [s.getAllKeys(), s.getAll()]) out.push(name, t, await new Promise((y, n) => { q.onsuccess = () => y(q.result); q.onerror = () => n(q.error); })); } db.close();
     }

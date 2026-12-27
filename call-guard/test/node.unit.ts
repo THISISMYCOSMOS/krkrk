@@ -36,7 +36,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   (fs as any).linkSync = () => { throw Object.assign(new Error('EPERM: operation not permitted, link'), { code: 'EPERM', syscall: 'link' }); }; syncBuiltinESMExports();
   try { await refused(openNode(w, { backupDir, recoveryCode }), 'app-config', /hard links.*Nothing was sent/); } finally { (fs as any).linkSync = real; syncBuiltinESMExports(); }
   const file = path.join(tmp(), 'file'); writeFileSync(file, ''); await refused(openNode({ ...w, dir: file }, { backupDir, recoveryCode }), 'app-config', /cannot be written.*Nothing was sent/);
-  const s = await openNode(w, { backupDir, recoveryCode }); assert.deepEqual(readdirSync(path.join(w.dir, 'node-dapp-call-guard')).filter((f) => f.startsWith('.')), []); await s.close();
+  const s = await openNode(w, { backupDir, recoveryCode }); assert.deepEqual(readdirSync(path.join(w.dir, 'node-dapp-call-guard@undeployed')).filter((f) => f.startsWith('.')), []); await s.close();
   ok('I225 a dir on a disk without hard links, or that cannot be written to: a sentence with what to do, before anything');
 }
 

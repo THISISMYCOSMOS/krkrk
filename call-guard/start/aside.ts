@@ -2,7 +2,7 @@
 // the stores has changed, a record of them is damaged and has no copy, and the network was made anew under the same name (a devnet, a testnet that was reset).
 //  - Never by itself: the start is refused, and StartError carries setAside(). A wrong indexerUri or half a minute of trouble must not begin anybody anew.
 //  - Nothing is removed or written over: one small record outside the vault says which set of stores counts for this account, and the next set has names of its
-//    own (`<name>-call-guard-1-journal`). Without that record the first set counts again.
+//    own (`<name>-call-guard@<network>@1-journal`). Without that record the first set counts again.
 //  - Is there a set of the network the app is on now among those that were left (the wrong indexerUri is right again), setAside() goes back to that one.
 // The backup's place and its code do not depend on the set: a restore finds them.
 import type { KnownNetwork } from '../vault/errors.ts';
@@ -11,8 +11,8 @@ import type { KnownNetwork } from '../vault/errors.ts';
 export interface Aside { id: string; v: 1; now: number; nets: Record<string, string> }
 /** how: what the reader does where there is no button "OK" (./node); after the sentence that says what is so. */
 export interface AsideStore { get(): Promise<Aside | null>; set(r: Aside): Promise<unknown>; how?: Record<'aside' | 'asideReset' | 'asideBack', Record<'ko' | 'en', string>> }
-/** What the names of a set begin with. */
-export const baseOf = (name: string, n = 0): string => `${name}-call-guard${n > 0 ? `-${n}` : ''}`;
+/** What the names of a set begin with. I281: each network has its own from the first day (its name written so that it cannot be mistaken for another one's, in a file's name too). */
+export const baseOf = (name: string, networkId: string, n = 0): string => `${name}-call-guard@${encodeURIComponent(networkId.toLowerCase())}${n > 0 ? `@${n}` : ''}`;
 const nameOf = (n: KnownNetwork | undefined): string | undefined => (n?.genesis === undefined ? undefined : `${n.networkId} ${n.genesis} ${(n as { origin?: string }).origin ?? ''}`);
 /** The same network; an origin counts where both have one, as in the vault. */
 const same = (a: string, b: string) => { const [x, y] = [a.split(' '), b.split(' ')]; return x[0] === y[0] && x[1] === y[1] && (!x[2] || !y[2] || x[2] === y[2]); };

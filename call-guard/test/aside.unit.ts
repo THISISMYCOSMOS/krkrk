@@ -20,7 +20,7 @@ const part = async (n: string, f: () => Promise<void>) => { if (!only || only ==
 await part('key', async () => {
   for (const lang of ['ko', 'en'] as const) {
     const io = memoryWorld(), b = new Browser(io); b.lang = lang; const { code, now } = await used(b);
-    await forget(`call-guard-vault-secret:${b.name}-call-guard`); // the browser cleared it
+    await forget(`call-guard-vault-secret:${b.name}-call-guard@undeployed`); // the browser cleared it
     const was = await press(b, SAY.keyGone[lang], NOTE.aside[lang], 'device-secret-changed');
     const s = await b.start(); assert.deepEqual(s.recovered, []); const j = await s.join(SPEC); assert.ok(!j.ok && j.advice.code === 'state-missing', 'empty');
     const r = await s.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); const c = await join(s); assert.deepEqual(await state(s), now); assert.ok((await c.vote(2n)).ok); assert.equal((await state(s)).votes, 2); s.stop();
@@ -31,9 +31,9 @@ await part('key', async () => {
 
 /** One record of ours is no longer readable, in the store and in its second copy (as: under another record's name, for one this device has not written). */
 async function damage(b: Browser, which: string, as = which): Promise<number> {
-  const l = b.levels.get(`${b.name}-call-guard`)!; if (l.status !== 'open') await l.open(); let n = 0, bad = (v: string) => `${v.slice(0, 60)}${v[60] === 'A' ? 'B' : 'A'}${v.slice(61)}`;
+  const l = b.levels.get(`${b.name}-call-guard@undeployed`)!; if (l.status !== 'open') await l.open(); let n = 0, bad = (v: string) => `${v.slice(0, 60)}${v[60] === 'A' ? 'B' : 'A'}${v.slice(61)}`;
   for (const [k, v] of await l.iterator().all()) if (k.includes(`r~${which}`) || k.includes(which)) { await l.put(k.replace(which, as), bad(v)); n++; }
-  for (const { name } of await indexedDB.databases()) if (name === `${b.name}-call-guard-copies`) {
+  for (const { name } of await indexedDB.databases()) if (name === `${b.name}-call-guard@undeployed-copies`) {
     const db: IDBDatabase = await new Promise((y, no) => { const r = indexedDB.open(name!); r.onsuccess = () => y(r.result); r.onerror = () => no(r.error); }), t = db.transaction([...db.objectStoreNames], 'readwrite');
     for (const st of t.objectStoreNames) { const o = t.objectStore(st), ks: IDBValidKey[] = await new Promise((y) => { const r = o.getAllKeys(); r.onsuccess = () => y(r.result); }); for (const k of ks) if (String(k).includes(which) || as !== which) { const q = o.get(k); q.onsuccess = () => { if (String(k).includes(which)) o.delete(k); }; } }
     await new Promise((y) => { t.oncomplete = y; }); db.close();
@@ -79,11 +79,11 @@ await part('reset', async () => {
 await part('open page', async () => {
   const io = memoryWorld(), b = new Browser(io), s = await b.start(); await b.ready(s); const c = await fresh(s); assert.ok((await c.vote(1n)).ok); const n = Object.keys(io.read().landed).length;
   other(io, NEW); const r = await c.vote(2n); assert.deepEqual([r.ok, r.status, r.advice.code, r.advice.text, r.sendAgain], [false, 'not-sent', 'store-other-network', SAY.networkMoved.en, false]); assert.equal(Object.keys(io.read().landed).length, n); s.stop(); other(io);
-  // a wallet on another network is another matter: it can be switched back, and no data is put aside for it
-  b.networkId = 'preview'; const p = await b.start(), j = await p.join(SPEC); assert.ok(!j.ok); if (!j.ok) assert.equal(j.advice.text, textOf('store-other-network', 'en')); p.stop(); b.networkId = 'undeployed'; const q = await b.start(); await join(q); q.stop();
+  // an app on another network is another matter: stores of its own (I281), and no data is put aside for it
+  b.networkId = 'preview'; const p = await b.start(), j = await p.join(SPEC); assert.ok(!j.ok); if (!j.ok) assert.equal(j.advice.text, textOf('state-missing', 'en')); p.stop(); b.networkId = 'undeployed'; const q = await b.start(); await join(q); q.stop();
   // nobody can be asked: no start is refused for that, and nothing is offered
   edit(io, (w) => { w.offline = true; }); const o = await b.start(); o.stop(); edit(io, (w) => { w.offline = false; });
-  ok('a page that is open while the network is made anew says so and sends nothing; a wallet on another network, and no network at all, are no reason to begin afresh');
+  ok('a page that is open while the network is made anew says so and sends nothing; an app on another network, and no network at all, are no reason to begin afresh');
 });
 
 await part('accounts', async () => {
@@ -102,7 +102,7 @@ await part('own stores', async () => { // an app that gives its own journal and 
 await part('entry', async () => { // one entry of the journal is damaged: it is in the way of its private state for good, and the backup has that request
   const io = memoryWorld(), b = new Browser(io), s0 = await b.start(), code = await b.ready(s0), c0 = await fresh(s0); assert.ok((await c0.vote(1n)).ok);
   edit(io, (w) => { w.landOnSubmit = false; }); const r0 = await c0.vote(2n); assert.equal(r0.status, 'waiting'); s0.stop(); await new Promise((r) => { setTimeout(r, 50); });
-  const db: IDBDatabase = await new Promise((y, n) => { const r = indexedDB.open(`${b.name}-call-guard-journal`); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); }); let hit = 0;
+  const db: IDBDatabase = await new Promise((y, n) => { const r = indexedDB.open(`${b.name}-call-guard@undeployed-journal`); r.onsuccess = () => y(r.result); r.onerror = () => n(r.error); }); let hit = 0;
   for (const t of db.objectStoreNames) { const st = db.transaction(t, 'readwrite').objectStore(t), keys: IDBValidKey[] = await new Promise((y) => { const q = st.getAllKeys(); q.onsuccess = () => y(q.result); }); for (const k of keys) { const v: any = await new Promise((y) => { const q = st.get(k); q.onsuccess = () => y(q.result); }); if (typeof v === 'string' && v.length > 300) { await new Promise((y) => { const q = st.put(`${v.slice(0, 80)}${v[80] === 'A' ? 'B' : 'A'}${v.slice(81)}`, ...(st.keyPath ? [] : [k])); q.onsuccess = y; }); hit++; } } }
   db.close(); assert.ok(hit > 0);
   const s = await b.start(), row = s.recovered.find((x) => x.outcome === 'unreadable')!; assert.ok(row, JSON.stringify(s.recovered.map((x) => x.outcome))); assert.equal(row.advice.text, SAY.entryGone.en); assert.equal(typeof row.acknowledge, 'function');
@@ -113,14 +113,14 @@ await part('entry', async () => { // one entry of the journal is damaged: it is 
 
 await part('node', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'cg-aside-')); process.on('exit', () => rmSync(root, { recursive: true, force: true })); process.removeAllListeners('warning'); let n = 0;
-  const machine = () => { const at = path.join(root, `m${++n}`), world = path.join(at, 'world'), dir = path.join(at, 'data'); return { world, dir, backupDir: path.join(at, 'backup'), io: dirWorld(world), open: (opts: any = {}) => openNode({ world, dir }, { recoveryCode: CODE, backupDir: path.join(at, 'backup'), ...opts }), tree: () => (readdirSync(path.join(dir, 'node-dapp-call-guard'), { recursive: true }) as string[]).filter((f) => !/locks|LOG|LOCK/.test(f)).sort().filter((f) => statSync(path.join(dir, 'node-dapp-call-guard', f)).isFile()).map((f) => [f, readFileSync(path.join(dir, 'node-dapp-call-guard', f), 'base64')]) }; };
+  const machine = () => { const at = path.join(root, `m${++n}`), world = path.join(at, 'world'), dir = path.join(at, 'data'); return { world, dir, backupDir: path.join(at, 'backup'), io: dirWorld(world), open: (opts: any = {}) => openNode({ world, dir }, { recoveryCode: CODE, backupDir: path.join(at, 'backup'), ...opts }), tree: () => (readdirSync(path.join(dir, 'node-dapp-call-guard@undeployed'), { recursive: true }) as string[]).filter((f) => !/locks|LOG|LOCK/.test(f)).sort().filter((f) => statSync(path.join(dir, 'node-dapp-call-guard@undeployed', f)).isFile()).map((f) => [f, readFileSync(path.join(dir, 'node-dapp-call-guard@undeployed', f), 'base64')]) }; };
   const no = async (m: ReturnType<typeof machine>, opts: any = {}): Promise<StartError> => { const e = await m.open(opts).then(async (s: StartSession) => { await s.close(); return null; }, (x: unknown) => x); assert.ok(e instanceof StartError, String(e)); return e; };
   { // the password is lost
     const m = machine(), s = await m.open(), c = await fresh(s); assert.ok((await c.vote(1n)).ok); const now = await state(s); await s.close(); const was = m.tree();
     const NEXT = { password: 'Another-Long-Password-2026' }; let e = await no(m, NEXT); e = await no(m, NEXT); assert.equal(e.advice.code, 'device-secret-changed'); assert.match(e.advice.text, /^This folder is locked with another password\. Give the one it was started with\..* setAside\(\) /); assert.deepEqual(m.tree(), was);
     const back = await m.open(); await back.close(); await e.setAside!(); const t = await m.open(NEXT); await join(t); assert.deepEqual(await state(t), now, 'from the backup, by itself: the same recoveryCode'); assert.ok((await (await join(t)).vote(2n)).ok); await t.close();
-    const u = await m.open(NEXT); await join(u); assert.equal((await state(u)).votes, 2); await u.close(); assert.ok(readdirSync(m.dir).includes('node-dapp-call-guard') && readdirSync(m.dir).includes('node-dapp-call-guard-1'));
-    const f = path.join(m.dir, 'node-dapp-call-guard-aside.json'); writeFileSync(f, '{"v":1'); await assert.rejects(m.open(NEXT), /node-dapp-call-guard-aside\.json cannot be read/);
+    const u = await m.open(NEXT); await join(u); assert.equal((await state(u)).votes, 2); await u.close(); assert.ok(readdirSync(m.dir).includes('node-dapp-call-guard@undeployed') && readdirSync(m.dir).includes('node-dapp-call-guard@undeployed@1'));
+    const f = path.join(m.dir, 'node-dapp-call-guard@undeployed-aside.json'); writeFileSync(f, '{"v":1'); await assert.rejects(m.open(NEXT), /node-dapp-call-guard@undeployed-aside\.json cannot be read/);
   }
   { // the network was made anew
     const m = machine(), s = await m.open(), c = await fresh(s); assert.ok((await c.vote(1n)).ok); const now = await state(s); await s.close(); const gen = (g?: string) => ({ chain: undefined, g }); void gen;

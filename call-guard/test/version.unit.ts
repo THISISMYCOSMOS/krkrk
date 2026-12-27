@@ -42,7 +42,7 @@ const leave = (p: Page) => { p.s.stop(); p.closed = true; };
 const same = async (p: Page, f: () => Promise<unknown>) => { const was = JSON.stringify(await rawVault(p.s.vault).meta(A, ID)); await f(); assert.equal(JSON.stringify(await rawVault(p.s.vault).meta(A, ID)), was, 'the old page wrote'); };
 const OLD = 'app-outdated pageOld';
 /** The store as it is on the disk, with nothing of call-guard between: what a version before this reads. */
-const diskOf = async (d: PayDevice, scope: string) => { const s = (await import('@midnightntwrk/midnight-js-level-private-state-provider') as any).levelPrivateStateProvider({ midnightDbName: 'unit-dapp-call-guard', privateStoragePasswordProvider: () => PW, accountId: scope, levelFactory: () => d.level }); return { header: s.forContract('0'.repeat(64)), state: () => s.forContract(A).get(ID) as Promise<any> }; };
+const diskOf = async (d: PayDevice, scope: string) => { const s = (await import('@midnightntwrk/midnight-js-level-private-state-provider') as any).levelPrivateStateProvider({ midnightDbName: 'unit-dapp-call-guard@undeployed', privateStoragePasswordProvider: () => PW, accountId: scope, levelFactory: () => d.level }); return { header: s.forContract('0'.repeat(64)), state: () => s.forContract(A).get(ID) as Promise<any> }; };
 /** 0.1.1-rc5 on this device. */
 async function rc5(w: World, d: PayDevice, o: Record<string, unknown> = {}): Promise<{ s: StartSession; f: Fault }> {
   const old = await (await import('./rc5.ts')).rc5<typeof import('../start/index.ts')>('start/index.ts'), f = new Fault(), hooks = w.hooksOf(d, f);

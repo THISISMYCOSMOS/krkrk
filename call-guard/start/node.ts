@@ -3,9 +3,9 @@
 // thread that shares it. What differs is who "the person" is. In a browser somebody reads a code, writes it down and gives a part of it
 // back. Here that is the operator, once: at a terminal, or as a secret the app is started with (recoveryCode). The rule stays the same:
 // no request on private state leaves before a backup of it is somewhere else and somebody has the code.
-//   <dir>/<name>-call-guard/journal, deploys, payments   the open requests          level    the official private state store
-//                          /copies                       the second place of every value     locks    see filelocks.ts
-//   <dir>/<name>-call-guard-aside.json                   only after setAside() (aside.ts): which of these folders counts now (<name>-call-guard-1, ...)
+//   <dir>/<name>-call-guard@<network>/journal, deploys, payments   the open requests   level    the official private state store
+//                                    /copies   the second place of every value         locks    see filelocks.ts
+//   <dir>/<name>-call-guard@<network>-aside.json   only after setAside() (aside.ts): which of these folders counts now (<name>-call-guard@<network>@1, ...)
 import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore } from '../src/journal/file.ts';
@@ -116,6 +116,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, ...own } = env;
   if (typeof dir !== 'string' || !dir) throw new Error('call-guard/start/node: dir (the folder everything is kept in) is required');
   if (typeof opts.name !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(opts.name)) throw new Error('call-guard/start: name must be 1-64 letters, digits, ".", "_" or "-"');
+  const networkId = opts.providers?.config?.networkId; if (typeof networkId !== 'string' || !networkId) throw new Error('call-guard/start: providers.config.networkId is required (midnight-js MidnightConfig)');
   if (backupDir !== undefined && (typeof backupDir !== 'string' || !backupDir)) throw new Error('call-guard/start/node: backupDir must be a folder');
   if (backupDir !== undefined && opts.backupStore) throw new Error('call-guard/start/node: give backupDir or backupStore, not both');
   const lang: Lang = opts.lang ?? (String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en');
@@ -127,8 +128,8 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   if (code === null) throw no('notACode', 'recoveryCode cannot be read');
   if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');
 
-  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${opts.name}-call-guard-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : e; });
-  const root = path.join(path.resolve(dir), baseOf(opts.name, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
+  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : e; });
+  const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }
   let store: BackupStore | undefined = opts.backupStore;
@@ -145,8 +146,9 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
     if (!(e instanceof WrongPasswordError)) throw e; const said = no('otherPassword', 'the password does not open this folder', 'device-secret-changed', e);
     throw new StartError({ ...said.advice, text: `${said.advice.text} ${SAYS.lostPassword[lang]} ${SAYS.aside[lang]}` }, said.cause, leave(aside, was).go);
   }
+  const journal = (x: string) => new FileJournalStore(at(x), password, { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) }); // I282: one lock counts, the system's
   const made: StartEnvironment = {
-    journal: new FileJournalStore(at('journal'), password), deployJournal: new FileJournalStore(at('deploys'), password), transferJournal: new FileJournalStore(at('payments'), password),
+    journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
     copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: true, ...(code ? { code } : {}), ...own,
   };
   const pieces = wrap ? wrap(made) : made;

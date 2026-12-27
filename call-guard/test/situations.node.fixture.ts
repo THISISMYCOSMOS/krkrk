@@ -20,7 +20,7 @@ process.removeAllListeners('warning'); // (one disk, and many pages that listen 
 const ALL = mkdtempSync(path.join(tmpdir(), 'cg-situations-')); process.on('exit', () => rmSync(ALL, { recursive: true, force: true }));
 const folders = new WeakMap<Device, string>(); let made = 0;
 export const folderOf = (d: Device): string => { let f = folders.get(d); if (!f) folders.set(d, f = path.join(ALL, `device-${++made}`)); return f; };
-const rootOf = (d: Device) => path.join(folderOf(d), 'unit-dapp-call-guard');
+const rootOf = (d: Device) => path.join(folderOf(d), 'unit-dapp-call-guard@undeployed');
 
 /** Before each write one step, with the names of test/deploy.fixture.ts; a dead process reads nothing either. */
 function journalOf(inner: FileJournalStore, life: Life, name: string, dir: string): JournalStore {
@@ -28,7 +28,7 @@ function journalOf(inner: FileJournalStore, life: Life, name: string, dir: strin
   return new Proxy(inner, {
     get: (j: any, k) => ({
       create: async (e: any) => { life.step(`${name} create ${e.phase}`); return j.create(e); }, put: async (e: any) => { life.step(`${name} put ${step(e)}`); return j.put(e); }, remove: async (...a: any[]) => { life.step(`${name} remove`); return j.remove(...a); },
-      get: async (key: string) => { life.live(); return j.get(key); }, list: async () => { life.live(); return j.list(); }, hold: async (key: string) => { life.live(); return j.hold(key); },
+      get: async (key: string) => { life.live(); return j.get(key); }, list: async () => { life.live(); return j.list(); },
     } as any)[k] ?? (typeof j[k] === 'function' ? j[k].bind(j) : j[k]),
     /** `d.journal.m = new Map()`: it was all deleted under the page. */ set: (_j, k) => { if (k === 'm') for (const f of readdirSync(dir)) if (f.endsWith('.entry')) rmSync(path.join(dir, f)); return true; },
   }) as JournalStore;
@@ -53,7 +53,6 @@ Device.node = {
   heir(from, to) {
     folders.set(to, folderOf(from)); const root = rootOf(from), q = path.join(root, 'locks', 'q');
     for (const f of existsSync(q) ? readdirSync(q) : []) rmSync(path.join(q, f), { force: true });
-    for (const sub of ['journal', 'deploys', 'payments']) for (const f of existsSync(path.join(root, sub)) ? readdirSync(path.join(root, sub)) : []) if (/\.(hold|lock|brk)$/.test(f)) rmSync(path.join(root, sub, f), { force: true });
   },
 };
 
