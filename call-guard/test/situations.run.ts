@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 export interface Cell { say(s: string): void; /** The same, for a cell that runs a scene many times: once each. */ also(s: string): void; world?: { hits: number; why: Record<string, number> }; hits: number; /** It is not kept, as docs/LIMITS.md says under this number (or heading). `what`: 'loss' or 'double' when private state is lost, or done twice, and nobody is told. */ limit(n: string, what?: 'loss' | 'double'): void }
 export interface Job { row: string; col: string; run: (c: Cell) => Promise<void> }
 /** MUTANT=1 (test/situations.mutants.ts): what is not as the table is said at once, a cell is run again once, and one that hangs is left sooner. */
-const MUTANT = !!process.env.MUTANT, cellMs = (col: string) => (col === 's-fail' ? 300_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write)
+const MUTANT = !!process.env.MUTANT, cellMs = (col: string) => (col === 's-fail' ? 900_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write: two minutes alone, over five on a busy machine)
 const TABLE = new URL('../docs/status/cells.json', import.meta.url);
 
 export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process.env.LANES ?? 3)): Promise<void> {
