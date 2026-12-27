@@ -164,6 +164,14 @@ try {
   assert.deepEqual([await t(A.page, 'votes'), await t(B.page, 'votes'), chainOf()], ['4', '5', '6']);
   ok('3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten');
 
+  // 3b. I306: two tabs. The first one's request waits for its block, the second is opened: its button is off. The block comes: both buttons are back
+  const T = await boot('T'); await press(T.page, 'new'); await backup(T); await press(T.page, 'vote'); await written();
+  hold = true; const nT = submits, wasT = await text(T.page, 'done'); await press(T.page, 'vote', false); while (submits === nT) await sleep(20);
+  const T2 = await open(T), offT = (p: any) => p.locator('#vote').isDisabled(); for (let i = 0; !await offT(T2); i++) { assert.ok(i < 100, 'the button of the second tab is off while the first one waits'); await sleep(50); }
+  release(); await T.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, wasT, { timeout: 30_000 }); assert.equal(await text(T.page, 'say'), 'Done.'); const tT = Date.now(); while (await offT(T2)) { assert.ok(Date.now() - tT < 5_000, 'the second tab still has its button off 5 s after the first one said "Done."'); await sleep(20); }
+  const msT = Date.now() - tT; assert.equal(await t(T2, 'votes'), '2'); await press(T2, 'vote'); assert.equal(await text(T2, 'say'), 'Done.'); assert.equal(await t(T2, 'votes'), '3'); await kill(T); drop(T);
+  ok(`3b two tabs: the second one's button is back ${msT} ms after the first one said "Done.", and its own request goes`);
+
   // 4. the middle of a call: handed over, not in a block, backed up, the device is gone; it lands; another device finishes it
   const C = await boot('C'); const mark = count.size; await press(C.page, 'new'); await backup(C); await press(C.page, 'vote');
   hold = true; const n = submits; await press(C.page, 'vote', false); while (submits === n) await sleep(20); await sleep(200);
