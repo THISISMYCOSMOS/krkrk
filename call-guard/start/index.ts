@@ -532,7 +532,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of });
-  const account = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }); // I199
+  const asked = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }), account: typeof asked = (when) => (when === 'hand-over' ? reads.ask(() => asked(when)) : asked(when)); // I199 (I300: a request that is sent again while it starts)
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string | object, Recovery>(); let last: SettleResult[] = [];
   const restoredWith: Partial<Record<'calls' | 'deploys', SettleResult[]>> = {};
@@ -607,8 +607,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
   const openOn = async (address: string, id: string) => (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
   const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60) };
-  const settleAll = async (): Promise<SettleResult[]> => {
-    try { return await guard.reconcile({ deadlineMs: 20_000 }); }
+  const settleAll = async (o?: { wait: false }): Promise<SettleResult[]> => {
+    try { return await guard.reconcile({ deadlineMs: 20_000, ...o }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
   };
   const telling = afterwards(t.toldMs ?? 100), clears = (x: unknown) => { const f = guard.told(x); return f && (async () => { await f(); backups.look(); }); }; // I206
@@ -640,7 +640,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
     return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
   };
-  const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
+  const tools = env.authority ?? authorityTools(() => given.publicDataProvider), keyTools: AuthorityTools = Object.assign(Object.create(tools), { now: (address: string) => reads.ask(() => tools.now(address)) }); // (I300)
   const deploys = createDeploys({
     ...release, ...holding(true),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: { chain },
@@ -703,12 +703,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const ids = new Set(rs.map((r) => r.entry?.id));
     return inOrder([...rs, ...(await keepNews(rs)).filter((x) => !ids.has(x.r.entry!.id)).map((x) => (x.deploy ? deploys.tag([x.r])[0] : x.r))]);
   };
-  const settleEvery = async () => (await Promise.all([settleAll(), deploys.settle()])).flat();
+  const settleEvery = async (o?: { wait: false }) => (await Promise.all([settleAll(o), deploys.settle(o)])).flat();
   async function recover(): Promise<Recovery[]> {
     const rs = await settleEvery(), far = await steps.settleAll(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
     return [...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
   }
-  const all = await withNews(await stage('start-failed', settleEvery)), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
+  const all = await withNews(await stage('start-failed', () => settleEvery({ wait: false }))), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(); let during: SettleResult[] | null = null;

@@ -10,7 +10,7 @@ export function firstReads(chain: ChainReader, o: { ms: number; sayMs: number; w
     if (over) return ask();
     if (what !== null && kept.has(what)) return kept.get(what) as T;
     if (till === Infinity) { till = performance.now() + o.ms; said = setTimeout(() => { if (!over) o.wait(); }, o.sayMs); }
-    let t: ReturnType<typeof setTimeout> | undefined; const late = () => new Error('call-guard/start: the indexer has not answered in time', { cause: new TypeError('fetch failed') });
+    let t: ReturnType<typeof setTimeout> | undefined; const late = () => new Error('call-guard/start: no answer in time', { cause: new TypeError('fetch failed') });
     const left = till - performance.now(); if (left <= 0) throw late();
     try {
       const x = await Promise.race([ask(), new Promise<never>((_, no) => { t = setTimeout(() => no(late()), left); })]);
@@ -20,6 +20,8 @@ export function firstReads(chain: ChainReader, o: { ms: number; sayMs: number; w
   return {
     // (looked up at each call, and only there when the app's reader has it: a reader without identity() is another kind of reader)
     chain: { observe: (...a) => read(null, () => chain.observe(...a)), genesis: () => read('genesis', () => chain.genesis()), ...(typeof chain.identity === 'function' ? { identity: () => read('identity', () => chain.identity!()) } : {}) } satisfies ChainReader as ChainReader,
+    /** Whatever else it waits for (I300): the wallet's account before a request is sent again, the key a contract takes. */
+    ask: <T>(f: () => Promise<T>) => read(null, f),
     /** It has started, or it was refused. */
     done: () => { over = true; kept.clear(); clearTimeout(said); },
   };
