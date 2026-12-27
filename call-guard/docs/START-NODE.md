@@ -13,7 +13,7 @@ const cg = await startCallGuardNode({ providers, name: 'my-dapp', indexerUri: IN
   password: process.env.STORE_PASSWORD!,    // dir을 잠그는 비밀번호. 16자 이상이고, 바꿀 수 없어요
   recoveryCode: process.env.RECOVERY_CODE,  // `npx call-guard code`로 한 번 만들어요. 백업은 이것으로 잠겨요
   backupDir: process.env.BACKUP_DIR,        // 다른 디스크나 공유 폴더. 아니면 backupStore(S3, 데이터베이스)
-  onChange: (rs) => { for (const r of rs) log(r.advice.text); }, // "확인하고 있어요"라던 요청이 어떻게 됐는지. 하나에 한 번만 와요
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') log(r.advice.text); }, // "확인하고 있어요"라던 요청이 어떻게 됐는지. 하나에 한 번만 와요
 }).catch((e) => { log(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김, 비밀번호가 다름
 for (const r of cg.recovered) log(r.advice.text); // 지난번에 끊긴 요청마다 문장 하나
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
@@ -55,6 +55,7 @@ async function vote(choice: number) {
 - **끝나는 프로그램**은 마지막에 `await cg.close()`를 불러요. 적고 있던 백업을 마치고 닫아요.
 - **백업할 곳이 안 닿으면** 시작할 때 경고(`CALL_GUARD_BACKUP`)를 내고, 첫 요청 때 다시 해 봐요. 그때도 안 되면 보내지 않고 `backup-first`라고 해요.
 - **비밀번호나 코드를 잃으면** 대신 열어 줄 수 있는 것이 없어요. 비밀번호를 잃으면 새 `dir`에서 코드로 되찾고, 코드를 잃으면 이 `dir`이 하나뿐인 사본이에요. `dir`을 바꾸기 어려우면 오류의 `e.setAside()`를 한 번 부르고 다시 켜세요. 같은 `dir` 안에 새 폴더로 시작하고, 예전 폴더는 그대로 둬요. 네트워크가 같은 이름으로 새로 만들어졌을 때도 같아요. 스스로는 하지 않아요.
+- **`dir`의 파일이 깨지면** 같은 데이터가 두 곳(`level`, `copies`)에 있어서 성한 쪽에서 다시 채우고 계속해요. 깨진 폴더는 `….damaged-<시각>`으로 옆에 두고, 콘솔에 `CALL_GUARD_DAMAGED`로 말해요. 디스크를 살펴봐 주세요. 둘 다 못 읽을 때만 시작하지 않고, 오류에 `setAside()`가 있어요.
 - **문장에 "확인"이 나오면** 그 결과의 `acknowledge()`를 부르라는 뜻이에요.
 - 잃어도 되는 데이터면 `backup: 'remind'`를 적어요. 그러면 백업 없이도 보내요.
 - 시작 길의 조각만 따로 쓰려면 [REFERENCE의 `createCallGuard`](REFERENCE.md#node)를 봐요. 거기에는 배포, 키 바꾸기, 이체, 여러 단계, 백업 먼저가 없어요.

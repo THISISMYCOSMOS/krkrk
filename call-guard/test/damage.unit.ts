@@ -2,13 +2,13 @@
 //  - the app starts, the private state is the one that was there, and a request goes; or
 //  - a request that nobody can read any more is said to be so, and nothing new goes past it (that is the one loss no copy can make good); or
 //  - the start is refused with words for that place and with setAside(). Only for the key of a browser: everything else has a second place.
-// Run: node test/damage.unit.ts [browser|node] [<part of a record's name>]. Of the many files of LevelDB and of the copies in Node only every fourth; every one of them: ALL=1.
+// Run: node test/damage.unit.ts [browser|node] [<part of a record's name>|both]. Of the many files of LevelDB and of the copies in Node only every fourth; every one of them: ALL=1.
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { MemoryLevel } from 'memory-level';
+import { Level } from 'level';
 import type { StartError, StartSession } from '../start/index.ts';
 import { idbCopies } from '../start/copies.ts';
 import { Browser, used } from './aside.fixture.ts';
@@ -85,7 +85,7 @@ if (only !== 'browser') {
   }
 }
 // ---- Node: both places at once, another password, no right to the disk
-if (only !== 'browser' && !part) {
+if (only !== 'browser' && (!part || part === 'both')) {
   const root = mkdtempSync(path.join(tmpdir(), 'cg-damage2-')); process.on('exit', () => rmSync(root, { recursive: true, force: true })); process.removeAllListeners('warning'); const said: string[] = []; process.on('warning', (w) => { if ((w as { code?: string }).code === 'CALL_GUARD_DAMAGED') said.push(w.message); });
   const at = { world: path.join(root, 'world'), dir: path.join(root, 'data') }, o = { recoveryCode: CODE, backupDir: path.join(root, 'backup') }, app = path.join(at.dir, 'node-dapp-call-guard@undeployed');
   const refused = async (more = {}): Promise<StartError> => { const e = await openNode(at, { ...o, ...more }).then(async (s) => { await s.close(); return null; }, (x) => x); assert.ok(e?.advice, `started, or threw ${String(e?.stack)}`); assert.ok(!PAGE.test(e.advice.text), e.advice.text); return e; };
@@ -104,7 +104,9 @@ if (only !== 'browser' && !part) {
   const now = path.join(at.dir, 'node-dapp-call-guard@undeployed@1'); writeFileSync(path.join(now, 'level', 'node-dapp-call-guard@undeployed', 'CURRENT'), ''); assert.equal(await votes(), 1); assert.equal(there().length, 4);
   // a disk that fails is no damage: nothing is moved, and the words are for a program
   rmSync(path.join(now, 'copies'), { recursive: true }); writeFileSync(path.join(now, 'copies'), ''); const disk = await refused(); assert.equal(disk.advice.code, 'storage-unavailable'); assert.equal(disk.setAside, undefined); assert.equal(there().length, 4);
-  rmSync(path.join(now, 'copies')); const which = path.join(at.dir, readdirSync(at.dir).find((f) => f.endsWith('-aside.json'))!), good = readFileSync(which);
+  // in the hands of a program that does not know these locks: no damage either (10 s are waited for it)
+  rmSync(path.join(now, 'copies')); const held = new Level(path.join(now, 'level', 'node-dapp-call-guard@undeployed')); await held.open(); const busy = await refused(); await held.close(); assert.equal(busy.advice.code, 'storage-unavailable'); assert.match(busy.advice.text, /The disk that dir is on/); assert.equal(there().length, 4);
+  const which = path.join(at.dir, readdirSync(at.dir).find((f) => f.endsWith('-aside.json'))!), good = readFileSync(which);
   for (const f of ['cut', 'empty', 'letter']) { writeFileSync(which, f === 'letter' ? good.toString().replace('"now":1', '"now":"') : WAYS[f](good)!); const e = await refused(); assert.equal(e.advice.code, 'unreadable'); assert.match(e.advice.text, /-aside\.json/); }
   writeFileSync(which, good); assert.equal(await votes(), 1);
   console.log('ok I305 either place fills the other; another password and a failing disk move nothing');
