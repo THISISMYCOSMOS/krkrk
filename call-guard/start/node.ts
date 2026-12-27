@@ -153,7 +153,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   };
   const pieces = wrap ? wrap(made) : made;
 
-  let vault!: Vault, cg!: StartSession;
+  let vault!: Vault, cg!: StartSession, go = () => {};
   /** What start/backup.ts keeps (Kept): only read here. */
   const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; confirmed?: unknown; other?: string; without?: string }>('backup');
   const isReady = (k: Awaited<ReturnType<typeof kept>>) => !!k?.without || (!!k?.code && !!k.place && k.confirmed === true);
@@ -175,7 +175,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
-  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
+  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then) => { go = then; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
   try {
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
@@ -184,5 +184,5 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
       else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
     }
   } catch (e) { cg.stop(); throw e; }
-  return cg;
+  setTimeout(go, 0); return cg;
 }

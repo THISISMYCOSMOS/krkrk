@@ -9,6 +9,7 @@ import path from 'node:path';
 import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSession } from '../start/node.ts';
 import { PW, edit, fakeProviders } from './start.fixture.ts';
 import { SPEC, dirWorld, envelopes, handed, openNode } from './node.fixture.ts';
+import { block } from './deploy.fixture.ts';
 import { said } from './backup-first.fixture.ts';
 import { tempDir } from './tmp.ts';
 
@@ -121,4 +122,15 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   }
   const s = await openNode(w, o); assert.ok((await s.joinAsNew(SPEC, { votes: 0 })).ok, 'the next start joins'); await s.close(); ok('F27 an indexer that never answers: joining ends by itself, and the next start joins');
 }
-void PW; void edit; void dirWorld;
+{ // I302: news of a request that was cut off comes once, and `recovered` has all of it, whatever this start still had to do
+  for (const how of ['landed', 'open'] as const) for (const reads of [true, false]) {
+    const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }; let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); writeFileSync(path.join(w.world, 'hold'), '');
+    assert.equal(said(await (await again(s)).callTx.vote()), 'waiting checking'); await s.close(); rmSync(path.join(w.world, 'hold')); if (how === 'landed') block(dirWorld(w.world));
+    const heard: string[] = [], log = (rs: readonly any[]) => { for (const r of rs) if (r.advice.kind === 'show') heard.push(r.advice.code); }; let back = false, soon = 0;
+    s = await openNode({ ...w, env: { timing: { watchMinMs: 20 } } }, { ...o, onChange: (rs) => { if (!back) soon++; log(rs); } }); back = true; assert.equal(soon, 0, 'nothing before the app has the session');
+    if (reads) { assert.deepEqual(s.recovered.map((r) => r.advice.code), [how === 'landed' ? 'saved' : 'checking']); log(s.recovered); } await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(heard, how === 'landed' ? ['saved'] : [], `${how}, ${reads ? 'recovered was read' : 'only onChange'}`); await s.close();
+  }
+  ok('I302 the news of a cut request is told once, by `recovered` or, where nobody reads that, by onChange; and never before the app has the session');
+}
+void PW; void edit;

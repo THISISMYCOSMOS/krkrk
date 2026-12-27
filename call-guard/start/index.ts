@@ -180,6 +180,8 @@ export interface StartEnvironment {
   aside?: AsideStore;
   /** ./node: a program, with nobody at a button. A few sentences say something else then. */
   program?: boolean;
+  /** ./node: runs `then` once the app has the session (default: right after startCallGuard() returned it). I302: `recovered` speaks before onChange. */
+  handed?: (then: () => void) => void;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
   /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
@@ -462,9 +464,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     try { return await run(); } catch (error) { throw asideOf(adviceForFailure(error, otherwise, lang), error); }
   };
   // I274: one limit for all that is read of the network before the page is there, and a word when it takes long
-  let waiting = false, over = () => {}; const slow: Recovery = { key: '', outcome: 'offline', detail: 'startCallGuard() is waiting for the indexer', sendAgain: false, advice: { ...show('offline'), text: SAY.startWaits[lang] } };
+  let waiting = false, over = () => {}, go = () => {}; const slow: Recovery = { key: '', outcome: 'offline', detail: 'startCallGuard() is waiting for the indexer', sendAgain: false, advice: { ...show('offline'), text: SAY.startWaits[lang] } };
   const reads = firstReads(env.chain ?? indexerChain(indexerUri!), { ms: env.timing?.startMs ?? 10_000, sayMs: env.timing?.startSayMs ?? 2_000, wait: () => { waiting = true; try { opts.onChange?.([slow]); } catch { /* an app handler must not stop the start */ } } });
-  const chain = reads.chain; onEnd((refused) => { reads.done(); if (waiting) { waiting = false; if (refused) try { opts.onChange?.([]); } catch { /* as above */ } else over(); } });
+  const chain = reads.chain; onEnd((refused) => { reads.done(); if (waiting) { waiting = false; if (refused) try { opts.onChange?.([]); } catch { /* as above */ } else over(); } if (!refused) (env.handed ?? ((f) => { setTimeout(f, 0); }))(() => go()); });
   let asides: AsideStore | undefined, where: Aside | null = null;
   /** I245: with a way out where there is no other. */
   const asideOf = (advice: Advice, error: unknown, net?: { stored?: KnownNetwork; now?: KnownNetwork }): StartError => {
@@ -711,15 +713,16 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const all = await withNews(await stage('start-failed', () => settleEvery({ wait: false }))), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
-  const heard = new Set<string>(); let during: SettleResult[] | null = null;
+  const heard = new Set<string>(), read = new Set<string>(); let during: SettleResult[] | null = null, early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
+  const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
-    during = null; last = rs; if (rs.some(isNews)) void keepNews(rs);
+    during = null; last = rs; if (rs.some(isNews)) void keepNews(rs); if (early) { early.push(extra); return; }
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x) && (x.advice.kind === 'auto' || !read.has(alike(x))))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -994,7 +997,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
     restoreBackup, takeOver: async () => (opts.backupStore ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
-    get recovered() { transfers.heard(firstKeys); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
+    get recovered() { transfers.heard(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = await openOn(spec.contractAddress, spec.privateStateId);

@@ -160,8 +160,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'done-elsewhere': {
-    ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에는 그 기록이 없어 저장된 데이터가 예전 것일 수 있으니, 다른 기기에서 했다면 거기서 만든 백업 파일로 복구해 주세요.',
-    en: 'This request is already done, so it was not done a second time. This device has no record of it and its data may be behind: if you did it on another device, please restore a backup file made there.',
+    ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다른 기기에서 했다면 이 기기의 데이터가 예전 것일 수 있으니, 거기서 만든 백업으로 복구해 주세요.',
+    en: 'This request is already done, so it was not done a second time. If you did it on another device, the data here may be behind: please restore a backup made there.',
   },
   'authority-replaced': {
     ko: '계약을 관리하는 키를 새 키로 바꿨고, 이 기기에 저장했어요. 예전에 만든 백업 파일에는 새 키가 없으니 백업을 다시 만들어 주세요.',
@@ -1195,8 +1195,8 @@ export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = fals
 };
 /** {min} and {at}: how long at most, and until when by this device's clock (an app may give its transactions an hour, and nobody counts 62 minutes). */
 export const inMinutes = (text: string, minutes: number, now = new Date()): string => { const d = new Date(now.getTime() + minutes * 60_000); return text.replaceAll('{min}', String(minutes)).replaceAll('{at}', `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); };
-/** Until when an open request can still land (I174), in minutes; undefined: its entry does not say. */
-const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): number | undefined => { const left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? ''); return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : undefined; };
+/** Until when an open request can still land (I174), in minutes, by the chain's clock (I303); undefined: its entry does not say, or the chain was not heard. */
+export const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): number | undefined => { const left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? ''); return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : undefined; };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number; when?: string } = {}): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
@@ -1486,11 +1486,11 @@ export function adviceForPayment(d: PaymentFacts, c: AdviceContext): { advice: A
   return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });
 }
 /** adviceForError for what a payment threw. */
-export function adviceForPaymentError(e: unknown, c: AdviceContext, minutes?: number): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+export function adviceForPaymentError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   const name = (x: any): unknown => (x?.name === 'NotSentError' && x.cause ? name(x.cause) : x?.name);
   if (name(e) === 'PaymentMismatchError') return pick({ advice: paymentAdvice('app-bug', c, 'payMismatch'), sendAgain: false });
-  if (e instanceof CallNotStoredError) return pick(adviceForPayment({ outcome: e.outcome, minutes, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }, c));
+  if (e instanceof CallNotStoredError) return pick(adviceForPayment({ outcome: e.outcome, minutes: minutesOf(e), ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }, c));
   if (e instanceof PendingCallError) return pick({ advice: paymentAdvice('previous-call-open', c, 'payOpen'), sendAgain: false });
   if (wasRefused(e)) return whose(e, c) ?? pick(adviceForPayment({ outcome: 'pending', refused: true }, c));
   return adviceForError(e, c);
