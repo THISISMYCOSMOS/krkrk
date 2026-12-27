@@ -89,8 +89,6 @@ const hashIn = (x: string) => x.split(' ')[0], numberIn = (x: string) => Number(
 /** What is stored here: by key, the hash, the generation and the contract (lower case). */
 type Now = Map<string, { hash: string; n: number; at: string }>;
 type Held = Record<string, string[]>;
-/** ok: show `code` as after makeBackup(); from now on the file is written whenever what is stored changes. */
-export type KeepResult = { ok: true; code: string; advice: Advice } | { ok: false; advice: Advice; error?: unknown };
 type Say = { code: AdviceCode; what?: keyof typeof SAY; notes?: (keyof typeof NOTE)[]; /** {n}, {nth} and {when} (ISO) of a text. */ n?: number; nth?: number; when?: string };
 
 /** What setUpBackup() used. store: the app's own; window: a file the browser writes again by itself; share: the phone's share sheet; file: `file` is to be saved by the app. */
@@ -116,8 +114,6 @@ export type ConfirmResult = { ok: true; advice: Advice } | { ok: false; advice: 
  * cancel: only while a request waits for the file that holds it to be saved (I205): the person does not want it after all. Saving the file sends it.
  */
 export interface BackupNeed { advice: Advice; cancel?: () => void }
-/** For the app's own numbers, sent nowhere: held: a request was stopped for the backup (the how-manieth in this page); opened: the code was confirmed; without: the person went on without one. */
-export interface BackupGateEvent { kind: 'backup-gate'; step: 'held' | 'opened' | 'without'; held: number }
 /** The phone's share sheet. send: from a press only. */
 export interface ShareSheet { phone: boolean; send(file: File): Promise<'shared' | 'closed' | 'no'> }
 export function shareSheet(n: any = (globalThis as any).navigator): ShareSheet | undefined {
@@ -155,7 +151,7 @@ export interface BackupDeps {
   /** I248: every request waits for its envelope where the page writes it by itself (a store, a chosen file). true: also where its person saves a file by hand. false: only the first ones of a contract. */
   strict?: boolean; /** ./node: nobody presses a button here. */ program?: boolean;
   store?: BackupStore; keys: KeyStore; share?: ShareSheet; /** Instead of one drawn here (StartEnvironment.code). */ code?: string;
-  onNeeded?: (need: BackupNeed) => void; onGate?: (e: BackupGateEvent) => void;
+  onNeeded?: (need: BackupNeed) => void;
   /** How long a request waits for an envelope that is not the first one of its contract, and when a store that failed is tried again. */
   laterMs?: number; retryMs?: number; /** How long nothing happens before the envelope is written once more only to leave a told request out (I169). */ tidyMs?: number; /** How long a request waits for its person to save the file that holds it (I205). */ handMs?: number; /** How long a request waits for its person to allow the backup file (I255). */ askMs?: number;
 }
@@ -505,35 +501,33 @@ export function createBackups(d: BackupDeps) {
     const k = await read().catch(() => null), now = await stored().catch(() => null);
     if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (!otherScope(e, vault.scope) && e.phase === 'submitting') { if (e.privateStateId === '') { if (!Object.hasOwn(k.auto ?? {}, requestKey(e.id))) plainBehind.set(e.id, e); } else if (!k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!)) behind.add(lockKeyOf(e.key)); }
   }
-  const noFile = (error: unknown): Extract<KeepResult, { ok: false }> => ({ ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : failed(error), error });
-  /** From a press only: the browser opens the file window and asks for the permission in the seconds after one. first: from setUpBackup(), also before anything is stored. */
-  async function intoWindow(first: boolean): Promise<KeepResult> {
-    const no = (code: AdviceCode, what?: keyof typeof SAY): KeepResult => ({ ok: false, advice: say({ code, ...(what ? { what } : {}) }) });
+  type No = { ok: false; advice: Advice; error?: unknown };
+  const noFile = (error: unknown): No => ({ ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : failed(error), error });
+  /** From a press only: the browser opens the file window and asks for the permission in the seconds after one. */
+  async function intoWindow(): Promise<{ ok: true } | No> {
+    const no = (code: AdviceCode, what?: keyof typeof SAY): No => ({ ok: false, advice: say({ code, ...(what ? { what } : {}) }) });
     if (!d.auto?.able) return no('auto-backup-unavailable');
     const twice = warn(await known(1_000)); if (twice) return { ok: false, advice: say(twice) }; // (not longer: the browser opens the file window only right after the press)
-    const any = (await stored()).size > 0; if (!any && !first) return no('state-missing', 'nothingToBackUp');
-    // its four characters go with the code, as in every file name; a code not kept yet is made now, and build() takes it over
-    const k = await read(), code = first ? await ownCode() : k?.code ?? k?.restoring?.code;
-    const s = await d.auto.choose(fileName(d.name, code ? `auto-${await labelOf(code)}` : 'auto', new Date()));
-    if (s === null || s === 'off') return first ? no('backup-first', 'noFileChosen') : no('auto-backup-off');
+    const any = (await stored()).size > 0, k = await read(); // (its four characters go with the code, as in every file name)
+    const s = await d.auto.choose(fileName(d.name, `auto-${await labelOf(await ownCode())}`, new Date()));
+    if (s === null || s === 'off') return no('backup-first', 'noFileChosen');
     if (s === 'paused' || s === 'other') return no(s === 'other' ? 'auto-backup-other' : 'auto-backup-paused');
     const from = await keep((c) => { const k = decided(c); return { ...(s === 'empty' || k.place === 'store' ? without(k, 'auto', 'without') : without(k, 'without')), place: 'window' }; }); // another file: nothing is known to be in it
     /** I256: it took nothing of this device: let go, so that the next press asks for another one. In one step with the look: a write that is only late may come in, and then the file is good. A file that holds an earlier envelope of this device stays chosen. lost: it was written, and is not there. */
-    const broken = async (error: unknown, lost = false): Promise<KeepResult> => {
+    const broken = async (error: unknown, lost = false): Promise<{ ok: true } | No> => {
       let gone = false, came = false; await keep((c) => { gone = c.place !== 'window' || lost || !c.auto; came = !gone && (!from?.auto || c.of !== from.of); return gone && c.place === 'window' ? { ...without(c, 'place', 'auto'), ...(k?.place && k.place !== 'window' ? { place: k.place } : {}) } : undefined; });
-      if (came) return { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) };
+      if (came) return { ok: true };
       if (gone) await d.auto!.off(); return { ok: false, advice: say({ code: 'backup-failed' }), error };
     };
     const late = new Error('the file was not written');
     if (!any) { // nothing to write yet: tried with a text that is no backup
       const e = s === 'empty' && d.auto.tries ? await within(alone(() => d.auto!.tries!(tryText()), 'file').then(() => undefined, (x: unknown) => x), () => late) : undefined;
-      return e === undefined ? { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) } : broken(e);
+      return e === undefined ? { ok: true } : broken(e);
     }
     const b = await within(writeAuto(), () => null); if (stock) await within(leave(), () => null, LATER_MS);
     if (b && !b.ok) return b; const is = b ? await within(d.auto.state(), () => 'on' as const) : undefined; // read back
-    return b && is === 'on' ? { ok: true, code: b.code, advice: say({ code: 'auto-backup-on' }) } : b ? broken(new Error(`the file does not hold what was written to it (${is})`), true) : broken(whyNot ?? late);
+    return b && is === 'on' ? { ok: true } : b ? broken(new Error(`the file does not hold what was written to it (${is})`), true) : broken(whyNot ?? late);
   }
-  async function keepBackup(): Promise<KeepResult> { try { return await intoWindow(false); } catch (error) { return noFile(error); } finally { told = '\0'; look(); } }
   async function stopKeeping(): Promise<Advice> {
     const stored = target(await read().catch(() => null)) === stock && stock !== undefined;
     try { if (!stored) await d.auto?.off(); await keep((k) => without(k, 'auto', 'place')); if (stored) await within(leave(), () => null, LATER_MS); } catch { return say({ code: 'backup-failed', what: 'stillOn' }); } finally { told = '\0'; look(); }
@@ -557,8 +551,6 @@ export function createBackups(d: BackupDeps) {
     if (k.place !== 'hand' || deploy) return null;
     const now = await stored(); return lacks(k.holds, now, address) || (d.strict && k.holds && !holdsAll(k.holds, now)) ? { code: 'backup-first', what: 'fileFirst' } : null;
   }
-  let held = 0;
-  const tellGate = (step: BackupGateEvent['step']) => { if (step === 'held' || held || step === 'without') try { d.onGate?.({ kind: 'backup-gate', step, held }); } catch { /* an app handler must not stop this */ } if (step !== 'held') held = 0; };
   const stop = (s: Say, needs = true, cause?: unknown) => new BackupFirstError(say(s), needs, cause);
   /**
    * I161: at a press, before anything is built or the wallet asked. A request that is open there is never stopped here: this press may be
@@ -676,7 +668,7 @@ export function createBackups(d: BackupDeps) {
     if (error instanceof BackupFirstError) {
       if (!error.needs) return {};
       const need = { advice: error.advice }, setUp = () => { try { d.onNeeded?.(need); } catch { /* an app handler must not stop this */ } };
-      held++; tellGate('held'); setTimeout(setUp, 0); // after the press has said how it ended: the last word is the one with the button
+      setTimeout(setUp, 0); // after the press has said how it ended: the last word is the one with the button
       return { setUp };
     }
     const late = behind.has(slot) || (of !== undefined && [...plainBehind.values()].some((e) => e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false));
@@ -716,7 +708,7 @@ export function createBackups(d: BackupDeps) {
   async function setUp(o: { with?: BackupPlace }, /** Where this device and the store are apart (restoreBackup()): the backup button, pressed again, keeps this device's data; null: a question comes first. */ side: Side | null): Promise<SetUpResult> {
     const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s), ...(s.code === 'app-config' && stock?.unfit() ? { error: stock.unfit() } : {}) });
     const yes = async (how: BackupPlace, advice?: Advice, file?: File): Promise<SetUpResult> => {
-      const k = (await keep((c) => without(c, 'without')))!, confirmed = !!k.confirmed; if (confirmed) tellGate('opened');
+      const k = (await keep((c) => without(c, 'without')))!, confirmed = !!k.confirmed;
       return { ok: true, how, code: k.code!, confirmed, ...(file ? { file } : {}), advice: advice ?? say({ code: 'backup-ready', ...(confirmed ? {} : { what: how === 'store' ? 'writeDownStore' as const : how === 'window' ? 'writeDownWindow' as const : file ? 'writeDown' as const : 'writeDownNoFile' as const }) }) };
     };
     try {
@@ -728,7 +720,7 @@ export function createBackups(d: BackupDeps) {
         const r = await restoreBackup(null, code, side); // another device wrote there last: this press makes this one the device that goes on
         return r.ok ? yes('store', r.advice) : { ok: false, advice: r.advice, ...(r.error === undefined ? {} : { error: r.error }) };
       }
-      if (how === 'window') { const r = await intoWindow(true); return r.ok ? yes('window') : r; }
+      if (how === 'window') { const r = await intoWindow(); return r.ok ? yes('window') : r; }
       if (atHand) { // I205: the file that the request waits for
         const { file, b: { code } } = atHand, sent = how === 'share' ? await shared(file) : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
         return { ok: true, how: sent === 'shared' ? 'share' : 'file', code, confirmed: true, file, advice: say({ code: 'backup-made', what: 'fileGoes' }) };
@@ -771,7 +763,7 @@ export function createBackups(d: BackupDeps) {
         if (++wrong >= 3) { wrong = 0; return { ok: false, advice: say({ code: 'backup-code-wrong', what: 'codeAgain' }), code }; }
         return { ok: false, advice: say({ code: 'backup-code-wrong', nth: group ?? 1, ...(part === await labelOf(code) ? { what: 'labelTyped' as const } : {}) }) };
       }
-      const now = (await keep((c) => ({ ...c, confirmed: true })))!; wrong = 0; tellGate('opened'); told = '\0'; look();
+      const now = (await keep((c) => ({ ...c, confirmed: true })))!; wrong = 0; told = '\0'; look();
       if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet
       return { ok: true, advice: say({ code: 'backup-ready', ...(now.place === 'hand' ? { what: (await stored()).size && !lacks(now.holds, await stored()) ? 'readyByHand' as const : 'readyNoFile' as const } : {}) }) };
     } catch (error) { return { ok: false, advice: failed(error) }; }
@@ -782,7 +774,7 @@ export function createBackups(d: BackupDeps) {
       const first = warn(await known()); if (first) return say(first); // I163: another device goes on, or may: this press goes on beside it only when the person has read that
       await keep((k) => ({ ...(k.other ? without(decided(k), 'place') : k), without: new Date().toISOString() }));
     } catch (error) { return failed(error); }
-    tellGate('without'); told = '\0'; look(); return say({ code: 'backup-without' });
+    told = '\0'; look(); return say({ code: 'backup-without' });
   }
   /** Takes what this account put into the store away again, and the place with it: the next request asks for a backup. */
   async function forgetBackup(): Promise<Advice> {
@@ -1016,7 +1008,7 @@ export function createBackups(d: BackupDeps) {
 
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
-    makeBackup, restoreBackup: (file: Blob | string | null, typed: string) => restoreBackup(file, typed), startedAnew, look, cut, beforeHandOver, keepBackup, stopKeeping,
+    makeBackup, restoreBackup: (file: Blob | string | null, typed: string) => restoreBackup(file, typed), startedAnew, look, cut, beforeHandOver, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, hold, beside,
 /** For takeOver(): '' when there is none. */
     code: async (): Promise<string> => (await read().catch(() => null))?.code ?? '',

@@ -24,7 +24,7 @@ export const markedNotSent = (e: unknown): boolean => isObj(e) && e[NOT_SENT] ==
 const REFUSED = Symbol.for('call-guard.refused'); // the registry mark wasRefused() reads
 /**
  * I35 (ACCEPTANCE-RC3 #3): the wallet was handed this call's bytes and said it refused (WalletRefusedError). Not "not
- * sent": it may still land. (By name too: 0.1.1-rc3 marked the class not sent.)
+ * sent": it may still land.
  */
 export const markedRefused = (e: unknown): boolean => isObj(e) && (e[REFUSED] === true || e.name === 'WalletRefusedError');
 

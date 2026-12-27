@@ -113,7 +113,7 @@ function device(io: WorldIo) {
 for (const old of [false, true]) { // ---- I144: a backup made while a request was under way; on the restored device another request goes, the same one is held
   const io = memoryWorld(), a = device(io), b = device(io), got: Recovery[] = []; edit(io, (w) => { w.landOnSubmit = false; });
   const s = await a.open(), j = await s.joinAsNew(SPEC, FIRST); assert.ok(j.ok); no(await j.contract.callTx.vote('yes')); const made = (await a.journal.list()).entries[0];
-  if (old) { const { req: _, ...rest } = made; await a.journal.put(rest as any); } // as a file of 0.1.1-rc3 or earlier has it
+  if (old) { const { req: _, ...rest } = made; await a.journal.put(rest as any); } // (open() without args has none)
   const f = await s.makeBackup(); assert.ok(f.ok); s.stop(); await new Promise((r) => setTimeout(r, 1_100));
   const t = await b.open({}, (rs) => { got.push(...rs); }); const r = await t.restoreBackup(f.file, f.code); assert.ok(r.ok, JSON.stringify(r.advice));
   assert.equal(got.at(-1)?.advice.kind, 'auto', 'the button waits as soon as the restore is over');

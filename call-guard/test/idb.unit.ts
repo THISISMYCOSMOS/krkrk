@@ -19,8 +19,8 @@ await s.remove(key, 'b'); assert.ok(await s.get(key));
 await s.remove(key, 'a'); assert.equal(await s.get(key), null); console.log('ok put/remove conditional on entry id');
 assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.list()).entries.length, 1); console.log('ok slot free again after remove');
 
-// I33 (나) / W7: put/remove check the plaintext <key>#id record inside their transaction. Every version of this store
-// wrote it with the box (create, put) and removed both together (since 1d50b5f, labelled 0.1.0-rc1), so a box without
+// I33 (나) / W7: put/remove check the plaintext <key>#id record inside their transaction. This store writes it with
+// the box (create, put) and removes both together, so a box without
 // it was never written by call-guard: put/remove(key, id) refuse it with nothing changed, get/list report it unreadable,
 // and the guard's discard(key) (an id-less remove) clears it, so it never strands a private state.
 {

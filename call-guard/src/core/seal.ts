@@ -1,7 +1,6 @@
 // Journal encryption with WebCrypto (globalThis.crypto.subtle: Node 22+ and browsers in a secure context).
 // AES-256-GCM, key from PBKDF2-SHA256 (password, 32-byte salt). The key is derived once per store and cached.
 // Envelope v3: { v: 3, kdf: 'pbkdf2-sha256', it, iv, data } (data = ciphertext || GCM tag, base64).
-// (0.0.2 files were envelope v2 with scrypt; there are no users of it, so no migration.)
 import { toHex, fromHex } from './codec.ts';
 import { sha256hex } from './hash.ts';
 

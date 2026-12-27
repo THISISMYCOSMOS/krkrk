@@ -20,7 +20,7 @@ export const BPW = 'Backup-Pass-Word-4z#';        // backup password (1.5.2)
 export const NETWORK_ID = 'undeployed';
 export class Crash extends Error { name = 'Crash'; step: string; constructor(step: string) { super(`crash at ${step}`); this.step = step; } }
 export class VaultRaceError extends Error { name = 'VaultRaceError'; }
-export class VaultForeignNetworkError extends Error { name = 'VaultForeignNetworkError'; }
+export class VaultNetworkError extends Error { name = 'VaultNetworkError'; }
 
 // ---------------------------------------------------------------- chain
 export class FakeNet implements AnchorReader {
@@ -136,7 +136,7 @@ export async function createFakeVault(o: FakeVaultOptions) {
   }
   async function write(s: S, value: unknown, via: Via) {
     return lock(async () => {
-      if (await foreign()) throw new VaultForeignNetworkError('vault: foreign-network, writes refused');
+      if (await foreign()) throw new VaultNetworkError('vault: foreign-network, writes refused');
       const cur = await settle(s);
       const h = H(value);
       let next: KeyMeta;
@@ -148,7 +148,7 @@ export async function createFakeVault(o: FakeVaultOptions) {
   }
   async function importRec(s: S, state: unknown, point: Record<string, any>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback') {
     return lock(async () => {
-      if (await foreign()) throw new VaultForeignNetworkError('vault: foreign-network, writes refused');
+      if (await foreign()) throw new VaultNetworkError('vault: foreign-network, writes refused');
       const cur = await settle(s);
       const same = cur === null ? expect === null : expect !== null && cur.generation === expect.generation && cur.stateHash === expect.stateHash;
       if (!same) throw new VaultRaceError('vault: the key changed since the verdict; nothing written');

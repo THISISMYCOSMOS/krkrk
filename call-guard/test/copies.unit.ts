@@ -2,7 +2,7 @@
 // two maps, the Level store and the copies, and a power cut puts an older picture of the Level store beside the newest copies
 // (the copies are written strictly, Level is not). Random histories check what a person may rely on:
 //   - a value whose write was accepted is there after any cut; a refused write never appears
-//   - a value written on purpose without copies (an older version's tab, an import) is never replaced by a copy, also A -> B -> A
+//   - a value written on purpose without copies (a vault opened without them, an import) is never replaced by a copy, also A -> B -> A
 //   node test/copies.unit.ts        FC_RUNS=2000 FC_SEED=1 node test/copies.unit.ts
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';

@@ -103,7 +103,7 @@ async function main() {
   if (process.platform === 'linux') {
     const dir = tempDir('locks-pid-'), j = new FileJournalStore(dir, PW), other = fork(HERE, ['breaker', dir, '1']); await new Promise((r) => other.once('message', r));
     fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!, { start: 't1', thread: `${other.pid}.1` })); const rel = await j.hold('k'); assert.ok(rel, 'the lock of a process that ended, whose pid another program has now, is not free'); await rel();
-    fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!)); assert.equal(await j.hold('k'), null, 'an older version wrote no start time: it is taken for alive'); other.kill('SIGKILL');
+    fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!)); assert.equal(await j.hold('k'), null, 'no start time (the system does not tell it): it is taken for alive'); other.kill('SIGKILL');
     console.log('ok I221 a lock whose pid belongs to another program by now is free at once');
   }
 
@@ -112,7 +112,7 @@ async function main() {
     const dir = tempDir('locks-coins-'), file = path.join(dir, 'coins.json'), reg = new InflightRegistry(file), rec = (label: string, coin: string) => ({ label, pid: process.pid, at: Date.now(), ttl: Date.now() + 60_000, zswap: [coin], dust: [] });
     const soon = <T>(p: Promise<T>) => Promise.race([p, sleep(3_000).then(() => { throw new Error('the registry waits for a process that ended'); })]) as Promise<T>;
     fs.writeFileSync(`${file}.lock`, lock(deadPid())); assert.deepEqual(await soon(reg.claim(rec('a', 'c1'))), []);
-    fs.writeFileSync(`${file}.lock`, ''); fs.utimesSync(`${file}.lock`, 1, 1); assert.deepEqual((await soon(reg.claim(rec('b', 'c1')))).map((c) => c.other.label), ['a']); // left by an older version
+    fs.writeFileSync(`${file}.lock`, ''); fs.utimesSync(`${file}.lock`, 1, 1); assert.deepEqual((await soon(reg.claim(rec('b', 'c1')))).map((c) => c.other.label), ['a']); // (a lock file that names nobody)
     await Promise.all(Array.from({ length: 20 }, (_, i) => new InflightRegistry(file).claim(rec(`n${i}`, `x${i}`)))); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).length, 21, 'one wrote over another');
     await reg.release('a'); assert.deepEqual(await reg.claim(rec('b', 'c1')), []); assert.deepEqual(fs.readdirSync(dir), ['coins.json'], 'left over');
     console.log('ok F13 the coin registry: the lock of a process that ended is free at once; nobody writes over another; nothing left over');

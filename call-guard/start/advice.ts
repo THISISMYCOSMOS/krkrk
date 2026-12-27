@@ -42,8 +42,8 @@ export type AdviceCode =
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
   | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
-  // I90-I93: the backup file that is kept up to date by itself (keepBackup)
-  | 'auto-backup-on' | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
+  // I90-I93: the backup file that is kept up to date by itself (setUpBackup)
+  | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
   // I161-I166: the backup before the first request (setUpBackup, confirmCode, continueWithout, forgetBackup), and the store of the app
   | 'backup-first' | 'backup-gap' | 'backup-ready' | 'backup-code-wrong' | 'backup-code-unconfirmed' | 'backup-behind' | 'backup-without'
   | 'backup-store-unreachable' | 'backup-not-found' | 'backup-forgotten'
@@ -269,21 +269,17 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     ko: '백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
     en: 'No backup file could be made. Your saved data did not change; please reload this page and try again.',
   },
-  'auto-backup-on': {
-    ko: '이제 저장된 데이터가 바뀔 때마다 고른 파일에 저절로 다시 써요. 파일을 다른 곳과 동기화되는 폴더에 두면 이 기기를 잃어도 남아요. 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 둘 다 있어야 해요.',
-    en: 'From now on, the file you chose is written again whenever your saved data changes. If that file is in a folder that is synced elsewhere, it stays even if you lose this device. Write the recovery code down somewhere other than the file; you need both to get your data back.',
-  },
   'auto-backup-off': {
     ko: '자동 백업을 껐어요. 파일은 그대로 남아 있지만 더는 새로 저장하지 않으니, 필요할 때 백업 파일을 만들어 주세요.',
     en: 'Automatic backup is off. The file stays where it is but is no longer updated, so please make a backup file when you need one.',
   },
   'auto-backup-paused': {
-    ko: '브라우저가 백업 파일에 쓰는 것을 다시 허락해 달라고 해서 자동 백업이 멈춰 있어요. 자동 백업 버튼을 누르고 허락해 주세요.',
-    en: 'Automatic backup is paused, because the browser needs your permission to write to the backup file again. Please press the automatic backup button and allow it.',
+    ko: '브라우저가 백업 파일에 쓰는 것을 다시 허락해 달라고 해서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 허락해 주세요.',
+    en: 'Automatic backup is paused, because the browser needs your permission to write to the backup file again. Please press the backup button and allow it.',
   },
   'auto-backup-other': {
-    ko: '그 백업 파일은 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았어요. 자동 백업 버튼을 누르고 이 기기가 쓸 새 파일을 골라 주세요.',
-    en: 'That backup file was not last written by this device, so it was not overwritten. Please press the automatic backup button and choose a new file for this device.',
+    ko: '그 백업 파일은 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았어요. 백업 버튼을 누르고 이 기기가 쓸 새 파일을 골라 주세요.',
+    en: 'That backup file was not last written by this device, so it was not overwritten. Please press the backup button and choose a new file for this device.',
   },
   'auto-backup-unavailable': {
     ko: '이 브라우저에서는 자동 백업을 할 수 없어요. 데이터가 바뀌면 백업 버튼으로 파일을 만들어 주세요.',
@@ -396,8 +392,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
  */
 export const SAY = {
   pressAgain: {
-    ko: '브라우저가 파일 고르는 창을 열지 않았어요. 자동 백업 버튼을 한 번 더 눌러 주세요.',
-    en: 'The browser did not open the window to choose a file. Please press the automatic backup button once more.',
+    ko: '브라우저가 파일 고르는 창을 열지 않았어요. 백업 버튼을 한 번 더 눌러 주세요.',
+    en: 'The browser did not open the window to choose a file. Please press the backup button once more.',
   },
   stillOn: {
     ko: '자동 백업을 끄지 못했어요. 이 페이지를 새로 고치고 다시 해 주세요.',
@@ -907,8 +903,8 @@ export const SAY = {
     en: 'Write the recovery code down. Once there is data on this device, you will be asked to make a backup file.',
   },
   writeDownWindow: {
-    ko: '고른 파일에 저절로 백업해요. 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요.',
-    en: 'The backup goes into the file you chose by itself. Write the recovery code down somewhere else than the file; you need both to get your data back.',
+    ko: '고른 파일에 저절로 백업해요. 파일을 다른 곳과 동기화되는 폴더에 두면 이 기기를 잃어도 남아요. 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요.',
+    en: 'The backup goes into the file you chose by itself. If that file is in a folder that is synced elsewhere, it stays even if you lose this device. Write the recovery code down somewhere else than the file; you need both to get your data back.',
   },
   writeDownStore: {
     ko: '잠근 백업을 앱의 저장소에 저절로 올려요. 복구 코드를 적어 두고, 다른 사이트에는 넣지 마세요. 이 코드만으로 데이터와 서명 열쇠를 다 쓸 수 있어요.',

@@ -184,12 +184,12 @@ console.log('4. cancel and hand-over at the same moment: exactly one of them');
 }
 
 console.log('5. what cannot be cancelled, and what is left behind');
-{ // written by an older version (it writes over the mark and sends): refused, nothing changed
+{ // an entry of open() (whoever runs it does not ask before it sends): refused, nothing changed
   const w = world({ hang: ['balance'] }); const a = w.guard(); const p = a.press(); await w.at('balance');
-  const e = (await w.entry())!; const { mayCancel, ...old } = e; assert.equal(mayCancel, true); (w.j as MemoryJournalStore).m.clear(); await w.j.create(old as JournalEntry);
-  const c = await a.cancel(K, { id: e.id }); assert.deepEqual([c.cancelled, c.reason, (await w.entry())!.cancelled], [false, 'not-cancellable', undefined]); assert.match(c.detail, /older|0\.1\.1-rc3/);
+  const e = (await w.entry())!; const { mayCancel, ...opened } = e; assert.equal(mayCancel, true); (w.j as MemoryJournalStore).m.clear(); await w.j.create(opened as JournalEntry);
+  const c = await a.cancel(K, { id: e.id }); assert.deepEqual([c.cancelled, c.reason, (await w.entry())!.cancelled], [false, 'not-cancellable', undefined]); assert.match(c.detail, /open\(\)/);
   (w.j as MemoryJournalStore).m.clear(); await w.j.create(e); w.let('balance'); assert.ok((await p).v);
-  ok('a call of an older version: not-cancellable, nothing changed');
+  ok('a call that open() runs: not-cancellable, nothing changed');
 }
 { // the page died before anything was handed over: cancel() removes what it left (as reconcile() would)
   const w = world(); const g = w.guard(); const e = { key: K, id: 'dead', contractAddress: 'c', privateStateId: 'p', circuitId: 'pay', phase: 'built', mayCancel: true, owner: { pid: 1, host: 'elsewhere', run: 'r' }, network: 'g', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as JournalEntry;

@@ -491,8 +491,8 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
   { const { e, jj, gg } = await attempt({ node: 'walletRejected' });
     const o = await gg.open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'x', txIds: ['ab0f'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n } } as any);
     assert.equal(o.opened, true); assert.deepEqual([(await jj.get(sideKey(keyOf('c', 'p'), e.refusedEntry.id)) as any)?.passedBy, (await jj.get(keyOf('c', 'p')) as any)?.passedRefused, o.entry.passedRefused], [o.entry.id, [e.refusedEntry.id], [e.refusedEntry.id]]); }
-  // ... I32 (S8): one reconcile settles the slot first (here a carried open({ phase: 'submitted' }) call, as a
-  //     version before 0.2.0 left it: not marked), then the unmarked refused call beside it, which lands and stores: the slot's
+  // ... I32 (S8): one reconcile settles the slot first (here a carried open({ phase: 'submitted' }) call that
+  //     is not marked), then the unmarked refused call beside it, which lands and stores: the slot's
   //     earlier conflict is settled again so its storedHash is the stored state now (X103; the model's fixed example no
   //     longer reaches this since refused calls a call went past are never stored by themselves)
   { const { e, jj, gg, landed, state } = await attempt({ node: 'walletRejected' }); assert.ok(e instanceof WalletRefusedError, String(e));

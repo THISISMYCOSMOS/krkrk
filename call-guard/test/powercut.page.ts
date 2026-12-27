@@ -27,7 +27,7 @@ const cg = await startCallGuard({
 let c: any;
 (window as any).t = {
   ready: true, events: () => events, notices: () => notices, seen: () => seen, inFile,
-  keep: async () => { const r = await cg.keepBackup(); return { ok: r.ok, code: r.ok ? r.code : null, advice: r.advice.code }; }, auto: () => cg.autoBackup(),
+  keep: async () => { const r = await cg.setUpBackup({ with: 'window' }); return { ok: r.ok, code: r.ok ? r.code : null, advice: r.advice.code }; }, auto: () => cg.autoBackup(),
   restore: async (file: string, code: string) => (await cg.restoreBackup(file, code)).advice.code,
   write: async (x: string) => { const w = await (await mine()).createWritable(); await w.write(x); await w.close(); },
   begin: async () => { const j = await cg.joinAsNew(spec, { votes: 0n, secret: hex() }); if (!j.ok) throw j.error; c = j.contract; return true; },

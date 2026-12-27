@@ -40,7 +40,7 @@ async function page(p: Person, d: Device, code: string, gives: string, given: Re
   const said: string[] = [], notices: (string | undefined)[] = [], shown: string[] = [], files: File[] = [], asked: string[] = [], button = { disabled: false }, cancel: any = { hidden: true, onclick: null }; let s!: StartSession;
   const box: any = { hidden: true, p: {}, b: {}, button: {}, querySelector: (x: string) => box[x] };
   const names: Record<string, unknown> = {
-    startCallGuard: async (o: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = o; return s = await p.open(d, { store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, onBackupGate: undefined, ...opts } as any }); },
+    startCallGuard: async (o: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = o; return s = await p.open(d, { store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, ...opts } as any }); },
     providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), sendButton: button, cancelButton: cancel,
     show: (x: string) => { said.push(x); }, backupNotice: (x?: string) => { notices.push(x); }, codeBox: box,
     prompt: (q: string) => { asked.push(q); const g = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return g < 0 || asked.length > 1 ? null : shown.at(-1)!.split('-')[g]; },

@@ -836,7 +836,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 submitting without tx ids / TTL');
       if (e.landed && !(cur as any)?.landed) {
         const tx = W.byId.get(e.txIds?.[0] ?? ''); count(e.refused ? 'RC3#1 marked: a refused call landed, not told yet' : 'I50 marked: a call landed, not told yet');
-        if (!e.refused && (e.refused !== '' || e.tx !== undefined || e.nextPrivateState !== undefined)) bad(`I50 the marker of ${e.id} reads as a refused or open call to an older version, or still holds its bytes / private state`);
+        if (!e.refused && (e.refused !== '' || e.tx !== undefined || e.nextPrivateState !== undefined)) bad(`I50 the marker of ${e.id} reads as a refused or open call, or still holds its bytes / private state`);
         if (!(e.refused || hold) || e.passedBy || !tx || !landed(tx) || !ancestry(W.stores.get(tx.acct)!.get(tx.ps).tag).includes(tx.tag) && !W.human.has(tx.tag)) bad(`RC3#1 entry ${e.id} marked landed, but ${!(e.refused || hold) ? 'the wallet did not refuse it' : e.passedBy ? 'a later call went past it' : 'its call did not land or its state is not saved'}`);
       }
       if ((cur as any)?.landed && e.landed !== (cur as any).landed) bad(`RC3#1 the mark of entry ${e.id} was taken back`);

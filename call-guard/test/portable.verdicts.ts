@@ -359,13 +359,13 @@ test('3.5 R table (pure relation()): every row, top to bottom; \'opaque\' equals
     ['the device went on where it was, the backup only settled that request', by(P('L', 6, h3), S, `3 ${h1R}`), by(P('M', 3, h1, [['L', 2, h1R]]), R), 'older'],
     ['the backup had the same value there by another request', by(P('M', 3, h1, [['L', 2, h1R]]), R), by(P('L', 6, h3), T, `3 ${h1S}`), 'diverged'],
     ['the backup had that request at another step', by(P('M', 3, h1, [['L', 2, h1R]]), R), by(P('L', 6, h3), T, `4 ${h1R}`), 'diverged'],
-    ['a version before 0.2.0 counted on and left the step as it was', { ...by(P('L', 3, h1), R), stateHash: h3 }, P('M', 5, h2, [['L', 2, h1R]]), 'diverged'],
+    ['the step it names is not that of its value', { ...by(P('L', 3, h1), R), stateHash: h3 }, P('M', 5, h2, [['L', 2, h1R]]), 'diverged'],
     ['both forked there, the device only did that step', by(P('M', 3, h1, [['L', 2, h1R]]), R), P('N', 5, h2, [['L', 2, h1R]]), 'newer'],
     ['both forked there, the backup only did that step', P('M', 5, h2, [['L', 2, h1R]]), by(P('N', 3, h1, [['L', 2, h1R]]), R), 'older'],
     ['both forked there and both went on', by(P('M', 4, h2, [['L', 2, h1R]]), S, `3 ${h1R}`), by(P('N', 4, h3, [['L', 2, h1R]]), T, `3 ${h1R}`), 'diverged'],
     ['forked at two points, the later one had settled that request before', by(P('M', 3, h1, [['L', 2, h1R]]), R), by(P('N', 5, h2, [['L', 4, h2S]]), S, `4 ${h3T}`, `3 ${h1R}`), 'newer'],
     ['forked at two points of one lineage', by(P('M', 3, h1, [['L', 2, h1R]]), R), by(P('N', 5, h2, [['L', 3, h2S]]), S, `4 ${h2S}`), 'diverged'],
-    ['an ancestry of before 0.2.0 names no first step', by(P('L', 3, h1), R), P('M', 5, h2, [['L', 2]]), 'diverged'],
+    ['an ancestry that names no first step', by(P('L', 3, h1), R), P('M', 5, h2, [['L', 2]]), 'diverged'],
     ['same root, no relation within 16', P('M', 3, h1, [['K', 1]]), P('N', 3, h2, [['J', 1]]), 'unknown'],
   ];
   for (const [what, d, b, want] of rows) assert.equal(relation(d, b), want, what);

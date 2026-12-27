@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ADVICE_CODES } from '../start/advice.ts';
 import { autoFile, type AutoRecord, type AutoStore } from '../start/autofile.ts';
 import type { KeptKey, KeyStore } from '../start/place.ts';
-import type { BackupNeed, BackupGateEvent, BackupStore, Joined, JoinSpec, StartOptions, StartSession } from '../start/index.ts';
+import type { BackupNeed, BackupStore, Joined, JoinSpec, StartOptions, StartSession } from '../start/index.ts';
 import { openBox } from '../portable/index.ts';
 import { Device, type Life, type More } from './deploy.fixture.ts';
 import { ADDR, edit, type Hooks, type WorldIo } from './start.fixture.ts';
@@ -55,7 +55,7 @@ export class Paper {
 /** For a store that says nothing: how long it is waited for. */
 export const QUICK: More = { timing: { fileMs: 500, laterMs: 60 } };
 
-export type Page = StartSession & { notices: (string | null)[]; texts: string[]; needs: BackupNeed[]; gates: BackupGateEvent[] };
+export type Page = StartSession & { notices: (string | null)[]; texts: string[]; needs: BackupNeed[] };
 /** The outside of one person: devices, one shelf, and what every hand-over found there. */
 export class Person {
   io: WorldIo; shelf = new Shelf(); /** I205: what this person does when a request waits for its file: presses the button and saves it, or nothing. */ saves = true; files: string[] = []; codes = new Set<string>(); keys = new Map<Device, KeptKey | null>(); /** Every request the wallet was handed: whether the envelope there held it at that moment. */ went: { tx: string; held: Promise<boolean>; file: boolean }[] = [];
@@ -67,12 +67,12 @@ export class Person {
     return false;
   }
   async open(d: Device, o: { hooks?: Hooks; store?: boolean; paper?: Paper; opts?: Partial<StartOptions>; more?: More } = {}): Promise<Page> {
-    const notices: (string | null)[] = [], texts: string[] = [], needs: BackupNeed[] = [], gates: BackupGateEvent[] = [], hooks = o.hooks ?? {}, was = hooks.beforeSubmit;
+    const notices: (string | null)[] = [], texts: string[] = [], needs: BackupNeed[] = [], hooks = o.hooks ?? {}, was = hooks.beforeSubmit;
     hooks.beforeSubmit = () => { const text = o.paper ? o.paper.text : o.store === false ? this.files.at(-1) ?? '' : this.shelf.text, tx = d.life.handing; this.went.push({ tx, held: this.holds(text, tx), file: !!o.paper }); was?.(); };
     const keys: KeyStore = { get: async () => { d.life.live(); return this.keys.get(d) ?? null; }, set: async (k) => { d.life.step('key'); this.keys.set(d, k); } };
     const s = await d.open(hooks, { keys, ...(o.paper ? { autoFile: o.paper.file(d.life) } : {}), ...o.more, timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, fileMs: 5_000, laterMs: 3_000, retryMs: 40, tidyMs: 10, ...o.more?.timing },
-      opts: { backup: 'first', onBackupNeeded: (n) => { needs.push(n); if (n.cancel && this.saves) void s.setUpBackup({ saveFile: async (f) => { this.files.push(await f.text()); } }); }, onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? ''); }, onBackupGate: (e) => { gates.push(e); }, ...(o.store === false || o.paper ? {} : { backupStore: this.shelf.for(d.life) }), ...o.opts } });
-    return Object.assign(s, { notices, texts, needs, gates });
+      opts: { backup: 'first', onBackupNeeded: (n) => { needs.push(n); if (n.cancel && this.saves) void s.setUpBackup({ saveFile: async (f) => { this.files.push(await f.text()); } }); }, onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? ''); }, ...(o.store === false || o.paper ? {} : { backupStore: this.shelf.for(d.life) }), ...o.opts } });
+    return Object.assign(s, { notices, texts, needs });
   }
   /** Every request that went was in the envelope that was there. */
   async allHeld(): Promise<number> { for (const w of this.went) assert.ok(await w.held, `transaction ${w.tx.slice(0, 8)} went to the wallet before its envelope was there`); return this.went.length; }

@@ -35,7 +35,7 @@ import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultSt
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
 import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
-import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
+import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
@@ -60,7 +60,7 @@ import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
-export type { BackupGateEvent, BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, KeepResult, RestoreResult, SetUpResult } from './backup.ts';
+export type { BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, RestoreResult, SetUpResult } from './backup.ts';
 export type { BackupStore } from './place.ts';
 export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
@@ -121,8 +121,6 @@ export interface StartOptions {
    * false: only the first request of a contract, deployments, payments; a later one waits 3 seconds and goes (`backup: 'behind'`), and can be lost with the device.
    */
   strict?: boolean;
-  /** For the app's own numbers: how many presses the backup held up, and how many of them went on. Sent nowhere by this package. */
-  onBackupGate?: (e: BackupGateEvent) => void;
   /**
    * Only for an app that holds the wallet itself (a server, a wallet inside the app): gives back what the wallet booked for a
    * request that was stopped after the wallet had balanced it, and never sent. tx: what your walletProvider.balanceTx returned.
@@ -176,7 +174,7 @@ export interface StartEnvironment {
   sameDeploy?: SameDeploy;
   /** What replaceAuthority() takes from midnight-js and the ledger (default: the packages). */
   authority?: AuthorityTools;
-  /** The file keepBackup() writes (default: the browser's file window; with `journal` and without it: none). */
+  /** The file setUpBackup() lets the browser write by itself (default: the browser's file window; with `journal` and without it: none). */
   autoFile?: AutoFile;
   /** Which set of stores counts (start/aside.ts, I245; default: an IndexedDB of its own). Whoever gives it gives the stores of that set too. */
   aside?: AsideStore;
@@ -340,20 +338,13 @@ export interface StartSession {
    * every time. For a button, not for a timer: a file nobody saved ends the reminder. Never throws; nothing is uploaded.
    */
   makeBackup(): Promise<BackupResult>;
-  /**
-   * I90-I93: the same file, kept up to date by itself. For a button only, and never on without one: the browser lets the person
-   * pick where the file goes, and from then on it is written again when what is stored changes, and right before a request goes
-   * to the wallet. Pressed again after the browser took the permission back (onBackup: 'auto-backup-paused'), it asks for it.
-   * Show `code` as after makeBackup(). Browsers with a file window for pages only (Chrome, Edge): elsewhere 'auto-backup-unavailable'.
-   * A file another device wrote last is left alone ('auto-backup-other'): one file per device. Nothing is uploaded. Never throws.
-   */
-  keepBackup(): Promise<KeepResult>;
-  /** Ends it; the file stays as it is. */
+  /** Ends the backup that setUpBackup() switched on (a file, the store); what is written there stays as it is. */
   stopKeepingBackup(): Promise<Advice>;
   /**
    * I161: for the button of the backup screen. Prepares the backup in the best place there is (backupStore, the browser's file
    * window, a phone's share sheet, a file to save; or the one in `with`), and does whatever is missing when it is pressed again:
-   * a permission, a new file, taking over from another device. With showCode and ask it also shows the recovery code and asks a
+   * a permission, a new file, taking over from another device. I90-I93, 'window' (Chrome, Edge; elsewhere 'auto-backup-unavailable'): the person picks a file once, and it is written
+   * again when what is stored changes, and right before a request goes to the wallet; a file another device wrote last is left alone ('auto-backup-other'). With showCode and ask it also shows the recovery code and asks a
    * part of it back: afterwards only `advice` is left to show. Without them the app does that: save `file` if there is one, show
    * `code` until the person says it is written down, hide it, ask codeQuestion() and pass the answer to confirmCode(). confirmed:
    * that is done. Throws only what showCode, ask or saveFile throw.
@@ -377,7 +368,7 @@ export interface StartSession {
   continueWithout(): Promise<Advice>;
   /** Deletes what this device put into backupStore (needs its delete()): 'backup-forgotten'. What another device wrote there since stays: 'changed-elsewhere'. The data on this device stays. Never throws. */
   forgetBackup(): Promise<Advice>;
-  /** Which button to show: 'unavailable' (no keepBackup() in this browser), 'off', 'on' ('empty': on, not written yet), 'paused' or 'other' (press keepBackup() again). */
+  /** Which button to show: 'unavailable' (no file window in this browser), 'off', 'on' ('empty': on, not written yet), 'paused' or 'other' (press setUpBackup() again). */
   autoBackup(): Promise<AutoState | 'unavailable'>;
   /**
    * Brings a backup file (what the person picked) onto this device with the recovery code they typed, and goes on with the
@@ -636,7 +627,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
-    first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
+    first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}), ...(t.askMs !== undefined ? { askMs: t.askMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
@@ -999,7 +990,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       } finally { left(); backups.look(); }
     },
     recover,
-    makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, keepBackup: backups.keepBackup, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
+    makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
     restoreBackup, takeOver: async () => (opts.backupStore ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),

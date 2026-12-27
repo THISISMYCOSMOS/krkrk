@@ -31,7 +31,7 @@ for (const [ids, f, gone, why] of [
   [[7, 9], found([seg(7, false)]), false, 'one of the two is not named'],
   [[7], found([seg(0, true)]), false, 'not named'], [[7], found([]), false, 'no segments'], [[7], found(null), false, 'the indexer gives none'], [[7], found(undefined), false, 'an app-made chain source gives none'],
   [[7], found([seg(7, false), seg(7, true)]), false, 'the answer contradicts itself'],
-  [undefined, found([seg(7, false)]), false, 'the entry does not name its segments (written by an earlier version)'],
+  [undefined, found([seg(7, false)]), false, 'the entry does not name its segments'],
   [[], found([seg(7, false)]), false, 'an empty list'],
 ] as [number[] | undefined, any, boolean, string][]) {
   assert.equal(noEffect({ fallibleIn: ids }, f), gone, why); assert.equal(landedShown({ fallibleIn: ids }, f), !gone, why);

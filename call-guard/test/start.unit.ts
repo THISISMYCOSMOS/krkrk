@@ -629,7 +629,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const rows: [unknown, AdviceCode][] = [
     [new V.VaultStateMismatchError('k', 1), 'state-mismatch'], [new V.VaultRaceError('k', null, null), 'changed-elsewhere'], [new V.VaultOfflineError('open()'), 'network-down'],
     [new V.VaultConfigError('scope differs'), 'app-config'], [new V.VaultSigningKeysOffError('setSigningKey'), 'signing-keys-off'], [new V.VaultStateMissingError('k', false, null), 'state-missing'],
-    [named('VaultNetworkError', { storedNetwork: { networkId: 'a' }, currentNetwork: { networkId: 'b' } }), 'store-other-network'], [named('VaultForeignNetworkError'), 'store-other-network'],
+    [named('VaultNetworkError', { storedNetwork: { networkId: 'a' }, currentNetwork: { networkId: 'b' } }), 'store-other-network'],
     [named('PrivateStateDecryptionError'), 'device-secret-changed'], [new Error('wrapped', { cause: named('VaultNetworkError') }), 'store-other-network'], [new TypeError('Failed to fetch'), 'network-down'], [new Error('anything else'), 'join-failed'],
   ];
   for (const [error, code] of rows) { vault.open = async () => { throw error; }; const j = await s.join(SPEC); assert.equal(codeOf(j), code, String(error)); assert.equal((j as any).error, error); }

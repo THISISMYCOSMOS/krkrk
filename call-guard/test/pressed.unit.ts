@@ -94,7 +94,7 @@ for (const [how, refuse] of Object.entries(HOWS)) for (const [args, circuit] of 
   }
   ok('the settling window runs from the last refusal (another refusal starts it again); one refused longer ago holds nothing up');
 }
-for (const how of ['an entry without req (0.1.1-rc3)', 'open() without args', 'a value that cannot be compared'] as const) { // ---- not known whether it is the same request
+for (const how of ['an entry without req', 'open() without args', 'a value that cannot be compared'] as const) { // ---- not known whether it is the same request
   const w = world(); const g = w.guard(); class H { p = 1; }
   await HOWS['the call itself, late'](w, [how === 'a value that cannot be compared' ? new H() : 'yes'], g); let x = (await w.j.get(K))!;
   if (how.startsWith('an entry')) { const { req, ...old } = x; await w.j.remove(K, x.id); await w.j.create(old as JournalEntry); x = (await w.j.get(K))!; }

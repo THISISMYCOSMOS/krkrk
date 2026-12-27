@@ -85,7 +85,7 @@ const RICH = () => [{ number: 2n ** 80n, tag: Uint8Array.from(BYTES), first: tru
   w.time = Date.parse(x.ttl!) + 3_600_000; [r] = await g.reconcile(); c = g.circuitResult(r); assert.deepEqual([r.outcome, !c.known && c.why], ['dropped', 'not-stored']);
   const o = world(); const { x: e } = await o.cut(RICH()); const { result: _, ...old } = e; o.j = new MemoryJournalStore(); await o.j.create(old as any); const h = o.guard(); [r] = await h.reconcile(); c = h.circuitResult(r); assert.deepEqual([r.outcome, !c.known && c.why], ['stored', 'not-recorded'], 'an entry of 0.1.1-rc3 or earlier');
   c = h.circuitResult({ ...r }); assert.deepEqual(!c.known && c.why, 'not-recorded', 'a copy the app made is not a result of this guard'); for (const y of [null, undefined, {}, 'x'] as any[]) { c = h.circuitResult(y); assert.equal(!c.known && c.why, 'not-stored'); }
-  ok('pending or dropped: not-stored; journaled by an older version: not-recorded');
+  ok('pending or dropped: not-stored; nothing noted: not-recorded');
 }
 { // ---- open(): the app's own hand-over, or an entry carried from a backup
   const spec = (more: object) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', txIds: ['ab0001'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n }, prevHash: stateHash({ total: 0n }), id: 'carried', phase: 'submitted' as const, ...more });

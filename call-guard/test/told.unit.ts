@@ -60,7 +60,7 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   const nullProto = Object.assign(Object.create(null), { a: 1 }); assert.equal(same([nullProto], [{ a: 1 }]), true);
   const loop: any = {}; loop.me = loop; class Handle { ptr = 7; }
   for (const a of [[() => 1], [Symbol('x')], [loop], [new Handle()], [new Map([[1, 2]])], [new Date(0)]]) { assert.equal(fingerprint(requestOf('x', a)), undefined); assert.equal(same([1], a), undefined, 'cannot be told'); assert.equal(sameRequest({ circuitId: 'y' }, requestOf('x', a)), false); }
-  assert.equal(requestOf('x', 'not a list').text, null); assert.equal(sameRequest({ circuitId: 'x' }, requestOf('x', [])), undefined, 'journaled by 0.1.1-rc3 or earlier'); assert.equal(sameRequest({ circuitId: 'x', req: 'damaged' }, requestOf('x', [])), undefined);
+  assert.equal(requestOf('x', 'not a list').text, null); assert.equal(sameRequest({ circuitId: 'x' }, requestOf('x', [])), undefined, 'nothing noted of its arguments'); assert.equal(sameRequest({ circuitId: 'x', req: 'damaged' }, requestOf('x', [])), undefined);
   assert.equal(same([], undefined as any), true, 'no arguments = an empty list');
   const a = fingerprint(requestOf('vote', ['yes']))!, b = fingerprint(requestOf('vote', ['yes']))!; assert.match(a, /^[0-9a-f]{64}\.[0-9a-f]{64}$/); assert.notEqual(a.slice(0, 64), b.slice(0, 64)); assert.notEqual(a.slice(65), b.slice(65), 'two equal requests do not look equal');
   ok(`fingerprint: ${args.length ** 2} pairs of arguments told apart, key order and Buffer do not matter, what cannot be compared is "not known"; a new key per entry`);
@@ -104,7 +104,7 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   const v = world(); const a = await v.cut(['yes']); v.chain.add(id(a)); await v.guard().reconcile(); const b = await v.cut(['no']); assert.equal((await v.entries()).length, 2); assert.deepEqual(rows(await v.guard().reconcile()), [['stored', 'landed-untold', 'kept'], ['stored', 'landed-untold', 'kept']]); assert.equal(v.sent.filter((s) => s.f.id === id(b)).length, 2, 'sent again beside it');
   ok('another request (arguments or circuit) goes at once and names it; its marker lies aside until its own request is pressed; a send again of the next call is not stopped by it');
 }
-{ // ---- what is not known counts as the same request: an entry of 0.1.1-rc3 or earlier, open() without args, a value that cannot be compared
+{ // ---- what is not known counts as the same request: an entry without req (open() without args), a value that cannot be compared
   for (const how of ['no req', 'open()', 'class instance'] as const) {
     const w = world(); class H { p = 1; } let e: JournalEntry;
     if (how === 'open()') { await w.guard().open({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', txIds: ['ee01'], ttl: Date.now() + 600_000, nextPrivateState: { total: 1n }, prevPrivateState: { total: 0n } }); e = (await w.j.get(K))!; }
@@ -163,7 +163,7 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   const r = await g.press(); assert.equal(r.e?.id, 'I50', String(r.e)); assert.equal(w.sent.length, sends, 'not sent'); assert.deepEqual((await w.entries()).map((x) => x.id), [m.id]);
   ok('checkTold right before the bytes go, whatever was done with the markers before; what a marker may look like (I13, I35)');
 }
-{ // ---- review 2026-12-23, 2: another tab (an older version, no call lock) moved this call aside as refused and went past it. Its
+{ // ---- review 2026-12-23, 2: another tab (one that holds no call lock) moved this call aside as refused and went past it. Its
   // entry is not made again in the slot, and both landing is a person's, not "already saved"
   for (const both of [true, false]) {
     const w = world({ answer: false }); const p = w.guard().press(); const s = await w.handed(1); const e = (await w.j.get(K))!; const at = new Date().toISOString();
