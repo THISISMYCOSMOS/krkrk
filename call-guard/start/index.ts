@@ -478,7 +478,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const said = net ? 'networkReset' : advice.code === 'device-secret-changed' ? 'keyGone' : advice.code === 'unreadable' ? 'recordGone' : undefined; if (!said) return new StartError(advice, error);
     if (!asides) return new StartError({ ...advice, text: `${SAY[said][lang]} ${NOTE.asideTeam[lang]}` }, error);
     const { back, go } = leave(asides, where, net?.stored, net?.now), then = (asides.how ?? NOTE)[back ? 'asideBack' : net ? 'asideReset' : 'aside'];
-    return new StartError({ ...advice, text: `${SAY[back ? 'asideBack' : said][lang]} ${then[lang]}` }, error, go);
+    return new StartError({ ...advice, text: `${SAY[back ? 'asideBack' : said][lang]} ${then[lang]}${!back && said === 'recordGone' ? ` ${NOTE.asideOld[lang]}` : ''}` }, error, go);
   };
   // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
   const spelled = await stage('wallet-locked', async () => {
@@ -850,6 +850,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return { ok: true, contract: joined };
   }
   /** I234: the stored state is of the version this page works with, or is brought to it; what is in the way of that otherwise. */
+  /** I244: what holds this private state is over on the chain and does not end by waiting: its own sentence, and its "OK". */
+  const waitsForPerson = async (at: string, id: string, say: 'versionPerson' | 'choosePerson'): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
+    const mine = (await settleAll().catch(() => [])).find((r) => r.entry?.contractAddress.toLowerCase() === at.toLowerCase() && r.entry.privateStateId === id && !['stored', 'dropped', 'pending', 'busy', 'offline'].includes(r.outcome)); if (!mine) return null;
+    const { advice, acknowledge } = view(mine); return { advice: acknowledge ? { ...advice, text: SAY[say][lang] } : advice, ...(acknowledge ? { acknowledge } : {}) };
+  };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
     try {
@@ -860,8 +865,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         catch (error) {
           if (!(error instanceof PendingCallError)) throw error;
           // I244: one that is over on the chain and waits for the person does not end by waiting: its own sentence and its "OK"
-          const mine = (await settleAll().catch(() => [])).find((r) => r.entry?.contractAddress.toLowerCase() === at.toLowerCase() && r.entry.privateStateId === id && !['stored', 'dropped', 'pending', 'busy', 'offline'].includes(r.outcome));
-          if (mine) { const { advice, acknowledge } = view(mine); return { ok: false, advice: acknowledge ? { ...advice, text: SAY.versionPerson[lang] } : advice, error, ...(acknowledge ? { acknowledge } : {}) }; }
+          const mine = await waitsForPerson(at, id, 'versionPerson'); if (mine) return { ok: false, ...mine, error };
           if (performance.now() >= end) throw error; await new Promise((r) => setTimeout(r, Math.min(500, t.contractWaitMs ?? 500)));
         }
       }
@@ -949,7 +953,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         const put = (state: unknown, was: string) => vault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; }, { keep: true, shape: 0 }); // (as at the first move: of no version)
         const choose = await sinceAdopted({ ...old, open, put }, spec.contractAddress, id, adopt);
         if (choose) return { ok: false, advice: oldStoreChanged(ctx), error: new Error('call-guard/start: the old store changed since its data was moved (the older version of the app was used): choose(\'here\') or choose(\'old\')'),
-          choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { return { ok: false, advice: (error as Error)?.name === 'PendingCallError' ? show('previous-call-open') : joinAdvice(error), error }; } return session.join(spec, options); } };
+          choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { const held = (error as Error)?.name === 'PendingCallError'; return { ok: false, advice: held ? show('previous-call-open') : joinAdvice(error), error, ...(held ? await waitsForPerson(spec.contractAddress, id, 'choosePerson') : {}) }; } return session.join(spec, options); } };
         sinceSeen.add(looked);
       }
       return await fitted(spec) ?? attach(spec);

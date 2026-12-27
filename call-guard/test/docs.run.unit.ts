@@ -62,7 +62,7 @@ for (const f of starts) {
   await a.onBackupButton(); assert.ok(a.said.length > n); assert.deepEqual([a.shown.length, a.asked.length, a.files.length], [1, 1, 1], 'the code, one question about it, a file'); assert.ok(a.box.hidden && a.box.b.textContent === '', 'the code is hidden before the question');
   await a.vote('yes'); assert.equal(gone(io), 1, `and now it goes: ${a.said.at(-1)}`); assert.ok(!a.button.disabled);
   const last = await a.s.makeBackup(); assert.ok(last.ok); if (!last.ok) throw 0; a.s.stop();
-  const b = await page(p, new Device(io), code, gives); assert.ok(!b.joined()); await b.onRestoreButton(last.file, a.shown[0]); assert.ok(b.joined(), b.said.at(-1)); await b.vote('no'); assert.equal(gone(io), 2, b.said.at(-1)); assert.equal(((await b.s.vault.forContract(ADDR).get('voter')) as any).votes, 2); b.s.stop();
+  const b = await page(p, new Device(io), code, gives); assert.ok(!b.joined()); await b.onRestoreButton(last.file, a.shown[0]); assert.ok(b.joined(), b.said.at(-1)); await b.vote('no'); assert.equal(gone(io), 1); assert.match(b.said.at(-1)!, /backup made on .* press again\.$/, 'I273: the file is by hand'); await b.vote('no'); assert.equal(gone(io), 2, b.said.at(-1)); assert.equal(((await b.s.vault.forContract(ADDR).get('voter')) as any).votes, 2); b.s.stop();
 }
 ok('docs/START.md and START.en.md, run as they stand: nothing here, "I am new", a press stopped for the backup, the button (code, question, file), the press goes; another device: file and code, and it goes on');
 

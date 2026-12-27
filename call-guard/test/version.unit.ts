@@ -14,6 +14,7 @@ import { PW, pageLiveness } from './deploy.fixture.ts';
 import { openBox } from '../portable/index.ts';
 import { sealPayload } from '../portable/inner.ts';
 import { DEPLOY, Fault, PayDevice, SPEC, World, block, codeOf, expire, rawVault, rejected, sentence, textCode, until, wait, type Page } from './situations.fixture.ts';
+import { after } from './backup-first.fixture.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
 const A = SPEC.contractAddress, ID = SPEC.privateStateId!;
@@ -102,11 +103,11 @@ test('a backup from before the change on a new device, and on this one: brought 
   const q = works(await w.page(new PayDevice(w.bank), { store: false }), 2); assert.ok((await q.s.restoreBackup(file.file, w.code)).ok); assert.equal(await number(q), 0); await okay(q, 2); assert.equal((await fits(q)).votes, 1);
   // a page that is attached, and gets newer data of the old version from a file: pressed on without join()
   const x = await used(2), old = works(await x.w.page(new PayDevice(x.w.bank), { store: false }), 2); const f0 = await x.p.s.makeBackup(); assert.ok(f0.ok); assert.ok((await old.s.restoreBackup(f0.file, x.w.code)).ok); await okay(old, 2); leave(x.p);
-  const n = await x.w.page(x.p.d, { store: false }); await okay(n, 3); const f1 = await n.s.makeBackup(); assert.ok(f1.ok, (f1 as any).advice?.code); assert.ok((await old.s.restoreBackup(f1.file, x.w.code)).ok); assert.equal(await number(old), 3); assert.equal((await press(old)).advice.code, 'app-outdated'); assert.equal(said(await join(old, 2)), OLD); await okay(old, 3); assert.ok((await press(old)).ok); assert.equal((await fits(old)).votes, 2); w.stop(); x.w.stop();
+  const n = await x.w.page(x.p.d, { store: false }); await okay(n, 3); const f1 = await n.s.makeBackup(); assert.ok(f1.ok, (f1 as any).advice?.code); assert.ok((await old.s.restoreBackup(f1.file, x.w.code)).ok); assert.equal(await number(old), 3); assert.equal((await press(old)).advice.code, 'app-outdated'); assert.equal(said(await join(old, 2)), OLD); await okay(old, 3); assert.ok((await after(() => press(old))).ok); assert.equal((await fits(old)).votes, 2); w.stop(); x.w.stop();
 });
 test('two devices bring the same data to the new version, each by itself: that is one step, not two histories', async () => {
   const { w, p } = await used(0), file = await p.s.makeBackup(); assert.ok(file.ok); leave(p); const b = await w.page(new PayDevice(w.bank), { store: false }); assert.ok((await b.s.restoreBackup(file.file, w.code)).ok); await okay(b, 2); const a = await w.page(p.d, { store: false }); await okay(a, 2);
-  const f = await b.s.makeBackup(); assert.ok(f.ok); const r = await a.s.restoreBackup(f.file, w.code); assert.equal(r.advice.code, 'backup-same', r.advice.text); assert.ok((await press(b)).ok); const g = await b.s.makeBackup(); assert.ok(g.ok); const s = await a.s.restoreBackup(g.file, w.code); assert.equal(s.advice.code, 'restored'); assert.equal((await fits(a)).votes, 2); w.stop();
+  const f = await b.s.makeBackup(); assert.ok(f.ok); const r = await a.s.restoreBackup(f.file, w.code); assert.equal(r.advice.code, 'backup-same', r.advice.text); assert.ok((await after(() => press(b))).ok); const g = await b.s.makeBackup(); assert.ok(g.ok); const s = await a.s.restoreBackup(g.file, w.code); assert.equal(s.advice.code, 'restored'); assert.equal((await fits(a)).votes, 2); w.stop();
 });
 test('a page that dies at any write of the change: the next one has the old state or the new one, with its number, and goes on', async () => {
   let cuts = 0;

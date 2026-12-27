@@ -986,6 +986,11 @@ export const SAY = {
     ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청 하나를 이 기기가 스스로 끝낼 수 없어서 아직 열지 못했어요. "확인"을 누르면 이 기기의 데이터로 계속해요. 그다음 이 페이지를 새로 고쳐 주세요. 데이터는 그대로이고, 그 요청의 데이터도 따로 남겨 둬요.',
     en: 'This app has a new version, but it could not be opened yet: this device cannot finish a request you made before by itself. Press "OK" to go on with the data of this device, then reload this page. Your data is as it was, and what that request made is kept aside too.',
   },
+  /** ... the same, where a person chose between the app's old store and the data here (I210). */
+  choosePerson: {
+    ko: '앞서 누른 요청 하나를 이 기기가 스스로 끝낼 수 없어서, 고른 것으로 아직 바꾸지 못했어요. "확인"을 누르면 그 요청을 끝내요. 그다음 다시 골라 주세요. 데이터는 그대로이고, 그 요청의 데이터도 따로 남겨 둬요.',
+    en: 'Your choice could not be carried out yet: this device cannot finish a request you made before by itself. Press "OK" to end that request, then choose once more. Your data is as it was, and what that request made is kept aside too.',
+  },
   migrateFailed: {
     ko: '저장된 데이터를 앱의 새 판에 맞게 바꾸지 못했어요. 데이터는 그대로 있어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'The stored data could not be changed to fit the new version of this app. The data is as it was. Please do not clear this device\'s data, and tell the app\'s team.',
@@ -1057,14 +1062,16 @@ export const NOTE = {
   },
   /** 'contract-refused', and the person had ended a request that landed (I244). */
   closedData: {
-    ko: '이 기기에는 전에 "확인"으로 끝낸 요청의 데이터가 따로 남아 있어요. 그 데이터로 바꿔 다시 해 보려면 "확인"을 누르고 다시 눌러 주세요. 지금 데이터도 남겨 둬요.',
-    en: 'This device still has the data of a request you ended with "OK" before. To try with that data instead, press "OK" and then make the request again. The data you have now is kept too.',
+    ko: '이 기기에는 전에 "확인"으로 끝낸 요청의 데이터가 따로 남아 있어요. 그 데이터로 바꿔 다시 해 보려면 "확인"을 누르고 다시 눌러 주세요. 지금 데이터가 맞으면 "확인"을 누르지 마세요. 지금 데이터도 남겨 둬요.',
+    en: 'This device still has the data of a request you ended with "OK" before. To try with that data instead, press "OK" and then make the request again. If the data you have now is right, do not press "OK". It is kept too.',
   },
   /** I245: what "OK" does beside keyGone, recordGone, networkReset and asideBack. */
   aside: {
     ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 그다음 백업으로 복구해 주세요.',
     en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. Then please restore your backup.',
   },
+  /** Beside recordGone: the private data itself may be whole, and a file kept by hand can be older than it. */
+  asideOld: { ko: '받아 둔 백업 파일이 오래됐으면 그 뒤의 변경은 돌아오지 않아요.', en: 'If the backup file you kept is an old one, changes made after it do not come back.' },
   asideReset: {
     ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 네트워크가 바뀐다는 말을 못 들었으면 누르지 말고 나중에 다시 열어 보세요.',
     en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. If you were not told of a new network, do not press it and open this page again later.',

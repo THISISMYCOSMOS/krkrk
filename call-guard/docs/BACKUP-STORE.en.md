@@ -96,7 +96,7 @@ With `strict: false` requests go although the store is down. If the device is lo
 - If the old device cannot reach the store it does not know that the new one goes on, but it sends nothing until it can. If the app wrote `strict: false` it may send, and the result of that request has `backup: 'behind'`. While a person goes on without a backup it may send too.
 - A device that moves its backups from the store to a file writes "an old one" into the backup it leaves in the store. When another device wants to bring that one over it is told first (`backup-older`), and one more press brings it. While the store cannot be reached this cannot be written; it is written once it can.
 - When a development network is made anew under the same name, the backup of the old network stays in its place and new ones go to another place (id) beside it (I245).
-- The data of two devices is not merged. If they went separate ways already, it is `backup-parted`. Restoring once more goes on with the backup (I244).
+- The data of two devices is not merged. If they went separate ways already, it is `backup-parted`. Restoring once more goes on with the backup, the backup button with this device's data. What was not chosen is kept aside on this device (I244, I271).
 
 ## Deleting it
 

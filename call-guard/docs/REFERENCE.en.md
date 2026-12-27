@@ -133,7 +133,8 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `restored` | `restoreBackup`: the backup is on this device now | `show` | – |
 | `backup-same` | `restoreBackup`: everything in the file is already here (file and code work together) | `show` | – |
 | `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed. Or the backup in the store is an old one (its device backs up elsewhere now): one more press brings it | `show` | – |
-| `backup-parted` | `restoreBackup`: the data of the device and of the file went separate ways, not overwritten | `show` | – |
+| `backup-parted` | `restoreBackup`, `takeOver`, `setUpBackup`: the data of the device and of the backup went separate ways, not overwritten. The same restore once more: the backup's. The backup button: this device's | `show` | – |
+| `backup-gap` | the first request after a restore from a backup that can lack requests (a file saved by hand, a backup its device has left): nothing was sent. Once read, the next press goes | `show` | – |
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
 | `auto-backup-on` | `keepBackup`: the chosen file is written again by itself | `show` | – |
 | `auto-backup-off` | `keepBackup` (nothing chosen), `stopKeepingBackup`: off | `show` | – |

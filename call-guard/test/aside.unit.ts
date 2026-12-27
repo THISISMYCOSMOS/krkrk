@@ -33,7 +33,7 @@ await part('damaged', async () => {
   const io = memoryWorld(), b = new Browser(io), { code, now } = await used(b);
   // one record of ours is no longer readable, in the store and in its copy
   { const l = b.levels.get(`${b.name}-call-guard`)!; if (l.status !== 'open') await l.open(); let n = 0; for await (const [k, v] of l.iterator()) if (k.includes('backup')) { await l.put(k, `${v.slice(0, 60)}${v[60] === 'A' ? 'B' : 'A'}${v.slice(61)}`); n++; } assert.ok(n > 0); }
-  await press(b, SAY.recordGone.en, NOTE.aside.en, 'unreadable');
+  await press(b, SAY.recordGone.en, `${NOTE.aside.en} ${NOTE.asideOld.en}`, 'unreadable');
   const s = await b.start(), r = await s.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); const c = await join(s); assert.deepEqual(await state(s), now); assert.ok((await c.vote(2n)).ok); s.stop();
   ok('a damaged record: the same way on');
 });

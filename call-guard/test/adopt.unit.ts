@@ -99,7 +99,7 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
 // ---- 7. the app went back to its older version for a while (I210)
 {
   const from = (old: any, o: { raw?: boolean; shape?: (s: any) => any } = {}) => ({ adopt: async () => { const s = await old.get(PSID); return { state: o.shape ? o.shape(s) : s, signingKey: await old.key(), ...(o.raw ? { raw: s } : {}) }; } });
-  const back = async (o: any = {}, now = o) => { const box = device(memoryWorld()), copies = memoryCopies(), d = { open: (x: any = {}) => box.open({ copies, ...x }) }, old = await used(), a = await d.open(), j = await a.join(SPEC, from(old, o)) as any; assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1)).ok); a.stop(); return { d, old, now: from(old, now) }; };
+  const back = async (o: any = {}, now = o) => { const io = memoryWorld(), box = device(io), copies = memoryCopies(), d = { open: (x: any = {}) => box.open({ copies, ...x }) }, old = await used(), a = await d.open(), j = await a.join(SPEC, from(old, o)) as any; assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1)).ok); a.stop(); return { io, d, old, now: from(old, now) }; };
   { // both went on: nothing is replaced, the person says which; each way, and the way back
     for (const which of ['old', 'here'] as const) {
       const { d, old, now } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const b = await d.open(), r = failed(await b.join(SPEC, now), 'changed-elsewhere');
@@ -120,6 +120,12 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
     const { d, old, now } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const b = await d.open(), r = failed(await b.join(SPEC, now), 'changed-elsewhere');
     await b.guard.open({ contractAddress: ADDR, privateStateId: PSID, circuitId: 'vote', txIds: ['cafe01'], ttl: new Date(Date.now() + 600_000), nextPrivateState: { votes: 7, secret: 'old' }, phase: 'submitting' } as any);
     failed(await r.choose('old'), 'previous-call-open'); assert.equal((await held(b)).votes, 6); assert.equal(said(await b.join(SPEC, now)), 'joined'); b.stop();
+  }
+  { // ... and one that is over on the chain and waits for the person: the answer carries its "OK", and after it the same choice goes through
+    const { io, d, old, now } = await back(); await old.p.forContract(ADDR).set(PSID, { votes: 9, secret: 'old' }); const b = await d.open(), r = failed(await b.join(SPEC, now), 'changed-elsewhere');
+    await b.guard.open({ contractAddress: ADDR, privateStateId: PSID, circuitId: 'vote', txIds: ['cafe01'], ttl: new Date(io.read().chainTime + 600_000).toISOString(), nextPrivateState: { votes: 7, secret: 'old' }, phase: 'submitting' } as any);
+    await b.vault.update(ADDR, PSID, (x: any) => ({ ...x, note: 'mine' })); edit(io, (w) => { w.landed.cafe01 = 9; }); const c = failed(await r.choose('old'), 'landed-but-changed');
+    assert.equal(c.advice.text, SAY.choosePerson.en); assert.equal(typeof c.acknowledge, 'function'); await c.acknowledge(); assert.equal(said(await r.choose('old')), 'joined'); assert.equal((await held(b)).votes, 9); b.stop();
   }
   { // a newer version of the app gives the same old data another shape: with raw that is no change, and a real change is still seen
     const { d, old, now } = await back({ raw: true }, { raw: true, shape: (s: any) => ({ ...s, v: 2 }) }), b = await d.open(); assert.equal(said(await b.join(SPEC, now)), 'joined'); b.stop();
