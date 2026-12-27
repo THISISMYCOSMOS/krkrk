@@ -13,7 +13,7 @@ import { rc5 } from './rc5.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, PW, fakeChain, fakeFind, fakeProviders, fakeSdk, type Hooks } from './start.fixture.ts';
 import { PSID as OWNER, SPEC as DEPLOY, memoryWorld, pageLiveness, sent, landed, block, type More } from './deploy.fixture.ts';
-import { Device, MARK, Paper, Person, QUICK, SPEC, SPEC2, edit, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
+import { Device, MARK, Paper, Person, QUICK, SPEC, SPEC2, after, edit, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
 
 const ok = (m: string) => console.log(`ok ${m}`);
 const world = () => { const io = memoryWorld(), p = new Person(io); return { io, p, d: new Device(io) }; };
@@ -214,7 +214,7 @@ ok('M6: whoever restored last goes on; the other device is told before its next 
   const f = await s.setUpBackup(); assert.ok(f.ok && f.confirmed && f.file); await wait(5); assert.equal(said(await other.vote('a')), 'ok');
   // a deployment makes its state in the press: it goes once the file that holds it is saved (I205), and the contract is in a file by then
   const dep = await s.deploy(DEPLOY); assert.ok(dep.ok); if (!dep.ok) throw 0; assert.equal(p.files.length, 1); const on = dep.contract.callTx as any; assert.equal(said(await on.vote('x')), 'ok'); const m = await s.makeBackup(); assert.ok(m.ok); await wait(5); s.stop();
-  const x = await p.open(new Device(io), { store: false }); assert.ok((await x.restoreBackup((m as any).file, b.code)).ok); assert.equal((await state(x)).votes, 2); assert.equal(said(await (await join(x)).vote('c')), 'ok'); x.stop();
+  const x = await p.open(new Device(io), { store: false }); assert.ok((await x.restoreBackup((m as any).file, b.code)).ok); assert.equal((await state(x)).votes, 2); { const cx = await join(x); assert.equal(said(await after(() => cx.vote('c'))), 'ok'); } x.stop();
   // a restore with another code does not make this device's own code a known one
   const y = world(), t = await y.p.open(y.d, { store: false }), ty = await t.setUpBackup(); assert.ok(ty.ok); assert.ok((await t.restoreBackup((m as any).file, b.code)).ok); assert.equal(said(await (await join(t)).vote('d')), 'not-sent backup-first again'); t.stop();
   // nothing stored yet: ready with the code alone, and the file comes with the data

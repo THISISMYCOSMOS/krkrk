@@ -697,6 +697,11 @@ export const SAY = {
     ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어졌어요. 어느 쪽으로 계속할지 1이나 2를 적어 주세요. 1: 이 기기의 것. 2: 백업의 것(다른 기기에서 쓴 것). 보통은 마지막에 쓴 쪽이 맞아요. 고르지 않은 쪽의 데이터도 이 기기에 따로 남겨 둬요. 지금 정하지 않으려면 그냥 닫아 주세요.',
     en: 'The data on this device and the data in the backup went separate ways. Type 1 or 2 to say which one goes on. 1: the data of this device. 2: the data in the backup (from the other device). The one used last is usually the right one. What you do not choose is kept aside on this device too. To decide later, just close this.',
   },
+  /** I274: startCallGuard() has waited for the indexer for two seconds (onChange); it goes on without it after ten. */
+  startWaits: {
+    ko: '네트워크의 답을 기다리고 있어요. 답이 없어도 10초쯤이면 앱이 열려요. 오래 걸리면 인터넷 연결을 확인해 주세요.',
+    en: 'Waiting for the network to answer. The app opens in about 10 seconds even without an answer. If this keeps happening, please check your internet connection.',
+  },
   keptHere: {
     ko: '이제 이 기기의 데이터로 계속해요. 백업에 있던 다른 기기의 데이터는 이 기기에 따로 남겨 뒀어요. 이제부터 이 기기에서만 써 주세요.',
     en: 'This device goes on with its own data now. The other device\'s data from the backup is kept aside on this device. From now on use this device only.',
