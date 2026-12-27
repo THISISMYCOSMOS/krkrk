@@ -177,7 +177,7 @@ const MUTATIONS: Mutation[] = [
     "If you have taken part before, restore your backup first, with the file or the recovery code; join as new only if this is really your first time.",
     "Join as new, or restore your backup file."),
   one('B47', 'I53', "가는 중인 요청에 걸려 못 넣은 것이 있어도 복구했다고 말함", S,
-    "if (busy.length) return no('previous-call-open', 'restoreHeld');",
+    "if (busy.length) return no('previous-call-open', 'restoreWaits');",
     ""),
   one('B48', 'I53', "끊긴 복구 뒤에 백업 파일을 만들면 끊긴 복구를 잊음", S,
     "{ ...c, code, device })); // the code is kept",

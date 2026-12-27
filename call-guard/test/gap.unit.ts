@@ -20,7 +20,7 @@ async function lost(more = 3, o: any = hand) {
 const newer = async (w: { p: Person; io: any }, o: any = hand) => { let asked = 0; const hooks: Hooks = { asked: () => { asked++; } }, s = await w.p.open(new Device(w.io), { ...o, hooks }); return { s, asked: () => asked }; };
 
 test('a file by hand: the restore says when it was made; the first press is held before the wallet, and is no "send again" for the app; the next press is the answer, and only once', async () => {
-  const w = await lost(), { s, asked } = await newer(w), r = await s.restoreBackup(w.file, w.code); assert.ok(r.ok); assert.equal(r.advice.code, 'restored'); assert.match(plain(r.advice.text), DATE); assert.match(r.advice.text, /requests made after that are not in it/);
+  const w = await lost(), { s, asked } = await newer(w), r = await s.restoreBackup(w.file, w.code); assert.ok(r.ok); assert.equal(r.advice.code, 'restored'); assert.match(plain(r.advice.text), DATE); assert.match(r.advice.text, /requests made after that may be missing from it/);
   const c = await join(s), n = sent(w.io).length, one = await c.vote('v2'); assert.equal(said(one), HELD); assert.equal(one.sendAgain, false); assert.equal(one.setUp, undefined, 'no backup screen: nothing is wrong with the backup'); assert.match(plain(one.advice.text), DATE); assert.match(one.advice.text, /go in twice.*press again/); assert.deepEqual([asked(), sent(w.io).length], [0, n]);
   assert.equal(said(await c.vote('v2')), 'ok'); assert.equal(said(await c.vote('v3')), 'ok', 'asked once'); assert.equal(sent(w.io).length, n + 2); s.stop();
 });
@@ -54,6 +54,20 @@ test('a newer backup brought in after the question ends it when it holds everyth
   const io = memoryWorld(), p = new Person(io), s = await p.open(new Device(io), hand), c = await fresh(s), code = await p.ready(s), one = await s.makeBackup(); await wait(20); assert.equal(said(await c.vote('1')), 'ok'); const two = await s.makeBackup(); assert.ok(one.ok && two.ok); if (!one.ok || !two.ok) return; s.stop();
   const { s: b } = await newer({ p, io }); assert.ok((await b.restoreBackup(one.file, code)).ok); const cb = await join(b); assert.equal(said(await cb.vote('1')), HELD); const r = await b.restoreBackup(two.file, code); assert.equal(r.advice.code, 'restored'); assert.match(r.advice.text, DATE); assert.equal(said(await cb.vote('2')), HELD, 'another file, another time'); assert.equal(said(await cb.vote('2')), 'ok');
   assert.ok((await b.restoreBackup(two.file, code)).ok); assert.equal(said(await cb.vote('3')), 'ok', 'nothing came in: nothing to ask'); b.stop();
+});
+test('the question goes on with the data until somebody answers it: the envelope and the file of a device that has not answered ask the next device with the first time; those of one that has do not', async () => {
+  const stored = { more: { timing: T } }; for (const by of ['store', 'file'] as const) {
+    const w = await lost(2), b = await w.p.open(new Device(w.io), by === 'store' ? stored : hand); assert.ok((await b.restoreBackup(w.file, w.code)).ok); assert.equal(said(await (await join(b)).vote('v1')), HELD); const when = (t: string) => DATE.exec(t)![0];
+    if (by === 'store') { const u = await b.setUpBackup({ with: 'store' }); assert.ok(u.ok, u.advice.text); await wait(40); } const f = by === 'file' ? await b.makeBackup() : null; b.stop();
+    const { s: c, asked } = await newer(w, by === 'store' ? stored : hand), r = await c.restoreBackup(f?.ok ? f.file : null, w.code); assert.ok(r.ok, r.advice.text); assert.match(r.advice.text, DATE); const cc = await join(c), q = await cc.vote('v1'); assert.equal(said(q), HELD, by); assert.equal(when(q.advice.text), when(r.advice.text)); assert.equal(asked(), 0);
+    assert.equal(said(await cc.vote('v1')), 'ok'); await wait(40); c.stop(); if (by === 'file') continue;
+    const e = await w.p.open(new Device(w.io), stored), z = await e.restoreBackup(null, w.code); assert.ok(z.ok); assert.ok(!DATE.test(z.advice.text), z.advice.text); assert.equal(said(await (await join(e)).vote('v9')), 'ok'); e.stop();
+  }
+});
+test('what is in the store says that this device has it all: the question of the file before it is over, though nothing came in', async () => {
+  const io = memoryWorld(), p = new Person(io), paper = new Paper(), d = new Device(io), a = await p.open(d, { more: { timing: T, autoFile: paper.file(d.life) } }), c = await fresh(a), code = await p.ready(a); assert.equal(said(await c.vote('1')), 'ok'); assert.ok((await a.setUpBackup({ with: 'window' })).ok);
+  const b = await p.open(new Device(io), { more: { timing: T } }); await b.restoreBackup(null, code); assert.ok((await b.restoreBackup(null, code)).ok); const cb = await join(b); assert.equal(said(await cb.vote('2')), HELD); assert.equal(said(await cb.vote('2')), 'ok'); await wait(40);
+  const f = await b.makeBackup(); assert.ok(f.ok); if (!f.ok) return; const r = await a.restoreBackup(f.file, code); assert.ok(r.ok); assert.match(r.advice.text, DATE); const t = await a.takeOver(); assert.equal(t.advice.code, 'backup-same', t.advice.text); assert.equal(said(await c.vote('3')), 'ok'); a.stop(); b.stop();
 });
 test('two presses at once: the second one is no answer to a question it did not hear', async () => {
   const w = await lost(1), { s, asked } = await newer(w); assert.ok((await s.restoreBackup(w.file, w.code)).ok); const c = await join(s), d = await fresh(s, SPEC2).catch(() => null); assert.ok(d); await s.makeBackup(); await wait(20); const [x, y] = await Promise.all([c.vote('1'), d.vote('1')]); assert.deepEqual([said(x), said(y)], [HELD, HELD]); assert.equal(asked(), 0); assert.equal(said(await c.vote('1')), 'ok'); assert.equal(said(await d.vote('1')), 'ok'); s.stop();

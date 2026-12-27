@@ -216,7 +216,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   if (busy.includes('entry-unreadable')) return no('unreadable');
   if (busy.includes('era') || busy.includes('no-point') || busy.includes('no-deploys')) return no('app-config');
   if (busy.includes('tell-first')) return no('refused-landed', 'refusedLandedFirst');
-  if (busy.length) return no('previous-call-open', 'restoreHeld');
+  if (busy.length) return no('previous-call-open', 'restoreWaits');
   const stands = judged.map((r) => standOf(report, r, took, fate));
   if (stands.includes('apart')) return no('backup-parted', undefined, 'none');
   if (stands.includes('waits')) return no('backup-older', 'olderCall', 'none'); // nobody can say yet which of the two is newer
@@ -850,7 +850,7 @@ export function createBackups(d: BackupDeps) {
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || (d.code ?? await drawCode())); used = {};
           device = k?.device ?? (device || globalThis.crypto.randomUUID()); const deploys = await d.deploys.recorded();
-          writer = { device, n, ...(itself && (leaving || k?.place === 'store') ? { place: await placeOf(code) } : {}), ...(leaving ? { left: true } : itself && d.first && d.strict !== false && !k?.without && target(k) ? { all: true } : {}) };
+          writer = { device, n, ...(itself && (leaving || k?.place === 'store') ? { place: await placeOf(code) } : {}), ...(leaving ? { left: true } : itself && d.first && d.strict !== false && !k?.without && target(k) ? { all: true } : {}), ...(k?.gap ? { gap: k.gap } : {}) };
           r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: port, journal: itself ? ahead(d.journal, shared, used) : d.journal, ...(deploys ? { deploys: itself ? ahead(deploys, shared, used) : deploys } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer });
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
@@ -938,7 +938,7 @@ export function createBackups(d: BackupDeps) {
     } catch (error) { if (error instanceof StoreError) return no({ code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); return no({ code: 'backup-unreadable', what: 'storeDamaged' }, error); }
     if (w?.place !== id) return no({ code: 'backup-unreadable', what: 'storeDamaged' }, new StoreError('the envelope there was written for another place'));
     if (w.left && w.device !== mine?.device && toldLeft !== there.text && !hadFile) { toldLeft = there.text; return no({ code: 'backup-older', what: 'leftBehind' }); }
-    const choice = toldParted, r = await restore(there.text, code, side, keys, { n: w.n, device: w.device, hash: await hashOf(there.text), ...(w.left ? { left: true } : {}) }); if (!r.ok) return r;
+    const choice = toldParted, r = await restore(there.text, code, side, keys, { n: w.n, device: w.device, hash: await hashOf(there.text), ...(w.left ? { left: true } : {}), ...(w.gap ? { gap: w.gap } : {}) }); if (!r.ok) return r;
     await noteBeside(); stock!.again(); await within(writeAuto(), () => null); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended): what it wrote is taken as well, and the answer the person gave of the two stands
     const came = (x: RestoreResult) => !!x.report?.rows.some((y) => y.changed && !isKey(y));
@@ -946,7 +946,7 @@ export function createBackups(d: BackupDeps) {
     return r;
   }
   const settledNow = () => within(Promise.resolve(d.guard.reconcile()).catch(() => null), () => null, LATER_MS);
-  async function restore(file: Blob | string, typed: string, side: Side | null = 'backup', opened?: Keys, from?: Pick<Writer, 'n' | 'device' | 'left'> & { hash: string }, turn = 1): Promise<RestoreResult> {
+  async function restore(file: Blob | string, typed: string, side: Side | null = 'backup', opened?: Keys, from?: Pick<Writer, 'n' | 'device' | 'left' | 'gap'> & { hash: string }, turn = 1): Promise<RestoreResult> {
     let writes = false;
     try {
       const text = await contentOf(file);
@@ -998,10 +998,11 @@ export function createBackups(d: BackupDeps) {
           // also when only a part of the file could be brought in: that part goes on under this code
           const holds = holdsOf(report.rows), now = await stored(), came = report.rows.filter((r) => r.carriedEntry === 'written').flatMap((r) => (r.target?.request ? [r.key!] : hashesOf(r)));
           // I273: something came from a backup that need not hold all its device did (from the store: only one its device has left; every request there went after its envelope, or said that it did not)
-          const brings = s.ok && s.code === 'restored' && more, writer = brings && !from ? (await openBox(text, code, keys)).payload.writer : undefined, gap = brings && (from ? from.left : !writer?.all) ? report.createdAt : undefined;
+          const brings = s.ok && s.code === 'restored' && more, writer = brings && !from ? (await openBox(text, code, keys)).payload.writer : undefined, gap = brings ? (from ?? writer)?.gap ?? ((from ? from.left : !writer?.all) ? report.createdAt : undefined) : undefined,
+            /** What the store holds now is here already: nothing is unknown any more. */ known_ = !!from && !from.left && !from.gap && s.ok && s.code === 'backup-same';
           // from the store: the code typed is the account's from now on, for it names the place. Else a device that has one of its own keeps it
           const over = from && s.ok ? from : undefined,
-            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(c, 'restoring', ...(over ? ['auto' as const, 'without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(theirs && c.other === 'file' ? ['place' as const, 'auto' as const] : []), ...(brings ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), code: its, v: d.first ? 2 : c.v,
+            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(c, 'restoring', ...(over ? ['auto' as const, 'without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(theirs && c.other === 'file' ? ['place' as const, 'auto' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), code: its, v: d.first ? 2 : c.v,
             ...(theirs && c.other ? { there: false } : {}), ...(by && by.device !== c.device ? { past: { ...c.past, [by.device]: Math.max(by.n, c.past?.[by.device] ?? 0) } } : {}),
             ...(over ? { place: 'store' as const, there: true, sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: { ...(c.code === code ? c.past : {}), ...(over.device === c.device ? {} : { [over.device]: over.n }) } } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(came.length ? { took: [...came, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
           if (k.code === code) { const { salt } = JSON.parse(text) as { salt: string }; await setKey(code, { salt, key: await keys(code, salt) }).catch(() => {}); } // I160: what it writes next needs no key drawn

@@ -658,6 +658,11 @@ export const SAY = {
     ko: '앞 요청을 아직 확인하고 있어서 백업 파일을 만들지 않았어요. 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 해 주세요.',
     en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most, until {at}).',
   },
+  /** The same, held by a request of this device or one it took over: when that is decided at the latest (I271). */
+  restoreWaits: {
+    ko: '이 기기에서 아직 끝나지 않은 요청이 있어서 다 복구하지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
+    en: 'A request on this device is not finished yet, so the backup was not fully restored. It is decided in about {min} minutes at most (until {at}); please press again after that.',
+  },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
     en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',
@@ -1047,8 +1052,8 @@ export const NOTE = {
   },
   /** restoreBackup(): 'restored', from a backup that need not hold everything its device did (I273). {when}: when it was made. */
   madeAt: {
-    ko: '이 백업은 {when}에 만든 것이라, 그 뒤에 한 요청은 들어 있지 않아요.',
-    en: 'This backup was made on {when}; requests made after that are not in it.',
+    ko: '이 데이터는 {when}에 만든 백업에서 온 것이라, 그 뒤에 한 요청은 들어 있지 않을 수 있어요.',
+    en: 'This data comes from a backup made on {when}; requests made after that may be missing from it.',
   },
   /** restoreBackup(): a call that was open when the file was made is carried and not settled yet. */
   underWay: {

@@ -101,7 +101,7 @@ const A = device(io, 'A'); let fileA: File, codeA = '', a = await A.open();
 
 // ---- 3. another device: restore, join, the code goes along
 /** Without the sentence on when the file was made (I273). */
-const unmade = (t: string) => { const m = t.replace(/ This backup was made on [^;]+; requests made after that are not in it\./, ''); assert.notEqual(m, t, t); return m; };
+const unmade = (t: string) => { const m = t.replace(/ This data comes from a backup made on [^;]+; requests made after that may be missing from it\./, ''); assert.notEqual(m, t, t); return m; };
 let fileMid: File; const B = device(io, 'B');
 {
   const b = await B.open(); const j = await b.join(SPEC); assert.ok(!j.ok && j.advice.code === 'state-missing'); if (!j.ok) assert.match(j.advice.text, /restore your backup first, with the file or the recovery code; join as new only if/);
@@ -337,9 +337,9 @@ let fileMid: File; const B = device(io, 'B');
   const say = (rows: any[], applied: any = 'all') => { const s = sayOfReport({ rows, applied }); return [s.ok, s.code, s.mark, ...(s.what ? [s.what] : []), ...(s.notes?.length ? [s.notes.join()] : [])].join(' '); };
   const table: [string, any[], any?][] = [
     ['true backup-same none', [row('same'), key('same')]], ['true restored none', [row('same'), row('fresh')]], ['true restored none', [row('older'), row('newer')]], ['true backup-older none', [row('older'), row('same')]],
-    ['false backup-parted none', [row('fresh'), row('diverged')]], ['false backup-parted none restRestored', [row('fresh', { changed: true }), row('diverged')]], ['false backup-parted none restRestored,underWay', [row('carried', { changed: true, outcome: 'pending' }), row('unknown')]], ['false previous-call-open before restoreHeld restRestored', [row('newer', { changed: true }), row('busy', { why: 'open-call' })]],
+    ['false backup-parted none', [row('fresh'), row('diverged')]], ['false backup-parted none restRestored', [row('fresh', { changed: true }), row('diverged')]], ['false backup-parted none restRestored,underWay', [row('carried', { changed: true, outcome: 'pending' }), row('unknown')]], ['false previous-call-open before restoreWaits restRestored', [row('newer', { changed: true }), row('busy', { why: 'open-call' })]],
     ['false backup-older none olderCall', [row('older', { carriedHash: 'h', device: { stateHash: 'x' } })]], ['false backup-older none olderCall', [row('older', { asideHashes: ['g', 'h'], device: { stateHash: 'g' } })]], ['true backup-older none', [row('older', { carriedHash: 'h', device: { stateHash: 'h' } })]], ['true restored none untoldThere', [row('fresh', { changed: true, untold: true })]], ['true backup-same none', [row('same', { untold: true })]], ['false backup-parted none', [row('unknown')]], ['false backup-parted none', [row('newer', { needs: 'allowDelete' })]],
-    ['false previous-call-open before restoreHeld', [row('diverged'), row('busy', { why: 'open-call' })]], ['false store-other-network before', [row('busy', { why: 'open-call' }), row('busy', { why: 'other-network' })]], ['false unreadable before', [row('busy', { why: 'entry-unreadable' })]], ['false app-config before', [row('busy', { why: 'era' })]],
+    ['false previous-call-open before restoreWaits', [row('diverged'), row('busy', { why: 'open-call' })]], ['false store-other-network before', [row('busy', { why: 'open-call' }), row('busy', { why: 'other-network' })]], ['false unreadable before', [row('busy', { why: 'entry-unreadable' })]], ['false app-config before', [row('busy', { why: 'era' })]],
     ['false refused-landed before refusedLandedFirst', [row('busy', { why: 'tell-first' })]], ['false restore-unfinished stays', [row('fresh')], 'partial'], ['false restore-unfinished before', [row('fresh')], 'none'],
     ['true restored none underWay', [row('carried', { outcome: 'pending' })]], ['true restored none', [row('carried', { outcome: 'stored' })]], ['true restored none otherKey', [row('fresh'), key('diverged')]], ['true backup-same none otherKey', [row('same'), key('unknown')]], ['true restored none', [key('fresh')]], ['false backup-parted none', [key('diverged')]],
   ];
