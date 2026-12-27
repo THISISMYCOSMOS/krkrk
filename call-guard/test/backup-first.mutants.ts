@@ -45,7 +45,7 @@ const MUTATIONS: Mutation[] = [
   one('F14', 'I163', "뒤 판이 만든 봉투를 덮어씀", B, "if (o?.format === 'call-guard-backup' && o.v !== 2) return 'other';", ""),
   one('F15', 'I163', "돌아온 옛 봉투를 지금 것으로 봄", P, "state: await d.known() === h ? 'on' : 'empty'", "state: 'on'"),
   one('F16', 'I164', "그 자리에 쓴 것이 아닌 봉투를 복구함", B, "if (w?.place !== id) return", "if (false) return"),
-  one('F17', 'I164', "저장소에서 복구한 뒤 제 봉투를 두지 않음", B, "await within(writeAuto(), () => null); told = '\\0'; look();\n    // the other", "told = '\\0'; look();\n    // the other"),
+  one('F17', 'I164', "저장소에서 복구한 뒤 제 봉투를 두지 않음", B, "await written(); told = '\\0'; look();\n    // the other", "told = '\\0'; look();\n    // the other"),
   one('F18', 'I165', "일곱째 묶음도 물음 (검사용 글자)", B, "[0] % 6; while", "[0] % 7; while"),
   one('F19', 'I165', "아무 글자나 확인으로 받음", B, "&& !(group !== null && part === code.split('-')[group - 1])", "&& !(group !== null && part)"),
   one('F20', 'I165', "창을 닫아도 확인했다고 봄", B, "if (typed === null) return { ...b, advice", "if (typed === null) return { ...b, confirmed: true, advice"),
