@@ -52,6 +52,7 @@ export function goingOn(inner: JournalStore) {
       const there = await inner.get(e.key);
       if (there?.id !== x.was.id || !(there.refused || (x.open && there.landed === undefined))) { on.delete(e.key); return inner.create(e); } // settled meanwhile: the guard finds what is there
       e.id = x.was.id; // the same deployment, so the same record: put() below replaces it and no other
+      e.since = x.was.since ?? x.was.createdAt; // I250: its earlier transactions are asked for with it, and may be in a block from before this press
       x.now = copy(e);
       return true;
     },

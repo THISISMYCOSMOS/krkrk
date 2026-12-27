@@ -244,7 +244,11 @@ test('10 a write that was given up lands after forgetBackup(): taken away again'
 
 test('I209 a store that cannot keep two devices apart is refused before a request of its own goes: no version, or one that put() does not heed', async () => {
   for (const [set, why, first] of [[(s: any) => { s.versions = false; }, /without its version/, true], [(s: any) => { s.deaf = 'null'; }, /ifVersion was null/, true], [(s: any) => { s.deaf = 'old'; }, /an older one/, true], [(s: any) => { s.deaf = 'old'; }, /an older one/, false]] as const) {
-    const { io, p, d } = world(); set(p.shelf); const a = await p.open(d, first ? {} : { opts: { strict: false } }); await p.ready(a); const ca = await fresh(a), r = await ca.vote('1');
+    const { io, p, d } = world(); set(p.shelf); const a = await p.open(d, first ? {} : { opts: { strict: false } });
+    if (!/older/.test(why.source)) { // I256: found at the button already
+      const s = await a.setUpBackup() as any; assert.deepEqual([s.ok, s.advice.code], [false, 'app-config']); assert.match(String(s.error), why); assert.equal(said(await (await fresh(a)).vote('1')), 'not-sent backup-first again'); assert.equal(sent(io).length, 0, 'nothing went'); a.stop(); continue;
+    }
+    await p.ready(a); const ca = await fresh(a), r = await ca.vote('1');
     // (the last one, strict: false: it shows only once something newer is there)
     if (first) { assert.equal(said(r), 'not-sent app-config'); assert.match(String(r.error), why); assert.equal(sent(io).length, 0, 'nothing went'); }
     else { await until('found out', () => a.notices.at(-1) === 'app-config', 4_000); }

@@ -1,0 +1,40 @@
+Firefox 162.0, headless, test/firefox/driver.cjs. 저장을 허용할지 묻는 창에 아무도 답하지 않음(FF_PERSIST 비움). node test/start.browser.ts --kills 4, 세 번. 2026-12-27
+
+== 1
+  10.5s ok 1 new participant: the first vote is not sent; the button beside the sentence saves a file (3858 bytes, really downloaded), shows the code, hides it, asks for one part of it; then the vote goes. "does not hold all" after each vote until the next file, also after a reload
+  16.6s ok 2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code
+  21.8s ok 3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten
+  32.8s ok 4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes
+  37.1s ok 5 two tabs: no restore while the other tab sends (told to wait), then the older file changes nothing; both tabs show the same code
+  66.4s ok 6 SIGKILL 4 times within a restore (641 ms): reopened, nothing was there yet 1, told that the restore did not finish 1, already whole 2; the same file once more ends it every time
+  81.9s ok    and 2 times within a backup: the data stays, a code once shown stays the code, all 2 downloaded files open with it
+ 102.3s ok 8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote is not sent and says why, a newcomer is not let through
+ 116.3s ok 9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code
+ 119.3s ok 7 another account's file is refused; the codes are in plaintext in none of 252 files of three profiles and their downloads (control: 15 files name the store) and in none of 400 requests
+ 119.3s start browser: 10 ok (Chromium undefined, chain and wallet fake)
+
+== 2
+  10.9s ok 1 new participant: the first vote is not sent; the button beside the sentence saves a file (3858 bytes, really downloaded), shows the code, hides it, asks for one part of it; then the vote goes. "does not hold all" after each vote until the next file, also after a reload
+  17.6s ok 2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code
+  23.3s ok 3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten
+  34.3s ok 4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes
+  38.5s ok 5 two tabs: no restore while the other tab sends (told to wait), then the older file changes nothing; both tabs show the same code
+  68.3s ok 6 SIGKILL 4 times within a restore (572 ms): reopened, nothing was there yet 1, told that the restore did not finish 1, already whole 2; the same file once more ends it every time
+  83.6s ok    and 2 times within a backup: the data stays, a code once shown stays the code, all 2 downloaded files open with it
+ 103.2s ok 8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote is not sent and says why, a newcomer is not let through
+ 115.7s ok 9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code
+ 118.2s ok 7 another account's file is refused; the codes are in plaintext in none of 254 files of three profiles and their downloads (control: 15 files name the store) and in none of 400 requests
+ 118.2s start browser: 10 ok (Chromium undefined, chain and wallet fake)
+
+== 3
+  10.1s ok 1 new participant: the first vote is not sent; the button beside the sentence saves a file (3858 bytes, really downloaded), shows the code, hides it, asks for one part of it; then the vote goes. "does not hold all" after each vote until the next file, also after a reload
+  16.6s ok 2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code
+  22.0s ok 3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten
+  32.8s ok 4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes
+  36.7s ok 5 two tabs: no restore while the other tab sends (told to wait), then the older file changes nothing; both tabs show the same code
+  65.7s ok 6 SIGKILL 4 times within a restore (607 ms): reopened, nothing was there yet 1, told that the restore did not finish 1, already whole 2; the same file once more ends it every time
+  80.1s ok    and 2 times within a backup: the data stays, a code once shown stays the code, all 2 downloaded files open with it
+  99.4s ok 8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote is not sent and says why, a newcomer is not let through
+ 111.9s ok 9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code
+ 114.6s ok 7 another account's file is refused; the codes are in plaintext in none of 254 files of three profiles and their downloads (control: 15 files name the store) and in none of 400 requests
+ 114.6s start browser: 10 ok (Chromium undefined, chain and wallet fake)

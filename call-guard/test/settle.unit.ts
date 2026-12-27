@@ -899,6 +899,7 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
     const { query: q, variables: v } = JSON.parse(init.body); W.reqs.push(q);
     const data: Record<string, unknown> = {};
     if (/^\{ block \{/.test(q)) data.block = blk(head(), 'height timestamp hash');
+    else if (/\bn0: block/.test(q)) for (const [, k, x] of q.matchAll(/(n\d+): block\(offset: \{ height: (\d+) \}\)/g)) { const b = blk(Number(x), 'timestamp'); data[k] = b && { ...b, transactions: [...W.txs].filter(([, r]) => r.inst === W.inst && r.h === Number(x)).map(([id, r]) => ({ identifiers: [id], transactionResult: { status: r.status } })) }; } // I250
     else if (!q.includes('head:')) data.block = blk(0, 'hash');
     else {
       data.head = { height: head() }; data.at = blk(Number(/at: block\(offset: \{ height: (\d+) \}\)/.exec(q)![1]), 'hash'); data.g = blk(0, 'hash');

@@ -7,7 +7,7 @@
 import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
-import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged } from './core/errors.ts';
+import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged, causesOf } from './core/errors.ts';
 import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
@@ -630,7 +630,7 @@ export type ScopeWhen = 'start' | 'wallet' | 'hand-over' | 'store';
  * settled from the chain like after any submit error.
  */
 export const isNodeRejection = (e: any): boolean => {
-  for (const x of wrapped(e)) {
+  for (const x of causesOf(e)) {
     const m = typeof x === 'object' && x !== null ? String((x as any).message ?? '') : String(x);
     if (/Invalid Transaction|(?:^|[\s(["'`])1010\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m)) return true;
     if (POOL_REFUSALS.has((x as any)?.code) || POOL_DROPS.has((x as any)?._tag)) return true;
@@ -645,23 +645,12 @@ export const isNodeRejection = (e: any): boolean => {
  */
 const POOL_REFUSALS = new Set<unknown>([1001, 1002, 1010, 1011, 1014, 1015, 1016, 1018, 1019, 1020, 1021]);
 const POOL_DROPS = new Set<unknown>(['TransactionInvalidError', 'TransactionUsurpedError']);
-/** What the wallet SDK's promise rejects with keeps its cause under this symbol only (effect's FiberFailure): `cause` is not set. */
-const FIBER_CAUSE = Symbol.for('effect/Runtime/FiberFailure/Cause');
-/** An error and what it wraps, at most 12 of them. */
-function wrapped(e: unknown): unknown[] {
-  const out: unknown[] = [e];
-  for (let i = 0; i < out.length && out.length < 12; i++) {
-    const x = out[i] as any; if (typeof x !== 'object' || x === null) continue;
-    for (const y of [x.cause, x[FIBER_CAUSE], ...(x._tag === 'Fail' ? [x.error] : x._tag === 'Die' ? [x.defect] : []), x.left, x.right]) if (y !== undefined && y !== null && !out.includes(y)) out.push(y);
-  }
-  return out;
-}
 /**
  * I110: the node refused these bytes, and not because it has them already. Custom error 244 (IntentAlreadyExists) is what it
  * answers for a copy of a transaction that is in a block: that call landed, so it is waited for as any sent one.
  * Any other refusal is no proof that nothing landed either (an earlier hand-over by the wallet itself may have): the entry is kept.
  */
-const turnedAway = (e: unknown): boolean => isNodeRejection(e) && !wrapped(e).some((x) => /custom error:?\s*244\b/i.test(`${(x as any)?.message ?? (typeof x === 'string' ? x : '')} ${String((x as any)?.data ?? '')}`));
+const turnedAway = (e: unknown): boolean => isNodeRejection(e) && !causesOf(e).some((x) => /custom error:?\s*244\b/i.test(`${(x as any)?.message ?? (typeof x === 'string' ? x : '')} ${String((x as any)?.data ?? '')}`));
 /**
  * I35 (F1, 2026-12-21): the wallet itself refused to send, before anything reached the node: a DApp connector APIError
  * (@midnightntwrk/dapp-connector-api 4.x ErrorCodes) with code 'Rejected' ("the user rejected the request") or
@@ -708,6 +697,10 @@ type Providers = any; type CallOptions = any;
 /** @internal ./start (I234). alone(): throws while another call of this private state is open, a refused one that can still land among them. still(): throws once the lock is lost (I34). */
 export interface StateLock { alone(): Promise<void>; still(): void }
 
+/** What the guards of one page (those with one Liveness) have locked: I254. */
+interface OwnLocks { work: Map<string, Set<Promise<unknown>>>; calls: Set<string> }
+const PAGES = new WeakMap<object, OwnLocks>(), pageOf = (live: object): OwnLocks => { let p = PAGES.get(live); if (!p) PAGES.set(live, p = { work: new Map(), calls: new Set() }); return p; };
+
 export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const journal = opts.journal;
   const margin = opts.ttlMarginMs ?? 120_000;
@@ -753,7 +746,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   // fn gets held(): false once the journal saw its cross-process lock taken over (callTx then sends nothing), or fn ended.
   // I30: withLock ends as fn ended (its value or its error), whatever the release does. A failing release is a
   // 'warning' event and a line in cleanup (callTx puts that array on its result and on CallNotStoredError).
-  const withLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> => live.withLock(key, async () => {
+  const takeLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> => live.withLock(key, async () => {
     const release = journal.hold ? await journal.hold(key) : null;
     if (journal.hold && !release) return BUSY;
     let out: { ok: true; v: T } | { ok: false; x: unknown }; let over = false; // over: fn ended, so what it left running holds nothing any more (I49)
@@ -769,6 +762,23 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!out.ok) throw out.x;
     return out.v;
   });
+  /**
+   * I254: what this page itself has locked, by lock name: `work` is what ends by itself (a settle, the mark that a person was told, a decision, the question whether a call runs),
+   * `calls` are the calls that run. A press that finds its private state taken waits for the first and never for the second; what another tab or process has is told at once, as ever.
+   * One page has several guards (calls, deployments, payments), and a new contract is all of theirs: whoever makes them gives them one Liveness.
+   */
+  const { work, calls } = pageOf(live);
+  const withLock = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> => {
+    const it = takeLock(key, fn, cleanup), all = work.get(key) ?? new Set<Promise<unknown>>(); work.set(key, all); const mark = it.then(() => {}, () => {}).finally(() => { all.delete(mark); if (!all.size && work.get(key) === all) work.delete(key); }); all.add(mark); return it;
+  };
+  /** take() once more as long as it is this page's own work that has the lock, until `end`. (Asked before and after: a request that came earlier may end meanwhile.) */
+  async function pastOwnWork<T>(lock: string, end: number, take: (got: () => void) => Promise<T | typeof BUSY>): Promise<T | typeof BUSY> {
+    for (;;) {
+      const before = [...(work.get(lock) ?? [])]; let mine = false; const r = await take(() => { mine = true; });
+      if (r !== BUSY || mine || !(before.length || work.has(lock)) || clock.mono() >= end) return r;
+      await Promise.race([Promise.all(before.length ? before : work.get(lock)!), clock.sleep(250)]);
+    }
+  }
   /**
    * ACCEPTANCE-RC3 caution 2 (a reopened session answered 'busy' over and over): this guard's own settles (reconcile(),
    * watch()), by lock key, while they hold it. watch() runs by itself, so an app cannot know it is settling the very entry
@@ -804,17 +814,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * once and nobody else sends this call's bytes again (callRunning). A page or process that died holds neither.
    */
   async function callLock<T>(key: string, fn: (held: () => boolean, end: number) => Promise<T | typeof BUSY>, cleanup?: string[]): Promise<T | typeof BUSY> {
-    const end = clock.mono() + OWN_SETTLE_MS;
+    const end = clock.mono() + OWN_SETTLE_MS, lock = callLockOf(key);
     for (;;) {
-      await afterOwn(key, end);
-      const r = await withLock(callLockOf(key), (held) => fn(held, end), cleanup);
-      if (r !== BUSY || !settling.has(key) || clock.mono() >= end) return r; // this guard's own settle asked about it just now (callRunning)
+      await afterOwn(key, end); if (calls.has(lock)) return BUSY; // a call of this page runs: said at once
+      const r = await pastOwnWork(lock, end, (got) => (calls.has(lock) ? Promise.resolve(BUSY) : takeLock(lock, async (held) => { got(); calls.add(lock); try { return await fn(held, end); } finally { calls.delete(lock); } }, cleanup)));
+      if (r !== BUSY || calls.has(lock) || !settling.has(key) || clock.mono() >= end) return r; // this guard's own settle asked about it just now (callRunning)
     }
   }
+  /** The private state's own lock, for who has its call lock: no call runs then, so what this page does with it ends. */
+  const whenFree = <T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[], end = clock.mono() + OWN_SETTLE_MS) => pastOwnWork<T>(key, end, (got) => lockAfterOwn(key, (held) => { got(); return fn(held); }, cleanup, end));
   /** Is a callTx or open() of this private state running (here, in another tab or process)? Asked while holding its lock, so none starts meanwhile. */
-  const callRunning = async (key: string) => (await withLock(callLockOf(key), async () => true)) === BUSY;
+  const callRunning = async (key: string) => calls.has(callLockOf(key)) || (await withLock(callLockOf(key), async () => true)) === BUSY;
   /** A person's decision (resolve, discard, acknowledge) never goes beside a running call: 'busy', as while one builds. */
-  const lockForPerson = <T>(key: string, fn: (held: () => boolean) => Promise<T>) => lockAfterOwn<T | typeof BUSY>(key, async (held) => ((await callRunning(key)) ? BUSY : fn(held)));
+  const lockForPerson = <T>(key: string, fn: (held: () => boolean) => Promise<T>, end = clock.mono() + OWN_SETTLE_MS) => pastOwnWork<T>(key, end, (got) => (calls.has(callLockOf(key)) ? (got(), Promise.resolve(BUSY)) : lockAfterOwn<T | typeof BUSY>(key, async (held) => { got(); return (await callRunning(key)) ? BUSY : fn(held); }, undefined, end)));
   /** I49: the lock again after a wait. Another tab or process may be settling this very entry: its turn ends soon. BUSY after RETAKE_MS. */
   const RETAKE_MS = 30_000;
   async function retake<T>(key: string, fn: (held: () => boolean) => Promise<T>, cleanup?: string[]): Promise<T | typeof BUSY> {
@@ -1052,6 +1064,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     ? `this entry was written without a scope, so its account is unknown (I29: ${UNSCOPED_WAY})`
     : `this entry was written for another account (scope ${String(e.scope).slice(0, 12)}…)`;
 
+  /** I250: from when on an absence is final for this entry, and since when it can be on chain. */
+  const overOf = (e: JournalEntry) => (validTtl(e.ttl) ? { until: Date.parse(e.ttl) + margin, since: e.since ?? e.createdAt } : undefined);
   /**
    * One look at the chain for this entry. Never throws: no answer is { ok: false }.
    * The network comes from the same indexer request as the lookups (I14): a cached or separately read genesis could
@@ -1059,7 +1073,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function look(e: JournalEntry): Promise<Extract<Observation, { pre: false }>['chain']> {
     try {
-      const answer = await chain.observe(e.txIds!);
+      const answer = await chain.observe(e.txIds!, overOf(e));
       if (e.network && !answer.network) return { ok: false, why: 'the chain reader gave no network (genesis hash) with its answer' };
       return { ok: true, answer, network: answer.network };
     } catch (err) { const fault = schemaFault(err); return { ok: false, why: why(err), ...(fault ? { fault } : {}) }; } // I241
@@ -2059,7 +2073,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // I49: the call lock for the whole call; the private state's own lock only up to the hand-over, and again to settle
       r = await callLock(key, async (heldCall, end): Promise<CallResult | typeof BUSY> => {
         for (;;) {
-          const next = await lockAfterOwn(key, (held) => callTxLocked(options, key, held, heldCall, cleanup, sent, past), cleanup, past.wait ? undefined : end);
+          const next = await whenFree(key, (held) => callTxLocked(options, key, held, heldCall, cleanup, sent, past), cleanup, past.wait ? undefined : end);
           if (next === BUSY) return BUSY;
           if (next !== 'wait') return withEarlier(await next());
           await waitAgain(past.wait!); // I47: the earlier call's bytes went again
@@ -2142,7 +2156,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (privateStateId !== '') await storeNetwork(); // before anything is reserved, built or proved: a store of another network sends nothing
     else await allReadable();
     const entry: JournalEntry = {
-      key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here),
+      key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here), ...(Number.isSafeInteger(here.height) ? { since: here.height } : {}),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
     if (privateStateId === '') await bringHere(key, contractAddress, request, held);
@@ -2407,8 +2421,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const reasonOf = (r: { reason?: SettleReason; fault?: string }) => ({ ...(r.reason !== undefined ? { reason: r.reason } : {}), ...(r.fault !== undefined ? { fault: r.fault } : {}) });
   /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error); a name only (V-I16). "(malformed)" behind it: a stored value that is damaged (I242). */
   const faultOf = (err: unknown): { fault?: string } => {
-    for (let x = err as { name?: unknown; cause?: unknown } | null | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) {
-      if (typeof x.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: isDamaged(x) ? `${x.name}(malformed)` : x.name };
+    for (const x of causesOf(err) as ({ name?: unknown } | null | undefined)[]) {
+      if (typeof x?.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: isDamaged(x) ? `${x.name}(malformed)` : x.name };
     }
     return {};
   };
@@ -2817,7 +2831,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // I1 for force: if any id can be asked, the chain must answer and must not show it landed.
     let a: ChainAnswer | undefined;
     if (!isPreSubmit(e) && e.txIds?.some((t) => normTxId(t) === t)) {
-      try { a = await chain.observe(e.txIds); }
+      try { a = await chain.observe(e.txIds, overOf(e)); }
       catch (err) { throw new Error(`call-guard: cannot ask the chain about this entry's tx ids, so nothing is changed: ${why(err)}`); }
       if (e.network && a.network !== e.network) throw new Error('call-guard: the chain answer is not from this entry\'s network; nothing is changed');
       if (e.origin && a.origin?.hash !== e.origin && !(a.pruned && a.origin === null)) throw new Error('call-guard: the chain answer is not from the instance of the network this entry was made on (block 1 differs or is not given); nothing is changed');
@@ -2980,6 +2994,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           ...(none ? {} : { nextPrivateState: decode(encode(spec.nextPrivateState)) }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}),
           ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}), ...(taken ? { noResend: new Date(refused).toISOString() } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { carriedTx: spec.tx } : {}),
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
+          ...(phase === 'submitted' && spec.createdAt === undefined ? { since: new Date(Math.min(Date.parse(ttl), Date.now()) - 2 * 3_600_000).toISOString() } : {}), // I250: it went at a time nobody named
         };
         if (none && next) await bringHere(key, contractAddress, next, held);
         await legacyBlocks(contractAddress, privateStateId, next, known);
@@ -3057,7 +3072,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       };
       const r = await callLock(key, async (_held, end): Promise<OpenRecord | typeof BUSY> => { // I49: as callTx, up to where the app sends
         for (;;) {
-          const x = await lockAfterOwn(key, opening, undefined, past.wait ? undefined : end);
+          const x = await whenFree(key, opening, undefined, past.wait ? undefined : end);
           if (x !== 'wait') return x;
           await waitAgain(past.wait!);
         }

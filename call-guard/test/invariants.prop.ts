@@ -527,7 +527,7 @@ if (!modelOnly) {
   assert.equal(a.found, null); assert.equal(a.time.getTime(), T0);
   // R2 from an indexer that does not hold block H1 of the same chain: no answer (throws), never "empty"
   for (const bad of [r2({ head: 9 }), r2({ head: 12, at: null }), r2({ head: 12, at: 'other' })]) {
-    x = reader([r1(10, T0), bad]); await assert.rejects(x.c.observe(['ab']), /went back|no block 10 hash|changed between/);
+    x = reader([r1(10, T0), bad, bad, bad]); await assert.rejects(x.c.observe(['ab']), /went back|no block 10 hash|changed between/);
   }
   // non-hex ids are skipped; all non-hex is an error, not an empty answer
   x = reader([r1(10, T0), r2({ head: 10, lists: { ab: [S('SUCCESS')] } })]); a = await x.c.observe(['not-hex', 'ab']);
@@ -628,6 +628,8 @@ const stepA = fc.oneof(
   { weight: 4, arbitrary: fc.record({ t: fc.constant('indexer' as const), down: fc.integer({ min: 0, max: 9 }).map((x) => x < 3) }) },
   // the indexer restarts and catches up: it is behindSec behind the head and gains stepSec DURING each request, so a
   // request's tx lookups are answered from an older snapshot than its block fields (the review's must-fix 1)
+  // I250 (F31): one address, several indexers of different heights, each gaining stepSec whenever it answers
+  { weight: 4, arbitrary: fc.record({ t: fc.constant('replicas' as const), reps: fc.array(fc.record({ behindSec: fc.constantFrom(0, 60, 300, 900, 1800), stepSec: fc.constantFrom(0, 30, 600, 1800) }), { minLength: 2, maxLength: 3 }) }) },
   { weight: 4, arbitrary: fc.record({ t: fc.constant('catchup' as const), behindSec: fc.integer({ min: 60, max: 1800 }), stepSec: fc.integer({ min: 30, max: 1800 }) }) },
   { weight: 12, arbitrary: fc.record({ t: fc.constant('reconcile' as const), cut: cutA, sw: swA }) },
   { weight: 3, arbitrary: fc.record({ t: fc.constant('reconcile2' as const) }) },
@@ -727,7 +729,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   type Press = { run: string; ps: string; scope?: string; req?: string }; // req undefined: not one that can be compared (a carried call)
   const initStates = () => new Map<string, any>([['a', v(0, 'init-a')], ['b', v(0, 'init-b')]]);
   const W = {
-    now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0, step: 0, // step: the scenario step running (I35/S8: what a lookup showed in it)
+    now: T0, genesis: 'g0', down: false, n: 0, behind: 0, catchStep: 0, reps: null as null | { behind: number; step: number }[], step: 0, // reps (I250): indexers of different heights behind one address, each catching up (behind: the farthest). step: the scenario step running (I35/S8: what a lookup showed in it)
     inst: 0, base: BASE, // I14 / B1: the chain instance (a 'recreate' keeps the genesis, makes a new block 1) and its block 0 time
     // I27: one private-state store per account (as levelPrivateStateProvider({ accountId })); `state` is the current account's.
     acct: 'A', stores: new Map<string, Map<string, any>>([['A', initStates()], ['B', initStates()]]),
@@ -1094,30 +1096,44 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   // While catching up (W.behind > 0) the indexer gains catchStep DURING each request: block fields are answered from the
   // new head, tx lookups from the snapshot before (the worst order GraphQL allows between sibling fields).
   const blk = (t: number) => { const h = hAt(t); return { height: h, timestamp: W.base + h * 1000, hash: bhash(h) }; };
+  let dice = 7; for (const c of JSON.stringify(steps)) dice = (dice * 31 + c.charCodeAt(0)) % 2147483646 + 1; const roll = (n: number) => (dice = (dice * 48271) % 2147483647) % n;
   const fakeFetch = async (_u: string, init: { body: string }) => {
     const { query, variables } = JSON.parse(init.body) as { query: string; variables: Record<string, string> };
     if (W.down) throw new Error('indexer request timed out');
     const data: any = {};
     if (query.includes('block(offset: { height: 0 }) { hash }') && !query.includes('transactions') && !query.includes('head:')) { // genesis() / identity()
-      data.block = { hash: W.genesis }; if (query.includes('b1:')) data.b1 = b1At(hAt(W.now - W.behind));
+      data.block = { hash: W.genesis }; if (query.includes('b1:')) data.b1 = b1At(hAt(W.now - W.behind)); if (query.includes('top:')) data.top = { height: hAt(W.now - W.behind) };
     }
     else {
       await hook('observe');
-      const before = W.now - W.behind; W.behind = Math.max(0, W.behind - W.catchStep); const head = blk(W.now - W.behind);
-      if (!query.includes('transactions')) data.block = head; // R1
+      // I250: with several indexers any of them answers, and each field of the request is from before or after what it gained while it answered
+      const rep = W.reps?.[roll(W.reps.length)], from = rep ? rep.behind : W.behind, to = Math.max(0, from - (rep ? rep.step : W.catchStep));
+      if (rep) { rep.behind = to; W.behind = Math.max(...W.reps!.map((r) => r.behind)); } else W.behind = to;
+      const before = W.now - from, after = W.now - to, some = (one: number) => (rep ? [before, after][roll(2)] : one), head = blk(some(after));
+      if (/\bn0: block/.test(query)) { // the walk: a block is there with all its transactions, or it is not there yet
+        if (query.includes('b1:')) data.b1 = b1At(hAt(some(after)));
+        for (const [, alias, x] of query.matchAll(/(n\d+): block\(offset: \{ height: (\d+) \}\)/g)) {
+          const h = Number(x), at = some(before), its = W.txs.filter((t) => listed(t, Infinity).some((l) => hAt(l.at) === h));
+          data[alias] = h > hAt(at) || its.some((t) => listed(t, Infinity).some((l) => hAt(l.at) === h && !listed(t, at).includes(l))) ? null
+            : { timestamp: W.base + h * 1000, transactions: its.filter((t) => !(W.blind && t.era !== W.era)).flatMap((t) => listed(t, at).filter((l) => hAt(l.at) === h).map((l) => ({ identifiers: t.ids, transactionResult: { status: GQL[l.status] } }))) };
+        }
+        count('I250 blocks looked at');
+      }
+      else if (!query.includes('transactions')) data.block = head; // R1
       else { // R2
         data.head = head; data.block = head; // (block: lets the pre-0.1.0 single-request reader run against this fake, for mutation checks)
         const h1 = Number(/at: block\(offset: \{ height: (\d+) \}\)/.exec(query)?.[1]);
-        data.at = h1 <= head.height ? { hash: bhash(h1) } : null;
+        data.at = h1 <= hAt(some(after)) ? { hash: bhash(h1) } : null;
         data.g = { hash: W.genesis };
-        if (query.includes('b1:')) data.b1 = b1At(head.height);
+        if (query.includes('b1:')) data.b1 = b1At(hAt(some(after)));
         for (const [, alias, v] of query.matchAll(/(t\d+): transactions\(offset: \{ identifier: \$(i\d+) \}\)/g)) {
-          const tx = W.byId.get(variables[v]);
+          const tx = W.byId.get(variables[v]), at = some(before);
           const blind = !!tx && W.blind && tx.era !== W.era; // B8: this era's code cannot see the other era's txs
-          data[alias] = tx && !blind ? listed(tx, before).map((l) => ({ block: { height: hAt(l.at) }, transactionResult: { status: GQL[l.status], ...(l.status === 'FailFallible' ? { segments: [{ id: 0, success: true }, { id: 3, success: false }] } : {}) } })) : [];
+          data[alias] = tx && !blind ? listed(tx, at).map((l) => ({ block: { height: hAt(l.at) }, transactionResult: { status: GQL[l.status], ...(l.status === 'FailFallible' ? { segments: [{ id: 0, success: true }, { id: 3, success: false }] } : {}) } })) : [];
           // I35/S8: what the indexer last answered about this tx, and in which step (time does not move within a step)
-          if (tx) { (tx as any).askedStep = W.step; (tx as any).askedShown = !blind && listed(tx, before).some((l) => partOf(tx, l)); }
+          if (tx) { (tx as any).askedStep = W.step; (tx as any).askedShown = !blind && listed(tx, at).some((l) => partOf(tx, l)); }
           if (blind && tx.lands.length) count('era:blind lookup');
+          if (rep && tx && !blind && !listed(tx, at).length && listed(tx, after).length) count('I250 an empty answer beside a newer head');
         }
       }
     }
@@ -1467,7 +1483,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       await afterCall(r, s, acct0);
     } else if (s.t === 'advance') W.now += s.sec * 1000;
     else if (s.t === 'indexer') W.down = s.down;
-    else if (s.t === 'catchup') { W.behind = Math.min(s.behindSec * 1000, W.now - W.base); W.catchStep = s.stepSec * 1000; count('catchup'); }
+    else if (s.t === 'replicas') { W.reps = s.reps.map((r) => ({ behind: Math.min(r.behindSec * 1000, W.now - W.base), step: r.stepSec * 1000 })); W.behind = Math.max(...W.reps.map((r) => r.behind)); count('replicas'); }
+    else if (s.t === 'catchup') { W.reps = null; W.behind = Math.min(s.behindSec * 1000, W.now - W.base); W.catchStep = s.stepSec * 1000; count('catchup'); }
     else if (s.t === 'nearTtl') { const last = W.txs[W.txs.length - 1]; if (last) W.now = Math.max(W.now, last.ttl + s.sec * 1000); }
     else if (s.t === 'reconcile') {
       const listed = (await journal.list()).entries; // what the store lists as readable (EIO / unreadable ones are reported apart)
@@ -1819,7 +1836,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     }
     else if (s.t === 'reset') W.genesis = `g${++W.n}`;
     else if (s.t === 'recreate') {
-      W.inst++; W.base = W.now - 5_000; W.behind = 0; count('recreate (same genesis)'); // block 1 made 4 s ago
+      W.inst++; W.base = W.now - 5_000; W.behind = 0; W.reps = null; count('recreate (same genesis)'); // block 1 made 4 s ago
       // I14 residual ①: an entry without origin (written before I14, or by a chain reader that gives none) on a chain re-created
       // within its TTL + margin cannot be told from this instance's: the model does not hold it to I1 / I14 if it goes on
       // exactly this instance (INVARIANTS.md I14 "남은 틈"; seed 1723029664). (A call is not sent before block 1: identify(true).)
@@ -1902,7 +1919,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   }
   // I24 drain: indexer back, everyone gone, chain time far past every TTL. Only foreign, undecidable and conflict may remain.
   if (!W.violations.length) {
-    W.down = false; W.now += 3 * H;
+    W.down = false; W.now += 3 * H; if (W.reps) { W.reps = null; W.behind = 0; } // (the balancer has let go of the ones that were behind)
     // the disk recovers (EIO) and unreadable entries are repaired (the right password); then every entry must settle
     W.failGet.clear(); for (const k of [...W.corrupted.keys()]) { if (corruptNow(k)) inner.m.set(k, W.corrupted.get(k)!); W.corrupted.delete(k); }
     // I27: each account drains its own entries (the other's are foreign to it); I29: entries written without a scope are
@@ -1977,6 +1994,9 @@ const CATCHUP_EXAMPLES: [boolean, Step[]][] = [
   // one jump covers the whole gap: the pre-fix single request saw "empty" (lookup at submit - 550 s) next to a block time
   // of submit + 450 s, past TTL + margin, and dropped the landed tx
   [false, [landedCall, { t: 'catchup', behindSec: 1000, stepSec: 1000 }, { t: 'nearTtl', sec: 150 }, { t: 'reconcile', cut: null }]],
+  // I250 (F31): the same with several indexers behind one address: the head of one that is up, the empty answer of one that catches up while it answers
+  // (one reconcile() each, and 48 of them: which one answers what is the scenario's own dice, and the bad order is one of 32)
+  ...Array.from({ length: 48 }, (_, n) => [false, [landedCall, { t: 'nearTtl', sec: 150 }, { t: 'replicas', n, reps: [{ behindSec: 0, stepSec: 0 }, { behindSec: 900 + 100 * (n % 9), stepSec: 1800 }] }, { t: 'reconcile', cut: null }]] as [boolean, Step[]]),
   // the same, but the network is reset while the process lives: the landed tx's entry must stay (foreign), never be dropped
   [false, [{ ...landedCall, landSec: 0, lagSec: 60 }, { t: 'reset' }, { t: 'nearTtl', sec: 600 }, { t: 'reconcile', cut: null }]],
   // B1 (devnet 2026-12-21): the same, but the network is re-created with the SAME genesis: the entry stays (foreign)

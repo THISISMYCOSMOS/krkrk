@@ -63,7 +63,8 @@ export function authorityTools(publicData: () => any): AuthorityTools {
 }
 
 /** A key on its way: counter is what the contract had when its transaction was made; ttl (ms) the last time any of them can land. */
-interface Next { v: 1; signingKey: unknown; counter: string; ttl: number; txIds: string[] }
+/** since (I250): when the first of txIds was made (ISO); not in a record of 0.1.1-rc5 or earlier. */
+interface Next { v: 1; signingKey: unknown; counter: string; ttl: number; txIds: string[]; since?: string }
 const isNext = (x: any): x is Next => x?.v === 1 && x.signingKey !== undefined && typeof x.counter === 'string' && Number.isFinite(x.ttl) && Array.isArray(x.txIds);
 
 export interface AuthorityDeps {
@@ -127,16 +128,16 @@ export function createAuthority(d: AuthorityDeps) {
   async function settle(address: string): Promise<Stand> {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' };
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
-    let seen: Awaited<ReturnType<ChainReader['observe']>>, now: AuthorityNow;
-    try { await vault.checkNetwork(); seen = await d.chain.observe(mine.flatMap((x) => x.next.txIds)); now = await now_(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
+    const seen = new Map<Next, Awaited<ReturnType<ChainReader['observe']>>>(); let now: AuthorityNow;
+    try { await vault.checkNetwork(); for (const { next: x } of mine) seen.set(x, await d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since })); now = await now_(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
     for (const x of mine) {
       if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);
       if (had === null || H(had) !== hash) await vault.setSigningKey(address as any, x.next.signingKey as any);
       return { is: 'replaced', hash, over: mine.filter((y) => y === x || BigInt(y.next.counter) < now.counter).map((y) => y.id) };
     }
-    const late = seen.time.getTime();
-    const done = mine.filter((x) => now.counter > BigInt(x.next.counter) || (late > x.next.ttl + margin && seen.found?.status !== 'SucceedEntirely'));
+    const never = (x: Next) => { const a = seen.get(x)!; return a.time.getTime() > x.ttl + margin && a.found?.status !== 'SucceedEntirely'; };
+    const done = mine.filter((x) => now.counter > BigInt(x.next.counter) || never(x.next));
     const over = done.map((x) => x.id); if (done.length < mine.length) return { is: 'open', over };
     return { is: await taken(address, now) !== null ? 'gone' : 'elsewhere', over };
   }
@@ -209,7 +210,7 @@ export function createAuthority(d: AuthorityDeps) {
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
             was = { state: await vault.forContract(address).get(id) ?? null };
-            await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])] }; }); // I100
+            await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], ...(w ? (w.since ? { since: w.since } : {}) : { since: new Date().toISOString() }) }; }); // I100
             await d.hold?.(address); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)

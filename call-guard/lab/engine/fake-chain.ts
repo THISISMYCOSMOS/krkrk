@@ -175,7 +175,7 @@ export class FakeChain implements Backend {
       if (fields.some((f) => f.name === 'block' && !/height/.test(f.args))) this.catchUp.at = Math.min(view, this.catchUp.at + this.catchUp.stepMs);
       blockAt = Math.min(view, this.catchUp.at);
     }
-    const data: Record<string, unknown> = {};
+    const data: Record<string, unknown> = {}, GQL: Record<TxStatus, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
     for (const f of fields) {
       if (f.name === 'block') {
         const m = /height:\s*(\d+)/.exec(f.args);
@@ -185,12 +185,16 @@ export class FakeChain implements Backend {
         if (/\bheight\b/.test(f.sel)) b.height = h;
         if (/\btimestamp\b/.test(f.sel)) b.timestamp = m ? this.t0 + h * this.blockMs : blockAt;
         if (/\bhash\b/.test(f.sel)) b.hash = this.hash(h);
+        if (/\btransactions\b/.test(f.sel)) { // the transactions of this block (call-guard I250): one the index does not show yet: the block is not there either
+          const its = [...this.recs.values()].flatMap((r) => r.landings.filter((l) => this.hAt(l.at) === h).map((l) => ({ r, l })));
+          if (its.some(({ r, l }) => l.at + r.staleMs > lookupAt)) { data[f.alias] = null; continue; }
+          b.transactions = its.map(({ r, l }) => ({ identifiers: [r.tx.id], transactionResult: { status: GQL[l.status] } }));
+        }
         data[f.alias] = b;
       } else if (f.name === 'transactions') {
         const v = /identifier:\s*\$(\w+)/.exec(f.args);
         const id = String(v ? vars[v[1]] : '').replace(/^0x/, '');
         const r = this.recs.get(id);
-        const GQL: Record<TxStatus, string> = { SucceedEntirely: 'SUCCESS', FailFallible: 'PARTIAL_SUCCESS', FailEntirely: 'FAILURE' };
         data[f.alias] = !r ? [] : r.landings.filter((l) => l.at + r.staleMs <= lookupAt).map((l) => ({ hash: id, block: { height: this.hAt(l.at) }, transactionResult: { status: GQL[l.status], segments: l.status === 'FailFallible' ? FAILED_SEGMENTS : [] }, contractActions: [] }));
       } else return { errors: [{ message: `lab indexer: no field ${f.name}` }] };
     }

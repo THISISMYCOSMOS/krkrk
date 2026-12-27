@@ -7,9 +7,11 @@
 //     wallet for its keys once and keep them: such a provider names the old account for ever, and only the wallet itself can tell.
 //   - Another account: not sent, and the person reads which account is needed. The page stays the old account's: what is already on its way is settled
 //     and stored there, whatever the wallet has now ('store' is never asked: the vault is bound to its account).
+//   - A wallet that has forgotten the page (it was restarted) is connected again, once, and then asked: another account may answer (I252, connect.ts).
 //   - No answer: a press goes on at its start (a wallet may be silent while a window of it is open), but nothing is balanced or handed over without one.
 import { NotSentError, type ScopeWhen } from '../src/browser.ts';
 import { keyHex, sameAccount } from '../src/core/account.ts';
+import { walletSaid } from './wallet.ts';
 
 export interface AccountToAsk { getShieldedAddresses?(): Promise<{ shieldedCoinPublicKey: string }> }
 /** needed: what a person sees of the account this page is for, the beginning of its shielded address. */
@@ -32,24 +34,30 @@ export function addressBegins(coinPublicKey: string, networkId: string): string 
 export const FIRST_MS = 1_000, ANSWER_MS = 10_000;
 
 /** Gives the account of this page when the wallet has it (GuardOptions.scopeNow); throws AccountChangedError, WalletSilentError, or a NotSentError with what the wallet threw. */
-export function accountNow(d: { scope: string; networkId: string; provider: { getCoinPublicKey(): unknown }; wallet?: AccountToAsk | undefined; same?: (a: string, b: string) => boolean | undefined; ms?: number }): (when: ScopeWhen) => Promise<string> {
+export function accountNow(d: { scope: string; networkId: string; provider: { getCoinPublicKey(): unknown }; wallet?: AccountToAsk | undefined; same?: (a: string, b: string) => boolean | undefined; ms?: number; /** I252: true when it did. */ connect?: () => Promise<boolean> }): (when: ScopeWhen) => Promise<string> {
   const same = d.same ?? sameAccount, ms = d.ms ?? ANSWER_MS, other = () => new AccountChangedError(addressBegins(d.scope, d.networkId));
   let quiet = false;
-  const ask = async (): Promise<void> => {
+  /** waits: a person may be at the wallet's window now: no limit of ours until it is done. */
+  const said = async (waits: (on: boolean) => void) => {
+    const get = async () => (await d.wallet?.getShieldedAddresses?.())?.shieldedCoinPublicKey;
+    try { return await get(); } catch (error) { const how = walletSaid(error); if (!d.connect || (how !== 'lost' && how !== 'disconnected')) throw error; waits(true); if (!await d.connect()) throw error; waits(false); return get(); }
+  };
+  const ask = async (waits: (on: boolean) => void): Promise<void> => {
     const own = await d.provider.getCoinPublicKey(); if (own === undefined || own === null || String(own).trim() === '') throw new WalletSilentError();
     if (String(own) !== d.scope && same(String(own), d.scope) !== true) throw other();
-    const now = (await d.wallet?.getShieldedAddresses?.())?.shieldedCoinPublicKey;
+    const now = await said(waits);
     if (typeof now === 'string' && same(now, d.scope) === false) throw other();
   };
   return async (when) => {
     const first = when === 'start'; if (when === 'store' || (first && quiet)) return d.scope; // (asked in this very press, and silent: it is not waited for twice)
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const answer = ask().finally(() => { quiet = false; });
-    try { await Promise.race([answer, new Promise<never>((_, no) => { timer = setTimeout(() => { quiet = true; no(new WalletSilentError()); }, first ? Math.min(FIRST_MS, ms) : ms); })]); }
+    let timer: ReturnType<typeof setTimeout> | undefined, over = false, silent!: (e: Error) => void; const late = new Promise<never>((_, no) => { silent = no; });
+    const waits = (on: boolean) => { clearTimeout(timer); if (!on && !over) timer = setTimeout(() => { quiet = true; silent(new WalletSilentError()); }, first ? Math.min(FIRST_MS, ms) : ms); };
+    waits(false); const answer = ask(waits).finally(() => { quiet = false; });
+    try { await Promise.race([answer, late]); }
     catch (error) {
       if (error instanceof AccountChangedError) throw error;
       if (!first) throw error instanceof NotSentError ? error : new NotSentError(`call-guard/start: the wallet did not say which account it has (${String((error as Error | undefined)?.message ?? error).slice(0, 80)}); not sent`, { cause: error });
-    } finally { clearTimeout(timer); }
+    } finally { over = true; clearTimeout(timer); }
     return d.scope;
   };
 }

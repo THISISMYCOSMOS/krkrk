@@ -22,10 +22,10 @@
 // H2 >= H1 and the hash at H1 are checked so that R2 is answered by an indexer that holds block H1 of the same chain
 // (a lagging replica, a network reset or a reorg between R1 and R2 makes them fail: no answer).
 //
-// Residual risk (documented, not solved): behind a load balancer with replicas at different heights, R2 could reach
-// a replica that is itself catching up THROUGH H1 while R2 runs: head/at resolved after it reached H1, the lookups
-// before. The checks above narrow this to "a replica that crossed H1 during R2"; they cannot exclude it, because GraphQL
-// gives no order between sibling fields. Point indexerUri at one indexer (or sticky sessions) to remove it.
+// Behind a load balancer with replicas at different heights, R2 can still reach a replica that is itself catching up THROUGH
+// H1 while R2 runs: head/at resolved after it reached H1, the lookups before (GraphQL gives no order between sibling fields).
+// So an empty answer (or a FailEntirely) past `over.until` is not given out on R2 alone: every block that could hold the
+// transaction is looked at (chain/never.ts, I250). A landing that is shown needs none of this.
 // Per-call detail (read only, Fable triage fix 4): the lookup also asks transactionResult.segments { id success } and
 // contractActions { __typename address ... on ContractCall { entryPoint } } (field names checked against the Preview
 // v4 schema by introspection, 2026-12-20). They go into ChainAnswer.found as segments / calls, are shown in event and
@@ -37,6 +37,7 @@
 // so its hash names the instance. v4 `block(offset: { height: 1 }) { hash timestamp }`: Block.hash and Block.timestamp
 // (midnight-js-indexer-public-data-provider 4.x schema types). Not cached either.
 import type { ChainAnswer, ChainOrigin, TxStatus, Segment, ContractCallInfo } from '../core/decide.ts';
+import { neverLanded, timeOf, TRIES, type Over } from './never.ts';
 import { graphqlError, httpError, IndexerSchemaError } from './schema.ts';
 
 /**
@@ -47,8 +48,12 @@ import { graphqlError, httpError, IndexerSchemaError } from './schema.ts';
 export interface ChainIdentity { network: string; origin?: ChainOrigin | null; pruned?: true; height?: number }
 
 export interface ChainReader {
-  /** One explicit answer for these tx ids, with the chain time and the network (genesis hash) it was read on, and block 1 (origin) when the reader knows it. Throws when there is no explicit answer. */
-  observe(txIds: string[]): Promise<ChainAnswer>;
+  /**
+   * One explicit answer for these tx ids, with the chain time and the network (genesis hash) it was read on, and block 1 (origin) when the reader knows it. Throws when there is no explicit answer.
+   * over (I250): the guard takes "not found" with a time past over.until as final. Then it must be true of the whole chain up to that time, not only of
+   * an indexer that was behind when it looked: throw when that is not sure. Left out: nobody concludes anything from an absence.
+   */
+  observe(txIds: string[], over?: Over): Promise<ChainAnswer>;
   /** Hash of block 0: tells networks apart (a testnet reset changes it; a local devnet re-created from the same preset does NOT). Not cached. */
   genesis(): Promise<string>;
   /**
@@ -87,52 +92,64 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
     return j.data;
   }
   const hashOf = (b: any, what: string) => { const h = b?.hash; if (typeof h !== 'string' || !h) throw new Error(`indexer returned no ${what} hash`); return h; };
-  const timeOf = (ts: unknown, what: string) => { if (typeof ts !== 'number' || !Number.isFinite(ts)) throw new Error(`indexer returned no ${what} timestamp`); return new Date(ts < 1e12 ? ts * 1000 : ts); };
   /** I14: block 1 from a `b1` field: absent field: undefined (an indexer that left it out); null: the chain has no block 1 yet. */
   const originOf = (d: any): ChainOrigin | null | undefined => {
     if (!d || typeof d !== 'object' || !('b1' in d)) return undefined;
     if (d.b1 === null) return null;
     return { hash: hashOf(d.b1, 'block 1'), time: timeOf(d.b1?.timestamp, 'block 1') };
   };
-  return {
-    async observe(txIds) {
-      const ids = txIds.filter((id) => typeof id === 'string' && HEX.test(id));
-      if (!ids.length) throw new Error(txIds.length ? `observe: no tx id is hex (${String(txIds[0]).slice(0, 20)}…)` : 'observe: no tx ids');
-      // R1: chain time first.
-      const d1 = await post('{ block { height timestamp hash } }');
-      const h1 = d1?.block?.height, ts = d1?.block?.timestamp;
-      if (!Number.isSafeInteger(h1) || h1 < 0) throw new Error('indexer returned no block height');
-      const time = timeOf(ts, 'block');
-      const hash1 = hashOf(d1.block, 'head block');
-      // R2: lookups, network and the head again, strictly after R1.
-      const vars: Record<string, unknown> = {};
-      const fields = ids.map((id, i) => { vars[`i${i}`] = id; return `t${i}: transactions(offset: { identifier: $i${i} }) { block { height } ... on RegularTransaction { transactionResult { status segments { id success } } contractActions { __typename address ... on ContractCall { entryPoint } } } }`; });
-      const q = `query (${ids.map((_, i) => `$i${i}: HexEncoded!`).join(', ')}) { head: block { height } at: block(offset: { height: ${h1} }) { hash } g: block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } ${fields.join(' ')} }`;
-      const d = await post(q, vars);
-      const h2 = d?.head?.height;
-      if (!Number.isSafeInteger(h2) || h2 < h1) throw new Error(`indexer head went back (${h1} -> ${String(h2)}): no answer`);
-      if (hashOf(d.at, `block ${h1}`) !== hash1) throw new Error(`indexer block ${h1} changed between two reads (network reset or reorg): no answer`);
-      const network = hashOf(d.g, 'genesis');
-      const origin = originOf(d);
-      // REPORT §2 아: a head past block 1 without block 1 is an incomplete history (pruned, or a broken replica). Was: no
-      // answer at all, so a call that landed there stayed offline for good. Now the answer says so (pruned): decide() acts
-      // only on a landing it shows (an absence or a failure there proves nothing), and the entry has a way out by force.
-      const pruned = origin === null && h1 >= 1;
-      let found: ChainAnswer['found'] = null;
-      for (let i = 0; i < ids.length; i++) {
-        const list = d[`t${i}`];
-        if (!Array.isArray(list)) throw new Error(`indexer returned no list for tx ${ids[i].slice(0, 16)}`);
-        for (const item of list) {
-          const raw = item?.transactionResult?.status;
-          const status = STATUS[raw];
-          if (!status) throw new IndexerSchemaError(`indexer returned unknown status ${String(raw).slice(0, 40)}`);
-          if (!found || RANK[status] < RANK[found.status]) {
-            const segments = segmentsOf(item?.transactionResult?.segments), calls = callsOf(item?.contractActions);
-            found = { txId: ids[i], status, blockHeight: item?.block?.height, ...(segments ? { segments } : {}), ...(calls ? { calls } : {}) };
-          }
+  const never = neverLanded(post);
+  /** One look (R1, R2), with the head of R1. */
+  async function look(ids: string[]): Promise<{ answer: ChainAnswer; head: number }> {
+    // R1: chain time first.
+    const d1 = await post('{ block { height timestamp hash } }');
+    const h1 = d1?.block?.height, ts = d1?.block?.timestamp;
+    if (!Number.isSafeInteger(h1) || h1 < 0) throw new Error('indexer returned no block height');
+    const time = timeOf(ts, 'block');
+    const hash1 = hashOf(d1.block, 'head block');
+    // R2: lookups, network and the head again, strictly after R1.
+    const vars: Record<string, unknown> = {};
+    const fields = ids.map((id, i) => { vars[`i${i}`] = id; return `t${i}: transactions(offset: { identifier: $i${i} }) { block { height } ... on RegularTransaction { transactionResult { status segments { id success } } contractActions { __typename address ... on ContractCall { entryPoint } } } }`; });
+    const q = `query (${ids.map((_, i) => `$i${i}: HexEncoded!`).join(', ')}) { head: block { height } at: block(offset: { height: ${h1} }) { hash } g: block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } ${fields.join(' ')} }`;
+    let d = await post(q, vars);
+    // (behind the one that gave H1: with two of them in turn every look would end here, so another gets the chance to answer)
+    for (let i = 1; i < TRIES && (d?.head?.height < h1 || d?.at === null); i++) d = await post(q, vars);
+    const h2 = d?.head?.height;
+    if (!Number.isSafeInteger(h2) || h2 < h1) throw new Error(`indexer head went back (${h1} -> ${String(h2)}): no answer`);
+    if (hashOf(d.at, `block ${h1}`) !== hash1) throw new Error(`indexer block ${h1} changed between two reads (network reset or reorg): no answer`);
+    const network = hashOf(d.g, 'genesis');
+    const origin = originOf(d);
+    // REPORT §2 아: a head past block 1 without block 1 is an incomplete history (pruned, or a broken replica). Was: no
+    // answer at all, so a call that landed there stayed offline for good. Now the answer says so (pruned): decide() acts
+    // only on a landing it shows (an absence or a failure there proves nothing), and the entry has a way out by force.
+    const pruned = origin === null && h1 >= 1;
+    let found: ChainAnswer['found'] = null;
+    for (let i = 0; i < ids.length; i++) {
+      const list = d[`t${i}`];
+      if (!Array.isArray(list)) throw new Error(`indexer returned no list for tx ${ids[i].slice(0, 16)}`);
+      for (const item of list) {
+        const raw = item?.transactionResult?.status;
+        const status = STATUS[raw];
+        if (!status) throw new IndexerSchemaError(`indexer returned unknown status ${String(raw).slice(0, 40)}`);
+        if (!found || RANK[status] < RANK[found.status]) {
+          const segments = segmentsOf(item?.transactionResult?.segments), calls = callsOf(item?.contractActions);
+          found = { txId: ids[i], status, blockHeight: item?.block?.height, ...(segments ? { segments } : {}), ...(calls ? { calls } : {}) };
         }
       }
-      return { time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) };
+    }
+    return { head: h1, answer: { time, found, network, ...(origin !== undefined ? { origin } : {}), ...(pruned ? { pruned: true as const } : {}) } };
+  }
+  return {
+    async observe(txIds, over) {
+      const ids = txIds.filter((id) => typeof id === 'string' && HEX.test(id));
+      if (!ids.length) throw new Error(txIds.length ? `observe: no tx id is hex (${String(txIds[0]).slice(0, 20)}…)` : 'observe: no tx ids');
+      const landed = (a: ChainAnswer) => a.found !== null && a.found.status !== 'FailEntirely';
+      const { answer, head } = await look(ids);
+      if (!over || landed(answer) || answer.pruned || !(answer.time.getTime() > over.until)) return answer;
+      const at = await never(ids, over, head, answer.origin?.hash); if (at === null) return answer;
+      const again = (await look(ids)).answer; // a block has it: the lookup above was answered by one that was behind
+      if (!landed(again)) throw new Error(`block ${at} holds this transaction and the lookup does not show it (indexers of different heights behind one address?): no answer`);
+      return again;
     },
     async genesis() {
       return hashOf((await post('{ block(offset: { height: 0 }) { hash } }'))?.block, 'genesis');

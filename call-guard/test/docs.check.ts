@@ -42,6 +42,9 @@ const readmes = { 'README.md': read('README.md'), 'README.en.md': read('README.e
 const lock = JSON.parse(read('package-lock.json'));
 { const p = versionProblems(pkg.version, lock, readmes); checks++; problems.push(...p); }
 for (const k of ['dependencies', 'devDependencies', 'peerDependencies', 'peerDependenciesMeta', 'engines', 'bin']) want(JSON.stringify(lock.packages[''][k]) === JSON.stringify((pkg as any)[k]), `package-lock.json packages[""].${k} differs from package.json (npm install --package-lock-only)`);
+// what an install may bring is what was tested: patch versions of the midnight-js and the ledger that are in package-lock.json (F37)
+for (const k of ['peerDependencies', 'devDependencies']) for (const [name, range] of Object.entries((pkg as any)[k] as Record<string, string>)) if (/^@midnightntwrk\/(midnight-js-|testkit-js|ledger-)/.test(name)) want(range === `~${lock.packages[`node_modules/${name}`].version}`, `package.json ${k} ${name} is ${range}: only ${lock.packages[`node_modules/${name}`].version} was tested`);
+for (const f of ['README.md', 'README.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md']) for (const m of read(f).matchAll(/\^6\.0\.0/g)) want(false, `${f}: at ${m.index} it says ^6.0.0`);
 // the check itself: each place, changed alone, is found
 {
   const good = { 'R.md': '# call-guard (1.2.3)\nproof-kit-call-guard-1.2.3.tgz proof-kit-call-guard-1.2.3.tgz' }; const l = { version: '1.2.3', packages: { '': { version: '1.2.3' } } };

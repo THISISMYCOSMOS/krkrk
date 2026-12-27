@@ -1,0 +1,77 @@
+call-guard mutation check: the rules that the real wallet, node and browser taught (I250-I256), 2026-12-27T01:37:02.012Z
+source: git HEAD (d194acf); node v22.23.5; copies: 2; stop at the first failing file
+tests (each mutation has its own): replicas.unit.ts, lace-shapes.unit.ts, lace-late.unit.ts, account.unit.ts
+copies: /tmp/call-guard-real-mutants-GpCj4R, /tmp/call-guard-real-mutants-7jRsVz (the real sources untouched)
+
+baseline (unmutated copy): replicas.unit.ts ok 2s, lace-shapes.unit.ts ok 0s, lace-late.unit.ts ok 13s, account.unit.ts ok 3s
+
+  … L1 caught by replicas.unit.ts
+  … L1 caught by replicas.unit.ts
+  … L2 caught by replicas.unit.ts
+  … L3 caught by replicas.unit.ts
+  … L4 caught by replicas.unit.ts
+  … L6 caught by lace-shapes.unit.ts
+  … L7 caught by lace-shapes.unit.ts
+  … L5 caught by replicas.unit.ts
+  … L9 caught by lace-late.unit.ts
+  … L10 caught by account.unit.ts
+  … L8 caught by lace-late.unit.ts
+  … L12 caught by lace-late.unit.ts
+  … L11 caught by lace-late.unit.ts
+  … L13 caught by lace-late.unit.ts
+  … L14 caught by lace-late.unit.ts
+  … L15 caught by lace-late.unit.ts
+  … L16 caught by lace-late.unit.ts
+L1 [I250] 블록을 보지 않고 빈 답만으로 "안 들어감": caught by replicas.unit.ts
+L2 [I250] 안 보여 준 블록을 비어 있는 것으로 침: caught by replicas.unit.ts
+L3 [I250] 거래 목록이 없는 블록을 비어 있는 것으로 침: caught by replicas.unit.ts
+L4 [I250] 블록에 있는데 찾기가 못 보면 없는 것으로 침: caught by replicas.unit.ts
+L5 [I250] 다시 누른 뒤에는 나중 누름의 높이부터만 봄: caught by replicas.unit.ts
+L6 [I251] 지갑이 데이터로 준 안쪽 오류를 안 봄: caught by lace-shapes.unit.ts
+L7 [I251] 둘로 갈라진 안쪽 오류를 안 봄: caught by lace-shapes.unit.ts
+L8 [I252] 넘길 때 잊은 지갑에 다시 연결하지 않음: caught by lace-late.unit.ts
+L9 [I252] 계정을 물을 때 다시 연결하지 않음: caught by lace-late.unit.ts
+L10 [I252] 다시 연결한 뒤 어느 계정인지 안 물음: caught by account.unit.ts
+L11 [I252] 아무도 누르지 않았는데 연결함: caught by lace-late.unit.ts
+L12 [I252] 지갑이 여럿이면 아무 지갑에나 연결함: caught by lace-late.unit.ts
+L13 [I253] 노드가 답을 안 했는데 거절로 봄: caught by lace-late.unit.ts
+L14 [I253] 답을 아는 물음을 함께 묻지 않음 (다른 판의 노드): caught by lace-late.unit.ts
+L15 [I253] 뒤처진 노드의 거절을 믿음: caught by lace-late.unit.ts
+L16 [I253] "이미 블록에 있음"을 거절로 봄: caught by lace-late.unit.ts
+RESULT real mutants: 16/16 caught
+  … L17 caught by next.unit.ts
+  … L18 caught by next.unit.ts
+  … L19 caught by busy.unit.ts
+  … L20 caught by unanswered.unit.ts
+  … L21 caught by unanswered.unit.ts
+  … L23 caught by ready.unit.ts
+  … L24 caught by ready.unit.ts
+  … L22 caught by unanswered.unit.ts
+  … L25 caught by ready.unit.ts
+  … L26 caught by ready.unit.ts
+  … L27 caught by ready.unit.ts
+  … L28 caught by ready.unit.ts
+  … L29 caught by ready.unit.ts
+  … L30 caught by ready.unit.ts
+  … L32 caught by ready.unit.ts
+  … L31 caught by ready.unit.ts
+  … L33 caught by node.unit.ts
+L17 [I254] 제 화면의 일을 기다리지 않고 거절함: caught by next.unit.ts
+L18 [I254] 화면의 다른 guard가 하는 일을 모름: caught by next.unit.ts
+L19 [I254] 가고 있는 제 호출을 기다렸다가 보냄: caught by busy.unit.ts
+L20 [I255] "저장을 허용할까요?"의 답을 기다림: caught by unanswered.unit.ts
+L21 [I255] 백업 파일의 허락을 끝없이 기다림: caught by unanswered.unit.ts
+L22 [I255] 공유 창의 답을 끝없이 기다림: caught by unanswered.unit.ts
+L23 [I256] 아무것도 없는 기기에서 저장소에 써 보지 않음: caught by ready.unit.ts
+L24 [I256] 써 본 글이 그대로 오는지 안 봄: caught by ready.unit.ts
+L25 [I256] 써 본 글을 안 치움: caught by ready.unit.ts
+L26 [I256] 백업 자리에 써 봄 (새 기기가 빈 백업을 찾음): caught by ready.unit.ts
+L27 [I256] 고른 파일에 써 보지 않음: caught by ready.unit.ts
+L28 [I256] 파일에 써 본 글을 남겨 둠: caught by ready.unit.ts
+L29 [I256] 파일을 되읽지 않음 (저장된 것이 있을 때): caught by ready.unit.ts
+L30 [I256] 못 쓴 파일을 놓지 않음 (다른 파일을 고를 수 없음): caught by ready.unit.ts
+L31 [I256] 적어 둔 코드만으로 "준비됐어요": caught by ready.unit.ts
+L32 [I256] 저장소가 왜 안 되는지 앱에 안 말함: caught by ready.unit.ts
+L33 [I203] Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림: caught by node.unit.ts
+RESULT real mutants: 17/17 caught
+L34 [I256] 파일에 전부터 있던 봉투를 방금 쓴 것으로 침: caught by autofile.unit.ts (다음 커밋에서, --only L30,L31,L34)

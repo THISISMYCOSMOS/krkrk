@@ -214,11 +214,11 @@ try {
     const m = submits; await press(P.page, 'vote'); assert.equal(submits, m, 'the first device sends nothing any more'); assert.match(await text(P.page, 'say'), /another device/i); await P.page.waitForSelector('#beside:not([hidden])');
     await press(P.page, 'beside'); assert.equal(await t(P.page, 'votes'), '3', 'the same button brings what the other one did'); await press(P.page, 'vote'); assert.equal(votes(), 4); assert.equal(await t(P.page, 'votes'), '4');
     const seen = fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'latin1'); for (const no of [P.code.replaceAll('-', ''), P.code.slice(0, 9).replace('-', ''), P.code, 'votes', 'c0c0c0c0', 'a1a1a1a1']) assert.ok(!seen.includes(no), `the store sees ${no}`);
-    // the store is gone: a later vote goes and says so by the notice; the first request of somebody new does not
-    store.closeAllConnections(); await new Promise((r) => store.close(r)); await press(P.page, 'vote'); assert.equal(votes(), 5); await notice(P.page, /backup/i);
+    // the store is gone: a later vote does not go either (I248), and says why; nor does the first request of somebody new
+    store.closeAllConnections(); await new Promise((r) => store.close(r)); const g = submits; await press(P.page, 'vote'); assert.equal(submits, g); assert.equal(votes(), 4); assert.match(await text(P.page, 'say'), /could not be saved first/); assert.equal(await t(P.page, 'votes'), '4');
     const R = await boot('R', '?store'); const k = submits; await press(R.page, 'new'); await press(R.page, 'backup'); assert.match(await text(R.page, 'say'), /could not be reached|try again/i); await press(R.page, 'vote'); assert.equal(submits, k); assert.match(await text(R.page, 'say'), FIRST);
     await kill(P); await kill(Q); await kill(R);
-    ok('8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote goes and the notice says so, a newcomer is not let through'); }
+    ok('8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote is not sent and says why, a newcomer is not let through'); }
 
   // 9. the browser writes the file by itself
   { const V = await boot('V', '?window'); const n = submits; await press(V.page, 'new'); await press(V.page, 'vote'); assert.equal(submits, n); const was = await text(V.page, 'done'); await V.page.click('#beside'); await note(V); await V.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was);

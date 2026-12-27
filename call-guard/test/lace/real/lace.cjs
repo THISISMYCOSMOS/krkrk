@@ -27,7 +27,7 @@ exports.lace = async () => {
     }
     await p.evaluate(() => { window.O ??= {}; });
   };
-  const authorize = async (w) => { try { await noSheet(w); await w.getByTestId('dropdown-button').click({ timeout: 3000 }); await sleep(600); await w.getByTestId('dropdown-menu-item-0').click(); await sleep(300); await w.getByTestId('dapp-connector-primary-button').click(); } catch { /* gone, or not ready */ } };
+  const authorize = async (w) => { try { await noSheet(w); await w.getByTestId('dropdown-button').click({ timeout: 3000 }); await sleep(600); await w.getByTestId(`dropdown-menu-item-${process.env.LACE_ACCOUNT ?? 0}`).click(); await sleep(300); await w.getByTestId('dapp-connector-primary-button').click(); } catch { /* gone, or not ready */ } };
   /** Calls a method of the connected API and keeps what it answered under k: no waiting here. */
   const start = (p, k, method, ...args) => p.evaluate(([k, m, args]) => { window.O ??= {}; const t = performance.now(), o = window.O[k] = { pending: true }; window.A[m](...args).then((v) => { window.O[k] = { ok: true, v, ms: Math.round(performance.now() - t) }; }, (e) => { window.O[k] = { ok: false, ms: Math.round(performance.now() - t), name: e?.name, type: e?.type, code: e?.code, message: String(e?.message).slice(0, 160) }; }); }, [k, method, args]);
   const get = async (p, k) => p.evaluate((k) => window.O[k], k);

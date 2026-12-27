@@ -5,7 +5,7 @@
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import ts from 'typescript';
 import type { StartSession } from '../start/node.ts';
 import * as core from '../src/index.ts';
 import { newRecoveryCode } from '../start/node.ts';
-import { openNode, SPEC, dirWorld, handed } from './node.fixture.ts';
+import { openNode, SPEC, dirWorld, envelopes, handed } from './node.fixture.ts';
 import { ADDR, PW, fakeProviders, type Hooks } from './start.fixture.ts';
 import { chainOf, sdkOf } from './deploy.fixture.ts';
 
@@ -43,7 +43,7 @@ if (process.argv[2] !== 'cut') for (const [i, f] of pages.entries()) {
     const app = await new Fn(...Object.keys(names), `${js(example(f))}\nreturn { vote };`)(...Object.values(names)); return { ...app, log, get s() { return s; } };
   };
   await assert.rejects(run('data'), /state-missing/, 'without --new nothing is made up'); assert.equal(handed(world).length, 0);
-  let a = await run('data', '--new'); assert.ok((await a.vote(1)).ok); assert.equal(a.log.length, 1); assert.equal(handed(world).length, 1); assert.equal(readdirSync(path.join(at, 'backup')).length, 1, 'the backup was there first'); await a.s.close();
+  let a = await run('data', '--new'); assert.ok((await a.vote(1)).ok); assert.equal(a.log.length, 1); assert.equal(handed(world).length, 1); assert.equal(envelopes(path.join(at, 'backup')).length, 1, 'the backup was there first'); await a.s.close();
   a = await run('data', '--new'); assert.ok((await a.vote(2)).ok); const st: any = await a.s.vault.forContract(ADDR).get('voter'); assert.deepEqual([st.votes, st.secret], [2, 'mine'], '--new left in: what was there is joined, not written over'); await a.s.close();
   // in a block, and the process ends before it hears of it
   a = await run('data'); hooks.answer = new Promise(() => {}); hooks.afterSubmit = () => a.s.stop(); void a.vote(3); for (let k = 0; k < 400 && handed(world).length < 3; k++) await new Promise((r) => setTimeout(r, 5)); assert.equal(handed(world).length, 3); hooks.answer = undefined; hooks.afterSubmit = undefined;

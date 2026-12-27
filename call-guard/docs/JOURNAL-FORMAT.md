@@ -2,7 +2,7 @@
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-지금은 32필드예요(I152에서 `carriedTx`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
+지금은 33필드예요(I250에서 `since`를 더함; 그 앞 32필드는 I152에서 `carriedTx`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -29,6 +29,7 @@
 | `txIds` | `string[]?` | submitting | 완성된 거래의 식별자 전부. 노드에 넘기기 **직전에** 적어요. 16진수만 적고 앞의 `0x`는 떼요(I21). submitted 단계에서 노드가 돌려준 번호가 16진수이고 처음 보는 것이면 맨 앞에 더해요. |
 | `ttl` | `string?` | submitting | 거래 TTL(ISO 시각). 거래 안 intent들의 TTL 중 가장 이른 값이에요. **체인 시간**이 이 값 + 여유(`ttlMarginMs`, 기본 120초)를 넘어야 "못 찾음"을 "안 들어감"으로 봐요. TTL 없는 거래는 보내지 않아요. |
 | `network` | `string?` | reserved | 호출한 망의 제네시스 해시(`chain.genesis()`). 지금 망과 다르면 `foreign`으로 두고 지우지 않아요. |
+| `since` | `number \| string?` | submitting | 거래를 만들기 전에 본 인덱서의 높이(I250). 그 높이까지의 블록에는 이 거래가 있을 수 없어요. 높이를 모르면 시각(ISO). 한 번 적으면 안 바뀌어요. "안 들어감"을 정할 때 어느 블록부터 볼지에 써요. 없는 옛 항목은 `createdAt`으로 봐요. |
 | `origin` | `string?` | reserved | 이 호출을 한 **체인 인스턴스**: 그때 읽은 block 1의 해시(`ChainReader.identity()`의 `origin.hash`, I14). 같은 제네시스로 다시 만든 망(로컬 devnet `down` + `up`)을 가려내려고 적어요. `callTx`와 `open()`이 새 항목에만 적고, 한 번 적으면 바뀌지 않아요(I13, `checkTransition`). 지금 체인의 block 1 해시와 다르면 `foreign`이라 지우지 않고(`discard({ id })`만 지워요), 답에 block 1이 없으면(인덱서가 아직 맞추는 중 등) `offline`으로 두고 `discard`·`force`도 거부해요. **없는 항목**(0.1.1-rc1 이전에 쓴 항목, 체인에 block 1이 아직 없을 때 쓴 항목, `identity()`가 없는 리더로 쓴 항목)은 예전처럼 제네시스(`network`)만 비교해요. 단 지금 체인의 block 1 시각이 그 항목의 `ttl` + 여유를 넘으면 그 체인은 이 호출이 착지할 수 있던 때보다 뒤에 생긴 것이라 `foreign`으로 봐요. 그 안(TTL + 여유 이내)에 다시 만든 망은 구별하지 못하고 예전처럼 정해요(남은 틈, `test/upgrade.unit.ts` A16-N1~N3). 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `scope` | `string?` | reserved | 이 호출을 한 계정(`GuardOptions.scope`, 권장 `walletProvider.getCoinPublicKey()`). guard에 `scope`가 있을 때만 적어요. 지금 guard의 `scope`와 다르면 `foreign`으로 두고 저장·삭제하지 않아요(I27). 없으면 키는 rc3 항목과 같아요. 0.1.1부터 `scope` 없는 항목은 `scope` 있는 guard에게 "다른 계정"이라 `foreign`이에요: 저장·삭제·`resolve` 안 함. 그 항목을 만든 계정에서 `scope` 없는 guard로 정리해요(I29). 0.1.0 코드는 `scope` guard도 예전처럼 정리해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
 | `era` | `string?` | reserved | 이 호출을 만든 원장 시대(B8). guard가 쓰는 SDK의 `Sdk.era`이고, 없으면 `'v9'`(`LEDGER_ERA`)예요. `callTx`와 `open()`이 새 항목마다 적어요(G 고침: `open({ era })`로 준 값이 있으면 그 값, 옮겨 온 항목의 시대를 지켜요. guard의 시대는 guard를 만들 때 한 번 정해요, I46). 0.1.1-rc1 이전 항목에는 없고, 없으면 `'v9'`로 읽어요(`UNMARKED_ERA`, `eraOf`; 그 판들은 ledger-v9 거래만 만들고 읽었어요). 한 번 적으면 바뀌지 않아요(I13). guard의 시대와 다르면 빈 답이나 `FailEntirely`로 지우지 않고 `undecidable`로 남겨요(I37, `docs/INVARIANTS.md`). 착지는 그대로 저장해요. 비밀이 아니라 밖으로 나가는 사본에도 있어요. |
@@ -58,7 +59,7 @@
 | `host` | `string` | Node는 `os.hostname()`. 브라우저는 늘 `'browser-tab'`. |
 | `run` | `string` | 실행마다 새로 뽑는 UUID. 번호가 같아도 이 값이 다르면 죽었다 다시 뜬 프로세스로 봐요(컨테이너의 1번 프로세스 같은 경우). |
 
-시간 필드 중 판정에 쓰는 것은 `ttl`뿐이고, 비교 대상은 인덱서에서 읽은 체인 시간이에요. `createdAt`·`updatedAt`은 기기 시계라서 제출 뒤 판정에는 쓰지 않아요.
+시간 필드 중 판정에 쓰는 것은 `ttl`이고, 비교 대상은 인덱서에서 읽은 체인 시간이에요. `createdAt`은 `since`가 없는 항목에서 어느 블록부터 볼지에만 써요(30분 여유, I250). `updatedAt`은 판정에 쓰지 않아요.
 
 ### 0.1.1-rc3과 섞어 쓰기 (R7, `test/upgrade.rc3.ts`)
 
@@ -93,7 +94,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 사건(`onEvent`), 오류(`PendingCallError.entry`, `CallNotStoredError.entry`), `reconcile()` 결과, `pending()` 결과에 담기는 항목은 `entryInfo()`가 만든 **얼린 사본**이에요(I25).
 
 - 빠지는 필드: `nextPrivateState`, `result`(I55, X2: 회로가 돌려준 값), `tx`(S8: 거래 바이트는 사건·오류로 나가지 않음), `req`(R7: 요청의 지문도 나가지 않음), 그리고 `refused`가 빈 문자열이면 그것도.
-- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `landed`·`noResend`·`refusedBy`(있으면), `mayCancel`·`cancelled`(있으면, X2), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
+- 남는 필드: `key`, `id`, `contractAddress`, `privateStateId`, `circuitId`, `phase`, `prevHash`, `nextHash`, `ttl`, `network`, `origin`(있으면), `scope`(있으면), `era`(있으면), `refused`·`slot`·`resent`·`passedBy`(있으면, S8), `since`(있으면), `landed`·`noResend`·`refusedBy`(있으면), `mayCancel`·`cancelled`(있으면, X2), `createdAt`, `updatedAt`, 그리고 얼린 복사본인 `owner`·`txIds`·`passedRefused`(있으면).
 - 사본을 바꿔도 일지에는 아무 영향이 없어요.
 
 ## 5. 암호화 봉투 (버전 3)

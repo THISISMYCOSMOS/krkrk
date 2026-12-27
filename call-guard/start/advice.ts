@@ -9,6 +9,8 @@
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
 import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
+import { causesOf } from '../src/core/errors.ts';
+import type { PrecheckStop } from './precheck.ts';
 import { walletSaid } from './wallet.ts';
 import { meansOf, nameOfError, type Why } from './sdk-errors.ts';
 
@@ -444,6 +446,16 @@ export const SAY = {
     ko: '지갑이 잠겨서 요청을 끝내지 못했어요. 지갑을 열고 같은 것을 다시 눌러 주세요. 이미 체인에 들어갔으면 두 번 보내지 않아요.',
     en: 'Your wallet was locked before the request was finished. Please unlock it and press the same thing again. If it got onto the chain after all, it is not sent twice.',
   },
+  /** I252: the wallet was restarted and has forgotten the page (Lace: "No account is connected"), and it could not be connected again from here. */
+  connectAgain: {
+    ko: '지갑이 이 페이지와의 연결을 잊어서 이 요청은 보내지 않았어요. 이 페이지를 새로 고치고 지갑을 다시 연결한 뒤 눌러 주세요.',
+    en: 'Your wallet has forgotten its connection to this page, so this request was not sent. Please reload this page, connect your wallet again and then press once more.',
+  },
+  /** The site was taken off the wallet's list (Lace has a button to take one off, and none to put it back: only connecting does). Also after the hand-over, so nothing here says "not sent". */
+  siteRemoved: {
+    ko: '지갑에 이 사이트와의 연결이 없어요. 이 페이지를 새로 고치고, 지갑이 물으면 이 사이트를 허용한 뒤 다시 눌러 주세요.',
+    en: 'Your wallet has no connection to this site any more. Please reload this page, allow this site when your wallet asks, and then press again.',
+  },
   /** I172: 'app-bug' when the wallet calls the finished transaction invalid: nobody may say "not sent" about it. */
   walletInvalid: {
     ko: '지갑이 이 요청을 처리할 수 없다고 답했어요. 체인에 들어갔는지 확인하고 있으니 다시 누르지 말고 앱 운영자에게 알려 주세요.',
@@ -465,8 +477,8 @@ export const SAY = {
   },
   /** I199: 'other-account' for a press, and 'wallet-locked' for a wallet that does not say which account it has. {account}: how the shielded address of the account this page is for begins. */
   accountChanged: {
-    ko: '지갑이 지금 이 페이지를 열 때와 다른 계정이라서 아무것도 보내지 않았어요. 지갑을 비공개 주소가 {account}…로 시작하는 계정으로 바꾸고 다시 눌러 주세요. 지금 계정으로 하려면 이 페이지를 새로 고친 뒤 다시 해 주세요.',
-    en: 'Your wallet is on another account now than when this page was opened, so nothing was sent. Please switch your wallet to the account whose shielded address begins with {account}… and press again. To go on with the present account instead, reload this page first.',
+    ko: '지갑이 지금 이 페이지를 열 때와 다른 계정이라서 아무것도 보내지 않았어요. 이 페이지를 새로 고치고, 지갑에서 비공개 주소가 {account}…로 시작하는 계정을 골라 연결해 주세요. 지금 계정으로 하려면 새로 고친 뒤 지금 계정으로 연결해 주세요.',
+    en: 'Your wallet is on another account now than when this page was opened, so nothing was sent. Please reload this page and connect the account whose shielded address begins with {account}… in your wallet. To go on with the present account instead, reload this page and connect that one.',
   },
   accountUnknown: {
     ko: '지갑이 지금 어느 계정인지 답하지 않아서 아무것도 보내지 않았어요. 지갑을 열어 확인하고 다시 눌러 주세요.',
@@ -1076,12 +1088,13 @@ const NO_CONNECTION = /proof server request failed|fetch failed|failed to fetch|
 const PAGE_GONE = /dynamically imported module|importing a module script failed|loading (css )?chunk\b.*\bfailed/i;
 /** The ledger's words for bytes of another version. */
 const OTHER_BYTES = /\bexpected header tag\b|\bunsupported (ledger|transaction|protocol) version\b/i;
-/** I240: what is known of an error, from the outside in, at most 8 causes deep. 'again': it passes by itself. undefined: nobody can tell. */
+/** I240: what is known of an error, from the outside in. 'again': it passes by itself. undefined: nobody can tell. */
 /** A VaultNetworkError with one name on both sides: no wallet can be switched back to a network that was made anew (I245). */
 const sameName = (e: any): boolean => typeof e.storedNetwork?.networkId === 'string' && e.storedNetwork.networkId === e.currentNetwork?.networkId;
 export function whyOf(err: unknown): Why | 'again' | undefined {
-  let x = err as { name?: unknown; message?: unknown; code?: unknown; type?: unknown; cause?: unknown } | null | undefined, weak: Why | undefined;
-  for (let i = 0; x && typeof x === 'object' && i < 8; x = x.cause as typeof x, i++) {
+  let weak: Why | undefined;
+  for (const x of causesOf(err) as ({ name?: unknown; message?: unknown; code?: unknown; type?: unknown } | null | undefined)[]) { // (I251)
+    if (!x || typeof x !== 'object') continue;
     const words = typeof x.message === 'string' ? x.message : '';
     if (x.name === 'VaultNetworkError' && sameName(x)) return { code: 'store-other-network', say: 'networkMoved' };
     if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' }; // I234: not the network is newer, but what wrote this store
@@ -1229,11 +1242,13 @@ export const statusOf = (code: AdviceCode): CallStatus =>
 export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false): { status: CallStatus; advice: Advice; sendAgain: boolean } | undefined {
   const a = (status: CallStatus, code: AdviceCode, sendAgain: boolean, what?: keyof typeof SAY) => ({ status, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain });
   const said = walletSaid(e);
-  if (submitting) return said === 'locked' ? a('refused', 'wallet-locked', true, 'lockedRefused') : said === 'not-allowed' ? a('refused', 'wallet-permission', false) : undefined;
+  if (submitting) return said === 'locked' ? a('refused', 'wallet-locked', true, 'lockedRefused') : said === 'not-allowed' ? a('refused', 'wallet-permission', false) : said === 'removed' ? a('refused', 'wallet-permission', false, 'siteRemoved') : undefined;
   switch (said) {
     case 'no': return a('not-sent', 'wallet-refused', true, 'notApproved');
     case 'locked': return a('not-sent', 'wallet-locked', true, 'lockedNotSent');
     case 'not-allowed': return a('not-sent', 'wallet-permission', false);
+    case 'removed': return a('not-sent', 'wallet-permission', false, 'siteRemoved');
+    case 'lost': return a('not-sent', 'wallet-disconnected', true, 'connectAgain');
     case 'disconnected': return a('not-sent', 'wallet-disconnected', true);
     case 'invalid': return a('not-sent', 'app-bug', false);
     case 'no-funds': return a('not-sent', 'not-enough-funds', true);
@@ -1243,16 +1258,18 @@ export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false
   }
 }
 /** What stopped a request before anything of it was made (start/precheck.ts, I173): pressing again is always fine. */
-export function adviceForPrecheck(stop: 'disconnected' | 'locked' | 'no-dust' | 'network' | 'indexer', c: AdviceContext, network: string): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+export function adviceForPrecheck(stop: PrecheckStop, c: AdviceContext, network: string): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const a = (code: AdviceCode, what?: keyof typeof SAY) => ({ status: 'not-sent' as const, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain: true });
   if (stop === 'disconnected') return a('wallet-disconnected');
   if (stop === 'locked') return a('wallet-locked', 'lockedNotSent');
+  if (stop === 'lost') return a('wallet-disconnected', 'connectAgain');
+  if (stop === 'removed') return a('wallet-permission', 'siteRemoved');
   if (stop === 'no-dust') return a('not-enough-funds', 'noDustNow');
   if (stop === 'indexer') return a('network-down', 'indexerDown');
   const x = a('other-network', 'walletNetwork'); return { ...x, advice: { ...x.advice, text: x.advice.text.replaceAll('{network}', network) } };
 }
 /** The proof could not be asked for (midnight-js names the provider it was). */
-const atProver = (e: unknown): boolean => { let x = e as { name?: unknown; method?: unknown; cause?: unknown } | null | undefined; for (let i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) if (x.name === 'ProviderFailedError') return x.method === 'proveTx'; return false; };
+const atProver = (e: unknown): boolean => { const x = (causesOf(e) as ({ name?: unknown; method?: unknown } | null | undefined)[]).find((y) => y?.name === 'ProviderFailedError'); return x?.method === 'proveTx'; };
 
 /** One advice for anything callTx threw. Order matters: the most specific class first. */
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {

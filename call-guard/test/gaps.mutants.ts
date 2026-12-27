@@ -47,7 +47,7 @@ const MUTATIONS: Mutation[] = [
   one('G15', 'I161', '보내기 전에 기록을 못 읽었는데 "보냈는지 모름"이라 함', ['test/situations.unit.ts b.plain.s-fail'], S, "const error = begun ? thrown : unsent(thrown);", "const error = thrown;"),
   // I199: the account is asked again
   one('G17', 'I199', '지갑에 묻기 직전에 계정을 안 봄', ACCOUNT, G, "if (!acct.ok) throw otherAccount(acct, 'the wallet was not asked; not sent'); // I199", ""),
-  one('G18', 'I199', '키 교체와 앱이 직접 쓰는 지갑에서 묻기 직전에 계정을 안 봄', ACCOUNT, S, "{ first: () => account('wallet'), time:", "{ time:"),
+  one('G18', 'I199', '키 교체와 앱이 직접 쓰는 지갑에서 묻기 직전에 계정을 안 봄', ACCOUNT, S, "{ first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time:", "{ time:"),
   one('G19', 'I199', '키 교체를 넘기기 직전에 계정을 안 봄', cells('b.key.p-account'), A, " await d.account('hand-over');", ""),
   // I201-I204: the signing key
   one('G20', 'I201', '바꾼 키의 기록을 말하기 전에 지움 (지우지 못하면 바뀐 줄 모름)', cells('b.key.s-fail'), A, "last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') leave(address, last);", "last = await settle(address); await drop(address, last.over);"),
@@ -105,7 +105,7 @@ const MUTATIONS: Mutation[] = [
   one('G67', '한계 15', '인덱서가 준 글자를 그대로 실음', ['test/settle.unit.ts'], 'src/core/decide.ts', "const t = String(s); return (t.length > n ?", "const t = String(s); if (n) return t; return (t.length > n ?"),
   one('G68', '한계 15', '구간과 호출을 다 늘어놓음', ['test/settle.unit.ts'], G, "(all.length > 8 ?", "(all.length > 1e9 ?"),
   one('G69', 'I209', '버전 없는 저장소를 받음', TWO, P, "if (x.version === undefined) throw refuse(", "if (false) throw refuse("),
-  one('G70', 'I209', '"아무것도 없을 때만"을 듣지 않는 저장소를 받음', TWO, P, "if (version === null) { if (", "if (version === null) { if (false && "),
+  one('G70', 'I209', '"아무것도 없을 때만"을 듣지 않는 저장소를 받음', TWO, P, "if (again?.ok) throw refuse(", "if (false) throw refuse("),
   one('G71', 'I209', '옛 버전을 듣지 않는 저장소를 받음', TWO, P, "if (x.ok) refuse('put() wrote although", "if (false) refuse('put() wrote although"),
   one('G72', 'I210', '예전 저장소가 바뀐 것을 말하지 않음', OLD, D2, "if (!same && !here) return old;", "if (false) return old;"),
   one('G73', 'I210', '예전 것을 골랐는데 여기 것으로 이어 감', OLD, D2, "await d.put(old.state,", "if (false) await d.put(old.state,"),

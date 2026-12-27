@@ -220,6 +220,13 @@
 | I247 | 지갑의 말은 어떤 코드로 와도 한 표에서 읽어요 **(새로, 0.2.0, 시작 길)** |
 | I248 | 요청은 그것을 담은 백업이 쓰인 뒤에만 나가요. 못 쓰는 동안 사람이 고를 길이 있어요 **(새로, 0.2.0, 시작 길)** |
 | I249 | 봉투를 쓰는 사이 새것이 들어오면 다시 써요 **(새로, 0.2.0, 시작 길)** |
+| I250 | "안 들어갔어요"는 인덱서가 보여 준 블록들로 말해요. 빈 답으로 말하지 않아요 **(새로, 0.2.0, 시작 길, 조각)** |
+| I251 | 오류 안의 오류는 어떻게 싸여 있어도 한 곳에서 찾아 읽어요 **(새로, 0.2.0, 조각, 시작 길)** |
+| I252 | 페이지를 잊은 지갑에는 사람이 누른 때 한 번 다시 연결하고, 어느 계정인지 다시 물어요 **(새로, 0.2.0, 시작 길)** |
+| I253 | 지갑이 까닭 없이 "못 보냈어요"라고 하면 노드에 그 바이트를 물어봐요. 끊긴 것을 거절로 보지 않아요 **(새로, 0.2.0, 시작 길)** |
+| I254 | 제 페이지가 하던 일은 기다려요. 그 일 때문에 거절하지 않아요 **(새로, 0.2.0, 시작 길, 조각)** |
+| I255 | 아무도 답하지 않을 수 있는 물음을 끝없이 기다리지 않아요 **(새로, 0.2.0, vault, 시작 길)** |
+| I256 | "백업이 준비됐어요"는 한 번 쓰고 그대로 되읽은 뒤에만 말해요 **(새로, 0.2.0, 시작 길)** |
 
 ---
 
@@ -240,7 +247,7 @@
 - **검사:** prop `I1 delete only with chain proof…`, `I1 time-monotone…`(빈 답과 FailEntirely), `I1 FailEntirely: never dropped before TTL + margin`; reg `indexer: time from R1, lookups+network from R2…`(R2의 머리가 뒤로 감·`H1` 해시 없음·다름 → 던짐, `SUCCESS` 우선, 16진수 아닌 번호 건너뜀); unit `calltx.unit.ts` 6–6d(노드 거절 `pending`→TTL+여유 뒤 `dropped`; 지갑 재시도 1010인데 착지 → `stored`; `fastDrop`을 넘기면 던짐; 1010 244 → `stored`; FailEntirely `pending`, 같은 바이트가 다시 들어가면 `stored`, TTL+여유 뒤 `dropped`), `settle.unit.ts`; runtime `checkDecision`(`src/core/invariants.ts:79`, `src/guard.ts:184`)이 지우기 직전에 다시 봐요. TTL+여유 전 FailEntirely 삭제를 막아요(prop `runtime checkDecision rejects … unsafe decisions`: 그 경우 던짐, TTL+여유 뒤면 받음); model은 **실제 `indexerChain`을 가짜 GraphQL 위에서** 돌리고 매 단계 뒤 "SucceedEntirely로 착지한 거래는 저장 이력에 있거나, 일지에 있거나, 사람이 정했다"를 봐요. 가짜 인덱서는 착지를 최대 60초 늦게 보여 주고(여유 120초가 실제로 필요해짐), **따라잡는 중**(`catchup`: 머리보다 뒤처져 있다가 요청마다 앞으로 감, 같은 요청 안에서 조회는 옛 스냅숏, 블록 칸은 새 머리), FailEntirely 뒤 같은 바이트가 SucceedEntirely로 다시 들어감(`failThenLand`), 지갑 재시도(`retry1010`)를 만들어요. 따라잡는 중 고정 시나리오 3개를 매번 먼저 돌려요.
 - **변이 확인(2026-12-20):** ① 시간을 R2(조회와 같은 요청)에서 읽게 바꾸면 고정 시나리오 1번에서 바로 I1 위반(무작위만으로는 20000개 중 5365번째에서 찾음). ② `indexer.ts`와 `look()`을 0.1.0-rc1로 통째로 되돌리면 고정 시나리오 3번(한 번에 따라잡음)에서 I1 위반, 무작위로는 `failThenLand`(목록 첫 항목 `FAILURE`를 고름)에서 12번째에 위반. ③ FailEntirely를 기본에서도 바로 지우면, ④ 노드 거절을 기본에서도 바로 지우면, 각각 무작위에서 I1 위반.
 - **예외(사람의 결정, I21):** `discard(key, { force: true, reason })`는 체인 증명 없이 지울 수 있어요. 단 `stuckReason(e)`가 이름을 붙이는 **손상된 항목**(guard가 쓰지 않는 꼴, I21)만이고, 16진수 번호가 하나라도 있으면 체인에 먼저 물어서 답이 없으면 거부, `SucceedEntirely`·`FailFallible`이 보이면 거부(`resolve()`로)해요. 체인이 정할 수 있는 항목에는 쓸 수 없어요(unit `settle.unit.ts` "I21 force refused", prop `I21 force discard…`, model `force` 단계의 "I21/I1 force discard removed an entry reconcile/resolve could settle").
-- **남은 틈(문서로만):** 인덱서가 **부하 분산기 뒤에서 높이가 다른 복제본** 여럿이면, R2가 마침 그 요청 도중에 `H1`을 지나며 따라잡는 복제본에 닿을 수 있어요. 머리·`H1` 해시 칸은 `H1`을 지난 뒤, 조회 칸은 그 전에 풀리면 빈 답이 나와요. `H2 ≥ H1`과 해시 확인은 "R2 도중에 `H1`을 지난 복제본"으로 좁힐 뿐 막지는 못해요(GraphQL은 형제 칸 순서를 주지 않음). `indexerUri`를 인덱서 하나(또는 고정 세션)로 두면 없어져요. model은 한 인덱서만 흉내 내요.
+- **높이가 다른 복제본(F31, 고침):** 전에는 R2 도중에 `H1`을 지나며 따라잡는 복제본이 조회는 옛 높이에서, 머리는 새 높이에서 풀어 빈 답을 줄 수 있었어요(11,520번 가운데 240번). 이제 빈 답만으로는 정하지 않아요. 들어갈 수 있던 블록을 모두 봐요(I250).
 - **전제(확정, Fable F 권장 1):** 인덱서는 **확정된(finalized) 블록만** 넣어요. 그래서 인덱서가 보여 준 `SucceedEntirely`(→ `stored`)와 "TTL+여유 넘은 머리 시간"(→ `dropped`의 근거)은 되돌려지지 않아요. 근거(코드 읽기, 2026-12-20): midnight-indexer 태그 `v4.4.0`(`adb2315`)의 `chain-indexer/src/domain/node.rs:36-43`("A stream of finalized [Block]s"), `chain-indexer/src/application.rs:422`(`node.finalized_blocks(highest_block)`가 유일한 블록 원천), `chain-indexer/src/infra/subxt_node.rs:129-136`(`subscribe_finalized_blocks`). 우리가 돌린 이미지는 `indexer-standalone:4.4.101`이라 태그와 정확히 같은 판은 확인하지 못했어요(같은 4.4 줄). 직접 만든 `ChainReader`나 다른 인덱서가 확정 전 블록을 보여 주고 그 블록이 되돌려지면, 착지하지 않은 거래를 `stored`로 저장하거나(I8) 머리 시간이 되돌려져 `dropped`가 틀릴 수 있어요. `DESIGN.md` "판정"의 같은 문단 참고.
 - **기계로 못 보는 것:** 거절 판정은 오류 문구(`1010`, `Invalid Transaction`)에 기대요. 문구가 바뀌면 거절이 전송 오류로 떨어져요. 둘이 같은 길(체인으로 정함)이라 판정에는 차이가 없고 오류 문장만 달라요. 인덱서의 두 전제(블록과 거래를 함께 넣음, 높이 단조)는 실제 인덱서에서 시험하지 않았어요.
 
@@ -1053,7 +1060,7 @@
 - **두 번 들어가지 않는 근거:** devnet에서 들어간 거래의 사본을 1초마다 다시 냈더니 늘 `244`(또는 1012·1013)였어요. 자기가 들어가면서 그 사본이 낡아지는 회로에서도요(`test/logs/devnet-node-refused.txt`). 그래도 항목은 남기고, 늦게 보이면 `refused-landed`나 `double-landing`으로 말해요.
 - **지키는 곳:** `src/guard.ts`의 `turnedAway`, `refusedCall`, `lateAnswer`, `resend`, `takeSlot`; `core/invariants.ts`.
 - **검사:** `noderefused.unit.ts`, `invariants.prop.ts`, `devnet/node-refused.ts`.
-- **남은 틈:** 번호를 넘기지 않는 지갑(Lace가 넘기는지는 확인하지 못했어요)이면 예전처럼 기다려요.
+- **남은 틈:** 번호를 넘기지 않는 지갑(Lace 2.5.3)이면 노드에 직접 물어봐요(I253). 노드가 답하지 않으면 예전처럼 기다려요.
 
 ### I120. 지갑이 잡아 둔 코인을 풀라는 말은, 아무도 더는 보낼 수 없는 거래에만 해요 (새로, 안 보낸 거래)
 
@@ -1693,13 +1700,59 @@
 - **지키는 곳:** `start/backup.ts` `hold`. **검사:** `strict.unit.ts`, `together.unit.ts` 10; 변이 F72, F73.
 - **남은 틈:** 다섯 번 다 새것이 들어오면 보내지 않고 다시 누르라고 해요.
 
+### I250. "안 들어갔어요"는 인덱서가 보여 준 블록들로 말해요 (새로, 0.2.0)
+
+- **형식:** `found = null`이 근거가 되려면(체인 시간 > `ttl` + 여유) `since` 다음 블록부터 `ttl` + 여유를 넘긴 첫 블록까지 **모든** 블록을 거래 목록과 함께 받았고, 어느 것에도 `txIds`가 없어야 함. 한 블록이라도 안 보이면 답 없음(던짐). 블록에 있는데 찾기가 못 보면 역시 답 없음.
+- **왜 맞나:** 빈 조회는 인덱서가 어디까지 왔는지 말하지 않지만, 블록은 있거나 없거나 둘 중 하나예요. 어느 복제본이 어떤 순서로 답해도 보인 블록은 확정된 그 블록이에요. 기다리는 시간으로 막은 것이 아니에요.
+- **`since`:** 거래를 만들기 전에 본 인덱서의 높이. 다시 누른 것은 앞 거래의 것을 이어받아요. 없는 옛 항목은 만든 시각(기기 시계)에서 30분을 더 앞으로, 시각도 없으면 2시간 앞부터 봐요.
+- **드는 것:** 유효 시간이 끝났고 들어간 것이 없을 때만, 블록 32개에 요청 하나쯤. 보통 요청에는 없어요. devnet에서 한 번에 약 40ms였어요.
+- **지키는 곳:** `src/chain/never.ts`, `src/chain/indexer.ts` `observe`, `src/core/invariants.ts`(한 번 적은 `since`는 안 바뀜), `start/again.ts`, `start/steps.ts`, `start/transfer.ts`. **검사:** `replicas.unit.ts`, `invariants.prop.ts`(뒤처진 복제본을 섞은 체인), `test/devnet/never.ts`; 변이 L1–L5.
+- **남은 전제:** 블록을 보여 주면서 그 안의 거래를 빼는 인덱서(늘 거짓말하는 복제본). 높이가 안 적힌 항목이면 기기 시계가 30분 넘게 앞서지 않았음. 직접 만든 `ChainReader`는 `observe`의 둘째 인자를 보고 스스로 지켜야 해요.
+
+### I251. 오류 안의 오류는 어떻게 싸여 있어도 한 곳에서 찾아 읽어요 (새로, 0.2.0)
+
+- **형식:** `causesOf(e)` = `cause`, 이름표가 `Fail`·`Die`인 것의 안쪽, 둘로 갈라진 것의 양쪽을 바깥부터, 많아야 12개. 이름표가 없으면 `error`를 따라가지 않음.
+- **지키는 곳:** `src/core/errors.ts`. **검사:** `lace-shapes.unit.ts`(실제 Lace의 답 60가지, 이제 모르는 모양이 있으면 빨개짐); 변이 L6, L7.
+
+### I252. 페이지를 잊은 지갑에는 한 번 다시 연결하고, 어느 계정인지 다시 물어요 (새로, 0.2.0)
+
+- **형식:** 지갑의 답이 "이 페이지를 모름" ∧ 사람이 누른 요청 도중 ∧ 이 페이지의 지갑이 하나 ⇒ `connect(망)` 한 번(60초까지) ⇒ 계정을 다시 묻고, 다르면 `other-account`(보낸 것 없음). 넘기던 중이면 **같은 바이트**를 한 번 더 넘김. `watch()`나 시작할 때는 연결하지 않음.
+- **창:** 실제 Lace는 계정이 하나면 창 없이(4/4), 둘이면 어느 계정인지 묻는 창을 띄워요(3/3). 사람이 막 누른 때라 뜬금없지 않아요.
+- **지키는 곳:** `start/connect.ts`, `start/account.ts`, `start/nodesays.ts`. **검사:** `lace-late.unit.ts`, `account.unit.ts`, `test/lace/real/scenes.cjs`; 변이 L8–L12.
+- **남은 틈:** 지갑이 여럿인 페이지에서는 연결하지 않고 새로 고치라고 말해요.
+
+### I253. 지갑이 까닭 없이 "못 보냈어요"라고 하면 노드에 물어봐요 (새로, 0.2.0)
+
+- **형식:** 넘기기 실패 ∧ 까닭 모름 ⇒ 지갑이 말한 노드에 같은 바이트의 검사만 부탁함(보내지 않음, 모두 5초까지). `거절` ⟸ 노드가 `Invalid: Custom error n`이라고 분명히 답함 ∧ `n ≠ 244` ∧ 노드가 인덱서의 최신 블록을 앎 ∧ 답을 아는 물음에는 다른 번호를 답함. 나머지는 모두 전처럼 `checking`.
+- **끊긴 것:** 연결이 끊긴 것만으로는 아무것도 정하지 않아요. 거절로 봐도 I110의 길이라, 30초 동안 체인에 먼저 묻고 새 거래를 만들어요.
+- **지키는 곳:** `start/nodesays.ts`. **검사:** `lace-late.unit.ts`, 실제 노드 `test/lace/real/nodesays.cjs`; 변이 L13–L16.
+- **남은 틈:** 같은 주소 뒤의 다른 노드가 답할 수 있어요. 노드에 닿지 못하면 전처럼 약 12분이에요.
+
+### I254. 제 페이지가 하던 일은 기다려요 (새로, 0.2.0)
+
+- **형식:** 자리를 쥔 것이 이 페이지의 정리 ⇒ 끝날 때까지 기다림(10초까지). 가고 있는 호출이나 다른 탭 ⇒ 전처럼 바로 말함. 같은 `liveness`를 쓰는 guard는 한 페이지로 봄.
+- **지키는 곳:** `src/guard.ts` `pageOf`·`pastOwnWork`·`callLock`, `start/index.ts`. **검사:** `next.unit.ts`(호출, 묶음, 배포 뒤 호출, 결제 뒤 호출, 단계), `busy.unit.ts`; 변이 L17–L19.
+- **남은 틈:** 뒷정리가 10초를 넘기면 전처럼 `previous-call-open`이에요. 다시 누르면 돼요.
+
+### I255. 아무도 답하지 않을 수 있는 물음을 끝없이 기다리지 않아요 (새로, 0.2.0)
+
+- **형식:** `navigator.storage.persist()`는 묻기만 하고 기다리지 않음. 파일의 허락은 요청 앞에서 60초, 백업 버튼에서 5분. 공유 창은 5분 뒤 파일을 앱에 줌. 다시 연결은 60초(I252).
+- **지키는 곳:** `vault/vault.ts`, `start/backup.ts`, `start/autofile.ts`. **검사:** `unanswered.unit.ts`, 실제 Firefox(`test/logs/firefox-start-no-permission.txt`); 변이 L20–L22.
+- **남은 틈:** 앱이 준 `ask`·`showCode`·`saveFile`은 앱의 화면이라 끝을 정하지 않아요. 파일을 고르는 창은 사람이 닫을 때까지 떠 있어요.
+
+### I256. "백업이 준비됐어요"는 한 번 쓰고 되읽은 뒤에만 말해요 (새로, 0.2.0)
+
+- **형식:** `setUpBackup().ok ∧ 자리 ≠ 손으로 받는 파일` ⇒ 그 자리에 쓴 것을 그대로 되읽었음. 아직 저장된 것이 없으면 백업 자리가 아닌 **다른 id**에 시험 글을 쓰고, 읽고, 치움. 안 되면 까닭과 함께 `ok: false`이고 저장소의 오류는 `error`에 있음.
+- **지키는 곳:** `start/place.ts` `tryText`·`tries`·`holds`, `start/autofile.ts`, `start/backup.ts`. **검사:** `ready.unit.ts`(저장소, 파일, Node 폴더), `backup-two.unit.ts` I209; 변이 L23–L32, L34.
+- **남은 틈:** 손으로 받거나 공유한 파일이 정말 저장됐는지는 브라우저가 말하지 않아요.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
 
 | ID | 검사 종류 | 시험 이름 (또는 실행 중 검사) | 남은 틈 / 기계로 안 봄 |
 |---|---|---|---|
-| I1 | prop, reg, unit, runtime, model | prop `I1 delete only with chain proof…`, `I1 time-monotone…`, `I1 FailEntirely…`; reg `indexer: time from R1…`; unit `calltx.unit.ts` 6–6d, `settle.unit.ts`; runtime `checkDecision`; model | 부하 분산기 뒤 복제본, 인덱서 전제, 거절 문구 |
+| I1 | prop, reg, unit, runtime, model | prop `I1 delete only with chain proof…`, `I1 time-monotone…`, `I1 FailEntirely…`; reg `indexer: time from R1…`; unit `calltx.unit.ts` 6–6d, `settle.unit.ts`; runtime `checkDecision`; model | 인덱서 전제(I250), 거절 문구 |
 | I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더(경고, I226), 다른 호스트 30분 한도 |
 | I3 | runtime, unit, model | runtime `checkSubmittable`; unit `journal.unit.ts` "I3 file journal"(소금·create = 임시 fsync → link → 디렉터리 fsync); model 가짜 노드 | 실제 기계의 전원(디스크 그림으로는 80번, `powercut.node.ts`), 디렉터리 fsync 못 하는 곳, `link()` 못 하는 파일 시스템(던짐) |
 | I4 | runtime, model | runtime `checkSubmittable`; model 일지 `put`·노드; S8: unit `calltx.unit.ts` 31절 실제 ledger-v9 거래가 `loadSdk().inspect`를 지남(식별자 전부, 밀리초 TTL); 변이 X97·X98 | — |
@@ -1807,7 +1860,7 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 - 다른 **프로세스** 둘의 동시 정리: T10 2차부터 같은 파일 일지 폴더면 2proc가 봐요(3경우 × 50회 × 씨앗 2개, 50/50). 남는 것은 다른 일지 폴더·`hold` 없는 직접 만든 저장소, 다른 호스트(NFS)의 잠금 한도, 잠금 깨기 3자 경합(I2·I9·I18 남은 틈). 3개 이상 프로세스는 시험하지 않았어요.
 - 파일 일지의 실제 전원 차단(I3): fsync 순서는 unit이 보지만, 디스크에 닿는지는 OS 전제. 디렉터리 fsync를 못 하는 플랫폼에선 rename이 사라질 수 있음.
 - 노드 거절 문구 판정(I1). 거절과 전송 오류가 같은 길이라 오류 문장 말고는 영향 없음.
-- 인덱서가 부하 분산기 뒤 높이가 다른 복제본일 때의 읽기 순서(I1 남은 틈). 이런 인덱서로는 시험하지 않았어요. 인덱서의 두 전제(블록과 거래를 함께 넣음, 높이 단조)는 실제 인덱서 하나씩으로 시험했어요: Preview 8/8(rc5 조회, 구간·호출 정보 검사 P5 포함, `test/logs/indexer-live-F5.txt`; 앞선 7/7 `test/logs/indexer-live.txt`), 로컬 devnet 8/8(`test/logs/indexer-live-devnet-F5.txt`; 두 망의 제네시스가 다름은 `test/logs/indexer-live-devnet.txt`).
+- 인덱서가 부하 분산기 뒤 높이가 다른 복제본인 경우(I250): 가짜 인덱서로만 봤어요. 실제로 이런 인덱서로는 시험하지 않았어요. 인덱서의 두 전제(블록과 거래를 함께 넣음, 높이 단조)는 실제 인덱서 하나씩으로 시험했어요: Preview 8/8(rc5 조회, 구간·호출 정보 검사 P5 포함, `test/logs/indexer-live-F5.txt`; 앞선 7/7 `test/logs/indexer-live.txt`), 로컬 devnet 8/8(`test/logs/indexer-live-devnet-F5.txt`; 두 망의 제네시스가 다름은 `test/logs/indexer-live-devnet.txt`).
 - (I16의 IndexedDB 쪽은 이제 실제 Chromium 시험 `test/browser/plaintext.ts`가 봐요: C-B3, `test/logs/browser-plaintext-F5.txt`.)
 - I1의 확정 전제(인덱서는 확정된 블록만 넣음): 인덱서 코드 읽기로만 확인(I1 "전제").
 - I21: 인덱서가 뒤처진 동안 깨진 TTL 항목을 `force`로 지우는 경우(사람이 고르는 손실, 원리적으로 증명 불가).

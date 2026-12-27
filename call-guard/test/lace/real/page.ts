@@ -30,6 +30,8 @@ const shelf = (base: string): BackupStore => { const at = (id: string) => `${bas
 /** What the wallet is made to answer once: an error of the connector instead of its own answer. relay: it does what it was asked all the same. */
 let inject: { step: 'balance' | 'submit'; code: string; reason: string; relay?: boolean } | null = null;
 const failing = (step: 'balance' | 'submit') => { if (inject?.step !== step) return null; const x = inject; inject = null; return { ...x, e: Object.assign(new Error(x.reason), { type: 'DAppConnectorAPIError', code: x.code, reason: x.reason }) }; };
+/** The next transactions of the wallet get one other digit near their end: the node refuses them (Custom error), and Lace does not say so. */
+let spoil = 0; const spoiled = (h: string) => { const n = h.length - 20; return h.slice(0, n) + (h[n] === '0' ? '1' : '0') + h.slice(n + 1); };
 let cg: any, pdp: any, rows: any[] = []; const said: any[] = []; const contracts: any[] = [];
 /** An error and what caused it: class, code and the start of the words. */
 const chain = (e: any) => { const a: string[] = []; for (let i = 0; e && i < 6; e = e.cause, i++) a.push(`${e.name}${e.code ? `/${e.code}` : ''}: ${String(e.message ?? e).slice(0, 160)}`); return a.join(' <- '); };
@@ -37,11 +39,12 @@ const brief = (r: any) => (r.ok ? { ok: true, txId: r.result?.public?.txId ?? r.
 W.T = {
   log, get rows() { return rows.map((r) => ({ outcome: r.outcome, code: r.advice.code, text: r.advice.text, cancel: !!r.cancel })); }, cancel: () => rows.find((r) => r.cancel)?.cancel(),
   set inject(x: any) { inject = x; },
+  spoil(n: number) { spoil = n; },
   /** o.check: give the wallet, as the documents say (account, check before the proof, payments); o.store: the address of the app's backup store, and the backup first; without it 'remind'; o.prover: another proof server; o.lang. */
   async start(o: { check?: boolean; store?: string; prover?: string; lang?: 'ko' | 'en' } = {}) {
     const a = W.A, conf = await a.getConfiguration(), { shieldedCoinPublicKey: coin, shieldedEncryptionPublicKey: enc } = await a.getShieldedAddresses(), zk = new Zk();
     const walletProvider: any = createWalletProviderFromHandlers({ getCoinPublicKey: () => coin, getEncryptionPublicKey: () => enc, v8: async () => { throw new Error('no ledger 8 here'); },
-      v9: async (tx: any) => { mark('asked'); const x = failing('balance'); if (x) throw x.e; try { const { tx: b } = await a.balanceUnsealedTransaction(hex(tx.serialize())); mark('approved'); return deserializeTransactionAtStage('v9', 'Finalized', unhex(b)); } catch (e: any) { mark('no', { code: e?.code, reason: e?.reason }); throw e; } } } as any);
+      v9: async (tx: any) => { mark('asked'); const x = failing('balance'); if (x) throw x.e; try { const { tx: b } = await a.balanceUnsealedTransaction(hex(tx.serialize())); mark('approved'); return deserializeTransactionAtStage('v9', 'Finalized', unhex(spoil > 0 ? (spoil--, spoiled(b)) : b)); } catch (e: any) { mark('no', { code: e?.code, reason: e?.reason }); throw e; } } } as any);
     const midnightProvider: any = createMidnightProviderFromHandlers({ v8: async () => { throw new Error('no ledger 8 here'); }, v9: async (l: any) => {
       const tx: any = l.deserialize({ v9: Transaction }), id = String(tx.identifiers()[0]), b = hex(tx.serialize()); mark('handed', { id }); const x = failing('submit');
       if (x) { if (x.relay) { void a.submitTransaction(b).then(() => mark('relayed', { id }), () => {}); await new Promise((r) => setTimeout(r, 1500)); } mark('no', { code: x.code }); throw x.e; }

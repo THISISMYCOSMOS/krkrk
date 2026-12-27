@@ -35,6 +35,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
   invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
   invariant(from.origin === to.origin, 'I13', 'the chain instance (origin, block 1) of the entry changed');
+  invariant(from.since === to.since, 'I250', 'the height the call was made at changed');
   // I56: a call without private state never gets one, nor the other way round
   invariant(from.privateStateId === to.privateStateId && (!stateless(to) || to.nextPrivateState === undefined), 'I56', 'an entry changed its private-state id, or carries a private state without an id to store it under');
   // I35 / I47 (REPORT §1, T3-RESULT): a refusal is never taken back, the slot an entry was moved aside from and the journaled
