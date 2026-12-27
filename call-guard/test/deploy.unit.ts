@@ -1,6 +1,6 @@
 // start/deploy.ts (I60-I65) scene by scene, in one process, through the fake world of deploy.fixture.ts.
 //   node test/deploy.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { addressBegins } from '../start/account.ts';
 import { ADVICE_CODES, SAY, textOf, type Advice } from '../start/advice.ts';

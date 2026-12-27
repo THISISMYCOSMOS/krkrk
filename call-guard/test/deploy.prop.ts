@@ -10,7 +10,7 @@
 //   at the end           with the network back, every landed one is stored exactly on each device that knows it, nothing is left of the
 //                        others, and deploy() goes again after telling each landing nobody had heard of (I63); no secret in any result (I65)
 //   node test/deploy.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/deploy.prop.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { decode } from '../src/core/codec.ts';
 import * as fc from 'fast-check';

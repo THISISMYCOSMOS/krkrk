@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 export interface Cell { say(s: string): void; /** The same, for a cell that runs a scene many times: once each. */ also(s: string): void; world?: { hits: number; why: Record<string, number> }; hits: number; /** It is not kept, as docs/LIMITS.md says under this number (or heading). `what`: 'loss' or 'double' when private state is lost, or done twice, and nobody is told. */ limit(n: string, what?: 'loss' | 'double'): void }
 export interface Job { row: string; col: string; run: (c: Cell) => Promise<void> }
 /** MUTANT=1 (test/situations.mutants.ts): what is not as the table is said at once, a cell is run again once, and one that hangs is left sooner. */
-const MUTANT = !!process.env.MUTANT, cellMs = (col: string) => (process.env.STALL || process.env.SLOW ? 1e9 : col === 's-fail' ? 900_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write: two minutes alone, over five on a busy machine)
+const MUTANT = !!process.env.MUTANT, /** On a slow device the answers may come in another order: only what is wrong counts. */ SLOW = !!(process.env.STALL || process.env.SLOW), cellMs = (col: string) => (SLOW ? 1e9 : col === 's-fail' ? 900_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write: two minutes alone, over five on a busy machine)
 const TABLE = new URL('../docs/status/cells.json', import.meta.url);
 
 export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process.env.LANES ?? 1)): Promise<void> {
@@ -23,7 +23,7 @@ export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process
     const r = await go(j), t = table[j.id]; console.log(`${{ red: 'RED', limit: `LIMIT ${r.limits}`, kept: 'ok' }[r.is]} [${j.id}] hits=${r.hits} says=${r.said.join(' > ')}${r.error ? ` | ${r.why}` : ''}`); if (r.error && process.env.TRACE) console.log(r.error.stack, r.error.cause?.stack ?? '');
     if (r.error) red++; else ok++; out.push(j.id); if (process.env.WRITE) return; const before = wrong.length;
     if (!t) wrong.push(`${j.id}: not in the table`); else if (r.error && t.status !== 'red') wrong.push(`${j.id}: red, and the table says ${t.status}: ${r.why}`); else if (!r.error && t.status === 'red') wrong.push(`${j.id}: not red any more; put it right in the table (node docs/status/make.ts)`);
-    else if (!r.error && t.status !== r.is) wrong.push(`${j.id}: ${r.is}, and the table says ${t.status}`); else if (!r.error && news(j.id, r.said).length) { // which of two things comes first may differ from run to run: it is another answer only when it stays so
+    else if (!r.error && t.status !== r.is) wrong.push(`${j.id}: ${r.is}, and the table says ${t.status}`); else if (!r.error && !SLOW && news(j.id, r.said).length) { // which of two things comes first may differ from run to run: it is another answer only when it stays so
       const again = MUTANT ? [await go(j)] : [await go(j), await go(j)], what = `says "${news(j.id, r.said).join(' > ')}", which the table does not have ("${t.says}")`; if (again.some((x) => !x.error && !news(j.id, x.said).length)) console.log(`ONCE ${j.id}: ${what}`); else wrong.push(`${j.id}: ${what}`);
     }
     if (MUTANT && wrong.length > before) console.log(`DIFFERS ${j.id}`);

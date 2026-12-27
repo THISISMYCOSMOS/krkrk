@@ -9,6 +9,7 @@
 // And the same question for the steps of steps() (I187-I191), through the start path: test/steps.search.ts.
 //   node test/twice.prop.ts          RUNS=2000 SEED=1 node test/twice.prop.ts
 //   PART=steps RUNS=300 (or PART=calls)          FEATURES=salt,refusals: only those of them (acks, lists, refusals, dies, salt)
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { createGuardCore, wasRefused } from '../src/guard.ts';

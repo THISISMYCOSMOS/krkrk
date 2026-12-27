@@ -2,7 +2,7 @@
 // a tab with the old code that is still open, a backup from before or after the change, a second device, a deployment, a cut, and an old store that is moved in.
 // The last test walks through all of it at random. A store, a journal and a backup of a format that this version does not know: test/format.unit.ts.
 //   node test/version.unit.ts [part of a name]        SEED=<n> ROUNDS=<n> for the walk
-import './fast-kdf.ts';
+import './virtual-level.ts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';

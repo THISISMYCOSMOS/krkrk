@@ -3,6 +3,7 @@
 // runs on the shipped vault and on five mutants (a copy of vault/ with one line changed, as test/vault.q4.ts does);
 // each mutant must turn at least one check red.
 //   node test/vault.open.ts [--log test/logs/vault-open.txt]
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

@@ -2,7 +2,7 @@
 // chain. What is asked every time: how much did the recipient get? First scene by scene (every row of the table in
 // docs/product/NEXT-FEATURES.md, 4), then the process killed before every one of its writes, then random histories.
 //   node test/transfer.unit.ts          FC_RUNS=1000 FC_SEED=1 node test/transfer.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { autoFile } from '../start/autofile.ts';

@@ -2,6 +2,7 @@
 // the private state must hold for the request. Through the start path, with its vault, its backups and a second device; the rules of the guard alone (a store
 // without update(), open()) at the end. Every request here has a new argument at every press, as a random nonce has.
 //   node test/given.unit.ts [part of a name]
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { requestOf } from '../src/core/request.ts';

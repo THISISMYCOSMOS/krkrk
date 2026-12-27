@@ -6,6 +6,7 @@
 // VaultStateMissingError (never a value, never a write), create() stores only where nothing is stored (else
 // VaultStateExistsError and nothing written), against the same model.
 //   node test/vault.prop.ts            (FC_RUNS=n to change the number of runs, default 100)
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { keyOf } from '../src/index.ts';

@@ -10,7 +10,7 @@
 // and change nothing whenever it does not say 'restored'. Beside it: the notice, the device's one code, the signing key, the
 // number of transactions sent; and at the end every file ever made opens on an empty device with the code shown with it.
 //   node test/start.backup.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/start.backup.prop.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { MemoryLevel } from 'memory-level';

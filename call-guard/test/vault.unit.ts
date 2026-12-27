@@ -1,6 +1,7 @@
 // vault Node unit tests (CONTRACTS v3 section 1, invariants V-I1–V-I18 in section 8), official Level 6.0.0 over
 // memory-level (test/vault.helpers.ts). Browser end criteria V1–V4 are in test/vault.browser.ts.
 //   node test/vault.unit.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryJournalStore, createCallGuard, keyOf, stateHash } from '../src/index.ts';
 import { deriveKey, unseal, decode } from '../src/seal.ts';

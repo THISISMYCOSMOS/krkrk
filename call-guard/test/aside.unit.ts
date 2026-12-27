@@ -1,6 +1,6 @@
 // I245, StartError.setAside(): the three starts that this device can never get past by itself (another key, a damaged record, a network made anew under the same name) have a
 // way on. The browser's own stores (fake-indexeddb; the official store as one database per name, as it is there), then the folders of Node.    node test/aside.unit.ts [part]
-import './fast-kdf.ts';
+import './virtual-level.ts';
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';

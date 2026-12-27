@@ -1,7 +1,7 @@
 // I281: an account is the bytes of its key, and each network has its own stores: the names are made of both from the first day, so nothing is ever looked for under another spelling.
 // I232: and wherever two accounts are compared, the bytes are. That every row of the situation table holds when the wallet writes the key in another way is in the cells [*.p-spell].
 //   node test/spelling.unit.ts [part of a name]
-import './fast-kdf.ts';
+import './virtual-level.ts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';

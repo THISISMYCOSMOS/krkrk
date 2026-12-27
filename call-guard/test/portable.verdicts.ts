@@ -3,6 +3,7 @@
 // checked on a snapshot of the subject key, two bystander keys (one in the vault only, one in the backup), the index
 // and every journal entry.
 //   node test/portable.verdicts.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { encode } from '../src/core/codec.ts';
 import {

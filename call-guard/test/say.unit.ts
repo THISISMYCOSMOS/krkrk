@@ -7,7 +7,7 @@
 //  5. B5 (I246): a contract whose proofs changed while the page is open.
 //  6. B6 (I247): a wallet's words, whatever code they come under.
 //   node test/say.unit.ts [1|2|...]
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ADVICE_CODES, NOTE, SAY, adviceForError, adviceForWallet, backupAdvice, inMinutes, textOf } from '../start/advice.ts';

@@ -1,7 +1,7 @@
 // Two devices of one person, or two tabs of one, and a store that loses, delays or refuses (INVARIANTS I163, I195-I198): who goes on, who is
 // told, and when the wallet is not asked at all. The random search over the same is test/backup-two.prop.ts.
 // node test/backup-two.unit.ts [part of a name]: only those.
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { openBox } from '../portable/index.ts';
 import { autoFile } from '../start/autofile.ts';

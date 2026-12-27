@@ -2,11 +2,11 @@
 // first time, looking again, reading what a request returned, stopping. "In a situation" means: while it holds, or with a request of this device that it struck still
 // open. The world, the lines and what every answer is checked for: test/situations.unit.ts.
 //   node test/situations.more.unit.ts [part of an id...]
-import './virtual-clock.ts';
+import { timed } from './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ACTS, HOUR, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, otherSchema, rejected, sentence, stateKept, statuses, until, upgraded, wait, type Page, ACCOUNT, FRESH, KINDS, NO_KIND, SPELLED, spelled } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
-import { X } from './situations.x.ts';
+import { SHIPPED, X } from './situations.x.ts';
 import { PW } from './deploy.fixture.ts';
 import * as core from '../src/index.ts';
 import { fakeProviders } from './start.fixture.ts';
@@ -116,7 +116,7 @@ const go = async (x: X, r: Join, p = x.p, v?: any) => { const j: any = await way
 /** The wallet is asked for its account before anything is stored, and it does not say. */
 async function asked(x: X, r: Join, what: string, says: () => Promise<any>) {
   let bad = true; const f = new Fault(), w = x.w.connected(x.w.d, f) as any, real = w.getShieldedAddresses; w.getShieldedAddresses = () => { if (!bad) return real(); x.w.hit(what); return says(); };
-  x.p = await x.w.page(undefined, { f, opts: { wallet: w }, timing: { accountMs: 80 } }); const t = performance.now(), j = await go(x, r); assert.ok(performance.now() - t < 3_000, 'it ends');
+  x.p = await x.w.page(undefined, { f, opts: { wallet: w }, timing: { accountMs: 80 } }); const waited = timed(), j = await go(x, r); assert.ok(waited() < (SHIPPED?.accountMs ?? 80) + 2_900, 'it ends');
   if (!j.ok) { assert.equal((await rawVault(x.p.s.vault).list()).entries.length, 0, 'something was written'); bad = false; assert.ok((await go(x, r)).ok); } bad = false; await isThere(x, r);
 }
 const JOIN: Record<string, (x: X, r: Join) => Promise<void>> = {
@@ -195,7 +195,7 @@ const STOP: Record<string, (x: X, s: { p: Promise<any>; answer(): void; refuse(e
   async 't-late'(x, s) { await s.row.cancel(); await s.p; s.answer(); x.w.hit('the answer came after all'); await wait(30); assert.equal(x.w.all().length, 0); },
   async 't-both'(x, s) { await Promise.all([s.row.cancel(), x.p.s.recover(), x.p.s.makeBackup(), x.p.s.setUpBackup()]); x.w.hit('beside a recovery and a backup'); },
   async 't-frozen'(x, s) { edit(x.w.io, (w) => { w.chainTime += 3 * HOUR; }); x.w.hit('three hours later'); await s.row.cancel(); },
-  async 't-over'(x, s) { const t = performance.now(); x.w.hit('timed'); await s.row.cancel(); await s.p; assert.ok(performance.now() - t < 1_000, `it took ${Math.round(performance.now() - t)} ms`); },
+  async 't-over'(x, s) { const waited = timed(); x.w.hit('timed'); await s.row.cancel(); await s.p; assert.ok(waited() < 1_000, `it took ${Math.round(waited())} ms`); },
   async 'a-over'(x, s) { const app = x.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress); const was = await app.get(SPEC.privateStateId); await app.set(SPEC.privateStateId, { ...was, note: 'of the app' }); x.w.hit('the app changed it, knowing it'); await s.row.cancel(); await s.p; assert.equal((await stateOf(x.p)).note, 'of the app'); },
 };
 const stop = (col: string) => async (x: X) => {

@@ -1,7 +1,7 @@
 // start/authority.ts (I100-I103): replaceAuthority() over a fake chain that takes a replacement as the ledger does (test/authority.fixture.ts).
 // First one scene after another, then the process killed before every single one of its writes, then random histories of two devices.
 //   node test/authority.unit.ts          FC_RUNS=1000 FC_SEED=1 node test/authority.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { NEXT_KEY, type AuthorityOutcome } from '../start/authority.ts';

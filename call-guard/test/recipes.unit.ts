@@ -1,7 +1,7 @@
 // The recipes of docs/START-DETAILS.md and .en.md ("Not losing the secrets your app makes"), taken out of the pages and run as they stand by the real start path over the fake
 // chain; and, with the real midnight-js and a compiled contract (test/nowitness/vote.compact), that a circuit without witnesses hands the private state back as it was.
 //   node test/recipes.unit.ts [name of a recipe]
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

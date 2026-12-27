@@ -1,7 +1,7 @@
 // I283: everything call-guard writes says which form it is of, and a form this version does not know is refused: nothing is written over it, nothing is sent, and the person is told. That is what
 // lets a later version change a form: a page of this one that is still open, or opened from a cache, stops instead of reading it wrong. 0.2.0 is the first published version, so there is one form of each.
 //   node test/format.unit.ts [part of a name]
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,6 +1,6 @@
 // I271, I272: a device and the backup of another one, in every state the two can be in (the table in docs/fixes/w-shell.md), and every button there is: each sentence is true,
 // each names a button that leads on, nothing that landed is replaced untold, and what is not chosen is kept aside. node test/sides.unit.ts [part of a name]: only those.
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { memoryWorld, type Hooks } from './start.fixture.ts';
 import { Device, Paper, Person, SPEC, SPEC2, after, edit, fresh, join, plain, said, state, until, wait, type Call, type Page } from './backup-first.fixture.ts';

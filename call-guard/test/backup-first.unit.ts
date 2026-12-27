@@ -2,7 +2,7 @@
 // person chose, over the fake world of start.fixture.ts and the real vault, guard and portable. One row for each line of the review's tables M4 (the store does not answer) and
 // M9 (an app that had 'remind' before), the rule for two devices, and the process killed before every single write.
 //   node test/backup-first.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { NEXT_KEY } from '../start/authority.ts';
 import { startCallGuard, StartError, type StartOptions } from '../start/index.ts';

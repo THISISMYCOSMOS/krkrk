@@ -3,6 +3,7 @@
 // take, allowDelete): a stale seen or a verdict that moved -> StaleImportChoiceError with nothing changed; a write
 // raced inside the vault (V-I10) -> that key 'race', nothing written for it.
 //   node test/portable.stale.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { FakeNet, makeDevice, snapshot, diff, sk, test, finish, A1, A2, H, backupOf, inspect, doImport, rowOf, type Device } from './portable.fixture.ts';
 import type { Slot } from '../portable/index.ts';

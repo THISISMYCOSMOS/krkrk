@@ -2,7 +2,7 @@
 // The wallet here behaves as Lace 2.5.3 did on a devnet (test/lace/real/, 2026-12-26): what is asked while a window is open takes its
 // place, and the request that window was for never gets an answer.
 //   node test/wallet-window.unit.ts          RUNS=2000 SEED=1 node test/wallet-window.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { adviceForError, adviceForWallet, SAY, textOf, type AdviceCode } from '../start/advice.ts';
 import type { CallOutcome, Recovery, StartSession } from '../start/index.ts';

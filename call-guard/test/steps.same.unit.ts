@@ -2,7 +2,7 @@
 // tab goes on, the app draws a new salt (other arguments), or a new version of the app has other steps. What is asked every time is read
 // off the chain: did each step land once, in this order? The contract takes whatever comes, so a call made twice shows.
 //   node test/steps.same.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { STEPS as RECORD, type Step, type StepsOutcome } from '../start/steps.ts';
 import { SAY } from '../start/advice.ts';

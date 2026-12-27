@@ -3,6 +3,7 @@
 // been relayed all the same. Now the same bytes go again: same ids, applied once by the ledger, whichever copy arrives and whenever.
 // Every scene ends with the same count: what the ledger applied is what the device holds, and never more than was asked for.
 //   node test/takeback.unit.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { createGuardCore, PendingCallError, RefusedCallLandedError, wasNotSent, wasRefused, REFUSED_SETTLE_MS } from '../src/guard.ts';

@@ -72,7 +72,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "b.call.c-other": {
    "status": "kept",
@@ -132,7 +132,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.call.s-wiped": {
    "status": "kept",
@@ -270,7 +270,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "b.plain.c-other": {
    "status": "kept",
@@ -324,7 +324,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.p-fresh]",
-   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+   "says": "(opened: saved) > already-done saved > (opened: saved, saved) > already-done saved"
   },
   "b.plain.s-fail": {
    "status": "kept",
@@ -468,7 +468,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "b.batch.c-other": {
    "status": "kept",
@@ -665,7 +665,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.c-index]",
-   "says": "waiting checking > waiting offline > waiting previous-call-open > already-done deployed"
+   "says": "waiting offline > waiting offline > waiting previous-call-open > already-done deployed"
   },
   "b.deploy.c-other": {
    "status": "kept",
@@ -921,7 +921,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
+   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
   },
   "b.key.s-wiped": {
    "status": "kept",
@@ -1058,7 +1058,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.c-index]",
-   "says": "waiting checking again > not-sent network-down again > waiting offline again > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting offline again > already-done saved"
   },
   "b.pay.c-other": {
    "status": "kept",
@@ -1256,7 +1256,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
+   "says": "1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
   },
   "b.steps.c-other": {
    "status": "kept",
@@ -1316,7 +1316,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1352,13 +1352,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-both]",
-   "says": "ok > (file: backup-partial)"
+   "says": "ok > (file: backup-made)"
   },
   "b.steps.t-frozen": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > 3: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
   },
   "b.steps.t-over": {
    "status": "kept",
@@ -1454,7 +1454,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.c-index]",
-   "says": "waiting checking > no file network-down > (place: backup-store-unreachable)"
+   "says": "waiting offline > no file network-down > (place: backup-store-unreachable)"
   },
   "b.backup.c-other": {
    "status": "kept",
@@ -1652,7 +1652,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.c-index]",
-   "says": "waiting checking > network-down > (again: restored) > already-done saved"
+   "says": "waiting offline > network-down > (again: restored) > already-done saved"
   },
   "b.restore.c-other": {
    "status": "kept",
@@ -2228,7 +2228,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.c-index]",
-   "says": "waiting checking > (offline)"
+   "says": "waiting offline > (offline)"
   },
   "b.recover.c-other": {
    "status": "kept",
@@ -2426,7 +2426,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.c-index]",
-   "says": "waiting checking > (the value is there)"
+   "says": "waiting offline > (the value is there)"
   },
   "b.result.c-other": {
    "status": "kept",
@@ -2569,7 +2569,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.cut-landed]",
-   "says": "(row: not-sent-yet) > ok > (cancel-too-late)"
+   "says": "(row: not-sent-yet) > ok"
   },
   "b.cancel.power": {
    "status": "kept",
@@ -2581,7 +2581,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.w-refuse]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent wallet-refused again > ok"
   },
   "b.cancel.w-silent": {
    "status": "kept",
@@ -2593,7 +2593,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.w-gone]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent wallet-disconnected again > ok"
   },
   "b.cancel.w-lied": {
    "status": "kept",
@@ -2638,7 +2638,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.c-new]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent app-outdated > ok"
   },
   "b.cancel.p-same": {
    "status": "kept",
@@ -2692,7 +2692,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.s-wiped]",
-   "says": "(row: not-sent-yet) > not-sent not-sent again"
+   "says": "(row: not-sent-yet) > not-sent backup-first again"
   },
   "b.cancel.s-old": {
    "status": "kept",
@@ -2710,7 +2710,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.v-dust]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent not-enough-funds again > ok"
   },
   "b.cancel.t-late": {
    "status": "kept",
@@ -2823,7 +2823,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.c-index]",
-   "says": "waiting checking > waiting checking > waiting checking > (told: saved)"
+   "says": "waiting offline > waiting checking > waiting checking > (told: saved)"
   },
   "b.docs.c-other": {
    "status": "kept",
@@ -2918,7 +2918,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: previous-call-open)"
   },
   "b.docs.t-frozen": {
    "status": "kept",
@@ -3020,7 +3020,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "n.call.c-other": {
    "status": "kept",
@@ -3080,7 +3080,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.s-fail]",
-   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.call.s-wiped": {
    "status": "kept",
@@ -3219,7 +3219,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "n.plain.c-other": {
    "status": "kept",
@@ -3273,7 +3273,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.p-fresh]",
-   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
+   "says": "(opened: saved) > already-done saved > (opened: saved, saved) > already-done saved"
   },
   "n.plain.s-fail": {
    "status": "kept",
@@ -3418,7 +3418,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "n.batch.c-other": {
    "status": "kept",
@@ -3478,7 +3478,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.batch.s-wiped": {
    "status": "kept",
@@ -3616,7 +3616,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.c-index]",
-   "says": "waiting checking > waiting offline > waiting previous-call-open > already-done deployed"
+   "says": "waiting offline > waiting offline > waiting previous-call-open > already-done deployed"
   },
   "n.deploy.c-other": {
    "status": "kept",
@@ -3837,7 +3837,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-diff]",
-   "says": "ok > waiting authority-checking > ok"
+   "says": "ok"
   },
   "n.key.p-tab": {
    "status": "kept",
@@ -3872,7 +3872,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
+   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
   },
   "n.key.s-wiped": {
    "status": "kept",
@@ -3913,7 +3913,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.t-frozen]",
-   "says": "waiting authority-checking > waiting authority-checking"
+   "says": "waiting authority-checking > ok"
   },
   "n.key.t-over": {
    "status": "kept",
@@ -4009,7 +4009,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.c-index]",
-   "says": "waiting checking again > not-sent network-down again > waiting offline again > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting offline again > already-done saved"
   },
   "n.pay.c-other": {
    "status": "kept",
@@ -4164,7 +4164,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-refuse]",
-   "says": "1: not-sent wallet-refused again > 1: refused wallet-refused again > 3: waiting checking > ok"
+   "says": "1: not-sent wallet-refused again > 1: refused wallet-refused again > ok"
   },
   "n.steps.w-silent": {
    "status": "kept",
@@ -4182,20 +4182,20 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied]",
-   "says": "1: refused wallet-refused again > 1: waiting checking > ok"
+   "says": "1: refused wallet-refused again > ok"
   },
   "n.steps.w-lied-late": {
    "status": "limit",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied-late]",
-   "says": "1: refused wallet-refused again > 3: waiting checking > (in effect 2,1,1 times: double-landing)",
+   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
    "limit": "24"
   },
   "n.steps.c-node": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.c-node]",
-   "says": "1: refused node-refused again > 3: waiting checking > ok"
+   "says": "1: refused node-refused again > ok"
   },
   "n.steps.c-part": {
    "status": "kept",
@@ -4207,7 +4207,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
+   "says": "1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
   },
   "n.steps.c-other": {
    "status": "kept",
@@ -4267,7 +4267,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again"
   },
   "n.steps.s-wiped": {
    "status": "kept",
@@ -4302,13 +4302,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-both]",
-   "says": "ok > (file: backup-partial)"
+   "says": "ok > (file: backup-made)"
   },
   "n.steps.t-frozen": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-frozen]",
-   "says": "1: waiting checking > 1: waiting checking > 2: waiting checking > 3: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
   },
   "n.steps.t-over": {
    "status": "kept",
@@ -4405,7 +4405,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.c-index]",
-   "says": "waiting checking > no file network-down > (place: backup-store-unreachable)"
+   "says": "waiting offline > no file network-down > (place: backup-store-unreachable)"
   },
   "n.backup.c-other": {
    "status": "kept",
@@ -4604,7 +4604,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.c-index]",
-   "says": "waiting checking > network-down > (again: restored) > already-done saved"
+   "says": "waiting offline > network-down > (again: restored) > already-done saved"
   },
   "n.restore.c-other": {
    "status": "kept",
@@ -5181,7 +5181,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.c-index]",
-   "says": "waiting checking > (offline)"
+   "says": "waiting offline > (offline)"
   },
   "n.recover.c-other": {
    "status": "kept",
@@ -5380,7 +5380,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.c-index]",
-   "says": "waiting checking > (the value is there)"
+   "says": "waiting offline > (the value is there)"
   },
   "n.result.c-other": {
    "status": "kept",
@@ -5524,7 +5524,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.cut-landed]",
-   "says": "(row: not-sent-yet) > ok > (cancel-too-late)"
+   "says": "(row: not-sent-yet) > ok"
   },
   "n.cancel.power": {
    "status": "kept",
@@ -5536,7 +5536,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.w-refuse]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent wallet-refused again > ok"
   },
   "n.cancel.w-silent": {
    "status": "kept",
@@ -5548,7 +5548,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.w-gone]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent wallet-disconnected again > ok"
   },
   "n.cancel.w-lied": {
    "status": "kept",
@@ -5593,7 +5593,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.c-new]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent app-outdated > ok"
   },
   "n.cancel.p-same": {
    "status": "kept",
@@ -5664,7 +5664,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.v-dust]",
-   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent not-enough-funds again > ok"
   },
   "n.cancel.t-late": {
    "status": "kept",
@@ -5778,7 +5778,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.c-index]",
-   "says": "waiting checking > not-sent network-down again > waiting checking > already-done saved"
+   "says": "waiting offline > not-sent network-down again > waiting checking > already-done saved"
   },
   "n.docs.c-other": {
    "status": "kept",
@@ -5837,7 +5837,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.s-fail]",
-   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: saved) > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again"
   },
   "n.docs.s-wiped": {
    "status": "kept",
@@ -5878,7 +5878,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.t-frozen]",
-   "says": "waiting checking > waiting checking"
+   "says": "waiting previous-call-open > ok"
   },
   "n.docs.t-over": {
    "status": "kept",

@@ -2,7 +2,7 @@
 // what the wallet booked is released. I171: a request whose window went to another one hears it, and can be stopped. I192: a transaction
 // that is (nearly) past its TTL is neither shown to the person nor handed over, and "it can still land" is never said of it.
 //   node test/wallet-late.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { SAY, textOf } from '../start/advice.ts';
 import { HOLD_MS, WAIT_MS } from '../start/wallet.ts';

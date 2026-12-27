@@ -1,7 +1,7 @@
 // I280: an app that used call-guard's pieces (createCallGuard with a journal of its own) and moves to the start path with join(spec, { adopt }): nothing of that journal is brought over. As long as it
 // holds a request of this contract, of whatever scope and in whatever state, or an entry that cannot be read, join() refuses before anything is written, and says to the developer what to do; once the old
 // app has finished them, it goes on with what the old store has then. In Node (files) and in the browser (IndexedDB), over the fake chain.   node test/oldjournal.unit.ts
-import './fast-kdf.ts';
+import './virtual-level.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

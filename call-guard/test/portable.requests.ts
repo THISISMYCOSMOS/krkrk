@@ -1,6 +1,7 @@
 // I200: calls on contracts without private state travel in a backup (BackupPayload.requests). Was: the file said nothing of them, and the device that
 // was restored from it sent the same request a second time. What a press does with one that was brought here is in test/plain.unit.ts.
 //   node test/portable.requests.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { FakeNet, makeDevice, test, finish, A1, A2, backupOf, doImport, forge, inspect, openPayload, rowOf, type Device } from './portable.fixture.ts';
 import { BackupIncompleteError, exportBackup, requestKey } from '../portable/index.ts';

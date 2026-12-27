@@ -1,6 +1,6 @@
 // A backup made in the middle of a contract deployment, and what becomes of it on another device (I64). start/deploy.ts,
 // start/backup.ts and portable together, through the fake world of deploy.fixture.ts.      node test/deploy.backup.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { inMinutes, NOTE, SAY, textOf, type Advice } from '../start/advice.ts';
 import type { BackupResult, DeployOutcome, Recovery, RestoreResult, StartSession } from '../start/index.ts';

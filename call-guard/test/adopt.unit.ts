@@ -2,7 +2,7 @@
 // in one process over the fake world of start.fixture.ts, the real vault and the official Level provider as the old store.
 // In real Chromium, with tabs killed: test/adopt.browser.ts. On a devnet: test/devnet/adopt.ts.
 //   node test/adopt.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { textOf, SAY } from '../start/advice.ts';
 import { memoryCopies } from '../start/copies.ts';

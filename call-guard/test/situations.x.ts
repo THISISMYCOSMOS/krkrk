@@ -8,6 +8,8 @@ import type { Cell } from './situations.run.ts';
 
 /** SLOW=<ms>[~<ms>@<n>[#seed]]: the same scenes on a slow device with the time limits the package has: every step of WebCrypto and of the disk takes so long, and one in n stands still for so long besides; a person's moment is a thousand times longer. */
 if (process.env.SLOW) { const [, ms, l, n, seed] = /^([\d.]+)(?:~([\d.]+)@(\d+))?(?:#(\d+))?$/.exec(process.env.SLOW)!; slow({ ms: +ms, stallMs: +(l ?? 0), oneIn: +(n ?? 0), seed: +(seed ?? 1) }); Device.asShipped = true; pace.times = 1_000; }
+/** The limits the pages have then, instead of what a scene asks for. */
+export const SHIPPED = process.env.SLOW ? { waitMs: 120_000, accountMs: 10_000 } : undefined;
 if (process.env.STALL || process.env.SLOW) Life.cost = hiccup;
 export class X {
   w = new World(); a: Act; cell: Cell; p!: Page; constructor(a: Act, cell: Cell) { this.a = a; this.cell = cell; }

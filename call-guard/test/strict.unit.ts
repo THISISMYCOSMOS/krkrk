@@ -2,7 +2,7 @@
 // a person reads and presses when the place takes nothing, and that nobody is stopped for a reason that is not one. (strict: false, the store down in each step: backup-first.unit.ts M4,
 // together.unit.ts 8 and 10; random histories: backup-two.prop.ts g.)
 //   node test/strict.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ADVICE_CODES, SAY } from '../start/advice.ts';
 import { sent } from './deploy.fixture.ts';

@@ -1,7 +1,7 @@
 // start/backup.ts (I51-I53): makeBackup(), restoreBackup() and onBackup of the start path, in one process, over the fake
 // world of start.fixture.ts and the real vault, guard and portable. Each device has storage of its own; the chain is shared.
 //   node test/start.backup.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { randomInt } from 'node:crypto';
 import { MemoryLevel } from 'memory-level';

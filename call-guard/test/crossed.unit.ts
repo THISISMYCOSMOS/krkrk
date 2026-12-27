@@ -1,7 +1,7 @@
 // Where two rules meet that were made apart: what an app gives with a request or a join (I230-I235: requestId, patchState, version and migrate, providers of its own, one account
 // in two spellings) and the ways on for a person (I240-I249: setAside(), "OK" on a request this device cannot finish, a backup taken in place of what is here, a request that waits for
 // its envelope, the keys of a contract after a refusal).    node test/crossed.unit.ts [part of a name]
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { NOTE, SAY, adviceForFailure, textOf } from '../start/advice.ts';

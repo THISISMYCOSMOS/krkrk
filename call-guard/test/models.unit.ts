@@ -2,7 +2,7 @@
 // twice with one seed and one number of runs: over the code as it is (green), and over a copy with one defect of the kind it is there for (red, by the model's own finding
 // and not by a crash of the copy).   node test/models.unit.ts [part of a name]
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -27,7 +27,14 @@ function copy(name: string, patches: Patch[]): string {
   for (const [f, from, by] of patches) { const at = path.join(to, f), s = readFileSync(at, 'utf8'); assert.equal(s.split(from).length, 2, `${name}: the place of the defect is not in ${f} exactly once: ${from}`); writeFileSync(at, s.replace(from, () => by)); }
   return to;
 }
-const run = (dir: string, m: Model) => new Promise<{ code: number | null; out: string }>((ok) => { let out = ''; const c = spawn(process.execPath, [`test/${m.file}`], { cwd: dir, env: { ...process.env, ...m.env }, stdio: ['ignore', 'pipe', 'pipe'] }), t = setTimeout(() => c.kill('SIGKILL'), 240_000); for (const s of [c.stdout, c.stderr]) s.on('data', (x) => { out += x; }); c.on('exit', (code) => { clearTimeout(t); ok({ code, out }); }); });
+/** Seconds of processor time a process has had (`ps`: [[dd-]hh:]mm:ss, on a Mac with hundredths). */
+const spent = (pid: number): number => { const [t, d = 0] = spawnSync('ps', ['-o', 'time=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim().split('-').reverse(); return Number(d) * 86_400 + t.split(':').reduce((s, x) => s * 60 + Number(x), 0); };
+/** A model that hangs is ended: one that worked for four minutes, or did not work at all for two. How long that is on the wall is the machine's business: a busy one gives it little of itself. */
+const run = (dir: string, m: Model) => new Promise<{ code: number | null; out: string }>((ok) => {
+  let out = '', had = 0, idle = 0; const c = spawn(process.execPath, [`test/${m.file}`], { cwd: dir, env: { ...process.env, ...m.env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const look = setInterval(() => { const now = spent(c.pid!); idle = now > had ? 0 : idle + 5; had = Math.max(had, now); if (had > 240 || idle > 120) { out += `\nended: ${had} s of work, the last ${idle} s without any`; c.kill('SIGKILL'); } }, 5_000);
+  for (const s of [c.stdout, c.stderr]) s.on('data', (x) => { out += x; }); c.on('exit', (code) => { clearInterval(look); ok({ code, out }); });
+});
 
 const only = process.argv[2];
 for (const m of MODELS.filter((x) => !only || x.file.includes(only))) {

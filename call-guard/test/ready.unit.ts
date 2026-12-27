@@ -1,6 +1,6 @@
 // I256: "the backup is ready" is said after one write that was read back, not after a look at an empty place: a store that takes nothing (measured with one that answered
 // every write with 500: docs/fixes/y-real.md 6), that loses or changes what it was given, a file on a disk that takes nothing.      node test/ready.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

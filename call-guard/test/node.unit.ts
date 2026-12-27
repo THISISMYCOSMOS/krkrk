@@ -1,6 +1,6 @@
 // The Node start path (start/node.ts, I222-I225) in one process: what it does by default, what it refuses, and who "the person" is.
 //   node test/node.unit.ts
-import './fast-kdf.ts';
+import './virtual-level.ts';
 import assert from 'node:assert/strict';
 import fs, { existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';

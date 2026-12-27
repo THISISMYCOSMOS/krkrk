@@ -2,7 +2,7 @@
 // each call land, and how many presses did it take? The contract takes whatever comes ('open') unless a scene says otherwise, so
 // that a call made twice shows. First scene by scene, then the page killed before every one of its writes, then random histories.
 //   node test/steps.unit.ts          FC_RUNS=1000 FC_SEED=1 node test/steps.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { ADVICE_CODES, SAY, textOf, type Advice } from '../start/advice.ts';

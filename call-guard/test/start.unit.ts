@@ -2,6 +2,7 @@
 // start.fixture.ts. Every result a person may see carries exactly one Advice; sendAgain is true only when nothing was
 // sent or the chain proved the call can no longer land; join never makes a fresh state (N1).
 //   node test/start.unit.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

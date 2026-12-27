@@ -1,9 +1,8 @@
 // The features of 0.2.0 together, with backup: 'first' (I160-I166 with I171-I173, I180-I189): a payment, steps, adopted data, a deployment and a key change whose
 // envelope has to be in its place before the wallet has the bytes. What is asked every time: did anything go that was in no envelope, did anybody get a thing
 // twice, and does a sentence say more than what happened? Scene by scene, then the process killed before every one of its writes with the device lost after it.
-//   node test/together.unit.ts          ONLY=<n> node test/together.unit.ts   (one scene)
-import './steady-clock.ts';
-import './fast-kdf.ts';
+//   node test/together.unit.ts [<n> | <from>-<to>]   (some of the scenes; npm test runs the last two, which cut at every write, in processes of their own)
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ADVICE_CODES } from '../start/advice.ts';
 import { NEXT_KEY } from '../start/authority.ts';
@@ -17,8 +16,8 @@ import { SPEC as DEPLOY, sent } from './deploy.fixture.ts';
 import { cutAt, POINTS } from './steps.fixture.ts';
 import { NAME, ORDER, Paper, SPEC, STEPS, THREE, Together, Windows, each, edit, out, pay, record, room, said, type Opened } from './together.fixture.ts';
 
-let passed = 0, at = 0; const only = process.env.ONLY ? Number(process.env.ONLY) : 0;
-const scene = async (f: () => Promise<string>) => { if (only && only !== ++at) return; if (!only) at++; const t = performance.now(), m = await f(); passed++; console.log(`ok ${m} (${((performance.now() - t) / 1000).toFixed(1)} s)`); };
+let passed = 0, at = 0; const [from, to = from] = (process.argv[2] ?? '1-99').split('-').map(Number);
+const scene = async (f: () => Promise<string>) => { at++; if (at < from || at > to) return; const t = performance.now(), m = await f(); passed++; console.log(`ok ${m} (${((performance.now() - t) / 1000).toFixed(1)} s)`); };
 const plain = (r: any) => { assert.ok(ADVICE_CODES.includes(r.advice.code)); assert.ok(r.advice.text.length > 10 && !/[\n{}]/.test(r.advice.text), r.advice.text); return r; };
 const HOUR = 3_600_000, down = ['silent', 'error', 'junk'] as const, STOPPED = 'not-sent backup-first again', ELSEWHERE = 'not-sent changed-elsewhere again';
 const about = (rs: readonly Recovery[]) => rs.filter((r) => r.payment || r.steps).map((r) => `${r.outcome} ${r.advice.code}`);

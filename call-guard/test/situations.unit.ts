@@ -4,11 +4,11 @@
 // test/situations.node.unit.ts. What every cell checks, besides its own: nothing took effect twice; what took effect is on the device; "not sent" sent nothing, "done"
 // is in a block; every answer carries one sentence; following the sentences ends with the request in effect once.
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
-import './virtual-clock.ts';
+import { timed } from './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, otherSchema, rejected, sentence, statuses, until, upgraded, wait, type Act, type Page, type Rows, ACCOUNT, FRESH, KINDS, NO_KIND, pay, spelled } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
-import { X } from './situations.x.ts';
+import { SHIPPED, X } from './situations.x.ts';
 import { held, sdkOf } from './deploy.fixture.ts';
 import { node196 } from './transfer.fixture.ts';
 import { VaultUnreadOverwriteError } from '../vault/index.ts';
@@ -30,7 +30,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   },
   async 'w-silent'(x) { // the window never answers: a way to stop. Then the hand-over does not: the chain is asked
     x.w.stallMs = 20; await x.start(); x.f.window = x.w.never('no answer in the window'); const p = x.press(); p.catch(() => {}); await until('the window is asked for', () => x.w.hits > 0); await x.cancel(); assert.ok(!(await p).ok); x.calm(); assert.equal(x.sum(), 0);
-    x.f.answer = x.w.never('no answer to the hand-over'); x.w.later(); const t = performance.now(), r = await x.press(); assert.ok(!r.ok); assert.ok(performance.now() - t < x.w.waitMs + 3_000, 'it ends'); x.calm(); block(x.w.io); await x.follow();
+    x.f.answer = x.w.never('no answer to the hand-over'); x.w.later(); const waited = timed(), r = await x.press(); assert.ok(!r.ok); assert.ok(waited() < (SHIPPED?.waitMs ?? x.w.waitMs) + 3_000, `it ends: ${Math.round(waited())} ms`); x.calm(); block(x.w.io); await x.follow();
   },
   async 'w-gone'(x) {
     await x.start(); x.f.status = { status: 'disconnected' }; x.w.hit('disconnected before'); const first = await x.press(); if (!first.ok) assert.equal(x.sum(), 0); x.calm(); if (first.ok) return x.end();
@@ -70,7 +70,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   async 'p-diff'(x) { // at once, and while one is under way
     await x.start(); const rs = await Promise.all([1, 2].map((n) => x.press(x.p, n, { alone: false, quiet: true }))); x.w.hit('two at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); for (const n of [1, 2]) if (!rs[n - 1].ok) await x.follow(x.p, n); await x.end(x.p, 1, 2);
   },
-  async 'p-tab'(x) { await x.start(); const t = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, t, false); const rs = await Promise.all([x.p, t].map((p) => x.press(p, 1, { alone: false, quiet: true }))); x.w.hit('two tabs at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); await x.end(); for (const [i, r] of rs.entries()) if (!r.ok) assert.ok(r.advice.kind === 'auto' || r.status === 'waiting' || r.status === 'already-done' || r.sendAgain, `tab ${i}: ${codeOf(r)}`); await x.a.kept(x.w, t); },
+  async 'p-tab'(x) { await x.start(); const t = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, t, false); const rs = await Promise.all([x.p, t].map((p) => x.press(p, 1, { alone: false, quiet: true }))); x.w.hit('two tabs at once'); for (const c of [...new Set(rs.map(codeOf))].sort()) x.say(c); if (SHIPPED && !rs.some((r) => r.ok)) await x.follow(); /* (slow: one tab waited for the other, and both said what to do) */ await x.end(); for (const [i, r] of rs.entries()) if (!r.ok) assert.ok(r.advice.kind === 'auto' || r.status === 'waiting' || r.status === 'already-done' || r.sendAgain, `tab ${i}: ${codeOf(r)}`); await x.a.kept(x.w, t); },
   async 'p-device'(x) { // it went from here, the page died, and the person goes on elsewhere with the code; then comes back
     await x.start(); await x.cut('after'); const b = await x.w.page(new PayDevice(x.w.bank), { timing: x.a.timing }); x.w.disks.set(b.d, new Map()); const back = await b.s.restoreBackup(null, x.w.code); x.w.hit('another device'); x.say(`(there: ${back.advice.code})`); if (x.a.holds) assert.ok(back.ok, back.advice.text); await x.a.prep(x.w, b, false); await x.follow(b);
     await x.again({ attach: false }); await x.a.prep(x.w, x.p, false); const r = await x.press(); assert.ok(x.sum() === x.a.labels(1).length, `in effect ${x.a.count(x.w, 1)}`); if (!r.ok && r.advice.code === 'changed-elsewhere') { const o = await x.p.s.takeOver(); x.say(`(taken over: ${o.advice.code})`); assert.ok(o.ok, o.advice.text); await x.a.prep(x.w, x.p, false); await x.a.kept(x.w, x.p); }
@@ -123,7 +123,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     if (!s.ok) { await x.p.s.recover(); await wait(5); } await x.end(t);
   },
   async 't-over'(x) { // it never shows up: how long a press takes, what it promises, and that it ends
-    x.w.waitMs = 400; await x.start(); x.f.relayed = () => x.w.hit('nobody ever puts it in a block'); x.w.later(); const t = performance.now(), r = await x.press(), took = performance.now() - t; assert.ok(!r.ok); assert.ok(took < 400 + 1_500, `a press took ${Math.round(took)} ms, waitMs is 400`); x.calm();
+    x.w.waitMs = 400; await x.start(); x.f.relayed = () => x.w.hit('nobody ever puts it in a block'); x.w.later(); const { waitMs = 400 } = SHIPPED ?? {}, waited = timed(), r = await x.press(); assert.ok(!r.ok); assert.ok(waited() < waitMs + 1_500, `a press took ${Math.round(waited())} ms, waitMs is ${waitMs}`); x.calm();
     x.w.later(); expire(x.w.io, 2 * HOUR); x.w.later(false); const rs = await x.p.s.recover(); await wait(5); const ended = [...rs, ...x.p.s.rows].filter((y) => y.advice.kind === 'show').at(-1); x.say(`(its time is over: ${ended?.advice.code ?? 'nothing said'})`); await x.follow();
   },
   async 'a-types'(x) { // the app hands over a Map, a Set, a Date ... where this row takes a value of the app: kept through a cut, here and on a new device (I235); a function is refused
