@@ -3,6 +3,7 @@
 // own bytes go once more when the private state is still the one X was built on; else the press is held and says until when.
 // Every scene asks the ledger how often X was done.
 //   node test/taken.unit.ts
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { createGuardCore, CallNotStoredError, PendingCallError, wasNotSent, wasRefused, REFUSED_SETTLE_MS } from '../src/guard.ts';
@@ -133,7 +134,7 @@ for (const at of ['create', 'remove', 'put'] as const) for (const when of ['befo
   const w = world(); const g = await taken(w); await PAST['ended before it was sent'](w, g); const real = w.j; let dead = false; const gone = () => Promise.reject(new Error('the page is dead'));
   w.j = new Proxy(real, { get: (o: any, k) => (typeof o[k] !== 'function' ? o[k] : async (...a: any[]) => { if (dead || (k === at && when === 'before')) { dead = true; return gone(); } const r = await o[k](...a); if (k === at) { dead = true; return gone(); } return r; }) });
   const r = await w.guard().press(); assert.ok(dead && r.e, `${at} ${when}`); w.j = real; const copies = (await w.entries()).length; assert.equal(copies, (at === 'create' && when === 'after') || (at === 'remove' && when === 'before') ? 2 : 1, `${at} ${when}`);
-  w.skew += 1_000; const h = w.guard({ reload: true }); let { v, e } = await h.press(); for (let i = 0; i < 3 && !v && e.settled?.outcome === 'pending'; i++) ({ v, e } = await h.press());
+  w.skew += 1_000; const h = w.guard({ reload: true }); let { v, e } = await h.press(); for (let i = 0; i < 3 && !v && e.settled?.outcome === 'pending'; i++) { await sleep(40); /* (the page before it wrote down that it sends them again: that one's wait, waitMs, goes by first) */ ({ v, e } = await h.press()); }
   assert.ok(v || e.settled?.outcome === 'stored', `${at} ${when}: ${e}`); assert.deepEqual([w.made(), w.done(), (await w.entries()).length], [1, 1, 0], `${at} ${when}`);
 }
 ok('the page dies at any write of the way back: the next press goes on with the same transaction, once');
