@@ -6,6 +6,8 @@
 //   - the browser puts a finished file in the place of the old one (createWritable, close): a cut leaves one or the other
 //   - a file this device did not write last is never written over (I92): another device keeps its own backup there
 //   - the handle is kept in an IndexedDB of its own, because only IndexedDB can keep one
+import { answered } from './soon.ts';
+
 /** empty: switched on, and there is nothing in the file (not written yet, or someone emptied or removed it). */
 export type AutoState = 'off' | 'on' | 'empty' | 'paused' | 'other';
 export interface FileHandleLike {
@@ -30,6 +32,8 @@ export interface AutoFile {
   text?(): Promise<string | null>;
   /** I90, I92: true when `text` is in the file now. */
   write(text: string): Promise<boolean>;
+  /** I256: `text` is written, read back, and the file emptied again. Throws when the file does not hold what it was given. */
+  tries?(text: string): Promise<void>;
   off(): Promise<void>;
 }
 
@@ -56,14 +60,14 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
       if (i > 0) return 'other'; // looked at twice: a tab that wrote between the two reads is not another device
     }
   };
-  return {
+  const file: AutoFile = {
     get able() { return typeof picker === 'function'; },
     state: stateNow,
     async choose(suggestedName) {
       const had = known ??= await store.get();
       if (had) {
         const h = had.handle;
-        if (!(await allowed(h)) && await h.requestPermission?.(MODE).catch(() => 'denied') !== 'granted') return 'paused';
+        if (!(await allowed(h)) && await answered(Promise.resolve(h.requestPermission?.(MODE)), 'the permission of the file', 300_000).catch(() => 'denied') !== 'granted') return 'paused'; // (I255)
         const s = await stateNow(); if (s !== 'other' && s !== 'off') return s; // off: switched off in another tab
       }
       let handle: FileHandleLike;
@@ -89,8 +93,13 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
       try { await w.write(text); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; }
       return true;
     },
+    async tries(text) {
+      const r = await file.write(text) ? await store.get() : null; if (!r || await inside(r.handle) !== await sha(text)) throw new Error('the file does not hold what was written to it');
+      await file.write('');
+    },
     async off() { await store.set(null); known = null; },
   };
+  return file;
 }
 
 /** One record per wallet account (`of`) in an IndexedDB of its own. Not made before something is written to it. */

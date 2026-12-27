@@ -12,10 +12,11 @@ import { ADDR, edit, type Hooks, type WorldIo } from './start.fixture.ts';
 export const PSID = 'voter', SPEC: JoinSpec = { contractAddress: ADDR, privateStateId: PSID, compiledContract: { name: 'Voting' } }, SPEC2: JoinSpec = { ...SPEC, contractAddress: 'b2'.repeat(32) };
 export const MARK = 'the-private-word-of-this-person';
 
+const TRY = /^\{"format":"call-guard-backup","v":2,"try":/;
 /** A store as an app would have one. mode: how it answers. */
 export class Shelf {
   data = new Map<string, { text: string; version: string }>(); mode: 'up' | 'silent' | 'error' | 'junk' | 'lost answers' = 'up'; slowMs = 0; versions = true; /** Writes whatever ifVersion says: 'null', where it says that nothing is there; 'old', where it names an older version. */ deaf: 'null' | 'old' | undefined; /** The version is made from the text. */ byText: ((text: string) => string) | undefined; n = 0; canDelete = true;
-  puts: { id: string; text: string; ok: boolean; /** What was there. */ over: string }[] = []; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
+  puts: { id: string; text: string; ok: boolean; /** What was there. */ over: string }[] = []; /** I256: what was written only to see whether it is taken. */ tries = 0; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
   /** Run inside get() and delete(); hold: a write that begins now lands when this resolves. */ getting: (() => void) | undefined; deleting: (() => Promise<void>) | undefined; /** It is gone, and its answer waits. */ deleted: (() => Promise<void>) | undefined; hold: Promise<void> | undefined;
   async turn(): Promise<void> { this.asked++; if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs)); if (this.mode === 'silent') await new Promise(() => {}); if (this.mode === 'error') throw new Error('503'); }
   for(life?: Life): BackupStore {
@@ -24,7 +25,7 @@ export class Shelf {
       put: async (id, text, o) => {
         life?.step('store put'); const { hold } = this; await this.turn(); this.during?.(); if (hold) await hold;
         const x = this.data.get(id), late = this.versions && o?.ifVersion !== undefined && (x?.version ?? null) !== o.ifVersion && this.deaf !== (o.ifVersion === null ? 'null' : 'old');
-        this.puts.push({ id, text, ok: !late, over: x?.text ?? '' }); if (late) return { ok: false, conflict: true };
+        if (TRY.test(text)) this.tries++; else this.puts.push({ id, text, ok: !late, over: x?.text ?? '' }); if (late) return { ok: false, conflict: true };
         const version = this.byText ? this.byText(text) : `v${++this.n}`; this.data.set(id, { text, version }); life?.step('store put answered');
         if (this.mode === 'junk') return { fine: true } as any; if (this.mode === 'lost answers') throw new Error('connection reset');
         return { ok: true, ...(this.versions ? { version } : {}) };
@@ -36,14 +37,14 @@ export class Shelf {
 }
 /** A file as the browser gives it: what is written appears at close(), all of it or nothing. */
 export class Paper {
-  text = ''; permission = 'granted'; onAsk = 'granted'; asked = 0; picked = 0; closed = false; delay = 0;
-  record: AutoRecord | null = null; /** The page that has the handle now. */ life: Life | undefined;
+  text = ''; permission = 'granted'; onAsk = 'granted'; asked = 0; picked = 0; closed = false; delay = 0; /** What is wrong with the disk it is on: no write, or one that leaves the file as it was. */ broken: 'write' | 'loses' | undefined;
+  /** Instead of onAsk: a person who takes their time. */ ask: (() => Promise<string>) | undefined; record: AutoRecord | null = null; /** The page that has the handle now. */ life: Life | undefined;
   /** make: autoFile() of another version. */
   file(life?: Life, make = autoFile) {
     const p = this; p.life = life; const handle = {
       async getFile() { const t = p.text; return { size: t.length, text: async () => t }; },
-      async createWritable() { let next = ''; return { async write(x: unknown) { next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); p.text = next; } }; },
-      queryPermission: async () => p.permission, async requestPermission() { p.asked++; return p.permission = p.onAsk; },
+      async createWritable() { if (p.broken === 'write') throw Object.assign(new Error('the disk is read-only'), { name: 'NoModificationAllowedError' }); let next = ''; return { async write(x: unknown) { next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); if (p.broken !== 'loses') p.text = next; } }; },
+      queryPermission: async () => p.permission, async requestPermission() { p.asked++; return p.permission = p.ask ? await p.ask() : p.onAsk; },
     };
     const store: AutoStore = { async get() { life?.live(); return p.record; }, async set(r, was) { life?.step('handle record'); if (was !== undefined && p.record?.id !== was) return false; p.record = r; return true; } };
     return make(store, async () => { p.picked++; if (p.closed) throw Object.assign(new Error('closed'), { name: 'AbortError' }); p.text = ''; return handle as any; });

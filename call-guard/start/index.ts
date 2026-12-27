@@ -177,7 +177,7 @@ export interface StartEnvironment {
   code?: string;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
+  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; askMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -456,9 +456,6 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     return String(k);
   });
 
-  // the journal and the store must outlive a tab: ask once, best effort (a browser may say no; nothing depends on it)
-  try { await (globalThis as any).navigator?.storage?.persist?.(); } catch { /* not granted */ }
-
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
   asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${name}-call-guard-aside`, accountId)); where = await stage('storage-unavailable', async () => await asides?.get() ?? null);
   const base = baseOf(name, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
@@ -599,7 +596,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
-    ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}),
+    ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}), ...(t.askMs !== undefined ? { askMs: t.askMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
   bare = backups.look;

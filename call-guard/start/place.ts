@@ -21,15 +21,16 @@ const sha = async (s: string) => new Uint8Array(await globalThis.crypto.subtle.d
 export const hashOf = async (s: string) => Array.from(await sha(s), (b) => b.toString(16).padStart(2, '0')).join('');
 /** Where the envelopes of a code are, 52 letters: 120 random bits behind a hash, so nobody guesses it and nobody gets the code from it. Its own prefix: not the label in a file name, not the key. */
 export async function storeId(app: string, networkId: string, code: string): Promise<string> {
-  const h = await sha(`call-guard store id 1:${app}:${networkId}:${code}`); let bits = '';
-  for (const b of h) bits += b.toString(2).padStart(8, '0');
-  return bits.padEnd(260, '0').match(/.{5}/g)!.map((x) => ABC[parseInt(x, 2)]).join('');
+  return letters(await sha(`call-guard store id 1:${app}:${networkId}:${code}`));
 }
+const letters = (h: Uint8Array) => { let bits = ''; for (const b of h) bits += b.toString(2).padStart(8, '0'); return bits.padEnd(260, '0').match(/.{5}/g)!.map((x) => ABC[parseInt(x, 2)]).join(''); };
+/** What is written to see whether a place takes it (I256). It says of itself that it is no backup: nothing opens it, and no code is asked for it. */
+export const tryText = () => JSON.stringify({ format: 'call-guard-backup', v: 2, try: globalThis.crypto.randomUUID() });
 
 /** The store did not answer in time, or answered something that is no answer. */
 export class StoreError extends Error { constructor(why: string, cause?: unknown) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; } }
 /** I209: the store does not keep two devices apart. For the app's developer, not for later. */
-export class StoreUnfitError extends StoreError { constructor(why: string) { super(`${why}: two devices that write at the same moment would lose one backup, unseen (docs/BACKUP-STORE.md)`); this.name = 'StoreUnfitError'; } }
+export class StoreUnfitError extends StoreError { constructor(why: string, so = 'two devices that write at the same moment would lose one backup, unseen') { super(`${why}: ${so} (docs/BACKUP-STORE.md)`); this.name = 'StoreUnfitError'; } }
 /** Its answers, each within ms: nothing waits for a server that says nothing. */
 export function asked(store: BackupStore, ms: number) {
   /** after: an answer came all the same, after it was given up. */
@@ -82,6 +83,8 @@ export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
   found(): string | undefined;
   /** I209: why this store cannot be used at all. */
   unfit(): StoreUnfitError | undefined;
+  /** I256: one write at a place of its own, read back and taken away again. Throws when this store does not keep what it is given. */
+  tries(): Promise<void>;
   /** Takes away what is there when it is not another device's. undefined: the app gave no delete(). */
   drop?(): Promise<true | 'other' | 'gone'>;
 };
@@ -95,13 +98,20 @@ export function storeFile(d: StoreFileDeps): StoreFile {
   let heeds = false;
   type Seen = { version: string | null | undefined; state: 'on' | 'empty' };
   let seen: Seen | null = null, other: string | undefined, unfit: StoreUnfitError | undefined;
-  const refuse = (why: string) => (unfit = new StoreUnfitError(why));
+  const refuse = (why: string, so?: string) => (unfit = new StoreUnfitError(why, so)), NO_VERSION = 'get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)';
+  /** I209, I256: right after the first write at a place, with what is not true any more: a store that compares says no, and what it has is what it was given. is: the version it said. */
+  const holds = async (id: string, text: string, is: string | undefined): Promise<string> => {
+    const [again, x] = await Promise.all([at.put(id, text, null).catch(() => null), at.get(id)]);
+    const version = x?.version; if (x && version === undefined) throw refuse(NO_VERSION); if (again?.ok) throw refuse('put() wrote although ifVersion was null and something was there');
+    if (!x) throw new StoreError('get() found nothing where put() had just written'); if ((is === undefined || version === is) && x.text !== text) throw refuse('get() gives back another text than put() was given', 'nothing could be restored from it');
+    return version!;
+  };
   const look = async (): Promise<Seen | 'off' | 'other' | 'gone'> => {
     if (unfit) throw unfit; // (for as long as the page is open)
     const id = await d.id(); if (id === null) return 'off';
     const there = await d.there(); // before the store is asked: what another tab puts there meanwhile was not lost
     const x = await at.get(id); if (!x) { if (there) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); }
-    if (x.version === undefined) throw refuse('get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)');
+    if (x.version === undefined) throw refuse(NO_VERSION);
     const h = await hashOf(x.text), sent = await d.sent();
     if (!sent.includes(h)) { const w = await d.whose(x.text); if (w === 'moved') return look(); if (w === 'other') { seen = null; other = h; return 'other'; } }
     if (!there && sent.includes(h)) await d.there(true);
@@ -122,13 +132,21 @@ export function storeFile(d: StoreFileDeps): StoreFile {
           const r = await at.put(id, text, version, () => d.late());
           if (!r.ok) continue;
           let is = r.version; if (is === undefined) { const x = await look(); if (typeof x === 'string') return x === 'off' ? false : x; is = x.version ?? undefined; }
-          // I209: the same text once more, with what is not true any more: a store that compares says no. Once here for "nothing is there", and once in each page for the version just replaced (nobody waits for that one)
-          if (version === null) { if ((await at.put(id, text, null).catch(() => null))?.ok) throw refuse('put() wrote although ifVersion was null and something was there'); }
+          // I209: the same text once more, with what is not true any more. Once here for "nothing is there", and once in each page for the version just replaced (nobody waits for that one)
+          if (version === null) await holds(id, text, is);
           else if (!heeds && version !== is) { heeds = true; void at.put(id, text, version).then((x) => { if (x.ok) refuse('put() wrote although ifVersion was an older one'); }, () => { heeds = false; }); }
           seen = { version: is, state: 'on' }; if (!(await d.there())) await d.there(true); return true;
         } catch (e) { seen = null; throw e; }
       }
       return false;
+    },
+    async tries() {
+      const of = await d.id(); if (of === null) return; if (unfit) throw unfit; const id = letters(await sha(`call-guard store try 1:${of}`)), text = tryText();
+      for (let i = 0, over: string | null = null; i < 3; i++) {
+        const r = await at.put(id, text, over); if (r.ok) { const is = await holds(id, text, r.version); if (del) await del(id, is).catch(() => {}); return; }
+        const was = await at.get(id); if (was && was.version === undefined) throw refuse(NO_VERSION); over = was?.version ?? null; // (one from an earlier try, in a store that deletes nothing)
+      }
+      throw new StoreError('put() said three times that something else is there');
     },
     ...(del ? { async drop() {
       const id = (await d.id())!;

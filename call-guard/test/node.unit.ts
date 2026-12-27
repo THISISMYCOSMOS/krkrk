@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSession } from '../start/node.ts';
 import { PW, edit } from './start.fixture.ts';
-import { SPEC, dirWorld, handed, openNode } from './node.fixture.ts';
+import { SPEC, dirWorld, envelopes, handed, openNode } from './node.fixture.ts';
 import { said } from './backup-first.fixture.ts';
 
 const tmp = () => mkdtempSync(path.join(tmpdir(), 'cg-node-')), ok = (m: string) => console.log(`ok ${m}`);
@@ -21,7 +21,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 { // the whole of it, without a screen
   const { backupDir, ...w } = place(), code = await newRecoveryCode();
   let s = await openNode(w, { backupDir, recoveryCode: code }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
-  assert.equal(readdirSync(backupDir).length, 1, 'one envelope'); assert.equal(handed(w.world).length, 2);
+  assert.equal(envelopes(backupDir).length, 1, 'one envelope'); assert.equal(handed(w.world).length, 2);
   s = await openNode(w, { backupDir, recoveryCode: code }); assert.equal(await votes(s), 2, 'after a restart'); assert.deepEqual(s.recovered, []); await s.close();
   const other = { ...w, dir: path.join(path.dirname(w.dir), 'data-2') };
   s = await openNode(other, { backupDir, recoveryCode: code }); assert.equal(await votes(s), 2, 'a new machine with the same secret goes on from the backup'); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();

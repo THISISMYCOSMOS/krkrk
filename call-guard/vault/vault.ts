@@ -242,7 +242,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     return null;
   };
   current = await readNet();
-  try { await (globalThis as any).navigator?.storage?.persist?.(); } catch { /* a refusal shows only in environment() */ }
+  // I255: asked, and not waited for: Firefox asks the person, and says nothing until they answer. A refusal shows only in environment()
+  void (async () => { await (globalThis as any).navigator?.storage?.persist?.(); })().catch(() => {});
 
   // ---- open: canary (L3 salt race, both sub-stores) and header, under one exclusive lock.
   let header: VaultHeader = await allExcl(async () => {

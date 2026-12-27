@@ -27,7 +27,7 @@ import type { AutoFile, AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
 import { STEPS } from './steps.ts';
 import { PAYMENT } from './transfer.ts';
-import { asked, hashOf, StoreError, storeFile, storeId, type BackupStore, type KeptKey, type KeyStore, type StoreFile, type StoreState } from './place.ts';
+import { asked, hashOf, StoreError, storeFile, storeId, tryText, type BackupStore, type KeptKey, type KeyStore, type StoreFile, type StoreState } from './place.ts';
 
 /** ok: save `file` and show `code` to the person; `advice` says so. ok: false: no file, `advice` is what to do. */
 export type BackupResult =
@@ -156,7 +156,7 @@ export interface BackupDeps {
   store?: BackupStore; keys: KeyStore; share?: ShareSheet; /** Instead of one drawn here (StartEnvironment.code). */ code?: string;
   onNeeded?: (need: BackupNeed) => void; onGate?: (e: BackupGateEvent) => void;
   /** How long a request waits for an envelope that is not the first one of its contract, and when a store that failed is tried again. */
-  laterMs?: number; retryMs?: number; /** How long nothing happens before the envelope is written once more only to leave a told request out (I169). */ tidyMs?: number; /** How long a request waits for its person to save the file that holds it (I205). */ handMs?: number;
+  laterMs?: number; retryMs?: number; /** How long nothing happens before the envelope is written once more only to leave a told request out (I169). */ tidyMs?: number; /** How long a request waits for its person to save the file that holds it (I205). */ handMs?: number; /** How long a request waits for its person to allow the backup file (I255). */ askMs?: number;
 }
 
 /** vault.record('fresh'): the first states joinAsNew() made here, by key, and (was) the one a restore put aside for the backup's. */
@@ -473,8 +473,8 @@ export function createBackups(d: BackupDeps) {
           behind.clear(); plainBehind.clear(); // (I248: and "without" was for as long as the place took nothing)
           return b;
         });
-        failing = done === null; return done;
-      } catch { failing = true; return null; }
+        failing = done === null; whyNot = undefined; return done;
+      } catch (e) { failing = true; whyNot = e; return null; }
     };
     const mine = writing.then(run); next = mine; writing = mine;
     return mine;
@@ -511,9 +511,20 @@ export function createBackups(d: BackupDeps) {
     if (s === null || s === 'off') return first ? no('backup-first', 'noFileChosen') : no('auto-backup-off');
     if (s === 'paused' || s === 'other') return no(s === 'other' ? 'auto-backup-other' : 'auto-backup-paused');
     await keep((c) => { const k = decided(c); return { ...(s === 'empty' || k.place === 'store' ? without(k, 'auto', 'without') : without(k, 'without')), place: 'window' }; }); // another file: nothing is known to be in it
-    if (!any) return { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) };
+    /** I256: it took nothing of this device: let go, so that the next press asks for another one. In one step with the look: a write that is only late may come in, and then the file is good. lost: it was written, and is not there. */
+    const broken = async (error: unknown, lost = false): Promise<KeepResult> => {
+      let gone = false; await keep((c) => { gone = c.place !== 'window' || lost || !c.auto; return gone && c.place === 'window' ? { ...without(c, 'place', 'auto'), ...(k?.place && k.place !== 'window' ? { place: k.place } : {}) } : undefined; });
+      if (!gone) return { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) };
+      await d.auto!.off(); return { ok: false, advice: say({ code: 'backup-failed' }), error };
+    };
+    const late = new Error('the file was not written');
+    if (!any) { // nothing to write yet: tried with a text that is no backup
+      const e = s === 'empty' && d.auto.tries ? await within(alone(() => d.auto!.tries!(tryText())).then(() => undefined, (x: unknown) => x), () => late) : undefined;
+      return e === undefined ? { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) } : broken(e);
+    }
     const b = await within(writeAuto(), () => null); if (stock) await within(leave(), () => null, LATER_MS);
-    return !b ? no('backup-failed') : b.ok ? { ok: true, code: b.code, advice: say({ code: 'auto-backup-on' }) } : b;
+    if (b && !b.ok) return b; const is = b ? await within(d.auto.state(), () => 'on' as const) : undefined; // read back
+    return b && is === 'on' ? { ok: true, code: b.code, advice: say({ code: 'auto-backup-on' }) } : b ? broken(new Error(`the file does not hold what was written to it (${is})`), true) : broken(whyNot ?? late);
   }
   async function keepBackup(): Promise<KeepResult> { try { return await intoWindow(false); } catch (error) { return noFile(error); } finally { told = '\0'; look(); } }
   async function stopKeeping(): Promise<Advice> {
@@ -563,7 +574,7 @@ export function createBackups(d: BackupDeps) {
     const why = await notReady(at.address, !!at.deploy || !!at.plain);
     // the permission of the file ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && asks(await read())) askNow();
-    if (!why) { if (!at.again && d.auto?.ask && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await d.auto.ask().catch(() => {}); return; }
+    if (!why) { if (!at.again && d.auto?.ask && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000); return; }
     const open = at.open ? await at.open() : at.deploy ? ((await (await d.deploys.recorded())?.list())?.entries ?? []).some((e) => e.scope === vault.scope) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
     if (!open) throw stop(why, why.what !== 'notWritten');
   }
@@ -582,7 +593,7 @@ export function createBackups(d: BackupDeps) {
   let asking: { s: Promise<StoreState>; at: number } | undefined;
   const askNow = () => { asking = { s: askStore(), at: Date.now() }; asking.s.catch(() => {}); };
   /** A write that failed, and none that worked since. */
-  let failing = false;
+  let failing = false, /** What it threw. */ whyNot: unknown;
   /**
    * I161: right before something new is made and the person is asked for it (a state change, a deployment, a payment, a signing key): what would stop it for certain at its
    * hand-over stops it here, so that nobody proves and confirms for nothing. Throws BackupFirstError.
@@ -697,6 +708,8 @@ export function createBackups(d: BackupDeps) {
     if (typed === '1' && o.saveFile) return through({ ...o, with: 'file' });
     return typed === '2' ? { ok: false, advice: await continueWithout() } : b;
   }
+  /** I255: a sheet that never says how it ended does not keep the button for ever: the app is given the file then. */
+  const shared = async (file: File) => (d.share ? within(d.share.send(file), () => 'no' as const, d.handMs ?? 300_000) : 'no' as const);
   async function setUp(o: { with?: BackupPlace }): Promise<SetUpResult> {
     const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s), ...(s.code === 'app-config' && stock?.unfit() ? { error: stock.unfit() } : {}) });
     const yes = async (how: BackupPlace, advice?: Advice, file?: File): Promise<SetUpResult> => {
@@ -715,14 +728,14 @@ export function createBackups(d: BackupDeps) {
       }
       if (how === 'window') { const r = await intoWindow(true); return r.ok ? yes('window') : r; }
       if (atHand) { // I205: the file that the request waits for
-        const { file, b: { code } } = atHand, sent = how === 'share' ? await d.share?.send(file) ?? 'no' : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
+        const { file, b: { code } } = atHand, sent = how === 'share' ? await shared(file) : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
         return { ok: true, how: sent === 'shared' ? 'share' : 'file', code, confirmed: true, file, advice: say({ code: 'backup-made', what: 'fileGoes' }) };
       }
       const first = warn(await known()); if (first) return no(first); // another place for this device's backups does not make another device stop
       await ownCode();
       if (!(await stored()).size) { await keep((k) => ({ ...without(decided(k), 'auto'), place: 'hand' })); return yes('file'); }
       const f = await fileNow(); if (!f.ok) return f;
-      const sent = how === 'share' ? await d.share?.send(f.file) ?? 'no' : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
+      const sent = how === 'share' ? await shared(f.file) : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
       await keep((k) => ({ ...without(decided(k), 'auto'), place: 'hand' })); handedOut(f.b.code, f.b.holds, f.b.was);
       if (stock) await within(leave(), () => null, LATER_MS);
       return yes(sent === 'shared' ? 'share' : 'file', (await read())?.confirmed === true ? f.advice : undefined, f.file);
@@ -734,10 +747,13 @@ export function createBackups(d: BackupDeps) {
     if (s === 'other') return SAYS.device;
     const k = await read(), was = k?.place, first = warn(k, k?.other === 'device'); if (first) return first;
     if (was !== 'store' || k?.other) await keep((c) => ({ ...without(decided(c), 'auto'), place: 'store' })); // nothing of this device is known to be there
-    if (!(await stored()).size) return null;
-    const b = await within(writeAuto(), () => null); if (b?.ok) return null;
+    // I256: ready is what took a write and gave it back. Nothing is stored here yet: tried beside the place of the backup, so that no device ever finds an empty one
+    const any = (await stored()).size > 0; if (!any && isThere(await read())) return null;
+    const b = any ? await within(writeAuto(), () => null) : null, late = new StoreError('the first backup was not written');
+    const no = any ? (b ? undefined : whyNot ?? late) : await within(alone(() => stock!.tries()).then(() => undefined, (e: unknown) => e), () => late); if (any ? b?.ok : no === undefined) return null;
     if (was !== 'store') await keep((c) => ({ ...without(c, 'auto', 'place'), ...(was ? { place: was } : {}) }));
-    const now = await read(); return now?.other ? elsewhere(now) : b ? b.why : { code: stock?.unfit() ? 'app-config' : 'backup-store-unreachable' };
+    const now = await read(); if (!now?.other && !b && !stock?.unfit() && no instanceof StoreError) throw no; // (setUp() gives it to the app beside its sentence)
+    return now?.other ? elsewhere(now) : b && !b.ok ? b.why : { code: stock?.unfit() ? 'app-config' : 'backup-store-unreachable' };
   }
   /** What is kept, after the store was asked once more when there is a reason to (not reached: what is known has to do). */
   async function known(ms = FILE_MS): Promise<Kept | null> { const k = await read(); if (asks(k) && (!k!.other || k!.other === 'gone')) await within(askStore(), () => null, performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms).catch(() => null); return read(); }
@@ -754,6 +770,7 @@ export function createBackups(d: BackupDeps) {
         return { ok: false, advice: say({ code: 'backup-code-wrong', nth: group ?? 1, ...(part === await labelOf(code) ? { what: 'labelTyped' as const } : {}) }) };
       }
       const now = (await keep((c) => ({ ...c, v: d.first ? 2 : c.v, confirmed: true })))!; wrong = 0; tellGate('opened'); told = '\0'; look();
+      if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet
       return { ok: true, advice: say({ code: 'backup-ready', ...(now.place === 'hand' ? { what: (await stored()).size && !lacks(now.holds, await stored()) ? 'readyByHand' as const : 'readyNoFile' as const } : {}) }) };
     } catch (error) { return { ok: false, advice: failed(error) }; }
   }
