@@ -124,6 +124,8 @@ const MUTATIONS: Mutation[] = [
     { file: 'portable/vault-port.ts', from: " ...(m.tombstone === true && m.undone === true ? { undone: true as const } : {}),", to: '' }] },
   { id: 'X45', name: 'fromVault가 importRecord에 undone을 안 넘김', rule: '1.3.2, REPORT 2026-12-22 §2 사', patches: [
     { file: 'portable/vault-port.ts', from: " ...(p.tombstone && p.undone ? { undone: true } : {}),", to: '' }] },
+  { id: 'X69', name: '되돌린 지움 표시를 그 기기의 백업에 실음 (먼저 것이 older가 됨)', rule: 'I286', patches: [
+    { file: 'portable/export.ts', from: "if (m1 === null || (m1.tombstone && m1.undone)) return null;", to: "if (m1 === null) return null;" }] },
 
   // ---------------------------------------------------------------- extra probes: stale choices (0.10)
   { id: 'X19', name: '고를 때 본 기기 값(seen) 검사 빼기', rule: '0.10, 3.3.1, V-I15', patches: [

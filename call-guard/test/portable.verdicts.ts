@@ -784,6 +784,18 @@ test('REPORT §2 라: a carried backup on equal hashes but beside the device\'s 
   }
 });
 
+test('I286: what a failed import put back is in no backup of that device: restored there or on another one, the first file still finishes', async () => {
+  const { net, a, b } = await pair(), c = await makeDevice('C', net);
+  const { file } = await backupOf(a), k1 = sk(b, A1, 's1'); let n = 0;
+  const rep = await doImport(b, file, {}, { vault: { ...b.port, importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { if (++n === 2) throw new Error('disk full'); return b.port.importRecord(...args); } } });
+  assert.equal(rowOf(rep, k1).outcome, 'undone');
+  const half = await backupOf(b); assert.ok(!half.held.some((h) => h.key === k1), 'a value that was never here is carried as deleted');
+  for (const [d, what] of [[b, 'the same device'], [c, 'another one']] as const) {
+    assert.equal((await doImport(d, half.file)).applied, 'all', what); const r = await doImport(d, file);
+    assert.equal(rowOf(r, k1).verdict, 'fresh', what); assert.deepEqual(await d.vault.forContract(A1).get('s1'), await a.vault.forContract(A1).get('s1'), what);
+  }
+});
+
 test('REPORT §2 사: a fresh key put back after a failed import is fresh again: the same backup imports plainly and finishes, applied all', async () => {
   const { a, b } = await pair();
   const { file } = await backupOf(a);

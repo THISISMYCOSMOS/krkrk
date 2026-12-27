@@ -128,6 +128,8 @@ async function run(ops: Op[]) {
 const t = performance.now();
 // I66: a restore that dies between its writes, at every one of them, then join() and the same file again (found by a random history, 2026-12-24)
 for (let cut = 0; cut < 13; cut++) await run([{ t: 'deploy', d: 1, id: 0, wallet: 'answers', when: 'now', tabs: 1, cut: null, fail: null }, { t: 'make', d: 1, cut: null }, { t: 'restore', d: 0, f: 0, cut, fail: null }, { t: 'join', d: 0, n: 0 }, { t: 'restore', d: 0, f: 0, cut: null, fail: null }, { t: 'join', d: 0, n: 0 }]);
+// I286: a restore that failed in the middle, a backup made there and restored there, and then the first file again (seed 72710101, 2026-12-27)
+await run([{ t: 'deploy', d: 1, id: 0, wallet: 'answers', when: 'now', tabs: 1, cut: null, fail: 5 }, { t: 'make', d: 1, cut: null }, { t: 'deploy', d: 0, id: 0, wallet: 'answers', when: 'now', tabs: 1, cut: null, fail: null }, { t: 'restore', d: 0, f: 0, cut: null, fail: 8 }, { t: 'make', d: 0, cut: null }, { t: 'restore', d: 0, f: 3, cut: null, fail: null }, { t: 'expire' }]);
 await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 1, maxLength: 20, size: 'max' }), run), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_FAST });
 console.log(`deploy model: ${RUNS} histories ok, seed ${SEED} (${((performance.now() - t) / 1000).toFixed(1)} s)`);
 console.log([...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));

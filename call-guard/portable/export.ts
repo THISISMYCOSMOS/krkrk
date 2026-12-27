@@ -75,7 +75,7 @@ type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown }
 async function pointAndState(vault: VaultPort, slot: Slot): Promise<{ meta: PortMeta; state: unknown } | null | 'moving'> {
   for (let i = 0; i < 3; i++) {
     const m1 = await vault.meta(slot);
-    if (m1 === null) return null;
+    if (m1 === null || (m1.tombstone && m1.undone)) return null; // (what a restore put back was never here: carried as deleted, it would make the file that has the value an older one)
     if (m1.stateHash === 'opaque') return { meta: m1, state: undefined };
     const state = m1.tombstone ? null : await vault.read(slot);
     const m2 = await vault.meta(slot);
