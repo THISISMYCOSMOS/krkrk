@@ -202,7 +202,7 @@ export interface Recovery {
   /**
    * I55: what the circuit returned, on a request that is stored ('saved', 'refused-landed'): the press that made it never got it.
    * It stays until acknowledge() or the press that is told. Absent when there is none to give; resultMissing then says why:
-   * 'not-recorded' (nothing was noted for this one) or 'not-encodable' (a Map, a class instance... which the journal cannot carry).
+   * 'not-recorded' (nothing was noted for this one) or 'not-encodable' (a class instance, for example, which the journal cannot carry).
    * Private data: `advice`, `detail` and the errors never carry it, and it is not enumerable: a row that is logged or sent as JSON
    * does not take it along (nor does a copy made with { ...row }: read it off the row itself).
    */

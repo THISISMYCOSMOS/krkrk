@@ -2,7 +2,7 @@
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-지금은 33필드예요(I250에서 `since`를 더함; 그 앞 32필드는 I152에서 `carriedTx`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 옛 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
+지금은 33필드예요(I250에서 `since`를 더함; 그 앞 32필드는 I152에서 `carriedTx`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 다른 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -61,12 +61,9 @@
 
 시간 필드 중 판정에 쓰는 것은 `ttl`이고, 비교 대상은 인덱서에서 읽은 체인 시간이에요. `createdAt`은 `since`가 없는 항목에서 어느 블록부터 볼지에만 써요(30분 여유, I250). `updatedAt`은 판정에 쓰지 않아요.
 
-### 0.1.1-rc3과 섞어 쓰기 (R7, `test/upgrade.rc3.ts`)
+### 다른 판과 섞어 쓰기 (I283)
 
-- **rc3이 남긴 항목(`req` 없음):** 착지하면 "어떤 요청이었는지 모름"인 표시가 돼요. 같은 회로의 누름을 한 번 멈추고(인자를 비교하지 못해서), 다른 회로는 바로 보내요.
-- **rc3이 적은 `noResend`:** `req`가 없어 어떤 요청이었는지 비교할 수 없어요. 그래서 이 판도 바이트를 다시 보내지 않고, 모든 누름이 TTL + 여유까지 기다려요(R10; rc3과 같음).
-- **이 판의 표시를 rc3이 읽으면:** 저장된 상태가 그 뒤 바뀌었어도 `conflict`가 아니라 `stored`로 읽고 남겨 둬요. 자리의 표시면 다음 누름을 보내고 `earlier`로 말하고(rc3이 늘 하던 대로), 옆 항목이면 요청을 가리지 않고 한 번 멈춰요.
-- **이 판의 열린 항목을 rc3 탭이 정리하면:** 저장하고 지워요. 표시가 남지 않으니 그 뒤 같은 요청을 다시 누르면 보내요(한계).
+처음 나가는 판이 0.2.0이라 그보다 앞선 판의 항목은 읽지 않아요. 글이 `cg2:`로 시작하지 않거나, 모르는 표지가 들었거나, 봉투의 `v`가 `3`이 아니면 `unreadable`이고 지우거나 덮지 않아요. 그 자리의 호출은 보내지 않아요. 다음 판이 형식을 바꾸면 이 번호를 올리고 옮기는 길을 함께 내요.
 
 ### 옆 항목 (S8, I35·I6)
 
@@ -108,20 +105,19 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | 필드 | 설명 |
 |---|---|
 | `v` | 봉투 버전. 지금은 `3`. 읽을 때 `3`이 아니면 "unsupported journal envelope"로 실패하고, 그 항목은 `unreadable`이 돼요. |
-| `kdf` | 키 유도 방식 이름. 늘 `"pbkdf2-sha256"`. 다른 이름이면 열어 보지 않고 "unsupported journal envelope"로 실패해요(`unreadable`, 항목은 그대로). 0.1.1-rc3의 R4 고침 전에는 확인하지 않았어요. |
+| `kdf` | 키 유도 방식 이름. 늘 `"pbkdf2-sha256"`. 다른 이름이면 열어 보지 않고 "unsupported journal envelope"로 실패해요(`unreadable`, 항목은 그대로). |
 | `it` | PBKDF2 반복 횟수. 쓸 때 `PBKDF2_ITERATIONS`(600,000)를 적어요. 읽을 때는 저장소가 만들 때 유도한 키를 쓰니, 이 값이 양의 정수가 아니거나 600,000이 아니면 "unsupported journal envelope"로 실패해요(틀린 비밀번호로 보이지 않게). |
 | `iv` | AES-GCM 초기화 벡터. 쓸 때마다 새 난수 12바이트. |
 | `data` | AES-256-GCM 암호문과 태그를 이어 붙여 base64로 적은 것. |
 
 - 키: 비밀번호(12자 이상)와 32바이트 소금으로 PBKDF2-SHA256, 600,000회. 저장소마다 한 번 유도해서 써요. WebCrypto(`globalThis.crypto.subtle`)만 써서 Node 22 이상과 보안 맥락(https, localhost)의 브라우저에서 같은 코드가 돌아요.
 - 소금은 봉투에 없고 저장소에 따로 하나 있어요(6절). 소금이나 비밀번호가 바뀌면 모든 항목이 `unreadable`이에요.
-- **비밀번호의 유니코드 형태(NFC·NFD):** 같은 글자를 다른 운영체제에서 치면 다른 바이트일 수 있어요(한글·악센트). 쓸 때는 **친 그대로** 유도한 키로 봉하고(옛 일지·옛 판과 그대로 통함), 읽을 때는 그 키로 안 열리면 NFC·NFD 형태의 키로도 열어 봐요. 형태가 하나뿐인 비밀번호(ASCII 등)는 키도 하나예요. NFKC로만 같은 글자(전각 숫자 등)는 다른 비밀번호예요.
-- 암호화 전 평문은 `encode()`의 JSON이에요. `bigint`는 `{ "$b": "<10진수>" }`, `Uint8Array`는 `{ "$u": "<16진수>" }`로 적어요. `Buffer`를 쓰지 않아서 Node와 브라우저에서 같은 상태가 같은 해시를 가져요.
-- **값 범위(I26, 0.1.0-rc2):** `nextPrivateState`(그리고 해시하는 바탕 상태)는 이 코덱이 정확히 되살리는 값만 돼요: `null`, 불리언, 문자열, 유한한 수(`-0` 제외), `bigint`, `Uint8Array`(정확히 그 원형), 빈 칸·덧붙은 속성 없는 배열, 원형이 `Object.prototype`/`null`인 평범한 객체(열거 가능한 문자열 열쇠의 데이터 속성만)로 이것들을 담은 것. 열쇠가 `$b`나 `$u` **하나뿐인** 객체는 표지와 겹쳐서 빼요. 맨 위의 `undefined`/`null`은 "상태 없음"이에요. 0.2.0부터는 아래 둘째 꼴로 더 담아요. 어느 꼴로도 못 담는 것(클래스 인스턴스, 함수, `BigInt64Array`, `ArrayBuffer`, 잘못된 `Date`, 객체·배열 안의 `undefined`, 순환)은 guard가 일지에 적기 전에 `JournalValueError`로 막아요(`src/core/codec.ts` `assertJournalable`). 그래서 이 범위에서는 `decode(encode(x))`가 `x`와 같아요. 형식 자체(표지 두 개)는 그대로예요.
-- **둘째 꼴 `cg2:`(I235, 0.2.0):** 값 안 어디에든 위 범위 밖의 것이 있으면 글 전체가 `cg2:` + JSON이에요. 그 안에서는 `$`로 시작하는 열쇠 **하나뿐인** 객체가 표지예요: `$m` Map(`[[열쇠, 값], …]`), `$s` Set, `$d` Date(밀리초), `$l` URL, `$r` RegExp, `$t` 다른 숫자 배열, `$f` Buffer, `$n` `NaN`·`Infinity`·`-Infinity`·`-0`, `$b`, `$u`. 앱의 객체가 우연히 그런 모양이면 `$o`로 감싸요. 위 범위의 값은 한 글자도 다르지 않게 첫째 꼴로 적어요. 0.1.1 이하는 `cg2:`를 읽지 못해 `unreadable`로 두고 지우지 않아요. 이 꼴의 `canonical`에는 JSON에 없는 글자(`Map[…]`, `Date(…)` 등)를 써서 첫째 꼴의 어떤 값과도 해시가 같아지지 않아요. `Map`과 `Set`은 넣은 순서가 해시에 들어가고, 숫자 배열은 바이트가 아니라 값으로 해시해요.
-- `prevHash`·`nextHash` = `stateHash(x)` = SHA-256(16진수 소문자 64자) of `canonical(x)`: `encode`와 같은 표지를 쓰되 **객체 열쇠를 정렬**한 문자열이에요(0.1.0-rc2부터; rc1은 열쇠 순서 그대로의 `encode(x)`였어요). 저장소가 열쇠 순서를 바꿔 돌려줘도 같은 해시예요. 상태 없음(`null`/`undefined`)은 `"null"`의 해시예요.
+- **비밀번호의 유니코드 형태(NFC·NFD):** 같은 글자를 다른 운영체제에서 치면 다른 바이트일 수 있어요(한글·악센트). 쓸 때는 **친 그대로** 유도한 키로 봉하고, 읽을 때는 그 키로 안 열리면 NFC·NFD 형태의 키로도 열어 봐요. 형태가 하나뿐인 비밀번호(ASCII 등)는 키도 하나예요. NFKC로만 같은 글자(전각 숫자 등)는 다른 비밀번호예요.
+- 암호화 전 평문은 `encode()`의 글이에요: `cg2:` + JSON(I283). 모든 값이 이 한 가지 꼴이에요. `bigint`는 `{ "$b": "<10진수>" }`, `Uint8Array`는 `{ "$u": "<16진수>" }`로 적어요. `src/core/codec.ts`는 `Buffer`를 가져오지 않아서 Node와 브라우저에서 같은 상태가 같은 해시를 가져요.
+- **값 범위(I26, I235):** `nextPrivateState`(그리고 해시하는 바탕 상태)는 이 코덱이 정확히 되살리는 값만 돼요: `null`, 불리언, 문자열, 수, `bigint`, `Uint8Array`, 빈 칸·덧붙은 속성 없는 배열, 원형이 `Object.prototype`/`null`인 평범한 객체(열거 가능한 문자열 열쇠의 데이터 속성만), 그리고 아래 표지가 있는 것. 맨 위의 `undefined`/`null`은 "상태 없음"이에요. 못 담는 것(클래스 인스턴스, 함수, `BigInt64Array`, `ArrayBuffer`, 잘못된 `Date`, 객체·배열 안의 `undefined`, 순환)은 guard가 일지에 적기 전에 `JournalValueError`로 막아요(`src/core/codec.ts` `assertJournalable`). 그래서 이 범위에서는 `decode(encode(x))`가 `x`와 같아요.
+- **표지(I235):** `$`로 시작하는 열쇠 **하나뿐인** 객체가 표지예요: `$m` Map(`[[열쇠, 값], …]`), `$s` Set, `$d` Date(밀리초), `$l` URL, `$r` RegExp, `$t` 다른 숫자 배열, `$f` Buffer, `$n` `NaN`·`Infinity`·`-Infinity`·`-0`, `$b`, `$u`. 앱의 객체가 우연히 그런 모양이면 `$o`로 감싸요. `canonical`에는 이 값들을 JSON에 없는 글자(`Map[…]`, `Date(…)` 등)로 적어서 다른 어떤 값과도 해시가 같아지지 않아요. `Map`과 `Set`은 넣은 순서가 해시에 들어가고, 숫자 배열은 바이트가 아니라 값으로 해시해요.
+- `prevHash`·`nextHash` = `stateHash(x)` = SHA-256(16진수 소문자 64자) of `canonical(x)`: `encode`와 같은 표지를 쓰되 **객체 열쇠를 정렬**한 문자열이에요(`cg2:`는 붙지 않아요). 저장소가 열쇠 순서를 바꿔 돌려줘도 같은 해시예요. 상태 없음(`null`/`undefined`)은 `"null"`의 해시예요.
 - **같은 바이트를 밖에서 쓰기(B9):** `@proof-kit/call-guard/seal`이 이 절의 함수를 그대로 내보내요: `seal`, `unseal`, `deriveKey(password, saltHex, iterations = PBKDF2_ITERATIONS)`, `newSalt()`(32바이트 16진수), `PBKDF2_ITERATIONS`, `encode`, `decode`. 일지 저장소가 쓰는 함수와 같은 것이라(사본 아님), 여기서 봉한 상자는 같은 키로 `FileJournalStore`·`IndexedDbJournalStore`가 열고, 반대도 돼요. `node:`·브라우저 전용 API를 쓰지 않아요(WebCrypto는 `globalThis.crypto`). 다른 꾸러미(백업 상자, 곁 파일)가 같은 형식을 써야 할 때 쓰는 길이에요.
-- 0.0.2의 봉투 버전 2(scrypt)는 읽지 않아요. 쓰는 사람이 없어서 옮기는 코드도 없어요.
 
 ## 6. 저장소별 배치
 
@@ -138,11 +134,12 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `<dir>/<key>.call.hold` | 호출 잠금(`callLockOf(key)`, R5): `callTx`·`open()`이 시작부터 끝까지 잡아요. 항목이 아니에요. |
 | `<dir>/<key>.go.hold` | 결정 잠금(`goLockOf(key)`, I54, X2): 지갑에 넘기기 전의 단계 쓰기와 `cancel()`이 아주 잠깐 잡아요. 항목이 아니에요. |
 
-- `create()`: 봉투를 임시 파일에 쓰고 fsync → `link(tmp, <key>.entry)` → 임시 파일 지움 → 폴더 fsync. `link()`는 이름이 있으면 `EEXIST`로 실패하니 자리 잡기가 원자적이고, **빈 파일이 보이는 순간이 없어요**(0.1.0-rc1은 `wx` 열기 뒤 쓰기라 그 사이 다른 프로세스가 빈 파일을 봤어요: T3 버그 1). 이름이 있으면 `false`. 단 그 파일이 **비어 있고 1분(`EMPTY_DEBRIS_MS`)보다 오래됐으면** 옛 판의 `create()` 충돌 잔해로 보고 작업 잠금 아래에서 다시 확인한 뒤 지우고 한 번 더 시도해요. 1분보다 새 빈 파일은 옛 판 프로세스가 아직 쓰는 중일 수 있어서 건드리지 않아요.
-- `put()`: 작업 잠금 아래에서 저장된 항목을 읽어 `id`가 다르면 `JournalOwnershipError`. **빈 파일**은 다른 프로세스의 `create()`가 아직 쓰는 중일 수 있어 남의 것으로 보고 `JournalOwnershipError`예요. 저장된 항목의 `id`를 **읽지 못하면**(풀 수 없음, `EIO` 같은 읽기 오류) 아무것도 바꾸지 않고 그 오류를 던져요(0.1.1, I33 나). 이름이 있으면 임시 파일 fsync → 이름 바꾸기, **이름이 없으면**(그 사이 정리됨) `link()`로만 다시 만들어요: 그 사이 다른 호출이 `create()`로 자리를 잡았으면 `EEXIST` → `JournalOwnershipError`. 그다음 폴더 fsync(I3). 폴더 fsync를 못 하는 플랫폼(EISDIR, EPERM, EINVAL, ENOTSUP, EBADF)은 건너뛰고, 다른 오류는 그대로 올려요.
-- `get()`: 파일이 없으면 `null`. **빈 파일도 `null`**이에요(옛 판 `create()` 잔해). 풀 수 없으면 `JournalUnreadableError`. 잠그지 않아요.
+- `create()`: 봉투를 임시 파일에 쓰고 fsync → `link(tmp, <key>.entry)` → 임시 파일 지움 → 폴더 fsync. `link()`는 이름이 있으면 `EEXIST`로 실패하니 자리 잡기가 원자적이고, **빈 파일이 보이는 순간이 없어요.** 이름이 있으면 `false`. 비어 있는 파일은 우리가 만든 것이 아니라 망가진 항목이에요: 다른 읽을 수 없는 항목과 같고, `discard(key)`만 치워요.
+- `put()`: 작업 잠금 아래에서 저장된 항목을 읽어 `id`가 다르면 `JournalOwnershipError`. 저장된 항목의 `id`를 **읽지 못하면**(풀 수 없음, 빈 파일, `EIO` 같은 읽기 오류) 아무것도 바꾸지 않고 그 오류를 던져요(0.1.1, I33 나). 이름이 있으면 임시 파일 fsync → 이름 바꾸기, **이름이 없으면**(그 사이 정리됨) `link()`로만 다시 만들어요: 그 사이 다른 호출이 `create()`로 자리를 잡았으면 `EEXIST` → `JournalOwnershipError`. 그다음 폴더 fsync(I3). 폴더 fsync를 못 하는 플랫폼(EISDIR, EPERM, EINVAL, ENOTSUP, EBADF)은 건너뛰고, 다른 오류는 그대로 올려요.
+- `get()`: 파일이 없으면 `null`. 풀 수 없으면(빈 파일도) `JournalUnreadableError`. 잠그지 않아요.
 - `list()`: `.entry` 파일 전부. 못 읽는 항목은 던지지 않고 `unreadable`에 담아요. 항목은 `createdAt` 순. `listInfo()`는 같은 목록을 `EntryInfo`(평문 `nextPrivateState` 없는 동결 사본)로 돌려줘요.
-- `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 빈 파일이면 그대로 둬요. 저장된 항목의 `id`를 읽지 못하면 아무것도 지우지 않고 던져요(0.1.1, I33 나). `id` 없는 `remove(key)`만 읽지 않고 지워요(읽을 수 없는 항목의 `discard`). 지운 뒤 폴더 fsync. 지운 뒤 fsync가 실패하면 `removed: true`를 실은 오류를 던져요(지워졌지만 지속은 확인 못 함; guard는 이것을 `journal: 'unknown'`으로 알려요, I31).
+- `remove(key, id?)`: `id`를 주면 먼저 잠금 없이 한 번 보고(남의 것이면 바로 끝), **작업 잠금 아래에서 다시 읽어** 저장된 항목이 그 호출일 때만 지워요. 잠금을 쥔 동안에는 다른 `put`·`remove`가 끼어들 수 없고 `create()`는 이름이 있는 동안 실패하니, 확인과 지우기 사이에 새 항목이 생겨 지워지는 일이 없어요(T3 버그 2). 저장된 항목의 `id`를 읽지 못하면(빈 파일도) 아무것도 지우지 않고 던져요(0.1.1, I33 나). `id` 없는 `remove(key)`만 읽지 않고 지워요(읽을 수 없는 항목의 `discard`). 지운 뒤 폴더 fsync. 지운 뒤 fsync가 실패하면 `removed: true`를 실은 오류를 던져요(지워졌지만 지속은 확인 못 함; guard는 이것을 `journal: 'unknown'`으로 알려요, I31).
+- **Node 시작 길은 `.lock`도 `.hold`도 만들지 않아요(I282).** `FileJournalStore(dir, password, { lock })`에 운영 체제의 잠금(I222)을 주면 위 "작업 잠금" 자리에서 그것을 쓰고, `hold()`는 없어요: 그것이 지키던 자리는 guard의 `liveness`로 준 같은 잠금 안이에요.
 - `hold(key)`: guard가 쓰는 프로세스 간 잠금. **직접 만든 `JournalStore`에도 있어야 해요:** 없으면 Node의 `createCallGuard`가 거절해요(프로세스를 하나만 띄우면 `oneProcess: true`, I226). 기다리지 않고, 살아 있는 다른 주인이 쥐고 있으면 `null`(guard는 `busy`/`PendingCallError`로 알려요). 해제가 실패하면(잠금 파일 지우기 `EIO` 등) 그 토큰을 이 프로세스의 "버려진 토큰" 목록에 넣고 오류를 던져요. 같은 프로세스는 그 잠금을 곧바로 다시 잡아요(같은 폴더를 연 다른 저장소 객체도). 다른 프로세스는 주인 pid가 살아 있으면 계속 기다려요(0.1.1, I30). 작업 잠금(`.lock`)도 같아요.
 - `reopenable()`(S8, I31): 재시작 뒤 이 폴더의 항목을 읽을 수 있는지 봐요. 소금 파일을 다시 읽어, 없거나 못 읽거나 이 저장소가 열 때 읽은 소금과 다르면(다른 프로세스가 폴더를 지우고 다시 만듦) 그 이유를, 아니면 `null`을 돌려줘요. guard는 이유가 있으면 `journal: 'kept'` 대신 `'unknown'`이라고 말해요. `JournalStore`의 선택 메서드라 메모리 저장소에는 없어요(IndexedDB는 아래).
 - 잠금이 버려졌다고 보는 경우: 같은 호스트에서 그 pid가 죽었거나, pid는 있지만 `start`가 달라 다른 프로세스임(재시작, 다시 쓰인 pid), 그 스레드만 끝났음(Linux), 마지막 부팅 전에 잡힘(`os.uptime()`), 내용이 깨짐, 또는 한도보다 오래됨(작업 잠금 30초, `hold`는 `holdStaleMs` 기본 30분: 다른 호스트는 살았는지 못 봐서 한도까지 기다려요). 버릴 때는 그 내용의 `.brk`를 먼저 만들고, 만든 하나만 내용을 다시 확인한 뒤 지워요. 그래서 여럿이 함께 깨도 새로 잡힌 잠금은 지워지지 않아요(I220. 0.1.1까지는 `rename` 뒤 확인이라 셋 이상이면 둘이 쥘 수 있었어요).
@@ -163,14 +160,14 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - `get()`·`list()`는 봉투를 푼 항목의 `id`를 `<key>#id`와 맞대요(0.1.1). `#id`가 없거나 다른 호출의 것이면 그 항목은 읽을 수 없음(`JournalUnreadableError`, `list()`는 `unreadable`)이에요. guard의 `reconcile()`은 `unreadable`로 알리고 `discard(key)`로 지워요.
 - 봉투는 있는데 `#id`가 없으면 `put()`·`remove(key, id)`는 아무것도 바꾸지 않고 던져요(I33 나). `#id`가 다른 호출의 것이면 주인 확인은 `#id`를 따라가요: `put()`은 `JournalOwnershipError`, `remove(key, id)`는 그대로 둬요. 시험: `test/idb.unit.ts` "#id: written with every entry …", `test/journal-contract.unit.ts` "[indexeddb] …" 7줄.
 
-### 배포 기록: `<name>-call-guard-deploys` (I60, 시작 길, 2026-12-24)
+### 배포 기록: `<name>-call-guard@<망>-deploys` (I60, 시작 길, 2026-12-24)
 
 `cg.deploy`는 같은 형식·같은 암호화의 **다른 데이터베이스**를 써요. 처음 배포할 때(또는 배포가 든 백업을 복구할 때) 만들어져요. 필드는 그대로 27개이고 새 필드는 없어요. 다른 것은 값뿐이에요.
 
 - `circuitId`는 `'(deploy)'`, `contractAddress`는 새 계약의 주소예요(거래를 만들면 정해져요).
 - `nextPrivateState`는 `{ v: 1, signingKey, state }`예요: 계약 관리용 서명 키와 첫 비공개 상태. 봉투 안에만 있어요.
 - 들어갔는데 아무도 못 들은 배포는 `landed` 표시로 남아요. 이때 `nextPrivateState`와 `tx`는 지워져 있어요.
-- 옛 판은 이 데이터베이스를 열지 않아요. 호출 일지에는 배포가 섞이지 않아요.
+- 호출 일지에는 배포가 섞이지 않아요.
 
 ### 시험용: `MemoryJournalStore`
 
@@ -216,9 +213,10 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 
 `npm test` 출력의 `ok` 줄 이름이에요.
 
-- `test/journal.unit.ts`: "second open call on the same private state refused", "no plaintext on disk", "reopen restores bigint/bytes", "wrong password refused", "list reports unreadable instead of throwing", "empty leftover of a crash inside create() reads as none", "I3 file journal: salt and create write a tmp file, fsync it, link it (never visible half-written), then fsync the dir; put fsyncs tmp before rename and dir after; …"
-- `test/journal-xproc.unit.ts`(실제 OS 프로세스): "2 processes x 400 create/put/remove on one key: … 0 lost, … 0 empty files seen, nothing left over", "empty journal file: younger than a minute kept …; older is debris, cleared by create()", "put/remove id-conditional; put re-creates a removed entry only if the name is still free", "locks: live holder blocks (hold null, remove waits); dead pid / reused pid of this run / before boot / garbage / old other-host lock broken", "guard takes the journal's cross-process hold: …", "read-only open: …"
-- `test/twoproc/repro-empty-create.ts`, `test/twoproc/repro-stale-remove.ts`(T3 재현, 이제 `ok:`로 끝나고 종료 코드 0)
+- `test/journal.unit.ts`: "second open call on the same private state refused", "no plaintext on disk", "reopen restores bigint/bytes", "wrong password refused", "list reports unreadable instead of throwing", "I3 file journal: salt and create write a tmp file, fsync it, link it (never visible half-written), then fsync the dir; put fsyncs tmp before rename and dir after; …"
+- `test/journal-xproc.unit.ts`(실제 OS 프로세스): "2 processes x 400 create/put/remove on one key: … 0 lost, … 0 empty files seen, nothing left over", "empty journal file, two hours old: unreadable like any damaged one …", "put/remove id-conditional; put re-creates a removed entry only if the name is still free", "locks: live holder blocks (hold null, remove waits); dead pid / reused pid of this run / before boot / garbage / old other-host lock broken", "guard takes the journal's cross-process hold: …", "read-only open: …"
+- `test/format.unit.ts`: 모르는 형식의 항목·저장소·백업(I283)
+- `test/twoproc/repro-stale-remove.ts`(T3 재현, 이제 `ok:`로 끝나고 종료 코드 0)
 - `test/idb.unit.ts`: "exclusive create", "reopen restores bigint/bytes", "wrong password: unreadable, listed not thrown", "put/remove conditional on entry id", "slot free again after remove", "#id: written with every entry; a box without it -> get/list unreadable, put/remove(key, id) refused with nothing changed, …"
 - `test/journal-contract.unit.ts`(0.1.1, 세 저장소 공통 계약): "journal contract: 72 cases over 3 stores (none / same id / other id / unverifiable / read EIO + store-specific states x put, remove(k, id), remove(k), get); a failed id check changes nothing"
 - `test/journal.unit.ts`(0.1.1): "I30 file journal: a hold whose release failed (unlink EIO) throws, and this process … takes the key again at once; a live hold still blocks", "remove then directory fsync EIO: throws with removed: true and the file is gone …"
@@ -229,4 +227,4 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 - B 묶음: `test/journal.unit.ts` "B9 call-guard/seal: a FileJournalStore box opens with deriveKey + unseal + decode (an entry without era reads back as written), and a box sealed with seal + encode is read by the store"; `test/settle.unit.ts` "B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)", "B8/I37 a v10 guard: unmarked (v9) entries never dropped …", "B8/I37 way out: discard(key, { id, force: true, reason }) …"
 - S8: `test/calltx.unit.ts` "S8 REPORT §2 마 FileJournalStore (3 cases: salt deleted / replaced, folder made again): journal 'unknown' with why, not 'kept' …", "S8 I47 (T3-RESULT): a cut-off call is sent again with its journaled bytes …"(`tx`·`resent`), "I35/F1+S8 wallet refused …"(`refused`, 옆 항목 `sideKey`), "S8 a refused call relayed and the next call with an equal candidate both land …"(`passedBy`·`passedRefused`, `open()`도); `test/invariants.prop.ts` model(옆 항목은 I6 키 검사에서 빼고 셈, `refused`·`slot`·`tx`·`resent`의 I13, 바이트가 나갈 때 `passedBy`·`passedRefused`)
 - R5: `test/silent.unit.ts`(늦은 답과 다시 보내기의 거절이 `noResend`만 적음, 지워진 항목·다른 호출의 항목에는 아무것도 안 적음); `test/invariants.prop.ts` model(늦은 답이 바꿔도 되는 것은 `noResend`와 번호뿐)
-- R7: `test/told.unit.ts`(`req`에 인자가 없고 항목마다 다름, 밖으로 안 나감, `landed`·`refused: ''` 표시의 모양과 지워지는 때), `test/silent.unit.ts`(`noResend`가 같은 요청의 누름에서 지워지고 같은 바이트가 감, 스스로는 안 감), `test/pressed.unit.ts`(R10: 다른 요청이 지나갈 때 `refused` = `noResend`), `test/upgrade.rc3.ts`(rc3 코드와 같은 폴더를 번갈아 씀, 5줄), `test/portable.export.ts`(백업에 `req` 없음), `test/support.unit.ts`(지원 묶음에 `req` 없음)
+- R7: `test/told.unit.ts`(`req`에 인자가 없고 항목마다 다름, 밖으로 안 나감, `landed`·`refused: ''` 표시의 모양과 지워지는 때), `test/silent.unit.ts`(`noResend`가 같은 요청의 누름에서 지워지고 같은 바이트가 감, 스스로는 안 감), `test/pressed.unit.ts`(R10: 다른 요청이 지나갈 때 `refused` = `noResend`), `test/portable.export.ts`(백업에 `req` 없음), `test/support.unit.ts`(지원 묶음에 `req` 없음)

@@ -4,24 +4,33 @@
 
 ## 0.2.0 (만드는 중)
 
-**올릴 때 바꿀 것 (0.1.1-rc5에서)**
+**0.2.0이 처음 나가는 판이에요.** 0.1.x는 공개한 적이 없어서, 그 판들이 적은 데이터와 백업을 읽는 길을 모두 뺐어요(I283). 0.1.x로 시험하던 기기는 저장소를 지우고 새로 시작하세요. 모르는 형식을 만나면 아무것도 쓰거나 보내지 않아요.
+
+**0.1.1-rc5의 API를 쓰던 코드에서 바꿀 것**
 
 1. `startCallGuard`에 `onBackupNeeded`를 주거나 `backup: 'remind'`를 적으세요. 둘 다 없으면 `app-config`로 시작하지 않아요. 전처럼 쓰려면 `'remind'`예요.
 2. 승인 창에서 거절한 요청의 `advice.code`는 이제 `not-sent`가 아니라 `wallet-refused`예요(`status`는 전처럼 `not-sent`). 끊긴 지갑은 `wallet-locked`가 아니라 `wallet-disconnected`, 허용하지 않은 사이트는 `not-sent`가 아니라 `wallet-permission`이에요. `advice.text`만 보이는 앱은 바꿀 것이 없어요.
 3. 넘기기 전에 멈춘 키 교체의 `status`는 이제 `not-sent`예요.
-4. 백업 파일 형식은 그대로고 rc5와 서로 열려요. 새 기능(`version`, `Map` 같은 값)을 쓴 백업만 rc5가 받지 않아요.
+4. 백업 파일은 rc5와 서로 열리지 않아요(I283).
 5. Node에서 `hold()`가 없는 직접 만든 `JournalStore`를 쓰면 `createCallGuard`가 시작하지 않아요. `hold()`를 만들거나, 프로세스를 하나만 띄우는 앱이면 `oneProcess: true`를 적으세요.
 6. 백업 저장소나 고른 파일이 봉투를 안 받으면 이제 **모든** 요청이 안 나가요(`backup-first`). 전처럼 첫 요청만 기다리게 하려면 `strict: false`를 적으세요(I248).
 7. 시작에 실패했을 때 `show(문장, e.setAside)`로 버튼을 주세요. 데이터를 열 수 없는 기기가 새로 시작할 길이에요(I245).
-8. `join({ adopt })`에 `journal`을 적으세요. `createCallGuard`에 주던 일지 저장소이고, 일지를 쓴 적이 없으면 `null`이에요. 안 적으면 넘어가지 않아요(I261).
+8. `join({ adopt })`에 `journal`을 적으세요. `createCallGuard`에 주던 일지 저장소이고, 일지를 쓴 적이 없으면 `null`이에요. 안 적으면 넘어가지 않아요(I261). 그 일지에 이 계약의 요청이 하나라도 남아 있으면 참여를 멈추니, 예전 앱에서 먼저 `reconcile()`로 비우세요(I280).
 9. `createCallGuard`에 `scopeNow`를 안 주면 콘솔에 한 번 말해요. 지금 계정을 돌려주는 함수를 주면 없어져요(I262).
+10. `cg.keepBackup()`은 없어졌어요. `cg.setUpBackup({ with: 'window' })`이 같은 일을 해요. `onBackupGate`도 없어졌어요: 멈춘 결과의 `advice.code`(`backup-first`)를 세면 돼요.
 
 **바뀐 동작과 새로 생긴 것**
+
+- **덜어 냄 (I280–I285).** `docs/fixes/v-less.md`에 하나씩 있어요.
+  - 예전 일지의 요청을 옮겨 오던 길을 없앴어요. 하나라도 있으면 멈춰요(I280).
+  - 시작 길의 저장소 이름이 계정 키의 바이트와 망이에요(`<이름>-call-guard@<망>`). 앱을 다른 망에서 열면 그 망의 저장소로 시작해요(I281).
+  - Node 시작 길의 잠금은 운영 체제의 것 하나예요. 컴퓨터 이름이 바뀐 컨테이너가 앞 실행의 쥠을 30분 기다리지 않아요(I282).
+  - 지갑이 페이지를 잊어 다시 연결했으면, 같은 거래를 다시 넘기기 전에 계정을 물어요(I285). 언제 만들었는지 모르는 항목은 "안 들어갔어요"로 정하지 않아요(I284).
 
 - **백업 먼저 (I160–I169).** 백업이 준비되기 전에는 새 요청이 `backup-first`로 멈추고(`setUpBackup()`·`codeQuestion()`·`confirmCode()`·`continueWithout()`), 그 뒤로는 요청을 담은 백업이 쓰인 다음 지갑으로 가요. 첫 백업이 안 쓰이면 안 보내고, 뒤의 요청은 `backup: 'behind'`로 가요(`strict`면 안 가요).
   - 앱의 저장소 `backupStore`(예시 서버 `examples/backup-store.mjs`): 코드만으로 복구해요(`restoreBackup(null, 코드)`, `forgetBackup()`). 다른 기기가 이어 쓰면 `changed-elsewhere`이고 `takeOver()`로 가져와요.
   - 계정마다 열쇠를 한 번만 만들어요. 백업 하나에 11번, 요청마다 10번 하던 계산(약 1초)이 1번과 0번이에요. 기기를 옮길 때 call-guard가 쓰는 시간이 2.8초에서 0.7초가 됐어요(`test/backup-steps.ts`).
-  - 사람이 코드의 한 부분을 다시 적어야 확인돼요(I165). 옛 판에서 만든 백업도 백업으로 쳐요(I166). 두 기기의 값을 요청 id로 비교해요(I167, `createVault({ because })`). 결과를 들은 요청은 1초쯤 뒤 백업에서 빠져요(I169).
+  - 사람이 코드의 한 부분을 다시 적어야 확인돼요(I165). 두 기기의 값을 요청 id로 비교해요(I167, `createVault({ because })`). 결과를 들은 요청은 1초쯤 뒤 백업에서 빠져요(I169).
   - **두 기기 (I195–I198).** 다른 기기가 이어 쓰는 것을 옛 기기가 적어 둬요: 그 백업이 저장소에서 없어져도, 저장소에 닿지 못해도, 페이지를 다시 열어도 사람이 누를 때까지 보내지 않아요. 옛 기기로 꼭 이어 써야 하면 `continueWithout()`이나 다른 곳의 백업을 두 번 눌러요(첫 누름은 `ok: false`이고 뜻을 말해요). 올려 둔 백업이 없어졌으면 백업 버튼을 한 번 눌러야 이어 가요. 보내지 않을 것이 분명하면 증명도 지갑 창도 시작하지 않아요. `forgetBackup()`은 다른 기기의 백업을 지우지 않아요. 저장소의 `delete`가 `{ ifVersion }`을 받아요(선택, 예시 서버는 `If-Match`). `steps`의 결과에도 `backup: 'behind'`가 있고, 비공개 데이터가 없는 계약의 단계는 결제처럼 늘 백업을 기다려요.
   - **갈라진 두 기기 (I270–I272).** 두 버튼이 저마다 한쪽을 골라요: 복구를 다시 누르면 백업의 것, 백업 버튼을 누르면 이 기기의 것. 고르지 않은 쪽은 이 기기에 남겨 둬요. `docs/fixes/w-shell.md`에 상태표가 있어요.
   - **`backup-gap` (I273).** 요청이 앞서갔을 수 있는 백업(손으로 받은 파일)으로 복구하면 첫 요청이 한 번 멈추고, 그 사이 이미 한 요청인지 물어요. 앱은 다른 문장처럼 보여 주기만 하면 돼요.
@@ -34,7 +43,7 @@
   - `setUpBackup()`은 한 번 써 보고 나서 준비됐다고 해요. 안 되면 `ok: false`와 `error`예요. 저장소의 `put`·`get`·`delete`가 백업과 다른 id로 한 번 불려요.
   - 함께 쓰는 판을 `~6.0.0`(midnight-js)과 `~1.0.2`(ledger-v9)로 좁혔어요.
 - **말없이 두 번과 잃음을 더 막음 (I260–I266).** `docs/fixes/w-core.md`에 하나씩 있어요.
-  - 말없이 두 번 들어간 요청을 두 번이라고 말해요. 예전 앱의 끝나지 않은 요청을 `adopt`이 함께 옮겨요.
+  - 말없이 두 번 들어간 요청을 두 번이라고 말해요.
   - Linux에서 멈춘 프로세스의 잠금을 30분이 지나도 깨지 않아요. 폴더를 다른 컴퓨터가 쓰고 있으면 콘솔에 말해요.
   - 자동 백업 파일을 닫기 직전에 다시 봐요. 적어 둔 표시 하나가 깨졌다고 시작을 막지 않아요.
 - **시작 길의 남은 구멍을 고침 (I199–I210, V-I20–V-I24).** `docs/fixes/x-start.md`에 하나씩 있어요.
@@ -54,10 +63,10 @@
 - **앱이 더 말해 줄 수 있는 것 (I230–I235).** `docs/fixes/y-given.md`에 하나씩, 쓰는 법은 [START-DETAILS](START-DETAILS.md#앱이-더-말해-줄-수-있는-것)에 있어요. 안 쓰는 앱은 바꿀 것이 없어요.
   - `callTxWith({ requestId, patchState })`, `batch(calls, { requestId, patchState })`: 누를 때마다 인자가 달라도 같은 요청으로 알아보고, 요청에 넣을 값을 앞 요청이 끝난 뒤에 써요.
   - `join`·`joinAsNew`·`deploy`·`replaceAuthority`의 `providers`: 종류가 다른 계약도 세션 하나, 백업 하나예요.
-  - `join(spec, { version, migrate })`, `joinAsNew(…, { version })`, `deploy({ version })`, 문구 코드 `app-outdated`, `KeyMeta.shape`: 상태의 모양을 바꾼 새 판. 옛 탭은 쓰지도 보내지도 않아요. **번호를 쓰기 시작한 기기에서는 0.1.1로 되돌리면 시작하지 않아요.**
+  - `join(spec, { version, migrate })`, `joinAsNew(…, { version })`, `deploy({ version })`, 문구 코드 `app-outdated`, `KeyMeta.shape`: 상태의 모양을 바꾼 새 판. 옛 탭은 쓰지도 보내지도 않아요.
   - `join()`의 결과에 `acknowledge`가 있을 수 있어요: 앞 요청이 사람의 "확인"을 기다려서 새 판이 상태를 못 바꿀 때예요. `show(j.advice.text, j.acknowledge)`로 주세요.
   - 지갑이 계정을 다른 표기로 줘도 같은 계정이에요.
-  - 비공개 상태에 `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열, `NaN`, `Infinity`를 넣을 수 있어요. 그런 값이 든 일지와 백업은 0.1.1이 읽지 못해요(손상됐다고 말하고 바꾸지 않아요).
+  - 비공개 상태에 `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열, `NaN`, `Infinity`를 넣을 수 있어요.
 - **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.
 - **지갑에서 보내기 한 번만 (I183–I186).** `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요.
 - **이어지는 단계 (I187–I191).** `contract.steps(name, { reveal: ..., item: ... })`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`Steps`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 단계마다 앱이 이름을 붙이고, 끝난 단계는 그 이름으로 알아요.

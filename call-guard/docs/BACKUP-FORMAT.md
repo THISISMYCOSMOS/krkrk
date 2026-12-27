@@ -18,28 +18,28 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 - 시작 길(`@proof-kit/call-guard/start`)이 만든 파일의 비밀번호는 그 기기의 **복구 코드**예요: 하이픈을 넣은 28글자 그대로(`XXXX-` 7묶음). `./portable`로도 그 코드로 열려요.
 - 백업 비밀번호는 vault 비밀번호와 따로이고, 봉인 전에 Level의 정책(16자 이상, 문자군 3/4, 반복·순차 금지)을 통과해야 해요(1.5.2).
 
-## 3. 안 (`encode(payload)`: bigint는 `{ $b }`, 바이트는 `{ $u }`)
+## 3. 안 (`encode(payload)`: `cg2:` + JSON, [JOURNAL-FORMAT](JOURNAL-FORMAT.md) 5절)
 
 | 칸 | 뜻 |
 |---|---|
 | `v: 2` | 겉 `v`와 같아야 함 |
 | `kind` | `'backup'`(고른 키 또는 전부) 또는 `'archive'`(vault 전부, 다른 망 vault는 이것만) |
 | `backupId`, `createdAt` | uuid, 기기 시각(표시용, 판정에 안 씀 0.8) |
-| `network` | `{ networkId, genesis, origin? }`. 판정 기준은 `genesis`(소문자, `0x` 없음)와, 둘 다 알 때 `origin`(블록 1 해시: 다시 만든 devnet은 제네시스가 같아요). 0.1.1-rc3까지의 파일에는 `origin`이 없고, 옛 판은 새 파일의 `origin`을 보지 않고 열어요 |
+| `network` | `{ networkId, genesis, origin? }`. 판정 기준은 `genesis`(소문자, `0x` 없음)와, 둘 다 알 때 `origin`(블록 1 해시: 다시 만든 devnet은 제네시스가 같아요). |
 | `anchor` | `{ height, blockHash, chainTime }`. 인덱서 한 요청으로 읽음. 인덱서 id·커서는 없음(0.9) |
 | `source` | `{ vaultId, scope, callGuard, app? }`. `scope` = 지갑 계정 = guard scope |
 | `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
 | `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
-| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era`, 그리고 있으면 회로가 돌려준 값 `result`(I55)와 요청 지문 `req`(I144) 포함. 0.1.1-rc3 이하의 파일에는 `req`가 없고, 꼴이 다른 `req`는 없는 것으로 봐요). `result`를 모르는 판도 이 파일을 그대로 열고, 그 값만 빠져요. S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) 비공개 상태가 없는 호출(I56)의 항목은 `requests`에 있어요 |
+| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era`, 그리고 있으면 회로가 돌려준 값 `result`(I55)와 요청 지문 `req`(I144) 포함. 꼴이 다른 `req`는 없는 것으로 봐요). S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) 비공개 상태가 없는 호출(I56)의 항목은 `requests`에 있어요 |
 | `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `missing?` | 수(선택, I144). `partial: true`로 만들 때 빠진 값의 개수. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `deployments?` | 항목 배열(선택, I64, 2026-12-24). 시작 길의 배포 기록([JOURNAL-FORMAT](JOURNAL-FORMAT.md) 6절)에서 가던 배포는 항목 전체(주소·서명 키·첫 상태·거래), 들어갔는데 아무도 못 들은 배포는 표시만. 없으면 칸도 없어요 |
-| `requests?` | 항목 배열(선택, I200, 0.2.0). 비공개 상태가 없는 호출(I56)의 `submitting`·`submitted` 항목, 그리고 들어갔는데 아무도 못 들은 것(`landed`, 이때는 `tx`·`carriedTx` 없음). 자리 이름(`key`·`slot`)은 만든 기기의 일지 비밀번호에 묶여 있어서 다른 기기에서는 뜻이 없고, 같은 요청인지는 `req`로 알아봐요. 인자는 없어요. 없으면 칸도 없어요. 옛 판은 이 칸을 보지 않고 열어요 |
-| `writer?` | `{ device, n, place?, left?, all?, gap? }`(선택, I163, 0.2.0). 누가 만들었는지. `n`은 그 기기에서 늘기만 하고, 다른 기기의 `n`과는 비교하지 않아요. `place`는 저장소의 id예요. `all: true`는 그 기기의 요청이 모두 이 백업에 담긴 뒤에만 나갔다는 뜻이고, 없으면 빠진 요청이 있을 수 있어요(I273). `left: true`는 그 기기가 이제 다른 곳에 백업한다는 뜻이에요(I198). `gap`(ISO 시각)은 그 기기가 그때 만든 백업에서 이어 왔고, 그 뒤에 한 요청이 있는지 아직 아무도 답하지 않았다는 뜻이에요. 이것을 복구한 기기가 대신 물어요(I273). 0.1.1은 이 칸을 보지 않고 열어요 |
+| `requests?` | 항목 배열(선택, I200, 0.2.0). 비공개 상태가 없는 호출(I56)의 `submitting`·`submitted` 항목, 그리고 들어갔는데 아무도 못 들은 것(`landed`, 이때는 `tx`·`carriedTx` 없음). 자리 이름(`key`·`slot`)은 만든 기기의 일지 비밀번호에 묶여 있어서 다른 기기에서는 뜻이 없고, 같은 요청인지는 `req`로 알아봐요. 인자는 없어요. 없으면 칸도 없어요 |
+| `writer?` | `{ device, n, place?, left?, all?, gap? }`(선택, I163, 0.2.0). 누가 만들었는지. `n`은 그 기기에서 늘기만 하고, 다른 기기의 `n`과는 비교하지 않아요. `place`는 저장소의 id예요. `all: true`는 그 기기의 요청이 모두 이 백업에 담긴 뒤에만 나갔다는 뜻이고, 없으면 빠진 요청이 있을 수 있어요(I273). `left: true`는 그 기기가 이제 다른 곳에 백업한다는 뜻이에요(I198). `gap`(ISO 시각)은 그 기기가 그때 만든 백업에서 이어 왔고, 그 뒤에 한 요청이 있는지 아직 아무도 답하지 않았다는 뜻이에요. 이것을 복구한 기기가 대신 물어요(I273) |
 
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
 
-0.2.0부터 점에 선택 칸이 셋 있어요(I167). `by`: 이 값을 만든 요청, `<stateHash 앞 22자> <일지 항목 id>`. `past`: 그 앞 세대들의 `<세대> <by>`, 16개까지. `ancestry[].to`: 갈라진 뒤의 첫 `by`. 0.1.1은 셋을 보지 않고 열어요. `by`의 해시가 `stateHash`와 안 맞으면(0.1.1이 그 뒤에 쓴 것) 없는 것으로 봐요.
+점에 선택 칸이 셋 있어요(I167). `by`: 이 값을 만든 요청, `<stateHash 앞 22자> <일지 항목 id>`. `past`: 그 앞 세대들의 `<세대> <by>`, 16개까지. `ancestry[].to`: 갈라진 뒤의 첫 `by`. `by`의 해시가 `stateHash`와 안 맞으면 없는 것으로 봐요.
 
 ## 4. 열 때 검사 (어기면 파일 전체 `unreadable`, 바뀐 것 0)
 

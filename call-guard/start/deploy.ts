@@ -5,7 +5,7 @@
 // No second engine: a deployment is one guarded call (createCallGuard, src/guard.ts) of a guard of its own, so its journal
 // order, the chain's verdict, the same bytes sent again, a silent wallet, tabs, accounts and networks are the rules every
 // call has (I1-I50). What differs is only this file:
-//   - its journal is a database of its own (<name>-call-guard-deploys): the calls' journal,
+//   - its journal is a database of its own (<name>-call-guard@<network>-deploys): the calls' journal,
 //     never meet such an entry; it is opened only on a device that has deployed;
 //   - its slot is the new contract's address, known before anything is proved, and its "next private state" is
 //     { v: 1, signingKey, state }: sealed with the journal, never in a result, an error, an event or a file name;

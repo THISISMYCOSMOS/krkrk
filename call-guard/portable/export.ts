@@ -31,7 +31,7 @@ export interface ExportOptions {
   includeSigningKeys?: boolean;
   /**
    * Also a state whose call has handed nothing over yet (reserved, built), as it is stored, without that call. Only for a file
-   * that is written again before that call goes (./start keepBackup()): any other would be behind a moment later.
+   * that is written again before that call goes (./start: the browser's own file): any other would be behind a moment later.
    */
   includeStarting?: boolean;
   /**

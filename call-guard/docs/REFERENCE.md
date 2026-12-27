@@ -34,7 +34,7 @@ else {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고 복구 코드를 보여 줘요
 ```
 
-- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요(예외: 0.1.1-rc3 이하가 만든 백업으로 옮긴 요청은 어느 요청인지 몰라 같은 회로를 한 번 멈추고, 모른다고 말해요). 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
+- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(30줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
@@ -52,7 +52,6 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 파일이에요 |
 | `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 파일)에서는 모든 요청이 백업에 담긴 뒤에 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제만 기다리고 나머지는 3초 뒤에 나가요(`backup: 'behind'`) |
 | `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
-| `onBackupGate(e)` | 백업 때문에 멈춘 수를 앱이 셀 때만 |
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요 |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
 | `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
@@ -85,7 +84,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `steps-left` | `contract.steps()`로 하던 일이 도중까지 됨(`Recovery.steps`). 다시 누르면 다음 단계부터(I187–I191) | `show` | 예 |
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
-| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음 | `auto` | 아니요 |
+| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음. `join({ adopt })`이면 예전 앱의 일지에 이 계약의 요청이 남아 있음(I280): 아무것도 쓰지 않고, 예전 앱에서 먼저 끝내요 | `auto` | 아니요 |
 | `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 또는 그 창을 다른 요청이 가져감. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
 | `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 |
 | `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
@@ -136,15 +135,14 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-parted` | `restoreBackup`·`takeOver`·`setUpBackup`: 이 기기와 백업의 데이터가 갈라져 덮어쓰지 않음. 같은 복구를 한 번 더: 백업의 것으로. 백업 버튼: 이 기기의 것으로 | `show` | – |
 | `backup-gap` | 빠진 요청이 있을 수 있는 백업(손으로 받은 파일, 떠난 기기의 백업)으로 복구한 뒤 첫 요청: 보낸 것 없음. 읽고 다시 누르면 나감 | `show` | – |
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
-| `auto-backup-on` | `keepBackup`: 고른 파일에 저절로 다시 씀 | `show` | – |
-| `auto-backup-off` | `keepBackup`(고르지 않음)·`stopKeepingBackup`: 꺼짐 | `show` | – |
-| `auto-backup-paused` | `keepBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
-| `auto-backup-other` | `keepBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
-| `auto-backup-unavailable` | `keepBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
+| `auto-backup-off` | `stopKeepingBackup`·`setUpBackup`(파일을 고르지 않음): 꺼짐 | `show` | – |
+| `auto-backup-paused` | `setUpBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
+| `auto-backup-other` | `setUpBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
+| `auto-backup-unavailable` | `setUpBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
 | `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음 | `show` | 예 |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |
 | `backup-code-wrong` | `confirmCode`: 물어본 묶음과 다름 | `show` | – |
-| `backup-code-unconfirmed` | `onBackup`: 0.2.0 전에 백업한 사람이 코드를 아직 확인하지 않음. 요청은 막지 않음 | `show` | – |
+| `backup-code-unconfirmed` | `setUpBackup`: 코드를 되묻는 창을 닫음. 코드를 확인할 때까지 요청은 기다림 | `show` | – |
 | `backup-behind` | `onBackup`: 마지막 변경이 저장소나 파일에 아직 없음. 저절로 다시 씀 | `show` | – |
 | `backup-without` | `continueWithout`·`onBackup`: 사람이 백업 없이 쓰기로 함 | `show` | – |
 | `backup-store-unreachable` | `setUpBackup`·`restoreBackup(null, 코드)`·`forgetBackup`: 저장소가 답하지 않음. 바뀐 것 없음 | `show` | – |
@@ -417,7 +415,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **다른 망의 저장소로는 보내지 않아요(I48).** `callTx`·`open()`은 증명·일지 전에, 끊긴 호출을 다시 보내기 전에도 `privateStateProvider.checkNetwork?.()`를 불러요(vault에 있어요). 던지면 아무것도 보내지 않고 `NotSentError`(`cause`가 그 오류)예요. 이 메서드가 없는 저장소는 묻지 않아요.
 - **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등). 이 기기의 데이터를 다시는 열 수 없으면 `setAside()`도 있어요([START-DETAILS](START-DETAILS.md)).
 - **`retryAfterMs`가 짧아졌어요.** 다시 보낼 수 있는 새 호출은 TTL + 여유(TTL 10분이면 12분)가 아니라 길어야 30초 뒤에 다시 보라고 해요.
-- **일지 비밀번호는 NFC·NFD 어느 꼴로 쳐도 열려요.** 친 그대로로 봉하고, 읽을 때만 다른 꼴도 시도해요. 예전 일지도 그대로 열려요. 봉투의 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 "unsupported journal envelope"라고 말해요.
+- **일지 비밀번호는 NFC·NFD 어느 꼴로 쳐도 열려요.** 친 그대로로 봉하고, 읽을 때만 다른 꼴도 시도해요. 봉투의 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 "unsupported journal envelope"라고 말해요.
 
 ### 0.1.1-rc3 고침(R5): 답하지 않는 지갑
 
@@ -448,7 +446,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 - **넘기기 전에 답이 없으면 말해요(I54).** 짓기·증명·균형 맞추기가 `stallMs`(guard 옵션, 기본 60초, 0이면 끔)를 넘기면 `onEvent`에 `{ kind: 'stalled', entry, stage, ms }`가 와요. `stage`는 `'building'`·`'proving'`·`'turn'`(다른 지갑 창을 기다림)·`'wallet'`·`'passed'`(지갑 창을 다른 요청이 가져감, I171)·`'checking'`이고, 그 뒤 단계가 바뀔 때마다 다시 와요. 끝나면 `{ kind: 'stall-over', entry, ms }`예요. **저절로 끊지 않아요:** 증명은 몇 분 걸릴 수 있고, 사람이 지갑 창을 보는 중일 수도 있어요.
 - **`guard.cancel(key, { id })`(I54).** 아직 넘기지 않은 호출을 그만둬요. `{ cancelled: true, freed }`면 그 호출은 **보내지 않아요**, 증명이나 지갑의 답이 나중에 와도요. `callTx`는 `CallCancelledError`(`wasNotSent` 참)로 끝나요. `freed`가 참이면 바로 다시 눌러도 돼요. 거짓이면 그 호출을 돌리던 탭이 얼어 있는 것이라, 깨어나거나 닫힐 때까지 다음 호출은 `PendingCallError`예요.
-- **그만둘 수 없으면 이유를 줘요.** `cancelled: false`의 `reason`: `'handed-over'`(이미 지갑에 넘김: 예전처럼 체인이 정해요), `'gone'`(그 호출은 이미 끝남), `'not-cancellable'`(옛 판이나 `open()`이 돌리는 호출이라 그만둔다는 표시를 안 봄), `'busy'`(지금 막 정하는 중: 다시 불러 보세요). 일지가 답하지 않으면 던지고, 그때는 아무것도 정해지지 않은 거예요.
+- **그만둘 수 없으면 이유를 줘요.** `cancelled: false`의 `reason`: `'handed-over'`(이미 지갑에 넘김: 예전처럼 체인이 정해요), `'gone'`(그 호출은 이미 끝남), `'not-cancellable'`(`open()`이 돌리는 호출이라 그만둔다는 표시를 안 봄), `'busy'`(지금 막 정하는 중: 다시 불러 보세요). 일지가 답하지 않으면 던지고, 그때는 아무것도 정해지지 않은 거예요.
 - 다른 탭의 호출도 같은 일지면 그만둘 수 있어요. 다른 계정의 것은 거부해요.
 - **`guard.circuitResult(r)`(I55).** 끊긴 호출의 회로가 돌려준 값이에요. `r`은 이 guard가 준 결과(`reconcile()`·`watch`의 줄, `earlier`, 오류의 `settled`)이고 `outcome`이 `stored`일 때만 값이 있어요. `{ known: true, value }` 또는 `{ known: false, why, detail }`(`'not-stored'`·`'not-recorded'`·`'not-encodable'`). 부를 때마다 사본이에요. 결과 객체에는 붙어 있지 않아서, 그것을 로그·오류 보고에 통째로 넣어도 값은 안 나가요(베낀 객체로는 읽을 수 없어요). `holdUntold`를 켠 guard는 알릴 때까지 다시 열어도 주고, 끈 guard는 그 호출을 정리한 결과에서 한 번만 줘요.
 - 값이 일지가 못 담는 것이어도 **호출은 그대로 가요.** 없다는 것과 까닭(자리와 종류, 열쇠 이름은 없음)만 적어요. 비공개 상태와 달리(I26) 결과값은 저장을 정하는 데 쓰이지 않기 때문이에요.
@@ -515,7 +513,6 @@ CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <dir> [--indexer <url>]
 - **비공개 상태 안에 형식 번호 칸을 둬요**(예: `{ v: 2, … }`). 그러면 순서를 틀려 먼저 이전했더라도 옛 후보는 `conflict`가 돼요(쓰기 0, 삭제 0). 사람이 **`resolve(key, 'store', seen)`으로 풀고, 시작 함수가 다시 이전하게 둬요**(1부터 다시). 옛 후보는 옛 모양에 그 호출이 반영된 값이라, 저장한 뒤 이전하면 새 모양 값에 그 호출이 들어가요.
 - **`resolve(key, 'drop', seen)`은 쓰지 않아요.** 옛 판이 제출 직후 저장 전에 끊긴 항목(미저장)이면, 먼저 이전한 값은 그 호출의 **시작값**이라 `drop`은 착지한 호출 한 번을 잃어요(올림 시험표 A16-U3b: 5000이어야 할 값이 4000, 체인에는 있음). 이 판부터 착지한 호출의 `drop`은 `{ allowLanded: true }` 없이는 거부해요(I32 다). 저장한 뒤 지우기 전에 끊긴 항목이면 이전한 값에 이미 그 호출이 있어 `drop` + `allowLanded`도 맞지만(A16-S3b), call-guard는 둘을 가리지 못하고 `store` + 다시 이전은 둘 다에서 맞아요(A16-U3a·S3a).
 - **올릴 때 일지 저장소 이름·비밀번호·`privateStateId`를 바꾸지 않아요.** 바꾸면 옛 일지가 숨어서, 옛 판이 남긴 착지한 호출을 아무도 정리하지 못해요.
-- **0.1.1-rc2 이하에서 바로 올렸으면 열려 있던 탭을 모두 닫아요.** 그 판의 탭이 정리한 요청은 표시가 안 남아서, 새 탭에서 또 누르면 말없이 두 번 갈 수 있어요. 0.1.1-rc3부터는 표시를 남겨요(I50).
 - **여러 프로세스가 한 폴더를 쓰면 시작 길을 쓰세요.** 운영 체제의 잠금이라 프로세스가 오래 멈춰도 안 깨져요(I222). `FileJournalStore`를 직접 쓸 때 Linux에서는 살아 있는 주인의 잠금을 깨지 않지만(I263), macOS와 Windows에서는 30분 멈추면 깨요. 폴더를 여러 컴퓨터가 함께 쓰는 것은 어느 길에서도 지원하지 않아요([LIMITS](LIMITS.md) 16).
 - 한계: 형식 번호가 없고, 순서도 틀리고, 이전 뒤 바이트가 같은 값이면 call-guard는 구별하지 못해요. 옛 단위의 후보가 저장돼요(unit "I36 …"이 이 틈을 재현으로 남겨요).
 

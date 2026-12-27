@@ -104,7 +104,7 @@ function saveFile(file: File) {
 - **Backups and codes are separate for each wallet account.** Within one account the code is always the same, and a new device goes on with the code it was restored with. Files whose names have the same four characters open with the same code (`my-dapp-7QK2-…`).
 - **When the store is down:** requests are not sent, and when that is certain the wallet's window is not opened either. A store that says nothing is waited for up to 10 seconds. If it stays away, the backup button asks once through `ask`: save a file, or go on without a backup. Only an app whose requests must go although the store is down writes `strict: false`: they wait 3 seconds, go, and the result has `backup: 'behind'` (a first request, a deployment and a payment still wait).
 - For a person who can save nothing anywhere, give one button that calls `cg.continueWithout()`. Requests then go without a backup, and the notice keeps saying so. When another device goes on with this data, the first press only says what that means (`changed-elsewhere`), and it takes one more to go on. So do show the sentence it gives back.
-- To be reminded only, as before, write `backup: 'remind'` and put `makeBackup()` and `keepBackup()` on buttons ([more](START-DETAILS.en.md#automatic-backup)).
+- To be reminded only, as before, write `backup: 'remind'` and put `makeBackup()` and `setUpBackup({ with: 'window' })` on buttons ([more](START-DETAILS.en.md#automatic-backup)).
 
 ## If your app deploys contracts
 

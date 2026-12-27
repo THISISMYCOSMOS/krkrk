@@ -52,7 +52,6 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a file |
 | `strict` | not given: where the page writes the backup itself (a store, a chosen file) every request goes after the backup holds it. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments and payments wait; others go after 3 seconds (`backup: 'behind'`) |
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
-| `onBackupGate(e)` | Only for an app that counts how often the backup stopped a press |
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
@@ -85,7 +84,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `steps-left` | work done with `contract.steps()` got part of the way (`Recovery.steps`); pressed again it goes on from the next step (I187-I191) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
-| `previous-call-open` | an earlier request on the same state is still open, so this one was not sent | `auto` | no |
+| `previous-call-open` | an earlier request on the same state is still open, so this one was not sent. From `join({ adopt })`: the journal of the older app still has a request of this contract (I280); nothing is written, and the older app ends it first | `auto` | no |
 | `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54). Also while it waits for a wallet window of another request of this site (I171, told after 0.7 s), and when another request took its window | `show` | no |
 | `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes |
 | `cancel-too-late` | the wallet already had it when it was to be cancelled; the request goes on (I54) | `show` | no |
@@ -136,15 +135,14 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-parted` | `restoreBackup`, `takeOver`, `setUpBackup`: the data of the device and of the backup went separate ways, not overwritten. The same restore once more: the backup's. The backup button: this device's | `show` | – |
 | `backup-gap` | the first request after a restore from a backup that can lack requests (a file saved by hand, a backup its device has left): nothing was sent. Once read, the next press goes | `show` | – |
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
-| `auto-backup-on` | `keepBackup`: the chosen file is written again by itself | `show` | – |
-| `auto-backup-off` | `keepBackup` (nothing chosen), `stopKeepingBackup`: off | `show` | – |
-| `auto-backup-paused` | `keepBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
-| `auto-backup-other` | `keepBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
-| `auto-backup-unavailable` | `keepBackup`: this browser cannot write a file again | `show` | – |
+| `auto-backup-off` | `stopKeepingBackup`, `setUpBackup` (no file chosen): off | `show` | – |
+| `auto-backup-paused` | `setUpBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
+| `auto-backup-other` | `setUpBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
+| `auto-backup-unavailable` | `setUpBackup`: this browser cannot write a file again | `show` | – |
 | `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent | `show` | yes |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |
 | `backup-code-wrong` | `confirmCode`: not the group that was asked for | `show` | – |
-| `backup-code-unconfirmed` | `onBackup`: someone who had a backup before 0.2.0 has not confirmed the code yet; requests go on | `show` | – |
+| `backup-code-unconfirmed` | `setUpBackup`: the question about the code was closed; requests wait until the code is confirmed | `show` | – |
 | `backup-behind` | `onBackup`: the last change is not in the store or the file yet; it is written again by itself | `show` | – |
 | `backup-without` | `continueWithout`, `onBackup`: the person chose to go on without a backup | `show` | – |
 | `backup-store-unreachable` | `setUpBackup`, `restoreBackup(null, code)`, `forgetBackup`: the store does not answer; nothing changed | `show` | – |
@@ -327,7 +325,7 @@ The sentences and tests are I54–I56 in [docs/INVARIANTS.md](INVARIANTS.md) (Ko
 
 - **No answer before the hand-over is said (I54).** When building, proving or balancing takes longer than `stallMs` (guard option, 60 s by default, 0 turns it off), `onEvent` gets `{ kind: 'stalled', entry, stage, ms }`. `stage` is `'building'`, `'proving'`, `'turn'` (it waits for another wallet window), `'wallet'`, `'passed'` (another request took its window, I171) or `'checking'`; it comes again at every change of stage after that, and `{ kind: 'stall-over', entry, ms }` when it is over. **Nothing is cut off by itself:** a proof can take minutes, and the person may be looking at the wallet's window.
 - **`guard.cancel(key, { id })` (I54)** gives up a call that was not handed over yet. With `{ cancelled: true, freed }` that call **is never sent**, even if the proof or the wallet answers later; its `callTx` ends with `CallCancelledError` (`wasNotSent` true). `freed` true: press again at once. False: the tab that ran the call is frozen, and until it wakes up or is closed the next call is `PendingCallError`.
-- **When it cannot be cancelled it says why.** `reason` with `cancelled: false`: `'handed-over'` (the wallet has it: the chain decides, as before), `'gone'` (that call is over), `'not-cancellable'` (an older version, or `open()`, runs it and does not look at the mark), `'busy'` (being decided right now: call it again). When the journal does not answer it throws, and nothing was decided.
+- **When it cannot be cancelled it says why.** `reason` with `cancelled: false`: `'handed-over'` (the wallet has it: the chain decides, as before), `'gone'` (that call is over), `'not-cancellable'` (`open()` runs it and does not look at the mark), `'busy'` (being decided right now: call it again). When the journal does not answer it throws, and nothing was decided.
 - A call of another tab can be cancelled too, with the same journal. A call of another account is refused.
 - **`guard.circuitResult(r)` (I55)**: what the circuit of a cut-off call returned. `r` is a result this guard gave (a row of `reconcile()` or `watch`, `earlier`, an error's `settled`), and there is a value only when its `outcome` is `stored`. `{ known: true, value }`, or `{ known: false, why, detail }` (`'not-stored'`, `'not-recorded'`, `'not-encodable'`). A copy each time. It does not sit on the result object, so logging or reporting that object never takes it along (and a copy of the object cannot be asked). With `holdUntold` it is there again after every reload until the call is told; without it only on the result that settles the call.
 - When the journal cannot carry the value, **the call goes all the same**, and only its absence is recorded, with the place and the kind (no key names). Unlike the private state (I26), the value decides nothing about what is saved.
@@ -370,7 +368,6 @@ A `callTx` with the same arguments, made **after the earlier result was heard**,
 
 **On the start path `join(spec, { version, migrate })` does all of this** ([more](START-DETAILS.en.md#a-new-version-with-another-shape-of-the-state-version-migrate)). For an app that uses `createCallGuard` itself: if a new app version changes the shape of the private state: (1) on start, `reconcile()` first, (2) check `pending()` is empty, (3) only then migrate, (4) if not empty, postpone the migration. Keep a format number inside the private state: then a migration done too early turns an old candidate into `conflict` (0 writes) instead of saving it. Settle that conflict with `resolve(key, 'store', seen)` and let the start function migrate again: the old candidate is the old-format value with the call applied, so migrating it puts the call into the new-format value. Do not use `'drop'` there: over an entry the old version left before saving, the migrated value is the call's starting state and `'drop'` loses the landed call (upgrade table A16-U3b: 4000 instead of 5000). Since this fix such a `'drop'` is refused without `{ allowLanded: true }`. Do not change the journal store name, password or `privateStateId` when upgrading, or old entries are hidden. Without a format number, with the wrong order and with identical bytes after migration, call-guard cannot tell the old unit from the new one.
 
-- **Coming straight from 0.1.1-rc2 or before, close every tab that is open.** A request such a tab settles leaves no mark, so pressing it again in a new tab can send it twice without a word. Since 0.1.1-rc3 the mark is left (I50).
 - **When several processes share one folder, use the start path.** Its lock is held by the operating system and does not break however long a process stands still (I222). With `FileJournalStore` used directly, a living holder keeps its lock on Linux (I263); on macOS and Windows it breaks after 30 minutes of standing still. One folder shared by several computers is not supported on either path ([LIMITS](LIMITS.md) 16).
 
 ## Switching to `scope` (account migration)

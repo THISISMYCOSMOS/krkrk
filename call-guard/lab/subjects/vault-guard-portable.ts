@@ -13,7 +13,7 @@
 //     not judged).
 // caps { journal, durableStore, backup, tabs }: every scene is in caps, and the pass statements are asserted (ASSERTED).
 // LAB3: resolve() = the person's way out (E9): the reference call-guard subject's (journal entries), then, if the vault
-// says its store belongs to another network (VaultForeignNetworkError: "Use archive() and rebaseNetwork() to move
+// says its store belongs to another network (VaultNetworkError: "Use archive() and rebaseNetwork() to move
 // on"), exactly that: archive() then rebaseNetwork() with what network() shows. The vault's chain gets an anchor() with
 // fixed lab values (as portable's labAnchor: the fake chain has no block hash or height). labSetState (E12, scene 25).
 // No node: imports (the Chromium page bundles this file).
