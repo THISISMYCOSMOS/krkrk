@@ -106,7 +106,7 @@ let fileMid: File; const B = device(io, 'B');
 {
   const b = await B.open(); const j = await b.join(SPEC); assert.ok(!j.ok && j.advice.code === 'state-missing'); if (!j.ok) assert.match(j.advice.text, /restore your backup first, with the file or the recovery code; join as new only if/);
   assert.deepEqual(said(await b.makeBackup()), [false, 'state-missing'], 'no file, so no code of its own either (seen below: it takes over the one it restores with)');
-  const r = await b.restoreBackup(fileA!, codeA.toLowerCase().replaceAll('-', ' ')); assert.deepEqual(said(r), [true, 'restored']); assert.ok(r.advice.text.startsWith(`${textOf('restored', 'en')} This backup was made on `) && r.advice.text.endsWith('; requests made after that are not in it.'), r.advice.text); /* I273, and no other note */
+  const r = await b.restoreBackup(fileA!, codeA.toLowerCase().replaceAll('-', ' ')); assert.deepEqual(said(r), [true, 'restored']); assert.ok(r.advice.text.startsWith(`${textOf('restored', 'en')} This data comes from a backup made on `) && r.advice.text.endsWith('; requests made after that may be missing from it.'), r.advice.text); /* I273, and no other note */
   assert.deepEqual(await state(b), await state(a)); assert.deepEqual(await b.vault.getSigningKey(ADDR), await a.vault.getSigningKey(ADDR), 'the contract signing key too');
   const call = await joined(b); assert.deepEqual(await settled(b), [], 'the file it was restored from holds everything: no notice');
   assert.deepEqual(await b.vault.getSigningKey(ADDR), await a.vault.getSigningKey(ADDR), 'join kept the restored key');
