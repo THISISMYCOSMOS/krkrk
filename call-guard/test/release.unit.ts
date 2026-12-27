@@ -2,7 +2,7 @@
 // only for such a one. Was: cancel(), or a refusal by this guard after the wallet had balanced, left the coins booked until the
 // wallet let go by itself (up to hours), and nobody told it.
 import assert from 'node:assert/strict';
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { createGuardCore, CallCancelledError, InvariantError, wasNotSent, type GuardEvent } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';

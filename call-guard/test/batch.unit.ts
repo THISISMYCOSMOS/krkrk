@@ -2,7 +2,7 @@
 // segment per call, two calls that drew one, a scope that proves and submits by itself; (b) guard.batch: one entry, one request.
 // The same with the real SDK, ledger and node: test/devnet/batch.ts.
 import assert from 'node:assert/strict';
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { batchArgs, batchName, BatchError, checkBatch, createUnprovenBatchTx } from '../src/batch.ts';
 import { createGuardCore, PendingCallError } from '../src/guard.ts';

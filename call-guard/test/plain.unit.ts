@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { createGuardCore, CallCancelledError, CallNotStoredError, InvariantError, PendingCallError, PrivateStateIdMissingError, RefusedCallLandedError, WalletRefusedError, wasNotSent, type GuardEvent } from '../src/guard.ts';

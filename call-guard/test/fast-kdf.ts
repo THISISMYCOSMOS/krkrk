@@ -30,5 +30,7 @@ const own: Record<string, (real: (...a: any[]) => Promise<any>, ...a: any[]) => 
   },
   deriveKey: (real, alg, ...rest) => real(alg?.name === 'PBKDF2' ? { ...alg, iterations: 2 } : alg, ...rest),
 };
-for (const [k, f] of Object.entries(own)) { const real = s[k].bind(s); Object.defineProperty(s, k, { configurable: true, value: (...a: unknown[]) => f(real, ...a) }); }
+/** An answer is a task of its own, as WebCrypto's is: what is due (a setTimeout) gets its turn between two of them. */
+const { setImmediate: soon } = globalThis, turn = () => new Promise<void>((r) => { soon(r); });
+for (const [k, f] of Object.entries(own)) { const real = s[k].bind(s); Object.defineProperty(s, k, { configurable: true, value: async (...a: unknown[]) => { const r = f(real, ...a); r.catch(() => {}); await turn(); return r; } }); }
 export {};

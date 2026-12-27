@@ -2,7 +2,7 @@
 // proved and after a call failed, and only the ledger says "done". Two devices share one fake chain with the contract's rule: an
 // id is taken once, and a transaction whose id is taken fails in its block. Real chain: test/devnet/once.ts.
 //   node test/once.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { CompactTypeBytes, CompactTypeVector, persistentHash } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
 import { SAY, textOf } from '../start/advice.ts';

@@ -2,7 +2,7 @@
 // answer (the app had no time to show it) says so once more at the next press of the same request, and sends nothing. For a call with and
 // without private state, a batch, a deployment, and for the press that is held because the request landed before.
 //   node test/returned.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import type { Joined, StartSession } from '../start/index.ts';
 import { Device, SPEC as DEPLOY, edit, memoryWorld, block } from './deploy.fixture.ts';

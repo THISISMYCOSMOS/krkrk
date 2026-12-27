@@ -264,8 +264,16 @@ export function createBackups(d: BackupDeps) {
   /** Why nothing is sent from here since another device goes on, or may. */
   const elsewhere = (k: Kept): Say | null => (k.other ? SAYS[k.other] : null);
   const isThere = (k: Kept | null | undefined) => k?.there === true;
+  /**
+   * I296: a place that says nothing for FILE_MS is given up on; a device that is slow is not. With many contracts it needs longer than that to make an envelope, each time, and no request would ever
+   * go. So only the time counts in which a place was asked and had not answered. Of this device's own steps none may take longer than OWN_MS: whoever waits for one that never ends does not wait forever.
+   */
+  const OWN_MS = 12 * FILE_MS; let out = 0, askedAt = 0, silent = 0, step = 0; const quiet = () => silent + (out ? performance.now() - askedAt : 0);
+  const watched = <T extends object>(of: T, did: <R>(p: Promise<R>) => Promise<R>): T => new Proxy(of, { get: (o, k) => { const f = Reflect.get(o, k); return typeof f !== 'function' ? f : (...a: unknown[]) => { const r = f.apply(o, a); return r instanceof Promise ? did(r) : r; }; } });
+  const atPlace = <R>(p: Promise<R>): Promise<R> => { if (!out++) askedAt = performance.now(); return p.finally(() => { if (!--out) silent += performance.now() - askedAt; step = performance.now(); }); };
+  const steps = <T extends object>(of: T): T => watched(of, (p) => p.finally(() => { step = performance.now(); }));
   const stock: StoreFile | undefined = d.store && storeFile({
-    store: d.store, ms: FILE_MS,
+    store: watched(d.store, (p) => { atPlace(within(p, () => undefined)).catch(() => {}); return p; }), ms: FILE_MS, // (after that nobody waits for this answer any more: asked())
     id: async () => { const code = (await read())?.code; return code ? placeOf(code) : null; },
     sent: async () => ((await read())?.sent ?? []).map(hashIn), known: async () => (await read())?.of,
     there: async (now) => isThere(now === undefined ? await read() : await keep((k) => ({ ...k, there: now }))),
@@ -440,15 +448,9 @@ export function createBackups(d: BackupDeps) {
     if (code === 'backup-stale' && d.first && holds) { const n = since(holds, now); return { code, ...(n === undefined ? {} : { notes: ['changedSince' as const], n }) }; }
     return { code };
   }
-  /**
-   * I296: what this device itself worked at so far while it made envelopes (build()), one finished step after the other. A place that says nothing for FILE_MS is given up on; a device that is slow
-   * is not: with many contracts it needs longer than that for an envelope, each time, and no request would ever go. A step that does not end is no work: whoever waits for it does not wait forever.
-   */
-  let worked = 0, step = 0; const stepped = () => { const t = performance.now(); worked += t - step; step = t; };
-  const steps = <T extends object>(of: T): T => new Proxy(of, { get: (o, k) => { const f = Reflect.get(o, k); return typeof f !== 'function' ? f : (...a: unknown[]) => { const r = f.apply(o, a); return r instanceof Promise ? r.finally(stepped) : r; }; } });
-  /** How much of ms is left, from now on; own: without what this device worked at. */
-  const patience = (ms: number, own: boolean) => { const from = performance.now(), was = worked; return () => ms + (own ? worked - was : 0) - (performance.now() - from); };
-  /** A promise of the file system or a store, for FILE_MS at most. own: for an envelope that is made and written, and only what is not work of this device counts. */
+  /** How much of ms is left, from now on; own: without the time this device worked itself. */
+  const patience = (ms: number, own: boolean) => { const from = performance.now(), was = quiet(); return () => (own ? Math.min(ms - (quiet() - was), Math.max(step, from) + OWN_MS - performance.now()) : ms - (performance.now() - from)); };
+  /** A promise of the file system or a store, for FILE_MS at most. own: for an envelope that is made and written (I296). */
   const within = <T, E>(p: Promise<T>, late: () => E, ms = FILE_MS, own = false): Promise<T | E> => { let t: ReturnType<typeof setTimeout>; const left = patience(ms, own); return Promise.race([p, new Promise<E>((r) => { const over = () => { if (own && left() > 0) t = setTimeout(over, left()); else r(late()); }; t = setTimeout(over, ms); })]).finally(() => clearTimeout(t)); };
   const written = () => within(writeAuto(), () => null, FILE_MS, true);
   /** I200: a request without private state that is with the wallet or the chain, or landed and nobody was told of it. */
@@ -477,7 +479,7 @@ export function createBackups(d: BackupDeps) {
           const b = await build(true); if (!b.ok) return b;
           // never less than the file holds now
           const k = await read(), f = target(k); if (!f || (b.left && Object.keys(k?.auto ?? {}).some((x) => !x.startsWith(requestKey('')) && !Object.hasOwn(b.holds, x)))) return null;
-          const hash = await hashOf(b.text), put = f === stock ? await stock.write(b.text, b.n) : await (f as AutoFile).write(b.text);
+          const hash = await hashOf(b.text), put = f === stock ? await stock.write(b.text, b.n) : await atPlace((f as AutoFile).write(b.text));
           if (put !== true) { if (put) await verdict(put); else if (f !== stock) await stateOf(f); return null; } // (what was found, noted now: the store may not answer the next time)
           const ids = Object.keys(b.going); if (ids.length || k?.going?.length) await vault.record<Going>('going', () => b.going);
           await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : []), ...(c.confirmed && c.place ? ['without' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: ids, of: hash } : undefined));
@@ -831,14 +833,14 @@ export function createBackups(d: BackupDeps) {
       building++;
       return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         // (its number is this one's alone, in all tabs: a file made by hand has one as well)
-        step = performance.now(); let k = await keep((c) => ({ ...c, n: (c.n ?? 0) + 1 })), code = '', device = '', writer: Writer;
+        let k = await keep((c) => ({ ...c, n: (c.n ?? 0) + 1 })), code = '', device = '', writer: Writer;
         const n = k!.n!; let r: ExportResult, left: (Say & { forGood: boolean }) | null, used: Going;
         const shared = itself && k!.going?.length ? await vault.record<Going>('going') ?? {} : {}; // (one writes at a time: writeAuto())
         do {
           code = k?.code ?? k?.restoring?.code ?? (code || (d.code ?? await drawCode())); used = {};
           device = k?.device ?? (device || globalThis.crypto.randomUUID()); const deploys = await d.deploys.recorded();
           writer = { device, n, ...(itself && (leaving || k?.place === 'store') ? { place: await placeOf(code) } : {}), ...(leaving ? { left: true } : itself && d.first && d.strict !== false && !k?.without && target(k) ? { all: true } : {}), ...(k?.gap ? { gap: k.gap } : {}) };
-          r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: steps(port), journal: steps(itself ? ahead(d.journal, shared, used) : d.journal), ...(deploys ? { deploys: steps(itself ? ahead(deploys, shared, used) : deploys) } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer }); stepped();
+          r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: steps(port), journal: steps(itself ? ahead(d.journal, shared, used) : d.journal), ...(deploys ? { deploys: steps(itself ? ahead(deploys, shared, used) : deploys) } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer }); step = performance.now();
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
             // a file without any state would only look like a backup. No file, so no code either: a device that never handed one

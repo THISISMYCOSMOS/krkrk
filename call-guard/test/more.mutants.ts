@@ -243,7 +243,7 @@ function makeCopy(): string {
     mkdirSync(join(dir, 'docs'));
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, 'test/deploy.fixture.ts', 'test/authority.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, 'test/deploy.fixture.ts', 'test/authority.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts', 'test/virtual-clock.ts', 'test/virtual-level.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;

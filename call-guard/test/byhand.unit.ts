@@ -1,7 +1,7 @@
 // I205: where the person saves the backup files (no store of the app, no file the page can write): what nothing else could bring back waits, after the wallet
 // and before its hand-over, for the file that holds it. One press for each. What is asked: did anything go that is in no file, and what is that file worth
 // on a device that has nothing?   node test/byhand.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { PSID, SPEC as DEPLOY, block, sent } from './deploy.fixture.ts';

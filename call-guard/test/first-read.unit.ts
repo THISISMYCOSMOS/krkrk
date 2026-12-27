@@ -1,5 +1,5 @@
 // I274: startCallGuard() with an indexer that is silent or slow: one time limit for all it reads, a sentence meanwhile, and nothing of that sentence left afterwards.
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { firstReads } from '../start/first-read.ts';
 import { memoryWorld } from './start.fixture.ts';

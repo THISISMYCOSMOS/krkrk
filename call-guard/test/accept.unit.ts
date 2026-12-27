@@ -1,6 +1,6 @@
 // What the independent acceptance round of 2026-12-24 found (I50 default, I140-I143, V-I19, the address on a second deploy
 // press), each scene as it was seen there.   node test/accept.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';

@@ -2,7 +2,7 @@
 // landing of the refused one can never make a second contract. Fake chain with the ledger's rule: an address is created once
 // (the real one: test/devnet/deploy-same.ts).
 //   node test/again.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { StartSession } from '../start/index.ts';

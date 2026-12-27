@@ -58,14 +58,14 @@ export function slow(o: { ms?: number; stallMs?: number; oneIn?: number; seed?: 
 if (process.env.STALL) { const [, ms, l, i, s] = /^([\d.]+)(?:~([\d.]+)@(\d+))?(?:#(\d+))?$/.exec(process.env.STALL)!; slow({ ms: +ms, stallMs: +(l ?? 0), oneIn: +(i ?? 0), seed: +(s ?? 1) }); }
 
 // WebCrypto works in other threads, and so does Level. The answers come here in the order of the questions, so that a run is the same on every machine.
-let line: Promise<unknown> = Promise.resolve(); /** Each answer is a task of its own, so that what is due gets its turn between two of them. */ const task = () => new Promise<void>((r) => { real.setImmediate(r); });
+let line: Promise<unknown> = Promise.resolve();
 /** The methods `names` of `of` work outside of this thread: the clock stands still until they have answered. ms: what one costs beside that (see slow()). */
 export function outside(of: any, names: readonly string[], costs = false): void {
   for (const k of names) {
     const was = of[k]; if (typeof was !== 'function') throw new Error(`virtual-clock: no method ${k}`);
     Object.defineProperty(of, k, { configurable: true, writable: true, value(this: unknown, ...a: unknown[]) {
       busy++; let p: Promise<unknown>; try { p = Promise.resolve(was.apply(this, a)); } catch (e) { busy--; throw e; }
-      p.catch(() => {}); /* (it may say no before its turn comes) */ const mine = line.then(task).then(() => p), over = () => { busy--; if (costs) { stall(cost); hiccup(); } go(); }; line = mine.then(over, over); return mine;
+      p.catch(() => {}); /* (it may say no before its turn comes) */ const mine = line.then(() => p), over = () => { busy--; if (costs) { stall(cost); hiccup(); } go(); }; line = mine.then(over, over); return mine;
     } });
   }
 }

@@ -28,6 +28,6 @@ ok('I296: an envelope that this device needs more than fileMs to make is waited 
 }
 { // nor is a step of this device that never ends: nobody waits for it forever
   const { io, p, s, call } = await world(3); assert.equal(said(await call.vote('a')), 'ok'); slow({ ms: 5 }); const c = globalThis.crypto.subtle as any, was = c.encrypt, n = sent(io).length; let hung = 0; Object.defineProperty(c, 'encrypt', { configurable: true, value: (...a: any[]) => (new Error().stack!.includes('portable/official') ? (hung++, new Promise(() => {})) : was(...a)) }); // (only the envelope is made there)
-  const [no, t] = await took(() => call.vote('b')); assert.equal(said(no), 'not-sent backup-first again'); assert.ok(hung > 0 && t < 3 * FILE_MS, `${hung} hung, ${t} ms`); assert.equal(sent(io).length, n); Object.defineProperty(c, 'encrypt', { configurable: true, value: was }); slow(); await p.allHeld(); s.stop();
+  const [no, t] = await took(() => call.vote('b')); assert.equal(said(no), 'not-sent backup-first again'); assert.ok(hung > 0 && t < 2 * 12 * FILE_MS, `${hung} hung, ${t} ms`); assert.equal(sent(io).length, n); Object.defineProperty(c, 'encrypt', { configurable: true, value: was }); slow(); await p.allHeld(); s.stop();
 }
 ok('I296: a store that says nothing is still given up on after fileMs beside the work of this device, and the next press goes; a step of the device that never ends holds nobody forever');

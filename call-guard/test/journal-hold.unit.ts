@@ -1,6 +1,6 @@
 // I226 (F14): a journal that cannot keep two processes apart is refused at the start, and a vault that is used with two journals says so.
 //   node test/journal-hold.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

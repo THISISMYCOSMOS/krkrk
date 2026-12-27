@@ -1,6 +1,6 @@
 // deploy() with the journal the start path makes itself (IndexedDB, here fake-indexeddb): a database of its own, only for an app
 // that deploys, sealed.    node test/deploy.idb.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { Device, PW, SPEC, block, edit, held, memoryWorld } from './deploy.fixture.ts';

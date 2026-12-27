@@ -1,7 +1,7 @@
 // start/autofile.ts and setUpBackup({ with: 'window' }) (I90-I93): the backup file that is written by itself, over a fake file system, the fake
 // world of start.fixture.ts and the real vault, guard and portable. The browser's own files: test/autofile.browser.ts.
 //   node test/autofile.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type StartEnvironment } from '../start/index.ts';

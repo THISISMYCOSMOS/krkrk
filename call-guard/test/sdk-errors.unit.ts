@@ -5,7 +5,7 @@
 //     nothing changed, fine to try again"), and what join() says;
 //  3. an indexer of another version (I241): the same through src/chain/indexer.ts, before a request, with one under way, and once it is understood again.
 //   node test/sdk-errors.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

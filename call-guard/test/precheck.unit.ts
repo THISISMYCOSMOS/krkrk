@@ -1,7 +1,7 @@
 // I173: startCallGuard({ wallet }): what is certain to fail is said before the proof, and only that. The wallet's answers here have the shapes of
 // the official connector (@midnightntwrk/dapp-connector-api 4.1.0) and of Lace 2.5.3 on a devnet (test/lace/real/).
 //   node test/precheck.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { SAY, textOf, type AdviceCode } from '../start/advice.ts';
 import type { CallOutcome, StartSession } from '../start/index.ts';

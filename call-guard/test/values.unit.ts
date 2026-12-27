@@ -1,7 +1,7 @@
 // I235: what the official private state store gives back as it was, call-guard carries through its journal, its hashes, the second copy and a backup:
 // Map, Set, Date, URL, RegExp, the typed arrays, Buffer, NaN, the infinities, -0. The official store is asked itself, with values made at random.
 //   node test/values.unit.ts [part of a name]        SEED=<n> ROUNDS=<n>
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { MemoryLevel } from 'memory-level';

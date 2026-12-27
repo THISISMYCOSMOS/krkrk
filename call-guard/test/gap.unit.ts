@@ -1,6 +1,6 @@
 // I273: a device that goes on from a backup which need not hold everything its device did (a file saved by hand; an envelope its device has left): the restore says when it was
 // made, and the first new request after it is held once, before the wallet: the same one may be on chain already, and nobody here knows. node test/gap.unit.ts [part of a name]
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { NOTE, textOf } from '../start/advice.ts';
 import { memoryWorld, type Hooks } from './start.fixture.ts';

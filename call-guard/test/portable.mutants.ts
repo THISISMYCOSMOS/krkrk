@@ -224,7 +224,7 @@ function makeCopy(): string {
   } else {
     for (const d of COPIED) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of readdirSync(join(PKG, 'test')).filter((f) => /^portable\..*\.ts$/.test(f))) cpSync(join(PKG, 'test', f), join(dir, 'test', f));
+    for (const f of readdirSync(join(PKG, 'test')).filter((f) => /^(portable\..*|fast-kdf|virtual-clock)\.ts$/.test(f))) cpSync(join(PKG, 'test', f), join(dir, 'test', f));
   }
   for (const f of ['package.json']) if (existsSync(join(PKG, f))) cpSync(join(PKG, f), join(dir, f));
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');

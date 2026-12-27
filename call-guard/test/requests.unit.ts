@@ -1,6 +1,6 @@
 // I200: requests on contracts without private state and backup: 'first', through the whole start path (the rest of it: test/backup-first.unit.ts; the
 // guard's part: test/plain.unit.ts; the file's: test/portable.requests.ts).   node test/requests.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { openBox } from '../portable/index.ts';
 import { ADDR, type Hooks } from './start.fixture.ts';

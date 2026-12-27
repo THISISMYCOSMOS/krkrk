@@ -1,6 +1,6 @@
 // I255: nothing waits without end for an answer that a person or the browser may never give: "May this site keep its data?" (Firefox asks the person, and says nothing
 // until they answer; measured: docs/fixes/y-real.md 1), the permission of the backup file, the phone's share sheet.      node test/unanswered.unit.ts
-import './fast-kdf.ts';
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryLevel } from 'memory-level';
 import { createVault, memoryLocks } from '../vault/index.ts';
