@@ -95,6 +95,7 @@ try {
         const at = place === 'window' ? h.fileAt! : written.find((w) => w.id === id && w.text === text)?.at ?? Infinity; gaps.push(h.at - at); if (h.at < at) sum.early++; }
       // the device is gone; a new one, the code, and the next request
       const c = await N.browser.newContext(), q = await tab(c, `place=${place}`), byFolder = i % 3 > 0; if (file && byFolder) await run(q, 'put', file.name, file.text); const r = await run(q, 'restore', byFolder ? null : file?.text ?? null, s.code); sum.runs++;
+      if (place === 'window' && !byFolder) { const f = await run(q, 'setUp'); assert.equal(f.how, 'window', JSON.stringify(f)); } // (one file brought the data: the folder is picked before the next request, or that one waits for a file by hand)
       if (r.ok && (await run(q, 'held')).secret === who) sum.back++; else log(`   ${name}: ${JSON.stringify(r)}`);
       const gone = mine.find((h) => h.address)?.address, went = mine.length;
       if (went) await until(() => mine.every((h) => landed.has(h.id)), 'in a block');

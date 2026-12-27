@@ -898,7 +898,10 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-device]",
-   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
+   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)",
+   "also": [
+    "(taken over: backup-older)"
+   ]
   },
   "b.key.p-account": {
    "status": "kept",
@@ -910,7 +913,10 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-spell]",
-   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)",
+   "also": [
+    "(taken over: backup-older)"
+   ]
   },
   "b.key.p-fresh": {
    "status": "never",
@@ -1352,7 +1358,10 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-both]",
-   "says": "ok > (file: backup-partial)"
+   "says": "ok > (file: backup-partial)",
+   "also": [
+    "(file: backup-made)"
+   ]
   },
   "b.steps.t-frozen": {
    "status": "kept",
@@ -2918,7 +2927,10 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: backup-made)",
+   "also": [
+    "(file: previous-call-open)"
+   ]
   },
   "b.docs.t-frozen": {
    "status": "kept",
@@ -3849,7 +3861,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-device]",
-   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
+   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)",
+   "also": [
+    "(taken over: backup-older)"
+   ]
   },
   "n.key.p-account": {
    "status": "kept",
@@ -3861,7 +3876,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-spell]",
-   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)",
+   "also": [
+    "(taken over: backup-older)"
+   ]
   },
   "n.key.p-fresh": {
    "status": "never",
@@ -5078,7 +5096,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.t-both]",
-   "says": "ok > joined > (restored: previous-call-open) > (again: restored)"
+   "says": "ok > joined > (restored: previous-call-open) > (again: restored)",
+   "also": [
+    "(restored: restored)"
+   ]
   },
   "n.first.t-frozen": {
    "status": "kept",

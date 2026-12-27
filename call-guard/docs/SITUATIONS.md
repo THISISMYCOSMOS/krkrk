@@ -278,9 +278,9 @@
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting authority-checking` | `situations.unit.ts` `[b.key.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok` | `situations.unit.ts` `[b.key.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting authority-checking` | `situations.unit.ts` `[b.key.p-tab]` |
-| 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.unit.ts` `[b.key.p-device]` |
+| 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.unit.ts` `[b.key.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.unit.ts` `[b.key.p-account]` |
-| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.unit.ts` `[b.key.p-spell]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.unit.ts` `[b.key.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again` | `situations.unit.ts` `[b.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.s-wiped]` |
@@ -848,9 +848,9 @@
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting authority-checking` | `situations.node.unit.ts` `[n.key.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok > waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting authority-checking` | `situations.node.unit.ts` `[n.key.p-tab]` |
-| 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.node.unit.ts` `[n.key.p-device]` |
+| 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.node.unit.ts` `[n.key.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.key.p-account]` |
-| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)` | `situations.node.unit.ts` `[n.key.p-spell]` |
+| 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.node.unit.ts` `[n.key.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again` | `situations.node.unit.ts` `[n.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.s-wiped]` |
@@ -1383,7 +1383,6 @@
 | `backup-failed` | 백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요. |
 | `backup-first` | 이 요청은 아직 보내지 않았어요. 이 기기를 잃어도 데이터를 되찾을 수 있게 백업부터 준비하고, 다시 눌러 주세요. |
 | `backup-made` | 지금 연결한 지갑 계정의 백업 파일을 만들었어요. 파일을 저장하고, 복구 코드는 파일 이름과 함께 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요. |
-| `backup-older` | 이 기기의 데이터가 백업 파일보다 새것이라 아무것도 바꾸지 않았어요. 이 기기에서 그대로 쓰면 돼요. |
 | `backup-other-network` | 이 백업 파일은 다른 네트워크의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 네트워크로 바꾸고 이 페이지를 다시 열어 복구해 주세요. |
 | `backup-parted` | 이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 그대로 쓰면 돼요. 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요. 바꿔도 이 기기의 것은 따로 남겨 둬요. |
 | `backup-partial` | 확인이 덜 끝난 요청이 있어서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 백업 파일을 하나 더 만들어 주세요. |
