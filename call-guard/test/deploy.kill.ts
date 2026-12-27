@@ -40,7 +40,8 @@ for (let round = 1; round <= ROUNDS; round++) for (const { at, lands, then } of 
     if (at === 'proving' || then) {
       assert.deepEqual(a.steps.opened.recovered, [['dropped', 'did-not-land', true, m.address]], what); assert.deepEqual(a.steps.held, { step: 'held', held: [{ key: null, state: null }], open: 0 }, `${what}: nothing is left of it`);
     } else {
-      assert.deepEqual(a.steps.opened.recovered, [['stored', 'deployed', false, m.address]], what); assert.deepEqual(a.steps.held.held, [{ key: m.key, state: m.state }], `${what}: its own key and state`);
+      if (at === 'journaled' || at === 'in the pool') assert.deepEqual(a.steps.opened.recovered, [['pending', 'checking', false, m.address]], `${what}: sent again, and not waited for (I300)`);
+      assert.deepEqual((a.steps.waited ?? a.steps.opened).recovered, [['stored', 'deployed', false, m.address]], what); assert.deepEqual(a.steps.held.held, [{ key: m.key, state: m.state }], `${what}: its own key and state`);
     }
     // the person presses it again without having heard: never a second contract unasked
     if (lands) { const p = child(dir, 'press'); assert.equal(p.status, 0, p.stderr); assert.deepEqual([p.steps.press.ok, p.steps.press.code, p.steps.press.address, landed(io).length, sent(io).length], [false, 'deployed', m.address, 1, 1], what); assert.equal(p.steps.held.open, 0); }

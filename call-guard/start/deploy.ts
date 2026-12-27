@@ -214,10 +214,10 @@ export function createDeploys(d: DeployDeps) {
   const refresh = async () => { passed = new Set((await vault.record<Kept>('deploys'))?.passed ?? []); };
 
   /** Looks at the chain for every deployment that is open (reconcile): [] on a device that never deployed. */
-  async function settle(): Promise<SettleResult[]> {
+  async function settle(o?: { wait: false }): Promise<SettleResult[]> {
     const g = await known(); if (!g) return [];
     await refresh();
-    try { return tag(await g.reconcile({ deadlineMs: 20_000 })); }
+    try { return tag(await g.reconcile({ deadlineMs: 20_000, ...o })); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return tag(error.results as SettleResult[]); }
   }
   let running = 0;

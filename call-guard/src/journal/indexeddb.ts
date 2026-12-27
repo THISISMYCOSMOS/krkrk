@@ -155,5 +155,9 @@ export class IndexedDbJournalStore implements JournalStore {
     }
     s.delete(key); s.delete(`${key}#id`);
     await done(t);
+    try { const c = this.channel(); c?.postMessage(0); c?.close(); } catch { /* only a hint */ }
   }
+  /** I306. Every connection to this database hears it, this page's own too. (unref: Node, where it would keep the process alive) */
+  private channel(): BroadcastChannel | undefined { return typeof BroadcastChannel === 'function' ? new BroadcastChannel(`call-guard:${this.name}`) : undefined; }
+  onRemoved(fn: () => void): () => void { const c = this.channel(); if (!c) return () => {}; c.onmessage = () => fn(); (c as { unref?(): void }).unref?.(); return () => c.close(); }
 }

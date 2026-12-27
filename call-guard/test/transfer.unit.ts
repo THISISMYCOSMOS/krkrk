@@ -102,6 +102,10 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
     await rest(60); assert.deepEqual(said(await pay(s)), ['refused', code, true], `${submit}: long after`); await s.recover(); s.stop(); const t = await w.again(); assert.deepEqual(line(t.recovered), [['pending', code, true, ORDER]]);
     w.ways.submit = undefined; await pay(t); assert.deepEqual([w.d.asked, new Set(w.d.handed).size, w.d.handed.length], [1, 1, 3], `${submit}: the same transaction every time`); block(w.io); assert.equal(said(await pay(t))[0], 'already-done'); assert.equal(w.bob(), 5n); t.stop();
   }
+  { // I303: "in about N minutes" goes by the chain's clock: this device's is five days ahead of the chain of these tests
+    const w = world(true); w.ways.submit = 'node'; const s = await w.open(), says = async (t: string, min: number) => assert.match(t, new RegExp(`in about ${min} minutes`)); await says(no(await pay(s)).advice.text, 61); edit(w.io, (x) => { x.chainTime += HOUR / 2; });
+    await says((await s.recover()).find((r) => r.payment)!.advice.text, 31); await says(no(await pay(s)).advice.text, 31); s.stop();
+  }
   ok('I184: refused by a locked wallet, refused after it was relayed, refused by the node: every press sends the same transaction, and it is paid once');
 }
 

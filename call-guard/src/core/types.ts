@@ -171,6 +171,11 @@ export interface JournalStore {
    */
   remove(key: string, id?: string): Promise<void>;
   /**
+   * Optional (I306): calls `fn` when an entry was removed by whoever shares this journal (another tab), so that a watch() looks at once instead of in a minute. Only a hint: a
+   * missed one costs that minute. Returns what ends it.
+   */
+  onRemoved?(fn: () => void): () => void;
+  /**
    * Optional cross-process lock for one private state, held by the guard while it reads, decides and writes for that state
    * (I18: callTx until its bytes are handed over and again to settle, reconcile, resolve, discard) on top of
    * Liveness.withLock; and, under callLockOf(key), for a whole callTx (I49). Any string is a key. Returns a release function, or null at once if another live holder has it.

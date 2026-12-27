@@ -450,10 +450,11 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 
 // ---- 4f. I47 (independent review 2026-12-23): a locked wallet refuses the send again. Opening it and pressing again is the way out
 {
-  const x = await setup({ resend: true, waitMs: 400 }); edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.s.stop();
+  const told: any[] = [], x = await setup({ resend: true, waitMs: 400, watchMinMs: 5, onChange: (rs) => told.push(...rs) }); edit(x.io, (w) => { w.landOnSubmit = false; }); notOk(await x.c.vote('yes')); x.s.stop();
   edit(x.io, (w) => { w.mempool = {}; w.landOnSubmit = true; }); // it was never relayed
   x.hooks.refuse = 'before'; const p = await x.open(); // locked: the start sends the same bytes again, and the wallet says no
-  assert.deepEqual(p.s.recovered.map((y) => [y.outcome, y.reason, y.advice.kind, y.advice.code, bare(y.advice.text), y.sendAgain]), [['pending', 'hand-over-refused', 'show', 'wallet-refused', SAY.handOverRefused.ko, true]]); oneSentence(p.s.recovered[0].advice);
+  assert.deepEqual(p.s.recovered.map((y) => y.advice.code), ['checking']); await new Promise((q) => setTimeout(q, 60)); // (I300: the start does not wait for the wallet either; its answer is said when it comes)
+  assert.deepEqual(told.filter((y) => y.advice.kind === 'show').map((y) => [y.outcome, y.reason, y.advice.kind, y.advice.code, bare(y.advice.text), y.sendAgain]), [['pending', 'hand-over-refused', 'show', 'wallet-refused', SAY.handOverRefused.ko, true]]); oneSentence(told[0].advice);
   for (let i = 0; i < 5; i++) { const t = performance.now(); const r = notOk(await p.c.vote('yes')); assert.deepEqual([r.status, r.advice.code, bare(r.advice.text), r.sendAgain], ['refused', 'wallet-refused', SAY.handOverRefused.ko, true]); assert.ok(performance.now() - t < 300, 'a refusal ends the wait'); }
   assert.deepEqual(await x.books(), [0, 0]);
   delete x.hooks.refuse; // opened

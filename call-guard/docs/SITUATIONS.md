@@ -109,7 +109,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.unit.ts` `[b.call.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.call.power]` |
@@ -147,7 +147,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.unit.ts` `[b.plain.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.plain.power]` |
@@ -185,7 +185,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.unit.ts` `[b.batch.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.batch.power]` |
@@ -223,7 +223,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.power]` |
@@ -337,7 +337,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > ok` | `situations.unit.ts` `[b.steps.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.power]` |
@@ -375,7 +375,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.power]` |
@@ -413,7 +413,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `restored > backup-same` | `situations.more.unit.ts` `[b.restore.power]` |
@@ -527,7 +527,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.power]` |
@@ -565,7 +565,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.power]` |
@@ -641,7 +641,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > (told: saved)` | `situations.unit.ts` `[b.docs.power]` |
@@ -679,7 +679,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.node.unit.ts` `[n.call.power]` |
@@ -717,7 +717,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.node.unit.ts` `[n.plain.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.power]` |
@@ -755,7 +755,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.power]` |
@@ -793,7 +793,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.power]` |
@@ -907,7 +907,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > ok` | `situations.node.unit.ts` `[n.steps.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: nothing) > (opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.power]` |
@@ -945,7 +945,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.power]` |
@@ -983,7 +983,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `restored > backup-same` | `situations.node.unit.ts` `[n.restore.power]` |
@@ -1097,7 +1097,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > (saved)` | `situations.node.unit.ts` `[n.recover.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.power]` |
@@ -1135,7 +1135,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > (the value is there)` | `situations.node.unit.ts` `[n.result.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.power]` |
@@ -1211,7 +1211,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.node.unit.ts` `[n.docs.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > (told: saved)` | `situations.node.unit.ts` `[n.docs.power]` |

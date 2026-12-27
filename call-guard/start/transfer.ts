@@ -15,7 +15,7 @@
 // is found on the indexer, and its ttl can be read (an hour, in Lace 2.5.3).
 import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { adviceForPayment, adviceForPaymentError, detailOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForPayment, adviceForPaymentError, detailOf, minutesOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
 import { forPerson, type Closing } from './closing.ts';
@@ -117,7 +117,7 @@ const same = (a: readonly TransferOutput[], b: readonly TransferOutput[]) => H(p
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
 
 export function createTransfers(d: TransferDeps) {
-  const { vault, ctx } = d, margin = d.timing.ttlMarginMs ?? 120_000;
+  const { vault, ctx } = d;
   /** Names the payment on every device of this account (a backup has to be known by it), and does not show its number. */
   const placeOf = (paymentId: string) => H(['call-guard payment', accountText(vault.scope), paymentId]);
   const keyAt = (address: string) => keyOf(address, PAYMENT, vault.scope);
@@ -191,7 +191,6 @@ export function createTransfers(d: TransferDeps) {
   };
 
   // ---- what a person is told of payments nobody waits for
-  const minutesLeft = (p: Payment | null) => (p?.going ? Math.max(1, Math.ceil((p.going.ttl + margin - Date.now()) / 60_000)) : undefined);
   const name = (r: Recovery) => `${r.key} ${r.pressedAt} ${r.advice.text}`;
   const own = (fn?: (k: Gone) => Gone | undefined) => vault.record<Gone>('payments', fn && ((k) => fn(k ?? { v: 1, gone: [] })));
   const news = (fn?: (x: Gone['gone']) => Gone['gone']) => own(fn && ((k) => { const next = fn(k.gone); return next === k.gone ? undefined : { ...k, gone: next.slice(-20) }; })).then((k) => k?.gone ?? [], () => []);
@@ -211,7 +210,7 @@ export function createTransfers(d: TransferDeps) {
         if (!e || !p?.going || p.going.id !== e.id || e.phase === 'reserved' || e.phase === 'built') continue; // nothing of it was ever handed over: its press said so, or died before the wallet's answer was kept
         here.add(e.contractAddress); await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));
       }
-      out.push(row(r.key, p, r, adviceForPayment({ ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), minutes: minutesLeft(p) }, ctx),
+      out.push(row(r.key, p, r, adviceForPayment({ ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), minutes: minutesOf(r) }, ctx),
         r.outcome === 'stored' && r.journal !== 'removed' && e ? () => tell(r.key, e.id) : r.outcome === 'dropped' && e ? async () => { await forget(e.contractAddress); } : e && forPerson(r) ? ends(r.key, e.id) : undefined));
     }
     for (const x of await news()) {
@@ -289,7 +288,7 @@ export function createTransfers(d: TransferDeps) {
       const now = await read(address).catch(() => null); if (now?.done !== undefined && fits(now)) return paid(now); // another tab, or the watch, saw it land meanwhile
       // (last() runs before anything is handed over: what it threw means that nothing went, whatever it is)
       const e = ended !== undefined ? (wasNotSent(ended) ? ended : new NotSentError(String((ended as Error | undefined)?.message ?? ended), { cause: ended })) : (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
-      return no(adviceForPaymentError(e, ctx, minutesLeft(now)), error);
+      return no(adviceForPaymentError(e, ctx), error);
     } finally {
       over = true; presses.delete(key);
       // made, and with nobody: no entry says that it is on its way. The record keeps it: the next press takes it up, without another window of the wallet

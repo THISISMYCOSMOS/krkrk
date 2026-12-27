@@ -13,7 +13,7 @@ const cg = await startCallGuardNode({ providers, name: 'my-dapp', indexerUri: IN
   password: process.env.STORE_PASSWORD!,    // what locks dir. 16 characters or more; it cannot be changed
   recoveryCode: process.env.RECOVERY_CODE,  // made once with `npx call-guard code`. The backups are locked with it
   backupDir: process.env.BACKUP_DIR,        // another disk or a share. Or backupStore (S3, a database)
-  onChange: (rs) => { for (const r of rs) log(r.advice.text); }, // how a request that was "being checked" ended. Once for each
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') log(r.advice.text); }, // how a request that was "being checked" ended. Once for each
 }).catch((e) => { log(e.advice?.text ?? String(e)); throw e; }); // it cannot start: the wallet is locked, the password is another one
 for (const r of cg.recovered) log(r.advice.text); // one sentence for each request that was cut off last time
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
@@ -70,6 +70,7 @@ Where a sentence says "press again", make the request again; where it says "relo
 - **A program that ends** calls `await cg.close()` last. It finishes the backup that is being written.
 - **When the backup place cannot be reached** the start warns (`CALL_GUARD_BACKUP`) and the first request tries again. If it still cannot be reached the request is not sent: `backup-first` without `first`, so make it again a little later. A `backupDir` that was emptied or replaced by a new folder is simply written to again.
 - **A lost password or code** cannot be replaced by anybody. With the password lost, start a new `dir` with the code. With the code lost, this `dir` is the only copy. When changing `dir` is hard, call `e.setAside()` of the error once and start again: the app begins in a new folder inside the same `dir` and leaves the old one as it is. The same goes for a network that was made anew under its old name. It never happens by itself.
+- **When a file in `dir` is damaged**, the same data is in two places (`level` and `copies`), so the damaged one is filled again from the other and the app goes on. The damaged folder is kept beside as `….damaged-<time>`, and the console says so (`CALL_GUARD_DAMAGED`). Look at the disk then. Only when neither can be read does the app not start, and the error has `setAside()`.
 - **When a sentence says "OK"**, that means the `acknowledge()` of that result.
 - For data you can lose, write `backup: 'remind'`. Requests then go without a backup.
 - For the pieces alone see [`createCallGuard` in REFERENCE](REFERENCE.en.md#node). They have no deployments, key replacement, payments, steps or backup-first.

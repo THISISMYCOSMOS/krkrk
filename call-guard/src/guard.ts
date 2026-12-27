@@ -298,8 +298,9 @@ export interface SettleResult {
  * entries not looked at yet are 'offline' with journal 'unknown' and reason 'not-looked-at' (I40: nothing read or
  * written for them, so nothing is claimed about them) and an entry being settled at that moment is 'busy' (journal
  * 'unknown'): its settle goes on under its lock and sends its own 'settled' event when it ends.
+ * wait: false (I300): one look at each entry. What was sent again (I47) is not waited for: it is 'pending' ('resent'), and the entries after it have their turn.
  */
-export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal }
+export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal; wait?: false }
 /**
  * B1: guard.watch(): reconcile() again by itself. After each pass: a pending entry is asked again at its retryAfterMs,
  * offline / busy ones after offlineMs, a person's ones (conflict, undecidable, foreign, unreadable) after maxMs; with
@@ -2512,7 +2513,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const run = (async () => {
           const first = await once(undefined, 'after');
           if (first === null || first === BUSY || !first.wait) return first;
-          sentAgain = { ...first, wait: undefined };
+          sentAgain = { ...first, wait: undefined }; if (o.wait === false) return sentAgain;
           const ans = await waitAfterResend(e, first.wait.ms, () => stop.reason() !== null);
           if (stop.reason() !== null) return sentAgain;
           sentAgain = null;
@@ -2608,7 +2609,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       for (const r of rs) {
         if ((r.outcome === 'stored' || r.outcome === 'dropped') && r.journal === 'removed') continue;
         if (r.entry?.landed !== undefined && (r.reason === 'refused-landed' || r.reason === 'landed-untold')) continue; // ACCEPTANCE-RC3 #1, I50: settled; it waits to be told, not for the chain
-        if (r.outcome === 'pending') at(clamp(r.reason === 'resent' ? Math.min(r.retryAfterMs ?? offlineMs, offlineMs) : r.retryAfterMs ?? offlineMs)); // sent again (I47): it may be in the next block
+        if (r.outcome === 'pending') at(clamp(r.reason === 'resent' ? Math.min(r.retryAfterMs ?? offlineMs, offlineMs / 5) : r.retryAfterMs ?? offlineMs)); // sent again (I47): it may be in the next block
         else if (OPEN_TO_PERSON.has(r.outcome)) at(maxMs);
         else at(clamp(offlineMs)); // offline, busy, or settled with its entry not removed
       }
@@ -2619,7 +2620,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (running) { again = true; return running; }
       running = (async () => {
         try {
-          const rs = await reconcileFor({ deadlineMs, signal: ctl.signal }, me);
+          const rs = await reconcileFor({ deadlineMs, signal: ctl.signal, wait: false }, me);
           if (stopped) return rs;
           const sig = signOf(rs);
           if (sig !== told) { told = sig; try { o.onChange?.(rs); } catch { /* the app's handler must not stop the watch */ } }
@@ -2651,11 +2652,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const target = o.target ?? (globalThis as WatchOptions['target']);
     const listen = typeof target?.addEventListener === 'function';
     if (listen) { target!.addEventListener!('online', now); target!.addEventListener!('visibilitychange', visible); }
-    watchers.add(me);
+    watchers.add(me); const deaf = journal.onRemoved?.(now); // I306: another tab brought a request to its end
     const stop = () => {
       if (stopped) return; stopped = true;
       if (timer !== null) clearTimeout(timer); timer = null;
-      ctl.abort(); watchers.delete(me);
+      ctl.abort(); watchers.delete(me); deaf?.();
       if (listen) { target!.removeEventListener?.('online', now); target!.removeEventListener?.('visibilitychange', visible); }
       o.signal?.removeEventListener('abort', stop);
     };

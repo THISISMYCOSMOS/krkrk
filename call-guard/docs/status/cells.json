@@ -5,7 +5,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.cut-before]",
-   "says": "(opened: saved) > already-done saved"
+   "says": "(opened: checking) > already-done saved"
   },
   "b.call.cut-after": {
    "status": "kept",
@@ -203,7 +203,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.cut-before]",
-   "says": "(opened: saved) > already-done saved"
+   "says": "(opened: checking) > already-done saved"
   },
   "b.plain.cut-after": {
    "status": "kept",
@@ -401,7 +401,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.cut-before]",
-   "says": "(opened: saved) > already-done saved"
+   "says": "(opened: checking) > already-done saved"
   },
   "b.batch.cut-after": {
    "status": "kept",
@@ -599,7 +599,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.cut-before]",
-   "says": "(opened: deployed) > already-done deployed"
+   "says": "(opened: checking) > already-done deployed"
   },
   "b.deploy.cut-after": {
    "status": "kept",
@@ -1195,7 +1195,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.cut-before]",
-   "says": "(opened: steps-left) > ok"
+   "says": "(opened: checking) > ok"
   },
   "b.steps.cut-after": {
    "status": "kept",
@@ -1396,7 +1396,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.cut-before]",
-   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+   "says": "(opened: checking) > file backup-made > (place: backup-ready)"
   },
   "b.backup.cut-after": {
    "status": "kept",
@@ -1594,7 +1594,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.cut-before]",
-   "says": "(opened: saved) > restored > already-done saved"
+   "says": "(opened: checking) > restored > already-done saved"
   },
   "b.restore.cut-after": {
    "status": "kept",
@@ -2170,7 +2170,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.cut-before]",
-   "says": "(opened: saved) > (saved)"
+   "says": "(opened: checking) > (saved)"
   },
   "b.recover.cut-after": {
    "status": "kept",
@@ -2368,7 +2368,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.cut-before]",
-   "says": "(opened: saved) > (the value is there)"
+   "says": "(opened: checking) > (the value is there)"
   },
   "b.result.cut-after": {
    "status": "kept",
@@ -2765,7 +2765,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.cut-before]",
-   "says": "(opened: saved) > (told: saved)"
+   "says": "(opened: checking) > (told: saved)"
   },
   "b.docs.cut-after": {
    "status": "kept",
@@ -2965,7 +2965,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.cut-before]",
-   "says": "(opened: saved) > already-done saved"
+   "says": "(opened: checking) > already-done saved"
   },
   "n.call.cut-after": {
    "status": "kept",
@@ -3164,7 +3164,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.cut-before]",
-   "says": "(opened: saved) > already-done saved"
+   "says": "(opened: checking) > already-done saved"
   },
   "n.plain.cut-after": {
    "status": "kept",
@@ -3363,7 +3363,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.cut-before]",
-   "says": "(opened: saved) > already-done saved"
+   "says": "(opened: checking) > already-done saved"
   },
   "n.batch.cut-after": {
    "status": "kept",
@@ -3562,7 +3562,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.cut-before]",
-   "says": "(opened: deployed) > already-done deployed"
+   "says": "(opened: checking) > already-done deployed"
   },
   "n.deploy.cut-after": {
    "status": "kept",
@@ -4158,7 +4158,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.cut-before]",
-   "says": "(opened: steps-left) > ok"
+   "says": "(opened: checking) > ok"
   },
   "n.steps.cut-after": {
    "status": "kept",
@@ -4356,7 +4356,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.cut-before]",
-   "says": "(opened: saved) > file backup-made > (place: backup-ready)"
+   "says": "(opened: checking) > file backup-made > (place: backup-ready)"
   },
   "n.backup.cut-after": {
    "status": "kept",
@@ -4555,7 +4555,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.cut-before]",
-   "says": "(opened: saved) > restored > already-done saved"
+   "says": "(opened: checking) > restored > already-done saved"
   },
   "n.restore.cut-after": {
    "status": "kept",
@@ -5135,7 +5135,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.cut-before]",
-   "says": "(opened: saved) > (saved)"
+   "says": "(opened: checking) > (saved)"
   },
   "n.recover.cut-after": {
    "status": "kept",
@@ -5334,7 +5334,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.cut-before]",
-   "says": "(opened: saved) > (the value is there)"
+   "says": "(opened: checking) > (the value is there)"
   },
   "n.result.cut-after": {
    "status": "kept",
@@ -5732,7 +5732,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.cut-before]",
-   "says": "(opened: saved) > (told: saved)"
+   "says": "(opened: checking) > already-done saved"
   },
   "n.docs.cut-after": {
    "status": "kept",

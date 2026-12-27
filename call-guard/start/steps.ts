@@ -348,7 +348,7 @@ export function createSteps(d: StepsDeps) {
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },
     /** A call that landed as one of these steps: told as "2 of 3", not once more by itself. (A refused one that landed beside the one that did the step is told.) */
     covers: ({ outcome, reason, entry }: SettleResult): boolean => outcome === 'stored' && reason !== 'double-landing' && !!entry && [...ids.values()].some((of) => of.has(entry.id) || !!entry.txIds?.some((t) => of.has(t))),
-    /** The next step did not go, and one of `rows` says "1 of 3, press again to go on": that is the same thing, said better. */
-    said: ({ outcome, entry }: SettleResult, rows: readonly Recovery[]): boolean => outcome === 'dropped' && !!entry && rows.some((r) => r.sendAgain && ids.get(r.key)?.has(entry.id)),
+    /** The next step did not go, and one of `rows` says "1 of 3, press again to go on": that is the same thing, said better. Or it was still checked, and landed by the time that row was made (I300). */
+    said: ({ outcome, entry }: SettleResult, rows: readonly Recovery[]): boolean => !!entry && rows.some((r) => (outcome === 'pending' || (outcome === 'dropped' && r.sendAgain)) && ids.get(r.key)?.has(entry.id)),
   };
 }

@@ -71,6 +71,7 @@ export function goingOn(inner: JournalStore) {
       if (s?.id === id && !s.refused) await inner.put(x.was);
     },
     ...(inner.hold ? { hold: (key: string) => inner.hold!(key) } : {}),
+    ...(inner.onRemoved ? { onRemoved: (fn: () => void) => inner.onRemoved!(fn) } : {}), // I306
     ...(inner.tag ? { tag: (text: string) => inner.tag!(text) } : {}),
     ...(inner.reopenable ? { reopenable: (key?: string, id?: string) => inner.reopenable!(key, id) } : {}),
   };

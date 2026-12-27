@@ -286,8 +286,9 @@ ok('failed on chain: FailEntirely is waited out and then gone, FailFallible is a
       const copy = { io: memoryWorld(), d: null as unknown as Device }; copy.io.write(structuredClone(io.read())); copy.d = await d.died(); copy.d.io = copy.io; copy.d.life.at = j;
       const again = await copy.d.open().catch(() => null); const died = copy.d.life.dead; if (died) again?.stop(); else copy.d.life.at = Infinity;
       go(copy.io); // (a send again that is on its way)
+      if (died) await new Promise((r) => setTimeout(r, 30)); // (waitMs: one that was sent again a moment ago is not sent a third time yet)
       const d2 = died ? await copy.d.died() : copy.d; const s2 = died ? await d2.open() : again!; const what = `${when}, cut before ${k} (${d.life.steps.at(-1)}), opened again and cut before ${died ? j : '–'}`;
-      if (when === 'later') { block(copy.io); await s2.recover(); } if (when === 'never') { expire(copy.io); await s2.recover(); }
+      if (when === 'later') block(copy.io); if (when === 'never') expire(copy.io); await s2.recover(); // (I300: the start does not wait for the block of one it sent again)
       const on = await same(s2, d2, what); assert.ok(on.length <= 1, what); if (!handed && on.length) resent++;
       for (const e of (await d2.deploys.list()).entries) assert.ok(e.landed !== undefined && e.nextPrivateState === undefined && e.tx === undefined, `${what}: only a marker may be left`);
       edit(copy.io, (w) => { w.landOnSubmit = true; }); const n = sent(copy.io).length, p = await s2.deploy(SPEC);
