@@ -5,7 +5,7 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { autoFile } from '../start/autofile.ts';
+import { Paper } from './backup-first.fixture.ts';
 import { addressBegins } from '../start/account.ts';
 import { ADVICE_CODES, SAY, type Advice } from '../start/advice.ts';
 import { PAYMENT, transferTools, type TransferOutcome, type TransferOutput } from '../start/transfer.ts';
@@ -147,10 +147,8 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
     await s.restoreBackup(b.file, b.code); await pay(s); block(w.io); const r = await pay(s); assert.deepEqual([said(r)[0], no(r).txId, w.d.asked, w.bob()], ['already-done', w.d.handed[1], 2, 5n], `paid ${paid}`); s.stop();
   }
   // the file that is written by itself (I91) holds the payment when the bytes go: from it another device goes on
-  let at: { id: string; box: any } | null = null, text = '', there = ''; const store = { get: async () => at, set: async (r: any, was: any) => { if (was !== undefined && at?.id !== was) return false; at = r; return true; } };
-  const file = { getFile: async () => ({ size: text.length, text: async () => text }), createWritable: async () => { let n = ''; return { write: async (x: unknown) => { n += String(x); }, close: async () => { text = n; } }; }, queryPermission: async () => 'granted', requestPermission: async () => 'granted' };
-  const w = world(true), s = await w.open({ autoFile: autoFile(store as any, async () => file as any) }); edit(w.io, (x) => { x.landOnSubmit = true; }); yes(await pay(s, { paymentId: 'order-1', outputs: [out(1n, EVE)] })); edit(w.io, (x) => { x.landOnSubmit = false; });
-  const k = await s.setUpBackup({ with: 'window' }); assert.ok(k.ok, k.advice.text); if (!k.ok) throw 0; w.ways.handing = () => { there = text; }; await pay(s); for (let i = 0; !there && i < 400; i++) await new Promise((r) => setTimeout(r, 5)); s.stop(); // (a loaded machine: the press stopped waiting while the file was still being written)
+  let there = ''; const folder = new Paper(), w = world(true), s = await w.open({ autoFile: folder.file() }); edit(w.io, (x) => { x.landOnSubmit = true; }); yes(await pay(s, { paymentId: 'order-1', outputs: [out(1n, EVE)] })); edit(w.io, (x) => { x.landOnSubmit = false; });
+  const k = await s.setUpBackup({ with: 'window' }); assert.ok(k.ok, k.advice.text); if (!k.ok) throw 0; w.ways.handing = () => { there = folder.text; }; await pay(s); for (let i = 0; !there && i < 400; i++) await new Promise((r) => setTimeout(r, 5)); s.stop(); // (a loaded machine: the press stopped waiting while the file was still being written)
   const d = new PayDevice(w.bank), t = await w.open({}, {}, d); assert.ok((await t.restoreBackup(there, k.code)).ok); assert.deepEqual(said(await pay(t)), ['waiting', 'checking', true]); assert.deepEqual([d.asked, d.handed[0]], [0, w.d.handed[1]]); block(w.io); assert.equal(w.bob(), 5n); t.stop();
   ok('an older file restored over a newer payment changes nothing; the file that is written by itself holds the payment before the wallet has the bytes');
 }

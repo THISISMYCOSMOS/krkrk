@@ -20,8 +20,8 @@ export function dirWorld(dir: string): WorldIo {
 }
 export const handed = (dir: string): string[] => { try { return readFileSync(path.join(dir, 'sent.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 
-/** The backups in a backupDir; what was taken away again leaves its number (start/files.ts folderStore). */
-export const envelopes = (dir: string): string[] => readdirSync(dir).filter((f) => readFileSync(path.join(dir, f), 'utf8') !== '"deleted"');
+/** The backups in a backupDir: one file for each device (start/files.ts folderStore). */
+export const envelopes = (dir: string): string[] => readdirSync(dir);
 
 export interface Opened { world: string; dir: string; hooks?: Hooks; made?: Made[]; env?: NodeEnvironment }
 export const QUICK = { waitMs: 2_000, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 };

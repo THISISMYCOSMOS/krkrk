@@ -1,8 +1,8 @@
-// call-guard/start: the place an app gives for the backups (StartOptions.backupStore; INVARIANTS I163, I164): the same sealed file as
-// everywhere else, put where the recovery code alone finds it. Written as the file of autofile.ts is (the same shape), and by
-// the same rule (I92): what this device did not write last is not written over. A store is not trusted with anything but
-// keeping: it sees sealed text and an id made from the code, never the code, the wallet account or the device.
-import type { AutoFile, AutoState } from './autofile.ts';
+// call-guard/start: a place for the backups: the app's own store (StartOptions.backupStore; INVARIANTS I163, I164) or a folder (autofile.ts, I290-I293). The
+// same sealed file as everywhere else, put where the recovery code alone finds it. What this device did not write last is not written over. An app's store
+// is not trusted with anything but keeping: it sees sealed text and an id made from the code, never the code, the wallet account or the device.
+import type { Writer } from '../portable/index.ts';
+import type { AutoState } from './autofile.ts';
 
 /**
  * What an app gives: two functions over its own server (docs/START.md has one of 20 lines). version: anything that changes with every write (an ETag). With it a write that comes
@@ -10,11 +10,30 @@ import type { AutoFile, AutoState } from './autofile.ts';
  * backup ('app-config', the error says which): two devices that write in the same moment would lose one of the two, and nobody would know. put() may leave it out: get() is asked then.
  */
 export interface BackupStore {
-  get(id: string): Promise<{ text: string; version?: string } | null>;
-  put(id: string, text: string, opts?: { ifVersion?: string | null }): Promise<{ ok: true; version?: string } | { ok: false; conflict: true }>;
+  get(id: string, opts?: By): Promise<{ text: string; version?: string; /** apart: what lies beside the file of this device (text: '' when that one is not there). */ beside?: { name: string; text: string }[] } | null>;
+  put(id: string, text: string, opts?: { ifVersion?: string | null } & By): Promise<{ ok: true; version?: string } | { ok: false; conflict: true }>;
   /** ifVersion: only while that version is there; a store that finds another one answers { ok: false, conflict: true } and deletes nothing. */
-  delete?(id: string, opts?: { ifVersion?: string }): Promise<void | { ok: true } | { ok: false; conflict: true }>;
+  delete?(id: string, opts?: { ifVersion?: string } & By): Promise<void | { ok: true } | { ok: false; conflict: true }>;
+  /** Only folderStore(): each device has a file of its own there. An app's store has one place for an id, and is never told which device asks. */
+  apart?: true;
 }
+export interface By { by?: string }
+
+/** How many entries `sent` has: "<hash> <its own number, 0 for one it took over>", the last one first. */
+export const SENT = 16;
+export const hashIn = (x: string) => x.split(' ')[0], numberIn = (x: string) => Number(x.split(' ')[1] ?? 0);
+/**
+ * I291: whoever has this name, sent these and took over from these has everything that the envelope w holds. Numbers of one device only are compared. The same name and not among
+ * what was sent: so old that it dropped out of that list, or a copy of this browser profile (or a later state of it) wrote it.
+ */
+export function knows(me: { device?: string; sent?: readonly string[]; past?: Record<string, number> }, w: Pick<Writer, 'device' | 'n' | 'last'>, hash: string): boolean {
+  const sent = me.sent ?? []; if (sent.some((x) => hashIn(x) === hash)) return true; if (w.device !== me.device) return (w.last ?? w.n) <= (me.past?.[w.device] ?? 0);
+  const own = sent.map(numberIn).filter((n) => n > 0); return sent.length >= SENT && own.length > 0 && w.n < Math.min(...own);
+}
+/** past after one more was taken over: what that one had taken over is taken over with it. */
+export const after = (past: Record<string, number> | undefined, w: Pick<Writer, 'device' | 'n' | 'past'>): Record<string, number> => {
+  const out = { ...past }; for (const [d, n] of [...Object.entries(w.past ?? {}), [w.device, w.n] as const]) out[d] = Math.max(n, out[d] ?? 0); return out;
+};
 
 const ABC = '0123456789abcdefghjkmnpqrstvwxyz'; // the letters of the code (code.ts), in lower case for a URL
 const sha = async (s: string) => new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -32,7 +51,8 @@ export class StoreError extends Error { constructor(why: string, cause?: unknown
 /** I209: the store does not keep two devices apart. For the app's developer, not for later. */
 export class StoreUnfitError extends StoreError { constructor(why: string, so = 'two devices that write at the same moment would lose one backup, unseen') { super(`${why}: ${so} (docs/BACKUP-STORE.md)`); this.name = 'StoreUnfitError'; } }
 /** Its answers, each within ms: nothing waits for a server that says nothing. */
-export function asked(store: BackupStore, ms: number) {
+export function asked(store: BackupStore, ms: number, by: () => Promise<string | undefined> = async () => undefined) {
+  const me = async (): Promise<By> => { const b = store.apart ? await by() : undefined; return b === undefined ? {} : { by: b }; };
   /** after: an answer came all the same, after it was given up. */
   const inTime = async <T>(what: string, run: () => Promise<T>, after?: () => void): Promise<T> => {
     let t: ReturnType<typeof setTimeout> | undefined; const p = Promise.resolve().then(run);
@@ -42,18 +62,18 @@ export function asked(store: BackupStore, ms: number) {
   const versionOf = (x: { version?: unknown }) => (typeof x.version === 'string' ? x.version : undefined);
   return {
     get: (id: string) => inTime('get()', async () => {
-      const x = await store.get(id) as unknown; if (x === null || x === undefined) return null;
+      const x = await (store.apart ? store.get(id, await me()) : store.get(id)) as unknown; if (x === null || x === undefined) return null;
       if (typeof (x as { text?: unknown }).text !== 'string') throw new StoreError('get() gave neither null nor { text }');
-      return { text: (x as { text: string }).text, version: versionOf(x as object) };
+      return { text: (x as { text: string }).text, version: versionOf(x as object), beside: store.apart ? (x as { beside: { name: string; text: string }[] }).beside : [] };
     }),
     put: (id: string, text: string, ifVersion: string | null | undefined, after?: () => void) => inTime('put()', async () => {
-      const r = await store.put(id, text, ifVersion === undefined ? {} : { ifVersion }) as { ok?: unknown; conflict?: unknown; version?: unknown } | undefined;
+      const r = await store.put(id, text, { ...(ifVersion === undefined ? {} : { ifVersion }), ...await me() }) as { ok?: unknown; conflict?: unknown; version?: unknown } | undefined;
       if (r?.ok === true) return { ok: true as const, version: versionOf(r) };
       if (r?.ok === false && r.conflict === true) return { ok: false as const };
       throw new StoreError('put() gave neither { ok: true } nor { ok: false, conflict: true }'); // taken for "not written": never for a write
     }, after),
     /** false: something else is there than that version. */
-    delete: store.delete ? (id: string, ifVersion: string | undefined) => inTime('delete()', async () => { const r = await store.delete!(id, ifVersion === undefined ? {} : { ifVersion }) as { ok?: unknown } | undefined; return r?.ok !== false; }) : undefined,
+    delete: store.delete ? (id: string, ifVersion: string | undefined) => inTime('delete()', async () => { const r = await store.delete!(id, { ...(ifVersion === undefined ? {} : { ifVersion }), ...await me() }) as { ok?: unknown } | undefined; return r?.ok !== false; }) : undefined,
   };
 }
 
@@ -61,19 +81,22 @@ export function asked(store: BackupStore, ms: number) {
 export type StoreState = AutoState | 'gone';
 export interface StoreFileDeps {
   store: BackupStore; ms: number;
-  id: () => Promise<string | null>;
+  id: () => Promise<string | null>; /** I290: whose file it is, where each device has its own. */ by?: () => Promise<string | undefined>;
   /** The hashes of what this device put there or took over from there, the last one first; and one more with its number, written down before it is put. */
   sent: () => Promise<readonly string[]>; sending: (hash: string, n: number) => Promise<void>;
   /** The hash of the one this device knows the contents of. */
   known: () => Promise<string | undefined>;
   /** Something of this device was seen there, or the store said that it has it. now: that has changed. */
   there: (now?: boolean) => Promise<boolean>;
-  /** Text this device has no hash of. 'old': its own, one from before it took over, or nothing this account's code opens: it may be written over. 'moved': id() names another place now. */
-  whose: (text: string) => Promise<'old' | 'other' | 'moved'>;
+  /**
+   * Text this device has no hash of. 'old': its own, one from before it took over, or, in an app's store, nothing this account's code opens: it may be written over. 'moved': id() or by()
+   * name another place now. 'unread': beside this device's file, and nobody can say what is in it (I293). name: only of what lies beside it.
+   */
+  whose: (text: string, hash: string, name?: string) => Promise<'old' | 'other' | 'moved' | 'unread'>;
   /** A write that was given up came in all the same: look again. */
   late: () => void;
 }
-export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
+export type StoreFile = {
   state(): Promise<StoreState>;
   /** true: it is there now. other, gone: what was found in its place; nothing was written. n: the number of this envelope. */
   write(text: string, n: number): Promise<boolean | 'other' | 'gone'>;
@@ -81,6 +104,8 @@ export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
   again(): void;
   /** The hash of what the last 'other' was said of. */
   found(): string | undefined;
+  /** I293: which files beside this device's the last look could not read ('': none). */
+  unread(): string;
   /** I209: why this store cannot be used at all. */
   unfit(): StoreUnfitError | undefined;
   /** I256: one write at a place of its own, read back and taken away again. Throws when this store does not keep what it is given. */
@@ -89,15 +114,15 @@ export type StoreFile = Omit<AutoFile, 'state' | 'write' | 'choose'> & {
   drop?(): Promise<true | 'other' | 'gone'>;
 };
 /**
- * The store as an AutoFile. state() asks the store once per page and then goes by the answers to its own writes; again() makes
+ * One place, for this device. state() asks the store once per page and then goes by the answers to its own writes; again() makes
  * it ask once more. 'empty' is also a text of this device that it does not know the contents of any more: an older one came back, or it died before it noted them.
  */
 export function storeFile(d: StoreFileDeps): StoreFile {
-  const at = asked(d.store, d.ms);
+  const at = asked(d.store, d.ms, d.by);
   /** The store was asked whether it compares versions. */
   let heeds = false;
   type Seen = { version: string | null | undefined; state: 'on' | 'empty' };
-  let seen: Seen | null = null, other: string | undefined, unfit: StoreUnfitError | undefined;
+  let seen: Seen | null = null, other: string | undefined, unread = '', unfit: StoreUnfitError | undefined;
   const refuse = (why: string, so?: string) => (unfit = new StoreUnfitError(why, so)), NO_VERSION = 'get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)';
   /** I209, I256: right after the first write at a place, with what is not true any more: a store that compares says no, and what it has is what it was given. is: the version it said. */
   const holds = async (id: string, text: string, is: string | undefined): Promise<string> => {
@@ -110,16 +135,19 @@ export function storeFile(d: StoreFileDeps): StoreFile {
     if (unfit) throw unfit; // (for as long as the page is open)
     const id = await d.id(); if (id === null) return 'off';
     const there = await d.there(); // before the store is asked: what another tab puts there meanwhile was not lost
-    const x = await at.get(id); if (!x) { if (there) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); }
+    const x = await at.get(id); if (!x) { unread = ''; if (there && !d.store.apart) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); } // (nobody else takes away a file of this device's own)
     if (x.version === undefined) throw refuse(NO_VERSION);
-    const h = await hashOf(x.text), sent = await d.sent();
-    if (!sent.includes(h)) { const w = await d.whose(x.text); if (w === 'moved') return look(); if (w === 'other') { seen = null; other = h; return 'other'; } }
-    if (!there && sent.includes(h)) await d.there(true);
-    return (seen = { version: x.version, state: await d.known() === h ? 'on' : 'empty' });
+    const sent = await d.sent(), odd: string[] = []; let mine = '';
+    for (const b of [{ text: x.text, name: undefined }, ...x.beside]) {
+      const h = await hashOf(b.text); if (b.name === undefined) { if (!b.text && d.store.apart) continue; mine = h; } if (sent.includes(h)) continue;
+      const w = await d.whose(b.text, h, b.name); if (w === 'moved') return look(); if (w === 'unread') odd.push(await hashOf(`${b.name} ${h}`)); if (w === 'other') { seen = null; other = h; return 'other'; }
+    }
+    unread = odd.join(' '); if (!there && sent.includes(mine)) await d.there(true);
+    return (seen = { version: x.version, state: mine && await d.known() === mine ? 'on' : 'empty' });
   };
   const del = at.delete;
   return {
-    able: true, again: () => { seen = null; }, found: () => other, unfit: () => unfit,
+    again: () => { seen = null; }, found: () => other, unread: () => unread, unfit: () => unfit,
     async state() { if (await d.id() === null) return 'off'; const s = seen ?? await look(); return typeof s === 'string' ? s : s.state; },
     async write(text, n) {
       const id = await d.id(); if (id === null) return false; if (unfit) throw unfit;
@@ -156,7 +184,6 @@ export function storeFile(d: StoreFileDeps): StoreFile {
       }
       throw new StoreError('delete(): what is there changes all the time');
     } } : {}),
-    async off() { seen = null; },
   };
 }
 

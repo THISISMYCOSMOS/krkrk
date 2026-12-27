@@ -49,8 +49,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `onChange(rows)` | What became of requests that were waited for (`Recovery[]`) |
 | `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Requests on a contract with private data, deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
 | `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()`. In a browser where the file is saved by hand, a deployment, a payment, steps and a key replacement call it right before they are sent, and wait until the file is saved (5 minutes). `need.cancel` is there then: calling it ends the request without sending |
-| `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a file |
-| `strict` | not given: where the page writes the backup itself (a store, a chosen file) every request goes after the backup holds it. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments and payments wait; others go after 3 seconds (`backup: 'behind'`) |
+| `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a folder or a file |
+| `strict` | not given: where the page writes the backup itself (a store, a chosen folder) every request goes after the backup holds it. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments and payments wait; others go after 3 seconds (`backup: 'behind'`) |
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
@@ -111,7 +111,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app. After a refusal of the node, when the contract's verifier keys are not the ones of this page any more: "reload this page" (I246) | `show` | – |
-| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup file), or the older version of the app was used since (`join({ adopt })`, it has `choose`). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup folder), or the older version of the app was used since (`join({ adopt })`, it has `choose`). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
@@ -131,22 +131,22 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-failed` | `makeBackup`: no file could be made | `show` | – |
 | `restored` | `restoreBackup`: the backup is on this device now | `show` | – |
 | `backup-same` | `restoreBackup`: everything in the file is already here (file and code work together) | `show` | – |
-| `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed. Or the backup in the store is an old one (its device backs up elsewhere now): one more press brings it | `show` | – |
+| `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed. Or the backup in the store or folder is an old one (its device backs up elsewhere now): one more press brings it | `show` | – |
 | `backup-parted` | `restoreBackup`, `takeOver`, `setUpBackup`: the data of the device and of the backup went separate ways, not overwritten. The same restore once more: the backup's. The backup button: this device's | `show` | – |
-| `backup-gap` | the first request after a restore from a backup that can lack requests (a file saved by hand, a backup its device has left): nothing was sent. Once read, the next press goes | `show` | – |
+| `backup-gap` | the first request after a restore from a backup that can lack requests (a file saved by hand, a backup its device has left): nothing was sent. Once read, the next press goes. Also once when a file in the backup folder cannot be read (from `restoreBackup` and `takeOver` too) | `show` | – |
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
-| `auto-backup-off` | `stopKeepingBackup`, `setUpBackup` (no file chosen): off | `show` | – |
+| `auto-backup-off` | `stopKeepingBackup`: off. `setUpBackup`: the browser wants one more press | `show` | – |
 | `auto-backup-paused` | `setUpBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
-| `auto-backup-other` | `setUpBackup`, `onBackup`: this device did not write that file last; choose a new one | `show` | – |
-| `auto-backup-unavailable` | `setUpBackup`: this browser cannot write a file again | `show` | – |
+| `auto-backup-lost` | `onBackup`: the backup folder is not there (deleted or moved); press the button and choose one again | `show` | – |
+| `auto-backup-unavailable` | `setUpBackup`: this browser has no window for a folder | `show` | – |
 | `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent | `show` | yes |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |
 | `backup-code-wrong` | `confirmCode`: not the group that was asked for | `show` | – |
 | `backup-code-unconfirmed` | `setUpBackup`: the question about the code was closed; requests wait until the code is confirmed | `show` | – |
-| `backup-behind` | `onBackup`: the last change is not in the store or the file yet; it is written again by itself | `show` | – |
+| `backup-behind` | `onBackup`: the last change is not in the store or the folder yet; it is written again by itself | `show` | – |
 | `backup-without` | `continueWithout`, `onBackup`: the person chose to go on without a backup | `show` | – |
 | `backup-store-unreachable` | `setUpBackup`, `restoreBackup(null, code)`, `forgetBackup`: the store does not answer; nothing changed | `show` | – |
-| `backup-not-found` | `restoreBackup(null, code)`: there is no backup under this code | `show` | – |
+| `backup-not-found` | `restoreBackup(null, code)`: there is no backup under this code in the store or the chosen folder | `show` | – |
 | `backup-forgotten` | `forgetBackup`: the uploaded backup was deleted | `show` | – |
 | `authority-replaced` | `replaceAuthority`: the maintenance signing key was replaced, and the new one is on this device | `show` | – |
 | `authority-checking` | `replaceAuthority`: sent, not known yet; the new key is on this device | `show` | – |

@@ -36,7 +36,7 @@ async function vote(choice: number) {
   return r.result;                                          // on chain and saved
 }
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // finds a place for the backup, shows the code, asks whether it was written down
-async function onRestoreButton(file: File | null, code: string) { // null: from the app's store
+async function onRestoreButton(file: File | null, code: string) { // null: from the app's store; without one, from the folder of the backups (Chrome, Edge)
   const b = await cg.restoreBackup(file, code); show(b.advice.text);
   voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text, voting.acknowledge);
 }
@@ -94,7 +94,7 @@ function saveFile(file: File) {
 | App and browser | Where the backup goes | Needed to bring it back |
 |---|---|---|
 | Your app gives a `backupStore` | The app's store, by itself ([how, with a server of 52 lines](BACKUP-STORE.en.md)) | The code |
-| No store, Chrome or Edge | One file the person chooses. It is written again by itself | The file and the code |
+| No store, Chrome or Edge | A folder the person chooses once. Each device writes one file of its own in it, again and again, by itself | That folder (or a file in it) and the code |
 | No store, other browsers | The share sheet on a phone (there is no phone wallet yet; this is for when there is), else a download. The first request on a contract, and every deployment, payment, step and key replacement, waits until the file that holds it is saved. For other calls `backupNotice` says how often the data changed since | The file and the code |
 
 - **Everything is in the backup:** the private data of the account in use, contract signing keys and requests that are not finished. The device that restores it asks the chain and finishes them. It never overwrites newer data.
@@ -128,8 +128,8 @@ async function onCreateButton() {
 
 ## Limits you must know
 
-1. **What changed after the last backup cannot be brought back when the device is lost.** In a store, or in a file that is written by itself, every request that was sent is in it (but for one that went as `behind` because the store was down). In a file the person downloaded, nothing after it is. A restored device cannot always tell whether the backup it got is the newest one.
-2. **Use one device at a time.** When the same backup is restored on two devices and both are used, their data goes separate ways and cannot be joined again. With a store of the app, only the device that restored last sends. Once the old one has found out, it sends nothing even when the store cannot be reached; if it could not reach the store before that, it does not know, and may send.
+1. **What changed after the last backup cannot be brought back when the device is lost.** In a store, or in a folder that is written by itself, every request that was sent is in it (but for one that went as `behind` because the store was down). In a file the person downloaded, nothing after it is. A restored device cannot always tell whether the backup it got is the newest one.
+2. **Use one device at a time.** When the same backup is restored on two devices and both are used, their data goes separate ways and cannot be joined again. With a store of the app, or when both chose the same backup folder, only the device that restored last sends. When a sync program carries the folder, a device finds out once the other one's file has arrived. Once the old one has found out, it sends nothing even when the store cannot be reached; if it could not reach the store before that, it does not know, and may send.
 3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup.
 4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract: one line, `once()`, in the circuit lets it land once, whatever device it is pressed on ([how](START-DETAILS.en.md#once-once-on-any-device)).
 5. Call `joinAsNew()` only when the person pressed "I am new". Someone who took part before and pressed it by mistake should restore their backup file **before sending any request**: the data of the file takes its place. Once a request was sent, the two have gone separate ways and cannot be joined.

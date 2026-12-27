@@ -49,8 +49,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `onChange(rows)` | 기다리던 요청의 결과(`Recovery[]`) |
 | `backup` | `'first'`(기본) 백업이 준비된 뒤에만 보내요(I161·I162). 비공개 데이터가 있는 계약의 요청, 배포, 키 교체, `transfer()`, `steps()`가 기다려요. `'remind'` 알리기만 해요 |
 | `onBackupNeeded(need)` | `'first'`면 꼭 있어야 해요. 백업이 없어서 멈춘 누름마다 한 번. `need.advice.text`와 `setUpBackup()`을 부르는 버튼을 보여요. 파일을 손으로 받는 브라우저에서는 배포, 결제, 단계, 키 교체가 보내기 직전에 이것을 부르고 파일을 받을 때까지(5분) 기다려요. 이때 `need.cancel`이 있어요: 부르면 보내지 않고 끝나요 |
-| `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 파일이에요 |
-| `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 파일)에서는 모든 요청이 백업에 담긴 뒤에 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제만 기다리고 나머지는 3초 뒤에 나가요(`backup: 'behind'`) |
+| `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 폴더나 파일이에요 |
+| `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 폴더)에서는 모든 요청이 백업에 담긴 뒤에 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제만 기다리고 나머지는 3초 뒤에 나가요(`backup: 'behind'`) |
 | `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요 |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
@@ -111,7 +111,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음. 노드가 거절한 뒤 계약의 검증 키가 이 페이지의 것과 다르면 "페이지를 새로 고쳐 주세요"예요(I246) | `show` | – |
-| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 파일), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음). `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 |
+| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 폴더), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음). `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
 | `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |
@@ -131,22 +131,22 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-failed` | `makeBackup`: 파일을 만들지 못함 | `show` | – |
 | `restored` | `restoreBackup`: 백업을 이 기기에 넣음 | `show` | – |
 | `backup-same` | `restoreBackup`: 파일에 든 것이 이미 다 있음(파일과 코드가 맞음) | `show` | – |
-| `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음. 또는 저장소의 백업이 예전 것(그 기기가 다른 곳에 백업함): 한 번 더 누르면 가져옴 | `show` | – |
+| `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음. 또는 저장소나 폴더의 백업이 예전 것(그 기기가 다른 곳에 백업함): 한 번 더 누르면 가져옴 | `show` | – |
 | `backup-parted` | `restoreBackup`·`takeOver`·`setUpBackup`: 이 기기와 백업의 데이터가 갈라져 덮어쓰지 않음. 같은 복구를 한 번 더: 백업의 것으로. 백업 버튼: 이 기기의 것으로 | `show` | – |
-| `backup-gap` | 빠진 요청이 있을 수 있는 백업(손으로 받은 파일, 떠난 기기의 백업)으로 복구한 뒤 첫 요청: 보낸 것 없음. 읽고 다시 누르면 나감 | `show` | – |
+| `backup-gap` | 빠진 요청이 있을 수 있는 백업(손으로 받은 파일, 떠난 기기의 백업)으로 복구한 뒤 첫 요청: 보낸 것 없음. 읽고 다시 누르면 나감. 백업 폴더에 읽을 수 없는 파일이 있을 때도 한 번(`restoreBackup`·`takeOver`에서도) | `show` | – |
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
-| `auto-backup-off` | `stopKeepingBackup`·`setUpBackup`(파일을 고르지 않음): 꺼짐 | `show` | – |
+| `auto-backup-off` | `stopKeepingBackup`: 꺼짐. `setUpBackup`: 브라우저가 한 번 더 누르라고 함 | `show` | – |
 | `auto-backup-paused` | `setUpBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
-| `auto-backup-other` | `setUpBackup`·`onBackup`: 이 기기가 마지막으로 쓴 파일이 아님. 새 파일을 고름 | `show` | – |
-| `auto-backup-unavailable` | `setUpBackup`: 이 브라우저는 파일을 다시 쓸 수 없음 | `show` | – |
+| `auto-backup-lost` | `onBackup`: 백업 폴더가 없어짐(지우거나 옮김). 버튼을 눌러 다시 고름 | `show` | – |
+| `auto-backup-unavailable` | `setUpBackup`: 이 브라우저에는 폴더를 고르는 창이 없음 | `show` | – |
 | `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음 | `show` | 예 |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |
 | `backup-code-wrong` | `confirmCode`: 물어본 묶음과 다름 | `show` | – |
 | `backup-code-unconfirmed` | `setUpBackup`: 코드를 되묻는 창을 닫음. 코드를 확인할 때까지 요청은 기다림 | `show` | – |
-| `backup-behind` | `onBackup`: 마지막 변경이 저장소나 파일에 아직 없음. 저절로 다시 씀 | `show` | – |
+| `backup-behind` | `onBackup`: 마지막 변경이 저장소나 폴더에 아직 없음. 저절로 다시 씀 | `show` | – |
 | `backup-without` | `continueWithout`·`onBackup`: 사람이 백업 없이 쓰기로 함 | `show` | – |
 | `backup-store-unreachable` | `setUpBackup`·`restoreBackup(null, 코드)`·`forgetBackup`: 저장소가 답하지 않음. 바뀐 것 없음 | `show` | – |
-| `backup-not-found` | `restoreBackup(null, 코드)`: 이 코드로 올라온 백업이 없음 | `show` | – |
+| `backup-not-found` | `restoreBackup(null, 코드)`: 저장소나 고른 폴더에 이 코드의 백업이 없음 | `show` | – |
 | `backup-forgotten` | `forgetBackup`: 올려 둔 백업을 지움 | `show` | – |
 | `authority-replaced` | `replaceAuthority`: 관리 서명 키가 바뀌었고 새 키가 이 기기에 있음 | `show` | – |
 | `authority-checking` | `replaceAuthority`: 보냈고 아직 모름. 새 키는 이 기기에 있음 | `show` | – |

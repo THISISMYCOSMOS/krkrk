@@ -1,4 +1,4 @@
-// Mutants of the rules that came from the real Lace, the devnet's node and Firefox (docs/fixes/y-real.md, docs/fixes/z-fix.md, INVARIANTS I250-I256), and of I260-I266 (docs/fixes/w-core.md). Same harness and rules as
+// Mutants of the rules that came from the real Lace, the devnet's node and Firefox (docs/fixes/y-real.md, docs/fixes/z-fix.md, INVARIANTS I250-I256), of I260-I266 (docs/fixes/w-core.md) and I290-I295 (docs/fixes/f-folder.md). Same harness and rules as
 // test/more.mutants.ts; each mutation names the tests that are to catch it.
 //
 //   node test/real.mutants.ts [--ref HEAD] [--log test/logs/real-mutants.txt] [--only L1,L3 | --check-sites] [--jobs 1]
@@ -59,17 +59,16 @@ const MUTATIONS: Mutation[] = [
   one('L21', 'I255', '백업 파일의 허락을 끝없이 기다림', ASK, B, "await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000);", "await d.auto.ask().catch(() => {});"),
   one('L22', 'I255', '공유 창의 답을 끝없이 기다림', ASK, B, "within(d.share.send(file), () => 'no' as const, d.handMs ?? 300_000)", "d.share.send(file)"),
   // I256: ready after one write that was read back
-  one('L23', 'I256', '아무것도 없는 기기에서 저장소에 써 보지 않음', READY, B, "await within(alone(() => stock!.tries()).then(() => undefined, (e: unknown) => e), () => late);", "undefined;"),
+  one('L23', 'I256', '아무것도 없는 기기에서 저장소에 써 보지 않음', READY, B, "(b ? undefined : whyNot ?? late) : await within(", "(b ? undefined : whyNot ?? late) : at === 'store' ? undefined : await within("),
   one('L24', 'I256', '써 본 글이 그대로 오는지 안 봄', READY, P, "if ((is === undefined || version === is) && x.text !== text) throw", "if (false) throw"),
   one('L25', 'I256', '써 본 글을 안 치움', READY, P, "if (del) await del(id, is).catch(() => {}); return; }", "void is; return; }"),
   one('L26', 'I256', '백업 자리에 써 봄 (새 기기가 빈 백업을 찾음)', READY, P, "const id = letters(await sha(`call-guard store try 1:${of}`)), text", "const id = of, text"),
-  one('L27', 'I256', '고른 파일에 써 보지 않음', READY, B, "s === 'empty' && d.auto.tries ?", "s === 'empty' && !d.auto.tries ?"),
-  one('L28', 'I256', '파일에 써 본 글을 남겨 둠', READY, F, "      await file.write('');\n", ""),
-  one('L29', 'I256', '파일을 되읽지 않음 (저장된 것이 있을 때)', READY, B, "return b && is === 'on' ?", "return b && (is || true) ?"),
-  one('L30', 'I256', '못 쓴 파일을 놓지 않음 (다른 파일을 고를 수 없음)', READY, B, "gone = c.place !== 'window' || lost || !c.auto;", "gone = false;"),
+  one('L27', 'I256', '고른 폴더에 써 보지 않음', READY, B, "(b ? undefined : whyNot ?? late) : await within(", "(b ? undefined : whyNot ?? late) : at === 'window' ? undefined : await within("),
+  one('L28', 'I256', '폴더에 써 본 글을 남겨 둠', READY, F, "await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; });", "void name;"),
+  one('L29', 'I256', '폴더에 쓴 것을 되읽지 않음', READY, F, "if (await f.read(own(id, by)) !== text) throw", "if (false as boolean) throw"),
+  one('L30', 'I256', '못 쓴 폴더를 놓지 않음 (다른 폴더를 고를 수 없음)', READY, B, "if (was === at) broke = true; else await d.auto!.off();", "void was;"),
   one('L31', 'I256', '적어 둔 코드만으로 "준비됐어요"', READY, B, "      if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet\n", ""),
-  one('L32', 'I256', '저장소가 왜 안 되는지 앱에 안 말함', READY, B, "if (!now?.other && !b && !stock?.unfit() && no instanceof StoreError) throw no;", "void no;"),
-  one('L34', 'I256', '파일에 전부터 있던 봉투를 방금 쓴 것으로 침', ['autofile'], B, "came = !gone && (!from?.auto || c.of !== from.of);", "came = !gone;"),
+  one('L32', 'I256', '저장소가 왜 안 되는지 앱에 안 말함', READY, B, "if (!now?.other && !b && !f.unfit() && (at === 'window' || no instanceof StoreError)) throw no;", "void no;"),
   // I203 in Node (F27)
   one('L33', 'I203', 'Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림', ['node'], 'start/soon.ts', "t = setTimeout(() => no(new NoAnswerError(what, ms)), ms);", "void no; void ms;"),
   // I260: one press tells of one landing
@@ -90,9 +89,27 @@ const MUTATIONS: Mutation[] = [
   one('L52', 'I264', '다른 컴퓨터가 함께 쓰는 것을 말하지 않음', ['pieces'], 'start/filelocks.ts', "if (live) sayOther(dir, String(live[2]));", "void live;"),
   one('L53', 'I264', '꺼진 컴퓨터가 남긴 것도 쓰는 중이라고 함', ['pieces'], 'start/filelocks.ts', "moved(r) !== t && moved(r) !== 0);", "moved(r) !== 0 || t !== 0);"),
   one('L54', 'I264', '한 컴퓨터의 컨테이너 둘을 다른 컴퓨터로 봄', ['pieces'], 'start/filelocks.ts', "(w.boot && boot ? w.boot !== boot : w.host !== owner.host)", "w.host !== owner.host"),
-  // I265: the backup file of a synchronised folder
-  one('L55', 'I265', '바꿔 넣기 직전에 다시 안 봄', ['autofile'], F, "if (is !== now && !(await store.get())?.wrote.includes(is)) {", "if (false as boolean) {"),
-  one('L56', 'I265', '쓴 뒤에 되읽지 않음', ['autofile'], F, "return is === next.wrote[0] || !!(await store.get())?.wrote.includes(is);", "void is; return true;"),
+  // I290: the folder of the backups, a file for each device
+  one('L55', 'I290', '제 이름의 파일에 남의 것이 있어도 새 이름을 만들지 않음 (복사한 프로필)', ['folder'], B, "if (store.apart && w.device === k.device) await anew(); return 'other';", "return 'other';"),
+  one('L56', 'I290', '동기화 프로그램이 만든 사본을 안 봄', ['folder'], F, "n.includes(id) && n.endsWith('.cgbackup')", "/-[0-9a-f]{8}\\.cgbackup$/.test(n) && n.includes(id)"),
+  one('L60', 'I290', '파일 이름에 기기가 없음', ['folder'], F, "`${id}-${by}.cgbackup`", "`${id}${by && ''}.cgbackup`"),
+  // I291: who went on from whom
+  one('L61', 'I291', '이어받은 기기가 이어받았던 것을 잊음 (셋째 기기의 옛 파일에 멈춤)', ['folder'], P, "of [...Object.entries(w.past ?? {}), [w.device, w.n] as const]) out[d]", "of [[w.device, w.n] as const]) out[d]"),
+  one('L62', 'I291', '정리하려고 다시 쓴 봉투가 다른 기기를 멈춤', ['folder'], P, "return (w.last ?? w.n) <= (me.past", "return w.n <= (me.past"),
+  one('L63', 'I291', '새것을 담고도 새것이 없다고 적음', ['folder'], B, "&& r.open.every((id) => k!.open?.includes(id))); if (over) continue;", "&& r.open.every((id) => k!.open?.includes(id))); over = false; if (over) continue;"),
+  one('L64', 'I291', '여럿 가운데 가장 뒤의 것을 고르지 않음', ['folder'], B, "all.filter((x) => !all.some((y) => y !== x", "all.filter((x) => all.some((y) => y !== x"),
+  one('L65', 'I291', '다른 기기가 이어 쓴 것을 적어 두지 않음', ['folder'], B, "{ ...k, other: at === 'store' ? 'device' : 'folder' }", "(at === 'store' ? { ...k, other: 'device' } : undefined)"),
+  // I292: a new device and the folder
+  one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "if (folder_ && had?.place !== at) await d.auto!.off(); return no(", "return no("),
+  // I293: a file nobody can read
+  one('L68', 'I293', '읽을 수 없는 파일을 옛것으로 봄', ['folder'], B, "return name === undefined ? anew() : 'unread';", "return name === undefined ? anew() : 'old';"),
+  one('L69', 'I293', '읽을 수 없는 파일을 누를 때마다 물음', ['folder'], B, "() => UNREAD, (c) => ({ ...c, noted: odd })", "() => UNREAD, (c) => (answered.clear(), toldOf.clear(), c)"),
+  one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread))", "if (false as boolean)"),
+  // I294: the permission and the folder
+  one('L71', 'I294', '허락이나 폴더가 없어도 지갑까지 감', ['folder', 'autofile'], B, "if (!shut && (!now.size", "if (shut || (!now.size"),
+  one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await state() === 'on') return 'on'; // else", "return 'on'; // else"),
+  // I295: leaving the folder
+  one('L73', 'I295', '떠난 기기의 파일이 옛것이라고 적지 않음', ['folder'], B, "const b = await build(true, 'window'); if (b.ok && !await folder.write(b.text, b.n)) return;", ""),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),

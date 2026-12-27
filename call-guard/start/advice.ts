@@ -43,7 +43,7 @@ export type AdviceCode =
   | 'backup-missing' | 'backup-stale' | 'backup-made' | 'backup-partial' | 'backup-failed'
   | 'restored' | 'backup-same' | 'backup-older' | 'backup-parted' | 'restore-unfinished'
   // I90-I93: the backup file that is kept up to date by itself (setUpBackup)
-  | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
+  | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-lost' | 'auto-backup-unavailable'
   // I161-I166: the backup before the first request (setUpBackup, confirmCode, continueWithout, forgetBackup), and the store of the app
   | 'backup-first' | 'backup-gap' | 'backup-ready' | 'backup-code-wrong' | 'backup-code-unconfirmed' | 'backup-behind' | 'backup-without'
   | 'backup-store-unreachable' | 'backup-not-found' | 'backup-forgotten'
@@ -270,16 +270,16 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'No backup file could be made. Your saved data did not change; please reload this page and try again.',
   },
   'auto-backup-off': {
-    ko: '자동 백업을 껐어요. 파일은 그대로 남아 있지만 더는 새로 저장하지 않으니, 필요할 때 백업 파일을 만들어 주세요.',
-    en: 'Automatic backup is off. The file stays where it is but is no longer updated, so please make a backup file when you need one.',
+    ko: '자동 백업을 껐어요. 폴더의 파일은 그대로 남아 있지만 더는 새로 저장하지 않으니, 필요할 때 백업 파일을 만들어 주세요.',
+    en: 'Automatic backup is off. The file in the folder stays where it is but is no longer updated, so please make a backup file when you need one.',
   },
   'auto-backup-paused': {
-    ko: '브라우저가 백업 파일에 쓰는 것을 다시 허락해 달라고 해서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 허락해 주세요.',
-    en: 'Automatic backup is paused, because the browser needs your permission to write to the backup file again. Please press the backup button and allow it.',
+    ko: '브라우저가 백업 폴더에 쓰는 것을 다시 허락해 달라고 해서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 허락해 주세요.',
+    en: 'Automatic backup is paused, because the browser needs your permission to write to the backup folder again. Please press the backup button and allow it.',
   },
-  'auto-backup-other': {
-    ko: '그 백업 파일은 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았어요. 백업 버튼을 누르고 이 기기가 쓸 새 파일을 골라 주세요.',
-    en: 'That backup file was not last written by this device, so it was not overwritten. Please press the backup button and choose a new file for this device.',
+  'auto-backup-lost': {
+    ko: '백업을 두던 폴더를 찾을 수 없어서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
+    en: 'Automatic backup is paused, because the folder of your backups is not there any more. Please press the backup button and choose a folder for your backups again.',
   },
   'auto-backup-unavailable': {
     ko: '이 브라우저에서는 자동 백업을 할 수 없어요. 데이터가 바뀌면 백업 버튼으로 파일을 만들어 주세요.',
@@ -392,8 +392,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
  */
 export const SAY = {
   pressAgain: {
-    ko: '브라우저가 파일 고르는 창을 열지 않았어요. 백업 버튼을 한 번 더 눌러 주세요.',
-    en: 'The browser did not open the window to choose a file. Please press the backup button once more.',
+    ko: '브라우저가 폴더 고르는 창을 열지 않았어요. 같은 버튼을 한 번 더 눌러 주세요.',
+    en: 'The browser did not open the window to choose a folder. Please press the same button once more.',
   },
   stillOn: {
     ko: '자동 백업을 끄지 못했어요. 이 페이지를 새로 고치고 다시 해 주세요.',
@@ -877,17 +877,17 @@ export const SAY = {
     ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
     en: 'The backup store does not answer. To wait and try again later, just close this. To go on now without a backup, type 2 (if you lose this device, your data cannot be brought back).',
   },
-  fileFirstAllow: {
-    ko: '브라우저가 백업 파일에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
-    en: 'This request was not sent, because the browser does not allow writing to the backup file. Please press the backup button and allow it.',
+  folderFirstAllow: {
+    ko: '브라우저가 백업 폴더에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
+    en: 'This request was not sent, because the browser does not allow writing to the backup folder. Please press the backup button and allow it.',
   },
-  fileTaken: {
-    ko: '백업 파일이 이 기기가 마지막으로 쓴 것이 아니라서 덮어쓰지 않았고, 이 요청도 보내지 않았어요. 백업 버튼을 누르고 새 파일을 골라 주세요.',
-    en: 'This request was not sent: the backup file was not last written by this device, so it was not overwritten. Please press the backup button and choose a new file.',
+  folderLost: {
+    ko: '백업을 두던 폴더를 찾을 수 없어서 이 요청은 보내지 않았어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
+    en: 'This request was not sent, because the folder of your backups is not there any more. Please press the backup button and choose a folder for your backups again.',
   },
-  noFileChosen: {
-    ko: '백업 파일을 둘 곳을 고르지 않아서 백업을 준비하지 못했어요. 백업 버튼을 다시 눌러 주세요.',
-    en: 'No place for the backup file was chosen, so the backup is not ready. Please press the backup button again.',
+  noFolderChosen: {
+    ko: '폴더를 고르지 않아서 아무것도 바꾸지 않았어요. 같은 버튼을 다시 누르고 백업을 둘 폴더를 골라 주세요.',
+    en: 'No folder was chosen, so nothing was changed. Please press the same button again and choose the folder for your backups.',
   },
   notShared: {
     ko: '백업 파일을 어디에도 보내지 않아서 백업을 준비하지 못했어요. 백업 버튼을 다시 눌러 주세요.',
@@ -903,8 +903,8 @@ export const SAY = {
     en: 'Write the recovery code down. Once there is data on this device, you will be asked to make a backup file.',
   },
   writeDownWindow: {
-    ko: '고른 파일에 저절로 백업해요. 파일을 다른 곳과 동기화되는 폴더에 두면 이 기기를 잃어도 남아요. 복구 코드는 파일과 다른 곳에 적어 두세요. 되찾으려면 파일과 코드가 둘 다 있어야 해요.',
-    en: 'The backup goes into the file you chose by itself. If that file is in a folder that is synced elsewhere, it stays even if you lose this device. Write the recovery code down somewhere else than the file; you need both to get your data back.',
+    ko: '고른 폴더에 이 기기의 백업 파일을 두고 저절로 고쳐 써요. 다른 곳과 동기화되는 폴더면 이 기기를 잃어도 남아요. 복구 코드는 폴더와 다른 곳에 적어 두세요. 되찾으려면 그 폴더와 코드가 둘 다 있어야 해요.',
+    en: 'This device keeps a backup file of its own in the folder you chose and updates it by itself. If the folder is synced elsewhere, it stays even if you lose this device. Write the recovery code down somewhere else than the folder; you need both to get your data back.',
   },
   writeDownStore: {
     ko: '잠근 백업을 앱의 저장소에 저절로 올려요. 복구 코드를 적어 두고, 다른 사이트에는 넣지 마세요. 이 코드만으로 데이터와 서명 열쇠를 다 쓸 수 있어요.',
@@ -945,11 +945,6 @@ export const SAY = {
     ko: '다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 백업 버튼을 눌러 그 데이터를 가져오세요. 두 기기의 데이터가 서로 다르면 어느 쪽으로 계속할지 물어봐요.',
     en: 'Another device goes on with this data, so nothing is sent from this one. To use this device, press the backup button and bring that data here. If the data of the two differs, you are asked which one goes on.',
   },
-  /** The same, found in the file this device writes by itself. */
-  otherDeviceFile: {
-    ko: '다른 기기가 이 데이터로 이어 쓰면서 고른 백업 파일에 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 그 파일로 복구한 뒤 백업 버튼을 눌러 새 파일을 고르세요.',
-    en: 'Another device goes on with this data and writes the backup file you chose, so nothing is sent from this one. To use this device, restore that file here, then press the backup button and choose a new file.',
-  },
   /** 'backup-first', 'backup-missing': nothing is in the store although this device had put its backup there. Another device can have gone on with it: nobody can say. */
   storeLost: {
     ko: '저장소에 이 기기의 백업이 없어서 이 기기에서는 보내지 않아요. 그동안 다른 기기에서 이어 썼다면 그 기기를 쓰고, 아니라면 백업 버튼을 눌러 다시 준비하세요.',
@@ -961,13 +956,27 @@ export const SAY = {
     en: 'Another device goes on with this data. If you use both, their data grows apart and cannot be put together again, so please use only one. To use this device all the same, press the same button once more.',
   },
   otherLost: {
-    ko: '다른 기기에서 이어 썼는데 그 기기의 백업이 저장소에 없어서 가져오지 못했어요. 그 기기에서 백업 파일을 만들어 여기서 복구해 주세요. 그 기기를 더 쓸 수 없으면, 백업 버튼을 한 번 더 눌러 이 기기의 예전 데이터로 이어 가세요.',
-    en: 'Another device went on with this data, and its backup is not in the app\'s store, so it could not be brought here. Please make a backup file on that device and restore it here. If you cannot use that device any more, press the backup button once more to go on with the older data of this one.',
+    ko: '다른 기기에서 이어 썼는데 그 기기의 백업이 백업을 두는 곳에 없어서 가져오지 못했어요. 그 기기에서 백업 파일을 만들어 여기서 복구해 주세요. 그 기기를 더 쓸 수 없으면, 백업 버튼을 한 번 더 눌러 이 기기의 예전 데이터로 이어 가세요.',
+    en: 'Another device went on with this data, and its backup is not where the backups go, so it could not be brought here. Please make a backup file on that device and restore it here. If you cannot use that device any more, press the backup button once more to go on with the older data of this one.',
   },
   /** 'backup-older', from the store: the device that wrote it moved its backups to a file (or stopped them) and goes on. */
   leftBehind: {
-    ko: '저장소의 백업은 예전 것이에요. 그것을 만든 기기가 그 뒤로는 저장소에 백업하지 않아요. 그 기기의 백업 파일이 있으면 그 파일로 복구해 주세요. 없으면 같은 버튼을 한 번 더 눌러 저장소의 예전 백업을 가져오세요.',
-    en: 'The backup in the app\'s store is an old one: the device that made it does not back up there any more. If you have a backup file of that device, please restore that file. If not, press the same button once more to bring the old one here.',
+    ko: '여기 있는 백업은 예전 것이에요. 그것을 만든 기기가 그 뒤로는 여기에 백업하지 않아요. 그 기기의 다른 백업 파일이 있으면 그 파일로 복구해 주세요. 없으면 같은 버튼을 한 번 더 눌러 예전 백업을 가져오세요.',
+    en: 'The backup there is an old one: the device that made it does not back up there any more. If you have another backup file of that device, please restore that file. If not, press the same button once more to bring the old one here.',
+  },
+  /** 'backup-gap' (I293): a file of this account in the folder cannot be read, and only a person knows whether another device was used. */
+  unreadBeside: {
+    ko: '백업 폴더에 지금 읽을 수 없는 백업 파일이 있어서 아무것도 보내거나 바꾸지 않았어요. 폴더가 아직 동기화되는 중이거나, 이 앱의 새 판이 만든 파일일 수 있어요. 다른 기기의 더 새로운 백업일 수도 있으니, 다른 기기에서도 썼다면 동기화가 끝난 뒤에 이 페이지를 새로 고치고 다시 눌러 주세요. 아니라면 지금 다시 눌러 그 파일 없이 계속하세요.',
+    en: 'There is a backup file in the backup folder that cannot be read now, so nothing was sent or changed. The folder may still be syncing, or a newer version of this app made the file. It can be a newer backup of another device: if you used another device as well, wait until the folder is synced, reload this page and press again. If not, press again now to go on without that file.',
+  },
+  /** 'backup-unreadable' and 'backup-not-found', from the folder. */
+  folderUnread: {
+    ko: '이 폴더의 백업 파일을 읽을 수 없어서 아무것도 바꾸지 않았어요. 폴더가 다 동기화됐는지 확인한 뒤 다시 해 주세요. 다른 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'The backup file in this folder cannot be read, so nothing was changed. Please check that the folder is fully synced and try again. If you have another backup file, restore that one.',
+  },
+  notInFolder: {
+    ko: '고른 폴더에 이 복구 코드의 백업이 없어요. 코드를 확인하고, 다시 눌러 백업이 든 폴더를 골라 주세요. 파일 이름의 네 글자가 같으면 같은 코드의 백업이에요.',
+    en: 'There is no backup for this recovery code in the folder you chose. Please check the code, press again and choose the folder your backups are in. Files with the same four characters in their names belong to one code.',
   },
   /** forgetBackup() on a device that was taken over from. */
   notYours: {

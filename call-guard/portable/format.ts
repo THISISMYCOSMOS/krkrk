@@ -51,7 +51,8 @@ export interface BackupPayload {
   writer?: Writer;
 }
 /** left (I198): the device that wrote it keeps its backups somewhere else since, and goes on: this one stays as it is. */
-export interface Writer { device: string; n: number; place?: string; left?: true; /** I273: while that device writes there, every request of it goes only once it is in here: nothing it did is missing. Absent: a file saved by hand, or written where requests go ahead of it. */ all?: true; /** I273: that device goes on from a backup made then, and nobody has said yet whether requests were made after it: whoever goes on from here is asked in its place. */ gap?: string }
+export interface Writer { device: string; n: number; place?: string; left?: true; /** I273: while that device writes there, every request of it goes only once it is in here: nothing it did is missing. Absent: a file saved by hand, or written where requests go ahead of it. */ all?: true; /** I273: that device goes on from a backup made then, and nobody has said yet whether requests were made after it: whoever goes on from here is asked in its place. */ gap?: string;
+  /** I291, only where each device has a file of its own (./start folderStore): what that device put there before, "<hash> <n>" (n 0: one it took over), and the devices it took over from, each with the number of its last envelope then; last: the number of the last one that held anything its device had not put there before. */ sent?: string[]; past?: Record<string, number>; last?: number }
 
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
 export const DEPLOYMENT = '(deploy)';
@@ -188,7 +189,8 @@ export function checkPayloadShape(x: unknown, outerV: number): BackupPayload {
   if (!Array.isArray(p.journal)) bad('journal is not a list');
   if (p.deployments !== undefined && !Array.isArray(p.deployments)) bad('deployments is not a list');
   if (p.requests !== undefined && !Array.isArray(p.requests)) bad('requests is not a list');
-  if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)) && (p.writer.left === undefined || p.writer.left === true) && (p.writer.all === undefined || p.writer.all === true) && (p.writer.gap === undefined || (isStr(p.writer.gap) && Number.isFinite(Date.parse(p.writer.gap)))))) bad('writer is not { device, n, place?, left?, all?, gap? }');
+  if (p.writer !== undefined && !(isObj(p.writer) && isStr(p.writer.device) && isGen(p.writer.n) && (p.writer.place === undefined || isStr(p.writer.place)) && (p.writer.left === undefined || p.writer.left === true) && (p.writer.all === undefined || p.writer.all === true) && (p.writer.gap === undefined || (isStr(p.writer.gap) && Number.isFinite(Date.parse(p.writer.gap))))
+    && (p.writer.sent === undefined || (Array.isArray(p.writer.sent) && p.writer.sent.every(isStr))) && (p.writer.past === undefined || (isObj(p.writer.past) && Object.values(p.writer.past).every(isGen))) && (p.writer.last === undefined || isGen(p.writer.last)))) bad('writer is not { device, n, place?, left?, all?, gap?, sent?, past?, last? }');
   if (p.untold !== undefined && (!Array.isArray(p.untold) || p.untold.some((k) => !isStr(k)))) bad('untold is not a list of keys');
   return p as unknown as BackupPayload;
 }
