@@ -15,6 +15,7 @@ import { BUSY, type Liveness } from '../src/core/types.ts';
 import { passwordOk } from '../portable/index.ts';
 import type { LockManagerLike, Vault } from '../vault/index.ts';
 import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNeed, type BackupScreen, type BackupStore, type Lang, type StartEnvironment, type StartOptions, type StartSession } from './index.ts';
+import { textOf } from './advice.ts';
 import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { fileLocks } from './filelocks.ts';
@@ -153,7 +154,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   };
   const pieces = wrap ? wrap(made) : made;
 
-  let vault!: Vault, cg!: StartSession, go = () => {};
+  let vault!: Vault, cg!: StartSession, go = () => {}, silent = false;
   /** What start/backup.ts keeps (Kept): only read here. */
   const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; confirmed?: unknown; other?: string; without?: string }>('backup');
   const isReady = (k: Awaited<ReturnType<typeof kept>>) => !!k?.without || (!!k?.code && !!k.place && k.confirmed === true);
@@ -175,12 +176,12 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
-  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then) => { go = then; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
+  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then, quiet) => { go = then; silent = quiet; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
   try {
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
     if (!isReady(k) && !passedOn(k)) {
-      if (byItself) { const why = await prepare(); if (why) process.emitWarning(`call-guard: ${why.text}`, { code: 'CALL_GUARD_BACKUP' }); } // (a store that is not there now: tried again at the first request)
+      if (byItself) { const why = silent ? { text: textOf('network-down', lang) } /* I301: it would only wait once more */ : await prepare(); if (why) process.emitWarning(`call-guard: ${why.text}`, { code: 'CALL_GUARD_BACKUP' }); } // (a store that is not there now: tried again at the first request)
       else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
     }
   } catch (e) { cg.stop(); throw e; }

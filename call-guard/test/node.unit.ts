@@ -122,6 +122,12 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   }
   const s = await openNode(w, o); assert.ok((await s.joinAsNew(SPEC, { votes: 0 })).ok, 'the next start joins'); await s.close(); ok('F27 an indexer that never answers: joining ends by itself, and the next start joins');
 }
+{ // I301: a new machine with the same secret, and an indexer that says nothing: the start does not wait a second time for its backup
+  const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, other = { ...w, dir: path.join(path.dirname(w.dir), 'data-2') }, never = () => new Promise<never>(() => {}); let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
+  const waits: string[] = [], warn = (x: any) => { waits.push(x.code); }; process.on('warning', warn); let asked = 0; const chain: any = { observe: never, genesis: never, anchor: () => { asked++; return never(); } };
+  s = await openNode({ ...other, env: { chain, timing: { startMs: 200 } } }, o); await new Promise((r) => setTimeout(r, 20)); process.off('warning', warn); assert.equal(asked, 0, 'not asked once more'); assert.ok(waits.includes('CALL_GUARD_BACKUP'), 'and it is said'); await s.close();
+  s = await openNode(other, o); assert.equal(await votes(s), 1, 'the next start goes on from the backup'); await s.close(); ok('I301 a new machine and a silent indexer: the start ends under its one limit, says that there is no backup yet, and the next start goes on from it');
+}
 { // I302: news of a request that was cut off comes once, and `recovered` has all of it, whatever this start still had to do
   for (const how of ['landed', 'open'] as const) for (const reads of [true, false]) {
     const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }; let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); writeFileSync(path.join(w.world, 'hold'), '');
