@@ -46,15 +46,18 @@ export const nodeRefused = (n: number, cause: unknown): Error => Object.assign(n
 /** send hands the bytes over, tx gives them. */
 export type HandOver = <T>(send: () => Promise<T>, tx: () => unknown) => Promise<T>;
 /**
- * Every hand-over of a page goes through this. A wallet that has forgotten the page is connected again and gets the same bytes once more (I252): they can land once only. One
- * that does not say why it failed: its node is asked. What the wallet did say ("no", locked, not allowed) and what the node said through it stand as they are.
+ * Every hand-over of a page goes through this. A wallet that has forgotten the page is connected again, asked which account it has now (another one may have been
+ * picked in that window: then it throws, and nothing is handed over, I285), and gets the same bytes once more (I252): they can land once only. One that does not say why it failed: its node is asked. What the wallet did say ("no", locked, not allowed) and what the node said through it stand as they are.
  */
-export function handsOver(d: { wallet?: { getConfiguration?(): Promise<unknown> } | undefined; connect: () => Promise<boolean>; height: () => Promise<number | undefined> }): HandOver {
+export function handsOver(d: { wallet?: { getConfiguration?(): Promise<unknown> } | undefined; connect: () => Promise<boolean>; account: () => Promise<unknown>; height: () => Promise<number | undefined> }): HandOver {
   const why = async (e: unknown, tx: () => unknown): Promise<never> => {
     if (typeof d.wallet?.getConfiguration !== 'function' || isNodeRejection(e) || wasNotSent(e) || /^(Permission)?Rejected$/.test(connectorError(e)?.code ?? '')) throw e;
     let timer: ReturnType<typeof setTimeout> | undefined; const late = new Promise<undefined>((r) => { timer = setTimeout(() => r(undefined), NODE_MS); });
     const n = await (async () => { const conf: any = await Promise.race([d.wallet!.getConfiguration!(), late]); return nodeRefuses({ uri: conf?.substrateNodeUri, tx: tx(), height: d.height }); })().catch(() => undefined).finally(() => clearTimeout(timer));
     throw n === undefined ? e : nodeRefused(n, e);
   };
-  return async (send, tx) => { try { return await send(); } catch (e) { return walletSaid(e) === 'lost' && await d.connect() ? send().catch((x) => why(x, tx)) : why(e, tx); } };
+  return async (send, tx) => {
+    try { return await send(); } catch (e) { if (walletSaid(e) !== 'lost' || !await d.connect()) return why(e, tx); }
+    await d.account(); return send().catch((x) => why(x, tx));
+  };
 }

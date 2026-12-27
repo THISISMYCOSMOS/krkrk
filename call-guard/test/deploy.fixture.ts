@@ -1,7 +1,7 @@
 // For test/deploy.*.ts: a device whose process can die before any one of its writes or hand-overs, a midnight-js-like deployment
 // builder (createUnprovenDeployTx), and a chain that can give a deployment any status. Built on test/start.fixture.ts.
 import assert from 'node:assert/strict';
-import { decode, encode } from '../src/core/codec.ts';
+import { decode } from '../src/core/codec.ts';
 import { randomBytes } from 'node:crypto';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type StartEnvironment, type StartOptions, type StartSession } from '../start/index.ts';

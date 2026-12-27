@@ -523,7 +523,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const providers = { ...given, config, privateStateProvider: vault };
   const liveness = env.liveness ?? webLocksLiveness(); // one for all the guards of this page: they wait for each other's work (I254)
   const t = env.timing ?? {}, connect = connector(networkId, t.connectMs !== undefined ? { ms: t.connectMs } : {});
-  const send = handsOver({ wallet: opts.wallet, connect: connect.again, height: async () => (await (chain).identity?.())?.height });
+  const send = handsOver({ wallet: opts.wallet, connect: connect.again, account: () => account('hand-over'), height: async () => (await (chain).identity?.())?.height });
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = Object.create(given.midnightProvider);
     providers.midnightProvider.submitTx = async (tx: unknown) => {

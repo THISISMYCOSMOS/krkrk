@@ -1297,6 +1297,11 @@ export const statusOf = (code: AdviceCode): CallStatus =>
           : code === 'unknown' ? 'unknown'
             : 'needs-person';
 
+/** I285: connected again at the hand-over, and the wallet is on another account now, or did not say which. The chain is asked before the next one like after any refusal. */
+export const whose = (e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } | undefined => {
+  const x = causesOf(e).find((y) => y instanceof AccountChangedError || y instanceof WalletSilentError); return x === undefined ? undefined : { ...adviceForError(x, c), status: 'refused' };
+};
+
 /**
  * I172: the wallet's own answer, by the step it came from. At balancing nothing was handed over: every answer is "not sent" for sure, also
  * a refusal, and the next press goes at once. submitting: the wallet had the finished transaction, so nothing here says "not sent"; what this
@@ -1305,7 +1310,7 @@ export const statusOf = (code: AdviceCode): CallStatus =>
  */
 export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false): { status: CallStatus; advice: Advice; sendAgain: boolean } | undefined {
   const a = (status: CallStatus, code: AdviceCode, sendAgain: boolean, what?: keyof typeof SAY) => ({ status, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain });
-  const said = walletSaid(e);
+  const said = walletSaid(e), other = submitting ? whose(e, c) : undefined; if (other) return other;
   if (submitting) return said === 'locked' ? a('refused', 'wallet-locked', true, 'lockedRefused') : said === 'not-allowed' ? a('refused', 'wallet-permission', false) : said === 'removed' ? a('refused', 'wallet-permission', false, 'siteRemoved') : undefined;
   switch (said) {
     case 'no': return a('not-sent', 'wallet-refused', true, 'notApproved');
@@ -1491,6 +1496,6 @@ export function adviceForPaymentError(e: unknown, c: AdviceContext, minutes?: nu
   if (name(e) === 'PaymentMismatchError') return pick({ advice: paymentAdvice('app-bug', c, 'payMismatch'), sendAgain: false });
   if (e instanceof CallNotStoredError) return pick(adviceForPayment({ outcome: e.outcome, minutes, ...(e.entry?.scope !== undefined ? { scope: e.entry.scope } : {}), ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}) }, c));
   if (e instanceof PendingCallError) return pick({ advice: paymentAdvice('previous-call-open', c, 'payOpen'), sendAgain: false });
-  if (wasRefused(e)) return pick(adviceForPayment({ outcome: 'pending', refused: true }, c));
+  if (wasRefused(e)) return whose(e, c) ?? pick(adviceForPayment({ outcome: 'pending', refused: true }, c));
   return adviceForError(e, c);
 }

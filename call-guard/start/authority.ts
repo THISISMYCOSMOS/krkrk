@@ -17,7 +17,7 @@ import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outc
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
-import { adviceForError, adviceForStall, BackupFirstError, codeOfCause, SAY, statusOf, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForError, adviceForStall, BackupFirstError, codeOfCause, SAY, statusOf, whose, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
 import { TurnCancelledError } from './wallet.ts';
 import { answered } from './soon.ts';
@@ -236,7 +236,7 @@ export function createAuthority(d: AuthorityDeps) {
           if (last.is === 'replaced') return last.hash === hash ? yes() : no('authority-replaced', false, why('an earlier replacement landed first; the key given now was not used'));
           if (last.is === 'gone') return no('authority-not-replaced', true, failed ?? why('the replacement did not get onto the chain'));
           if (last.is === 'elsewhere') return no('authority-elsewhere', false, failed ?? why('the key was replaced elsewhere'));
-          if (back && failed !== undefined && last.is === 'open') { look(); return no('authority-refused', true, failed); }
+          if (back && failed !== undefined && last.is === 'open') { look(); return { ...no('authority-refused', true, failed), ...whose(failed, ctx) }; } // (I285)
           if (performance.now() > until) { look(); const r = no('authority-checking', false, failed ?? why('not on chain yet')); return last.outdated ? { ...r, status: 'needs-person', advice: unread() } as AuthorityOutcome : r; }
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }

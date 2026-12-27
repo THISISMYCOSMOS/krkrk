@@ -61,6 +61,12 @@ for (const a of ACTS) { // it forgot the page between the last question and the 
   const r = await x.press(); assert.ok(r.ok, `${a.row}: ${codeOf(r)}`); assert.equal(l.connects, 1); assert.equal(ids[0], ids[1], 'another transaction'); await x.end(); x.w.stop();
 }
 ok('forgotten right before the hand-over: connected again, and the very same transaction goes');
+for (const a of ACTS) { // I285: and another account was picked in that window: these bytes were made for the one before. Its wallet does not get them
+  const { x, l, f } = await begin(a); const ids: string[] = []; let once = true; f.submit = (id) => { ids.push(id); if (once) { once = false; l.state = 'forgot'; l.then = OTHER; throw LOST(); } };
+  const all = x.w.all().length, r = await x.press(); assert.equal(ids.length, 1, `${a.row}: handed to the wallet of another account: ${codeOf(r)}`); assert.equal(x.w.all().length, all); assert.ok(!r.ok); assert.equal(r.advice.code, 'other-account', `${a.row}: ${codeOf(r)}`); sentence(r.advice);
+  l.then = undefined; f.account = ACCOUNT; await wait(8); await x.follow(); x.w.stop();
+}
+ok('forgotten right before the hand-over, and connected again with another account: it is not handed over');
 
 for (const a of ACTS) { // I251
   const { x, f } = await begin(a); f.window = { then: (_: any, no: any) => Promise.reject(NO_DUST()).then(undefined, no) }; if (a.row === 'pay') { /* (its window is makeTransfer's) */ }
