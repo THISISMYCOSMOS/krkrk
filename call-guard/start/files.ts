@@ -1,8 +1,7 @@
 // call-guard/start/node: what a browser keeps in IndexedDB, as files (INVARIANTS I223, I224): the second place of every stored value, the
 // official Level store in a folder, and a folder for the backups. Whatever is said to be written is on the disk by then: a file is
 // written beside its name, fsynced, given its name, and the folder is fsynced.
-import { createHash } from 'node:crypto';
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal } from '../src/seal.ts';
@@ -10,6 +9,7 @@ import { syncDir } from '../src/journal/file.ts';
 import { linkNew, readOrNull } from '../src/lock/lockfile.ts';
 import type { CopyStore, LockManagerLike, StateCopy } from '../vault/index.ts';
 import type { Aside, AsideStore } from './aside.ts';
+import { folderStore as inFolder } from './autofile.ts';
 import type { BackupStore } from './place.ts';
 
 const any = () => globalThis.crypto.randomUUID();
@@ -99,57 +99,13 @@ export function levelIn(folder: string, locks: LockManagerLike, waitMs = 10_000)
   } as any)(folder) as Level<string, any>;
 }
 
-const NO_LINKS = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EMLINK', 'EINVAL']);
 /**
- * A backupStore that is a folder (I224): another disk, a mounted share, a folder something else copies away. Each write is a file of its
- * own, `<id>.<number>.cgbackup`; the highest number is what is there. A name can be given once only, so of two that write over the
- * same one, one is told that the other was first (ifVersion), also from two machines on one share. `"deleted"`: taken away.
+ * A backupStore that is a folder (I224, I290): another disk, a mounted share, a folder something else copies away. The same as the folder a person picks in a browser
+ * (autofile.ts): each device has one file there, written beside its name and then given it, and nobody else's is ever written over or taken away.
  */
-export function folderStore(dir: string): BackupStore {
-  const GONE = '"deleted"';
-  type There = { n: number; text: string; version: string };
-  const nameOf = (id: string, n: number) => path.join(dir, `${id}.${String(n).padStart(10, '0')}.cgbackup`);
-  const numbers = (id: string) => readdirSync(dir).flatMap((f) => { const m = f.startsWith(`${id}.`) && /^\.(\d{10})\.cgbackup$/.exec(f.slice(id.length)); return m ? [Number(m[1])] : []; }).sort((a, b) => b - a);
-  const whole = (text: string) => { try { JSON.parse(text); return true; } catch { return false; } };
-  /** The newest one that is there in full (on a disk without hard links one can be half written). */
-  const look = (id: string): { top: number; now: There | null } => {
-    for (let i = 0; ; i++) { // (taken away between the listing and the reading: somebody wrote a newer one)
-      const all = numbers(id); let moved = false;
-      for (const n of all) {
-        const text = readOrNull(nameOf(id, n)); if (text === null) { moved = true; break; }
-        if (whole(text)) return { top: all[0], now: { n, text, version: `${n}-${createHash('sha256').update(text).digest('hex').slice(0, 16)}` } };
-      }
-      if (!moved || i > 50) return { top: all[0] ?? 0, now: null };
-    }
-  };
-  /** Number n is this text. false: somebody was first. */
-  const add = (id: string, n: number, text: string): boolean => {
-    const f = nameOf(id, n), tmp = beside(f, text);
-    try { linkSync(tmp, f); }
-    catch (e: any) {
-      if (e?.code === 'EEXIST') return false; if (!NO_LINKS.has(e?.code)) throw e;
-      let fd: number; try { fd = openSync(f, 'wx', 0o600); } catch (x: any) { if (x?.code === 'EEXIST') return false; throw x; }
-      try { writeAll(fd, text); fsyncSync(fd); } finally { closeSync(fd); }
-    } finally { drop(tmp); }
-    syncDir(dir);
-    // it was read a while ago: others may have gone past this number meanwhile, and taken the older ones away
-    if (numbers(id)[0] !== n) { drop(f); return false; }
-    return true;
-  };
-  const older = (id: string, n: number) => { for (const x of numbers(id)) if (x < n) drop(nameOf(id, x)); };
-  /** One write over exactly what is there. */
-  const over = (id: string, text: string, ifVersion: string | null | undefined) => {
-    const { top, now } = look(id), there = now && now.text !== GONE ? now.version : null;
-    if (ifVersion !== undefined && ifVersion !== there) return null;
-    if (!add(id, top + 1, text)) return null;
-    older(id, top + 1); return `${top + 1}-${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;
-  };
-  return {
-    async get(id) { const { now } = look(id); return now && now.text !== GONE ? { text: now.text, version: now.version } : null; },
-    async put(id, text, { ifVersion } = {}) { const version = over(id, text, ifVersion); return version === null ? { ok: false, conflict: true } : { ok: true, version }; },
-    async delete(id, { ifVersion } = {}) {
-      const { now } = look(id); if (!now || now.text === GONE) return { ok: true };
-      return over(id, GONE, ifVersion ?? now.version) === null ? { ok: false, conflict: true } : { ok: true };
-    },
-  };
-}
+export const folderStore = (dir: string): BackupStore => inFolder({
+  names: async () => readdirSync(dir, { withFileTypes: true }).filter((f) => !f.isDirectory()).map((f) => f.name),
+  read: async (name) => readOrNull(path.join(dir, name)),
+  async write(name, text) { const f = path.join(dir, name), tmp = beside(f, text); try { renameSync(tmp, f); } catch (e) { drop(tmp); throw e; } syncDir(dir); },
+  async remove(name) { rmSync(path.join(dir, name), { force: true }); syncDir(dir); },
+});

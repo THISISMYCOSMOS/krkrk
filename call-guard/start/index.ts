@@ -39,7 +39,7 @@ import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type Back
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
-import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
+import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
@@ -174,8 +174,8 @@ export interface StartEnvironment {
   sameDeploy?: SameDeploy;
   /** What replaceAuthority() takes from midnight-js and the ledger (default: the packages). */
   authority?: AuthorityTools;
-  /** The file setUpBackup() lets the browser write by itself (default: the browser's file window; with `journal` and without it: none). */
-  autoFile?: AutoFile;
+  /** The folder in which setUpBackup() lets the browser keep a file by itself (default: the browser's window for a folder; with `journal` and without it: none). */
+  autoFile?: AutoFolder;
   /** Which set of stores counts (start/aside.ts, I245; default: an IndexedDB of its own). Whoever gives it gives the stores of that set too. */
   aside?: AsideStore;
   /** ./node: a program, with nobody at a button. A few sentences say something else then. */
@@ -615,7 +615,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** The journal without what this page has said already: a backup made in that moment has no more to tell than one made after it. */
   const untold = (j: JournalStore, g: () => Pick<typeof guard, 'toldOf'> | undefined): JournalStore => new Proxy(j, { get: (o: any, k) => (k === 'list' ? async () => { const l = await o.list(); return { ...l, entries: l.entries.filter((e: JournalEntry) => !g()?.toldOf(e)) }; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   const missing = new Set<string>(); // contracts this page could not join for want of a state
-  const auto = env.autoFile ?? (env.journal ? undefined : autoFile(idbAuto(`${base}-autofile`, `${networkId} ${vault.scope}`)));
+  const auto = env.autoFile ?? (env.journal ? undefined : autoFolder(idbAuto(`${base}-autofile`, `${networkId} ${vault.scope}`)));
   const backups = createBackups({
     missing,
     name, networkId, vault, journal: untold(journal, () => guard), ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
@@ -993,7 +993,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
-    restoreBackup, takeOver: async () => (opts.backupStore ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
+    restoreBackup, takeOver: async () => (opts.backupStore || auto?.able ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
     get recovered() { transfers.heard(firstKeys); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
