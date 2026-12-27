@@ -291,13 +291,15 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 const voting = await cg.join(spec, {
   adopt: async ({ accountId }) => {
     const at = old.forContract(spec.contractAddress);
-    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress) };
+    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress), journal: null }; // createCallGuard를 쓰던 앱이면 journal: 그 일지
   },
 });
 ```
 
 - **언제 옮기나.** 이 기기가 그 계약·그 이름의 데이터를 한 번도 가진 적이 없고, 끊긴 복구도 없을 때만이에요. 두 탭이 함께 열려도 한 탭만 묻고, 복구가 도는 동안에는 기다려요([INVARIANTS](INVARIANTS.md) I180). 계약이 그 주소에 있는지 먼저 봐요.
-- **무엇을 주나.** `{ state, signingKey }`. 예전 저장소에 서명 키가 없으면 `signingKey: null`이라고 적어야 해요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 배포한 사람이 계약의 관리 키를 잃어요. 데이터가 없으면 `null`을 돌려주세요. 그러면 `state-missing` 그대로예요.
+- **무엇을 주나.** `{ state, signingKey, journal }`. 예전 저장소에 서명 키가 없으면 `signingKey: null`이라고 적어야 해요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 배포한 사람이 계약의 관리 키를 잃어요. 데이터가 없으면 `null`을 돌려주세요. 그러면 `state-missing` 그대로예요.
+- **`createCallGuard`를 쓰던 앱이면 그 일지도 주세요.** `journal`에 그때 `createCallGuard`에 준 일지를 같은 폴더(이름)와 비밀번호로 열어 넣어요: Node는 `new FileJournalStore(폴더, 비밀번호)`, 브라우저는 `new IndexedDbJournalStore(이름, 비밀번호)`. 결과를 모르는 요청, 들어갔는데 말해 주지 못한 요청이 그대로 이어져요. 쓴 적이 없으면 `null`이라고 적어요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 이미 들어간 요청이 한 번 더 나갈 수 있어요(I261).
+- **옛 일지를 못 읽거나 예전 판이 아직 요청을 만드는 중이면** 문장과 함께 멈추고 아무것도 쓰지 않아요. 그 페이지에서는 `joinAsNew()`도 지나가지 못해요. 비공개 상태가 없는 계약은 `{ journal }`만 주면 돼요. 옛 일지는 읽기만 해요. `adopt`는 옮긴 뒤에도 계속 주세요: 예전 판으로 잠시 돌아가서 보낸 요청도 다음에 이어받아요.
 - **`accountId`.** 지금 지갑 계정의 코인 공개키예요. 예전 저장소가 계정을 나누지 않았다면 다른 사람의 데이터인지 여기서 확인하세요.
 - **읽다가 실패하면.** 던지거나 30초 안에 답하지 않으면 `join-failed`이고 아무것도 쓰지 않아요. "처음 참여"를 권하지 않아요. 다시 열면 또 물어요.
 - **예전 저장소의 비밀번호를 사람이 친다면.** 한글·악센트 글자는 키보드마다 다른 꼴(NFC·NFD)로 들어와서, 맞게 쳐도 공식 저장소가 안 열릴 수 있어요. `adopt` 안에서 친 그대로, `normalize('NFC')`, `normalize('NFD')`를 차례로 열어 보세요. 안 열리면 던지세요: `join-failed`이고 아무것도 쓰지 않아요.
@@ -363,7 +365,7 @@ const enter = async (room) => {
 ```ts
 // recipe: redeployed
 const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
-  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null }) });
+  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null, journal: null }) });
 ```
 
 새 계약의 원장은 비어 있으니, 원장과 맞아야 하는 칸(이미 투표함 같은 표시)은 앱이 첫 값으로 바꿔서 줘야 해요.

@@ -291,13 +291,15 @@ When an app that has users adds call-guard, their private data is still in the o
 const voting = await cg.join(spec, {
   adopt: async ({ accountId }) => {
     const at = old.forContract(spec.contractAddress);
-    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress) };
+    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress), journal: null }; // an app that used createCallGuard: its journal
   },
 });
 ```
 
 - **When it is moved.** Only when this device never held data for that contract and name, and no restore was cut off. With two tabs open, one asks; while a restore runs, it waits ([INVARIANTS](INVARIANTS.md) I180, Korean). Whether the contract is at that address is looked at first.
-- **What it gives.** `{ state, signingKey }`. When the old store has no signing key, say so with `signingKey: null`; left out, it stops with `app-config`: moved without it, the deployer would lose the key that maintains the contract. When there is no data, return `null`, and `state-missing` stays as it is.
+- **What it gives.** `{ state, signingKey, journal }`. When the old store has no signing key, say so with `signingKey: null`; left out, it stops with `app-config`: moved without it, the deployer would lose the key that maintains the contract. When there is no data, return `null`, and `state-missing` stays as it is.
+- **An app that used `createCallGuard` gives its journal too.** `journal` is the store that was given to `createCallGuard`, opened with the same folder (name) and password: `new FileJournalStore(folder, password)` in Node, `new IndexedDbJournalStore(name, password)` in a browser. Requests whose outcome is not known, and ones that landed and nobody was told of, go on here. Say `null` if the app never used it. Left out, it stops with `app-config`: moved without it, a request that is in a block could be sent a second time (I261).
+- **When the old journal cannot be read, or the version before is still making a request,** it stops with a sentence and nothing is written; `joinAsNew()` does not go past it on that page either. For a contract without private state, `{ journal }` is all there is to give. The old journal is only read. Keep giving `adopt` after the move: what somebody sent from the older version in between is taken over the next time.
 - **`accountId`.** The coin public key of the wallet account in use. If the old store did not keep accounts apart, check here that the data is this person's.
 - **When reading fails.** If it throws, or gives no answer in 30 s, that is `join-failed` and nothing is written. The person is not told to join as new. It is asked again the next time.
 - **When a person types the password of the old store.** Accented and Korean letters arrive in one of two forms (NFC, NFD) depending on the keyboard, so the official store may stay shut for the right password. Inside `adopt`, try it as typed, then `normalize('NFC')`, then `normalize('NFD')`. If none opens it, throw: that is `join-failed`, and nothing is written.
@@ -363,7 +365,7 @@ const enter = async (room) => {
 ```ts
 // recipe: redeployed
 const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
-  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null }) });
+  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null, journal: null }) });
 ```
 
 The ledger of the new contract is empty, so what has to agree with the ledger (a mark like "has voted") must be given as its first value by the app.

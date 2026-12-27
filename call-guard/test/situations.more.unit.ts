@@ -237,5 +237,6 @@ const jobs = [
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, run: (x: X) => JOIN[col](x, row) }))),
   ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })), { row: 'cancel', col: 's-old', run: stopOld },
 ];
+export const MORE_ROWS = ROWS;
 export const MORE: Job[] = jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } }));
 if (process.argv[1]?.endsWith('situations.more.unit.ts')) await cells('b', MORE);

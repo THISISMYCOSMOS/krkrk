@@ -25,7 +25,7 @@ import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
 import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
-import { nodeLiveness, ownerState } from '../lock/owner.ts';
+import { nodeLiveness, ownerState, surelyAlive } from '../lock/owner.ts';
 import { changeLock, linkNew, readOrNull } from '../lock/lockfile.ts';
 
 /** fsync a directory so a create/rename/unlink in it survives an OS crash. Platforms that can't (Windows: EISDIR/EPERM on
@@ -336,7 +336,8 @@ export class FileJournalStore implements JournalStore {
     if (typeof r?.at !== 'number' || typeof r?.pid !== 'number') return true;
     const now = Date.now(), who = ownerState(r);
     if (who === 'gone') return true;
-    if (who === 'alive' && !frozen) return false; // it may be anywhere between its check and its write: only its end frees this one
+    // it may be anywhere between its check and its write: only its end frees this one. One that stood still for hours too, where it is sure that it is there (I263)
+    if (who === 'alive' && (!frozen || surelyAlive(r))) return false;
     if (now - r.at > staleMs) return true;
     return r.at < now - uptime() * 1000; // taken before the last boot
   }

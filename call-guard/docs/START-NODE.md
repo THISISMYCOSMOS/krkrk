@@ -50,7 +50,7 @@ async function vote(choice: number) {
 - **다시 부르는 코드를 둘 때.** `r.sendAgain`이 참일 때만 다시 불러요. 아니면 `onChange`를 기다려요. 무조건 다시 부르면 "이미 됐어요"를 들은 다음에 한 번 더 보내요.
 - **새 기계.** `dir`이 비어 있고 같은 `RECOVERY_CODE`와 `BACKUP_DIR`이면 가장 새로운 백업에서 스스로 이어 가요. 이미 쓰던 `dir`은 스스로 넘겨받지 않아요. 다른 기계가 이어 갔다면 요청이 `changed-elsewhere`로 멈추고, 여기서 하려면 `cg.takeOver()`를 불러요.
 - **프로세스 여럿.** 한 컴퓨터에서 같은 `dir`을 함께 써도 돼요(`worker_threads`도). 컴퓨터가 다르면 `dir`을 나누지 마세요. 지갑 계정 하나는 한 번에 한 기계에서만 써요.
-- **이미 쓰던 Node 앱에 넣을 때.** 새 `dir`로 시작하고 `cg.join(spec, { adopt })`로 예전 상태와 관리 키를 옮겨요([쓰는 법](START-DETAILS.md#쓰던-데이터-옮겨-오기-adopt)). `createCallGuard`를 쓰던 앱은 그 전에 예전 코드로 `guard.reconcile()`을 불러 `guard.pending()`이 비게 하세요. 열린 요청은 옮겨지지 않아요.
+- **이미 쓰던 Node 앱에 넣을 때.** 새 `dir`로 시작하고 `cg.join(spec, { adopt })`로 예전 상태와 관리 키를 옮겨요([쓰는 법](START-DETAILS.md#쓰던-데이터-옮겨-오기-adopt)). `createCallGuard`를 쓰던 앱은 `adopt`가 그때의 일지도 주게 하세요: `journal: new FileJournalStore(폴더, 비밀번호)`. 결과를 모르는 요청도 이어져요. 예전 프로세스는 먼저 끝내세요. 요청을 만들고 있으면 문장과 함께 멈춰요.
 - **걸리는 시간.** 요청마다 백업 하나를 쓰고 기다려요. 시험한 컴퓨터에서 가짜 지갑으로 요청 하나가 0.4~0.8초였어요(증명과 블록은 빼고). 같은 `dir`에서 다른 프로세스가 함께 요청하면 하나에 2~3초였어요.
 - **끝나는 프로그램**은 마지막에 `await cg.close()`를 불러요. 적고 있던 백업을 마치고 닫아요.
 - **백업할 곳이 안 닿으면** 시작할 때 경고(`CALL_GUARD_BACKUP`)를 내고, 첫 요청 때 다시 해 봐요. 그때도 안 되면 보내지 않고 `backup-first`라고 해요.

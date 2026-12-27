@@ -4,6 +4,7 @@ import { nodeLiveness } from './lock/owner.ts';
 import { InflightRegistry } from './inflight.ts';
 import { MemoryJournalStore } from './journal/memory.ts';
 import type { JournalStore } from './core/types.ts';
+import { sayNoScopeNow } from './say-scope.ts';
 
 export type NodeGuardOptions = Omit<GuardOptions, 'liveness' | 'coinCheck'> & {
   coinCheck?: boolean | InflightRegistry; liveness?: GuardOptions['liveness'];
@@ -23,6 +24,7 @@ export function createCallGuard(providers: any, { oneProcess, ...opts }: NodeGua
   if (!opts.liveness && !oneProcess && opts.journal && typeof opts.journal.hold !== 'function' && !(opts.journal instanceof MemoryJournalStore)) {
     throw new Error('call-guard: this journal has no hold(), so two processes (or worker threads) that share it could settle and send one request at the same time. Use FileJournalStore, add hold() to your store (docs/JOURNAL-FORMAT.md), or give oneProcess: true if only one process ever uses it');
   }
+  sayNoScopeNow(opts);
   void sameJournal(providers?.privateStateProvider, opts.journal).catch(() => { /* not known: nothing to say */ });
   const coinCheck = !opts.coinCheck ? false : opts.coinCheck instanceof InflightRegistry ? opts.coinCheck : new InflightRegistry();
   return createGuardCore(providers, { ...opts, coinCheck, liveness: opts.liveness ?? nodeLiveness(opts.maxBuildMs) });

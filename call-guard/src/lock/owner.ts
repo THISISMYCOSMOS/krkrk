@@ -49,6 +49,9 @@ export function ownerState(o: Partial<Owner>): 'alive' | 'gone' | 'unknown' {
   return 'alive';
 }
 
+/** ownerState() 'alive' is this very process and thread, not another one that has its pid by now: only Linux says when they started (I263). */
+export const surelyAlive = (o: Partial<Owner>): boolean => LINUX && typeof o.start === 'string' && o.start[0] === 't' && ownerState(o) === 'alive';
+
 /** Is the call that owns a pre-submit entry still running? */
 export function ownerAlive(o: Owner, updatedAt: string, maxBuildMs: number, now = Date.now()): boolean {
   if (now - new Date(updatedAt).getTime() > maxBuildMs) return false;

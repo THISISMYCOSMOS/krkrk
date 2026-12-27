@@ -11,7 +11,7 @@
 //    (`<lock>.gate`, src/lock/lockfile.ts) and is always behind everybody who is there, so whoever once has the lock keeps it until its
 //    file goes: when it is done, or when its owner is gone (then anybody may take the file away: it has a name of its own).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, readlinkSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { ownerState, thisOwner } from '../src/lock/owner.ts';
@@ -24,6 +24,8 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0
 const gone = (f: string) => { try { rmSync(f, { force: true, recursive: true }); } catch { /* in use elsewhere: the next one does it */ } };
 /** The pid namespace (a container has its own): with pid and start time it names a process of this machine. */
 const SPACE = (() => { try { return readlinkSync('/proc/self/ns/pid'); } catch { return ''; } })();
+/** This start of this machine: containers on one machine have the same, whatever they are called. */
+const BOOT = (() => { try { return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch { return ''; } })();
 type Mode = 'shared' | 'exclusive';
 interface Ticket { file: string; lock: string; seq: number; mode: Mode; run: string }
 const FIRST = 1e12, pad = (n: number) => String(n).padStart(14, '0');
@@ -38,11 +40,14 @@ export interface Presence {
   isGone(run: string): Promise<boolean>;
 }
 
-/** See the header. One per folder and thread: two copies of this package, and two calls, share it. */
-function levelPresence(dir: string): Presence {
-  const at = path.join(dir, 'alive'), owner = thisOwner(), run = any();
+/** I264: none of this holds between computers (a lock may not be seen there, a new file only later), and nobody would notice. So every thread touches its record while it lives, and who comes later and sees one of another computer move says so. */
+const sayOther = (dir: string, host: string) => process.emitWarning(`call-guard: ${dir} is in use on another computer right now (${host}). Processes on several computers cannot share this folder: they do not see each other's locks for certain, so a request can be sent twice and a state can be written over. Use a folder on a disk of each computer, and only one of them at a time for one wallet account.`, { code: 'CALL_GUARD_OTHER_HOST' });
+/** See the header. One per folder and thread: two copies of this package, and two calls, share it. (beatMs, me: for tests.) */
+export function levelPresence(dir: string, beatMs = 5_000, me: { host?: string; boot?: string } = {}): Presence {
+  const at = path.join(dir, 'alive'), owner = { ...thisOwner(), ...(me.host ? { host: me.host } : {}) }, boot = me.boot ?? BOOT, run = any();
   let up: Promise<string> | undefined, kept: Level | undefined; // (kept: an open database nobody refers to is closed)
   const over = new Set<string>(), asking = new Map<string, Promise<boolean>>();
+  const card = (r: string) => path.join(at, `${r}.json`), moved = (r: string) => { try { return statSync(card(r)).mtimeMs; } catch { return 0; } }, elsewhere = (w: any) => !!w && (w.boot && boot ? w.boot !== boot : w.host !== owner.host);
   const who = (r: string) => { try { return JSON.parse(readFileSync(path.join(at, `${r}.json`), 'utf8')); } catch { return null; } };
   /** Asked of the system: a database that is open somewhere cannot be opened. */
   const free = async (r: string): Promise<boolean> => {
@@ -67,9 +72,12 @@ function levelPresence(dir: string): Presence {
     me: () => (up ??= (async () => {
       mkdirSync(at, { recursive: true });
       kept = new Level(path.join(at, run)); await kept.open();
-      writeFileSync(path.join(at, `${run}.json`), JSON.stringify({ ...owner, space: SPACE }));
+      const write = () => writeFileSync(card(run), JSON.stringify({ ...owner, space: SPACE, boot })); write();
+      setInterval(() => { try { const t = new Date(); utimesSync(card(run), t, t); } catch { try { write(); } catch { /* next time */ } } }, beatMs).unref();
+      const there = readdirSync(at).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, 32)).filter((r) => elsewhere(who(r))), was = there.map((r) => [r, moved(r), who(r)?.host] as const);
+      if (was.length) setTimeout(() => { const live = was.find(([r, t]) => moved(r) !== t && moved(r) !== 0); if (live) sayOther(dir, String(live[2])); for (const [r, t] of was) if (moved(r) === t) void isGone(r).catch(() => {}); }, 2.5 * beatMs).unref();
       // what ended processes left (one without its .json is just being made, or was cut there)
-      void (async () => { for (const x of new Set(readdirSync(at).map((f) => f.slice(0, 32)))) if (/^[0-9a-f]{32}$/.test(x) && (who(x) || Date.now() - statSync(path.join(at, x)).mtimeMs > 3_600_000)) await isGone(x); })().catch(() => {});
+      void (async () => { for (const x of new Set(readdirSync(at).map((f) => f.slice(0, 32)))) if (!there.includes(x) && /^[0-9a-f]{32}$/.test(x) && (who(x) || Date.now() - statSync(path.join(at, x)).mtimeMs > 3_600_000)) await isGone(x); })().catch(() => {});
       return run;
     })().catch((e) => { up = undefined; throw e; })),
   };

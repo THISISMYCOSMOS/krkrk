@@ -30,7 +30,9 @@ export const NEVER: Never[] = [
   { path: 'n', rows: ['docs'], cols: ['p-fresh'], why: 'START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요', at: 'docs/START-NODE.md :: callTx.vote(choice)' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
   { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'n', rows: Object.keys(ROWS), cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄)', at: 'start/node.ts :: <name>-call-guard/journal' },
+  { path: 'n', rows: ['deploy', 'key', 'pay', 'steps'], cols: ['s-old'], why: '0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요', at: 'start/node.ts :: <name>-call-guard/journal' },
+  { path: 'n', rows: ['cancel'], cols: ['s-old'], why: '예전 판이 요청을 만들고 있는 동안에는 옮겨 오기가 문장과 함께 멈춰요. 넘긴 요청만 넘어오고, 그것은 그만둘 수 없어요', at: 'start/adopt.ts :: the version before is at work' },
+  { path: 'n', rows: ['docs'], cols: ['s-old'], why: 'START-NODE의 예시는 새로 만드는 앱이에요. 쓰던 앱을 옮기는 것은 "옮겨 오기" 줄이 봐요', at: 'docs/START-NODE.md :: callTx.vote(choice)' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
