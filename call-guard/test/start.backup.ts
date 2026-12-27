@@ -287,11 +287,11 @@ let fileMid: File; const B = device(io, 'B');
   const e = await E.open(), f = await F.open(); assert.ok((await e.restoreBackup(start.file, start.code)).ok); edit(w, (x) => { x.landOnSubmit = false; }); await call.vote('yes'); const mid = made(await d.makeBackup());
   assert.ok((await f.restoreBackup(mid.file, mid.code)).ok); edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; }); await d.recover(); await f.recover();
   await (await joined(e)).vote('no'); // this device never heard of the call in that file
-  const r = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(r), [false, 'backup-older']); assert.equal(r.advice.text, SAY.olderCall.en, 'not "just go on"'); assert.equal((await state(e)).votes, 1);
+  const r = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(r), [false, 'backup-parted'], 'the chain shows that call: the backup has something this device lacks (I272)'); assert.equal(r.advice.text, textOf('backup-parted', 'en'), 'not "newer"'); assert.equal((await state(e)).votes, 1);
   // the device that made it, and one that brought the call along earlier: they settled it themselves
   assert.deepEqual(said(await d.restoreBackup(mid.file, mid.code)), [true, 'backup-older']); const g = await joined(f); await g.vote('no'); await g.vote('no'); assert.ok((await state(f)).votes >= 2);
   const again = await f.restoreBackup(mid.file, mid.code); assert.deepEqual(said(again), [true, 'backup-older']); assert.equal(again.advice.text, textOf('backup-older', 'en')); await call.vote('no'); assert.deepEqual(said(await d.restoreBackup(mid.file, mid.code)), [true, 'backup-older']); for (const x of [d, e, f]) x.stop();
-  ok('I53: a file older than the device that carries a call which was open: "just go on" only where this device knows what became of that call (it made the file, holds just that result, or took the call along); else: keep the file, tell the team');
+  ok('I53: a file older than the device that carries a call which was open: "just go on" only where this device knows what became of that call (it made the file, holds just that result, or took the call along); else the chain is asked, and it is the person who chooses');
 }
 { // a file of which one contract parts and the other is new here: both said, the code and the reminder follow
   const w = memoryWorld(), D = device(w), E = device(w); const d = await D.open(); await newcomer(d, SPEC, 'first'); await newcomer(d, SPEC2, 'second'); const f = made(await d.makeBackup());
@@ -342,6 +342,7 @@ let fileMid: File; const B = device(io, 'B');
     ['true restored none underWay', [row('carried', { outcome: 'pending' })]], ['true restored none', [row('carried', { outcome: 'stored' })]], ['true restored none otherKey', [row('fresh'), key('diverged')]], ['true backup-same none otherKey', [row('same'), key('unknown')]], ['true restored none', [key('fresh')]], ['false backup-parted none', [key('diverged')]],
   ];
   for (const [want, rows, applied] of table) assert.equal(say(rows, applied), want);
+  for (const [fate, want] of [['landed', 'backup-parted'], ['open', 'backup-older olderCall'], ['gone', 'backup-older']] as const) { const s = sayOfReport({ rows: [row('older', { carriedHash: 'h', device: { stateHash: 'x' } })], applied: 'all' }, () => false, () => fate); assert.equal([s.code, ...(s.what ? [s.what] : [])].join(' '), want); assert.equal(s.ok, fate === 'gone'); } // I272
   for (const [why, want] of Object.entries({ file: 'backup-unreadable', contents: 'backup-unreadable', password: 'backup-code-other', account: 'backup-other-account', network: 'backup-other-network', restarted: 'backup-other-network' })) assert.equal(sayOfReport({ rows: [{ verdict: 'foreign', changed: false, detail: '', why }] as any, applied: 'none' }).code, want);
   for (const lang of ['ko', 'en'] as const) for (const t of [...ADVICE_CODES.map((c) => textOf(c, lang)), ...Object.values(SAY).map((x) => x[lang]), ...Object.values(NOTE).map((x) => x[lang])]) {
     assert.ok(!t.includes('\n') && t.length > 10); assert.ok(!/you are backed up|is backed up|safely saved|백업됐어요|백업되었|안전하게 저장/.test(t), `honest wording: ${t}`);

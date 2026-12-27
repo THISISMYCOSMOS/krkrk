@@ -45,7 +45,7 @@ export type AdviceCode =
   // I90-I93: the backup file that is kept up to date by itself (keepBackup)
   | 'auto-backup-on' | 'auto-backup-off' | 'auto-backup-paused' | 'auto-backup-other' | 'auto-backup-unavailable'
   // I161-I166: the backup before the first request (setUpBackup, confirmCode, continueWithout, forgetBackup), and the store of the app
-  | 'backup-first' | 'backup-ready' | 'backup-code-wrong' | 'backup-code-unconfirmed' | 'backup-behind' | 'backup-without'
+  | 'backup-first' | 'backup-gap' | 'backup-ready' | 'backup-code-wrong' | 'backup-code-unconfirmed' | 'backup-behind' | 'backup-without'
   | 'backup-store-unreachable' | 'backup-not-found' | 'backup-forgotten'
   // what a wallet or this browser is short of; the request was not sent
   | 'not-enough-funds' | 'storage-full'
@@ -354,8 +354,13 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device\'s data is newer than the backup file, so nothing was changed. Just go on using this device.',
   },
   'backup-parted': {
-    ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 그대로 쓰면 돼요. 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요.',
-    en: 'The data on this device and the data in the backup went separate ways, so it was not overwritten. To go on with the data of this device, just use it. To go on with the backup instead, restore it once more. The one used last is usually the right one.',
+    ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 그대로 쓰면 돼요. 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요. 바꿔도 이 기기의 것은 따로 남겨 둬요.',
+    en: 'The data on this device and the data in the backup went separate ways, so it was not overwritten. To go on with the data of this device, just use it. To go on with the backup instead, restore it once more. The one used last is usually the right one. What this device has is kept aside then.',
+  },
+  // I273: {when}: when the backup this device goes on from was made
+  'backup-gap': {
+    ko: '이 기기의 데이터는 {when}에 만든 백업에서 왔어요. 그 뒤에 한 요청은 이 기기가 몰라요. 같은 요청을 그때 이미 했다면 두 번 들어가니 아직 보내지 않았어요. 더 새 백업이 있으면 그것으로 먼저 복구해 주세요. 그 뒤로 한 적이 없으면 다시 눌러 주세요.',
+    en: 'The data on this device comes from a backup made on {when}, and this device does not know of requests made after that. If you had already made this one then, it would go in twice, so it was not sent yet. If you have a newer backup, restore that first. If you have not made it since, press again.',
   },
   'restore-unfinished': {
     ko: '복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요.',
@@ -673,10 +678,28 @@ export const SAY = {
     ko: '이 기기의 데이터가 백업 파일에 넣을 수 없는 꼴이라 만들지 못했어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
     en: 'This device\'s data is in a form that cannot be put in a backup file, so none was made. Please do not clear this device\'s data and tell the app\'s team.',
   },
-  /** restoreBackup(), 'backup-older': the file also carries a call that was open when it was made, and this device cannot know what became of it. */
+  /** restoreBackup(), 'backup-older': the backup also carries a call that was open when it was made, and the chain has not said yet what becomes of it (I272). */
   olderCall: {
-    ko: '이 기기의 데이터가 백업 파일보다 새것이라 바꾸지 않았어요. 다만 그 파일을 만들 때 보내던 요청의 결과가 이 기기에 들어 있는지는 알 수 없으니, 백업 파일을 버리지 말고 앱 운영자에게 알려 주세요.',
-    en: 'This device\'s data is newer than the backup file, so it was not changed. But a request was under way when that file was made, and this device cannot tell whether it holds its result; please keep the file and tell the app\'s team.',
+    ko: '백업에는 다른 기기가 보내던 요청이 들어 있고, 그 요청이 어떻게 됐는지 아직 정해지지 않았어요. 그래서 어느 쪽이 새것인지 알 수 없어 아무것도 바꾸지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
+    en: 'The backup holds a request another device was making, and it is not decided yet what became of it. So nobody can say which data is newer, and nothing was changed. It is decided in about {min} minutes at most (until {at}); please press again after that.',
+  },
+  /** The same two sentences as 'backup-parted' and 'backup-older' where another device goes on, so that this one is stopped: "just use it" is not true there (I271). */
+  partedStopped: {
+    ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 아무것도 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 백업 버튼을, 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요. 고르지 않은 쪽의 데이터도 이 기기에 따로 남겨 둬요.',
+    en: 'The data on this device and the data in the backup went separate ways, so nothing was overwritten. To go on with the data of this device, press the backup button; to go on with the backup instead, restore it once more. The one used last is usually the right one. What you do not choose is kept aside on this device too.',
+  },
+  olderStopped: {
+    ko: '이 기기의 데이터가 백업 파일보다 새것이라 아무것도 바꾸지 않았어요. 다만 다른 기기가 이 데이터로 이어 쓰고 있어요. 이 기기에서 쓰려면 백업 버튼을 눌러 주세요.',
+    en: 'This device\'s data is newer than the backup file, so nothing was changed. But another device goes on with this data. To use this device, press the backup button.',
+  },
+  /** setUpBackup() with `ask`: the question, with a field for one line of text (I271). */
+  whichSide: {
+    ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어졌어요. 어느 쪽으로 계속할지 1이나 2를 적어 주세요. 1: 이 기기의 것. 2: 백업의 것(다른 기기에서 쓴 것). 보통은 마지막에 쓴 쪽이 맞아요. 고르지 않은 쪽의 데이터도 이 기기에 따로 남겨 둬요. 지금 정하지 않으려면 그냥 닫아 주세요.',
+    en: 'The data on this device and the data in the backup went separate ways. Type 1 or 2 to say which one goes on. 1: the data of this device. 2: the data in the backup (from the other device). The one used last is usually the right one. What you do not choose is kept aside on this device too. To decide later, just close this.',
+  },
+  keptHere: {
+    ko: '이제 이 기기의 데이터로 계속해요. 백업에 있던 다른 기기의 데이터는 이 기기에 따로 남겨 뒀어요. 이제부터 이 기기에서만 써 주세요.',
+    en: 'This device goes on with its own data now. The other device\'s data from the backup is kept aside on this device. From now on use this device only.',
   },
   /** restoreBackup(): it worked, and the contract this page could not join still has no state (another app's file, or another contract's). */
   restoredOther: {
@@ -899,8 +922,8 @@ export const SAY = {
   },
   /** 'changed-elsewhere': another device restored this account's backup and writes it now (I164). */
   otherDevice: {
-    ko: '다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 백업 버튼을 눌러 그 데이터를 가져오세요.',
-    en: 'Another device goes on with this data, so nothing is sent from this one. To use this device, press the backup button and bring that data here.',
+    ko: '다른 기기에서 이어 쓰고 있어서 이 기기에서는 보내지 않아요. 이 기기에서 쓰려면 백업 버튼을 눌러 그 데이터를 가져오세요. 두 기기의 데이터가 서로 다르면 어느 쪽으로 계속할지 물어봐요.',
+    en: 'Another device goes on with this data, so nothing is sent from this one. To use this device, press the backup button and bring that data here. If the data of the two differs, you are asked which one goes on.',
   },
   /** The same, found in the file this device writes by itself. */
   otherDeviceFile: {
@@ -1011,6 +1034,11 @@ export const NOTE = {
   restRestored: {
     ko: '백업 파일의 나머지 데이터 가운데 이 기기에 없던 것은 복구했어요.',
     en: 'Of the rest of the backup file, what this device did not have is restored.',
+  },
+  /** restoreBackup(): 'restored', from a backup that need not hold everything its device did (I273). {when}: when it was made. */
+  madeAt: {
+    ko: '이 백업은 {when}에 만든 것이라, 그 뒤에 한 요청은 들어 있지 않아요.',
+    en: 'This backup was made on {when}; requests made after that are not in it.',
   },
   /** restoreBackup(): a call that was open when the file was made is carried and not settled yet. */
   underWay: {
@@ -1143,9 +1171,14 @@ export const inMinutes = (text: string, minutes: number, now = new Date()): stri
 /** Until when an open request can still land (I174), in minutes; undefined: its entry does not say. */
 const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): number | undefined => { const left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? ''); return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : undefined; };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
-export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number } = {}): Advice => {
+export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number; when?: string } = {}): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
-  return { ...a, text: inMinutes([what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' '), c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)) };
+  return { ...a, text: inMinutes([what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' '), c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : dayAndTime(new Date(num.when), c.lang)) };
+};
+/** For a person who has to remember what they did when: the day always, and the year where it is another one. */
+const dayAndTime = (d: Date, lang: Lang, now = new Date()): string => {
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, year = d.getFullYear() === now.getFullYear() ? '' : lang === 'ko' ? `${d.getFullYear()}년 ` : ` ${d.getFullYear()}`;
+  return lang === 'ko' ? `${year}${d.getMonth() + 1}월 ${d.getDate()}일 ${time}` : `${d.toLocaleString('en', { month: 'short' })} ${d.getDate()}${year}, ${time}`;
 };
 const NTH: Record<Lang, string[]> = { ko: ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'], en: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'] };
 /** I161: a request stopped for the backup: nothing of it was sent. needs: the person has something to do first (the app's backup screen); else pressing again is enough. */
@@ -1274,7 +1307,7 @@ const atProver = (e: unknown): boolean => { const x = (causesOf(e) as ({ name?: 
 /** One advice for anything callTx threw. Order matters: the most specific class first. */
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
-  if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: e.advice.code !== 'app-config' }; // I161, I209
+  if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: e.advice.code !== 'app-config' && e.advice.code !== 'backup-gap' }; // I161, I209; I273: an app that presses again by itself would answer for the person
   if (e instanceof AccountChangedError) { const a = saying(show('other-account', c), 'accountChanged', c); return { status: 'not-sent', advice: { ...a, text: a.text.replaceAll('{account}', e.needed) }, sendAgain: true }; } // I199
   if (e instanceof WalletSilentError) return { status: 'not-sent', advice: saying(show('wallet-locked', c), 'accountUnknown', c), sendAgain: true };
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });

@@ -48,6 +48,7 @@ import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './ve
 import { afterwards, answered } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
+import { fateOf } from './sides.ts';
 import { createClosing, forPerson, type ClosingGuard } from './closing.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
@@ -621,7 +622,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
-    aside: closing.aside, counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key || (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function')) return false; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
+    aside: closing.aside, fate: (e) => fateOf(env.chain ?? indexerChain(indexerUri!), e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
+    counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),

@@ -85,6 +85,8 @@ export interface ImportContext {
   };
   /** I200: this device had this request (the key of its row) from a backup before, and knows what became of it. ./start gives it. */
   knows?(rowKey: string): boolean;
+  /** I271: this device made the request with this entry id and stopped it before anything was handed over (its file may hold it all the same): nothing of it is brought here. ./start gives it. */
+  stopped?(entryId: string): boolean;
   /** The network the app runs on: a file of another networkId is foreign. */
   networkId: string;
   /**
@@ -107,7 +109,7 @@ export interface ImportContext {
   onImport?: (e: ImportEvent) => void;
 }
 export interface ImportEvent { backupId?: string; key?: string; verdict: Verdict; changed: boolean; detail: string }
-/** A person's decision for one key (operator panel, two-step), with the device value shown when deciding (0.10). */
+/** A person's decision for one key (operator panel, two-step), with the device value shown when deciding (0.10). take: where the two parted, or the backup is an earlier point that carries calls (they may have landed). */
 export type ImportChoice =
   | { allowRollback: true; reason: string; seen: Expect }
   | { take: 'device' | 'backup'; seen: Expect }
@@ -212,6 +214,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   const keys = ctx.keys ?? keyring(); let p: BackupPayload, c: Contents, password: string;
   try { const o = await openBox(text, ctx.password, keys); p = o.payload; c = await verifyContents(p, password = o.password, keys); }
   catch (err) { if (err instanceof Unreadable) return wholeFile('unreadable', err.message, err.why); throw err; }
+  const went = <E extends { id: string }>(l: E[]) => l.filter((e) => !ctx.stopped?.(e.id));
+  if ([...p.journal, ...p.deployments ?? [], ...p.requests ?? []].some((e) => ctx.stopped?.(e.id))) { p = { ...p, journal: went(p.journal), ...(p.deployments ? { deployments: went(p.deployments) } : {}), ...(p.requests ? { requests: went(p.requests) } : {}) }; c = await verifyContents(p, password, keys); }
   const head: Omit<ImportReport, 'rows'> = { backupId: p.backupId, kind: p.kind, createdAt: p.createdAt, anchor: p.anchor, network: p.network, ...(typeof p.missing === 'number' && p.missing > 0 ? { missing: p.missing } : {}), ...(p.source.vaultId === ctx.vault.vaultId ? { ownFile: true as const } : {}) };
   // 3.2.1: the network now, read fresh; unread -> nothing judged, nothing changed
   let genesis: string, origin: AnchorRead['origin'];
@@ -359,7 +363,7 @@ export async function inspectBackup(text: unknown, ctx: ImportContext): Promise<
 /** What a choice decides on: the verdict it answers. */
 const answers = (ch: ImportChoice, row: ImportRow) =>
   'allowRollback' in ch ? row.verdict === 'older'
-  : 'take' in ch ? row.verdict === 'diverged' || row.verdict === 'unknown'
+  : 'take' in ch ? row.verdict === 'diverged' || row.verdict === 'unknown' || (row.verdict === 'older' && (row.carriedHash !== undefined || row.asideHashes !== undefined))
   : row.needs === 'allowDelete';
 
 export async function importBackup(text: unknown, ctx: ImportContext, choices: Record<string, ImportChoice> = {}): Promise<ImportReport> {
@@ -395,6 +399,10 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
         todo.push({ x, act: 'carry', expect: expectOf(x.d), writeState: x.row.base !== 'same' }); break;
       case 'older':
         if (!ch) { x.row.outcome = 'refused'; break; }
+        if ('take' in ch) { // I271: with the calls it carries the backup's side is no earlier point any more: they are journaled here, and the chain leads on from it
+          if (ch.take === 'device') x.row.outcome = 'kept-device'; else todo.push({ x, act: 'carry', expect: ch.seen, writeState: true });
+          break;
+        }
         todo.push({ x, act: 'rollback', expect: ch.seen, writeState: true }); break;
       case 'diverged': case 'unknown':
         if (!ch) { x.row.outcome = 'refused'; break; }

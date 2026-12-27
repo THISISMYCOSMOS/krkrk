@@ -303,6 +303,13 @@ test("the other device takes over while this one's window of the wallet is open:
   let go = () => {}; hooks.balance = new Promise<void>((r) => { go = r; }); let gets = 0; hooks.asked = () => { hooks.asked = undefined; void b.restoreBackup(null, code).then(() => { p.shelf.getting = () => { if (++gets > 1) throw new Error('503'); }; go(); }); };
   assert.equal(said(await ca.vote('2')), STOP.other); assert.equal(sent(io).length, n); a.stop(); b.stop();
 });
+test('I270: the store is silent, and the backups of this device go into a file: every request goes, with one question of the wallet each', async () => {
+  const { io, p, d } = world(), paper = new Paper(), hooks: Hooks = {}; let asked = 0; hooks.asked = () => { asked++; };
+  const a = await p.open(d, { hooks, more: { timing: { waitMs: 400, fileMs: 120, laterMs: 40, retryMs: 25, tidyMs: 5 }, autoFile: paper.file(d.life) } }); await p.ready(a); const c = await fresh(a); assert.equal(said(await c.vote('0')), 'ok');
+  p.shelf.mode = 'lost answers'; assert.ok((await a.setUpBackup({ with: 'window' })).ok); p.shelf.mode = 'silent'; assert.equal((await a.setUpBackup({ with: 'store' })).advice.code, 'backup-store-unreachable'); await wait(300);
+  asked = 0; const n = sent(io).length; for (let i = 1; i <= 4; i++) { assert.equal(said(await c.vote(`v${i}`)), 'ok', `press ${i}: the file takes everything`); assert.deepEqual([asked, sent(io).length - n], [i, i]); assert.ok(await p.holds(paper.text, sent(io).at(-1)!) , 'and it is in the file'); await wait(30); }
+  a.stop();
+});
 
 const only = process.argv[2]; let bad = 0;
 for (const [name, fn] of tests) { if (only && !name.includes(only)) continue; const t = performance.now(); try { await fn(); console.log(`ok ${name} (${Math.round(performance.now() - t)} ms)`); } catch (e) { bad++; console.log(`RED ${name}\n    ${String((e as Error)?.message ?? e).split('\n').filter(Boolean).slice(0, 6).join(' | ').slice(0, 400)}\n    ${String((e as Error)?.stack).split('\n').find((l) => l.includes('backup-two')) ?? ''}`); } }
