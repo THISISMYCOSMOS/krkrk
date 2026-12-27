@@ -11,7 +11,7 @@ const BLOCK = 6_000, START = Date.parse('2026-12-26T12:00:00Z'), MARGIN = 120_00
 const timeOf = (h: number) => START + (h - 1) * BLOCK, hashAt = (h: number) => h.toString(16).padStart(64, '0');
 /** One indexer. height: how far it is just before the nth field of a request is answered (it may be catching up). lands: false: the transaction is in no block. */
 type Replica = { height: (field: number) => number };
-const world = { lands: true, asked: 0 };
+const world = { lands: true, asked: 0, /** What an indexer does that is broken: it shows blocks without their transactions; its lookup finds nothing. */ broken: '' as '' | 'no lists' | 'blind' };
 const TXS = [{ identifiers: [TX], transactionResult: { status: 'SUCCESS' } }];
 const answer = (r: Replica, body: string, order: readonly string[] = []) => {
   const { query: q } = JSON.parse(body), blk = (h: number, top: number) => (h > top ? null : { height: h, hash: hashAt(h), timestamp: timeOf(h) }), data: any = {};
@@ -19,12 +19,12 @@ const answer = (r: Replica, body: string, order: readonly string[] = []) => {
   // every field of a request is answered by itself, in any order; what is inside a field is read after it (GraphQL: a selection is resolved under its parent)
   if (/head: block/.test(q)) {
     const h1 = Number(/at: block\(offset: \{ height: (\d+) \}\)/.exec(q)![1]);
-    order.forEach((f, i) => { const top = r.height(i); data[f] = f === 'head' ? { height: top } : f === 'at' ? blk(h1, top) : f === 'g' ? blk(0, top) : f === 'b1' ? blk(1, top) : world.lands && top >= AT ? [{ block: { height: AT }, transactionResult: { status: 'SUCCESS', segments: null }, contractActions: [] }] : []; });
+    order.forEach((f, i) => { const top = r.height(i); data[f] = f === 'head' ? { height: top } : f === 'at' ? blk(h1, top) : f === 'g' ? blk(0, top) : f === 'b1' ? blk(1, top) : world.lands && top >= AT && world.broken !== 'blind' ? [{ block: { height: AT }, transactionResult: { status: 'SUCCESS', segments: null }, contractActions: [] }] : []; });
     return data;
   }
   world.asked++;
   const fields = [...q.matchAll(/(\w+): block\(offset: \{ height: (\d+) \}\)/g)];
-  fields.forEach(([, alias, h], i) => { const b = blk(Number(h), r.height(Math.floor((i * 6) / fields.length))); data[alias] = b && { ...b, transactions: world.lands && Number(h) === AT ? TXS : [] }; });
+  fields.forEach(([, alias, h], i) => { const b = blk(Number(h), r.height(Math.floor((i * 6) / fields.length))); data[alias] = b && { ...b, transactions: world.broken === 'no lists' ? null : world.lands && Number(h) === AT ? TXS : [] }; });
   return data;
 };
 const FIELDS = ['head', 'at', 'g', 'b1', 't0'];
@@ -59,6 +59,11 @@ const catching = (from: number, to: number, jump: number): Replica => ({ height:
   assert.ok(empty > 0, 'the empty answer beside a head past the TTL never came: this test looks at nothing');
   console.log(`ok I250 a replica that catches up inside the request: ${runs} runs, ${empty} with the empty answer of F31, "did not land" for a landed transaction in ${wrong}`);
 }
+// An indexer that is broken in a way that shows: blocks without their transactions, or a lookup that finds nothing in what a block has. No answer, never "did not land".
+for (const broken of ['no lists', 'blind'] as const) {
+  world.broken = broken; const o = await ask([still(HEAD), catching(2, HEAD, 1), still(HEAD)], ['t0', 'head', 'at', 'g', 'b1']); world.broken = ''; assert.equal(o, 'offline', broken);
+}
+console.log('ok I250 blocks shown without their transactions, or a lookup that finds nothing although a block has it: no answer');
 // 3. One that really never landed is still said to be so, by the same press, and in no more requests than its blocks need.
 {
   world.lands = false; world.asked = 0;
