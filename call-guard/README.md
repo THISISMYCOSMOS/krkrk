@@ -27,13 +27,13 @@ cd /tmp/call-guard-build
 npm install                                    # 빌드 도구 설치
 npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.1.1-rc5.tgz 가 생겨요
 cd <내 DApp 폴더>
-npm install /tmp/proof-kit-call-guard-0.1.1-rc5.tgz @midnightntwrk/midnight-js-level-private-state-provider@^6.0.0
+npm install /tmp/proof-kit-call-guard-0.1.1-rc5.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
 ```
 
 - Node 22.18 이상이 필요해요.
-- `@midnightntwrk/midnight-js-contracts` ^6.0.0과 `@midnightntwrk/ledger-v9`도 써요. 앱에 이미 있으면 그것을 쓰고, 없으면 npm 7 이상이 자동으로 깔아요.
+- `@midnightntwrk/midnight-js-contracts` ~6.0.0과 `@midnightntwrk/ledger-v9` ~1.0.2도 써요. 앱에 이미 있으면 그것을 쓰고, 없으면 npm 7 이상이 자동으로 깔아요.
 - 마지막 줄의 `…level-private-state-provider`는 공식 비공개 상태 저장소예요. 아래 시작 길이 이것을 감싸서 써요.
-- 시험한 midnight-js는 6.0.x뿐이에요. `^6.0.0`으로 6.1 이상이 깔릴 수 있지만 시험하지 않았어요.
+- 시험한 midnight-js는 6.0.0뿐이에요. 그래서 6.0.x만 깔리게 했어요. 앱이 6.1 이상을 쓰면 npm이 맞지 않는다고 멈춰요.
 - 파일 이름은 `proof-kit-call-guard`지만 import 이름은 `@proof-kit/call-guard`예요.
 
 ## 붙이기

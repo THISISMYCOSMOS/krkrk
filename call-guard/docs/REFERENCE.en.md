@@ -36,7 +36,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 - **Pressing the same button again after a reload does not send it twice without knowing.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is limit 8 in [docs/START.en.md](START.en.md).
 - Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe.
-- Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0 (the vault uses it).
+- Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0 (the vault uses it).
 - The full example (30 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
 
 - Its evidence, and what is not measured yet: [EVIDENCE.en.md](EVIDENCE.en.md#evidence-of-the-start-path).
@@ -152,7 +152,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 The commands are under ["Install" in the README](../README.en.md#install). Building inside the repository creates `node_modules/` and `dist/` there (both git-ignored), so copy the package folder first. An `npm audit` warning while installing the build tools is harmless, and `npm install` creates `package.json` if your folder has none.
 
 - Import name is `@proof-kit/call-guard` (the file name `proof-kit-call-guard` is npm's rendering of it).
-- Requires Node 22.18 or later. Peer dependencies: `@midnightntwrk/midnight-js-contracts` ^6.0.0 and `@midnightntwrk/ledger-v9` (npm 7+ installs them automatically). Only midnight-js 6.0.x was tested.
+- Requires Node 22.18 or later. Peer dependencies: `@midnightntwrk/midnight-js-contracts` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2 (npm 7+ installs them automatically). Only midnight-js 6.0.0 was tested; npm refuses 6.1 or later beside it.
 - Check an install (read-only): `CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <journal dir>` (`CALL_GUARD_PASSWORD` is the journal password, needed to decrypt entries; with no journal folder it only says so and creates nothing)
 
 ## Adopting it with the real SDK (Node)

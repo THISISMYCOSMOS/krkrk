@@ -36,7 +36,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 - **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요(예외: 0.1.1-rc3 이하가 만든 백업으로 옮긴 요청은 어느 요청인지 몰라 같은 회로를 한 번 멈추고, 모른다고 말해요). 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
-- 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ^6.0.0도 깔아야 해요(vault가 써요).
+- 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(30줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
 
 - 이 길의 근거와 아직 재지 않은 것: [EVIDENCE.md](EVIDENCE.md#시작-길의-근거).
@@ -152,8 +152,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 명령은 [README의 "설치"](../README.md#설치)에 있어요. 저장소 폴더 안에서 빌드하면 `node_modules/`·`dist/`가 저장소에 생겨요(둘 다 `.gitignore`에 있어 커밋되지는 않아요). 그래서 임시 폴더에 복사해서 빌드해요.
 
 - `--pack-destination`은 아무 폴더나 돼요. 빼면 tgz가 꾸러미 폴더에 생겨요. 파일 이름의 `proof-kit-call-guard`는 npm이 `@proof-kit/call-guard`를 파일 이름으로 바꾼 것이고, import는 `@proof-kit/call-guard`예요.
-- 필요 조건: Node 22.18 이상. peer 의존성 `@midnightntwrk/midnight-js-contracts` ^6.0.0, `@midnightntwrk/ledger-v9`. npm 7 이상은 peer 의존성을 자동으로 깔아요(DApp에 이미 있으면 그걸 써요). `node_modules`에 `@midnight-ntwrk/…`(하이픈 있는 철자, 예: `compact-runtime`)도 보이는데, midnight-js가 스스로 끌어오는 꾸러미라 정상이에요.
-- 시험한 midnight-js는 6.0.x뿐이에요. `^6.0.0` 범위로 6.1 이상이 깔릴 수 있지만 그 판은 시험하지 않았어요.
+- 필요 조건: Node 22.18 이상. peer 의존성 `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2. npm 7 이상은 peer 의존성을 자동으로 깔아요(DApp에 이미 있으면 그걸 써요). `node_modules`에 `@midnight-ntwrk/…`(하이픈 있는 철자, 예: `compact-runtime`)도 보이는데, midnight-js가 스스로 끌어오는 꾸러미라 정상이에요.
+- 시험한 midnight-js는 6.0.0뿐이에요. 허용 범위도 `~6.0.0`이라 6.1 이상과는 npm이 깔지 않고 멈춰요.
 - 설치 확인: `CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <일지 폴더>` (읽기만 함)
 
 ## 쓰는 법

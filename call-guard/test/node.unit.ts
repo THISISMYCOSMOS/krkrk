@@ -7,7 +7,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSession } from '../start/node.ts';
-import { PW, edit } from './start.fixture.ts';
+import { PW, edit, fakeProviders } from './start.fixture.ts';
 import { SPEC, dirWorld, envelopes, handed, openNode } from './node.fixture.ts';
 import { said } from './backup-first.fixture.ts';
 
@@ -110,5 +110,14 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   for (const n of [6, 7]) { const s = await openNode(w, o), j = await s.join(SPEC, { adopt }); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); assert.equal(said(await j.contract.callTx.vote()), 'ok'); assert.equal(await votes(s), n); assert.deepEqual(await s.vault.getSigningKey(SPEC.contractAddress as any), await store().getSigningKey(SPEC.contractAddress as any)); await s.close(); }
   assert.equal(asked, 2, 'once to bring it, and once in the next page: did the older version go on meanwhile? (I210)'); assert.deepEqual(await store().forContract(SPEC.contractAddress as any).get('voter'), { votes: 5 }, 'the old store is left as it was');
   ok('I180 data of the official Level store of an older Node app moves in with its signing key, once');
+}
+{ // F27: the indexer takes the connection and says nothing: the join of docs/START-NODE.md (cg.join, cg.joinAsNew) ends by itself with a sentence, and leaves nothing behind
+  const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, never = new Promise<never>(() => {}), io = dirWorld(w.world);
+  for (const [what, env, more] of [['whether the contract is there', {}, { providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: () => never } } as any }], ['its state', { find: () => never }, {}]] as const) {
+    const s = await openNode({ ...w, env: { ...env, timing: { contractWaitMs: 60 } } as any }, { ...o, ...more }), t = performance.now();
+    for (const j of [await s.joinAsNew(SPEC, { votes: 0 }), await s.join(SPEC)]) { assert.ok(!j.ok, what); if (!j.ok) assert.ok(['network-down', 'state-missing'].includes(j.advice.code), `${what}: ${j.advice.code}`); }
+    assert.ok(performance.now() - t < 3_000, what); await s.close();
+  }
+  const s = await openNode(w, o); assert.ok((await s.joinAsNew(SPEC, { votes: 0 })).ok, 'the next start joins'); await s.close(); ok('F27 an indexer that never answers: joining ends by itself, and the next start joins');
 }
 void PW; void edit; void dirWorld;
