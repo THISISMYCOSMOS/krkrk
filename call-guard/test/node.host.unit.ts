@@ -10,6 +10,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fileLocks } from '../start/filelocks.ts';
 import type { StartSession } from '../start/node.ts';
 import { SPEC, dirWorld, handed, openNode } from './node.fixture.ts';
 import { said } from './backup-first.fixture.ts';
@@ -82,5 +83,18 @@ if (only('beside')) {
 if (only('crowd')) {
   const w = await seed(), ks = ['a', 'b'].map((x) => child('crowd', `pod-${x}`, w, x)); let seen = 0; const look = setInterval(() => { seen += files(w).length; }, 5); for (const k of ks) { await k.says(); assert.equal((await k.end).code, 0, k.err()); } clearInterval(look);
   assert.equal(new Set(handed(w.world)).size, 9); const s = await open(w), st: any = await s.vault.forContract(SPEC.contractAddress).get('voter'); assert.equal(st.votes, 9); await s.close(); assert.equal(seen, 0, 'no lock file beside the journals, at any moment'); ok('two processes with 4 requests each: each once on the chain and in the state, and no lock file of a journal at any moment');
+}
+if (only('line')) { // every change of a journal's line, and which of the system's locks are held at that moment: the list in docs/fixes/v-less.md
+  const w = await seed(), real = fileLocks(path.join(ALL, 'line-locks')), held = new Map<string, number>(), seen: Record<string, number> = {}, bare: string[] = []; const step = (n: string, by: number) => held.set(n, (held.get(n) ?? 0) + by);
+  const locks = { ...real, request: (name: string, o: any, fn: any) => real.request(name, o, async (l: any) => { if (!l) return fn(l); step(name, 1); try { return await fn(l); } finally { step(name, -1); } }) } as typeof real, names = () => [...held].filter(([, n]) => n > 0).map(([n]) => n);
+  const was = { rename: fs.renameSync, unlink: fs.unlinkSync, link: fs.linkSync }, on = (what: string, file: string) => {
+    const m = /[\\/](journal|deploys|payments)[\\/]([0-9a-f]+)\.entry$/.exec(file); if (!m) return; const line = held.get(`journal:${m[1]}:${m[2]}`), of = names().filter((n) => n.startsWith('call-guard')); seen[`${m[1]} ${what}`] = (seen[`${m[1]} ${what}`] ?? 0) + 1;
+    if (what !== 'link' && !line) bare.push(`${m[1]} ${what}: not in the lock of its line`); if (!of.length) bare.push(`${m[1]} ${what}: in none of the guard's locks (${names().join(', ')})`);
+  };
+  fs.renameSync = ((a: string, b: string) => { on('put', String(b)); was.rename(a, b); }) as any; fs.unlinkSync = ((a: string) => { on('remove', String(a)); was.unlink(a); }) as any; fs.linkSync = ((a: string, b: string) => { on('link', String(b)); was.link(a, b); }) as any; syncBuiltinESMExports();
+  try {
+    let lost = false; const s = await openNode({ ...w, hooks: { relayed: () => { if (lost) throw new Error('the connection was lost'); } } as Hooks, env: { locks } }, { backup: 'remind' }), c = await contract(s); assert.ok((await c.callTx.vote('one')).ok); lost = true; const r = await c.callTx.vote('two'); lost = false; if (!r.ok) await s.recover(); await contract(s); assert.ok((await c.callTx.vote('three')).ok); assert.ok((await s.deploy(NEW as any)).ok); await s.close();
+  } finally { fs.renameSync = was.rename; fs.unlinkSync = was.unlink; fs.linkSync = was.link; syncBuiltinESMExports(); }
+  assert.deepEqual(bare, []); for (const k of ['journal link', 'journal put', 'journal remove', 'deploys link', 'deploys put', 'deploys remove']) assert.ok(seen[k] > 0, `${k} was not seen: ${JSON.stringify(seen)}`); ok(`every change of a line is made in the system's lock of that line and in one of the guard's: ${JSON.stringify(seen)}`);
 }
 process.exit();

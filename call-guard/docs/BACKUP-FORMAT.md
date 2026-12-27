@@ -94,7 +94,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 6. 호환
 
-- `deployments`가 없는 옛 파일은 그대로 열려요. 거꾸로 이 칸을 모르는 옛 판은 나머지만 읽고 배포에 대해서는 아무 말도 하지 않아요([LIMITS](LIMITS.md) 31).
+- 파일이나 점의 `v`가 2보다 크면 파일 전체를 열지 않고 더 새 판의 것이라고 말해요(`why: 'newer'`, 시작 길은 `app-outdated`). 2보다 작으면 `unreadable`이에요. 어느 쪽이든 바뀐 것은 0이에요(I283). 0.2.0이 처음 나가는 판이라 그보다 앞선 판의 파일은 읽지 않아요.
 
 - 안의 `export`는 공식 형식 그대로라 맨 Level 저장소가 가져와요(`test/portable.export.ts` 상호 시험, `test/logs/portable-export.txt` 6/6).
 - `vault.archive()`가 같은 형식(`kind: 'archive'`)을 써요. portable이 그 파일을 읽어요(`test/portable.realvault.ts`, `test/logs/portable-realvault.txt` 12/12).
@@ -126,4 +126,3 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 - 전부 아니면 전무는 한 프로세스 안의 실패까지예요. 쓰는 도중 프로세스가 죽으면 되돌리기도 못 하고 P4 보장(잃는 상태 0, 다시 가져오면 끝남)만 남아요. 되돌리기 도중에 죽어도 같아요: 되돌린 새 키는 `undone` 지움 표시라 `fresh`, 못 되돌린 키는 `same`이라 그대로 다시 가져오면 끝나요(`test/portable.kill.ts` §2 사). 여러 키를 한 번에 묶는 vault 트랜잭션은 없어요.
 - `undone` 표시는 이 판의 vault가 받아 줘야 남아요. `importRecord`가 `point.undone`을 모르는 옛 vault 사본이면 보통 지움 표시가 남고 다음 판정은 예전처럼 `older`예요(`allowRollback`으로 끝냄).
 
-**옛 판과의 관계(I151).** 봉투와 `v`는 그대로예요. 0.1.1-rc3까지의 판은 거절 표시가 든 파일을 `unreadable`로 봐요(잘못 풀지 않고 거부). 새 판은 옛 파일을 그대로 읽어요.

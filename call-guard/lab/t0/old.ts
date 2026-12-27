@@ -1,5 +1,5 @@
-// LAB4 T0 (TEST-DESIGN 3): the code of a git commit, copied out with `git ls-tree` + `git show` (as test/upgrade.unit.ts
-// does) into a temp folder that mirrors the package (call-guard/{src,flow,ui,portable,vault}) with node_modules linked,
+// LAB4 T0 (TEST-DESIGN 3): the code of a git commit, copied out with `git ls-tree` + `git show`
+// into a temp folder that mirrors the package (call-guard/{src,flow,ui,portable,vault}) with node_modules linked,
 // then imported from there. T0 runs the same lab scene on the pre-fix commit and on HEAD, both extracted the same way.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';

@@ -51,8 +51,9 @@ export function fakeProviders(io: WorldIo, hooks: Hooks = {}, config: Record<str
     config,
     walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32), async balanceTx(tx: { id: string }) { hooks.asked?.(); if (hooks.balance) await hooks.balance; return tx; } },
     midnightProvider: {
-      async submitTx(tx: { id: string }) {
+      async submitTx(tx: { id: string; ttl?: number }) {
         hooks.beforeSubmit?.();
+        if (tx.ttl !== undefined && tx.ttl < io.read().chainTime) throw Object.assign(new Error('1010: Invalid Transaction: Custom error: 196'), { code: 1010 }); // no node takes one whose time is over
         if (hooks.refuse === 'before') throw rejected();
         if (hooks.refuse === 'untyped') throw Object.assign(new Error('rejected'), { code: 'Rejected' });
         edit(io, (w) => { if (w.landOnSubmit) w.landed[tx.id] = Object.keys(w.landed).length + 1; else w.mempool[tx.id] = true; });

@@ -1854,7 +1854,7 @@
 
 - **형식:** 시작 길이 만드는 파일 일지는 `.hold`도 `.lock`도 만들지 않음. 일지의 `hold`가 지키던 자리는 모두 I222의 잠금 `call-guard:<key>` 안에 있음: 호출 하나(`callTx`, `open`), 만들기·넘기기·정하기, `reconcile`·`watch`, 실려 온 것 넘겨받기, 사람의 `resolve`·`discard`·`acknowledge`, 단계와 취소. 항목을 바꾸는 `put`·`remove`는 `journal:<폴더>:<key>` 안에서만.
 - **왜:** 둘이 따로 풀려서 컨테이너가 새 이름으로 다시 뜨면 운영 체제의 잠금은 풀렸는데 일지의 쥠은 30분을 남았어요. 그동안 아무 요청도 못 보냈어요(B3).
-- **지키는 곳:** `start/node.ts`, `src/journal/file.ts`(`lock`을 받으면 제 잠금을 만들지 않음). **검사:** `node.host.unit.ts`(요청, 쓰기마다 kill -9, 배포, 옆 프로세스, 여럿이 함께. 모두 컴퓨터 이름이 바뀐 채), `node.procs.unit.ts`; 변이 N28, N29.
+- **지키는 곳:** `start/node.ts`, `src/journal/file.ts`(`lock`을 받으면 제 잠금을 만들지 않음). **검사:** `node.host.unit.ts`(요청, 쓰기마다 kill -9, 배포, 옆 프로세스, 여럿이 함께, 줄마다 쥔 잠금. 모두 컴퓨터 이름이 바뀐 채), `node.procs.unit.ts`; 변이 N28, N29.
 - **남은 틈:** 폴더를 두 컴퓨터가 함께 쓰는 것은 여전히 지원하지 않아요(I264가 말해요).
 
 ### I283. 저장되는 글에는 형식 번호가 있고, 모르는 번호는 열지도 쓰지도 않아요 (새로, 0.2.0)
@@ -1872,7 +1872,7 @@
 
 ### I285. 같은 바이트를 다시 넘기기 전에 계정을 먼저 물어요 (새로, 0.2.0)
 
-- **형식:** 지갑이 넘기는 도중 페이지를 잊음 ⇒ 다시 연결 ⇒ 계정을 물음 ⇒ 같을 때만 같은 바이트를 한 번 더 넘김. 다르면 `other-account`, 답이 없으면 `wallet-silent`이고 둘째 넘기기는 없음.
+- **형식:** 지갑이 넘기는 도중 페이지를 잊음 ⇒ 다시 연결 ⇒ 계정을 물음 ⇒ 같을 때만 같은 바이트를 한 번 더 넘김. 다르면 `other-account`, 답이 없으면 `wallet-locked`("어느 계정인지 답하지 않았어요")이고 둘째 넘기기는 없음. 첫 넘기기는 있었으니 `status`는 `refused`: 다음 누름은 체인에 먼저 물음.
 - **왜:** 다시 연결할 때 사람은 다른 계정을 고를 수 있어요. 전에는 넘긴 뒤에 물어서, 다른 계정의 지갑이 그 거래를 이미 받았어요.
 - **지키는 곳:** `start/nodesays.ts` `handsOver`, `start/index.ts`, `start/advice.ts` `whose`. **검사:** `lace-late.unit.ts`(호출, 배포, 결제, 단계, 키 교체); 변이 L8, L8b, L8c.
 - **남은 틈:** 물은 뒤 넘기기까지의 짧은 사이에 계정이 바뀌는 것은 막을 수 없어요. 지갑의 창이 어느 계정인지 보여 줘요.
@@ -1884,7 +1884,7 @@
 | ID | 검사 종류 | 시험 이름 (또는 실행 중 검사) | 남은 틈 / 기계로 안 봄 |
 |---|---|---|---|
 | I1 | prop, reg, unit, runtime, model | prop `I1 delete only with chain proof…`, `I1 time-monotone…`, `I1 FailEntirely…`; reg `indexer: time from R1…`; unit `calltx.unit.ts` 6–6d, `settle.unit.ts`; runtime `checkDecision`; model | 인덱서 전제(I250), 거절 문구 |
-| I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더(경고, I226), 다른 호스트 30분 한도(시작 길은 경고, I264) |
+| I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더(경고, I226), 다른 호스트 30분 한도(조각만. 시작 길에는 없어요, I282) |
 | I3 | runtime, unit, model | runtime `checkSubmittable`; unit `journal.unit.ts` "I3 file journal"(소금·create = 임시 fsync → link → 디렉터리 fsync); model 가짜 노드 | 실제 기계의 전원(디스크 그림으로는 80번, `powercut.node.ts`), 디렉터리 fsync 못 하는 곳, `link()` 못 하는 파일 시스템(던짐) |
 | I4 | runtime, model | runtime `checkSubmittable`; model 일지 `put`·노드; S8: unit `calltx.unit.ts` 31절 실제 ledger-v9 거래가 `loadSdk().inspect`를 지남(식별자 전부, 밀리초 TTL); 변이 X97·X98 | — |
 | I5 | runtime, reg, unit, model | runtime `invariant('I5')`; reg `I5 runtime`; unit `settle.unit.ts` "I5 resolve", `calltx.unit.ts` 13, "I31 remove fails before deleting, after the save …"(삭제 실패 뒤에도 `stored` + `journal` 칸) | — (0.1.0 코드는 삭제만 실패해도 `offline`이었어요, I31로 고침) |

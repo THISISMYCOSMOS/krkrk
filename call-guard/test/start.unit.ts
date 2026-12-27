@@ -490,7 +490,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   let s = await d.start();
   await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' });
   s.stop();
-  s = await d.start({}, { networkId: 'preview' }); // the wallet is on another one
+  s = await d.start({}, { networkId: 'preview' }); // the wallet is on another one (such a page opens stores of other names, I281; here it is given the same ones: the vault looks as well)
   const j = await s.join(SPEC);
   assert.equal(j.ok, false, 'a state of another network is not attached: a call sent on this network could never be saved');
   if (!j.ok) { assert.equal(j.advice.code, 'store-other-network'); assert.equal(j.advice.kind, 'show'); oneSentence(j.advice); }

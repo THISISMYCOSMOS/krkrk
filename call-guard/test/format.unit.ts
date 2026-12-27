@@ -37,6 +37,7 @@ test('a store of another form: the page does not start, and a page that is open 
   for (const v of [1, 3, 99, '2', undefined]) {
     const { w, p, scope } = await used(); await still(w, p.d); const h = await rows(p.d, scope).get('cg~vault'); await rows(p.d, scope).set('cg~vault', { ...h, v }); const was = await disk(w, p.d), n = w.all().length;
     const r = await p.c!.callTx.reveal(2n); assert.deepEqual([r.ok, r.status, r.advice.code], [false, 'not-sent', 'app-outdated'], `v ${v}: ${codeOf(r)}`); sentence(r.advice); assert.equal(textCode(r.advice.text), 'pageOld'); await assert.rejects(p.s.vault.update(SPEC.contractAddress as any, SPEC.privateStateId!, () => ({ votes: 9 })), /another version of call-guard/);
+    await assert.rejects((rawVault(p.s.vault) as any).record('backup', (cur: any) => ({ ...cur, at: 1 })), /another version of call-guard/, 'a record of its own is written as well');
     await leave(p); await assert.rejects(w.page(p.d), (e: any) => { assert.deepEqual([e.advice.code, textCode(e.advice.text)], ['app-outdated', 'pageOld']); sentence(e.advice); return true; });
     assert.equal(w.all().length, n); const now = await disk(w, p.d); assert.deepEqual([now.filter((x) => !was.includes(x)), was.filter((x) => !now.includes(x))].map((l) => l.map((x) => x.slice(0, 140))), [[], []], `v ${v}: something was written, or is gone`);
     await rows(p.d, scope).set('cg~vault', h); const q = await w.page(p.d), j = await q.s.join(SPEC); assert.ok(j.ok); assert.ok((await j.contract.callTx.reveal(2n)).ok, 'and nothing was lost'); w.stop();

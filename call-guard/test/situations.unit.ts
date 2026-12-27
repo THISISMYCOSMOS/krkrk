@@ -122,7 +122,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     if (!s.ok) { await x.p.s.recover(); await wait(5); } await x.end(t);
   },
   async 't-over'(x) { // it never shows up: how long a press takes, what it promises, and that it ends
-    x.w.waitMs = 100; await x.start(); x.f.relayed = () => x.w.hit('nobody ever puts it in a block'); x.w.later(); const t = performance.now(), r = await x.press(), took = performance.now() - t; assert.ok(!r.ok); assert.ok(took < 100 + 1_500, `a press took ${Math.round(took)} ms, waitMs is 100`); x.calm();
+    x.w.waitMs = 400; await x.start(); x.f.relayed = () => x.w.hit('nobody ever puts it in a block'); x.w.later(); const t = performance.now(), r = await x.press(), took = performance.now() - t; assert.ok(!r.ok); assert.ok(took < 400 + 1_500, `a press took ${Math.round(took)} ms, waitMs is 400`); x.calm();
     x.w.later(); expire(x.w.io, 2 * HOUR); x.w.later(false); const rs = await x.p.s.recover(); await wait(5); const ended = [...rs, ...x.p.s.rows].filter((y) => y.advice.kind === 'show').at(-1); x.say(`(its time is over: ${ended?.advice.code ?? 'nothing said'})`); await x.follow();
   },
   async 'a-types'(x) { // the app hands over a Map, a Set, a Date ... where this row takes a value of the app: kept through a cut, here and on a new device (I235); a function is refused

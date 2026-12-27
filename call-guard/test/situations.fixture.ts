@@ -104,7 +104,9 @@ export class World extends Together {
   async page(d: PayDevice = this.d, o: { f?: Fault; store?: boolean; env?: Record<string, unknown>; opts?: Record<string, unknown>; timing?: Record<string, number> } = {}): Promise<Page> {
     const f = o.f ?? new Fault(), hooks = this.hooksOf(d, f), level: any = d.level, get = Object.getPrototypeOf(level)._get;
     level._get = async (...a: unknown[]) => { if (this.readFails > 0) { this.readFails--; this.hit('read failed'); throw new Error('the disk cannot be read'); } return get.apply(level, a); };
-    const s = await this.open(d, { hooks, ...(o.store === false ? { store: false } : {}), opts: { wallet: this.connected(d, f), ...o.opts }, more: { ...this.env(d, f, hooks), ...o.env, timing: { waitMs: this.waitMs, stallMs: this.stallMs, refusedSettleMs: this.settleMs, backupMs: 1_500, ...o.timing } } as any });
+    // I281: on another network the page opens stores of other names, and nothing of this device's is in them
+    const n = o.env?.networkId === undefined ? undefined : new PayDevice(d.bank, d.made), there = n && { levelFactory: () => n.level, journal: n.journal, deployJournal: n.deploys, transferJournal: n.pays, copies: this.copies(n) };
+    const s = await this.open(d, { hooks, ...(o.store === false ? { store: false } : {}), opts: { wallet: this.connected(d, f), ...o.opts }, more: { ...this.env(d, f, hooks), ...there, ...o.env, timing: { waitMs: this.waitMs, stallMs: this.stallMs, refusedSettleMs: this.settleMs, backupMs: 1_500, ...o.timing } } as any });
     const p: Page = { s, d, f }; this.pages.push(p); return p;
   }
   /** What a device has on disk (its Level store). */
