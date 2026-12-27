@@ -112,11 +112,11 @@ export interface StartOptions {
   onBackupNeeded?: (need: BackupNeed) => void;
   /**
    * Where the app keeps its users' backups (docs/START.md has a server of 60 lines): sealed text under an id made from the
-   * recovery code. With it the code alone brings everything back. Without it: a file the browser writes by itself, or one the person saves.
+   * recovery code. With it the code alone brings everything back. Without it: a folder into which the browser writes by itself, or a file the person saves.
    */
   backupStore?: BackupStore;
   /**
-   * Whether a request waits until the backup holds it. Without it (I248): always where the page writes the backup by itself (`backupStore`, a chosen file): not
+   * Whether a request waits until the backup holds it. Without it (I248): always where the page writes the backup by itself (`backupStore`, a chosen folder): not
    * written, not sent, and the person is asked whether to wait, save a file, or go on without. true: also where the person saves a file by hand, every time.
    * false: only the first request of a contract, deployments, payments; a later one waits 3 seconds and goes (`backup: 'behind'`), and can be lost with the device.
    */
@@ -338,13 +338,14 @@ export interface StartSession {
    * every time. For a button, not for a timer: a file nobody saved ends the reminder. Never throws; nothing is uploaded.
    */
   makeBackup(): Promise<BackupResult>;
-  /** Ends the backup that setUpBackup() switched on (a file, the store); what is written there stays as it is. */
+  /** Ends the backup that setUpBackup() switched on (a folder, the store); what is written there stays, and says of itself that it is an old one from now on. */
   stopKeepingBackup(): Promise<Advice>;
   /**
-   * I161: for the button of the backup screen. Prepares the backup in the best place there is (backupStore, the browser's file
-   * window, a phone's share sheet, a file to save; or the one in `with`), and does whatever is missing when it is pressed again:
-   * a permission, a new file, taking over from another device. I90-I93, 'window' (Chrome, Edge; elsewhere 'auto-backup-unavailable'): the person picks a file once, and it is written
-   * again when what is stored changes, and right before a request goes to the wallet; a file another device wrote last is left alone ('auto-backup-other'). With showCode and ask it also shows the recovery code and asks a
+   * I161: for the button of the backup screen. Prepares the backup in the best place there is (backupStore, the browser's window
+   * for a folder, a phone's share sheet, a file to save; or the one in `with`), and does whatever is missing when it is pressed again:
+   * a permission, another folder, taking over from another device. I90-I93, 'window' (Chrome, Edge; elsewhere 'auto-backup-unavailable'): the person picks a folder once; this device keeps
+   * one file of its own in it, written again when what is stored changes and right before a request goes to the wallet. The files of other devices there are read and never written over: when one of them went on, that
+   * is 'changed-elsewhere' (I290-I295). With showCode and ask it also shows the recovery code and asks a
    * part of it back: afterwards only `advice` is left to show. Without them the app does that: save `file` if there is one, show
    * `code` until the person says it is written down, hide it, ask codeQuestion() and pass the answer to confirmCode(). confirmed:
    * that is done. Throws only what showCode, ask or saveFile throw.
@@ -355,7 +356,7 @@ export interface StartSession {
   /** The four characters asked for, or the whole code. After three wrong answers `code` is there again: show it once more. Never throws. */
   confirmCode(typed: string): Promise<ConfirmResult>;
   /**
-   * This device goes on with this account: takes the newest backup from backupStore, and writes there from now on. Never throws. ok: false
+   * This device goes on with this account: takes the newest backup from backupStore (or from the chosen folder), and writes there from now on. Never throws. ok: false
    * with 'changed-elsewhere' (the other device's backup is not there any more) or 'backup-older' (what is there is an old one, I198):
    * `advice` says so, and the same press once more goes on with what there is.
    */
@@ -368,12 +369,12 @@ export interface StartSession {
   continueWithout(): Promise<Advice>;
   /** Deletes what this device put into backupStore (needs its delete()): 'backup-forgotten'. What another device wrote there since stays: 'changed-elsewhere'. The data on this device stays. Never throws. */
   forgetBackup(): Promise<Advice>;
-  /** Which button to show: 'unavailable' (no file window in this browser), 'off', 'on' ('empty': on, not written yet), 'paused' or 'other' (press setUpBackup() again). */
+  /** Which button to show: 'unavailable' (no window for a folder in this browser), 'off', 'on' ('empty': on, not written yet), 'paused', 'lost' (the folder is not there) or 'other' (press setUpBackup() again). */
   autoBackup(): Promise<AutoState | 'unavailable'>;
   /**
    * Brings a backup file (what the person picked) onto this device with the recovery code they typed, and goes on with the
    * calls that were open. Never overwrites a newer state or one that went another way. Then join() again. Never throws.
-   * file null: the newest backup in backupStore, with the code alone.
+   * file null: the newest backup in backupStore, with the code alone; without a backupStore, in Chrome and Edge, the newest one in the folder the person picks now.
    */
   restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult>;
   /** What recover() found when the session started. Once read here, an outcome is not given to onChange a second time. */

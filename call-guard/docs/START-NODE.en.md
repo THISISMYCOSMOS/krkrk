@@ -42,7 +42,7 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 
 - Whenever the process dies, the next start looks at the chain and finishes the request that was cut off.
 - A request whose result nobody heard is stopped once when it is made again, and says so (`already-done`).
-- No request on private state is sent before a backup is in `backupDir`. It prepares that by itself, without asking.
+- No request on private state is sent before a backup is in `backupDir`. It prepares that by itself, without asking. Each `dir` has one file of its own in that folder and only reads the others, so several machines, or a sync program between them, never write over each other's backup (I290). The file of a machine that is not used any more is not removed by itself.
 - Deployments (`cg.deploy`), replacing the authority key (`replaceAuthority`), payments (`transfer`), several steps (`steps`) and moving data in (`adopt`) are the same as in the browser: see [START-DETAILS](START-DETAILS.en.md).
 
 ## Good to know

@@ -104,7 +104,7 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down; from then on every request is in the backup before the wallet gets it. Payments (`cg.transfer`) too. The backup goes to a store of your app, a file the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
+On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down; from then on every request is in the backup before the wallet gets it. Payments (`cg.transfer`) too. The backup goes to a store of your app, a folder the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
 
 - **What cannot be brought back:** what was never backed up, and what went without being in the backup: with a downloaded file, everything after it; with a store that was down, the requests that went as `behind`.
 - **To have only a notice, as before,** write `backup: 'remind'`. With neither, it does not start and says `app-config`.
