@@ -7,7 +7,7 @@ import { openBox } from '../portable/index.ts';
 import { ADVICE_CODES } from '../start/advice.ts';
 import type { Hooks } from './start.fixture.ts';
 import { memoryWorld, sent, type Device as Any } from './deploy.fixture.ts';
-import { Device, Paper, Person, SPEC2, after, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
+import { Device, Paper, Person, SPEC, SPEC2, after, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -59,6 +59,14 @@ test('I291: a third device: who took over from B has what B had from A, so an ol
   const { io, p, a, b, ca, code, pa } = await two(), C = new Device(io), c = await p.open(C, { paper: pa, hooks: by('c') }); assert.ok((await c.restoreBackup(null, code)).ok); assert.deepEqual(await log(c), ['a', 'b'], 'of two files the one that went on'); assert.ok((await c.setUpBackup()).ok);
   const cc = await join(c); assert.equal(said(await after(() => cc.vote('3'))), 'ok'); assert.equal(said(await cc.vote('4')), 'ok', 'and the file of A, which C never read as its own, is not in the way'); await quiet(p, pa); assert.equal(pa.files.size, 3); assert.equal(said(await ca.vote('x')), STOP.other);
   assert.ok((await a.takeOver()).ok); assert.deepEqual(await log(a), ['a', 'b', 'c', 'c'], 'A takes the newest of the two others'); assert.equal(said(await after(() => ca.vote('5'))), 'ok'); assert.equal(said(await cc.vote('x')), STOP.other); await p.allHeld(); a.stop(); b.stop(); c.stop();
+});
+test('I291: a file that is written again with nothing new in it (what was told is taken out, or its device left) stops nobody who has what was in it', async () => {
+  const { io, p, pa, pb, a, b, ca, cb } = await two({ apart: true }); assert.ok((await a.takeOver()).ok); assert.equal(said(await after(() => ca.vote('3'))), 'ok'); const early = pa.text; sync(pa, pb, [pa.last]); assert.ok((await b.takeOver()).ok); assert.deepEqual(await log(b), ['a', 'b', 'a']);
+  await quiet(p, pa); assert.notEqual(pa.text, early); sync(pa, pb, [pa.last]); assert.equal(said(await after(() => cb.vote('4'))), 'ok'); const left = pa.text; await a.stopKeepingBackup(); await until('it says that it left', () => pa.text !== left); sync(pa, pb, [pa.last]); assert.equal(said(await cb.vote('5')), 'ok');
+  // but what came in since its last file is news, also when only the last word of a device that leaves has it
+  assert.ok((await a.setUpBackup()).ok); sync(pb, pa, [pb.last]); assert.ok((await a.takeOver()).ok); await quiet(p, pa); sync(pa, pb, [pa.last]); assert.ok((await b.takeOver()).ok); assert.equal(said(await after(() => cb.vote('6'))), 'ok');
+  pa.broken = 'write'; const at = a.vault.forContract(SPEC.contractAddress), is = await at.get(SPEC.privateStateId!) as Record<string, unknown>; await at.set(SPEC.privateStateId!, { ...is, note: 'of the app' }); await wait(100); pa.broken = undefined; const was = pa.text; await a.stopKeepingBackup(); await until('it left', () => pa.text !== was); sync(pa, pb, [pa.last]);
+  const n = sent(io).length; assert.equal(said(await cb.vote('x')), STOP.other); assert.equal(sent(io).length, n); a.stop(); b.stop();
 });
 test('I290: a copy of the browser profile has the same name for its file: seen before its next request, and what the other one wrote stays', async () => {
   for (const apart of [false, true]) {
@@ -117,9 +125,10 @@ test('I292: a new device: the folder picked with the code, one file picked with 
   assert.ok((await s.restoreBackup(null, code)).ok); assert.ok((await s.setUpBackup()).ok); assert.equal(said(await after(async () => (await join(s)).vote('3'))), 'ok'); s.stop();
 });
 test('I295: the files of devices that are given up stay: nothing here takes one away; and a device whose backups go somewhere else says so in its own', async () => {
-  const { p, A, a, b, cb, code, pa } = await two(); for (const x of ['3', '4']) assert.equal(said(await cb.vote(x)), 'ok'); await b.forgetBackup(); await b.stopKeepingBackup(); assert.equal(pa.files.size, 2); const all = await lies(pa, code); assert.deepEqual(all.map((x) => x.left).sort(), [false, true]); assert.equal(await b.autoBackup(), 'off'); b.stop(); void A;
+  const { io, p, A, a, b, cb, code, pa } = await two(); for (const x of ['3', '4']) assert.equal(said(await cb.vote(x)), 'ok'); await b.forgetBackup(); await b.stopKeepingBackup(); assert.equal(pa.files.size, 2); const all = await lies(pa, code); assert.deepEqual(all.map((x) => x.left).sort(), [false, true]); assert.equal(await b.autoBackup(), 'off'); b.stop(); void A;
   // who takes that one is told that it is an old one
-  const t = await a.takeOver(); assert.equal(show(t), 'false backup-older', t.advice.text); assert.match(plain(t.advice.text), /does not back up there any more/); assert.ok((await a.takeOver()).ok); assert.deepEqual(await log(a), ['a', 'b', 'b', 'b']); a.stop(); void p;
+  const t = await a.takeOver(); assert.equal(show(t), 'false backup-older', t.advice.text); assert.match(plain(t.advice.text), /does not back up there any more/); assert.ok((await a.takeOver()).ok); assert.deepEqual(await log(a), ['a', 'b', 'b', 'b']); a.stop();
+  const c = await p.open(new Device(io), { paper: pa }), u = await c.restoreBackup(null, code); assert.equal(show(u), 'true restored', 'nobody asks about the old one: somebody went on from it'); assert.deepEqual(await log(c), ['a', 'b', 'b', 'b']); c.stop();
 });
 test('the folder of a second contract and a second tab: one device, one file', async () => {
   const io = memoryWorld(), p = new Person(io), A = new Device(io), f = new Paper(), a = await p.open(A, { paper: f }); await p.ready(a); const b = await p.open(A, { paper: f }), c = await fresh(a), d = await fresh(b, SPEC2);

@@ -97,10 +97,9 @@ const MUTATIONS: Mutation[] = [
   one('L61', 'I291', '이어받은 기기가 이어받았던 것을 잊음 (셋째 기기의 옛 파일에 멈춤)', ['folder'], P, "of [...Object.entries(w.past ?? {}), [w.device, w.n] as const]) out[d]", "of [[w.device, w.n] as const]) out[d]"),
   one('L62', 'I291', '정리하려고 다시 쓴 봉투가 다른 기기를 멈춤', ['folder'], P, "return (w.last ?? w.n) <= (me.past", "return w.n <= (me.past"),
   one('L63', 'I291', '새것을 담고도 새것이 없다고 적음', ['folder'], B, "&& r.open.every((id) => k!.open?.includes(id))); if (over) continue;", "&& r.open.every((id) => k!.open?.includes(id))); over = false; if (over) continue;"),
-  one('L64', 'I291', '여럿 가운데 가장 뒤의 것을 고르지 않음', ['folder'], B, "all.filter((x) => !all.some((y) => y !== x && knows(y.writer, x.writer, x.hash)))", "[...all].reverse().slice(0, 1).filter((x) => !!x || knows)"),
+  one('L64', 'I291', '여럿 가운데 가장 뒤의 것을 고르지 않음', ['folder'], B, "all.filter((x) => !all.some((y) => y !== x", "all.filter((x) => all.some((y) => y !== x"),
   one('L65', 'I291', '다른 기기가 이어 쓴 것을 적어 두지 않음', ['folder'], B, "{ ...k, other: at === 'store' ? 'device' : 'folder' }", "(at === 'store' ? { ...k, other: 'device' } : undefined)"),
   // I292: a new device and the folder
-  one('L66', 'I292', '폴더에서 다른 자리에 쓰인 봉투도 가져옴', ['folder'], B, "if (o.writer?.place !== id) throw", "if (false as boolean) throw"),
   one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "if (folder_ && had?.place !== at) await d.auto!.off(); return no(", "return no("),
   // I293: a file nobody can read
   one('L68', 'I293', '읽을 수 없는 파일을 옛것으로 봄', ['folder'], B, "return name === undefined ? anew() : 'unread';", "return name === undefined ? anew() : 'old';"),

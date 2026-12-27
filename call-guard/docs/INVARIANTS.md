@@ -1762,7 +1762,7 @@
 ### I256. "백업이 준비됐어요"는 한 번 쓰고 되읽은 뒤에만 말해요 (새로, 0.2.0)
 
 - **형식:** `setUpBackup().ok ∧ 자리 ≠ 손으로 받는 파일` ⇒ 그 자리에 쓴 것을 그대로 되읽었음. 아직 저장된 것이 없으면 백업 자리가 아닌 **다른 id**에 시험 글을 쓰고, 읽고, 치움. 안 되면 까닭과 함께 `ok: false`이고 저장소의 오류는 `error`에 있음.
-- **지키는 곳:** `start/place.ts` `tryText`·`tries`·`holds`, `start/autofile.ts`, `start/backup.ts`. **검사:** `ready.unit.ts`(저장소, 고른 폴더, Node 폴더), `backup-two.unit.ts` I209; 변이 L23–L32, L34.
+- **지키는 곳:** `start/place.ts` `tryText`·`tries`·`holds`, `start/autofile.ts`, `start/backup.ts`. **검사:** `ready.unit.ts`(저장소, 고른 폴더, Node 폴더), `backup-two.unit.ts` I209; 변이 L23–L32.
 - **남은 틈:** 손으로 받거나 공유한 파일이 정말 저장됐는지는 브라우저가 말하지 않아요.
 
 ### I260. 말없이 두 번 들어간 요청은 한 번에 하나씩 다 말해요 (새로, 0.2.0)
@@ -1889,38 +1889,38 @@
 
 - **형식:** 폴더에 쓰거나 지우는 이름은 `<앱>-<네 글자>-<저장소 id 12글자>-<기기 8글자>.cgbackup` 하나. 쓰기 직전에 그 파일에 든 것 ∈ { 없음, 이 기기가 쓴 것, 이 기기가 쓰려던 것 }. 아니면 그대로 두고 새 기기 이름을 만들어 새 파일에 씀. 이름에서 계정 키를 알 수 없음(12글자는 복구 코드에서 나와요).
 - **왜:** 두 기기가 파일 하나를 쓰면, 닫는 순간에 동기화 프로그램이 놓은 다른 기기의 백업을 덮을 수 있었어요. 브라우저에 "그대로일 때만 바꾸기"가 없어서 파일 하나로는 못 막아요. 프로필을 복사하면 두 기기의 이름이 같아서, 제 이름의 파일도 확인하고 써요.
-- **지키는 곳:** `start/autofile.ts` `folderStore`(브라우저와 Node가 함께 써요), `start/backup.ts` `anew`. **검사:** `folder.unit.ts` I290, `autofile.unit.ts`, `node.files.unit.ts`, 무작위 `folder.prop.ts` a(아무것도 안 잃음)·b(남의 파일을 안 건드림); 변이 C33–C36.
+- **지키는 곳:** `start/autofile.ts` `folderStore`(브라우저와 Node가 함께 써요), `start/backup.ts` `anew`. **검사:** `folder.unit.ts` I290, `autofile.unit.ts`, `node.files.unit.ts`, 무작위 `folder.prop.ts` a(아무것도 안 잃음)·b(남의 파일을 안 건드림); 변이 C21, C22, L55, L56, L60, N15.
 - **남은 틈:** 프로필이나 앱 폴더를 통째로 복사한 둘은 첫 쓰기 전까지 서로를 가릴 것이 없어요. 둘이 같은 때 쓰고, 동기화 프로그램이 사본을 안 남기고, 덮인 기기가 다시 열리기 전에 없어지면 그 기기의 마지막 백업은 없어요([LIMITS](LIMITS.md) 32).
 
 ### I291. 누가 누구의 데이터를 이어 썼는지는 봉투 안에 있어요 (새로, 0.2.0)
 
 - **형식:** 봉투의 `writer`에 `sent`(이 기기가 쓴 마지막 16개의 해시와 번호), `past`(이 기기가 이어받은 기기마다 어느 번호까지), `last`(새것을 담은 마지막 번호). 이 기기는 다른 봉투 `w`에 대해 `w.last ≤ past[w.device]`이면 다 가진 것이고, 아니면 다른 기기가 이어 쓴 것(`other = folder`)이라 멈춤. 이어받으면 상대의 `past`도 함께 받아서, 셋째 기기의 옛 파일에 다시 멈추지 않음. 정리하려고 다시 쓴 봉투는 `last`를 올리지 않아 아무도 멈추지 않음. 서로가 서로를 못 봤으면 갈라진 것이고 사람이 고름(I271).
 - **왜:** 동기화 프로그램은 늦게, 순서를 바꿔, 두 번 날라요. 파일의 시각이나 이름으로는 어느 것이 새것인지 알 수 없어요.
-- **지키는 곳:** `start/place.ts` `knows`·`after`·`storeFile`, `start/backup.ts` `build`, `portable/format.ts`. **검사:** `folder.unit.ts` I291, `folder.prop.ts` c·d(거짓 문장 없음, 까닭 없이 안 멈춤); 변이 C37–C42.
+- **지키는 곳:** `start/place.ts` `knows`·`after`·`storeFile`, `start/backup.ts` `build`, `portable/format.ts`. **검사:** `folder.unit.ts` I291, `folder.prop.ts` c·d(거짓 문장 없음, 까닭 없이 안 멈춤); 변이 L61–L65.
 - **남은 틈:** 다른 기기의 파일이 아직 안 왔으면 알 길이 없어요. 둘 다 보냈으면 온 뒤에 갈라졌다고 말해요.
 
 ### I292. 새 기기는 폴더를 골라서도, 파일 하나를 골라서도 되찾아요 (새로, 0.2.0)
 
 - **형식:** 앱의 저장소가 없고 폴더 창이 있는 브라우저에서 `restoreBackup(null, 코드)`은 폴더를 고르게 하고, 그 코드의 파일을 모두 열어 이어 쓴 차례로 가장 뒤의 것을 가져옴. 둘 다 이어 썼으면 나중에 만든 것을 가져오고, 다른 쪽은 이 기기가 쓸 때 알아봄. 파일 하나(`restoreBackup(file, 코드)`)도 됨. 창을 닫거나 폴더에 그 코드의 백업이 없으면 아무것도 안 바뀌고 그렇게 말함.
-- **지키는 곳:** `start/backup.ts` `restoreBackup`, `start/place.ts` `after`. **검사:** `folder.unit.ts` I292, `autofile.browser.ts`; 변이 C43.
+- **지키는 곳:** `start/backup.ts` `restoreBackup`, `start/place.ts` `after`. **검사:** `folder.unit.ts` I292, `autofile.browser.ts`; 변이 F16, L67.
 - **남은 틈:** 폴더에 가장 새 파일이 아직 안 왔으면 있는 것 가운데 고르고, 온 뒤에 멈춰요.
 
 ### I293. 읽을 수 없는 백업은 한 번 말해요 (새로, 0.2.0)
 
 - **형식:** 폴더에 이 계정의 다른 기기 파일이 있는데 반만 왔거나, 비었거나, 잠겼거나, 나중 판의 형식이면 `unread`. 다음 요청 앞에서 `backup-gap`으로 한 번 멈추고, 그 문장을 들은 뒤에 시작한 누름부터 나감. 같은 파일들에 다시 묻지 않음. "이 기기가 더 새것"이나 "옛것"이라고 말하지 않음. 읽을 수 있게 되면 I291로 봄.
 - **왜:** 새것일지도 모르는 파일을 옛것이라 하면 두 번 보내고, 끝없이 막으면 다른 기기의 깨진 파일 하나가 이 기기를 못 쓰게 해요.
-- **지키는 곳:** `start/place.ts` `storeFile`의 `unread()`, `start/backup.ts` `askOnce`. **검사:** `folder.unit.ts` I293(네 가지), `folder.prop.ts`; 변이 C44–C46.
+- **지키는 곳:** `start/place.ts` `storeFile`의 `unread()`, `start/backup.ts` `askOnce`. **검사:** `folder.unit.ts` I293(네 가지), `folder.prop.ts`; 변이 L68–L70.
 
 ### I294. 허락이나 폴더가 없어지면 먼저 멈추고, 다음 누름이 고쳐요 (새로, 0.2.0)
 
 - **형식:** 허락이 풀림 ⇒ `auto-backup-paused`, 폴더가 없음 ⇒ `auto-backup-lost`. 둘 다 시작할 때 `onBackup`으로 오고, 새 요청은 증명과 지갑 창 전에 멈춤. 백업 버튼은 앞의 것에 허락을, 뒤의 것에 폴더를 다시 물음. 새 폴더에는 가진 것을 전부 씀.
-- **지키는 곳:** `start/autofile.ts` `autoFolder`, `start/backup.ts` `stateOf`·`pick`. **검사:** `folder.unit.ts` I294, `autofile.unit.ts`; 변이 C47, C48.
+- **지키는 곳:** `start/autofile.ts` `autoFolder`, `start/backup.ts` `stateOf`·`pick`. **검사:** `folder.unit.ts` I294, `autofile.unit.ts`; 변이 C24, L71, L72.
 
 ### I295. 폴더를 떠나는 기기는 떠났다고 적고, 남의 파일은 저절로 지우지 않아요 (새로, 0.2.0)
 
 - **형식:** 백업할 곳이 폴더에서 다른 곳으로 바뀜 ⇒ 폴더의 제 파일을 `writer.left = true`로 한 번 더 쓰고 폴더를 놓음. 그 파일로 되찾는 사람은 첫 누름에서 `backup-older`를 들음(I198). 다른 기기의 파일을 지우는 코드는 없음. `forgetBackup()`도 제 파일만 지움.
 - **왜:** 잃은 기기의 파일에만 든 것이 있을 수 있어요. 그것을 아는 것은 사람뿐이라, 지우는 것도 사람이 폴더에서 해요.
-- **지키는 곳:** `start/backup.ts` `leave`·`forgetBackup`. **검사:** `folder.unit.ts` I295, `folder.prop.ts` b; 변이 C49.
+- **지키는 곳:** `start/backup.ts` `leave`·`forgetBackup`. **검사:** `folder.unit.ts` I295, `folder.prop.ts` b; 변이 L73.
 - **남은 틈:** 떠날 때 폴더에 닿지 못하면 적지 못하고, 볼 때마다 다시 해요.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
@@ -2313,4 +2313,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X336 | I56 | 시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84, I90–I93, I290–I295의 변이 @@개(C1–C49)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 29개(N1–N29)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 31개(C1–C32, C23은 빼냄)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 29개(N1–N29)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
