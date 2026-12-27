@@ -142,6 +142,9 @@ const MUTATIONS: Mutation[] = [
   one('G104', 'I274', '시작할 때 읽을 때마다 새로 기다림 (30초)', ['test/first-read.unit.ts'], 'start/first-read.ts', "if (till === Infinity) {", "clearTimeout(said); {"),
   one('G105', 'I274', '열린 뒤에도 "기다리고 있어요" 줄이 남음', ['test/first-read.unit.ts'], S, " else over(); }", " }"),
   one('G106', 'I244', '사람을 기다리는 요청이 고르기를 막는데 "확인"을 안 줌', OLD, S, "...(held ? await waitsForPerson(spec.contractAddress, id, 'choosePerson') : {})", ""),
+  one('G107', 'I273', '답하지 않은 기기가 만든 백업이 물음을 잃음 (다음 기기에서 말없이 두 번)', ['test/gap.unit.ts'], B, "...(k?.gap ? { gap: k.gap } : {}) };", "};"),
+  one('G108', 'I273', '저장소에 있는 것이 이미 다 여기 있는데도 물음', ['test/gap.unit.ts'], B, "...(brings || known_ ? ['gap' as const] : [])", "...(brings ? ['gap' as const] : [])"),
+  one('G109', 'I273', '복구한 파일 뒤로 몇 번 바뀌었는지 모르면서 숫자를 말함', ['test/gap.unit.ts'], B, "!holds[k].some((y) => y.startsWith('#'))) ? undefined :", "false as boolean) ? undefined :"),
 ];
 
 
