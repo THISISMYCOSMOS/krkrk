@@ -2114,27 +2114,6 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return r.v;
   }
   /**
-   * @internal ./start (I261): requests of the journal an app used before this one (createCallGuard, moved to the start path), as they stand there:
-   * handed over and not settled, refused, or landed and not told. Each goes in once (its id), in the place this guard looks in: the slot of its private state
-   * under this guard's scope, aside where it need not have the slot; one without private state under any name (I200 finds it at a press). The caller has
-   * left out what was never handed over. The other journal is not written to. false: a request of this journal has the slot and can still land.
-   */
-  async function bring(contractAddress: string, privateStateId: string, list: readonly JournalEntry[]): Promise<boolean> {
-    const beside = (e: JournalEntry) => isLandedMark(e) || (isSideKey(e.key) && !!e.refused);
-    for (const e of [...list].sort((a, b) => Number(beside(b)) - Number(beside(a)))) {
-      const slot = privateStateId === '' ? lockKeyOf(e.key) : keyOf(contractAddress, privateStateId, scope), side = beside(e), key = side ? sideKey(slot, e.id) : slot;
-      const { slot: _was, scope: _of, ...rest } = e, mine: JournalEntry = { ...rest, key, contractAddress, ...(scope === undefined ? {} : { scope }), ...(side ? { slot } : {}) };
-      const r = await retake(slot, async (held) => {
-        for (const k of [slot, sideKey(slot, e.id)]) if ((await journal.get(k))?.id === e.id) return true;
-        if (!side) { const cur = await journal.get(slot); if (cur && !isLandedMark(cur)) return false; if (cur) await moveAside(cur, held); }
-        return held() && journal.create(mine);
-      });
-      if (r !== true) return false;
-    }
-    if (list.length) poke(0);
-    return true;
-  }
-  /**
    * I231: patchState on the stored value, before anything of this call is built. The slot is this call's by now, so no earlier call is open that was
    * built on the value as it is. A store with update() (the vault) is written only when it still holds what the patch was made from; else once more.
    */
@@ -3173,5 +3152,5 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   };
 
-  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ quiet, /** @internal */ bring, /** @internal */ told, /** @internal */ toldOf };
+  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf };
 }
