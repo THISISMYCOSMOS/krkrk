@@ -1686,7 +1686,7 @@
 ### I256. "백업이 준비됐어요"는 한 번 쓰고 되읽은 뒤에만 말해요 (새로, 0.2.0)
 
 - **형식:** `setUpBackup().ok ∧ 자리 ≠ 손으로 받는 파일` ⇒ 그 자리에 쓴 것을 그대로 되읽었음. 아직 저장된 것이 없으면 백업 자리가 아닌 **다른 id**에 시험 글을 쓰고, 읽고, 치움. 안 되면 까닭과 함께 `ok: false`이고 저장소의 오류는 `error`에 있음.
-- **지키는 곳:** `start/place.ts` `tryText`·`tries`·`holds`, `start/autofile.ts`, `start/backup.ts`. **검사:** `ready.unit.ts`(저장소, 파일, Node 폴더), `backup-two.unit.ts` I209; 변이 L23–L32.
+- **지키는 곳:** `start/place.ts` `tryText`·`tries`·`holds`, `start/autofile.ts`, `start/backup.ts`. **검사:** `ready.unit.ts`(저장소, 파일, Node 폴더), `backup-two.unit.ts` I209; 변이 L23–L32, L34.
 - **남은 틈:** 손으로 받거나 공유한 파일이 정말 저장됐는지는 브라우저가 말하지 않아요.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)

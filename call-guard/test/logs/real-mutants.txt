@@ -74,3 +74,4 @@ L31 [I256] 적어 둔 코드만으로 "준비됐어요": caught by ready.unit.ts
 L32 [I256] 저장소가 왜 안 되는지 앱에 안 말함: caught by ready.unit.ts
 L33 [I203] Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림: caught by node.unit.ts
 RESULT real mutants: 17/17 caught
+L34 [I256] 파일에 전부터 있던 봉투를 방금 쓴 것으로 침: caught by autofile.unit.ts (다음 커밋에서, --only L30,L31,L34)
