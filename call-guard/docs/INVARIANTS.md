@@ -1902,7 +1902,7 @@
 
 - **형식:** `startCallGuard()`의 정리는 `reconcile({ wait: false })`: 항목마다 체인에 한 번 묻고, 같은 거래를 다시 보냈으면(I47) `pending`(`resent`)으로 두고 돌아옴. 세션을 돌려준 뒤 `watch()`가 3초마다 봄. 넘기기 직전의 계정 확인과 관리 키 확인도 시작할 때는 I274의 한 시한 안에서 물음. 같은 요청을 누르면 앞 요청의 답이 나올 때까지 전처럼 붙잡음.
 - **왜:** 넘긴 뒤 끊기면 시작이 같은 거래를 다시 보내고 그 블록을 20초까지 기다렸어요. "10초쯤이면 앱이 열려요"가 거짓이었어요(데브넷 17번 가운데 16번이 19–26초).
-- **지키는 곳:** `src/guard.ts` `reconcileFor`·`nextDelay`, `start/index.ts` `settleEvery`·`tools`, `start/first-read.ts` `ask`. **검사:** `first-read.unit.ts` "I300" 셋, 데브넷에서 넘긴 직후 SIGKILL 12번(시작 0.9–1.5초); 변이 G300–G302.
+- **지키는 곳:** `src/guard.ts` `reconcileFor`·`nextDelay`, `start/index.ts` `settleEvery`·`tools`, `start/first-read.ts` `ask`. **검사:** `first-read.unit.ts` "I300" 셋, 데브넷에서 넘긴 직후 SIGKILL 12번(시작 0.9–1.5초); 변이 G300–G302, G317.
 
 ### I301. 답하지 않는 망에서 참여는 시작과 같은 한도로 끝나요 (새로, 0.2.0, 시작 길)
 

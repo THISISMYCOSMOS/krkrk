@@ -164,6 +164,7 @@ const MUTATIONS: Mutation[] = [
   one('G314', 'I305', '서버에게 "다른 탭을 닫고 확인을 누르세요"라고 말함', ['test/damage.unit.ts node journal'], S, "(asides.how?.entry ?? SAY.entryGone)[lang]", "SAY.entryGone[lang]"),
   one('G315', 'I306', '다른 탭이 끝낸 요청을 60초 뒤에야 앎', ['test/tabs.unit.ts'], G, "const deaf = journal.onRemoved?.(now);", "const deaf = undefined as (() => void) | undefined;"),
   one('G316', 'I306', '다른 탭이 끝낸 배포를 60초 뒤에야 앎', ['test/tabs.unit.ts'], 'start/again.ts', "...(inner.onRemoved ? { onRemoved: (fn: () => void) => inner.onRemoved!(fn) } : {}),", ""),
+  one('G317', 'I300', '확인하는 중인 단계를 "세 개 중 하나를 마쳤어요, 다시 누르세요"와 나란히 "다시 보내지 마세요"로 말함', ['test/steps.unit.ts'], 'start/steps.ts', "(outcome === 'pending' || (outcome === 'dropped' && r.sendAgain)) && ids", "outcome === 'dropped' && r.sendAgain && ids"),
 ];
 
 
