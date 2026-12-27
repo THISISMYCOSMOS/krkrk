@@ -17,13 +17,13 @@ export const NEW = 'cd'.repeat(32), other = (io: WorldIo, g?: string) => edit(io
 let apps = 0;
 export class Browser {
   name = `aside-${++apps}`; io: WorldIo; shelf = new Shelf(); levels = new Map<string, MemoryLevel<string, string>>(); locks = isolatedLocks(); hooks: Hooks = {}; coin = COIN; networkId = 'undeployed'; lang: 'ko' | 'en' = 'en'; codes: string[] = [];
-  /** The second copies, as a real page has them (a page opens its own). */ copies?: () => CopyStore;
+  /** The second copies, as a real page has them (a page opens its own). */ copies?: () => CopyStore; /** Over the timing below. */ timing: Record<string, number> = {};
   constructor(io: WorldIo) { this.io = io; }
   async start(opts: Partial<StartOptions> = {}): Promise<StartSession> {
     const providers = fakeProviders(this.io, this.hooks, { networkId: this.networkId }); providers.walletProvider.getCoinPublicKey = () => this.coin;
     return startCallGuard({ providers, name: this.name, indexerUri: 'http://indexer.test/api/v4/graphql', lang: this.lang, onBackupNeeded: () => {}, backupStore: this.shelf.for(), ...opts }, {
       locks: this.locks, liveness: pageLiveness(this.locks), levelFactory: (n) => { let l = this.levels.get(n); if (!l) this.levels.set(n, l = new MemoryLevel<string, string>()); return l; },
-      ...(this.copies ? { copies: this.copies() } : {}), chain: chainOf(this.io), sdk: sdkOf(this.io, this.hooks), find: fakeFind(), buildDeploy: buildDeploy(this.io, []), timing: { waitMs: 500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, retryMs: 40, tidyMs: 10 },
+      ...(this.copies ? { copies: this.copies() } : {}), chain: chainOf(this.io), sdk: sdkOf(this.io, this.hooks), find: fakeFind(), buildDeploy: buildDeploy(this.io, []), timing: { waitMs: 500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, retryMs: 40, tidyMs: 10, ...this.timing },
     });
   }
   async refused(opts: Partial<StartOptions> = {}): Promise<StartError> { const e = await this.start(opts).then((s) => { s.stop(); return null; }, (x) => x); assert.ok(e instanceof StartError, `started, or another error: ${String(e)}`); return e; }

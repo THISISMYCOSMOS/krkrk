@@ -2652,11 +2652,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const target = o.target ?? (globalThis as WatchOptions['target']);
     const listen = typeof target?.addEventListener === 'function';
     if (listen) { target!.addEventListener!('online', now); target!.addEventListener!('visibilitychange', visible); }
-    watchers.add(me);
+    watchers.add(me); const deaf = journal.onRemoved?.(now); // I306: another tab brought a request to its end
     const stop = () => {
       if (stopped) return; stopped = true;
       if (timer !== null) clearTimeout(timer); timer = null;
-      ctl.abort(); watchers.delete(me);
+      ctl.abort(); watchers.delete(me); deaf?.();
       if (listen) { target!.removeEventListener?.('online', now); target!.removeEventListener?.('visibilitychange', visible); }
       o.signal?.removeEventListener('abort', stop);
     };
