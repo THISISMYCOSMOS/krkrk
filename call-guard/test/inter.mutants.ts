@@ -5,7 +5,7 @@
 //   node test/inter.mutants.ts                          # copy the working tree
 //   node test/inter.mutants.ts --ref HEAD --log test/logs/inter-mutants.txt
 //   node test/inter.mutants.ts --only J1,J3 | --check-sites | --jobs 1 | --all | --tests a.unit,b.unit
-import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, cpSync, readdirSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,7 +118,7 @@ function makeCopy(): string {
   else {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, ...['together', 'backup-first', 'transfer', 'steps', 'deploy', 'authority', 'start'].map((x) => `test/${x}.fixture.ts`), 'test/fast-kdf.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of readdirSync(join(PKG, 'test')).filter((x) => x.endsWith('.ts'))) cpSync(join(PKG, 'test', f), join(dir, 'test', f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;

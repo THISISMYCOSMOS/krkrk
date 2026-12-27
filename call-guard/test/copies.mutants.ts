@@ -81,8 +81,6 @@ const MUTATIONS: Mutation[] = [
     "if (!(await allowed(h))) return 'paused';", "if (!(await allowed(h)) && await h.requestPermission?.(MODE) !== 'granted') return 'paused';"),
   one('C26', 'I93', "허락이 없는 것을 모름", A,
     "if (!(await allowed(h))) return 'paused';", ""),
-  one('C27', 'I90', "없앤 파일을 다시 쓰지 않음", P,
-    "if (there && !d.store.apart)", "if (there)"),
   one('C28', 'S5', "잔액 부족을 그냥 못 보냄으로 말함", T,
     "return { code: 'not-enough-funds' }; // the wallet SDK's tag", "; // the wallet SDK's tag"),
   one('C29', 'S5', "공간 부족으로 못 보낸 것을 보내지 않았다고 말하지 않음", T,

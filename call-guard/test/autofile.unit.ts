@@ -76,12 +76,15 @@ const io = memoryWorld(), A = device(io, 'A'), disk = new Paper(); let code = ''
   const theirs = '{"format":"call-guard-backup", of another device', name = disk.last; disk.text = theirs; const a = await A.open(); const call = await again(a);
   assert.ok((await call.vote('q')).ok); assert.equal((await settled(a)).at(-1) ?? null, null); assert.equal(disk.files.get(name), theirs); assert.notEqual(disk.last, name); assert.equal(disk.files.size, 2); assert.equal(await a.autoBackup(), 'on');
   const own = new Paper(); assert.equal((await a.stopKeepingBackup()).code, 'auto-backup-off'); A.picks.push(own); assert.ok((await keep(a)).ok); assert.equal(disk.files.get(name), theirs); assert.ok(own.text); assert.equal((await settled(a)).at(-1), null);
+  // nor one that opens, of another device that has the code (a copy of this profile, say)
+  const C = device(io, 'C2'), c = await C.open(), other = new Paper(); assert.ok((await c.restoreBackup(own.text, code)).ok); C.picks.push(other); assert.ok((await keep(c)).ok); c.stop(); const at = own.last, its = other.text; await a.stopKeepingBackup(); own.files.set(at, its); A.picks.push(own); assert.ok((await keep(a)).ok); assert.ok((await (await again(a)).vote('q2')).ok); await settled(a); assert.equal(own.files.get(at), its); assert.notEqual(own.last, at); own.files.delete(at);
   // two tabs of this device are not two devices
   const from = a.notices.length; const b = await A.open(); const c2 = await again(b); assert.ok((await c2.vote('r')).ok); await settled(b); assert.equal(await a.autoBackup(), 'on'); assert.ok((await (await again(a)).vote('s')).ok); await settled(a); await settled(b);
   assert.ok(![...a.notices.slice(from), ...b.notices].includes('changed-elsewhere')); assert.equal(own.files.size, 1);
   // a page that dies while the file is put in place: known on the next start, whichever text it holds
   own.broken = 'dies'; assert.ok((await (await again(a)).vote('t')).ok); await settled(a); assert.ok((await (await again(a)).vote('u')).ok); await settled(a); assert.equal(a.notices.at(-1), 'backup-stale'); assert.equal(await b.autoBackup(), 'on'); own.broken = undefined;
-  a.stop(); b.stop(); const d = await A.open(); await settled(d); assert.equal(d.notices.at(-1) ?? null, null); assert.ok(own.writes.length > 1);
+  own.during = () => { throw new Error('the page died'); }; assert.ok((await (await again(a)).vote('u2')).ok); await settled(a); own.during = undefined; // (it is in its place, and nobody heard)
+  a.stop(); b.stop(); const d = await A.open(); await settled(d); assert.equal(d.notices.at(-1) ?? null, null); assert.ok(own.writes.length > 1); assert.equal(own.files.size, 1, 'its own, and written over');
   // emptied or removed: written again
   for (const how of ['', 'gone'] as const) { if (how) own.files.clear(); else own.text = ''; d.vault.forContract(ADDR); assert.equal(await d.autoBackup(), 'empty'); d.recover(); assert.ok((await (await again(d)).vote('v')).ok); await settled(d); assert.equal(await d.autoBackup(), 'on'); }
   own.broken = 'full'; assert.ok((await (await again(d)).vote('w')).ok, 'a file that cannot be written never fails a call'); assert.equal((await settled(d)).at(-1), 'backup-stale'); own.broken = undefined;
@@ -118,7 +121,7 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   // and a file that could not be written at the hand-over is made up for, or it is said
   const w2 = memoryWorld(), f2 = new Paper(), V = device(w2, 'V'), t = await V.open({}, { timing: T }), call = await begin(t); V.picks.push(f2); assert.ok((await keep(t)).ok); await settled(t);
   edit(w2, (x) => { x.landOnSubmit = false; }); f2.broken = 'full'; assert.ok(!(await call.vote('a')).ok); assert.equal((await t.guard.pending()).entries.length, 1);
-  assert.equal((await settled(t)).at(-1), 'backup-stale', 'the stored state did not change, the open request is what the file lacks'); f2.broken = undefined; assert.ok(!(await call.vote('b')).ok); assert.equal((await settled(t)).at(-1), null); t.stop();
+  assert.equal((await settled(t)).at(-1), 'backup-stale', 'the stored state did not change, the open request is what the file lacks'); f2.broken = undefined; assert.ok(!(await call.vote('b')).ok); await until(() => t.notices.at(-1) === null, 'made up for'); t.stop();
   ok('I91: a request goes while another is being proved: it is in the file all the same; a hand-over the file missed is said');
 }
 { // S1, S2, S3, N1
@@ -129,6 +132,7 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   }
   D.picks.push(file); assert.ok((await keep(s)).ok); await settled(s); file.broken = 'hangs'; assert.ok((await call.vote('c')).ok); await until(() => s.notices.at(-1) === 'backup-stale', 'a file that never answers is said'); assert.equal((await keep(s)).advice.code, 'backup-failed'); s.stop();
   const bad = device(memoryWorld(), 'R'); bad.store.get = async () => { throw new Error('unreadable'); }; const b = await bad.open({}, { timing: T }); await begin(b); assert.equal((await settled(b)).at(-1), 'backup-missing'); b.stop();
+  const lost = device(memoryWorld(), 'R2'); let l = await lost.open({}, { timing: T }); await begin(l); lost.picks.push(new Paper()); assert.ok((await keep(l)).ok); await settled(l); l.stop(); lost.store.get = bad.store.get; l = await lost.open({}, { timing: T }); assert.ok((await (await again(l)).vote('a')).ok); assert.equal((await settled(l)).at(-1), 'backup-stale', 'the folder is not known any more: said'); l.stop();
   ok('off during a write stays off; a file that never answers is told and holds nothing up; an unreadable record of the choice does not silence the usual notice; a press the browser no longer counts asks for another');
 }
 { // the narrow moments, on the folder alone: between looking and writing
@@ -137,6 +141,8 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   const now = (await at.get('x', o))!; assert.deepEqual([now.text, now.beside], ['one', [{ name: 'x-b.cgbackup', text: 'of another device' }]]); assert.equal(await at.get('x-c', o), null);
   d.during = (name) => { d.files.set(name, 'of a copy of this device'); }; await assert.rejects(at.put('x', 'two', { ifVersion: now.version, ...o }), /does not hold what was written/, 'said to be written'); d.during = undefined; assert.equal(d.files.get('x-a.cgbackup'), 'of a copy of this device');
   const w = at.put('x', 'three', { ifVersion: (await at.get('x', o))!.version, ...o }); await f.off(); assert.notEqual((await w.catch(() => null))?.ok, true); assert.equal(await f.state(), 'off'); assert.equal(d.files.get('x-a.cgbackup'), 'of a copy of this device'); assert.equal(d.files.get('x-b.cgbackup'), 'of another device');
+  // two tabs over one record: what the other one chose since is where this one writes
+  const st = memStore(), [p1, p2] = [new Paper(), new Paper()], t1 = autoFolder(st, async () => (p1.picked ? p2 : p1).handle()), t2 = autoFolder(st, async () => null as never); p1.picked = 0; await t1.choose(); p1.picked = 1; const in2 = folderStore(t2); assert.equal(await in2.get('x', o), null); await t1.choose(true); assert.ok((await in2.put('x', 'new', { ifVersion: null, ...o })).ok); assert.deepEqual([p1.files.size, p2.files.get('x-a.cgbackup')], [0, 'new']);
   ok('I92, I290: something comes beside it, or in its place, or the person switches it off, between the look and the write: nothing is written over and nothing is said to be written');
 }
 { // a value that comes back (off, on, off) has the hash the file already held

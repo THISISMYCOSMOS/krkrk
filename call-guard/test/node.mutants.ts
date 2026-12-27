@@ -86,6 +86,8 @@ const MUTATIONS: Mutation[] = [
     ", { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) });", ");"),
   one('N29', 'I282', 'node.host.unit line', "일지의 한 줄을 고칠 때 아무 잠금도 잡지 않음", N,
     "locks.request(`journal:${x}:${key}`, {}, fn) });", "fn() });"),
+  one('N30', 'I290', 'node.unit', "제 봉투가 없어진 폴더를 다른 기기가 이어 쓴 것으로 봄", 'start/place.ts',
+    "if (there && !d.store.apart)", "if (there)"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
