@@ -290,6 +290,8 @@ export interface SettleResult {
    * not known (journaled by 0.1.1-rc3 or earlier, by open() without args, or arguments that cannot be compared).
    */
   sameRequest?: boolean;
+  /** I260: only beside sameRequest true of a press that was held: how many more landings of this same request wait to be told, one per press. */
+  more?: number;
 }
 /**
  * B1: reconcile({ deadlineMs, signal }) does not hold app start-up: once deadlineMs passed or signal aborted, the
@@ -1680,21 +1682,18 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
       throw new PendingCallError(s, `an earlier call on this private state that the wallet refused is not settled (${r.outcome}: ${r.detail.slice(0, 160)}); ${wayOut(x)}`, x);
     }
-    // I50: from the first marker that is gone on, whatever happens (the lock lost, a remove that fails), this call says so
-    // and only what it says goes: where the arguments of one side are not known, two markers may be two different requests, so
-    // one goes per press, the newest first; the others stay for the next one (else one would be forgotten and could be sent twice)
-    let said: { e: JournalEntry; x: SettleResult } | undefined;
-    const newest = repeats.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)), sure = newest.filter((s) => sameRequest(s, next) === true);
-    for (const s of sure.length ? sure : newest.slice(0, 1)) {
-      if (!held()) break;
+    // I50, I260: one press tells of one landing, so one marker goes per press: the newest that is surely this request, else the newest. The others
+    // stay for the next press. (Two may both be this very request: it landed twice, the second time carried here from another device. Or, where the
+    // arguments of one side are not known, two requests.) What was cleared unnamed would be done again untold. The two copies of one call go as one (clearMark).
+    const newest = repeats.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)), s = newest.find((x) => sameRequest(x, next) === true) ?? newest[0];
+    if (s && held()) {
       const t = performance.now();
       const x = beside(resultOf(s, heard(past, s, await reopened(s, await settleOrKeep(s, () => settle(s, held, undefined, false, !past.told)))), performance.now() - t), s, next);
       emit(settledEvent(x));
-      if (x.outcome === 'stored') said ??= { e: s, x };
-      else if (!said) throw new PendingCallError(s, `the same request landed before, and its marker could not be cleared (${x.outcome}: ${x.detail.slice(0, 160)}); not sent`, x);
+      if (x.outcome === 'stored') throw heldBack(s, x, new Set(newest.filter((o) => o.id !== s.id && sameRequest(o, next) === true).map((o) => o.id)).size); // (whatever happens from here on, the lock lost too, this call says so)
+      throw new PendingCallError(s, `the same request landed before, and its marker could not be cleared (${x.outcome}: ${x.detail.slice(0, 160)}); not sent`, x);
     }
-    if (said) throw heldBack(said.e, said.x);
-    if (repeats.length) throw new PendingCallError(call, `${LOST}; nothing settled, not sent (I34)`);
+    if (s) throw new PendingCallError(call, `${LOST}; nothing settled, not sent (I34)`);
     return keys;
   }
   /** An earlier call's result as a callTx / open() hands it out: with whether it was this same request (I50). */
@@ -1703,7 +1702,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     return same === undefined ? x : alike({ ...x, sameRequest: same }, x);
   };
   /** I50: the press that is held, once: the request landed before, and this error is where the person hears it. */
-  const heldBack = (e: JournalEntry, x: SettleResult) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before${stateless(e) ? '' : ' and its private state is saved'}, and nobody was told until now; this call was not sent, so it is not done twice (I50). Call again to do it once more`, alike({ ...x, reason: 'landed-untold' }, x));
+  const heldBack = (e: JournalEntry, x: SettleResult, more = 0) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before${stateless(e) ? '' : ' and its private state is saved'}, and nobody was told until now; this call was not sent, so it is not done twice (I50). ${more ? `${more} more of this same request landed too: the next press says so (I260)` : 'Call again to do it once more'}`, alike({ ...x, reason: 'landed-untold', ...(more ? { more } : {}) }, x));
   /**
    * I35 (REPORT §1): right before a new call's bytes go, the refused calls moved aside are asked once more. One the chain
    * now shows landed stops the new call (not sent: RefusedCallLandedError, settled first); no chain answer stops it too

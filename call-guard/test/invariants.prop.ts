@@ -849,7 +849,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (e.refusedBy === 'node' && (its as any)?.nodeNo && e.refused === e.noResend && W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope)) { W.toldRefused.add(e.id); (its as any).passedOver = true; count('I110 refused by the node late: passed over'); }
         else if (its?.lastNo && e.refused === e.noResend && W.presses.some((q) => q.run === by[0] && q.ps === e.privateStateId && q.scope === e.scope && q.req !== undefined && sameReq(q.req, its.req!) === false)) {
           W.toldRefused.add(e.id); (its as any).passedOver = true; count(`I47 refused late, another request pressed: passed over${e.resent ? ' (a send again was refused)' : ''}`);
-          if (e.refused !== new Date((its as any).refusedAt).toISOString() && (cur as any)?.noResend) bad(`I47 ${its.tag} passed over with ${e.refused} as the time of its last refusal (${new Date((its as any).refusedAt).toISOString()})`);
+          if ((cur as any)?.noResend && e.refused !== (cur as any).noResend) bad(`I47 ${its.tag} passed over with ${e.refused} as the time of its last refusal, journaled as ${(cur as any).noResend}`);
         }
       }
       // I152: the bytes a call came here with are taken up (they go next) only by a press of that very request, and only where a landing is told before a new send
@@ -870,6 +870,13 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       }
       if ((e.resent ?? 0) > ((cur as any)?.resent ?? 0)) W.lastHand.set(e.id, { known: taken || !!(cur as any)?.noResend || (!!its?.lastNo && its.noRun === by[0]), more: e.resent! > 3 && !its?.lastNo });
       if (cur && cur.id === e.id && e.req !== cur.req) bad(`I50 the request fingerprint of entry ${e.id} changed`);
+      // The refusal is journaled with the time the guard heard it: never earlier than the wallet said it (the settling window would end too soon), and that very
+      // moment, unless another operation moved the clock between the two (seed -2071165698 on 2fd4685: a call and a reconcile() at once; later only waits longer)
+      if (e.noResend && !(cur as any)?.noResend && !e.refused && its?.lastNo && e.refusedBy !== 'node') {
+        const late = Date.parse(e.noResend) - (its as any).refusedAt;
+        if (late < 0 || (late > 0 && !W.beside)) bad(`I47 the refusal of ${its.tag} at ${new Date((its as any).refusedAt).toISOString()} journaled as of ${e.noResend}`);
+        if (late > 0) count('I47 a refusal heard after another operation moved the clock');
+      }
       if (e.noResend && !(cur as any)?.noResend) count(`I47 the last hand-over was refused${e.resent ? ' (a send again)' : ' (the call itself, late)'}`);
       if (e.refused) for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) tx.markedRefused = true; }
       await inner.put(e);
@@ -2113,6 +2120,16 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
   // the slot, and refuses them the time after; Y goes past it, X is pressed once more: the older copy aside must not speak for it
   ...[true, false].map((win): [boolean, Step[], boolean, boolean] => [win, [{ ...landedCall, landSec: 300, ttlSec: 600, arg: 'yes', circ: 'x', node: 'refused', again: 'thenRefused' }, { ...landedCall, landSec: 0, arg: 'no', circ: 'x', cut: { kind: 'crash', point: 'remove:before', nth: 1 } },
     { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 5 }, { t: 'reconcile', cut: null }, { ...landedCall, landSec: 0, arg: 'no', circ: 'x' }, { t: 'advance', sec: 45 }, { ...landedCall, landSec: 0, arg: 'yes', circ: 'x' }, { t: 'advance', sec: 400 }, { t: 'reconcile', cut: null }], false, false]),
+  // I260 (seed -2071165698, 2,394 runs on d194acf): one request that landed twice untold: aside (another request passed it) and in the slot
+  // (carried here from another device). The next press of it named the newest only, and both markers went
+  [false, [{ t: 'open', ps: 'b', delta: 1, fate: 'land', landSec: 0, lagSec: 0, ttlSec: 30, node: 'ok', cut: null, arg: 'no', re: 'none' }, { ...landedCall, ps: 'b', landSec: 0, arg: 'yes', circ: 'x' },
+    { t: 'open', ps: 'b', delta: 1, fate: 'land', landSec: 0, lagSec: 0, ttlSec: 30, node: 'ok', cut: null, arg: 'no', re: 'none', era: 'v10' }, { t: 'reconcile', cut: null }, { ...landedCall, ps: 'b', landSec: 0, arg: 'no', circ: 'x' }] as unknown as Step[], false, false],
+  // I47 (seed -2071165698, 23,820 runs on 2fd4685): the wallet refuses a send again while a call and a reconcile() run at once: the guard hears it 1.7 s
+  // later on the shared clock and journals that time, which only waits longer (the model had demanded the wallet's own)
+  [false, [{ ...landedCall, landSec: 0, lagSec: 60, ttlSec: 30, arg: 'yes', circ: 'x', again: 'thenRefused' },
+    { t: 'refusedThen', x: { ...landedCall, ps: 'b', landSec: 0, ttlSec: 30, noTtl: true, arg: 'yes', circ: 'x', again: 'ok' }, late: true, sec: 0, restart: false, rec: false, y: { ...landedCall, landSec: 0, lagSec: 1, ttlSec: 30, arg: 'yes', circ: 'y', again: 'thenRefused' } },
+    { ...landedCall, landSec: 0, ttlSec: 30, noTtl: true, arg: 'yes', circ: 'x', again: 'ok' }, { ...landedCall, ps: 'b', landSec: 0, ttlSec: 30, noTtl: true, arg: 'yes', circ: 'x', again: 'ok' },
+    { t: 'race', call: { ...landedCall, landSec: 0, ttlSec: 30, noTtl: true, arg: 'yes', circ: 'x', again: 'ok' } }, { ...landedCall, landSec: 0, ttlSec: 30, noTtl: true, arg: 'yes', circ: 'y', again: 'ok' }] as unknown as Step[], true, false],
   // I14 residual ①: an entry without origin on a re-created network, and again re-created after its TTL + margin
   [false, [{ ...crashedCall, lagSec: 60 }, { t: 'damage', ps: 'a', how: 'noOrigin' }, { t: 'recreate' }, { t: 'nearTtl', sec: 200 }, { t: 'reconcile', cut: null }], false, false],
   [false, [{ ...crashedCall, lagSec: 60 }, { t: 'damage', ps: 'a', how: 'noOrigin' }, { t: 'recreate' }, { t: 'nearTtl', sec: 200 }, { t: 'recreate' }, { t: 'reconcile', cut: null }], false, false],

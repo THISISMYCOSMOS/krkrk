@@ -561,6 +561,11 @@ export const SAY = {
     ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
     en: 'The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.',
   },
+  /** I260: it landed more than once (one of them carried here from another device); the others are told by the next presses. */
+  earlierLandedMore: {
+    ko: '앞서 누른 이 요청이 한 번이 아니라 여러 번 반영됐어요. 이번 것은 보내지 않았으니, 그래도 하나 더 하려면 다시 눌러 주세요.',
+    en: 'This request of yours is done more than once already. This one was not sent; press again only if you still want one more.',
+  },
   /** I144: the same circuit, but not known whether the same arguments (a backup of 0.1.1-rc3 or earlier, arguments that cannot be compared). */
   earlierLandedUnknown: {
     ko: '앞서 누른 비슷한 요청이 이미 반영됐어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 다른 요청이거나 하나 더 하려면 다시 눌러 주세요.',
@@ -1294,7 +1299,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     const s: SettleResult | undefined = e.settled;
     if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
     // I50: the same request landed before and nobody was told: held, once
-    if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
+    if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.more ? 'earlierLandedMore' : s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
     // I47: only the press of that very request sends it on; one that cannot be compared waits like any other
     if (s?.outcome === 'pending' && s.reason === 'hand-over-refused' && s.sameRequest === true) return pick(adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s)));
     // I47 / I152: this very press sent its own earlier transaction on, or found it sent on: not "this one was not sent"

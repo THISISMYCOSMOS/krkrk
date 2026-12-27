@@ -12,6 +12,7 @@ import { encode } from '../src/core/codec.ts';
 import { fingerprint, requestOf, sameRequest } from '../src/core/request.ts';
 import { sideKey, isUntoldMark, isLandedMark, entryInfo, type JournalEntry, type JournalStore } from '../src/core/types.ts';
 import { checkTold, checkTransition } from '../src/core/invariants.ts';
+import { SAY, adviceForError } from '../start/advice.ts';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const K = keyOf('c', 'p'); const shutDown = () => new Error('Remote API shut down');
@@ -118,6 +119,19 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   await assert.rejects(g.open(spec('ee01', { args: 'yes' }) as any), /args/); const h = await g.open(spec('ee02', { args: ['yes'] })).then((v) => ({ v }), (x) => ({ e: x })); held(h);
   const w2 = world(); const e2 = await w2.cut(['yes']); w2.chain.add(id(e2)); const g2 = w2.guard(); await g2.reconcile(); const c = await g2.open(spec('ee03', { args: ['yes'], phase: 'submitted' })); assert.equal(c.opened, true); assert.equal((await w2.entries()).length, 2, 'the marker lies aside');
   ok('arguments that are not known (an entry without req, open() without args, a class instance): the same circuit is held once, another never; open({ args }) is held like callTx, a carried entry is not');
+}
+{ // ---- I260: one request that landed twice untold (the second time from another device's backup, which open() carried here): each landing is told, one per press
+  const carried = (t: string, total: bigint) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], phase: 'submitted', txIds: [t], ttl: Date.now() + 600_000, nextPrivateState: { total: total + 1n }, prevPrivateState: { total } });
+  for (const tellLater of [false, true]) for (const settledBefore of [true, false]) {
+    const w = world(); const e = await w.cut(['yes']); w.chain.add(id(e)); const g = w.guard({ tellLater }); await g.reconcile(); await sleep(2);
+    await g.open(carried('ee07', 1n) as any); w.chain.add('ee07'); if (settledBefore) await g.reconcile();
+    assert.deepEqual(w.books(), [2, settledBefore ? 2 : 1]);
+    const names: string[] = [];
+    for (const left of [1, 0]) { const x = held(await g.press(['yes'])); assert.equal(x.settled!.more, settledBefore && left ? 1 : undefined, 'and says that there is another'); assert.ok(adviceForError(x, { lang: 'ko' } as any).advice.text.startsWith(settledBefore && left ? SAY.earlierLandedMore.ko : SAY.earlierLandedHeld.ko), 'the person reads it too'); names.push(x.settled!.entry!.txIds![0]); await g.told(x)?.(); assert.equal((await w.entries()).filter((m) => !g.toldOf(m)).length, left, `${left} landing(s) still to tell of`); }
+    assert.deepEqual(settledBefore ? names : [...names].reverse(), ['ee07', id(e)], 'the newest first, and then the other: neither goes without a word'); assert.deepEqual(w.books(), [2, 2]);
+    assert.ok((await g.press(['yes'])).v, 'both told: now it is a new request'); assert.deepEqual(w.books(), [3, 3]);
+  }
+  ok('I260 one request that landed twice untold: each landing is told by a press of its own; neither is cleared behind the other');
 }
 { // ---- crashes: before it is marked, between the two copies of a move, before the marker goes
   const w = world(); const e = await w.cut(); w.chain.add(id(e)); const put = w.j.put.bind(w.j); w.j.put = async () => { throw new Error('died'); }; const g = w.guard(); const [r] = await g.reconcile(); assert.deepEqual([r.outcome, r.reason, r.journal], ['stored', undefined, 'kept'], r.detail); w.j.put = put;
