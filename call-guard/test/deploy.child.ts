@@ -28,6 +28,7 @@ const cg = await startCallGuard({ backup: 'remind', providers: fakeProviders(io,
 const vault = async (m: { address: string }) => ({ key: await cg.vault.getSigningKey(m.address as any), state: await cg.vault.forContract(m.address).get(PSID) });
 const recovered = (l: typeof cg.recovered) => l.map((r) => [r.outcome, r.advice.code, r.sendAgain, r.deployment?.contractAddress ?? null]);
 say({ step: 'opened', recovered: recovered(cg.recovered) });
+if (mode === 'recover' && cg.recovered.some((r) => r.outcome === 'pending')) say({ step: 'waited', recovered: recovered(await cg.recover()) }); // I300: sent again, and the start did not wait for it
 if (mode === 'deploy') {
   const v = rawVault(cg.vault), write = v.importSigningKeyRecord;
   v.importSigningKeyRecord = async (...a: unknown[]) => { die('state stored'); await write(...a); die('key stored'); };
