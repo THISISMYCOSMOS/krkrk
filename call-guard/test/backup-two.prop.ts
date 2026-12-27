@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { openBox } from '../portable/index.ts';
 import { ADDR, memoryWorld, type Hooks } from './start.fixture.ts';
-import { Device, Paper, Person, SPEC, SPEC2, said, wait, type Call, type Page } from './backup-first.fixture.ts';
+import { Device, Paper, Person, SPEC, SPEC2, edit, said, wait, type Call, type Page } from './backup-first.fixture.ts';
 
 const RUNS = Number(process.env.FC_RUNS ?? 60), SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : (Date.now() ^ (process.pid << 8)) >>> 0;
 type Way = 'store' | 'file' | 'window';
@@ -141,7 +141,9 @@ async function run(ops: Op[], strict: boolean, route: number): Promise<void> {
       let r: any = await vote(d, 0, 0); const way = (route + d) % 4;
       for (let i = 0; i < 5 && !r?.ok; i++) {
         if (way === 1 && i < 3 && sides[d].place !== 'file') await take(d); const s = way === 1 && i < 3 ? undefined : await setUp(d, 'store', way === 2 ? '1' : way === 3 ? '2' : undefined);
-        if (s?.ok && !s.confirmed) assert.ok((await sides[d].pages[0]!.confirmCode(s.code)).ok); r = await vote(d, 0, 0); if (r?.ok) saw(`way on: ${['the backup button', 'takeOver()', 'the question, 1', 'the question, 2'][way]}, ${i + 1}`);
+        if (s?.ok && !s.confirmed) assert.ok((await sides[d].pages[0]!.confirmCode(s.code)).ok); r = await vote(d, 0, 0);
+        // a request the other device stopped although its envelope had got there: this one took it over as under way, and only its time limit says that it never went. The person was told how long
+        if (i === 1 && r?.advice?.code === 'previous-call-open') { const open = (await sides[d].pages[0]!.guard.pending()).entries, gone = open.length > 0 && open.every((e: any) => !(e.txIds ?? []).some((t: string) => io.read().landed[t] !== undefined || io.read().mempool[t] !== undefined)); assert.ok(gone, `e: it waits for a request that landed: ${log.join('; ')}`); assert.match(r.advice.text, /minute|until/); saw('waited for the time limit of a request that never went'); edit(io, (x) => { x.chainTime += 40 * 60_000; }); } if (r?.ok) saw(`way on: ${['the backup button', 'takeOver()', 'the question, 1', 'the question, 2'][way]}, ${i + 1}`);
       }
       assert.ok(r?.ok, `e: no way on for ${'AB'[d]} (${way}): ${log.join('; ')}`);
     }

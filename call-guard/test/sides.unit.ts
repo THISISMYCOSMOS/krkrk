@@ -146,6 +146,16 @@ test('one device settled a request the other one had sent, and went on: the firs
   const r = await b.takeOver(); assert.equal(show(r), 'true restored', r.advice.text); assert.equal(said(await (await join(b)).vote('4')), 'ok'); assert.deepEqual(await log(b), ['A1', 'B2', 'A3', 'B4']); a.stop(); b.stop();
 });
 
+for (const landed of [true, false]) test(`two contracts: the answer is given while a request holds the other one, ${landed ? 'which has landed: it is settled first, and all is done in one press' : 'and the chain does not answer: nothing is changed yet, and the next press does it'}`, async () => {
+  let n = 0; const hooks = (d: string): Hooks => ({ nextState: (cur: any) => ({ ...cur, votes: cur.votes + 1, log: [...(cur.log ?? []), d + (++n)] }) }), slow = { ...T, tidyMs: 600_000, waitMs: 100 };
+  const io = memoryWorld(), p = new Person(io), paper = new Paper(), dA = new Device(io), a = await p.open(dA, { hooks: hooks('A'), more: { timing: slow, autoFile: paper.file(dA.life) } }), code = await p.ready(a); for (const x of [SPEC, SPEC2]) assert.ok((await a.joinAsNew(x, { votes: 0, log: [] } as any)).ok); const ca = await join(a); assert.equal(said(await ca.vote('1')), 'ok'); assert.ok((await a.setUpBackup({ with: 'window' })).ok);
+  const b = await p.open(new Device(io), { hooks: hooks('B'), more: { timing: slow } }); await b.restoreBackup(null, code); assert.equal(said(await ca.vote('2')), 'ok'); assert.ok((await b.restoreBackup(null, code)).ok); const cb = await join(b), cb2 = await join(b, SPEC2); assert.equal(said(await after(() => cb.vote('3'))), 'ok');
+  edit(io, (x) => { x.landOnSubmit = false; }); void cb2.vote('4'); let tx = ''; await until('it is on its way', () => { tx = Object.keys(io.read().mempool)[0] ?? ''; return tx !== ''; });
+  assert.equal(show(await a.takeOver()), 'false backup-parted'); assert.equal((await a.guard.pending()).entries.length, 1); const land = () => edit(io, (x) => { x.landed[tx] = 12; x.mempool = {}; x.landOnSubmit = true; }); land(); await until('b is done with it', async () => (await b.guard.pending()).entries.length === 0); assert.equal(said(await cb2.vote('5')), 'ok'); const real = a.guard.reconcile; if (!landed) (a.guard as any).reconcile = async () => []; // (this device cannot see it yet)
+  let r = await a.takeOver(); if (!landed) { assert.equal(show(r), 'false previous-call-open'); assert.deepEqual(await log(a), ['A1', 'A2'], 'and nothing of the answer is done by half'); (a.guard as any).reconcile = real; r = await a.takeOver(); }
+  assert.equal(show(r), 'true restored', r.advice.text); assert.deepEqual(await log(a), ['A1', 'B3']); assert.equal((await log(a)).length, 2); a.stop(); b.stop();
+});
+
 const only = process.argv[2]; let bad = 0, n = 0;
 for (const [name, fn] of tests) { if (only && !name.includes(only)) continue; n++; const t = performance.now(); try { await fn(); console.log(`ok ${name} (${Math.round(performance.now() - t)} ms)`); } catch (e) { bad++; console.log(`RED ${name}\n    ${String((e as Error)?.message ?? e).split('\n').filter(Boolean).slice(0, 6).join(' | ').slice(0, 500)}\n    ${String((e as Error)?.stack).split('\n').find((l) => l.includes('sides.unit')) ?? ''}`); } }
 if (bad) { console.log(`${bad} of ${n} red`); process.exit(1); }

@@ -942,9 +942,10 @@ export function createBackups(d: BackupDeps) {
     await noteBeside(); stock!.again(); await within(writeAuto(), () => null); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended): what it wrote is taken as well, and the answer the person gave of the two stands
     const came = (x: RestoreResult) => !!x.report?.rows.some((y) => y.changed && !isKey(y));
-    if ((await read())?.other === 'device' && turn < 3) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; const newer = await restoreBackup(null, typed, side, turn + 1); if (!newer.ok || came(newer)) return newer; }
+    if ((await read())?.other === 'device' && turn < 3) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; await settledNow(); /* a request the first one brought is looked at now: what the other device wrote since is on top of it */ const newer = await restoreBackup(null, typed, side, turn + 1); if (newer.advice.code !== 'previous-call-open' && (!newer.ok || came(newer))) return newer; /* (still open: this much is restored, and the next press hears of the rest) */ }
     return r;
   }
+  const settledNow = () => within(Promise.resolve(d.guard.reconcile()).catch(() => null), () => null, LATER_MS);
   async function restore(file: Blob | string, typed: string, side: Side | null = 'backup', opened?: Keys, from?: Pick<Writer, 'n' | 'device' | 'left'> & { hash: string }, turn = 1): Promise<RestoreResult> {
     let writes = false;
     try {
@@ -952,6 +953,8 @@ export function createBackups(d: BackupDeps) {
       if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) };
       const code = await readCode(typed);
       if (code === null) return { ok: false, advice: say({ code: 'backup-code-typo' }) };
+      // a request that is over on the chain, and that nobody here has looked at yet, holds nothing up (I271)
+      if ((await d.guard.pending()).entries.length) await settledNow();
       return await locks.request(LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock): Promise<RestoreResult> => {
         if (!lock) { writes = building > 0; return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) }; }
         const before = (await read())?.restoring;
@@ -974,8 +977,8 @@ export function createBackups(d: BackupDeps) {
           for (const e of inside?.journal ?? []) if (e.nextHash && missing.has(e.nextHash)) fates.set(e.nextHash, await d.fate(e));
           const fate = (hash: string): Fate => fates.get(hash) ?? 'landed', apart = report.rows.filter((r) => r.key && !Object.hasOwn(anew, r.key) && r.verdict !== 'foreign' && standOf(report, r, settled, fate) === 'apart');
           const which = { who: inside?.writer?.device ?? '', what: from ? 'store' : await hashOf(text), rows: JSON.stringify(apart.map((r) => [r.key, r.seen])) };
-          const chosen = side !== null && apart.length > 0 && toldParted?.rows === which.rows && toldParted.who === which.who && (side === 'here' || toldParted.what === which.what); let picked: Record<string, ImportChoice> = {};
-          if (chosen) {
+          const chosen = side !== null && apart.length > 0 && toldParted?.rows === which.rows && toldParted.who === which.who && (side === 'here' || toldParted.what === which.what), held = chosen && report.rows.some((r) => r.verdict === 'busy'); let picked: Record<string, ImportChoice> = {};
+          if (chosen && !held) { // (all of it or nothing: while a request holds another contract of the two, the answer waits, and the sentence says what for)
             const shape = (at: string, id: string) => inside!.contracts.find((c) => c.contractAddress === at)?.points.find((x) => x.privateStateId === id)?.shape;
             picked = await choicesFor(side, apart, (at, id) => ({ ...sides.get(`${at} ${id}`), ...((n) => (n === undefined ? {} : { shape: n }))(shape(at, id)) }), inside!.journal.filter((e) => fates.get(e.nextHash!) !== 'gone').map((e) => ({ address: e.contractAddress, id: e.privateStateId, value: e.nextPrivateState })),
               { counts: d.counts, aside: d.aside, read: (at, id) => vault.forContract(at).get(id) as Promise<unknown> });
@@ -983,10 +986,10 @@ export function createBackups(d: BackupDeps) {
           }
           for (const r of report.rows) delete r.verify;
           // what took the place of a first state nothing was ever done with came in as onto an empty device; and what the person chose is no question any more
-          const over_ = new Set([...Object.keys(anew), ...(chosen ? apart.map((r) => r.key!) : [])]);
+          const over_ = new Set([...Object.keys(anew), ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
           const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate);
           const more = report.rows.some((r) => r.changed && !isKey(r)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more ? ['restRestored', ...(s.notes ?? [])] : s.notes });
-          mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more } : null;
+          mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more } : held ? toldParted : null;
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
           if (!s.what && !chosen && (s.code === 'backup-parted' || s.code === 'backup-older')) { const other = from ? 'device' : (await known(LATER_MS))?.other; if (other) { if (s.code === 'backup-parted') { s.what = 'partedStopped'; warned = (await read())?.other ?? warned; } else if (!from) s.what = 'olderStopped'; } }
           if (s.what === 'refusedLandedFirst') await d.tell(report.rows.filter((r) => r.why === 'tell-first').map((r) => r.key!));
