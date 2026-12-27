@@ -36,7 +36,9 @@ const TIMING = { waitMs: 400, fileMs: 3_000, laterMs: 1_000, retryMs: 25, tidyMs
 async function run(ops: Op[], many: number, route: number): Promise<void> {
   const io = memoryWorld(), p = new Person(io), log: string[] = [], states = new Map<string, string[]>(), went: { d: number; id: string }[] = [], texts = new Map<string, Text>(), dropped = new Set<string>(); let n = 0, code = '', bad = '', copies = 0, done: Promise<unknown> = Promise.resolve();
   /** Which requests each text holds (known only once a request is journaled: its envelope is written before), and which of them had something new. */
-  const settle = async () => { await done; const before = new Map<number, Text>(); for (const x of texts.values()) { x.ids = new Set(x.hashes.flatMap((h) => states.get(h) ?? [])); const was = before.get(x.by); x.last = was && [...x.ids].every((y) => was.ids.has(y)) && x.taken.join() === was.taken.join() ? was.last : x.n; before.set(x.by, x); } };
+  /** What of the other devices is taken over in it, counted by what was new there: to take the same once more is no news. */
+  const news = (x: Text) => x.taken.map((n, i) => (i === x.by ? 0 : [...texts.values()].find((y) => y.by === i && y.n === n)?.last ?? n)).join();
+  const settle = async () => { await done; const before = new Map<number, Text>(); for (const x of texts.values()) { x.ids = new Set(x.hashes.flatMap((h) => states.get(h) ?? [])); const was = before.get(x.by); x.last = was && [...x.ids].every((y) => was.ids.has(y)) && news(x) === news(was) ? was.last : x.n; before.set(x.by, x); } };
   /** What the program has still to bring. */ let queue: { to: number; name: string; text: string }[] = []; const at = () => `(${log.join('; ')})`, sides: Side[] = []; let middle: (() => void) | undefined;
   const add = (d: number) => {
     const dev = new Device(io), f = new Paper(), s: Side = { d, dev, f, calls: new Map(), ready: false, taken: [], maybe: [], seen: new Set(), told: false, knew: new Set() }, put = dev.journal.put.bind(dev.journal); sides.push(s);
