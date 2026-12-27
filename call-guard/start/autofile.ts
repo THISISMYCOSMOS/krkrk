@@ -78,7 +78,8 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
   let known: AutoRecord | null | undefined;
   void store.get().then((r) => { if (known === undefined) known = r; }, () => {}); // a press then need not wait for it
   const allowed = async (h: DirHandleLike) => { try { return (await h.queryPermission?.(MODE) ?? 'granted') === 'granted'; } catch { return false; } };
-  const at = async () => { const h = (known = await store.get())?.handle; if (!h) throw new Error('call-guard/start: no folder is chosen'); return h; }; // (another tab may have chosen meanwhile)
+  /** Another tab may have chosen meanwhile: asked once for each look at the folder, which begins with its names. */
+  const at = async (anew = false) => { if (anew || !known) known = await store.get(); if (!known) throw new Error('call-guard/start: no folder is chosen'); return known.handle; };
   const state = async () => {
     const h = (known = await store.get())?.handle; if (!h) return 'off'; if (!(await allowed(h))) return 'paused';
     try { for await (const _ of h.values()) break; return 'on'; } catch (e) { if (gone(e)) return 'lost'; throw e; }
@@ -96,7 +97,7 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
     },
     async ask() { const h = (known ??= await store.get())?.handle; if (h && !(await allowed(h))) await h.requestPermission?.(MODE).catch(() => {}); },
     async off() { await store.set(null); known = null; },
-    async names() { const out: string[] = []; for await (const e of (await at()).values()) if (e.kind === 'file') out.push(e.name); return out; },
+    async names() { const out: string[] = []; for await (const e of (await at(true)).values()) if (e.kind === 'file') out.push(e.name); return out; },
     async read(name) { const h = await at(); try { return await (await (await h.getFileHandle(name)).getFile()).text(); } catch (e) { if (gone(e)) return null; throw e; } },
     async write(name, text) {
       const w = await (await (await at()).getFileHandle(name, { create: true })).createWritable();

@@ -95,7 +95,7 @@ const MUTATIONS: Mutation[] = [
   one('J30', 'I162', "넘기기 바로 전에 봉투를 기다리지 않음 (backup-first.mutants F8 자리)", I,
     "await backups.hold(e, { address", "void backups.hold(e, { address"),
   one('J31', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음 (backup-first.mutants F7 자리)", B,
-    "if (entry) going.set(entry.id, entry);", ""),
+    "if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }", ""),
   one('J32', 'I91', "넘기기 전에 파일을 쓰지 않음 (copies.mutants C18 자리)", I,
     "if (!backupFirst) await file();", ""),
   one('J33', 'I183', "백업이 준비 안 됐는데 결제의 누르기를 받음", I,

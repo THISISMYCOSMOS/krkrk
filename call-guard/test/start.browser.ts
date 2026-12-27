@@ -223,12 +223,12 @@ try {
     await kill(P); await kill(Q); await kill(R);
     ok('8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote is not sent and says why, a newcomer is not let through'); }
 
-  // 9. the browser writes the file by itself
+  // 9. the browser writes into a folder by itself
   { const V = await boot('V', '?window'); const n = submits; await press(V.page, 'new'); await press(V.page, 'vote'); assert.equal(submits, n); const was = await text(V.page, 'done'); await V.page.click('#beside'); await note(V); await V.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was);
     await press(V.page, 'vote'); await press(V.page, 'vote'); await notice(V.page, null); await told(() => t(V.page, 'inFile'), V.code);
     const file = path.join(root, 'written.cgbackup'); fs.writeFileSync(file, await t(V.page, 'inFile')); await kill(V);
     const W = await boot('W', '?window'); assert.match(await restore(W.page, file, V.code), RESTORED); assert.equal(await t(W.page, 'votes'), '2'); await press(W.page, 'vote'); assert.equal(await t(W.page, 'votes'), '3'); await kill(W);
-    ok('9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code, and is not asked (such a file holds every request)'); }
+    ok('9 a browser with a window for a folder: one press picks it, then the file in it is written before each vote; another device goes on with that file and the code, and is not asked (such a file holds every request)'); }
 
   // the same account, spelled as the wallet spells it (I232): the same store, found by a real IndexedDB start
   { const before = await t(A.page, 'votes'), q = await open(A, `?account=${bech32m('mn_shield-cpk_undeployed', 'c0'.repeat(32))}`); assert.equal(await t(q, 'votes'), before);

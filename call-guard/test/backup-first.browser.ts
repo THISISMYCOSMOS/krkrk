@@ -1,9 +1,10 @@
 // backup: 'first' in real Chromium (INVARIANTS I160-I169, COMPLETION-CRITERIA-V6 1 and 2): IndexedDB, Web Locks, WebCrypto at 600,000 rounds, a real
-// FileSystemFileHandle and the store of examples/backup-store.mjs over HTTP are real; the chain, midnight-js, the wallet and the file window's answer are fakes.
+// FileSystemDirectoryHandle and the store of examples/backup-store.mjs over HTTP are real; the chain, midnight-js, the wallet and the answer of the window for a folder are fakes.
 //   1. what the wallet stand-in was handed against what lay at the backup's place at that moment and when it was written there; every second run is ended
-//      with SIGKILL at a random moment of the press; then the device is gone, and a new one goes on with the code (window: and the file)
+//      with SIGKILL at a random moment of the press; then the device is gone, and a new one goes on with the code (window: and the folder, or the file in it)
+//   folder: two browsers, a folder each, and a program between them that brings the files late and in any order (I290-I293)
 //   2. the time a press takes to the hand-over with and without, also at a quarter of the CPU's speed and with a slow store; key derivations, counted
-//   PLAYWRIGHT_PATH=... node test/backup-first.browser.ts [--runs 40] [--presses 30] [--seed 1] [--part store|window|hand|time] [--log test/logs/backup-first-browser.txt]
+//   PLAYWRIGHT_PATH=... node test/backup-first.browser.ts [--runs 40] [--presses 30] [--seed 1] [--part store|window|folder|hand|time] [--log test/logs/backup-first-browser.txt]
 import http from 'node:http';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -82,18 +83,18 @@ try {
   for (const place of (['store', 'window'] as const).filter(part)) {
     const gaps: number[] = [], sum = { runs: 0, killed: 0, went: 0, early: 0, back: 0, next: 0, once: 0, nothing: 0 }; let T = 1_000;
     for (let i = 0; i < RUNS; i++) {
-      const deploy = i % 2 === 1, cut = i % 4 >= 2, name = `${place}${i}`, from = handed.length; let file: string | null = null;
+      const deploy = i % 2 === 1, cut = i % 4 >= 2, name = `${place}${i}`, from = handed.length; let file: { name: string; text: string } | null = null;
       const A = cut ? await boot(name) : null, ctx = A ? A.ctx : await N.browser.newContext(), p = await tab(ctx, `place=${place}`);
       await run(p, 'begin'); const s = await run(p, 'setUp'); assert.ok(s.ok, JSON.stringify(s)); assert.equal(s.how, place); const who = (await run(p, 'held')).secret;
       const t0 = performance.now(), press = run(p, deploy ? 'deploy' : 'vote').catch(() => null);
-      if (A) { await sleep(random() * T); await A.kill(); sum.killed++; if (place === 'window') { const again = await boot(name); const q = await tab(again.ctx, 'place=window&peek'); file = (await run(q, 'inFile')).text; await again.kill(); } }
-      else { const r = await press; assert.ok(r?.ok, JSON.stringify(r)); T = Math.max(300, performance.now() - t0); await sleep(1_800); if (place === 'window') file = (await run(p, 'inFile')).text; await ctx.close(); }
+      if (A) { await sleep(random() * T); await A.kill(); sum.killed++; if (place === 'window') { const again = await boot(name); const q = await tab(again.ctx, 'place=window&peek'); file = await run(q, 'inFile'); await again.kill(); } }
+      else { const r = await press; assert.ok(r?.ok, JSON.stringify(r)); T = Math.max(300, performance.now() - t0); await sleep(1_800); if (place === 'window') file = await run(p, 'inFile'); await ctx.close(); }
       try { fs.rmSync(path.join(root, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* a helper process still writes: at the end */ }
       const mine = handed.slice(from), id = await storeId('first-dapp', 'undeployed', s.code);
       for (const h of mine) { sum.went++; const text = (await Promise.all(h.texts.map(async (x) => ((await holds(x, s.code, h.id)) ? x : '')))).find(Boolean); if (!text) { sum.early++; continue; }
         const at = place === 'window' ? h.fileAt! : written.find((w) => w.id === id && w.text === text)?.at ?? Infinity; gaps.push(h.at - at); if (h.at < at) sum.early++; }
       // the device is gone; a new one, the code, and the next request
-      const c = await N.browser.newContext(), q = await tab(c, `place=${place}`), r = await run(q, 'restore', place === 'window' ? file : null, s.code); sum.runs++;
+      const c = await N.browser.newContext(), q = await tab(c, `place=${place}`), byFolder = i % 3 > 0; if (file && byFolder) await run(q, 'put', file.name, file.text); const r = await run(q, 'restore', byFolder ? null : file?.text ?? null, s.code); sum.runs++;
       if (r.ok && (await run(q, 'held')).secret === who) sum.back++; else log(`   ${name}: ${JSON.stringify(r)}`);
       const gone = mine.find((h) => h.address)?.address, went = mine.length;
       if (went) await until(() => mine.every((h) => landed.has(h.id)), 'in a block');
@@ -103,7 +104,30 @@ try {
       if (!deploy) assert.equal((await run(q, 'held')).votes, votes.get(who) ?? 0, 'as many votes here as in the chain'); await c.close();
     }
     assert.equal(sum.early, 0); assert.equal(sum.back, sum.runs); assert.equal(sum.next, sum.runs);
-    log(`ok 1 ${place}: ${sum.runs} runs (first calls and first deployments by turns, ${sum.killed} ended with SIGKILL in the press): ${sum.went} requests handed over, before their envelope was there: ${sum.early} (the envelope was there ${pct(gaps, 0)} to ${pct(gaps, 1)} ms before, median ${pct(gaps, 0.5)}); a new device ${place === 'store' ? 'with the code alone' : 'with the file and the code'}: data back ${sum.back} of ${sum.runs}, next request done ${sum.next} of ${sum.runs} (${sum.nothing} runs died before anything went; told once that the cut-off one is done: ${sum.once})`);
+    log(`ok 1 ${place}: ${sum.runs} runs (first calls and first deployments by turns, ${sum.killed} ended with SIGKILL in the press): ${sum.went} requests handed over, before their envelope was there: ${sum.early} (the envelope was there ${pct(gaps, 0)} to ${pct(gaps, 1)} ms before, median ${pct(gaps, 0.5)}); a new device ${place === 'store' ? 'with the code alone' : 'with the code and the folder, or one file'}: data back ${sum.back} of ${sum.runs}, next request done ${sum.next} of ${sum.runs} (${sum.nothing} runs died before anything went; told once that the cut-off one is done: ${sum.once})`);
+  }
+
+  if (part('folder')) { // I290-I293: two browsers, a folder each
+    const rounds = Math.ceil(RUNS / 4), sum = { went: 0, stopped: 0, apart: 0, files: 0 };
+    for (let i = 0; i < rounds; i++) {
+      const from = handed.length, one = await tab(await N.browser.newContext(), 'place=window'), two = await tab(await N.browser.newContext(), 'place=window');
+      /** Every file of the one folder comes into the other, the old states of it first or not; now and then as a copy beside it. */
+      const bring = async (a: any, b: any) => { for (const f of (await run(a, 'files')).sort(() => random() - 0.5)) await run(b, 'put', random() < 0.25 ? f.name.replace('.cgbackup', ' (1).cgbackup') : f.name, f.text); };
+      const vote = async (p: any) => { let r = await run(p, 'vote'); if (r.status === 'already-done') r = await run(p, 'vote'); return r; };
+      await run(one, 'begin'); const s = await run(one, 'setUp'); assert.ok(s.ok, JSON.stringify(s)); const who = (await run(one, 'held')).secret; assert.ok((await vote(one)).ok); await sleep(300);
+      const old = await run(one, 'files'); await bring(one, two); const back = await run(two, 'restore', null, s.code); assert.ok(back.ok, JSON.stringify(back)); assert.equal((await run(two, 'held')).votes, 1); assert.ok((await vote(two)).ok); await sleep(300);
+      if (i % 2) { // nothing was brought yet: both send. Then it comes, and the person says which one goes on
+        assert.ok((await vote(one)).ok); await sleep(300); await bring(two, one); await bring(one, two); let r = await run(one, 'vote'); assert.equal(r.code, 'changed-elsewhere'); r = await run(one, 'takeOver'); assert.equal(r.code, 'backup-parted', JSON.stringify(r)); r = await run(one, 'takeOver'); assert.ok(r.ok, JSON.stringify(r)); assert.ok((await vote(one)).ok); sum.apart++; sum.stopped++;
+      } else { // it was brought: the first device sends nothing until it took over
+        await bring(two, one); const n = handed.length; let r = await run(one, 'vote'); assert.equal(r.code, 'changed-elsewhere'); assert.equal(handed.length, n); sum.stopped++; r = await run(one, 'takeOver'); assert.ok(r.ok, JSON.stringify(r)); assert.equal((await run(one, 'held')).votes, 2);
+        for (const f of old) await run(one, 'put', f.name.replace('.cgbackup', ' (old).cgbackup'), f.text); assert.ok((await vote(one)).ok, 'a copy of an old state stops nobody'); assert.equal((await run(one, 'held')).votes, 3);
+      }
+      await until(async () => (await run(one, 'pending')) === 0, 'over'); await sleep(1_500); const went = handed.length - from; sum.went += went; await until(() => votes.get(who) === went, 'in blocks');
+      // both are gone: a third one, the folder and the code
+      const three = await tab(await N.browser.newContext(), 'place=window'); await bring(one, three); const r = await run(three, 'restore', null, s.code); assert.ok(r.ok, JSON.stringify(r)); assert.equal((await run(three, 'held')).votes, i % 2 ? went - 1 : went); sum.files += (await run(three, 'files')).length; // (of two that went apart the person kept one)
+      for (const p of [one, two, three]) await p.context().close();
+    }
+    log(`ok 1 a folder each for two browsers, ${rounds} rounds: ${sum.went} requests; ${sum.stopped} times the first one was stopped before the wallet once the file of the other had come, ${sum.apart} times both had sent before that and the person chose; a third browser has everything from the folder (${sum.files} files)`);
   }
 
   if (part('hand')) { // files by hand: nothing goes before there is one

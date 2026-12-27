@@ -478,7 +478,7 @@ export function createBackups(d: BackupDeps) {
         let at = to; const once = async (): Promise<Built | null | 'moved'> => {
           const now = await read(), is = now?.other; if (is && is !== 'gone') return null; // I163
           if (whereOf(now) !== at) { at = whereOf(now); return 'moved'; } // the backups of this device go somewhere else since
-          const b = await build(true, undefined, !!now?.auto && !unheld.size && holdsAll(now.auto, await stored())); if (!b.ok) return b;
+          const is_ = await stored(), b = await build(true, undefined, !!now?.auto && !unheld.size && holdsAll(now.auto, is_) && await holdsCalls(now.auto, is_)); if (!b.ok) return b;
           // never less than the file holds now
           const k = await read(), f = target(k); if (!f || (b.left && Object.keys(k?.auto ?? {}).some((x) => !x.startsWith(requestKey('')) && !Object.hasOwn(b.holds, x)))) return null;
           const hash = await hashOf(b.text), put = await f.write(b.text, b.n);

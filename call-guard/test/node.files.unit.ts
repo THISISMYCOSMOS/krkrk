@@ -74,6 +74,13 @@ async function main() {
     ok('I290 three devices write into it as fast as they can: none finds or leaves anything but its own in its file');
   }
 
+  { // two computers, a folder each, and a program between them that brings every file there and back (of two with one name the later one)
+    const X = tmp(), Y = tmp(), bring = (from: string, to: string) => { for (const f of fs.readdirSync(from).reverse()) { const [a, b] = [from, to].map((d) => path.join(d, f)), t = fs.statSync(a); if (!fs.existsSync(b) || fs.statSync(b).mtimeMs < t.mtimeMs) { fs.copyFileSync(a, b); fs.utimesSync(b, t.atime, t.mtime); } } }, all = () => [X, Y].map((d) => fs.readdirSync(d).map((f) => fs.readFileSync(path.join(d, f), 'utf8')));
+    const x = folderStore(X), y = folderStore(Y), put = async (s: typeof x, by: string, text: string) => assert.ok((await s.put(ID, text, { ifVersion: (await s.get(ID, { by }))?.version ?? null, by })).ok);
+    await put(x, 'a', BOX('a1')); bring(X, Y); for (const n of [2, 3, 4]) { await put(x, 'a', BOX(`a${n}`)); await put(y, 'b', BOX(`b${n}`)); for (const [f, t] of [[X, Y], [Y, X], [X, Y]]) bring(f, t); for (const d of all()) for (const w of ['a', 'b']) assert.ok(d.includes(BOX(`${w}${n}`)), `${w}${n}, which was told to be there, is gone`); }
+    ok('I290 two computers, a folder each, both write before the program between them brought anything: the newest of each is in both folders');
+  }
+
   { // what is said to be written is on the disk: file first, then its name
     const dir = tmp(), log: string[] = [], at = new Map<number, string>(), real = { openSync: fs.openSync, fsyncSync: fs.fsyncSync, renameSync: fs.renameSync }; const c = fileCopies(dir, PW), s = folderStore(dir); await c.ready();
     (fs as any).openSync = (p: string, ...r: any[]) => { const fd = (real.openSync as any)(p, ...r); at.set(fd, p === dir ? 'folder' : p.endsWith('.tmp') ? 'file' : 'other'); return fd; }; (fs as any).fsyncSync = (fd: number) => { log.push(`sync ${at.get(fd)}`); return real.fsyncSync(fd); };

@@ -1,5 +1,5 @@
 // Mutants of the copies and the app's view (vault/vault.ts, start/copies.ts, I80-I84) and of the backup file that is written by itself
-// (start/autofile.ts, start/backup.ts, start/index.ts, I90-I93), and of what a wallet or a disk is short of (start/advice.ts). Same harness
+// (start/autofile.ts, start/backup.ts, start/index.ts, I90-I93; I290-I295: test/real.mutants.ts), and of what a wallet or a disk is short of (start/advice.ts). Same harness
 // and rules as test/deploy.mutants.ts: each one is applied to a TEMPORARY COPY and is caught when a test fails there.
 //
 //   node test/copies.mutants.ts                          # copy the working tree
@@ -28,7 +28,7 @@ const TESTS = ['test/copies.unit.ts', 'test/autofile.unit.ts', 'test/vault.h13.t
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
-const V = 'vault/vault.ts', A = 'start/autofile.ts', B = 'start/backup.ts', X = 'start/index.ts', T = 'start/advice.ts';
+const V = 'vault/vault.ts', A = 'start/autofile.ts', B = 'start/backup.ts', X = 'start/index.ts', T = 'start/advice.ts', P = 'start/place.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -71,21 +71,18 @@ const MUTATIONS: Mutation[] = [
   one('C19', 'I91', "느린 파일을 끝까지 기다림", B,
     "new Promise<false>((r) => { t = setTimeout(() => r(false), ms); })]);", "new Promise<false>(() => { t = setTimeout(() => {}, ms); })]);"),
   one('C20', 'I91', "다른 요청이 증명 중이면 파일을 못 씀", B,
-    "const b = await build(true); if (!b.ok) return b;", "const b = await build(); if (!b.ok) return b;"),
-  one('C21', 'I92', "다른 기기가 쓴 파일을 덮어씀", A,
-    "if (now !== '' && !r.wrote.includes(now)) return false;", ""),
-  one('C22', 'I92', "쓰다 죽으면 제 파일을 남의 것으로 봄", A,
-    ", ...(now ? [now] : [])] };", "] };"),
-  one('C23', 'I92', "끈 뒤에 끝난 쓰기가 다시 켬", A,
-    "if (!await store.set(next, r.id)) return false;", "await store.set(next);"),
-  one('C24', 'I92', "탭 둘이 서로를 다른 기기로 봄", A,
-    "const r = known = await store.get(); // another tab may", "const r = known ??= await store.get(); // another tab may"),
+    "b = await build(true, undefined, ", "b = await build(false, undefined, "),
+  one('C21', 'I290', "제 이름의 파일이면 무엇이 들었든 덮어씀", B,
+    "name !== undefined || (ours && knows(k, w, hash)) ? 'old' : anew();", "true ? 'old' : anew();"),
+  { id: 'C22', rule: 'I290', name: "쓰다 죽으면 제 파일을 남의 것으로 봄", patches: [{ file: P, from: "        await d.sending(h, n);\n", to: "" }, { file: P, from: "if (!r.ok) continue;", to: "if (!r.ok) continue; await d.sending(h, n);" }] },
+  one('C24', 'I294', "다른 탭이 고른 폴더를 모름", A,
+    "if (anew || !known) known = await store.get();", "if (!known) known = await store.get();"),
   one('C25', 'I93', "누르지 않았는데 허락을 물음", A,
-    "      if (!(await allowed(r.handle))) return 'paused';", "      if (!(await allowed(r.handle)) && await r.handle.requestPermission?.(MODE) !== 'granted') return 'paused';"),
-  one('C26', 'I93', "허락 없이 씀", A,
-    "if (!r || !(await allowed(r.handle))) return false;", "if (!r) return false;"),
-  one('C27', 'I90', "없앤 파일을 다시 쓰지 않음", A,
-    "if ((e as Error)?.name === 'NotFoundError') return '';", ""),
+    "if (!(await allowed(h))) return 'paused';", "if (!(await allowed(h)) && await h.requestPermission?.(MODE) !== 'granted') return 'paused';"),
+  one('C26', 'I93', "허락이 없는 것을 모름", A,
+    "if (!(await allowed(h))) return 'paused';", ""),
+  one('C27', 'I90', "없앤 파일을 다시 쓰지 않음", P,
+    "if (there && !d.store.apart)", "if (there)"),
   one('C28', 'S5', "잔액 부족을 그냥 못 보냄으로 말함", T,
     "return { code: 'not-enough-funds' }; // the wallet SDK's tag", "; // the wallet SDK's tag"),
   one('C29', 'S5', "공간 부족으로 못 보낸 것을 보내지 않았다고 말하지 않음", T,

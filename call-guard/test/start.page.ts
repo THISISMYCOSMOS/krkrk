@@ -1,7 +1,7 @@
 // The app around the START.en.md code in test/start.browser.ts: what that code expects an app to have (providers, show,
 // backupNotice, codeBox, ...), a page with real buttons and a real file input, and a fake chain, wallet and SDK behind
 // /submit and /graphql. The page itself is made by start.browser.ts from the code blocks of docs/START.en.md, as they are.
-// A browser without the file window, as Firefox and Safari are; with ?window one whose window answers with a file of the origin's
+// A browser without the window for a folder, as Firefox and Safari are; with ?window one whose window answers with a folder of the origin's
 // own file system (a script cannot answer the real one); with ?store the app has a store: the client of docs/BACKUP-STORE.en.md.
 import { startCallGuard as start, type StartOptions } from '../start/index.ts';
 
@@ -13,8 +13,8 @@ document.body.innerHTML = `
   <p><input id="file" type="file"> <input id="typed" autocomplete="off"> <button id="restore">Restore</button></p><p id="done"></p>`;
 
 // ---- what START.en.md calls "what your app already has"
-const asked = new URLSearchParams(location.search), mine = async () => (await navigator.storage.getDirectory()).getFileHandle('my-dapp.cgbackup', { create: true });
-(window as any).showSaveFilePicker = asked.has('window') ? mine : undefined;
+const asked = new URLSearchParams(location.search), mine = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('backups', { create: true });
+(window as any).showDirectoryPicker = asked.has('window') ? mine : undefined;
 const account = asked.get('account') ?? 'c0'.repeat(32);
 export const INDEXER_GRAPHQL_URL = `${location.origin}/graphql`;
 export const contractAddress = 'a1'.repeat(32);
@@ -70,7 +70,7 @@ export function wire(cg: any, f: { vote(n: number): Promise<unknown>; onBackupBu
   on('vote', () => f.vote(1)); on('new', () => f.onNewParticipantButton()); on('backup', () => f.onBackupButton());
   on('restore', () => f.onRestoreButton($<HTMLInputElement>('file').files![0] ?? null, $<HTMLInputElement>('typed').value));
   (window as any).t = {
-    said, notices, last: undefined, inFile: async () => (await (await mine()).getFile()).text(),
+    said, notices, last: undefined, inFile: async () => { let all = ''; for await (const h of (await mine() as any).values()) if (h.name.endsWith('.cgbackup')) all += await (await h.getFile()).text(); return all; }, // (one device: one file)
     votes: async () => { const s: any = await cg.vault.forContract(contractAddress).get('voter'); return s ? String(s.votes) : 'none'; },
     pending: async () => (await cg.guard.pending()).entries.length,
   };
