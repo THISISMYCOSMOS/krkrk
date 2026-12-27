@@ -640,7 +640,8 @@ const MUTATIONS: Mutation[] = [
   { id: 'X160', name: "I49: 호출 잠금을 잃고 항목도 사라졌는데 착지한 후보를 저장함 (그 뒤의 호출을 덮음)", inv: 'I34/I49', patches: [
     { file: G, from: "          const held = here === false && !aside && !heldCall() ? () => false : locked;\n", to: "          const held = locked;\n" }] },
   { id: 'X161', name: "I49: 도는 호출 옆에서 사람의 결정(resolve·discard·acknowledge)을 받음", inv: 'I49/I32', patches: [
-    { file: G, from: "async (held) => ((await callRunning(key)) ? BUSY : fn(held)));", to: "async (held) => fn(held));" }] },
+    { file: G, from: "(calls.has(callLockOf(key)) ? (got(), Promise.resolve(BUSY)) : lockAfterOwn<T | typeof BUSY>", to: "(false ? (got(), Promise.resolve(BUSY)) : lockAfterOwn<T | typeof BUSY>" },
+    { file: G, from: "return (await callRunning(key)) ? BUSY : fn(held); }", to: "return fn(held); }" }] },
   { id: 'X162', name: "I49: 이 guard 자신의 watch()가 callTx가 기다리는 항목을 먼저 정리함 (한 호출에 'settled'가 둘)", inv: 'I49/I22', patches: [
     { file: G, from: "          if (inFlight.has(e.id)) return BUSY; // I49", to: "          // I49" }] },
   { id: 'X163', name: "I49: 답 없는 지갑의 호출이 그 까닭('no-wallet-answer')을 안 말함", inv: 'I49', patches: [

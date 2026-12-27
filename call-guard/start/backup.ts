@@ -510,12 +510,12 @@ export function createBackups(d: BackupDeps) {
     const s = await d.auto.choose(fileName(d.name, code ? `auto-${await labelOf(code)}` : 'auto', new Date()));
     if (s === null || s === 'off') return first ? no('backup-first', 'noFileChosen') : no('auto-backup-off');
     if (s === 'paused' || s === 'other') return no(s === 'other' ? 'auto-backup-other' : 'auto-backup-paused');
-    await keep((c) => { const k = decided(c); return { ...(s === 'empty' || k.place === 'store' ? without(k, 'auto', 'without') : without(k, 'without')), place: 'window' }; }); // another file: nothing is known to be in it
-    /** I256: it took nothing of this device: let go, so that the next press asks for another one. In one step with the look: a write that is only late may come in, and then the file is good. lost: it was written, and is not there. */
+    const from = await keep((c) => { const k = decided(c); return { ...(s === 'empty' || k.place === 'store' ? without(k, 'auto', 'without') : without(k, 'without')), place: 'window' }; }); // another file: nothing is known to be in it
+    /** I256: it took nothing of this device: let go, so that the next press asks for another one. In one step with the look: a write that is only late may come in, and then the file is good. A file that holds an earlier envelope of this device stays chosen. lost: it was written, and is not there. */
     const broken = async (error: unknown, lost = false): Promise<KeepResult> => {
-      let gone = false; await keep((c) => { gone = c.place !== 'window' || lost || !c.auto; return gone && c.place === 'window' ? { ...without(c, 'place', 'auto'), ...(k?.place && k.place !== 'window' ? { place: k.place } : {}) } : undefined; });
-      if (!gone) return { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) };
-      await d.auto!.off(); return { ok: false, advice: say({ code: 'backup-failed' }), error };
+      let gone = false, came = false; await keep((c) => { gone = c.place !== 'window' || lost || !c.auto; came = !gone && (!from?.auto || c.of !== from.of); return gone && c.place === 'window' ? { ...without(c, 'place', 'auto'), ...(k?.place && k.place !== 'window' ? { place: k.place } : {}) } : undefined; });
+      if (came) return { ok: true, code: code!, advice: say({ code: 'auto-backup-on' }) };
+      if (gone) await d.auto!.off(); return { ok: false, advice: say({ code: 'backup-failed' }), error };
     };
     const late = new Error('the file was not written');
     if (!any) { // nothing to write yet: tried with a text that is no backup

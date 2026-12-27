@@ -66,6 +66,7 @@ const MUTATIONS: Mutation[] = [
   one('L30', 'I256', '못 쓴 파일을 놓지 않음 (다른 파일을 고를 수 없음)', READY, B, "gone = c.place !== 'window' || lost || !c.auto;", "gone = false;"),
   one('L31', 'I256', '적어 둔 코드만으로 "준비됐어요"', READY, B, "      if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet\n", ""),
   one('L32', 'I256', '저장소가 왜 안 되는지 앱에 안 말함', READY, B, "if (!now?.other && !b && !stock?.unfit() && no instanceof StoreError) throw no;", "void no;"),
+  one('L34', 'I256', '파일에 전부터 있던 봉투를 방금 쓴 것으로 침', ['autofile'], B, "came = !gone && (!from?.auto || c.of !== from.of);", "came = !gone;"),
   // I203 in Node (F27)
   one('L33', 'I203', 'Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림', ['node'], 'start/soon.ts', "t = setTimeout(() => no(new NoAnswerError(what, ms)), ms);", "void no; void ms;"),
 ];

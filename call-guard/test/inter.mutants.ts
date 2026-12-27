@@ -91,7 +91,7 @@ const MUTATIONS: Mutation[] = [
   one('J29', 'I173', "배포가 될 수 없는데 증명까지 함", I,
     " ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d", "; if (no) return no; const d"),
   one('J35', 'I173', "잠긴 지갑을 증명한 뒤에야 말함", P,
-    "walletSaid(e) === 'locked' ?", "false ?"),
+    "{ locked: ['locked', 'the wallet says it is locked'], lost:", "{ lost:"),
   one('J30', 'I162', "넘기기 바로 전에 봉투를 기다리지 않음 (backup-first.mutants F8 자리)", I,
     "await backups.hold(e, { address", "void backups.hold(e, { address"),
   one('J31', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음 (backup-first.mutants F7 자리)", B,

@@ -41,7 +41,7 @@ const MUTATIONS: Mutation[] = [
   one("A2", "I101", "체인이 받지 않는 키를 저장함", A,
     "if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;", ""),
   one("A3", "I102", "유효 시간 뒤 여유를 기다리지 않고 키를 버림", A,
-    "late > x.next.ttl + margin", "late > 0"),
+    "a.time.getTime() > x.ttl + margin", "a.time.getTime() > 0"),
   one("A4", "I103", "이 기기의 키를 계약이 받지 않아도 보냄", A,
     "if (key === null) return no('authority-elsewhere'", "if (false) return no('authority-elsewhere'"),
   one("A5", "I100", "다시 누르면 앞서 보낸 새 키 대신 또 새로 뽑음", A,
