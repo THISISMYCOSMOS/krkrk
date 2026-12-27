@@ -688,7 +688,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X181', name: 'I50: 다른 요청의 누름이 앞 요청을 "알림"으로 정리함 (그 요청을 다시 누르면 두 번)', inv: 'I50', patches: [
     { file: G, from: 'const told = !!other.refused || (holdUntold && next !== null && same !== false);', to: 'const told = true;' }] },
   { id: 'X182', name: 'I50: 표식을 지운 뒤 잠금을 잃으면 말하지 않음 (알린 적 없이 다음 누름이 나감)', inv: 'I50', patches: [
-    { file: G, from: '    if (said) throw heldBack(said.e, said.x);\n', to: '    if (said && held()) throw heldBack(said.e, said.x);\n' }] },
+    { file: G, from: "if (x.outcome === 'stored') throw heldBack(", to: "if (x.outcome === 'stored' && !held()) return keys;\n      if (x.outcome === 'stored') throw heldBack(" }] },
   { id: 'X183', name: "I50: 기다리던 호출이 다른 탭이 남긴 표식 위에 'submitted'를 씀", inv: 'I50/I13', patches: [
     { file: G, from: '        if (!c || isLandedMark(c)) return; // (I50', to: '        if (!c) return; // (I50' }, { file: G, from: 'if (w.answer?.ok && here && !mark && !journalFault)', to: 'if (w.answer?.ok && here && !journalFault)' }] },
   { id: 'X184', name: 'I50: 표식에 후보 상태와 거래 바이트를 남김', inv: 'I50', patches: [
@@ -698,7 +698,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X186', name: 'I50: open({ id })이 표식의 id를 다시 쓰게 둠 (둘째 호출을 지켜볼 항목이 없음)', inv: 'I50/I1', patches: [
     { file: G, from: '        if (other && (twin || isUntoldMark(other))) throw new NotSentError(', to: '        if (other && (false as boolean)) throw new NotSentError(' }, { file: G, from: '          if (other.id === entry.id) throw new NotSentError(', to: '          if (false as boolean) throw new NotSentError(' }] },
   { id: 'X199', name: 'I50: 비교할 수 없는 누름이 하나만 알리고 표식을 모두 지움 (안 알린 요청이 두 번 들어감)', inv: 'I50', patches: [
-    { file: G, from: 'for (const s of sure.length ? sure : newest.slice(0, 1)) {', to: 'for (const s of newest) {' }] },
+    { file: G, from: '    if (s && held()) {\n      const t', to: '    for (const o of newest) if (o !== s) await clearMark(o, held);\n    if (s && held()) {\n      const t' }] },
   { id: 'X187', name: 'I50: 범위 없이 적힌 같은 요청의 표식을 지나감', inv: 'I50/I29', patches: [
     { file: G, from: '        if (!holdUntold || next === null || sameRequest(legacy, next) === false) return;\n', to: '        if (legacy) return;\n' }] },
   { id: 'X188', name: 'I50: 다른 요청의 표식이 다음 호출의 다시 보내기를 막음', inv: 'I50/I47', patches: [

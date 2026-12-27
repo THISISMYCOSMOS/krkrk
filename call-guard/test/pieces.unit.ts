@@ -20,7 +20,7 @@ else if (mode === 'warn') {
   const w = memoryWorld(), said: string[] = []; process.removeAllListeners('warning'); process.on('warning', (x: any) => { if (x.code === 'CALL_GUARD_NO_SCOPE_NOW') said.push(x.message); });
   const make = (g: typeof core.createCallGuard, o: object) => g(fakeProviders(w, {}) as any, { journal: new core.MemoryJournalStore(), chain: chainOf(w), ...o } as any);
   if (arg === 'given') { make(core.createCallGuard, { scope: 'a', scopeNow: () => 'a' }); make(web.createCallGuard as any, { scope: 'a', scopeNow: () => 'a', liveness: { me: () => ({ run: 'x' }), alive: () => false, withLock: (_: string, f: any) => f() } }); }
-  else { make(arg === 'web' ? web.createCallGuard as any : core.createCallGuard, { liveness: { me: () => ({ run: 'x' }), alive: () => false, withLock: (_: string, f: any) => f() } }); make(core.createCallGuard, { scope: 'a', oneProcess: true }); }
+  else { make(arg === 'web' ? web.createCallGuard as any : core.createCallGuard, { liveness: { me: () => ({ run: 'x' }), alive: () => false, withLock: (_: string, f: any) => f() } }); make(arg === 'web' ? web.createCallGuard as any : core.createCallGuard, { scope: 'a', oneProcess: true, liveness: { me: () => ({ run: 'x' }), alive: () => false, withLock: (_: string, f: any) => f() } }); }
   await sleep(20); console.log(JSON.stringify(said)); process.exit(0);
 } else {
   const run = (...a: string[]) => spawn(process.execPath, [HERE, ...a], { stdio: ['pipe', 'pipe', 'ignore'] }), all = async (c: ReturnType<typeof run>) => { let s = ''; for await (const x of c.stdout) s += x; return s; }, line = (c: ReturnType<typeof run>) => new Promise<string>((r) => c.stdout.once('data', (x) => r(String(x).trim())));

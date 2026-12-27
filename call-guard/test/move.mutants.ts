@@ -32,7 +32,7 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 
 const MUTATIONS: Mutation[] = [
   one('M1', 'I180', "두 탭이 함께 예전 저장소에 물음", A,
-    "{ mode: 'exclusive' }, () => d.during(async ()", "{ mode: 'shared' }, () => d.during(async ()"),
+    "{ mode: 'exclusive' }, () => d.during(async (): Promise<Adoption>", "{ mode: 'shared' }, () => d.during(async (): Promise<Adoption>"),
   one('M2', 'I180', "복구가 도는 동안에 옮김", A,
     "() => d.during(async (): Promise<Adoption> => {", "() => (<T>(f: () => Promise<T>) => f())(async (): Promise<Adoption> => {"),
   one('M3', 'I180', "끊긴 복구의 자리를 예전 값이 차지함", A,

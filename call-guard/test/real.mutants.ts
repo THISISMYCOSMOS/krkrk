@@ -1,4 +1,4 @@
-// Mutants of the rules that came from the real Lace, the devnet's node and Firefox (docs/fixes/y-real.md, docs/fixes/z-fix.md, INVARIANTS I250-I256). Same harness and rules as
+// Mutants of the rules that came from the real Lace, the devnet's node and Firefox (docs/fixes/y-real.md, docs/fixes/z-fix.md, INVARIANTS I250-I256), and of I260-I266 (docs/fixes/w-core.md). Same harness and rules as
 // test/more.mutants.ts; each mutation names the tests that are to catch it.
 //
 //   node test/real.mutants.ts [--ref HEAD] [--log test/logs/real-mutants.txt] [--only L1,L3 | --check-sites] [--jobs 1]
@@ -24,7 +24,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 
 const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t}.unit.ts`), patches: [{ file, from, to }] });
-const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'];
+const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
 
 const MUTATIONS: Mutation[] = [
   // I250: "it never landed"
@@ -69,6 +69,31 @@ const MUTATIONS: Mutation[] = [
   one('L34', 'I256', '파일에 전부터 있던 봉투를 방금 쓴 것으로 침', ['autofile'], B, "came = !gone && (!from?.auto || c.of !== from.of);", "came = !gone;"),
   // I203 in Node (F27)
   one('L33', 'I203', 'Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림', ['node'], 'start/soon.ts', "t = setTimeout(() => no(new NoAnswerError(what, ms)), ms);", "void no; void ms;"),
+  // I260: one press tells of one landing
+  one('L40', 'I260', '남은 착지가 몇인지 안 말함', ['told'], G, "?? newest[0];\n    if (s && held()) {", "?? newest[0]; newest.length = 0;\n    if (s && held()) {"),
+  // I261: the journal of the app before
+  one('L41', 'I261', '옛 일지를 빠뜨린 것을 그냥 지나감', OLDJ, AD, "if (!('journal' in old) || (", "if ('journal' in old && ("),
+  one('L42', 'I261', '못 읽는 옛 항목을 지나감', OLDJ, AD, "  if (bad) return no('unread'", "  if (false as boolean) return no('unread'"),
+  one('L43', 'I261', '예전 판이 일하는 중인 것을 안 봄', OLDJ, AD, "if (await atWork(journal, callLockOf(key))) return", "if (false as boolean) return"),
+  one('L44', 'I261', '옛 요청을 옮길 때마다 다시 가져옴 (알린 것을 또 말함)', OLDJ, AD, "more = found.list.filter((e) => !had?.includes(e.id));", "more = found.list;"),
+  one('L45', 'I261', '가져오기 전에 가져왔다고 적음 (그사이 죽으면 잃음)', OLDJ, AD, "    if (more.length && !await d.bring(", "    await note(d, address, id, { calls: ids });\n    if (more.length && !await d.bring("),
+  one('L46', 'I261', '못 가져왔는데 "처음 참여"로 지나감', OLDJ, S, "      const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {", "      const open = await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {"),
+  one('L47', 'I261', '다른 계정의 옛 요청을 가져옴', OLDJ, AD, "&& (e.scope === undefined || d.accountIds.includes(e.scope))), list", "), list"),
+  one('L48', 'I261', '새 모양의 상태 아래로 옛 모양의 요청을 가져옴', OLDJ, AD, "  if ('raw' in old && list.some(", "  if (false as boolean && list.some("),
+  // I262, I263, I264: the pieces, and a folder that computers share
+  one('L49', 'I262', 'scopeNow가 없는 것을 말하지 않음 (Node)', ['pieces'], 'src/index.ts', "  sayNoScopeNow(opts);\n", ""),
+  one('L50', 'I262', 'scopeNow가 없는 것을 말하지 않음 (브라우저)', ['pieces'], 'src/browser.ts', "  sayNoScopeNow(opts);\n", ""),
+  one('L51', 'I263', '오래 멈춘 살아 있는 프로세스의 잠금을 뺏음', ['pieces'], 'src/journal/file.ts', "(!frozen || surelyAlive(r))", "!frozen"),
+  one('L52', 'I264', '다른 컴퓨터가 함께 쓰는 것을 말하지 않음', ['pieces'], 'start/filelocks.ts', "if (live) sayOther(dir, String(live[2]));", "void live;"),
+  one('L53', 'I264', '꺼진 컴퓨터가 남긴 것도 쓰는 중이라고 함', ['pieces'], 'start/filelocks.ts', "moved(r) !== t && moved(r) !== 0);", "moved(r) !== 0 || t !== 0);"),
+  one('L54', 'I264', '한 컴퓨터의 컨테이너 둘을 다른 컴퓨터로 봄', ['pieces'], 'start/filelocks.ts', "(w.boot && boot ? w.boot !== boot : w.host !== owner.host)", "w.host !== owner.host"),
+  // I265: the backup file of a synchronised folder
+  one('L55', 'I265', '바꿔 넣기 직전에 다시 안 봄', ['autofile'], F, "if (is !== now && !(await store.get())?.wrote.includes(is)) {", "if (false as boolean) {"),
+  one('L56', 'I265', '쓴 뒤에 되읽지 않음', ['autofile'], F, "return is === next.wrote[0] || !!(await store.get())?.wrote.includes(is);", "void is; return true;"),
+  // I266: a damaged record that is only bookkeeping
+  one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
+  one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
+  one('L59', 'I266', '단계의 기록이 깨진 것도 말없이 지나감', ['aside'], S, "const NOTES = ['backup',", "const NOTES = ['steps', 'backup',"),
 ];
 
 
