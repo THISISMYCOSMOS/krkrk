@@ -817,17 +817,16 @@ export function createBackups(d: BackupDeps) {
   /** The text of a backup file of what this device has now, sealed with its code. */
   type Built = { ok: false; advice: Advice; why: Say } | { ok: true; text: string; code: string; holds: Held; was: Held | undefined; left: (Say & { forGood: boolean }) | null; held: string[]; device: string; n: number; /** Kept.last. */ last: number; open: string[]; going: Going };
   /** itself: written by itself (I90): also states whose request is being made, and the requests of hold() as they will stand in the journal. */
-  let building = 0;
+  const building = new Set<Promise<unknown>>();
   /** leaving: for leave(). nothing: as far as the caller knows there is nothing new in it. That is said in it only when it is so (I291). */
   async function build(itself = false, leaving?: Where, nothing = !!leaving): Promise<Built> {
-      building++;
-      return locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
+      const mine = locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         // (its number is this one's alone, in all tabs: a file made by hand has one as well)
         let k = await keep((c) => ({ ...c, n: (c.n ?? 0) + 1 })), code = '', device = '', writer: Writer;
         const n = k!.n!; let r: ExportResult, left: (Say & { forGood: boolean }) | null = null, used: Going, last: number, over = false;
         const shared = itself && k!.going?.length ? await vault.record<Going>('going') ?? {} : {}; // (one writes at a time: writeAuto())
         do {
-          const was: Held | undefined = nothing && !over && k?.last !== undefined ? leaving === 'window' ? k.leaves : leaving ? undefined : k.auto : undefined; last = was ? k!.last! : n;
+          const was: Held | undefined = nothing && !over && k?.last !== undefined && stores[leaving ?? whereOf(k)]?.apart ? leaving === 'window' ? k.leaves : leaving ? undefined : k.auto : undefined; last = was ? k!.last! : n;
           code = k?.code ?? k?.restoring?.code ?? (code || (d.code ?? await drawCode())); used = {};
           const at = leaving ?? (k?.place === 'store' || k?.place === 'window' ? k.place : undefined); device = k?.device ?? (device || globalThis.crypto.randomUUID()); const deploys = await d.deploys.recorded();
           writer = { device, n, ...(itself && at && stores[at] ? { place: await placeOf(code), ...(stores[at].apart ? { sent: k?.sent ?? [], past: k?.past ?? {}, last } : {}) } : {}), ...(leaving ? { left: true } : itself && d.first && d.strict !== false && !k?.without && target(k) ? { all: true } : {}), ...(k?.gap ? { gap: k.gap } : {}) };
@@ -844,7 +843,7 @@ export function createBackups(d: BackupDeps) {
           k = await keep((c) => ((c.code && c.code !== code) || (c.device && c.device !== device) || (c.code && c.device) ? undefined : { ...c, code, device })); // the code is kept before a file sealed with it is handed out
         } while (over || k!.code !== code || k!.device !== device); // another tab made the first file meanwhile: once more, with its code
         return { ok: true, text: r.file, code, holds: Object.fromEntries(r.held.map((h) => [h.key, [...h.hashes, ...(h.generation === undefined ? [] : [`#${h.generation}`])]])), was: k!.holds, left, held: r.held.map((h) => h.key), device, n, last, open: r.open, going: used };
-      }).finally(() => { building--; });
+      }); building.add(mine); return mine.finally(() => { building.delete(mine); });
   }
   async function makeBackup(): Promise<BackupResult> {
     if (atHand) { const { b, file } = atHand; given(b); return { ok: true, file, code: b.code, advice: say({ code: 'backup-made', what: 'fileGoes' }) }; }
@@ -954,7 +953,7 @@ export function createBackups(d: BackupDeps) {
       // a request that is over on the chain, and that nobody here has looked at yet, holds nothing up (I271)
       if ((await d.guard.pending()).entries.length) await settledNow();
       return await locks.request(LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock): Promise<RestoreResult> => {
-        if (!lock) { writes = building > 0; return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) }; }
+        if (!lock) { writes = building.size > 0; return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) }; }
         const before = (await read())?.restoring;
         restoringHere = true;
         let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
@@ -1016,7 +1015,7 @@ export function createBackups(d: BackupDeps) {
         }
       }).then(async (r) => { // only this page's own backup is being written: that is over in a moment, and nobody's request
         if (!writes || turn > 5) return r;
-        await within(Promise.all(Object.values(lines).map((l) => l.writing.catch(() => null))), () => null); return restore(file, typed, side, opened, from, turn + 1);
+        await within(Promise.all([...Object.values(lines).map((l) => l.writing), ...building].map((w) => w.catch(() => null))), () => null); return restore(file, typed, side, opened, from, turn + 1);
       });
     } catch (error) { return { ok: false, advice: failed(error, 'restore-unfinished'), error }; }
     finally { look(); }
