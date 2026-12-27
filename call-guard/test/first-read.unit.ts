@@ -42,6 +42,9 @@ for (const n of [1, 2]) test(`I300 cut right after the hand-over, and the networ
   const went = w.went(), press = (await join(s)).vote('2'); await wait(10_000); assert.equal(w.went(), went, 'nothing more went'); block(w.io); const at = performance.now(); assert.equal(said(await press), 'already-done saved');
   if (n > 1) { await until('told', () => w.rows.at(-1)!.length === 1 && /is now saved/.test(w.rows.at(-1)![0])); assert.ok(performance.now() - at < 5_000, 'told a few seconds after its block'); } s.stop();
 });
+test('I300 nobody presses: the news of a request that was sent again comes a few seconds after its block', async () => {
+  for (const ms of [1_000, 10_000, 40_000]) { const w = await world({ open: true }); w.set(20); const s = await w.again(SHIPPED); assert.equal(s.recovered[0].advice.code, 'checking'); await wait(ms); block(w.io); const at = performance.now(); await until('told', () => /is now saved/.test(w.rows.at(-1)?.[0] ?? '')); assert.ok(performance.now() - at < 5_000, `block after ${ms} ms: told ${Math.round(performance.now() - at)} ms later`); s.stop(); }
+});
 test('I300 a wallet that is silent while a request is sent again is under the same limit', async () => {
   const w = await world({ open: true }); w.set(20); let asked = 0; const t = performance.now(), s = await w.again({ ...SHIPPED, startMs: 2_000 }, { wallet: { getShieldedAddresses: () => { asked++; return never(); } } }); const took = performance.now() - t; assert.ok(asked && took < 2_500, `asked ${asked}, ${Math.round(took)} ms`); assert.equal(s.recovered[0].advice.code, 'checking'); s.stop();
 });
