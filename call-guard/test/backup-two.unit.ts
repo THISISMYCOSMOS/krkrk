@@ -63,6 +63,11 @@ test('1 the first envelope of all, refused at once by the store: nothing of this
   for (let i = 0, r; i < 3; i++) { r = await c.vote('1'); if (r.ok) break; assert.doesNotMatch(r.advice.text, /There is no backup of this device/); } assert.equal((await state(a)).votes, 1); a.stop();
 });
 
+test('I248 without a backup beside another device, and the file chosen before still takes writes: it stays "without", and the wallet is not asked in vain', async () => {
+  const { io, p, d } = world(), paper = new Paper(); let asked = 0; const a = await p.open(d, { more: { autoFile: paper.file(d.life) }, hooks: { asked: () => { asked++; } } }), code = await p.ready(a, { with: 'store' }), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); assert.ok((await a.setUpBackup({ with: 'window' })).ok); assert.equal(said(await ca.vote('2')), 'ok');
+  const b = await p.open(new Device(io)), one = await b.restoreBackup(null, code), two = await b.restoreBackup(null, code); assert.ok(two.ok, `${one.advice.text} / ${two.advice.text}`); const cb = await join(b); await after(() => cb.vote('3')); await wait(30); b.stop();
+  for (let i = 0; i < 2 && (await a.continueWithout()).code !== 'backup-without'; i++); const t = await p.open(d, { more: { autoFile: paper.file(d.life) }, hooks: { asked: () => { asked++; } } }), ct = await join(t), n = asked, r = await ct.vote('4'); assert.deepEqual([said(r), asked - n], ['ok', 1]); a.stop(); t.stop();
+});
 test('2 continueWithout() on a device that was taken over from: told first, and only the second press goes on; the other device keeps its envelope', async () => {
   const { io, p, a, ca, b, d, code } = await two(); assert.equal(said(await ca.vote('2')), STOP.other); const n = sent(io).length;
   const one = await a.continueWithout(); assert.equal(one.code, 'changed-elsewhere'); assert.match(plain(one.text), /press the same button once more/); assert.equal(said(await ca.vote('2')), STOP.other, 'read, and nothing pressed'); assert.equal(sent(io).length, n);

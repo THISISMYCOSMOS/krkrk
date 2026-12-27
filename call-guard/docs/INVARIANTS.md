@@ -1755,7 +1755,7 @@
 
 - **형식:** 봉투 쓰기의 잠금은 자리(저장소, 고른 파일)마다 하나. 한 자리의 답을 기다리는 일이 다른 자리의 쓰기와 `sure()`를 막지 않음.
 - **왜:** 백업을 고른 파일로 옮긴 뒤에도 저장소를 기다리는 일이 잠금을 쥐어서, 누를 때마다 증명하고 지갑을 연 다음 멈췄어요.
-- **지키는 곳:** `start/backup.ts` `alone`·`writeAuto`. **검사:** `backup-two.unit.ts` I270, `backup-two.prop.ts` 규칙 d; 변이 G94.
+- **지키는 곳:** `start/backup.ts` `alone`·`writeAuto`. **검사:** `backup-two.unit.ts` I270, `backup-two.prop.ts` 규칙 d; 변이 G94, G110.
 
 ### I271. 갈라진 둘 중에 사람이 골라요 (새로, 0.2.0)
 

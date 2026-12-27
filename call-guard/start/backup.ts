@@ -476,8 +476,8 @@ export function createBackups(d: BackupDeps) {
           const hash = await hashOf(b.text), put = f === stock ? await stock.write(b.text, b.n) : await (f as AutoFile).write(b.text);
           if (put !== true) { if (put) await verdict(put); else if (f !== stock) await stateOf(f); return null; } // (what was found, noted now: the store may not answer the next time)
           const ids = Object.keys(b.going); if (ids.length || k?.going?.length) await vault.record<Going>('going', () => b.going);
-          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : []), ...(c.confirmed ? ['without' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: ids, of: hash } : undefined));
-          behind.clear(); plainBehind.clear(); // (I248: and "without" was for as long as the place took nothing)
+          await keep((c) => (c.code === b.code && c.place === k?.place ? { ...without(c, ...(f === stock ? ['left' as const] : []), ...(c.other === 'gone' ? ['other' as const] : []), ...(c.confirmed && c.place ? ['without' as const] : [])), holds: b.holds, auto: b.holds, open: b.open, going: ids, of: hash } : undefined));
+          behind.clear(); plainBehind.clear(); // (I248: and "without" was for as long as the place took nothing; with no place chosen it stays, or the next request asks the wallet and is stopped)
           return b;
         };
         let done: Built | null | 'moved'; do done = await alone(once, at); while (done === 'moved');
