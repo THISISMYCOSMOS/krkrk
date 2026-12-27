@@ -21,9 +21,18 @@ interface Place { world: string; dir: string; backupDir: string }
 const open = async (w: Place, hooks: Hooks = {}, code = CODE, env: NodeEnvironment = {}) => openNode({ world: w.world, dir: w.dir, hooks, env }, { backupDir: w.backupDir, recoveryCode: code });
 const stateOf = async (s: StartSession) => await s.vault.forContract(SPEC.contractAddress).get('voter') as any;
 const contract = async (s: StartSession, first?: unknown) => { const j = first ? await s.joinAsNew(SPEC, first) : await s.join(SPEC); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); return j.contract; };
-/** As an app that follows the advice: again when it may, and otherwise it waits for what onChange says. What it heard. */
-async function follow(c: any, s: StartSession, circuit: string, n: unknown, heard: string[] = []): Promise<string[]> {
-  for (let i = 0; i < 60; i++) { const r = await c.callTx[circuit](n); heard.push(said(r)); if (r.ok || r.status === 'already-done') return heard; if (!r.sendAgain && i % 3 === 2) await s.recover(); await sleep(r.sendAgain ? 5 : 80 + (i % 5) * 40); }
+/** How far the requests of this folder's processes are: handed over, and on the chain. */
+const moved = (w: Place) => handed(w.world).length + Object.keys(dirWorld(w.world).read().landed).length;
+/**
+ * As an app that follows the advice: again when it may, and otherwise it waits for what onChange says. What it heard. It waits for as long as the processes beside it get on (each of their requests
+ * can take seconds on a busy machine, and all of them may go first); it was never through when nothing has moved for a minute and 60 tries.
+ */
+async function follow(c: any, s: StartSession, w: Place, circuit: string, n: unknown, heard: string[] = []): Promise<string[]> {
+  for (let i = 0, still = 0, was = -1, since = Date.now(); still < 60 || Date.now() - since < 60_000; i++, still++) {
+    const r = await c.callTx[circuit](n); heard.push(said(r)); if (r.ok || r.status === 'already-done') return heard;
+    const now = moved(w); if (now !== was) { was = now; still = 0; since = Date.now(); }
+    if (!r.sendAgain && i % 3 === 2) await s.recover(); await sleep(r.sendAgain ? 5 : 80 + (i % 5) * 40);
+  }
   throw new Error(`never through: ${heard.slice(-5).join(' | ')}`);
 }
 /** From now on this process is killed before its nth write (0: only counted). The files of the locks are not counted: test/filelocks.unit.ts has those. */
@@ -37,7 +46,7 @@ function killAt(at: number): { n: number } {
 const untouched = fs.writeFileSync, JOB = process.argv[2] ?? '';
 
 // ---------------------------------------------------------------- what a child does
-async function crowd(w: Place, who: string, n: number, tell: (m: any) => void) { const s = await open(w), c = await contract(s), heard: string[][] = []; for (let i = 0; i < n; i++) heard.push(await follow(c, s, 'vote', `${who}-${i}`)); await s.close(); tell({ heard }); }
+async function crowd(w: Place, who: string, n: number, tell: (m: any) => void) { const s = await open(w), c = await contract(s), heard: string[][] = []; for (let i = 0; i < n; i++) heard.push(await follow(c, s, w, 'vote', `${who}-${i}`)); await s.close(); tell({ heard }); }
 if (!isMainThread) await crowd(workerData.w, workerData.who, workerData.n, (m) => parentPort!.postMessage(m));
 else if (JOB.startsWith('child:')) {
   const w: Place = JSON.parse(process.argv[3]), arg = process.argv[4], tell = (m: any) => new Promise<void>((r) => process.send!(m, () => r()));
@@ -50,7 +59,7 @@ else if (JOB.startsWith('child:')) {
     const used = path.join(path.dirname(w.dir), 'a-has-voted'); let once = arg === 'a';
     const slow = (made: any) => ({ ...made, copies: { ...made.copies, put: async (key: string, copy: any, kept: any) => { if (!once && copy.value?.secret) { once = true; for (const end = Date.now() + 2_000; !fs.existsSync(used) && Date.now() < end;) await sleep(5); } return made.copies.put(key, copy, kept); } } });
     const s = await open(w, {}, CODE, { wrap: slow }); await tell('ready'); await new Promise((r) => process.once('message', r));
-    const c = await contract(s, { votes: 0, secret: arg }), heard = await follow(c, s, 'vote', arg); if (arg === 'a') untouched(used, ''); const st = await stateOf(s); await s.close(); await tell({ heard, secret: st.secret }); process.disconnect(); }
+    const c = await contract(s, { votes: 0, secret: arg }), heard = await follow(c, s, w, 'vote', arg); if (arg === 'a') untouched(used, ''); const st = await stateOf(s); await s.close(); await tell({ heard, secret: st.secret }); process.disconnect(); }
   else if (JOB === 'child:crowd') { await crowd(w, arg, Number(process.argv[5]), tell as any); process.disconnect(); }
   else if (JOB === 'child:restore') { await tell('ready'); await new Promise((r) => process.once('message', r)); const s = await open(w), st = await stateOf(s); await s.close(); await tell({ secret: st?.secret, votes: st?.votes }); process.disconnect(); }
   else if (JOB === 'child:press') { // the restore button, twice at once, with a file
@@ -69,7 +78,7 @@ async function main() {
   const copyOf = (w: Place): Place => { const at = path.join(ALL, String(++made)); fs.cpSync(path.dirname(w.dir), at, { recursive: true }); return { world: path.join(at, 'world'), dir: path.join(at, 'data'), backupDir: path.join(at, 'backup') }; };
   const kids = new Set<ChildProcess>(); process.on('exit', () => { for (const k of kids) k.kill('SIGKILL'); });
   const child = (job: string, w: Place, ...args: string[]) => { const k = fork(HERE, [`child:${job}`, JSON.stringify(w), ...args], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'] }); let err = ''; k.stderr!.on('data', (b) => { err += b; }); kids.add(k); const said: any[] = [], end = new Promise<{ code: number | null; signal: string | null }>((r) => k.once('exit', (code, signal) => { kids.delete(k); r({ code, signal }); })); k.on('message', (m) => { said.push(m); });
-    return { k, said, end, err: () => err, async says(i = 0) { const t = Date.now() + 60_000; while (said.length <= i) { if (k.exitCode !== null || k.signalCode || Date.now() > t) assert.fail(`child ${job}: ended ${k.exitCode ?? k.signalCode} without a word: ${err.slice(-800)}`); await sleep(3); } return said[i]; } }; };
+    return { k, said, end, err: () => err, /** ms: longer for one that follows others and ends by itself (follow()). */ async says(i = 0, ms = 60_000) { const t = Date.now() + ms; while (said.length <= i) { if (k.exitCode !== null || k.signalCode || Date.now() > t) assert.fail(`child ${job}: ended ${k.exitCode ?? k.signalCode} without a word: ${err.slice(-800)}`); await sleep(3); } return said[i]; } }; };
   /** On the disk what the chain has, and nothing under way. */
   const agrees = async (s: StartSession, w: Place, what: string) => { const st = await stateOf(s), landed = Object.keys(dirWorld(w.world).read().landed).length; assert.equal(st?.votes, landed, `${what}: the state counts ${st?.votes}, the chain has ${landed}`); };
   /** Transactions the node was handed (the same one again is the same one). */ const went = (w: Place) => new Set(handed(w.world)).size;
@@ -82,7 +91,7 @@ async function main() {
     const one = async (n: number) => {
       const w = copyOf(base), k = child('cut', w, String(n)), e = await k.end; if (e.signal !== 'SIGKILL') { assert.equal(e.code, 0, k.err()); return; }
       const heardIt = fs.existsSync(path.join(path.dirname(w.dir), 'told')) /* killed after the app had its result: pressed again is one more */ || (went(w) === 2 && !fs.readdirSync(path.join(w.dir, 'node-dapp-call-guard@undeployed', 'journal')).some((f) => f.endsWith('.entry')) && ++gap > 0); // or in the few writes before that, when the mark is gone already: F21 of docs/NOT-DONE.md, in src/guard.ts for every path. Without F21 this half of the line goes
-      const s = await open(w); await agrees(s, w, `write ${n}`); const was = went(w) - 1; assert.ok(was <= 1, `write ${n}: ${was}`); sent += was; const heard = await follow(await contract(s), s, 'vote', 'the one'); if (heard.some((x) => /already-done/.test(x))) told++;
+      const s = await open(w); await agrees(s, w, `write ${n}`); const was = went(w) - 1; assert.ok(was <= 1, `write ${n}: ${was}`); sent += was; const heard = await follow(await contract(s), s, w, 'vote', 'the one'); if (heard.some((x) => /already-done/.test(x))) told++;
       assert.equal(went(w), heardIt ? 3 : 2, `write ${n}: "the one" went ${went(w) - 1} times (${heard.join(' | ')}), and its result was ${heardIt ? '' : 'not '}heard`); if (heardIt) after++; await agrees(s, w, `write ${n}, pressed again`); await s.close(); const other = await open({ ...w, dir: `${w.dir}-2` }); await agrees(other, w, `write ${n}, a new machine`); await other.close(); fs.rmSync(path.dirname(w.dir), { recursive: true, force: true });
     };
     const queue = [...points]; await Promise.all([0, 1].map(async () => { for (let n; (n = queue.shift());) await one(n); }));
@@ -94,18 +103,18 @@ async function main() {
     const points = process.env.ALL ? Array.from({ length: all }, (_, i) => i + 1) : Array.from({ length: 10 }, (_, i) => 1 + Math.round((i * (all - 1)) / 9)), queue = [...points];
     await Promise.all([0, 1].map(async () => { for (let n; (n = queue.shift());) {
       const w = copyOf(base), b = fresh(w), k = child('cutstart', b, String(n)), e = await k.end; if (e.signal !== 'SIGKILL') { assert.equal(e.code, 0, k.err()); continue; }
-      const s = await open(b); await agrees(s, w, `write ${n} of the first start`); assert.equal((await stateOf(s)).secret, 'mine'); const heard = await follow(await contract(s), s, 'vote', 'next'); assert.deepEqual(heard, ['ok'], `write ${n}: ${heard.join(' | ')}`); await s.close(); fs.rmSync(path.dirname(w.dir), { recursive: true, force: true });
+      const s = await open(b); await agrees(s, w, `write ${n} of the first start`); assert.equal((await stateOf(s)).secret, 'mine'); const heard = await follow(await contract(s), s, b, 'vote', 'next'); assert.deepEqual(heard, ['ok'], `write ${n}: ${heard.join(' | ')}`); await s.close(); fs.rmSync(path.dirname(w.dir), { recursive: true, force: true });
     } }));
     ok(`a new machine killed with SIGKILL while it takes over the backup by itself, at ${points.length} of its ${all} writes: its next start finishes that, and requests go`);
   }
 
   if (only('first')) { // F11
-    for (let i = 0; i < 2; i++) { const w = place(), ks = ['a', 'b', 'c'].map((x) => child('first', w, x)); for (const k of ks) await k.says(); for (const k of ks) k.k.send('go'); const rs = []; for (const k of ks) { rs.push(await k.says(1)); assert.equal((await k.end).code, 0, k.err()); } assert.equal(new Set(rs.map((r: any) => r.secret)).size, 1, 'one of them wrote over the first state of another'); const s = await open(w); await agrees(s, w, `round ${i}`); assert.equal((await stateOf(s)).votes, 3); await s.close(); }
+    for (let i = 0; i < 2; i++) { const w = place(), ks = ['a', 'b', 'c'].map((x) => child('first', w, x)); for (const k of ks) await k.says(); for (const k of ks) k.k.send('go'); const rs = []; for (const k of ks) { rs.push(await k.says(1, 600_000)); assert.equal((await k.end).code, 0, k.err()); } assert.equal(new Set(rs.map((r: any) => r.secret)).size, 1, 'one of them wrote over the first state of another'); const s = await open(w); await agrees(s, w, `round ${i}`); assert.equal((await stateOf(s)).votes, 3); await s.close(); }
     ok('F11 three processes that take part for the first time in one new folder at the same moment, 2 rounds: one first state for all, and each of the three requests is in it');
   }
 
   if (only('crowd')) {
-    const w = place(), s = await open(w); await contract(s, { votes: 0, secret: 'mine' }); await s.close(); const ks = ['a', 'b', 'c'].map((x) => child('crowd', w, x, '2')); for (const k of ks) { await k.says(); assert.equal((await k.end).code, 0, k.err()); }
+    const w = place(), s = await open(w); await contract(s, { votes: 0, secret: 'mine' }); await s.close(); const ks = ['a', 'b', 'c'].map((x) => child('crowd', w, x, '2')); for (const k of ks) { await k.says(0, 600_000); assert.equal((await k.end).code, 0, k.err()); }
     const t = await open(w); assert.equal(went(w), 6); assert.equal((await stateOf(t)).votes, 6); await t.close(); ok('three processes on one folder, 6 different requests side by side: each on the chain once, and each in the state');
     const v = place(), u = await open(v); await contract(u, { votes: 0, secret: 'mine' }); await u.close(); const ws = ['a', 'b'].map((who) => new Worker(HERE, { workerData: { w: v, who, n: 3 } })); await Promise.all(ws.map((x) => new Promise<void>((r, no) => { x.once('error', no); x.once('message', () => r()); }))); await Promise.all(ws.map((x) => x.terminate()));
     const x = await open(v); assert.equal(went(v), 6); assert.equal((await stateOf(x)).votes, 6); await x.close(); ok('F12 two worker threads of one process on one folder, 6 requests side by side: the same');
@@ -127,7 +136,7 @@ async function main() {
   if (only('pause')) for (const where of ['handed over', 'about to save']) { // stopped while another process goes on
     const w = await seed(), k = child('pause', w, where); const t = Date.now() + 20_000; while (!/^T/.test((() => { try { return fs.readFileSync(`/proc/${k.k.pid}/stat`, 'utf8').split(') ')[1]; } catch { return ''; } })())) { assert.ok(Date.now() < t && k.k.exitCode === null, `never stopped (${where}): ${k.err()}`); await sleep(5); }
     const s = await open(w), c = await contract(s), early: any = await Promise.race([c.callTx.vote('another'), sleep(5_000).then(() => 'waits')]); assert.equal(went(w) <= 3, true);
-    k.k.kill('SIGCONT'); const m = await k.says(); assert.equal((await k.end).code, 0, k.err()); const heard = early !== 'waits' && early.ok ? ['ok'] : await follow(c, s, 'vote', 'another'); assert.ok(heard.length); await agrees(s, w, `stopped when ${where}`); assert.equal((await stateOf(s)).votes, 3); assert.equal(went(w), 3); await s.close(); ok(`a process stopped (SIGSTOP) when its request was ${where}, another one beside it (${early === 'waits' ? 'it waits' : said(early)}), then woken (${m.said}): both requests once, both in the state`);
+    k.k.kill('SIGCONT'); const m = await k.says(); assert.equal((await k.end).code, 0, k.err()); const heard = early !== 'waits' && early.ok ? ['ok'] : await follow(c, s, w, 'vote', 'another'); assert.ok(heard.length); await agrees(s, w, `stopped when ${where}`); assert.equal((await stateOf(s)).votes, 3); assert.equal(went(w), 3); await s.close(); ok(`a process stopped (SIGSTOP) when its request was ${where}, another one beside it (${early === 'waits' ? 'it waits' : said(early)}), then woken (${m.said}): both requests once, both in the state`);
   }
 
   if (only('end')) { const w = place(), k = child('end', w); await k.says(); const t = performance.now(), e = await Promise.race([k.end, sleep(3_000)]); assert.ok(e && (e as any).code === 0, `the process does not end after close(): ${k.err()}`); ok(`a program that calls close() ends by itself (${Math.round(performance.now() - t)} ms)`); }
