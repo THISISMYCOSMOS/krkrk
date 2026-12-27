@@ -359,8 +359,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   },
   // I273: {when}: when the backup this device goes on from was made
   'backup-gap': {
-    ko: '이 기기의 데이터는 {when}에 만든 백업에서 왔어요. 그 뒤에 한 요청은 이 기기가 몰라요. 같은 요청을 그때 이미 했다면 두 번 들어가니 아직 보내지 않았어요. 더 새 백업이 있으면 그것으로 먼저 복구해 주세요. 그 뒤로 한 적이 없으면 다시 눌러 주세요.',
-    en: 'The data on this device comes from a backup made on {when}, and this device does not know of requests made after that. If you had already made this one then, it would go in twice, so it was not sent yet. If you have a newer backup, restore that first. If you have not made it since, press again.',
+    ko: '이 기기의 데이터는 {when}에 만든 백업에서 왔어요. 그 뒤에 한 요청은 이 기기가 몰라요. 같은 요청을 그때 이미 했다면 두 번 들어가니 아직 보내지 않았어요. 더 새 백업이 있으면 그것으로 먼저 복구해 주세요. 그 뒤로 한 적이 없으면 다시 눌러 주세요. 이 뒤로는 다시 묻지 않아요.',
+    en: 'The data on this device comes from a backup made on {when}, and this device does not know of requests made after that. If you had already made this one then, it would go in twice, so it was not sent yet. If you have a newer backup, restore that first. If you have not made it since, press again. You will not be asked again after that.',
   },
   'restore-unfinished': {
     ko: '복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요.',

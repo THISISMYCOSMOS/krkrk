@@ -7,7 +7,7 @@ import { writeFileSync, existsSync, readdirSync, statSync, utimesSync, readFileS
 import { tmpdir, hostname } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FileJournalStore, createCallGuard, PendingCallError, keyOf, type JournalEntry } from '../src/index.ts';
+import { FileJournalStore, createCallGuard, JournalUnreadableError, keyOf, type JournalEntry } from '../src/index.ts';
 import { tempDir } from './tmp.ts';
 
 const HERE = fileURLToPath(import.meta.url);
@@ -75,25 +75,24 @@ async function main() {
     console.log(`ok 2 processes x ${N} create/put/remove on one key: wins ${ra.won}+${rb.won}, 0 lost, ${samples} samples, 0 empty files seen, nothing left over`);
   }
 
-  // 2. Empty file: provable debris only when older than a minute; never removed by the guard without an id.
+  // 2. An empty file is a damaged entry like any other: this version links whole files only. However old it is, only discard() clears it.
   {
     const dir = tempDir('xproc-empty-');
     const j = new FileJournalStore(dir, PW);
     const key = keyOf('c', 'ps'); const f = path.join(dir, `${key}.entry`);
-    writeFileSync(f, '');
-    assert.equal(await j.create(entry(key, 'young')), false); assert.equal(readFileSync(f, 'utf8'), '');
-    // I33 (나): an empty file is never a call's entry: put does not write over it, remove(key, id) leaves it
-    await assert.rejects(j.put(entry(key, 'young', 'built')), /belongs to another call/); await j.remove(key, 'young');
+    writeFileSync(f, ''); const old = new Date(Date.now() - 2 * 3600_000); utimesSync(f, old, old);
+    assert.equal(await j.create(entry(key, 'new')), false); assert.equal(readFileSync(f, 'utf8'), '');
+    // I33 (나): its id cannot be read: put does not write over it, remove(key, id) leaves it
+    await assert.rejects(j.put(entry(key, 'new', 'built')), JournalUnreadableError); await assert.rejects(j.remove(key, 'new'), JournalUnreadableError);
     assert.equal(readFileSync(f, 'utf8'), '');
     const g = createCallGuard({ privateStateProvider: { get: async () => null, set: async () => {} } }, {
       journal: j, chain: { genesis: async () => 'g', observe: async () => ({ time: new Date(), found: null, network: 'g' }) } as any,
       sdk: { createUnprovenCallTx: async () => { throw new Error('must not build'); }, submitTxAsync: async () => 'x', inspect: () => ({ txIds: [], zswap: [], dust: [] }) },
     });
-    await assert.rejects(g.callTx({ contractAddress: 'c', privateStateId: 'ps', circuitId: 'x' }), PendingCallError);
-    assert.equal(existsSync(f), true); assert.equal(readFileSync(f, 'utf8'), '');
-    const old = new Date(Date.now() - 2 * 60_000); utimesSync(f, old, old);
-    assert.equal(await j.create(entry(key, 'after-debris')), true); assert.equal((await j.get(key))?.id, 'after-debris');
-    console.log('ok empty journal file: younger than a minute kept (create false, put refused, remove(key, id) leaves it, callTx refused, file untouched); older is debris, cleared by create()');
+    await assert.rejects(g.callTx({ contractAddress: 'c', privateStateId: 'ps', circuitId: 'x' }), JournalUnreadableError);
+    assert.equal(readFileSync(f, 'utf8'), '');
+    await g.discard(key); assert.equal(await j.create(entry(key, 'after')), true); assert.equal((await j.get(key))?.id, 'after');
+    console.log('ok empty journal file, two hours old: unreadable like any damaged one (create false, put and remove refused, callTx refused, file untouched) until discard()');
   }
 
   // 3. put / remove are id-conditional under the operation lock; put re-creates a removed entry only through link().
