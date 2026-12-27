@@ -78,7 +78,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > already-done saved"
   },
   "b.call.c-new": {
    "status": "kept",
@@ -132,7 +132,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "b.call.s-wiped": {
    "status": "kept",
@@ -168,7 +168,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: previous-call-open)"
   },
   "b.call.t-frozen": {
    "status": "kept",
@@ -276,7 +276,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved"
   },
   "b.plain.c-new": {
    "status": "kept",
@@ -324,7 +324,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.p-fresh]",
-   "says": "(opened: saved) > already-done saved > (opened: saved, saved) > already-done saved"
+   "says": "(opened: saved) > already-done saved > (opened: saved) > already-done saved"
   },
   "b.plain.s-fail": {
    "status": "kept",
@@ -474,7 +474,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > already-done saved"
   },
   "b.batch.c-new": {
    "status": "kept",
@@ -564,7 +564,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: previous-call-open)"
   },
   "b.batch.t-frozen": {
    "status": "kept",
@@ -671,7 +671,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+   "says": "(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: deployed) > already-done deployed"
   },
   "b.deploy.c-new": {
    "status": "kept",
@@ -868,7 +868,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.c-other]",
-   "says": "(start: store-other-network) > (opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: authority-replaced) > (told: authority-replaced)"
   },
   "b.key.c-new": {
    "status": "kept",
@@ -1064,7 +1064,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved"
   },
   "b.pay.c-new": {
    "status": "kept",
@@ -1256,13 +1256,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-index]",
-   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting checking > ok"
+   "says": "1: waiting checking > 1: not-sent network-down again > 1: waiting previous-call-open > ok"
   },
   "b.steps.c-other": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: steps-left) > ok"
   },
   "b.steps.c-new": {
    "status": "kept",
@@ -1316,7 +1316,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1352,13 +1352,13 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: backup-partial)"
   },
   "b.steps.t-frozen": {
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 2: waiting checking > ok"
+   "says": "1: waiting previous-call-open > 2: waiting checking > 2: waiting checking > 3: waiting checking > ok"
   },
   "b.steps.t-over": {
    "status": "kept",
@@ -1460,7 +1460,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > no file backup-failed > (place: backup-first) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: nothing) > no file state-missing > (place: backup-ready) > (opened: saved)"
   },
   "b.backup.c-new": {
    "status": "kept",
@@ -1658,7 +1658,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
   },
   "b.restore.c-new": {
    "status": "kept",
@@ -1670,7 +1670,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.p-same]",
-   "says": "(opened: saved) > previous-call-open > restored > already-done saved"
+   "says": "(opened: saved) > restored > previous-call-open > already-done saved"
   },
   "b.restore.p-diff": {
    "status": "kept",
@@ -1849,7 +1849,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.c-other]",
-   "says": "(start: store-other-network) > store-other-network > joined"
+   "says": "(start: store-other-network) > joined"
   },
   "b.adopt.c-new": {
    "status": "kept",
@@ -1915,7 +1915,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.s-old]",
-   "says": "joined > already-done saved"
+   "says": "previous-call-open > joined > ok"
   },
   "b.adopt.v-silent": {
    "status": "never",
@@ -2038,7 +2038,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.c-other]",
-   "says": "(start: store-other-network) > store-other-network > joined"
+   "says": "(start: store-other-network) > joined"
   },
   "b.first.c-new": {
    "status": "kept",
@@ -2104,7 +2104,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.s-old]",
-   "says": "joined > already-done saved"
+   "says": "previous-call-open > joined > ok"
   },
   "b.first.v-silent": {
    "status": "never",
@@ -2126,7 +2126,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.t-both]",
-   "says": "ok > joined > (restored: previous-call-open) > (again: restored)"
+   "says": "ok > joined > (restored: restored)"
   },
   "b.first.t-frozen": {
    "status": "kept",
@@ -2234,7 +2234,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (other-network) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: nothing) > (nothing) > (opened: saved)"
   },
   "b.recover.c-new": {
    "status": "kept",
@@ -2432,7 +2432,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (opened: saved) > (the value is there)"
+   "says": "(start: store-other-network) > (opened: nothing) > (opened: saved) > (the value is there)"
   },
   "b.result.c-new": {
    "status": "kept",
@@ -2829,7 +2829,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > (told: saved)"
   },
   "b.docs.c-new": {
    "status": "kept",
@@ -3026,7 +3026,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > already-done saved"
   },
   "n.call.c-new": {
    "status": "kept",
@@ -3080,7 +3080,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.call.s-wiped": {
    "status": "kept",
@@ -3225,7 +3225,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > needs-person other-network > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved"
   },
   "n.plain.c-new": {
    "status": "kept",
@@ -3424,7 +3424,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > already-done saved"
   },
   "n.batch.c-new": {
    "status": "kept",
@@ -3478,7 +3478,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > already-done saved > not-sent not-sent again"
   },
   "n.batch.s-wiped": {
    "status": "kept",
@@ -3514,7 +3514,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: previous-call-open)"
   },
   "n.batch.t-frozen": {
    "status": "kept",
@@ -3622,7 +3622,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > not-sent store-other-network > (opened: deployed) > already-done deployed"
+   "says": "(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: deployed) > already-done deployed"
   },
   "n.deploy.c-new": {
    "status": "kept",
@@ -3686,8 +3686,8 @@
   },
   "n.deploy.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
+   "at": "vault/vault.ts :: another version of call-guard has written this store"
   },
   "n.deploy.v-silent": {
    "status": "kept",
@@ -3819,7 +3819,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.c-other]",
-   "says": "(start: store-other-network) > (opened: authority-checking) > (join: store-other-network) > (opened: authority-replaced) > (told: authority-replaced)"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: authority-replaced) > (told: authority-replaced)"
   },
   "n.key.c-new": {
    "status": "kept",
@@ -3882,8 +3882,8 @@
   },
   "n.key.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
+   "at": "vault/vault.ts :: another version of call-guard has written this store"
   },
   "n.key.v-silent": {
    "status": "kept",
@@ -3913,10 +3913,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.t-frozen]",
-   "says": "waiting authority-checking > waiting authority-checking",
-   "also": [
-    "ok"
-   ]
+   "says": "waiting authority-checking > waiting authority-checking"
   },
   "n.key.t-over": {
    "status": "kept",
@@ -4018,7 +4015,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > unknown unknown > (opened: saved) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved"
   },
   "n.pay.c-new": {
    "status": "kept",
@@ -4082,8 +4079,8 @@
   },
   "n.pay.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
+   "at": "vault/vault.ts :: another version of call-guard has written this store"
   },
   "n.pay.v-silent": {
    "status": "kept",
@@ -4167,7 +4164,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-refuse]",
-   "says": "1: not-sent wallet-refused again > 1: refused wallet-refused again > ok"
+   "says": "1: not-sent wallet-refused again > 1: refused wallet-refused again > 3: waiting checking > ok"
   },
   "n.steps.w-silent": {
    "status": "kept",
@@ -4185,23 +4182,20 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied]",
-   "says": "1: refused wallet-refused again > ok"
+   "says": "1: refused wallet-refused again > 1: waiting checking > ok"
   },
   "n.steps.w-lied-late": {
    "status": "limit",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied-late]",
-   "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
-   "limit": "24",
-   "also": [
-    "3: waiting checking"
-   ]
+   "says": "1: refused wallet-refused again > 3: waiting checking > (in effect 2,1,1 times: double-landing)",
+   "limit": "24"
   },
   "n.steps.c-node": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.c-node]",
-   "says": "1: refused node-refused again > ok"
+   "says": "1: refused node-refused again > 3: waiting checking > ok"
   },
   "n.steps.c-part": {
    "status": "kept",
@@ -4219,7 +4213,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: steps-left) > ok"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: steps-left) > ok"
   },
   "n.steps.c-new": {
    "status": "kept",
@@ -4273,7 +4267,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 3: waiting previous-call-open > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 1: not-sent not-sent again"
   },
   "n.steps.s-wiped": {
    "status": "kept",
@@ -4283,8 +4277,8 @@
   },
   "n.steps.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
+   "at": "vault/vault.ts :: another version of call-guard has written this store"
   },
   "n.steps.v-silent": {
    "status": "kept",
@@ -4308,13 +4302,13 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-both]",
-   "says": "ok > (file: backup-made)"
+   "says": "ok > (file: backup-partial)"
   },
   "n.steps.t-frozen": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.t-frozen]",
-   "says": "1: waiting previous-call-open > 1: waiting checking > 2: waiting checking > ok"
+   "says": "1: waiting checking > 1: waiting checking > 2: waiting checking > 3: waiting checking > ok"
   },
   "n.steps.t-over": {
    "status": "kept",
@@ -4417,7 +4411,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > no file backup-failed > (place: backup-first) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: nothing) > no file state-missing > (place: backup-ready) > (opened: saved)"
   },
   "n.backup.c-new": {
    "status": "kept",
@@ -4616,7 +4610,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
+   "says": "(start: store-other-network) > (opened: nothing) > backup-other-network > (opened: saved) > (again: restored) > already-done saved"
   },
   "n.restore.c-new": {
    "status": "kept",
@@ -4628,7 +4622,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.p-same]",
-   "says": "(opened: saved) > previous-call-open > restored > already-done saved"
+   "says": "(opened: saved) > restored > previous-call-open > already-done saved"
   },
   "n.restore.p-diff": {
    "status": "kept",
@@ -4807,7 +4801,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.c-other]",
-   "says": "(start: store-other-network) > store-other-network > joined"
+   "says": "(start: store-other-network) > joined"
   },
   "n.adopt.c-new": {
    "status": "kept",
@@ -4873,7 +4867,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.s-old]",
-   "says": "already-done saved"
+   "says": "previous-call-open > joined > ok"
   },
   "n.adopt.v-silent": {
    "status": "never",
@@ -4996,7 +4990,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.c-other]",
-   "says": "(start: store-other-network) > store-other-network > joined"
+   "says": "(start: store-other-network) > joined"
   },
   "n.first.c-new": {
    "status": "kept",
@@ -5062,7 +5056,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.s-old]",
-   "says": "(join-failed) > already-done saved"
+   "says": "previous-call-open > joined > ok"
   },
   "n.first.v-silent": {
    "status": "never",
@@ -5193,7 +5187,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (other-network) > (opened: saved)"
+   "says": "(start: store-other-network) > (opened: nothing) > (nothing) > (opened: saved)"
   },
   "n.recover.c-new": {
    "status": "kept",
@@ -5392,7 +5386,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (opened: saved) > (the value is there)"
+   "says": "(start: store-other-network) > (opened: nothing) > (opened: saved) > (the value is there)"
   },
   "n.result.c-new": {
    "status": "kept",
@@ -5653,12 +5647,12 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.s-wiped]",
-   "says": "(row: not-sent-yet) > not-sent not-sent again"
+   "says": "(row: not-sent-yet) > not-sent backup-first again"
   },
   "n.cancel.s-old": {
    "status": "never",
-   "why": "예전 판이 요청을 만들고 있는 동안에는 옮겨 오기가 문장과 함께 멈춰요. 넘긴 요청만 넘어오고, 그것은 그만둘 수 없어요",
-   "at": "start/adopt.ts :: the version before is at work"
+   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
+   "at": "vault/vault.ts :: another version of call-guard has written this store"
   },
   "n.cancel.v-silent": {
    "status": "kept",
@@ -5790,7 +5784,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.c-other]",
-   "says": "(start: store-other-network) > (opened: other-network) > (join: store-other-network) > (opened: saved) > (told: saved)"
+   "says": "(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > (told: saved)"
   },
   "n.docs.c-new": {
    "status": "kept",
@@ -5843,7 +5837,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again"
+   "says": "ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: saved) > not-sent not-sent again"
   },
   "n.docs.s-wiped": {
    "status": "kept",
@@ -5853,8 +5847,8 @@
   },
   "n.docs.s-old": {
    "status": "never",
-   "why": "START-NODE의 예시는 새로 만드는 앱이에요. 쓰던 앱을 옮기는 것은 \"옮겨 오기\" 줄이 봐요",
-   "at": "docs/START-NODE.md :: callTx.vote(choice)"
+   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
+   "at": "vault/vault.ts :: another version of call-guard has written this store"
   },
   "n.docs.v-silent": {
    "status": "kept",
@@ -5884,7 +5878,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.t-frozen]",
-   "says": "waiting previous-call-open > ok"
+   "says": "waiting checking > waiting checking"
   },
   "n.docs.t-over": {
    "status": "kept",
@@ -5981,8 +5975,8 @@
   },
   "x.api.scope": {
    "status": "kept",
-   "test": "test/upgrade.unit.ts",
-   "line": "ok("
+   "test": "test/settle.unit.ts",
+   "line": "I29 upgrade: an unscoped entry is foreign"
   },
   "x.api.resolve": {
    "status": "kept",

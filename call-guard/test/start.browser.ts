@@ -119,7 +119,7 @@ async function restore(p: any, file: string | null, code: string, wait = true) {
 }
 const MISSING = /restore your backup first, with the file or the recovery code; join as new only if/, NONE_YET = /There is no backup file/, FIRST = /^This request has not been sent yet\. Please (first check that you wrote the recovery code down|set up a backup first)/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
 /** I273: the first vote after a file that was saved by hand is held once, before the wallet: this device does not know what was done after it. */
-const heldOnce = async (p: any) => { const n = submits; await press(p, 'vote'); assert.match(await text(p, 'say'), /comes from a backup made on .* press again\.$/); assert.equal(submits, n, 'nothing sent before the answer'); };
+const heldOnce = async (p: any) => { const n = submits; await press(p, 'vote'); assert.match(await text(p, 'say'), /comes from a backup made on .* press again\. You will not be asked again after that\.$/); assert.equal(submits, n, 'nothing sent before the answer'); };
 const chainOf = () => [...count.values()].join('+') || '0';
 /** I206: that a result was told is written down a moment after the page has it; a page closed before that starts the next one with the request as cut off. */
 const written = () => sleep(1_000);
