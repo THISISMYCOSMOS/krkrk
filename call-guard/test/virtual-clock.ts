@@ -34,7 +34,7 @@ function turn() {
 }
 function go() { if (!beat && timers.size) beat = real.setImmediate(turn); if (beat) { let held = false; for (const t of timers) if (t.held) { held = true; break; } if (held) beat.ref(); else beat.unref(); } }
 const add = (fn: (...a: any[]) => void, ms: unknown, args: unknown[], every: boolean) => {
-  const asked = Number(ms) || 0, wait = asked > 2 ** 31 - 1 || asked < 1 ? 1 : asked, t: any = { at: mono + (wait === 1 && !every ? 0 : wait), n: ++n, run: AsyncResource.bind(() => fn(...args)), ms: wait, every, held: true };
+  const asked = Number(ms) || 0, wait = asked > 2 ** 31 - 1 || asked < 1 ? 1 : asked, t: any = { at: mono + (asked < 1 && !every ? 0 : wait), n: ++n, run: AsyncResource.bind(() => fn(...args)), ms: wait, every, held: true };
   Object.assign(t, { ref() { t.held = true; go(); return t; }, unref() { t.held = false; go(); return t; }, hasRef: () => t.held, refresh() { t.at = mono + wait; timers.add(t); go(); return t; }, close() { drop(t); return t; }, [Symbol.dispose]() { drop(t); } });
   timers.add(t); go(); return t;
 };
@@ -43,7 +43,7 @@ Object.assign(globalThis, { setTimeout: (fn: any, ms?: number, ...a: unknown[]) 
 /** (A little on with every look: a loop that asks for the time only ends.) */
 Object.defineProperty(performance, 'now', { configurable: true, value: () => (mono += 0.001) });
 const wall = () => Math.floor(wall0 + mono);
-const Clock = new Proxy(real.Date, { construct: (D, a, to) => Reflect.construct(D, a.length ? a : [wall()], to === Clock ? D : to), apply: () => new real.Date(wall()).toString(), get: (D, k) => (k === 'now' ? wall : Reflect.get(D, k)) });
+const Clock: DateConstructor = new Proxy(real.Date, { construct: (D, a, to): object => Reflect.construct(D, a.length ? a : [wall()], to === Clock ? D : to), apply: () => new real.Date(wall()).toString(), get: (D, k) => (k === 'now' ? wall : Reflect.get(D, k)) });
 Object.defineProperty(real.Date.prototype, 'constructor', { configurable: true, writable: true, value: Clock }); globalThis.Date = Clock;
 
 /** The event loop stands still for so long: no timer runs meanwhile, and afterwards all that are due do, in their order. */

@@ -1382,6 +1382,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         else if (W.tookBack !== undefined && r.e instanceof PendingCallError) count(`I170 taken up, refused again, and settled as ${r.e.settled ? `${r.e.settled.outcome}/${r.e.settled.reason}` : 'nothing'}`);
         // ... or that one was settled away (it can have no effect any more), and this press's own new transaction then failed before it went
         else if (W.tookBack !== undefined && marked && r.e.earlier?.outcome === 'dropped' && r.e.earlier.entry?.id === W.tookBack) count('I170 taken up, refused again, dropped, and the new transaction was not sent');
+        // ... or it was settled away, this press's own new transaction went, and that one is only not on the chain yet (seed 827868311)
+        else if (W.tookBack !== undefined && W.tookBack === W.refusedEntry && r.e instanceof CallNotStoredError && r.e.entry.id !== W.tookBack && (r.e as any).earlier?.outcome === 'dropped' && (r.e as any).earlier.entry?.id === W.tookBack) count('I170 taken up, refused again, dropped, and the new transaction is on its way');
         else bad(`I35/F1 the wallet refused it, but callTx threw ${r.e?.constructor?.name}: ${String(r.e?.message).slice(0, 80)}`);
       }
       if (W.walletRefused && refused) {
