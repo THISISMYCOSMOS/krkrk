@@ -36,7 +36,8 @@ export function deviceSecret(name: string): DeviceSecretProvider {
   let cached: Promise<string> | undefined;
   const load = async () => {
     const have = await idb<string | undefined>(dbName, 'readonly', (s) => s.get('secret'));
-    if (typeof have === 'string') return have;
+    if (have) return have; // (an empty one was damaged: I304. No other is drawn in its place, nothing would open with it)
+    if (have !== undefined) throw Object.assign(new Error('call-guard vault: the device secret is empty'), { name: 'PrivateStateDecryptionError', reason: 'malformed' });
     for (let i = 0; i < 16; i++) {
       const s = b64url(globalThis.crypto.getRandomValues(new Uint8Array(32)));
       if (!(await policyOk(s))) continue;

@@ -1007,7 +1007,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(midnight ? { midnightProvider: midnight } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop, close: async () => { await telling.now(); await backups.finish(); await stop(); },
+    stop, close: async () => { await telling.now(); if (!(await journal.list().catch(() => null))?.unreadable.length) await backups.finish(); /* I304: with a request nobody can read no backup can be made, however long it is tried */ await stop(); },
   };
   return session;
 }
