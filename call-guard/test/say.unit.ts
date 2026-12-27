@@ -104,7 +104,7 @@ await part('4', async () => {
   const mine = await state(a), its = await state(b); assert.notDeepEqual(mine, its);
   const r = await a.restoreBackup(fb.file, code); assert.deepEqual([r.ok, r.advice.code], [false, 'backup-parted']); assert.match(r.advice.text, /once more/); assert.deepEqual(await state(a), mine);
   const again = await a.restoreBackup(fb.file, code); assert.deepEqual([again.ok, again.advice.code], [true, 'restored'], again.advice.text); assert.deepEqual(await state(a), its);
-  ha.buildThrows = new Error('failed assert: no'); const no = await ca.vote(9n); assert.ok(!no.ok); assert.ok(no.advice.text.includes(NOTE.closedData.en)); await no.acknowledge!(); assert.deepEqual(await state(a), mine, 'and back to the data of this device'); a.stop(); b.stop();
+  ha.buildThrows = new Error('failed assert: no'); const no = await after(() => ca.vote(9n)); assert.ok(!no.ok); assert.ok(no.advice.text.includes(NOTE.closedData.en)); await no.acknowledge!(); assert.deepEqual(await state(a), mine, 'and back to the data of this device'); a.stop(); b.stop();
   // what was paid stays paid and what is done stays done, whichever of the two knows of it: only the app's data is one side or the other
   const A = 'c'.repeat(64), pay = (done?: string) => ({ v: 1, paymentId: 'p', outputs: [], at: '2026-01-01', ...(done ? { done } : {}) }), run = (n: number) => ({ v: 1, name: 'n', contractAddress: 'a1'.repeat(32), of: 3, at: '2026-01-01', done: Array.from({ length: n }, (_, i) => ({ id: `${i}` })), going: [], told: 0 });
   for (const [here, there] of [[pay('tx-here'), pay()], [pay(), pay('tx-there')]] as const) for (const [i, j] of [[2, 1], [1, 2]]) {

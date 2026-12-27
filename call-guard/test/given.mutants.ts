@@ -131,7 +131,7 @@ const MUTATIONS: Mutation[] = [
   one('V20', 'I234', 'crossed.unit version', "나중 버전이 옆에 둔 값을 예전 페이지에 권함", 'start/closing.ts',
     "x.hash !== h && (x.shape ?? 0) <= d.shape(address, id)", "x.hash !== h"),
   one('V21', 'I234', 'crossed.unit waits', "사람을 기다리는 요청인데 기다렸다 새로 고치라고 함", X,
-    "if (mine) { const { advice, acknowledge } = view(mine);", "if (false as boolean) { const { advice, acknowledge } = view(mine!);"),
+    "const mine = await waitsForPerson(at, id, 'versionPerson'); if (mine) return", "const mine = await waitsForPerson(at, id, 'versionPerson'); if (mine && (false as boolean)) return"),
   one('V22', 'I234', 'crossed.unit meanings', "새 판이 쓴 저장소를 '시작하지 못했어요'라고 함", 'start/advice.ts',
     "if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' };", ""),
   one('V23', 'I242', 'crossed.unit record', "옆에 둔 기록이 깨진 것을 시작할 때 안 봄 (\"확인\"이 끝없이 안 먹음)", X,

@@ -1755,31 +1755,31 @@
 
 - **형식:** 봉투 쓰기의 잠금은 자리(저장소, 고른 파일)마다 하나. 한 자리의 답을 기다리는 일이 다른 자리의 쓰기와 `sure()`를 막지 않음.
 - **왜:** 백업을 고른 파일로 옮긴 뒤에도 저장소를 기다리는 일이 잠금을 쥐어서, 누를 때마다 증명하고 지갑을 연 다음 멈췄어요.
-- **지키는 곳:** `start/backup.ts` `alone`·`writeAuto`. **검사:** `backup-two.unit.ts` I270, `backup-two.prop.ts` 규칙 d; 변이 F75.
+- **지키는 곳:** `start/backup.ts` `alone`·`writeAuto`. **검사:** `backup-two.unit.ts` I270, `backup-two.prop.ts` 규칙 d; 변이 G94.
 
 ### I271. 갈라진 둘 중에 사람이 골라요 (새로, 0.2.0)
 
 - **형식:** 갈라졌다고 들은 뒤에만 고를 수 있음. 복구·`takeOver()`를 다시 = 백업의 것, 백업 버튼 = 이 기기의 것, `ask`가 있으면 1과 2. 고르지 않은 쪽은 `closed` 기록에 남음. 다른 계약의 요청이 아직 안 끝났으면 하나도 바꾸지 않음. 한 일(결제, 단계)은 어느 쪽을 골라도 한 것으로 남음. 상대가 서 있는 바로 그 걸음(세대와 `by`)을 지나온 쪽은 몇 걸음 앞이든 이어진 것임(I167). 이 기기가 멈춘 요청은 제 백업으로 돌아오지 않음.
 - **왜:** 이 기기의 것으로 계속하는 버튼이 없어서 막다른 길이었고, 백업 버튼이 말없이 들어간 데이터를 바꿨어요.
-- **지키는 곳:** `start/sides.ts`, `start/backup.ts` `restore`, `portable/relation.ts` `through`·`oneStep`. **검사:** `sides.unit.ts`(상태표 전부), `backup-two.prop.ts` 규칙 e·h, `portable.verdicts.ts`; 변이 F76–F79.
+- **지키는 곳:** `start/sides.ts`, `start/backup.ts` `restore`, `portable/relation.ts` `through`·`oneStep`. **검사:** `sides.unit.ts`(상태표 전부), `backup-two.prop.ts` 규칙 e·h, `portable.verdicts.ts`; 변이 G95–G100.
 
 ### I272. 실린 요청의 끝은 체인이 말해요 (새로, 0.2.0)
 
 - **형식:** 백업의 점이 이 기기보다 앞이어도 거기 실린 요청을 이 기기가 모르면 체인에 물음. 들어갔으면 갈라진 것, 시한이 지나 없으면 이 기기가 새것, 아직 모르면 바꾸지 않고 언제까지인지 말함.
 - **왜:** 상대의 요청이 들어갔는데 "이 기기가 더 새것"이라고 했어요.
-- **지키는 곳:** `start/sides.ts` `fateOf`·`standOf`. **검사:** `sides.unit.ts`; 변이 F80.
+- **지키는 곳:** `start/sides.ts` `fateOf`·`standOf`. **검사:** `sides.unit.ts`; 변이 G101.
 
 ### I273. 요청이 앞서갔을 수 있는 백업 (새로, 0.2.0)
 
 - **형식:** `writer.all`이 없는 파일이나 `left` 봉투에서 무엇이든 들어왔으면 만든 때를 말하고 적어 둠. `backup: 'first'`에서 다음 새 요청은 지갑 전에 한 번 `backup-gap`으로 멈추고, 그 문장을 들은 뒤에 시작한 누름부터 나감. 온전한 백업이 들어오면 지워짐.
 - **왜:** 손으로 받은 파일보다 뒤에 한 요청은 그 기기와 함께 사라져요. 복구가 아무 말도 안 하면 같은 요청이 두 번 들어가요. 체인으로는 알 수 없어요: 계약이 움직인 것은 보여도 누가 움직였는지는 안 보이고, 잃기 직전에 보낸 것은 아직 없어요.
-- **지키는 곳:** `start/backup.ts` `sure`·`gate`·`restore`, `portable/format.ts` `Writer.all`. **검사:** `gap.unit.ts`, `backup-two.prop.ts` 규칙 j; 변이 F81, F82.
+- **지키는 곳:** `start/backup.ts` `sure`·`gate`·`restore`, `portable/format.ts` `Writer.all`. **검사:** `gap.unit.ts`, `backup-two.prop.ts` 규칙 j; 변이 G102, G103.
 
 ### I274. 시작은 답을 10초까지만 기다려요 (새로, 0.2.0)
 
 - **형식:** `startCallGuard()` 안에서 체인 리더를 부르는 것은 모두 한 시한(10초)을 나눠 씀. 같은 망 읽기는 한 번. 2초가 지나면 `onChange`에 `offline` 줄 하나, 열리거나 거절되면 그 줄은 사라짐. 열린 뒤에는 그대로 통과.
 - **왜:** 연결만 받고 답하지 않는 인덱서에서 10초짜리 기다림 셋이 이어져 30초 동안 말이 없었어요.
-- **지키는 곳:** `start/first-read.ts`. **검사:** `first-read.unit.ts`; 변이 F83, F84.
+- **지키는 곳:** `start/first-read.ts`. **검사:** `first-read.unit.ts`; 변이 G104, G105.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
