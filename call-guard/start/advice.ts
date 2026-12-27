@@ -867,8 +867,8 @@ export const SAY = {
   },
   /** 'backup-made' on a device whose person has the code already: setUpBackup() shows it again beside this. */
   madeAgain: {
-    ko: '백업 파일을 새로 만들었어요. 저장하고, 예전 파일 말고 이 파일을 두세요. 전에 적어 둔 복구 코드로 열려요.',
-    en: 'A new backup file was made. Save it, and keep it instead of the older one. It opens with the recovery code you wrote down before.',
+    ko: '지금 연결한 지갑 계정의 백업 파일을 새로 만들었어요. 저장하고, 예전 파일 말고 이 파일을 두세요. 전에 적어 둔 복구 코드로 열려요.',
+    en: 'A new backup file for the wallet account connected now was made. Save it, and keep it instead of the older one. It opens with the recovery code you wrote down before.',
   },
   /** 'backup-made': the file a request waited for. */
   fileGoes: {

@@ -47,7 +47,7 @@ async function vote(choice: number) {
 
 ## 다시 부르는 코드
 
-프로그램이 스스로 다시 부르는 것은 `r.sendAgain`이 참이고 **`r.advice.first`가 없을 때만**이에요. 부를 때마다 더 오래 쉬고, 몇 번 하고도 같으면 멈춰서 `r.advice.text`를 남겨요. `sendAgain`이 거짓이면 `onChange`를 기다려요. 무조건 다시 부르면 "이미 됐어요"를 들은 다음에 한 번 더 보내요.
+프로그램이 스스로 다시 부르는 것은 `r.sendAgain`이 참이고 **`r.advice.first`가 없을 때만**이에요. 부를 때마다 더 오래 쉬고, 몇 번 하고도 같으면 멈춰서 `r.advice.text`를 남겨요. `sendAgain`이 거짓이면 다시 부르지 않아요: 확인하는 중인 요청(`r.advice.kind`가 `auto`)은 `onChange`가 어떻게 됐는지 말해요. 무조건 다시 부르면 "이미 됐어요"를 들은 다음에 한 번 더 보내요.
 
 `first`가 있으면 먼저 있어야 하는 일이 있어요. 그 전에는 몇 번을 다시 불러도 같은 답이에요.
 

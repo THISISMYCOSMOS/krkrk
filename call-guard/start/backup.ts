@@ -693,13 +693,13 @@ export function createBackups(d: BackupDeps) {
   const setUpBackup = (o: { with?: BackupPlace } & BackupScreen = {}): Promise<SetUpResult> => setting ??= through(o).finally(() => { setting = null; told = '\0'; look(); });
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
   async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
-    const w = atHand; let b = await setUp(o, o.ask ? null : 'here');
+    const w = atHand, { other } = (await read().catch(() => null)) ?? {}; let b = await setUp(o, o.ask ? null : 'here');
     // I271: this device and the backup are apart: the person says which one goes on. Asked again when either of them changed meanwhile
     while (!b.ok && b.advice.code === 'backup-parted' && o.ask) { const typed = numberOf(await o.ask(say({ code: 'backup-parted', what: 'whichSide' }).text) ?? ''); if (typed !== '1' && typed !== '2') return b; b = await setUp(o, typed === '1' ? 'here' : 'backup'); }
     if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;
     if (b.how === 'file' && b.file) await o.saveFile?.(b.file);
     if (w) given(b.how === 'store' || b.how === 'window' ? 'moved' : w.b); // I205
-    if (b.confirmed && !w) await o.showCode?.(b.code, say({ code: 'backup-ready', what: 'codeShown' }).text); // (not where a request waits for its file: that one goes now, and its sentence is the news)
+    if (b.confirmed && !w && !other) await o.showCode?.(b.code, say({ code: 'backup-ready', what: 'codeShown' }).text); // (not where the press did something else, whose sentence is the news: a request that waited for its file goes, or this device goes on)
     if (b.confirmed || !o.showCode || !o.ask) return b;
     for (let code: string | undefined = b.code, text = b.advice.text; ;) {
       if (code) { await o.showCode(code, text); text = codeQuestion().text; }

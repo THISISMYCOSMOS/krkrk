@@ -348,7 +348,7 @@ export interface StartSession {
    * is 'changed-elsewhere' (I290-I295). With showCode and ask it also shows the recovery code and asks a
    * part of it back: afterwards only `advice` is left to show. Without them the app does that: save `file` if there is one, show
    * `code` until the person says it is written down, hide it, ask codeQuestion() and pass the answer to confirmCode(). confirmed:
-   * that is done. Throws only what showCode, ask or saveFile throw.
+   * that is done; pressed again after that, it shows the code again. Throws only what showCode, ask or saveFile throw.
    */
   setUpBackup(options?: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult>;
   /** Which part of the code to ask for: `text` is the question. */

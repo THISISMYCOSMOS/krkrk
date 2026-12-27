@@ -47,7 +47,7 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 
 ## Code that tries again
 
-A program calls again by itself only when `r.sendAgain` is true **and there is no `r.advice.first`**. Wait longer each time, and after a few times that end the same way stop and log `r.advice.text`. When `sendAgain` is false, wait for `onChange`. Code that always tries again hears "it is done already" and then sends one more.
+A program calls again by itself only when `r.sendAgain` is true **and there is no `r.advice.first`**. Wait longer each time, and after a few times that end the same way stop and log `r.advice.text`. When `sendAgain` is false, do not call again: `onChange` says what became of a request that is being checked (`r.advice.kind` is `auto`). Code that always tries again hears "it is done already" and then sends one more.
 
 With `first`, something else has to happen before. Until then the answer is the same, however often you call.
 

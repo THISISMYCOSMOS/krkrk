@@ -108,7 +108,7 @@ const MUTATIONS: Mutation[] = [
   one('F93', 'I296', 'an answer nobody waits for any more counts for ever', B, "within(p, () => undefined).catch(() => {}).finally", "p.then(() => {}, () => {}).finally"),
   one('F94', 'I296', 'the silence of the old store counts as the folder\'s', B, "{ store: meter(), window: meter() }", "((one) => ({ store: one, window: one }))(meter())"),
   one('F95', 'I206', 'close() goes round for ever while a place answers and takes nothing', B, "last = performance.now() >= end;", "last = end < 0;"),
-  one('F96', 'I165', 'the backup button does not show the code again', B, "if (b.confirmed && !w) await o.showCode?.", "if (b.confirmed && !b) await o.showCode?."),
+  one('F96', 'I165', 'the backup button does not show the code again', B, "if (b.confirmed && !w && !other) await o.showCode?.", "if (b.confirmed && !b) await o.showCode?."),
 ];
 
 
