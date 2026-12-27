@@ -130,7 +130,7 @@
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.call.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.call.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.call.t-late]` |
-| 때: 두 작업이 동시에 | 지킴 | `ok > (file: previous-call-open)` | `situations.unit.ts` `[b.call.t-both]` |
+| 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.unit.ts` `[b.call.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting previous-call-open > ok` | `situations.unit.ts` `[b.call.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.call.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent app-bug > ok > not-sent app-bug > ok > not-sent app-bug > ok` | `situations.unit.ts` `[b.call.a-types]` |
@@ -275,7 +275,7 @@
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.unit.ts` `[b.key.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.key.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > (file: backup-made)` | `situations.unit.ts` `[b.key.t-both]` |
-| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > waiting authority-checking` | `situations.unit.ts` `[b.key.t-frozen]` |
+| 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.unit.ts` `[b.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok > not-sent not-sent again > ok > not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: nothing) > (the write is refused)` | `situations.unit.ts` `[b.key.a-over]` |

@@ -1,8 +1,8 @@
 // call-guard/start: the wallet has forgotten this page (INVARIANTS I252).
 //
 // A browser stops the worker of an extension when it likes. Lace 2.5.3 then knows the page no more: once it is unlocked, everything but its status answers "No account is
-// connected for this dApp. Please reconnect." for as long as the page lives. Measured on a devnet (test/lace/real/reconnect.cjs, 2026-12-26): connecting again takes a fifth of a
-// second, and the object the app got at first works again: 3 of 3. No window opens when the wallet has one Midnight account (4 of 4); with two it asks which one (4 of 4), and
+// connected for this dApp. Please reconnect." for as long as the page lives. Measured on a devnet (test/lace/real/scenes.cjs worker and picked, 2026-12-27): connecting again takes a fifth of a
+// second, and the object the app got at first works again: 7 of 7. No window opens when the wallet has one Midnight account (4 of 4); with two it asks which one (3 of 3), and
 // the page then has the account that was picked, whichever it had before.
 //   - Only for a press of a person, who looks at this page and expects the wallet: never by itself, never at a look of the watch.
 //   - Once in a press. The app's own object has to work again: nothing is put in its place.

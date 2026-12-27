@@ -1,0 +1,85 @@
+실제 Lace 2.5.3, 로컬 devnet, 2026-12-26~27. 코드: 가지 wt-z-fix (426aadf). test/lace/real/scenes.cjs, nodesays.cjs. 장면마다 마지막 집계만 남겼어요.
+
+== next
+next ×5, Lace windows 26, account windows 1: {"deploy: ok": 5, "a call at once: ok": 5, "uses on the chain 1, on this device 1": 5}
+
+== steps1
+  371.3s steps ×5, Lace windows 26, account windows 1: {
+ "steps: ok": 5,
+ "calls on the chain for the two: 2": 5
+}
+
+== steps2
+  435.1s steps ×6, Lace windows 29, account windows 2: {
+ "steps: ok": 6,
+ "calls on the chain for the two: 2": 6
+}
+
+== refused
+  214.2s refused ×3, Lace windows 15, account windows 2: {
+ "one byte changed: refused node-refused again": 3,
+ "pressed again: ok": 3,
+ "after both: 1 on the chain": 3
+}
+
+== worker1
+  300.5s worker ×4, Lace windows 20, account windows 0: {
+ "before: ok": 1,
+ "locked: not-sent wallet-locked again": 4,
+ "unlocked, first press: ok": 4,
+ "account windows at that press: 0": 4,
+ "unlocked, second press: ok": 4,
+ "uses on the chain 9, on this device 9, open 0": 1
+}
+
+== worker2
+  259.7s worker ×3, Lace windows 16, account windows 4: {
+ "before: ok": 1,
+ "locked: not-sent wallet-locked again": 3,
+ "unlocked, first press: ok": 3,
+ "account windows at that press: 1": 3,
+ "unlocked, second press: ok": 3,
+ "uses on the chain 7, on this device 7, open 0": 1
+}
+
+== picked
+  190.5s picked ×3, Lace windows 8, account windows 7: {
+ "the other account: not-sent other-account again": 3,
+ "windows to approve for the other account: 0": 3,
+ "the account of this page: ok": 3,
+ "uses on the chain 3, on this device 3, open 0": 1
+}
+
+== nodust
+   19.2s nodust ×3, Lace windows 6, account windows 2: {
+ "no DUST, said by Lace: not-sent not-enough-funds again": 3,
+ "no DUST, the wallet given: not-sent not-enough-funds again": 3
+}
+
+== nodesays
+    8.3s made and not sent: nothing said 39 ms
+    8.3s one byte changed: refused, 185 10 ms
+    8.3s cut short: nothing said 5 ms
+    8.3s no transaction: nothing said 4 ms
+   25.9s handed over, not in a block yet: nothing said 22 ms
+   39.9s in a block: nothing said 17 ms
+   48.6s made and not sent: nothing said 27 ms
+   48.6s one byte changed: refused, 185 8 ms
+   48.6s cut short: nothing said 6 ms
+   48.6s no transaction: nothing said 5 ms
+   62.0s handed over, not in a block yet: nothing said 30 ms
+   76.0s in a block: nothing said 24 ms
+   84.9s made and not sent: nothing said 29 ms
+   84.9s one byte changed: refused, 185 8 ms
+   84.9s cut short: nothing said 4 ms
+   84.9s no transaction: nothing said 5 ms
+   98.0s handed over, not in a block yet: nothing said 33 ms
+  112.0s in a block: nothing said 25 ms
+  112.0s {
+ "made and not sent: nothing said": 3,
+ "one byte changed: refused, 185": 3,
+ "cut short: nothing said": 3,
+ "no transaction: nothing said": 3,
+ "handed over, not in a block yet: nothing said": 3,
+ "in a block: nothing said": 3
+}

@@ -172,7 +172,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 ```ts
 interface ChainReader {
   // 이 거래 번호들에 대한 명시적인 답 하나. 답을 못 받으면(HTTP 오류, 시간 초과, 이상한 데이터) 반드시 throw.
-  observe(txIds: string[]): Promise<{
+  // over(I250): 시각 until을 넘겼는데 없다고 답하려면, since(높이나 시각) 뒤부터 until을 넘긴 첫 블록까지 모두 보고 답해요. 인덱서 하나만 읽으면 안 봐도 돼요.
+  observe(txIds: string[], over?: { until: number; since?: number | string }): Promise<{
     time: Date;      // 체인 시간(머리 블록 시각). 거래 조회보다 먼저 읽은 값이어야 해요(docs/INVARIANTS.md I1)
     found: { txId: string; status: 'SucceedEntirely' | 'FailFallible' | 'FailEntirely'; blockHeight?: number } | null; // null은 "없음"이라는 명시적 답일 때만
     network?: string; // 같은 답에서 읽은 0번 블록 해시. 빠지면 망이 적힌 항목은 계속 offline

@@ -156,7 +156,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.t-both]",
-   "says": "ok > (file: previous-call-open)"
+   "says": "ok > (file: backup-made)"
   },
   "b.call.t-frozen": {
    "status": "kept",
@@ -904,7 +904,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.t-frozen]",
-   "says": "waiting authority-checking > waiting authority-checking"
+   "says": "waiting authority-checking > ok"
   },
   "b.key.t-over": {
    "status": "kept",

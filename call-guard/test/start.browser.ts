@@ -36,7 +36,7 @@ const shelf = path.join(root, 'shelf'), store = backupStore({ dir: shelf, perMin
 const client = /```ts\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(here, '../docs/BACKUP-STORE.en.md'), 'utf8'))![1].split('\n').filter((l) => !l.startsWith('import ') && !l.startsWith('const cg ')).join('\n').replace('`/backup/', `\`http://localhost:${(store.address() as any).port}/backup/`);
 assert.ok(client.includes('localhost') && client.includes('const backupStore'), 'the client of BACKUP-STORE.en.md');
 fs.writeFileSync(path.join(root, 'page.ts'), [
-  `import { providers, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
+  `import { providers, wallet, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
   "import type { BackupStore } from '../start/index.ts';", client, '(globalThis as any).backupStore = backupStore;',
   save, code.replace("'@proof-kit/call-guard/start'", app), 'wire(cg, { vote, onBackupButton, onRestoreButton, onNewParticipantButton });',
 ].join('\n'));
@@ -118,6 +118,8 @@ async function restore(p: any, file: string | null, code: string, wait = true) {
 }
 const MISSING = /restore your backup file first; join as new only if/, NONE_YET = /There is no backup file/, FIRST = /^This request has not been sent yet\. Please (first check that you wrote the recovery code down|set up a backup first)/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
 const chainOf = () => [...count.values()].join('+') || '0';
+/** I206: that a result was told is written down a moment after the page has it; a page closed before that starts the next one with the request as cut off. */
+const written = () => sleep(1_000);
 let passed = 0; const ok = (s: string) => { passed++; log(`ok ${s}`); };
 
 try {
@@ -133,7 +135,7 @@ try {
   assert.match(path.basename((await dl1).suggestedFilename()), /^my-dapp-[0-9A-HJKMNP-TV-Z]{4}-\d{4}-\d\d-\d\d-\d{4}\.cgbackup$/);
   await press(A.page, 'vote'); assert.equal(await text(A.page, 'say'), 'Done.'); assert.equal(await t(A.page, 'votes'), '1'); await notice(A.page, STALE);
   const f1 = await backup(A); await notice(A.page, null); assert.equal(f1.box, '', 'the code was written down: not shown again'); assert.match(f1.said, /^A backup file for the wallet account connected now was made/);
-  await press(A.page, 'vote'); await notice(A.page, STALE);
+  await press(A.page, 'vote'); await notice(A.page, STALE); await written();
   await A.page.close(); A.page = await open(A); await notice(A.page, STALE); // kept across a reload, as is the code
   const f2 = await backup(A); await notice(A.page, null); assert.equal(f2.code, f1.code);
   ok(`1 new participant: the first vote is not sent; the button beside the sentence saves a file (${fs.statSync(f1.file).size} bytes, really downloaded), shows the code, hides it, asks for one part of it; then the vote goes. "does not hold all" after each vote until the next file, also after a reload`);
@@ -147,7 +149,7 @@ try {
   const careless = f2.code.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l');
   assert.match(await restore(B.page, f2.file, careless), RESTORED); assert.equal(await t(B.page, 'votes'), '2'); await notice(B.page, null);
   await press(B.page, 'vote'); assert.equal(await t(B.page, 'votes'), '3'); assert.equal(chainOf(), '3', 'one participant on the chain, three votes'); await notice(B.page, STALE);
-  B.code = f2.code; const fB = await backup(B); assert.equal(fB.box, '', 'the code was typed here: nobody is asked for it again'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
+  await written(); B.code = f2.code; const fB = await backup(B); assert.equal(fB.box, '', 'the code was typed here: nobody is asked for it again'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
   ok('2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code');
 
   // 3. the same file on the device it came from; the newer file; an older one; then both devices are used
@@ -211,11 +213,11 @@ try {
     const m = submits; await press(P.page, 'vote'); assert.equal(submits, m, 'the first device sends nothing any more'); assert.match(await text(P.page, 'say'), /another device/i); await P.page.waitForSelector('#beside:not([hidden])');
     await press(P.page, 'beside'); assert.equal(await t(P.page, 'votes'), '3', 'the same button brings what the other one did'); await press(P.page, 'vote'); assert.equal(votes(), 4); assert.equal(await t(P.page, 'votes'), '4');
     const seen = fs.readFileSync(path.join(shelf, fs.readdirSync(shelf)[0]), 'latin1'); for (const no of [P.code.replaceAll('-', ''), P.code.slice(0, 9).replace('-', ''), P.code, 'votes', 'c0c0c0c0', 'a1a1a1a1']) assert.ok(!seen.includes(no), `the store sees ${no}`);
-    // the store is gone: a later vote goes and says so by the notice; the first request of somebody new does not
-    store.closeAllConnections(); await new Promise((r) => store.close(r)); await press(P.page, 'vote'); assert.equal(votes(), 5); await notice(P.page, /backup/i);
+    // the store is gone: a later vote does not go either (I248), and says why; nor does the first request of somebody new
+    store.closeAllConnections(); await new Promise((r) => store.close(r)); const g = submits; await press(P.page, 'vote'); assert.equal(submits, g); assert.equal(votes(), 4); assert.match(await text(P.page, 'say'), /could not be saved first/); assert.equal(await t(P.page, 'votes'), '4');
     const R = await boot('R', '?store'); const k = submits; await press(R.page, 'new'); await press(R.page, 'backup'); assert.match(await text(R.page, 'say'), /could not be reached|try again/i); await press(R.page, 'vote'); assert.equal(submits, k); assert.match(await text(R.page, 'say'), FIRST);
     await kill(P); await kill(Q); await kill(R);
-    ok('8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote goes and the notice says so, a newcomer is not let through'); }
+    ok('8 an app with a store: the vote is not sent, the code is shown and one part asked for, then it goes; no file; another device with the code alone goes on (3 votes), the first one is told and sends nothing, one press brings it up to date; store gone: a later vote is not sent and says why, a newcomer is not let through'); }
 
   // 9. the browser writes the file by itself
   { const V = await boot('V', '?window'); const n = submits; await press(V.page, 'new'); await press(V.page, 'vote'); assert.equal(submits, n); const was = await text(V.page, 'done'); await V.page.click('#beside'); await note(V); await V.page.waitForFunction((w: string) => document.getElementById('done')!.textContent !== w, was);

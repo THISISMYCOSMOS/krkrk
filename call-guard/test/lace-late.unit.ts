@@ -68,7 +68,7 @@ for (const a of ACTS) { // I251
 }
 ok('"no DUST" as Lace says it: every kind of request says so');
 
-// ---- I253. The node, as the devnet answers: test/devnet/nodesays.ts asks the real one the same
+// ---- I253. The node, as the devnet answers: test/lace/real/nodesays.cjs asks the real one the same
 Object.defineProperty(Object.prototype, 'serialize', { configurable: true, value(this: any) { return new TextEncoder().encode(JSON.stringify({ id: this.id })); } }); // (the transactions of this world are plain objects)
 class Node { says: 'valid' | number | 'undecided' = 'valid'; none: number | 'valid' = 1; height = 100; at = `0x${'ab'.repeat(32)}`; mode: 'up' | 'down' | 'silent' | 'html' | 'error' = 'up'; asked: any[] = [];
   answer = (n: 'valid' | 'undecided' | number) => (n === 'valid' ? `0x00${'00'.repeat(20)}` : n === 'undecided' ? '0x010101' : `0x010007${n.toString(16).padStart(2, '0')}`);
