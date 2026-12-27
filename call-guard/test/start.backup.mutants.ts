@@ -174,7 +174,7 @@ const MUTATIONS: Mutation[] = [
     "f.size > MAX_BYTES || !(await f.slice(0, 300).text()).includes(HEAD)",
     "false"),
   one('B46', 'I53', "비공개 데이터가 없는 기기에 새 참여를 먼저 권함", A,
-    "If you have taken part before, restore your backup file first; join as new only if this is really your first time.",
+    "If you have taken part before, restore your backup first, with the file or the recovery code; join as new only if this is really your first time.",
     "Join as new, or restore your backup file."),
   one('B47', 'I53', "가는 중인 요청에 걸려 못 넣은 것이 있어도 복구했다고 말함", S,
     "if (busy.length) return no('previous-call-open', 'restoreHeld');",

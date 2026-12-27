@@ -25,7 +25,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업 파일로 먼저 복구하고 …"
+let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업(파일이나 복구 코드)으로 먼저 복구하고 …"
 async function vote(choice: number) {
   if (!voting.ok) return;
   sending = true; button(); show('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');

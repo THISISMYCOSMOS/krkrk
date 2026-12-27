@@ -68,8 +68,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This request was not sent to the chain. Nothing changed, so it is fine to try again.',
   },
   'contract-refused': {
-    ko: '계약의 규칙에 맞지 않아 이 요청은 보내지 않았어요. 이미 했거나 지금은 할 수 없는 일일 수 있고, 그대로 다시 눌러도 같아요. 이 앱을 다른 기기에서도 썼다면 이 기기의 데이터가 뒤처진 것이니, 그 기기에서 만든 최신 백업 파일로 복구해 주세요.',
-    en: 'This request does not fit the rules of the contract, so it was not sent. It may already be done, or not be possible now, and pressing again ends the same way. If you also used this app on another device, the data here is behind: please restore the latest backup file made on that device.',
+    ko: '계약의 규칙에 맞지 않아 이 요청은 보내지 않았어요. 이미 했거나 지금은 할 수 없는 일일 수 있고, 그대로 다시 눌러도 같아요. 이 앱을 다른 기기에서도 썼다면 이 기기의 데이터가 뒤처진 것이니, 그 기기의 최신 백업으로 복구해 주세요.',
+    en: 'This request does not fit the rules of the contract, so it was not sent. It may already be done, or not be possible now, and pressing again ends the same way. If you also used this app on another device, the data here is behind: please restore the latest backup of that device.',
   },
   'previous-done': {
     ko: '다른 탭에서 하던 앞 요청이 끝났어요. 이 탭에서 누른 것은 보내지 않았으니, 그래도 필요하면 다시 눌러 주세요.',
@@ -132,8 +132,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'It is not known whether the request was sent. Please wait and do not send it again; it is sorted out by itself once the chain answers.',
   },
   'state-missing': {
-    ko: '이 기기에는 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업 파일로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요.',
-    en: 'This device holds no private data for this contract. If you have taken part before, restore your backup file first; join as new only if this is really your first time.',
+    ko: '이 기기에는 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업(파일이나 복구 코드)으로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요.',
+    en: 'This device holds no private data for this contract. If you have taken part before, restore your backup first, with the file or the recovery code; join as new only if this is really your first time.',
   },
   'store-other-network': {
     ko: '이 기기에 저장된 데이터는 다른 네트워크의 것이라, 아무것도 쓰거나 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요.',
@@ -342,8 +342,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device is out of space to save to. Please do not clear this site\'s data; free some space elsewhere and reload this page.',
   },
   'restored': {
-    ko: '백업을 이 기기에 복구했어요. 이제부터 이 기기에서만 써 주세요. 예전 기기에서도 계속 쓰면 두 기기의 데이터가 갈라져요.',
-    en: 'The backup is restored on this device. From now on use this device only; if the old one is used too, the data of the two goes separate ways.',
+    ko: '백업을 이 기기에 복구했어요. 이제부터 이 기기에서만 써 주세요. 예전 기기에서도 계속 쓰면 두 기기의 데이터가 갈라질 수 있어요.',
+    en: 'The backup is restored on this device. From now on use this device only; if the old one is used too, the data of the two may go separate ways.',
   },
   'backup-same': {
     ko: '이 파일과 복구 코드는 서로 맞고, 파일에 든 것은 이 기기에 이미 다 있어요. 바꾼 것은 없으니 둘 다 잘 보관해 주세요.',
@@ -1037,8 +1037,8 @@ export const NOTE = {
   },
   /** restoreBackup(): the same, on the device that now holds it: its call guard has never seen that request, so it would send it again. */
   untoldThere: {
-    ko: '백업 파일을 만들 때 이미 반영된 요청이 있었어요. 같은 요청을 다시 하면 한 번 더 들어가니, 지금 값을 먼저 확인해 주세요.',
-    en: 'A request had already gone through when the backup file was made. Making the same request again would do it once more, so please check what you have now first.',
+    ko: '백업을 만들 때 이미 반영된 요청이 있었어요. 같은 요청을 다시 하면 한 번 더 들어가니, 지금 값을 먼저 확인해 주세요.',
+    en: 'A request had already gone through when the backup was made. Making the same request again would do it once more, so please check what you have now first.',
   },
   /** restoreBackup(): a part of the file could not be brought in (the sentence before says which); the rest was. */
   restRestored: {

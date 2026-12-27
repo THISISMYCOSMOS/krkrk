@@ -117,7 +117,9 @@ async function restore(p: any, file: string | null, code: string, wait = true) {
   await p.fill('#typed', ''); await p.type('#typed', code); await press(p, 'restore', wait);
   return wait ? text(p, 'say') : '';
 }
-const MISSING = /restore your backup file first; join as new only if/, NONE_YET = /There is no backup file/, FIRST = /^This request has not been sent yet\. Please (first check that you wrote the recovery code down|set up a backup first)/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
+const MISSING = /restore your backup first, with the file or the recovery code; join as new only if/, NONE_YET = /There is no backup file/, FIRST = /^This request has not been sent yet\. Please (first check that you wrote the recovery code down|set up a backup first)/, STALE = /does not hold all/, RESTORED = /^The backup is restored on this device/;
+/** I273: the first vote after a file that was saved by hand is held once, before the wallet: this device does not know what was done after it. */
+const heldOnce = async (p: any) => { const n = submits; await press(p, 'vote'); assert.match(await text(p, 'say'), /comes from a backup made on .* press again\.$/); assert.equal(submits, n, 'nothing sent before the answer'); };
 const chainOf = () => [...count.values()].join('+') || '0';
 /** I206: that a result was told is written down a moment after the page has it; a page closed before that starts the next one with the request as cut off. */
 const written = () => sleep(1_000);
@@ -149,7 +151,7 @@ try {
   assert.match(await restore(B.page, f2.file, swap + f2.code.slice(1)), /typing mistake/); assert.equal(await t(B.page, 'votes'), 'none');
   const careless = f2.code.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l');
   assert.match(await restore(B.page, f2.file, careless), RESTORED); assert.equal(await t(B.page, 'votes'), '2'); await notice(B.page, null);
-  await press(B.page, 'vote'); assert.equal(await t(B.page, 'votes'), '3'); assert.equal(chainOf(), '3', 'one participant on the chain, three votes'); await notice(B.page, STALE);
+  await heldOnce(B.page); await press(B.page, 'vote'); assert.equal(await t(B.page, 'votes'), '3'); assert.equal(chainOf(), '3', 'one participant on the chain, three votes'); await notice(B.page, STALE);
   await written(); B.code = f2.code; const fB = await backup(B); assert.equal(fB.box, '', 'the code was typed here: nobody is asked for it again'); const label = (x: string) => /my-dapp-(.{4})-/.exec(path.basename(x))![1]; assert.equal(label(fB.file), label(f2.file), 'the same four characters for the same code');
   ok('2 another device: a picture and a mistyped code are told apart, nothing is written; restored with the code typed in lower case with spaces, o and l; the next vote counts for the same person; its own file has the same code');
 
@@ -157,7 +159,7 @@ try {
   assert.match(await restore(A.page, f2.file, f2.code), /work together/); assert.equal(await t(A.page, 'votes'), '2');
   assert.match(await restore(A.page, fB.file, fB.code), RESTORED); assert.equal(await t(A.page, 'votes'), '3');
   assert.match(await restore(A.page, f1.file, f1.code), /newer than the backup file/); assert.equal(await t(A.page, 'votes'), '3');
-  await press(A.page, 'vote'); await press(B.page, 'vote'); await press(B.page, 'vote');
+  await heldOnce(A.page); await press(A.page, 'vote'); await press(B.page, 'vote'); await press(B.page, 'vote');
   const fB2 = await backup(B); assert.match(await restore(A.page, fB2.file, fB2.code), /separate ways, so it was not overwritten/);
   assert.deepEqual([await t(A.page, 'votes'), await t(B.page, 'votes'), chainOf()], ['4', '5', '6']);
   ok('3 back on the first device: its own file "work together", the newer one is taken over, an older one changes nothing; after both devices were used, the data parted and neither is overwritten');
@@ -171,6 +173,7 @@ try {
   D.code = fC.code; await D.page.waitForFunction(async () => (await (window as any).t.votes()) === '2', undefined, { timeout: 30_000 });
   const mine = () => [...count.values()][mark]; assert.equal(mine(), 2);
   await press(D.page, 'vote'); assert.match(await text(D.page, 'say'), /^The request you made before is already done/); assert.deepEqual([await t(D.page, 'votes'), mine()], ['2', 2], 'nobody had heard of that vote: held once (I50)');
+  await heldOnce(D.page);
   await press(D.page, 'vote'); assert.deepEqual([await t(D.page, 'votes'), mine()], ['3', 3]); assert.equal(await t(D.page, 'pending'), 0);
   ok('4 a file made while a vote was on its way, then SIGKILL of that browser: the other device saves the vote once it is in a block; the first press there is held once ("already done"), the second one goes');
 
@@ -225,7 +228,7 @@ try {
     await press(V.page, 'vote'); await press(V.page, 'vote'); await notice(V.page, null); await told(() => t(V.page, 'inFile'), V.code);
     const file = path.join(root, 'written.cgbackup'); fs.writeFileSync(file, await t(V.page, 'inFile')); await kill(V);
     const W = await boot('W', '?window'); assert.match(await restore(W.page, file, V.code), RESTORED); assert.equal(await t(W.page, 'votes'), '2'); await press(W.page, 'vote'); assert.equal(await t(W.page, 'votes'), '3'); await kill(W);
-    ok('9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code'); }
+    ok('9 a browser with a file window: one press chooses the file, then it is written before each vote; another device goes on with that file and the code, and is not asked (such a file holds every request)'); }
 
   // the same account, spelled as the wallet spells it (I232): the same store, found by a real IndexedDB start
   { const before = await t(A.page, 'votes'), q = await open(A, `?account=${bech32m('mn_shield-cpk_undeployed', 'c0'.repeat(32))}`); assert.equal(await t(q, 'votes'), before);

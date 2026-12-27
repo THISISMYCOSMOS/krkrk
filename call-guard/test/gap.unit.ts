@@ -24,6 +24,11 @@ test('a file by hand: the restore says when it was made; the first press is held
   const c = await join(s), n = sent(w.io).length, one = await c.vote('v2'); assert.equal(said(one), HELD); assert.equal(one.sendAgain, false); assert.equal(one.setUp, undefined, 'no backup screen: nothing is wrong with the backup'); assert.match(plain(one.advice.text), DATE); assert.match(one.advice.text, /go in twice.*press again/); assert.deepEqual([asked(), sent(w.io).length], [0, n]);
   assert.equal(said(await c.vote('v2')), 'ok'); assert.equal(said(await c.vote('v3')), 'ok', 'asked once'); assert.equal(sent(w.io).length, n + 2); s.stop();
 });
+test('how often it changed since the file is told only where it is known: a restored file does not say at which change it was made', async () => {
+  const w = await lost(4), s = await w.p.open(new Device(w.io), hand);
+  assert.ok((await s.restoreBackup(w.file, w.code)).ok); const c = await join(s); assert.equal(said(await c.vote('n')), HELD); assert.equal(said(await c.vote('n')), 'ok');
+  await until('stale', () => s.notices.at(-1) === 'backup-stale'); assert.doesNotMatch(s.texts.at(-1)!, /Changes since that file/, 'one change, and it said two'); s.stop();
+});
 test('a page that is loaded again before the answer asks again; another contract is no other question', async () => {
   const w = await lost(1), d = new Device(w.io), s = await w.p.open(d, hand); assert.ok((await s.restoreBackup(w.file, w.code)).ok); assert.equal(said(await (await join(s)).vote('x')), HELD); s.stop();
   const t = await w.p.open(d, hand), c = await join(t); assert.equal(said(await c.vote('x')), HELD); const other = await fresh(t, SPEC2); const r = await other.vote('1'); assert.notEqual(said(r), HELD); assert.equal(said(await c.vote('x')), 'ok'); t.stop();

@@ -378,8 +378,8 @@ export function createBackups(d: BackupDeps) {
   /** I162: something of this contract (of any, without one) was in no backup yet: a state, or a signing key that is new. */
   const lacks = (holds: Held | undefined, now: Now, address?: string) => [...now].some(([k, x]) => x.hash !== OPAQUE && (address === undefined || x.at === address.toLowerCase())
     && (!holds || !Object.hasOwn(holds, k) || (k.startsWith('signing-key:') && !holds[k].includes(x.hash))));
-  /** How often what is stored changed since that file. */
-  const since = (holds: Held, now: Now) => [...now].reduce((n, [k, x]) => { const g = Number(holds[k]?.find((y) => y.startsWith('#'))?.slice(1)); return n + (x.hash === OPAQUE || (holds[k]?.includes(x.hash) && covers(holds, k, x.n)) ? 0 : Math.max(1, x.n - (Number.isFinite(g) ? g : 0))); }, 0);
+  /** How often what is stored changed since that file; undefined where that is not known (a file that was restored here says no number: see covers). */
+  const since = (holds: Held, now: Now) => [...now].some(([k, x]) => x.hash !== OPAQUE && Object.hasOwn(holds, k) && !holds[k].includes(x.hash) && !holds[k].some((y) => y.startsWith('#'))) ? undefined : [...now].reduce((n, [k, x]) => { const g = Number(holds[k]?.find((y) => y.startsWith('#'))?.slice(1)); return n + (x.hash === OPAQUE || (holds[k]?.includes(x.hash) && covers(holds, k, x.n)) ? 0 : Math.max(1, x.n - (Number.isFinite(g) ? g : 0))); }, 0);
 
   // ---- the notice. Beside the calls, never in their way: started, not awaited; one look at a time; told again only when
   // what is stored or what to say changed.
@@ -442,7 +442,7 @@ export function createBackups(d: BackupDeps) {
     if (code === null && d.first && k?.place === 'store' && now.size && stock?.unfit()) return { code: 'app-config' }; // (I248: all is in there, but no request goes with such a store any more)
     if (code === null) return d.first && k?.confirmed === 'later' && now.size ? { code: 'backup-code-unconfirmed' } : null;
     if ((code === 'backup-stale' || code === 'backup-missing') && itself && (d.first || k?.place === 'store')) return { code: k?.place === 'store' && stock?.unfit() ? 'app-config' : 'backup-behind' };
-    if (code === 'backup-stale' && d.first && holds) return { code, notes: ['changedSince'], n: since(holds, now) };
+    if (code === 'backup-stale' && d.first && holds) { const n = since(holds, now); return { code, ...(n === undefined ? {} : { notes: ['changedSince' as const], n }) }; }
     return { code };
   }
   /** A promise of the file system or a store, for FILE_MS at most. */
