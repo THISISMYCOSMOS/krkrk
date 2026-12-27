@@ -102,7 +102,7 @@ export type SetUpResult = { ok: true; how: BackupPlace; code: string; confirmed:
 /** What the app's backup screen can do. With showCode and ask, setUpBackup() goes through to the end by itself. */
 export interface BackupScreen {
   /** Show the code with this sentence until the person presses "I wrote it down", hide it, and only then resolve. */
-  showCode?: (code: string, text: string) => Promise<unknown>;
+  showCode?: (code: string, text: string) => Promise<unknown>; // (also at each later press of the backup button: a person who forgot the code sees it again on the device that has it)
   /** Ask this question; what the person typed, or null when they closed it. */
   ask?: (question: string) => Promise<string | null>;
   /** Download this file. */
@@ -150,7 +150,7 @@ export interface BackupDeps {
   /** backup: 'first'. Without it nothing here holds up a request. */
   first?: boolean;
   /** I248: every request waits for its envelope where the page writes it by itself (a store, a chosen folder). true: also where its person saves a file by hand. false: only the first ones of a contract. */
-  strict?: boolean; /** ./node: nobody presses a button here. */ program?: boolean;
+  strict?: boolean;
   store?: BackupStore; keys: KeyStore; share?: ShareSheet; /** Instead of one drawn here (StartEnvironment.code). */ code?: string;
   onNeeded?: (need: BackupNeed) => void;
   /** How long a request waits for an envelope that is not the first one of its contract, and when a store that failed is tried again. */
@@ -582,7 +582,7 @@ export function createBackups(d: BackupDeps) {
   const notThere = async (k: Kept): Promise<BackupFirstError> => {
     if (k.place === 'store' && stock?.unfit()) return stop({ code: 'app-config' }, false, stock.unfit());
     const s = k.place === 'window' && d.auto ? await within(d.auto.state(), () => 'off' as const).catch(() => 'off' as const) : 'off';
-    return s === 'paused' ? stop({ code: 'backup-first', what: 'folderFirstAllow' }) : s === 'lost' ? stop({ code: 'backup-first', what: 'folderLost' }) : stop({ code: 'backup-first', what: 'notWritten', notes: [d.program ? 'otherWayProgram' : 'otherWay'] }); // (I248: with the button that leads on when waiting does not help)
+    return s === 'paused' ? stop({ code: 'backup-first', what: 'folderFirstAllow' }) : s === 'lost' ? stop({ code: 'backup-first', what: 'folderLost' }) : stop({ code: 'backup-first', what: 'notWritten', notes: ['otherWay'] }); // (I248: with the button that leads on when waiting does not help)
   };
   /** The store and the folder are asked whether another device went on, for ms at most (at: without the time this device needs to open what lies there); false: no answer. Throws when one did. asking: it was asked already, for this press. */
   async function askWhose(ms: number, asking: Promise<unknown> = read().then(askAll), ...at: Where[]): Promise<boolean> {
@@ -699,6 +699,7 @@ export function createBackups(d: BackupDeps) {
     if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;
     if (b.how === 'file' && b.file) await o.saveFile?.(b.file);
     if (w) given(b.how === 'store' || b.how === 'window' ? 'moved' : w.b); // I205
+    if (b.confirmed && !w) await o.showCode?.(b.code, say({ code: 'backup-ready', what: 'codeShown' }).text); // (not where a request waits for its file: that one goes now, and its sentence is the news)
     if (b.confirmed || !o.showCode || !o.ask) return b;
     for (let code: string | undefined = b.code, text = b.advice.text; ;) {
       if (code) { await o.showCode(code, text); text = codeQuestion().text; }
@@ -745,7 +746,7 @@ export function createBackups(d: BackupDeps) {
       const sent = how === 'share' ? await shared(f.file) : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
       await keep((k) => placed(decided(k), 'hand')); handedOut(f.b.code, f.b.holds, f.b.was);
       await within(leave(), () => null, LATER_MS);
-      return yes(sent === 'shared' ? 'share' : 'file', (await read())?.confirmed ? f.advice : undefined, f.file);
+      return yes(sent === 'shared' ? 'share' : 'file', !(await read())?.confirmed ? undefined : f.advice.code === 'backup-made' ? say({ code: 'backup-made', what: 'madeAgain', notes: f.notes }) : f.advice, f.file);
     } catch (error) { return error instanceof StoreError && how === 'store' ? { ok: false, advice: say({ code: 'backup-store-unreachable' }), error } : noFile(error); }
   }
   /** The store, or the folder that was picked, takes this device's envelopes from now on; null. Else why not, and the place is what it was. */
@@ -867,12 +868,12 @@ export function createBackups(d: BackupDeps) {
     finally { look(); }
   }
   const fileOf = async (b: Extract<Built, { ok: true }>) => new File([b.text], fileName(d.name, await labelOf(b.code), new Date()), { type: 'application/octet-stream' });
-  async function fileNow(): Promise<{ ok: false; advice: Advice } | { ok: true; file: File; advice: Advice; b: Extract<Built, { ok: true }> }> {
+  async function fileNow(): Promise<{ ok: false; advice: Advice } | { ok: true; file: File; advice: Advice; notes: 'untold'[]; b: Extract<Built, { ok: true }> }> {
       const b = await build(); if (!b.ok) return b;
       const file = await fileOf(b);
       const open = (await d.guard.pending()).entries;
-      const untold = open.some((e) => e.landed !== undefined && b.held.includes(lockKeyOf(e.key)));
-      return { ok: true, file, b, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), notes: [...(untold ? ['untold' as const] : [])] }) };
+      const notes = open.some((e) => e.landed !== undefined && b.held.includes(lockKeyOf(e.key))) ? ['untold' as const] : [];
+      return { ok: true, file, b, notes, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), notes }) };
   }
   /** joinAsNew() made this first state just now. */
   async function startedAnew(address: string, id: string): Promise<void> {
@@ -1060,8 +1061,18 @@ export function createBackups(d: BackupDeps) {
       const m = await vault.signingKeyMeta(a); return !m || m.stateHash === ABSENT;
     },
     get restoringHere() { return restoringHere; },
-    /** A process ends: a told request is taken out of the envelope now and not in a second (I169), or the next start hears of it again. */
-    finish: async (): Promise<void> => { for (const left = patience(FILE_MS, whereOf(await read().catch(() => null))); left() > 0 && !stopped && target(await read().catch(() => null));) { due = 1; look(); while (looking && left() > 0) await new Promise((r) => setTimeout(r, 5)); if (!failing && !(await leftover(await read().catch(() => null)).catch(() => false))) return; await new Promise((r) => setTimeout(r, 200)); } },
+    /**
+     * A process ends: a told request is taken out of the envelope now and not in a second (I169), or the next start hears of it again. A slow device gets the time it needs for one write (I296); but
+     * no round begins later than FILE_MS after the first one, else a place that answers each time and takes nothing would keep the process for ever. While another device goes on, or may, nothing is written.
+     */
+    finish: async (): Promise<void> => {
+      const end = performance.now() + FILE_MS, left = patience(FILE_MS, whereOf(await read().catch(() => null)));
+      for (let last = false, looked = false; !last && left() > 0 && !stopped; looked = true) {
+        const k = await read().catch(() => null); if (!target(k) || (k?.other && (looked || k.other !== 'gone'))) return; last = performance.now() >= end;
+        due = 1; look(); while (looking && left() > 0) await new Promise((r) => setTimeout(r, 5));
+        if (!failing && !(await leftover(await read().catch(() => null)).catch(() => false))) return; await new Promise((r) => setTimeout(r, 200));
+      }
+    },
     stop: () => { stopped = true; clearTimeout(later); page.removeEventListener?.('online', again_); page.document?.removeEventListener?.('visibilitychange', seen); },
   };
 }

@@ -23,7 +23,7 @@ const { contract } = voting;
 async function vote(choice: number) {
   const r = await contract.callTx.vote(choice);            // instead of submitCallTx. It does not throw
   log(r.ok ? 'Done.' : r.advice.text);
-  return r;                                                // call it again only when r.sendAgain is true
+  return r;                                                // code that calls it again by itself: see "Code that tries again" below
 }
 ```
 
@@ -45,15 +45,30 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 - No request on private state is sent before a backup is in `backupDir`. It prepares that by itself, without asking. Each `dir` has one file of its own in that folder and only reads the others, so several machines, or a sync program between them, never write over each other's backup (I290). The file of a machine that is not used any more is not removed by itself.
 - Deployments (`cg.deploy`), replacing the authority key (`replaceAuthority`), payments (`transfer`), several steps (`steps`) and moving data in (`adopt`) are the same as in the browser: see [START-DETAILS](START-DETAILS.en.md).
 
+## Code that tries again
+
+A program calls again by itself only when `r.sendAgain` is true **and there is no `r.advice.first`**. Wait longer each time, and after a few times that end the same way stop and log `r.advice.text`. When `sendAgain` is false, wait for `onChange`. Code that always tries again hears "it is done already" and then sends one more.
+
+With `first`, something else has to happen before. Until then the answer is the same, however often you call.
+
+| `r.advice.first` | What comes first |
+|---|---|
+| `backup` | call `cg.setUpBackup()`, and make the request again when that is `ok`. When it answers that the backup is gone, make sure that no other machine was used meanwhile, and call it once more |
+| `takeOver` | another machine goes on. Call `cg.takeOver()` only when this one is to go on; from then on the other one stops. **Never put it into the start of your app**: two machines would take it from each other |
+| `wallet` | unlock or connect the wallet, set its account or network, approve, or top up DUST or tokens |
+| `space` | free some space on the disk of `dir` |
+| `person` | somebody reads the sentence and decides |
+
+Where a sentence says "press again", make the request again; where it says "reload this page", start the app again.
+
 ## Good to know
 
-- **Code that tries again.** Only when `r.sendAgain` is true. Otherwise wait for `onChange`. Code that always tries again hears "it is done already" and then sends one more.
 - **A new machine.** With an empty `dir` and the same `RECOVERY_CODE` and `BACKUP_DIR` it goes on from the newest backup by itself. A `dir` that was in use before never takes over by itself: if another machine went on, requests stop with `changed-elsewhere`, and `cg.takeOver()` goes on here. After a start from a backup file moved by hand, or from the backup of a device that has left that place, the first request stops once with `backup-gap`: check that it was not made after the backup, then call it again (I273).
 - **Several processes** of one computer may share a `dir` (`worker_threads` too). Different computers must not share it. Use one wallet account on one machine at a time.
 - **A Node app that is in use already.** Start with a new `dir` and move the old state and authority key in with `cg.join(spec, { adopt })` ([how](START-DETAILS.en.md#moving-the-data-people-already-have-adopt)). If the app used `createCallGuard`, let `adopt` give that journal too: `journal: new FileJournalStore(folder, password)`. Requests are not brought over (I280): in the old process call `reconcile()` until `pending()` is empty and `acknowledge()` what landed, end it, and only then start the new version. While one is left, this stops with a sentence and nothing is written.
 - **Time.** Each request writes one backup and waits for it. With a fake wallet a request took 0.4 to 0.8 s on the machine it was tested on (without proving and blocks), and 2 to 3 s when other processes sent requests in the same `dir` too.
 - **A program that ends** calls `await cg.close()` last. It finishes the backup that is being written.
-- **When the backup place cannot be reached** the start warns (`CALL_GUARD_BACKUP`) and the first request tries again. If it still cannot be reached the request is not sent: `backup-first`.
+- **When the backup place cannot be reached** the start warns (`CALL_GUARD_BACKUP`) and the first request tries again. If it still cannot be reached the request is not sent: `backup-first` without `first`, so make it again a little later. A `backupDir` that was emptied or replaced by a new folder is simply written to again.
 - **A lost password or code** cannot be replaced by anybody. With the password lost, start a new `dir` with the code. With the code lost, this `dir` is the only copy. When changing `dir` is hard, call `e.setAside()` of the error once and start again: the app begins in a new folder inside the same `dir` and leaves the old one as it is. The same goes for a network that was made anew under its old name. It never happens by itself.
 - **When a sentence says "OK"**, that means the `acknowledge()` of that result.
 - For data you can lose, write `backup: 'remind'`. Requests then go without a backup.

@@ -2,7 +2,7 @@
 //   node test/node.unit.ts
 import './virtual-level.ts';
 import assert from 'node:assert/strict';
-import fs, { existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -30,6 +30,36 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   s = await openNode(w, { backupDir, recoveryCode: code }); for (let i = 0; i < 4; i++) { const r = await (await again(s)).callTx.vote(); assert.equal(said(r), 'not-sent changed-elsewhere again', 'the old machine does not take over by itself, however often it is asked'); } assert.equal(handed(w.world).length, 3);
   assert.ok((await s.takeOver()).ok); assert.equal(said(await (await again(s)).callTx.vote()), 'ok', 'only when somebody says so'); assert.equal(await votes(s), 4); await s.close();
   ok('I225 with recoveryCode: the first request goes with nobody at a screen; after a restart it is all there; a new machine with the same secret goes on; the old one stops');
+}
+
+{ // I297, I298: a program that follows START-NODE ("Code that tries again") ends by itself, sends nothing meanwhile, and the sentence it logs names the way out in Node, which is one
+  const calls = async (call: () => Promise<any>, between: (n: number) => unknown = () => {}) => { for (let n = 1; ; n++) { const r = await call(); if (r.ok || !r.sendAgain || r.advice.first) return { n, r, first: r.advice?.first }; assert.ok(n < 12, `it calls for ever: ${said(r)}: ${r.advice.text}`); await between(n); await wait(20); } };
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), clear = (at: string) => { for (const f of readdirSync(at)) rmSync(path.join(at, f), { recursive: true }); };
+  const shelf = () => { const m = new Map<string, { text: string; version: string }>(), at = { up: true, m }; let n = 0; const there = () => { if (!at.up) throw new Error('503'); };
+    return { at, store: { get: async (id: string) => { there(); return m.get(id) ?? null; }, put: async (id: string, text: string, o: { ifVersion?: string | null } = {}) => { there(); if (o.ifVersion !== undefined && (m.get(id)?.version ?? null) !== o.ifVersion) return { ok: false as const, conflict: true as const }; m.set(id, { text, version: `${++n}` }); return { ok: true as const, version: `${n}` }; } } }; };
+  const recoveryCode = await newRecoveryCode();
+  { // the folder: emptied, replaced, emptied between two runs, another one: written to again by itself. Not there at all: only until it is
+    const { backupDir, ...w } = place(); let s = await openNode(w, { backupDir, recoveryCode }), vote = (await first(s)).callTx.vote; assert.ok((await vote()).ok);
+    for (const away of [() => clear(backupDir), () => { rmSync(backupDir, { recursive: true }); mkdirSync(backupDir); }]) { away(); const x = await calls(() => vote()); assert.deepEqual([x.n, x.r.ok], [1, true], x.r.advice?.text); assert.equal(envelopes(backupDir).length, 1); }
+    rmSync(backupDir, { recursive: true }); const gone = handed(w.world).length, x = await calls(() => vote(), (n) => { assert.equal(handed(w.world).length, gone); if (n === 3) mkdirSync(backupDir); }); assert.deepEqual([x.n, x.r.ok], [4, true], x.r.advice?.text);
+    rmSync(backupDir, { recursive: true }); const off = await vote(); assert.ok(!off.ok); if (!off.ok) assert.match(off.advice.text, /backupDir or backupStore.*cg\.continueWithout\(\)/); mkdirSync(backupDir); await s.close(); clear(backupDir);
+    for (const at of [backupDir, `${backupDir}-2`]) { s = await openNode(w, { backupDir: at, recoveryCode }); vote = (await again(s)).callTx.vote; const y = await calls(() => vote()); assert.deepEqual([y.n, y.r.ok], [1, true], y.r.advice?.text); await s.close(); assert.equal(envelopes(at).length, 1); }
+    // another machine went on
+    const other = await openNode({ ...w, dir: `${w.dir}-2` }, { backupDir: `${backupDir}-2`, recoveryCode }); assert.ok((await (await again(other)).callTx.vote()).ok); await other.close();
+    s = await openNode(w, { backupDir: `${backupDir}-2`, recoveryCode }); vote = (await again(s)).callTx.vote; const sent = handed(w.world).length;
+    for (let i = 0; i < 3; i++) { const y = await calls(() => vote()); assert.deepEqual([y.n, said(y.r), y.first], [1, 'not-sent changed-elsewhere again', 'takeOver']); assert.match(y.r.advice.text, /call cg\.takeOver\(\) once/); } assert.equal(handed(w.world).length, sent, 'and nothing was sent');
+    assert.ok((await s.takeOver()).ok); assert.ok((await (await again(s)).callTx.vote()).ok); await s.close(); }
+  { // a store that was emptied: it may be that another machine went on, so somebody says so. One call, two in a process that has not told of it yet
+    const { backupDir: _, ...w } = place(), { at, store } = shelf(); let s = await openNode(w, { backupStore: store, recoveryCode }), vote = (await first(s)).callTx.vote; assert.ok((await vote()).ok);
+    for (const fresh of [false, true]) { at.m.clear(); if (fresh) { await s.close(); s = await openNode(w, { backupStore: store, recoveryCode }); vote = (await again(s)).callTx.vote; }
+      const sent = handed(w.world).length; if (!fresh) for (let i = 0; i < 3; i++) { const x = await calls(() => vote()); assert.deepEqual([x.n, said(x.r), x.first], [1, 'not-sent backup-first again', 'backup']); assert.match(x.r.advice.text, /call cg\.setUpBackup\(\).*call it once more/); }
+      let b = await s.setUpBackup(); if (fresh) { assert.ok(!b.ok); assert.match(b.advice.text, /call it once more/); b = await s.setUpBackup(); } assert.ok(b.ok && b.confirmed, `${fresh}: ${b.advice.text}`); assert.equal(at.m.size, 1); assert.equal(handed(w.world).length, sent); const x = await calls(() => vote()); assert.ok(x.r.ok); }
+    await s.close(); }
+  { // the place was away when the app started for the first time: got ready by itself, or by the one function, which is enough in Node
+    for (const by of ['itself', 'setUpBackup']) { const { backupDir: _, ...w } = place(), { at, store } = shelf(); at.up = false; const s = await openNode(w, { backupStore: store, recoveryCode }), vote = (await first(s)).callTx.vote, no = await vote();
+      assert.ok(!no.ok); if (!no.ok) { assert.deepEqual([said(no), no.advice.first], ['not-sent backup-first again', undefined]); assert.match(no.advice.text, /in a little while.*cg\.setUpBackup\(\)/); } assert.equal((await s.setUpBackup()).advice.code, 'backup-store-unreachable'); at.up = true;
+      if (by === 'itself') { const x = await calls(() => vote(), () => wait(100)); assert.ok(x.r.ok); } else { const b = await s.setUpBackup(); assert.ok(b.ok && b.confirmed, `the code of the secret confirms itself: ${b.advice.text}`); const r = await vote(); assert.ok(r.ok); } await s.close(); } }
+  ok('I297, I298 a program that tries again as START-NODE says: an emptied, replaced or other backupDir is written to by itself, one that is away only until it is back; another machine, an emptied store: it stops at once, nothing goes, and the function in the sentence is the way out');
 }
 
 { // a dir that cannot be used says so at the start, not at the first request

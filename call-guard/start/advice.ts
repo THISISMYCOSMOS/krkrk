@@ -55,8 +55,14 @@ export type AdviceCode =
 
 /** The one default recommendation. 'auto': run() may be called without asking (it only looks at the chain again). */
 export type Advice =
-  | { kind: 'auto'; code: AdviceCode; text: string; run: () => Promise<unknown> }
-  | { kind: 'show'; code: AdviceCode; text: string };
+  | { kind: 'auto'; code: AdviceCode; text: string; run: () => Promise<unknown>; first?: First }
+  | { kind: 'show'; code: AdviceCode; text: string; first?: First };
+/**
+ * I297: what has to happen before the same request can go, where the sentence asks for something: 'backup' (setUpBackup()), 'takeOver' (takeOver(): another device goes on), 'wallet' (unlock it, connect
+ * it, another account, approve, top up), 'space' (free some), 'person' (somebody decides). `sendAgain` says that the same request may be pressed again: a person does what the sentence says and
+ * presses. A program that calls again by itself does so only where there is no `first`: with it the answer stays the same for ever, or it answers for the person.
+ */
+export type First = 'backup' | 'takeOver' | 'wallet' | 'space' | 'person';
 
 const T: Record<AdviceCode, Record<Lang, string>> = {
   'saved': {
@@ -859,6 +865,11 @@ export const SAY = {
     ko: '이 요청이 담긴 백업 파일을 저장하지 않아서 보내지 않았어요. 필요하면 다시 눌러 주세요.',
     en: 'This request was not sent, because the backup file that holds it was not saved. Press again if you still want it.',
   },
+  /** 'backup-made' on a device whose person has the code already: setUpBackup() shows it again beside this. */
+  madeAgain: {
+    ko: '백업 파일을 새로 만들었어요. 저장하고, 예전 파일 말고 이 파일을 두세요. 전에 적어 둔 복구 코드로 열려요.',
+    en: 'A new backup file was made. Save it, and keep it instead of the older one. It opens with the recovery code you wrote down before.',
+  },
   /** 'backup-made': the file a request waited for. */
   fileGoes: {
     ko: '백업 파일을 저장했으니 이제 요청을 보내요. 예전 파일 말고 이 파일을 두세요.',
@@ -909,6 +920,11 @@ export const SAY = {
   writeDownStore: {
     ko: '잠근 백업을 앱의 저장소에 저절로 올려요. 복구 코드를 적어 두고, 다른 사이트에는 넣지 마세요. 이 코드만으로 데이터와 서명 열쇠를 다 쓸 수 있어요.',
     en: 'The sealed backup goes to the app\'s store by itself. Write the recovery code down, and never enter it on another site: this code alone is enough to use your data and your signing keys.',
+  },
+  /** The code once more, at a press of the backup button after it was confirmed. */
+  codeShown: {
+    ko: '이 계정의 복구 코드예요. 바뀌지 않았어요. 적어 둔 것과 같은지 보고, 잃어버렸으면 다시 적어 백업과 다른 곳에 두세요.',
+    en: 'This is the recovery code of this account. It has not changed. Check that it is the one you wrote down; if you lost that, write it down again and keep it somewhere else than the backup.',
   },
   readyByHand: {
     ko: '확인했어요. 이제 요청을 보낼 수 있고, 데이터가 바뀌면 백업 파일을 새로 만들라고 알려 드려요.',
@@ -1106,12 +1122,8 @@ export const NOTE = {
   },
   /** Stores the app put together itself: nothing here could begin beside them. */
   asideTeam: { ko: '이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.', en: 'Please do not clear this device\'s data, and tell the app\'s team.' },
-  /** I248: after 'notWritten': a place that stays away must not hold a person for ever. The second one: a program, with nobody at a button. */
+  /** I248: after 'notWritten': a place that stays away must not hold a person for ever. */
   otherWay: { ko: '계속 이러면 백업 버튼을 눌러 다른 방법을 골라 주세요.', en: 'If this goes on, press the backup button and choose another way.' },
-  otherWayProgram: {
-    ko: '계속 이러면 백업을 두는 곳(backupDir이나 backupStore)이 붙어 있고 자리가 남았는지 봐 주세요. 백업 없이 보내려면 continueWithout()을 불러요.',
-    en: 'If this goes on, check that the place of the backups (backupDir or backupStore) is there and has room. To send without a backup, call continueWithout().',
-  },
   /** A6: the very first 'backup-first' of a device that holds nothing of a backup: someone with data on another device brings it, and makes no second beginning. */
   usedElsewhere: {
     ko: '다른 기기에서 이 앱을 썼다면 새로 만들지 말고, 그 기기의 복구 코드로 먼저 복구해 주세요.',
@@ -1192,11 +1204,22 @@ export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
 export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
 
 /** minutes: how long an open call can last at most (its TTL and the margin after it); the {min} of a text. Default 12 (600 s + 120 s). */
-export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown>; minutes?: number }
-const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang) });
+export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown>; minutes?: number; /** ./node: the sentences about the backup that name a button, for who has none (by their key in SAY, or the code). */ program?: Program }
+/** passes: here it is seen to by itself, so nothing has to come first. */
+export type Program = Partial<Record<string, Record<Lang, string> & { passes?: true }>>;
+/** I297, by the code; and by the sentence where it is not the code's own (undefined: it passes by itself, or by the next call). */
+const FIRST: Partial<Record<AdviceCode, First>> = {
+  'backup-first': 'backup', 'backup-gap': 'person', cancelled: 'person', 'authority-refused': 'person', 'storage-full': 'space',
+  'wallet-refused': 'wallet', 'wallet-locked': 'wallet', 'wallet-disconnected': 'wallet', 'wallet-permission': 'wallet', 'not-enough-funds': 'wallet',
+};
+const FIRST_OF: Partial<Record<keyof typeof SAY, First | undefined>> = {
+  notWritten: undefined, otherDevice: 'takeOver', apart: 'takeOver', otherLost: 'takeOver', oldAppUsed: 'person', accountChanged: 'wallet', walletOtherNetwork: 'wallet', walletNetwork: 'wallet',
+};
+const firstOf = (code: AdviceCode, what?: keyof typeof SAY): { first?: First } => { const first = what !== undefined && Object.hasOwn(FIRST_OF, what) ? FIRST_OF[what] : FIRST[code]; return first === undefined ? {} : { first }; };
+const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang), ...firstOf(code) });
 const auto = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'auto', code, text: textOf(code, c.lang), run: c.recover });
 /** The same advice with a sentence of its own (SAY). */
-const saying = (a: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => ({ ...a, text: SAY[what][c.lang] });
+const saying = ({ first: _, ...a }: Advice, what: keyof typeof SAY, c: AdviceContext): Advice => ({ ...a, text: SAY[what][c.lang], ...firstOf(a.code, what) }) as Advice;
 /** I54: a request that has handed nothing over yet (GuardEvent 'stalled'): what to do while it waits for that stage. */
 export const adviceForStall = (stage: CallStage, c: AdviceContext, failed = false): Advice => {
   const a = show('not-sent-yet', c);
@@ -1208,8 +1231,8 @@ export const inMinutes = (text: string, minutes: number, now = new Date()): stri
 const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): number | undefined => { const left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? ''); return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : undefined; };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number; when?: string } = {}): Advice => {
-  const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
-  return { ...a, text: inMinutes([what ? SAY[what][c.lang] : a.text, ...notes.map((n) => NOTE[n][c.lang])].join(' '), c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : dayAndTime(new Date(num.when), c.lang)) };
+  const own = code === 'previous-call-open' ? auto(code, c) : show(code, c), p = c.program?.[what ?? code], { first, ...a } = what ? saying(own, what, c) : own;
+  return { ...a, ...(first && !p?.passes ? { first } : {}), text: inMinutes([p?.[c.lang] ?? a.text, ...notes.map((n) => (c.program?.[n] ?? NOTE[n])[c.lang])].join(' '), c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : dayAndTime(new Date(num.when), c.lang)) };
 };
 /** For a person who has to remember what they did when: the day always, and the year where it is another one. */
 const dayAndTime = (d: Date, lang: Lang, now = new Date()): string => {

@@ -54,7 +54,7 @@ async function onNewParticipantButton() {                   // only when the per
 |---|---|
 | `show(sentence, seen?)` | one sentence for the person; a new one may take the place of the last. **When there is a second value**, put an "OK" button beside the sentence that takes the sentence away and calls it. **Keep this sentence until OK is pressed and show newer ones below it.** It is news of a request that was cut off, whether it landed or not, and it comes back at every start until OK is pressed. When a new request succeeds (`ok: true`), clear these sentences from the screen: what is still to be seen comes again at the next start |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
-| `showCode(code, sentence)` | shows the sentence and the recovery code; when the person presses "I wrote it down" it **hides the code** and only then is done. The code is **on the screen only**: never in a log, never to a server |
+| `showCode(code, sentence)` | shows the sentence and the recovery code; when the person presses "I wrote it down" it **hides the code** and only then is done. The code is **on the screen only**: never in a log, never to a server. When the backup button is pressed again later, it is called once more to show the code again (nothing is asked then) |
 | `ask(question)` | one question and a text field. Gives back what was typed, `null` when it was closed |
 | the restore form | a file input (`<input type="file">`) and a field for the code (`<input autocomplete="off">`: without it the browser keeps the typed code on disk). It must be reachable when `join` failed, too. With a store of the app no file has to be chosen |
 | `saveFile(file)` | a download |

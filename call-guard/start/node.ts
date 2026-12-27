@@ -19,6 +19,7 @@ import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
+import { PROGRAM, WITH_CODE } from './program.ts';
 import { terminalScreen } from './terminal.ts';
 
 export * from './index.ts';
@@ -149,7 +150,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   const journal = (x: string) => new FileJournalStore(at(x), password, { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) }); // I282: one lock counts, the system's
   const made: StartEnvironment = {
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
-    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: true, ...(code ? { code } : {}), ...own,
+    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: code && store ? WITH_CODE : PROGRAM, ...(code ? { code } : {}), ...own,
   };
   const pieces = wrap ? wrap(made) : made;
 
@@ -169,13 +170,18 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   const prepare = (): Promise<Advice | null> => (running ??= (pieces.locks ?? locks).request('call-guard-node:prepare', {}, async () => {
     const k = await kept(); if (isReady(k) && !k?.other) return null;
     if (passedOn(k)) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice;
-    const r = await cg.setUpBackup({ with: 'store', ...(code ? {} : screen as BackupScreen) }); if (!r.ok) return r.advice;
-    if (r.confirmed) return null; if (!code) return r.advice;
-    const c = await cg.confirmCode(code); return c.ok ? null : c.advice;
+    const r = await cg.setUpBackup(); return r.ok && r.confirmed ? null : r.advice;
   }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
   cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
+  if (byItself) { // what setUpBackup() is here, for prepare() and for who calls it because a sentence says so: the place of the start, and the code of the secret confirms itself
+    const setUp = cg.setUpBackup;
+    cg.setUpBackup = async (o) => {
+      const r = await setUp({ with: 'store', ...(code ? {} : screen as BackupScreen), ...o }); if (!r.ok || r.confirmed || !code) return r;
+      const c = await cg.confirmCode(code); return c.ok ? { ...r, confirmed: true, advice: c.advice } : { ok: false, advice: c.advice };
+    };
+  }
   try {
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');

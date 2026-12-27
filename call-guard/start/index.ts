@@ -57,9 +57,9 @@ import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang } from './advice.ts';
+import { oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 
-export type { Advice, AdviceCode, CallStatus, Lang } from './advice.ts';
+export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
 export type { BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, RestoreResult, SetUpResult } from './backup.ts';
 export type { BackupStore } from './place.ts';
 export type { AutoState } from './autofile.ts';
@@ -178,8 +178,8 @@ export interface StartEnvironment {
   autoFile?: AutoFolder;
   /** Which set of stores counts (start/aside.ts, I245; default: an IndexedDB of its own). Whoever gives it gives the stores of that set too. */
   aside?: AsideStore;
-  /** ./node: a program, with nobody at a button. A few sentences say something else then. */
-  program?: boolean;
+  /** ./node: a program, with nobody at a button: what a few sentences say then. */
+  program?: Program;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
   /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
@@ -196,7 +196,7 @@ export interface Recovery {
   reason?: string;
   /** When this request was pressed (ISO, this device's clock). `advice.text` ends with it too, so that a person can tell two requests apart. */
   pressedAt?: string;
-  /** Safe to start the same request again (after dropped; S8 / I47: one the wallet refused, through this start path only). */
+  /** Safe to start the same request again (after dropped; S8 / I47: one the wallet refused, through this start path only). A program does so by itself only without advice.first (I297). */
   sendAgain: boolean;
   advice: Advice;
   /**
@@ -607,7 +607,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void recover().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); } }); // I244
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
   const openOn = async (address: string, id: string) => (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
-  const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60) };
+  const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60), ...(env.program ? { program: env.program } : {}) };
   const settleAll = async (): Promise<SettleResult[]> => {
     try { return await guard.reconcile({ deadlineMs: 20_000 }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
@@ -628,7 +628,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
-    first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}),
+    first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}), ...(t.askMs !== undefined ? { askMs: t.askMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),

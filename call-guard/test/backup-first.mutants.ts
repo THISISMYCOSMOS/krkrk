@@ -94,7 +94,7 @@ const MUTATIONS: Mutation[] = [
   one('F66', 'I248', "저장소가 답하지 않으면 다른 길을 묻지 않음", B, "return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;", "return b;"),
   one('F67', 'I248', "저장소가 돌아와도 '백업 없이'가 끝나지 않음", B, "...(c.confirmed && c.place ? ['without' as const] : [])", ""),
   one('F68', 'I248', "코드를 확인하지 않은 사람의 '백업 없이'를 끝냄", B, "...(c.confirmed && c.place ? ['without' as const] : [])", "...(c.place ? ['without' as const] : [])"),
-  one('F69', 'I248', "멈춘 요청에 백업 버튼이 없음", B, "'otherWayProgram' : 'otherWay'] });", "'otherWayProgram' : 'otherWay'] }, false);"),
+  one('F69', 'I248', "멈춘 요청에 백업 버튼이 없음", B, "notes: ['otherWay'] });", "notes: ['otherWay'] }, false);"),
   one('F70', 'I248', "못 쓰는 저장소를 알림이 말하지 않음", B, "now.size && stock?.unfit()) return { code: 'app-config' };", "false) return { code: 'app-config' };"),
   one('F71', 'I248', "묻는 창 뒤의 버튼이 저장소를 또 오래 기다림", B, "performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms", "ms"),
   one('F72', 'I249', "봉투를 쓰는 사이 새것이 들어오면 저장하지 못했다고 함", B, "|| round === 4 ||", "|| round === 0 ||"),
@@ -107,6 +107,8 @@ const MUTATIONS: Mutation[] = [
   one('F92', 'I296', 'a step of the device that never ends is waited for without end', B, "Math.max(step, from) + OWN_MS - performance.now()", "Infinity"),
   one('F93', 'I296', 'an answer nobody waits for any more counts for ever', B, "within(p, () => undefined).catch(() => {}).finally", "p.then(() => {}, () => {}).finally"),
   one('F94', 'I296', 'the silence of the old store counts as the folder\'s', B, "{ store: meter(), window: meter() }", "((one) => ({ store: one, window: one }))(meter())"),
+  one('F95', 'I206', 'close() goes round for ever while a place answers and takes nothing', B, "last = performance.now() >= end;", "last = end < 0;"),
+  one('F96', 'I165', 'the backup button does not show the code again', B, "if (b.confirmed && !w) await o.showCode?.", "if (b.confirmed && !b) await o.showCode?."),
 ];
 
 

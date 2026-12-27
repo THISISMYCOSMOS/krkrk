@@ -88,6 +88,16 @@ const MUTATIONS: Mutation[] = [
     "locks.request(`journal:${x}:${key}`, {}, fn) });", "fn() });"),
   one('N30', 'I290', 'node.unit', "제 봉투가 없어진 폴더를 다른 기기가 이어 쓴 것으로 봄", 'start/place.ts',
     "if (there && !d.store.apart)", "if (there)"),
+  one('N31', 'I298', 'node.unit', "코드가 있는 Node에서도 준비하는 동안 사람이 먼저라고 함", N,
+    "program: code && store ? WITH_CODE : PROGRAM,", "program: PROGRAM,"),
+  one('N32', 'I298', 'node.unit', "Node의 setUpBackup()이 비밀의 코드로 스스로 확인하지 않음", N,
+    "if (!r.ok || r.confirmed || !code) return r;", "return r;"),
+  one('N33', 'I297', 'node.unit', "먼저 백업이 있어야 하는 답을 스스로 다시 불러도 된다고 함", 'start/advice.ts',
+    "'backup-first': 'backup', 'backup-gap'", "'backup-gap'"),
+  one('N34', 'I297', 'node.unit', "지금 쓰지 못한 백업에도 먼저 할 일이 있다고 함", 'start/advice.ts',
+    "notWritten: undefined, ", ""),
+  one('N35', 'I297', 'node.unit', "다른 기계가 이어 쓰는 것을 문장으로 가리지 않음", 'start/advice.ts',
+    "...firstOf(a.code, what) }) as Advice;", "...firstOf(a.code) }) as Advice;"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

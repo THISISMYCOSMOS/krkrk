@@ -95,7 +95,7 @@ for (const doc of docs) {
 
 // ---- 3. advice codes
 {
-  const table = (text: string) => new Map([...text.matchAll(/^\| `([a-z-]+)` \|.*\| `(auto|show)` \| (예|yes|아니요|no|–) \|$/gm)].map((m) => [m[1], `${m[2]} ${({ 예: 'yes', 아니요: 'no' } as Record<string, string>)[m[3]] ?? m[3]}`]));
+  const table = (text: string) => new Map([...text.matchAll(/^\| `([a-z-]+)` \|.*\| `(auto|show)` \| (예|yes|아니요|no|–)(?: \(`[a-zA-Z]+`\))? \|$/gm)].map((m) => [m[1], `${m[2]} ${({ 예: 'yes', 아니요: 'no' } as Record<string, string>)[m[3]] ?? m[3]}`]));
   const src = [...read('start/advice.ts').matchAll(/advice: (auto|show)\('([a-z-]+)', c\)[^}]*sendAgain: (true|false)/g)].map((m) => ({ code: m[2], says: `${m[1]} ${m[3] === 'true' ? 'yes' : 'no'}` }));
   want(src.length >= 15, `start/advice.ts: only ${src.length} advice literals found, the check reads them by shape`);
   for (const f of ['docs/REFERENCE.md', 'docs/REFERENCE.en.md']) {

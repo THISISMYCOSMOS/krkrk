@@ -62,8 +62,8 @@ const CODE = /^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){6}$/;
   assert.equal(p.shelf.puts[0].id, await storeId('unit-dapp', 'undeployed', b.code)); assert.notEqual(await storeId('unit-dapp', 'preprod', b.code), p.shelf.puts[0].id);
   ok('M1, M7: a first request is turned away before anything is built; set up, code shown, asked for one of its first six groups, then the envelope with the request is in the store before the wallet has it; the store sees neither code nor content');
 }
-for (const store of [true, false]) { // the same with the app's screen: shown, hidden, then asked
-  const { p, d } = world(), s = await p.open(d, { store }), call = await fresh(s), seen: string[] = []; let on = false, code = ''; const files: File[] = [], answers: ((g: number) => string | null)[] = [];
+for (const place of ['store', 'file', 'folder']) { // the same with the app's screen: shown, hidden, then asked
+  const store = place !== 'file', at = () => (place === 'folder' ? { paper: new Paper() } : { store }), { p, d } = world(), s = await p.open(d, at()), call = await fresh(s), seen: string[] = []; let on = false, code = ''; const files: File[] = [], answers: ((g: number) => string | null)[] = [];
   const screen = { saveFile: (f: File) => { seen.push('file'); files.push(f); }, showCode: async (c: string, text: string) => { seen.push('show'); assert.match(c, CODE); assert.ok(!code || c === code); code = c; plain(text); on = true; await wait(1); on = false; },
     ask: async (text: string) => { assert.equal(on, false, 'never asked while the code is on the screen'); plain(text); seen.push('ask'); const g = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((w) => text.includes(` ${w} `)) + 1; asked.push(g); return answers.shift()!(g); } }, asked: number[] = [];
   const right = (g: number) => code.split('-')[g - 1], begin = store ? ['show'] : ['file', 'show'];
@@ -71,11 +71,11 @@ for (const store of [true, false]) { // the same with the app's screen: shown, h
   assert.equal(said(await call.vote('a')), 'not-sent backup-first again', 'closed: not ready');
   answers.push(() => '0', () => 'zzzz', right); const two = await s.setUpBackup(screen); assert.ok(two.ok && two.confirmed); assert.equal(two.advice.code, 'backup-ready'); assert.deepEqual(seen.splice(0).filter((x) => x !== 'file'), ['show', 'ask', 'ask', 'ask']); assert.equal(new Set(asked.slice(1)).size, 1, 'the same part until it is right');
   p.codes.add(code); assert.equal(files.length > 0, !store); assert.equal(said(await call.vote('a')), 'ok'); if (store) assert.equal(await p.allHeld(), 1); s.stop();
-  const w = world(), t = await w.p.open(w.d, { store }); code = ''; asked.length = 0; answers.push(() => '', () => '', () => '', right); const three = await t.setUpBackup(screen); assert.ok(three.ok && three.confirmed); assert.deepEqual(seen.splice(0).filter((x) => x !== 'file'), ['show', 'ask', 'ask', 'ask', 'show', 'ask'], 'three times wrong: the code once more');
-  const n = seen.length; const done = await t.setUpBackup(screen); assert.ok(done.ok && done.confirmed); assert.deepEqual(seen.slice(n).filter((x) => x !== 'file'), [], 'ready: nothing to show or ask'); t.stop();
-  const u = world(), v = await u.p.open(u.d, { store }); code = ''; answers.push(right); const [e, f] = await Promise.all([v.setUpBackup(screen), v.setUpBackup(screen)]); assert.equal(e, f, 'pressed twice: one screen'); v.stop();
+  const w = world(), t = await w.p.open(w.d, at()); code = ''; asked.length = 0; answers.push(() => '', () => '', () => '', right); const three = await t.setUpBackup(screen); assert.ok(three.ok && three.confirmed); assert.deepEqual(seen.splice(0).filter((x) => x !== 'file'), ['show', 'ask', 'ask', 'ask', 'show', 'ask'], 'three times wrong: the code once more');
+  await fresh(t); seen.splice(0); for (let i = 0; i < 2; i++) { const done = await t.setUpBackup(screen); assert.ok(done.ok && done.confirmed); assert.deepEqual(seen.splice(0), store ? ['show'] : ['file', 'show'], 'ready: a person who forgot the code sees it again, and is asked nothing'); assert.doesNotMatch(done.advice.text, /write the recovery code down/i, 'it is off the screen by then'); } t.stop();
+  const u = world(), v = await u.p.open(u.d, at()); code = ''; answers.push(right); const [e, f] = await Promise.all([v.setUpBackup(screen), v.setUpBackup(screen)]); assert.equal(e, f, 'pressed twice: one screen'); v.stop();
 }
-ok('M7 with { showCode, ask, saveFile }: shown, hidden, asked; the same part after a wrong answer, the code again after three; closed is not ready; a file is saved only where the app has no store');
+ok('M7 with { showCode, ask, saveFile }: shown, hidden, asked; the same part after a wrong answer, the code again after three; closed is not ready; a file is saved only where the page writes none by itself; at each later press the code again and no question');
 
 // ---------------------------------------------------------------- M4
 const down = ['silent', 'error', 'junk'] as const;

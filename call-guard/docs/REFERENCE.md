@@ -27,7 +27,7 @@ const voting = await cg.join({ contractAddress, privateStateId: 'voter', compile
 if (!voting.ok) show(voting.advice.text);               // 예: 이 기기에 비공개 데이터가 없어요
 else {
   const r = await voting.contract.callTx.vote(choice);  // submitCallTx 대신. 오류를 던지지 않아요
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
+  sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // 확인하는 동안만 꺼요. onChange가 다시 켜요
   if (!r.ok) show(r.advice.text);                       // 사람에게 보일 문장 하나
   else if (r.earlier) show(r.earlier.advice.text);      // 앞서 누른 요청이 어떻게 됐는지
 }
@@ -35,7 +35,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 ```
 
 - **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
-- 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요.
+- 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요. 프로그램이 스스로 다시 부르는 것은 `advice.first`가 없을 때만이에요(I297).
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(30줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
 
@@ -72,7 +72,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 ### 시작 길의 권고 코드 (`advice.code`)
 
-`auto`는 앱이 묻지 않고 `advice.run()`으로 체인을 다시 보면 되는 것, `show`는 `advice.text` 한 문장을 보여 줄 것이에요. `sendAgain`이 "예"일 때만 다시 보내기 단추를 켜요. "–"는 보낼 요청이 없는 `join` 쪽이에요.
+`auto`는 앱이 묻지 않고 `advice.run()`으로 체인을 다시 보면 되는 것, `show`는 `advice.text` 한 문장을 보여 줄 것이에요. `sendAgain`이 "예"면 같은 요청을 다시 보내도 돼요. 괄호 안은 `advice.first`예요: 다시 보내기 전에 먼저 있어야 하는 일이고, 그 전에는 다시 보내도 답이 같아요. 사람은 문장이 말하는 일을 하고 다시 누르면 돼요. 스스로 다시 부르는 프로그램은 `first`가 없을 때만 불러요([다시 부르는 코드](START-NODE.md#다시-부르는-코드)). "–"는 보낼 요청이 없는 `join` 쪽이에요.
 
 | `advice.code` | 언제 | `kind` | `sendAgain` |
 |---|---|---|---|
@@ -86,12 +86,12 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
 | `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음. `join({ adopt })`이면 예전 앱의 일지에 이 계약의 요청이 남아 있음(I280): 아무것도 쓰지 않고, 예전 앱에서 먼저 끝내요 | `auto` | 아니요 |
 | `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 또는 그 창을 다른 요청이 가져감. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
-| `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 |
+| `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 (`person`) |
 | `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
 | `landed-but-changed` | 착지했지만 저장된 값이 그사이 바뀜(`conflict`) | `show` | 아니요 |
 | `partly-landed` | 일부만 성공했을 수 있음(`undecidable`) | `show` | 아니요 |
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
-| `other-account` | 누를 때 지갑이 다른 계정임(I199): 보내지 않았고, 필요한 계정의 주소 앞부분을 말해요 | `show` | 예 |
+| `other-account` | 누를 때 지갑이 다른 계정임(I199): 보내지 않았고, 필요한 계정의 주소 앞부분을 말해요 | `show` | 예 (`wallet`) |
 | `other-network` | 다른 망의 요청이 남아 있음(`foreign`). 또는 지갑이 앱과 다른 망에 있어 보내지 않음(`wallet`을 준 때, I173: `status: 'not-sent'`, 다시 눌러도 됨) | `show` | 아니요 |
 | `unreadable` | 일지나 저장된 데이터가 깨져 읽을 수 없고, 둘째 사본도 없음(`unreadable`, I242) | `show` | 아니요 |
 | `app-outdated` | 네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜(프로토콜 판, 증명 자료의 판, 모양이 다른 인덱서. I240, I241). 보내기 전이면 보내지 않았고, 보낸 뒤면 앱을 올린 다음 확인해요 | `show` | 아니요 |
@@ -99,7 +99,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
-| `wallet-refused` | 지갑이 거절했다고 답함. 잔액을 맞출 때면 보내지 않은 것이 확실하고(`status: 'not-sent'`), 다시 누르면 기다리지 않고 가요. 제출할 때면(`WalletRefusedError`, `status: 'refused'`) 들어갔을 수도 있어 먼저 확인해요. 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 |
+| `wallet-refused` | 지갑이 거절했다고 답함. 잔액을 맞출 때면 보내지 않은 것이 확실하고(`status: 'not-sent'`), 다시 누르면 기다리지 않고 가요. 제출할 때면(`WalletRefusedError`, `status: 'refused'`) 들어갔을 수도 있어 먼저 확인해요. 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 (`wallet`) |
 | `node-refused` | 노드가 받지 않음(그사이 다른 사람이 먼저 바꿈 등, I110). 다시 누르면 앞 요청을 체인에 먼저 묻고(거절부터 30초) 새 거래로 보냄 | `show` | 예 |
 | `deployed` | 끊겼던 계약 배포(`cg.deploy`)가 체인에 있고, 서명 키와 첫 비공개 데이터를 저장함. 앞서 누른 배포가 이미 끝나 있어 이번 것을 안 보낸 때도 이것(주소는 `contractAddress`) | `show` | 아니요 |
 | `done-elsewhere` | `once()`를 쓰는 요청이 이미 원장에 있음(I71). 이 기기에는 그것을 한 기록이 없음: 다른 기기에서 했거나, 여기서 했고 결과를 이미 들음 | `show` | 아니요 |
@@ -111,18 +111,18 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음. 노드가 거절한 뒤 계약의 검증 키가 이 페이지의 것과 다르면 "페이지를 새로 고쳐 주세요"예요(I246) | `show` | – |
-| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 폴더), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음). `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 |
+| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 폴더), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음. `first`는 `person`). 다른 탭이면 `first`가 없어요: 다시 하면 돼요. `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 (`takeOver`) |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
 | `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |
 | `signing-keys-off` | 저장소의 서명 키가 꺼져 있음(`VaultSigningKeysOffError`) | `show` | 아니요 |
-| `wallet-locked` | 지갑이 잠겨 있음(`startCallGuard`의 `StartError`는 연결이 끊긴 때도 이것) | `show` | 예 |
-| `wallet-disconnected` | 지갑 연결이 끊겨 보내지 않음(I172). 제출할 때 끊긴 것은 이것이 아니라 `checking`이에요: 들어갔을 수 있어요 | `show` | 예 |
+| `wallet-locked` | 지갑이 잠겨 있음(`startCallGuard`의 `StartError`는 연결이 끊긴 때도 이것) | `show` | 예 (`wallet`) |
+| `wallet-disconnected` | 지갑 연결이 끊겨 보내지 않음(I172). 제출할 때 끊긴 것은 이것이 아니라 `checking`이에요: 들어갔을 수 있어요 | `show` | 예 (`wallet`) |
 | `wallet-permission` | 지갑이 이 사이트를 허용하지 않음(`PermissionRejected`, I172). 지갑 설정에서 허용하기 전에는 다시 눌러도 같음 | `show` | 아니요 |
 | `device-secret-changed` | 기기 비밀이 바뀌어 저장된 것을 못 엶 | `show` | 아니요 |
 | `storage-unavailable` | 이 창에 저장할 수 없음(시크릿 창 등) | `show` | 아니요 |
-| `storage-full` | 기기에 저장할 공간이 없음. 보내기 전이면 보내지 않았다고 말함 | `show` | 예 |
-| `not-enough-funds` | 수수료로 쓸 DUST나 보낼 토큰이 모자라 보내지 않음. `wallet`을 주면 DUST가 하나도 없는 것은 증명 전에 말해요(I173) | `show` | 예 |
+| `storage-full` | 기기에 저장할 공간이 없음. 보내기 전이면 보내지 않았다고 말함 | `show` | 예 (`space`) |
+| `not-enough-funds` | 수수료로 쓸 DUST나 보낼 토큰이 모자라 보내지 않음. `wallet`을 주면 DUST가 하나도 없는 것은 증명 전에 말해요(I173) | `show` | 예 (`wallet`) |
 | `start-failed` | `startCallGuard`: 그 밖의 까닭으로 시작 못 함(`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: 저장된 데이터가 있는데 만든 백업 파일이 없음, 또는 올려 둔 백업이 저장소에서 없어짐(문장이 달라요) | `show` | – |
 | `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
@@ -139,7 +139,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `auto-backup-paused` | `setUpBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
 | `auto-backup-lost` | `onBackup`: 백업 폴더가 없어짐(지우거나 옮김). 버튼을 눌러 다시 고름 | `show` | – |
 | `auto-backup-unavailable` | `setUpBackup`: 이 브라우저에는 폴더를 고르는 창이 없음 | `show` | – |
-| `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음 | `show` | 예 |
+| `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음. 지금 쓰지 못한 것이면 `first`가 없어요: 조금 뒤에 다시 하면 돼요 | `show` | 예 (`backup`) |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |
 | `backup-code-wrong` | `confirmCode`: 물어본 묶음과 다름 | `show` | – |
 | `backup-code-unconfirmed` | `setUpBackup`: 코드를 되묻는 창을 닫음. 코드를 확인할 때까지 요청은 기다림 | `show` | – |
@@ -150,7 +150,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-forgotten` | `forgetBackup`: 올려 둔 백업을 지움 | `show` | – |
 | `authority-replaced` | `replaceAuthority`: 관리 서명 키가 바뀌었고 새 키가 이 기기에 있음 | `show` | – |
 | `authority-checking` | `replaceAuthority`: 보냈고 아직 모름. 새 키는 이 기기에 있음 | `show` | – |
-| `authority-refused` | `replaceAuthority`: 지갑이나 노드가 거절함. 다시 누르면 같은 새 키로 다시 보냄 | `show` | 예 |
+| `authority-refused` | `replaceAuthority`: 지갑이나 노드가 거절함. 다시 누르면 같은 새 키로 다시 보냄 | `show` | 예 (`person`) |
 | `authority-not-replaced` | `replaceAuthority`: 바뀌지 않았고 이제 바뀔 수도 없음. 예전 키가 그대로 맞음 | `show` | 예 |
 | `authority-elsewhere` | `replaceAuthority`: 이 계약이 받는 키가 이 기기에 없음. 아무것도 보내지 않음 | `show` | – |
 | `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨 | `show` | – |

@@ -27,7 +27,7 @@ const voting = await cg.join({ contractAddress, privateStateId: 'voter', compile
 if (!voting.ok) show(voting.advice.text);               // e.g. this device holds no private data
 else {
   const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
-  sendButton.disabled = !r.ok && !r.sendAgain && r.status !== 'already-done';
+  sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // off only while it is checked; onChange turns it on again
   if (!r.ok) show(r.advice.text);                       // one sentence for the person
   else if (r.earlier) show(r.earlier.advice.text);      // what became of the request pressed before
 }
@@ -35,7 +35,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 ```
 
 - **Pressing the same button again after a reload does not send it twice without knowing.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is limit 8 in [docs/START.en.md](START.en.md).
-- Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe.
+- Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe. A program calls again by itself only when there is no `advice.first` (I297).
 - Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0 (the vault uses it).
 - The full example (30 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
 
@@ -72,7 +72,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 
 ### Advice codes of the start path (`advice.code`)
 
-`auto`: the app may look at the chain again with `advice.run()` without asking. `show`: show the one sentence in `advice.text`. Enable a "send again" button only where `sendAgain` is "yes". "–": `join` results, where there is no request to send.
+`auto`: the app may look at the chain again with `advice.run()` without asking. `show`: show the one sentence in `advice.text`. Where `sendAgain` is "yes" the same request may be sent again. In brackets: `advice.first`, what has to happen before that; until then the answer stays the same. A person does what the sentence says and presses again. A program that calls again by itself does so only when there is no `first` ([code that tries again](START-NODE.en.md#code-that-tries-again)). "–": `join` results, where there is no request to send.
 
 | `advice.code` | When | `kind` | `sendAgain` |
 |---|---|---|---|
@@ -86,12 +86,12 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
 | `previous-call-open` | an earlier request on the same state is still open, so this one was not sent. From `join({ adopt })`: the journal of the older app still has a request of this contract (I280); nothing is written, and the older app ends it first | `auto` | no |
 | `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54). Also while it waits for a wallet window of another request of this site (I171, told after 0.7 s), and when another request took its window | `show` | no |
-| `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes |
+| `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes (`person`) |
 | `cancel-too-late` | the wallet already had it when it was to be cancelled; the request goes on (I54) | `show` | no |
 | `landed-but-changed` | landed, but the saved value changed meanwhile (`conflict`) | `show` | no |
 | `partly-landed` | may have succeeded only in part (`undecidable`) | `show` | no |
 | `other-account` | a request of another account is open (`foreign`) | `show` | no |
-| `other-account` | the wallet is on another account at a press (I199): nothing was sent, and the sentence gives the beginning of the address of the account that is needed | `show` | yes |
+| `other-account` | the wallet is on another account at a press (I199): nothing was sent, and the sentence gives the beginning of the address of the account that is needed | `show` | yes (`wallet`) |
 | `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
 | `unreadable` | the journal or the stored data is damaged and there is no second copy (`unreadable`, I242) | `show` | no |
 | `app-outdated` | the network is on a version this app's parts do not know (protocol, proving data, an indexer of another shape; I240, I241). Before the hand-over nothing was sent; after it, the updated app finds out | `show` | no |
@@ -99,7 +99,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
 | `stopped` | stopped on a broken invariant (`InvariantError`) | `show` | no |
 | `unknown` | an error after which it is not known whether it was sent | `auto` | no |
-| `wallet-refused` | the wallet said it refused. At balancing it was not sent for certain (`status: 'not-sent'`) and the next press goes without a wait. At submitting (`WalletRefusedError`, `status: 'refused'`) it may still land, so that is checked first. Or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes |
+| `wallet-refused` | the wallet said it refused. At balancing it was not sent for certain (`status: 'not-sent'`) and the next press goes without a wait. At submitting (`WalletRefusedError`, `status: 'refused'`) it may still land, so that is checked first. Or it is locked while the earlier request is being sent on (`hand-over-refused`: open it and press **the same request** again, the same transaction goes) | `show` | yes (`wallet`) |
 | `node-refused` | the node did not accept it (somebody else changed it first, for example; I110). Pressed again, it asks the chain about the earlier one first (30 s from the refusal) and sends a new transaction | `show` | yes |
 | `deployed` | a contract deployment (`cg.deploy`) that was cut off is on chain, its signing key and first private data are stored; also when the one pressed before was already done and this one was not sent (the address is `contractAddress`) | `show` | no |
 | `done-elsewhere` | a request with `once()` is on the ledger already (I71), and this device has no record of having done it: it was done on another device, or here and its result was told | `show` | no |
@@ -111,18 +111,18 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app. After a refusal of the node, when the contract's verifier keys are not the ones of this page any more: "reload this page" (I246) | `show` | – |
-| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup folder), or the older version of the app was used since (`join({ adopt })`, it has `choose`). Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup folder), or the older version of the app was used since (`join({ adopt })`, it has `choose`; `first` is `person`). For another tab there is no `first`: just make it again. Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes (`takeOver`) |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
 | `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |
-| `wallet-locked` | the wallet is locked (as `StartError` from `startCallGuard` also: disconnected) | `show` | yes |
-| `wallet-disconnected` | the connection to the wallet was lost, not sent (I172). Lost while submitting it is `checking` instead: it may have gone | `show` | yes |
+| `wallet-locked` | the wallet is locked (as `StartError` from `startCallGuard` also: disconnected) | `show` | yes (`wallet`) |
+| `wallet-disconnected` | the connection to the wallet was lost, not sent (I172). Lost while submitting it is `checking` instead: it may have gone | `show` | yes (`wallet`) |
 | `wallet-permission` | the wallet does not allow this site (`PermissionRejected`, I172); the same until it is allowed in the wallet's settings | `show` | no |
 | `device-secret-changed` | the device secret changed: what is stored cannot be opened | `show` | no |
 | `storage-unavailable` | nothing can be stored in this window (a private window, for example) | `show` | no |
-| `storage-full` | no space on the device; says that it was not sent when that is so | `show` | yes |
-| `not-enough-funds` | too little DUST for the fee, or of the token; not sent. With `wallet`, no DUST at all is said before the proof (I173) | `show` | yes |
+| `storage-full` | no space on the device; says that it was not sent when that is so | `show` | yes (`space`) |
+| `not-enough-funds` | too little DUST for the fee, or of the token; not sent. With `wallet`, no DUST at all is said before the proof (I173) | `show` | yes (`wallet`) |
 | `start-failed` | `startCallGuard` could not start for another reason (`StartError`) | `show` | – |
 | `backup-missing` | `onBackup`: something is stored and no backup file was made yet, or the uploaded backup is gone from the store (with another sentence) | `show` | – |
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
@@ -139,7 +139,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `auto-backup-paused` | `setUpBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
 | `auto-backup-lost` | `onBackup`: the backup folder is not there (deleted or moved); press the button and choose one again | `show` | – |
 | `auto-backup-unavailable` | `setUpBackup`: this browser has no window for a folder | `show` | – |
-| `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent | `show` | yes |
+| `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent. When it only could not be written now there is no `first`: make it again a little later | `show` | yes (`backup`) |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |
 | `backup-code-wrong` | `confirmCode`: not the group that was asked for | `show` | – |
 | `backup-code-unconfirmed` | `setUpBackup`: the question about the code was closed; requests wait until the code is confirmed | `show` | – |
@@ -150,7 +150,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-forgotten` | `forgetBackup`: the uploaded backup was deleted | `show` | – |
 | `authority-replaced` | `replaceAuthority`: the maintenance signing key was replaced, and the new one is on this device | `show` | – |
 | `authority-checking` | `replaceAuthority`: sent, not known yet; the new key is on this device | `show` | – |
-| `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes |
+| `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes (`person`) |
 | `authority-not-replaced` | `replaceAuthority`: not replaced, and it cannot happen any more; the old key still counts | `show` | yes |
 | `authority-elsewhere` | `replaceAuthority`: this device does not have the key this contract takes; nothing was sent | `show` | – |
 | `backup-unreadable` | `restoreBackup`: not a backup file, or damaged | `show` | – |

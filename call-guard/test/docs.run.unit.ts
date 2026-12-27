@@ -61,6 +61,7 @@ for (const f of starts) {
   await a.vote('yes'); assert.equal(gone(io), 0, 'stopped for the backup'); assert.ok(!a.button.disabled); const n = a.said.length;
   await a.onBackupButton(); assert.ok(a.said.length > n); assert.deepEqual([a.shown.length, a.asked.length, a.files.length], [1, 1, 1], 'the code, one question about it, a file'); assert.ok(a.box.hidden && a.box.b.textContent === '', 'the code is hidden before the question');
   await a.vote('yes'); assert.equal(gone(io), 1, `and now it goes: ${a.said.at(-1)}`); assert.ok(!a.button.disabled);
+  for (const i of [2, 3]) { await a.onBackupButton(); assert.deepEqual([a.shown.length, a.asked.length, a.files.length], [i, 1, i], 'START-DETAILS: "a forgotten code can be seen again by pressing the backup button"'); assert.equal(a.shown.at(-1), a.shown[0]); assert.ok(a.box.hidden); assert.doesNotMatch(a.said.at(-1)!, /write the recovery code down|적어 두세요/, 'nothing to write down once the code is off the screen'); }
   const last = await a.s.makeBackup(); assert.ok(last.ok); if (!last.ok) throw 0; a.s.stop();
   const b = await page(p, new Device(io), code, gives); assert.ok(!b.joined()); await b.onRestoreButton(last.file, a.shown[0]); assert.ok(b.joined(), b.said.at(-1)); await b.vote('no'); assert.equal(gone(io), 1); assert.match(b.said.at(-1)!, /backup made on .* press again\. You will not be asked again after that\.$/, 'I273: the file is by hand'); await b.vote('no'); assert.equal(gone(io), 2, b.said.at(-1)); assert.equal(((await b.s.vault.forContract(ADDR).get('voter')) as any).votes, 2); b.s.stop();
 }
@@ -70,7 +71,9 @@ for (const f of shorts) {
   const io = memoryWorld(), p = new Person(io), d = new Device(io), code = short(f), gives = 'cg, onBackupButton', first = await page(p, d, code, gives);
   assert.equal(gone(io), 0); assert.equal(first.said.length, 1, 'no private data here: one sentence'); assert.ok((await first.s.joinAsNew({ contractAddress: ADDR, privateStateId: 'voter', compiledContract: SPEC.compiledContract }, { votes: 0, secret: 'mine' })).ok); first.s.stop();
   const again = await page(p, d, code, gives); assert.equal(gone(io), 0, 'stopped for the backup'); assert.ok(!again.button.disabled, `${f}: the button is back`); await again.onBackupButton(); assert.equal(again.asked.length, 1); again.s.stop();
-  const third = await page(p, d, code, gives); assert.equal(gone(io), 1, `${f}: ${third.said.at(-1)}`); assert.ok(!third.button.disabled); third.s.stop();
+  const last = await again.s.makeBackup(); assert.ok(last.ok); if (!last.ok) throw 0; const third = await page(p, d, code, gives); assert.equal(gone(io), 1, `${f}: ${third.said.at(-1)}`); assert.ok(!third.button.disabled); third.s.stop();
+  // a new device with that file: its first press stops once (I273) and says "press again"
+  const io2 = gone(io), nd = new Device(io), empty = await page(p, nd, code, gives); assert.ok((await empty.s.restoreBackup(last.file, last.code)).ok); empty.s.stop(); const held = await page(p, nd, code, gives); assert.equal(gone(io), io2); assert.match(held.said.at(-1)!, /press again/); assert.ok(!held.button.disabled, `${f}: told to press again, and the button is off`); held.s.stop();
 }
 ok('the short examples of README and REFERENCE, both languages, run as they stand: they start with the default, the press waits for the backup, its button makes one, the press goes');
 console.log(`docs run unit: ${passed} ok`);
