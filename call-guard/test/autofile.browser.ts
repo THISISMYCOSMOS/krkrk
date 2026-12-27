@@ -34,7 +34,7 @@ const until = async (f: () => Promise<boolean>, what: string) => { for (let i = 
 try {
   const one = await browser.newContext(); let p = await open(one);
   await run(p, 'begin'); const k = await run(p, 'keep'); assert.ok(k.ok, k.advice); assert.equal(await run(p, 'auto'), 'on');
-  await run(p, 'vote', 0); await p.close(); p = await open(one); assert.equal(await run(p, 'auto'), 'on', 'after a reload, without a press');
+  assert.equal(await run(p, 'vote', 0), true); await new Promise((r) => setTimeout(r, 1_000)); /* (that the page had the answer is noted a moment later: closed before that, the same vote is held once, I50) */ await p.close(); p = await open(one); assert.equal(await run(p, 'auto'), 'on', 'after a reload, without a press');
   const before = (await run(p, 'inFile')) as string; for (let i = 0; i < 5; i++) assert.equal(await run(p, 'vote', i), true);
   await until(async () => (await run(p, 'notices')).at(-1) == null, 'no notice left');
   const seen = await run(p, 'seen'), file = await run(p, 'inFile'); assert.notEqual(file, before);
