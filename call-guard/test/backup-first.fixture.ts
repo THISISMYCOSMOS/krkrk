@@ -2,7 +2,7 @@
 // slow, silent, broken or lying; and what the outside saw: whether the envelope that is there at a hand-over holds that very request.
 import assert from 'node:assert/strict';
 import { ADVICE_CODES } from '../start/advice.ts';
-import { autoFile, type AutoRecord, type AutoStore } from '../start/autofile.ts';
+import { autoFolder, type AutoRecord, type AutoStore, type DirHandleLike } from '../start/autofile.ts';
 import type { KeptKey, KeyStore } from '../start/place.ts';
 import type { BackupNeed, BackupStore, Joined, JoinSpec, StartOptions, StartSession } from '../start/index.ts';
 import { openBox } from '../portable/index.ts';
@@ -36,19 +36,31 @@ export class Shelf {
   }
   get text(): string { return [...this.data.values()].at(-1)?.text ?? ''; }
 }
-/** A file as the browser gives it: what is written appears at close(), all of it or nothing. */
+/** A folder as the browser gives it: what is written to a file appears at close(), all of it or nothing. Devices that have the same one here share it. */
 export class Paper {
-  text = ''; permission = 'granted'; onAsk = 'granted'; asked = 0; picked = 0; closed = false; delay = 0; /** What is wrong with the disk it is on: no write, or one that leaves the file as it was. */ broken: 'write' | 'loses' | undefined;
-  /** Instead of onAsk: a person who takes their time. */ ask: (() => Promise<string>) | undefined; record: AutoRecord | null = null; /** The page that has the handle now. */ life: Life | undefined;
-  /** make: autoFile() of another version. */
-  file(life?: Life, make = autoFile) {
-    const p = this; p.life = life; const handle = {
-      async getFile() { const t = p.text; return { size: t.length, text: async () => t }; },
-      async createWritable() { if (p.broken === 'write') throw Object.assign(new Error('the disk is read-only'), { name: 'NoModificationAllowedError' }); let next = ''; return { async write(x: unknown) { next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); if (p.broken !== 'loses') p.text = next; } }; },
+  files = new Map<string, string>(); /** The file that was written last. */ last = 'none.cgbackup'; permission = 'granted'; onAsk = 'granted'; asked = 0; picked = 0; closed = false; delay = 0; /** What is wrong with the disk it is on: no write, or one that leaves the file as it was. */ broken: 'write' | 'loses' | undefined; /** Deleted or moved away. */ away = false; /** Files that cannot be read. */ locked = new Set<string>();
+  /** Instead of onAsk: a person who takes their time. */ ask: (() => Promise<string>) | undefined; /** Which folder each device was given. */ records = new Map<object, AutoRecord | null>(); /** The page that has the handle now. */ life: Life | undefined;
+  get text(): string { return this.files.get(this.last) ?? ''; } set text(t: string) { this.files.set(this.last, t); }
+  handle(): DirHandleLike {
+    const p = this, no = (name: string) => Object.assign(new Error(name), { name }), here = () => { if (p.away) throw no('NotFoundError'); };
+    return {
+      async *values() { here(); yield { kind: 'directory', name: 'holiday' }; for (const name of [...p.files.keys()]) yield { kind: 'file', name }; },
+      async getFileHandle(name, o) {
+        here(); if (!p.files.has(name)) { if (!o?.create) throw no('NotFoundError'); if (p.broken === 'write') throw no('NoModificationAllowedError'); p.files.set(name, ''); }
+        return {
+          async getFile() { here(); if (p.locked.has(name)) throw no('NotReadableError'); const t = p.files.get(name); if (t === undefined) throw no('NotFoundError'); return { text: async () => t }; },
+          async createWritable() { if (p.broken === 'write') throw no('NoModificationAllowedError'); let next = ''; return { async write(x) { next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); here(); if (p.broken !== 'loses') { p.files.set(name, next); p.last = name; } } }; },
+        };
+      },
+      async removeEntry(name) { here(); if (!p.files.delete(name)) throw no('NotFoundError'); },
       queryPermission: async () => p.permission, async requestPermission() { p.asked++; return p.permission = p.ask ? await p.ask() : p.onAsk; },
     };
-    const store: AutoStore = { async get() { life?.live(); return p.record; }, async set(r, was) { life?.step('handle record'); if (was !== undefined && p.record?.id !== was) return false; p.record = r; return true; } };
-    return make(store, async () => { p.picked++; if (p.closed) throw Object.assign(new Error('closed'), { name: 'AbortError' }); p.text = ''; return handle as any; });
+  }
+  /** who: the device, when several share this one (its `made`: it is the same one after its process died). */
+  file(life?: Life, who: object = this) {
+    const p = this; p.life = life;
+    const store: AutoStore = { async get() { life?.live(); return p.records.get(who) ?? null; }, async set(r) { life?.step('handle record'); p.records.set(who, r); } };
+    return autoFolder(store, async () => { p.picked++; if (p.closed) throw Object.assign(new Error('closed'), { name: 'AbortError' }); return p.handle(); });
   }
 }
 
@@ -68,9 +80,9 @@ export class Person {
   }
   async open(d: Device, o: { hooks?: Hooks; store?: boolean; paper?: Paper; opts?: Partial<StartOptions>; more?: More } = {}): Promise<Page> {
     const notices: (string | null)[] = [], texts: string[] = [], needs: BackupNeed[] = [], hooks = o.hooks ?? {}, was = hooks.beforeSubmit;
-    hooks.beforeSubmit = () => { const text = o.paper ? o.paper.text : o.store === false ? this.files.at(-1) ?? '' : this.shelf.text, tx = d.life.handing; this.went.push({ tx, held: this.holds(text, tx), file: !!o.paper }); was?.(); };
+    hooks.beforeSubmit = () => { const texts = o.paper ? [...o.paper.files.values()] : [o.store === false ? this.files.at(-1) ?? '' : this.shelf.text], tx = d.life.handing; this.went.push({ tx, held: Promise.all(texts.map((t) => this.holds(t, tx))).then((x) => x.includes(true)), file: !!o.paper }); was?.(); };
     const keys: KeyStore = { get: async () => { d.life.live(); return this.keys.get(d) ?? null; }, set: async (k) => { d.life.step('key'); this.keys.set(d, k); } };
-    const s = await d.open(hooks, { keys, ...(o.paper ? { autoFile: o.paper.file(d.life) } : {}), ...o.more, timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, fileMs: 5_000, laterMs: 3_000, retryMs: 40, tidyMs: 10, ...o.more?.timing },
+    const s = await d.open(hooks, { keys, ...(o.paper ? { autoFile: o.paper.file(d.life, d.made) } : {}), ...o.more, timing: { waitMs: 1_500, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5, fileMs: 5_000, laterMs: 3_000, retryMs: 40, tidyMs: 10, ...o.more?.timing },
       opts: { backup: 'first', onBackupNeeded: (n) => { needs.push(n); if (n.cancel && this.saves) void s.setUpBackup({ saveFile: async (f) => { this.files.push(await f.text()); } }); }, onBackup: (a) => { notices.push(a?.code ?? null); texts.push(a?.text ?? ''); }, ...(o.store === false || o.paper ? {} : { backupStore: this.shelf.for(d.life) }), ...o.opts } });
     return Object.assign(s, { notices, texts, needs });
   }

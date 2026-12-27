@@ -290,9 +290,9 @@ export function createBackups(d: BackupDeps) {
         const ours = w !== undefined && w.place === await placeOf(k.code); if (ours && !knows(k, w, hash) && (d.first || !store.apart)) { if (store.apart && w.device === k.device) await anew(); return 'other'; }
         return !store.apart || name !== undefined || (ours && knows(k, w, hash)) ? 'old' : anew(); // (backup: 'remind' stops nothing: each device has its own file, and that is all)
       } catch (e) {
-        if ((e as Error)?.name !== 'Unreadable') throw e;
-        try { const o = JSON.parse(text) as { format?: unknown; v?: unknown }; if (o?.format === 'call-guard-backup' && o.v !== 2) return d.first || !store.apart ? 'other' : name === undefined ? anew() : 'old'; } catch { /* no JSON */ } // a later version's
-        return !store.apart ? 'old' : name === undefined ? anew() : 'unread';
+        if ((e as Error)?.name !== 'Unreadable') throw e; if (store.apart) return name === undefined ? anew() : 'unread';
+        try { const o = JSON.parse(text) as { format?: unknown; v?: unknown }; if (o?.format === 'call-guard-backup' && o.v !== 2) return 'other'; } catch { /* no JSON */ } // a later version's
+        return 'old';
       }
     },
   });
@@ -927,7 +927,7 @@ export function createBackups(d: BackupDeps) {
     // another device went on, and what is there now is not of it: nothing there makes this device the one that goes on
     if (mine?.other === its && !fresh.length && !there?.unread) { warned = its; return no({ code: 'changed-elsewhere', what: 'otherLost' }); }
     if (!there) { const k = mine && isThere(mine) && !folder_ ? await known() : null; if (folder_ && had?.place !== at) await d.auto!.off(); return no(k?.other ? elsewhere(k)! : { code: 'backup-not-found', ...(folder_ ? { what: 'notInFolder' as const } : {}) }); }
-    if (!there.all.length) return no({ code: 'backup-unreadable', what: folder_ ? 'folderUnread' : 'storeDamaged' }, there.error);
+    if (!there.all.length) return no((there.error as { why?: string })?.why === 'newer' ? { code: 'app-outdated', what: 'newerFile' } : { code: 'backup-unreadable', what: folder_ ? 'folderUnread' : 'storeDamaged' }, there.error);
     if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread)) { toldOf.add(there.unread); return no(UNREAD); }
     const { text, hash, writer: w } = newest(fresh.length ? fresh : there.all);
     if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile) { toldLeft = text; return no({ code: 'backup-older', what: 'leftBehind' }); }

@@ -4,7 +4,6 @@
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { openBox } from '../portable/index.ts';
-import { autoFile } from '../start/autofile.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, PW, fakeChain, fakeFind, fakeProviders, fakeSdk, type Hooks } from './start.fixture.ts';
 import { SPEC as DEPLOY, memoryWorld, pageLiveness, sent, type Device as Any } from './deploy.fixture.ts';
@@ -267,26 +266,11 @@ test('I209 a store that cannot keep two devices apart is refused before a reques
   const h = world(); h.p.shelf.byText = (t) => `${t.length}-${t.slice(-40)}`; const e = await h.p.open(h.d); await h.p.ready(e); const ce = await fresh(e); for (const x of ['1', '2', '3']) assert.equal(said(await ce.vote(x)), 'ok', 'a version made from the text'); e.stop();
 });
 
-test('the file window: another device of the same account writes into the file of this one: stopped, kept, told once more before going on beside it', async () => {
-  const { io, p, d } = world(), paper = new Paper(), a = await p.open(d, { paper }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(30); const B = new Device(io), b = await p.open(B, { paper }); paper.record = null; assert.ok((await b.restoreBackup(paper.text, code)).ok);
-  const mine = { ...paper.record! }; void mine; assert.ok((await b.setUpBackup({ with: 'window' })).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); await wait(30); b.stop(); const text = paper.text, n = sent(io).length;
-  // A's own record of the file: it did not write what is there now
-  paper.record = { ...paper.record!, id: 'a', wrote: ['0'.repeat(64)] }; a.stop(); const a2 = await p.open(d, { paper }), c2 = await join(a2); assert.equal(said(await c2.vote('2')), STOP.other); assert.equal(sent(io).length, n); await until('said', () => a2.notices.at(-1) === 'changed-elsewhere'); assert.match(plain(a2.texts.at(-1)!), /writes the backup file you chose/); a2.stop();
-  paper.text = ''; const a3 = await p.open(d, { paper }), c3 = await join(a3); assert.equal(said(await c3.vote('2')), STOP.other, 'the file was emptied: it is still true'); const one = await a3.setUpBackup(); assert.ok(!one.ok); assert.match(one.advice.text, /once more/); assert.equal(said(await c3.vote('2')), STOP.other);
-  // that file, restored here, and a new file: this device goes on
-  assert.ok((await a3.restoreBackup(text, code)).ok); assert.equal((await state(a3)).votes, 2); assert.equal(said(await c3.vote('3')), STOP.gone, 'it needs a file of its own'); paper.record = null; assert.ok((await a3.setUpBackup()).ok); assert.equal(said(await c3.vote('3')), 'ok'); a3.stop();
-});
-test('the file window, without a backup since: another device goes on with that file all the same: stopped, and told', async () => {
-  const { io, p, d } = world(), paper = new Paper(), a = await p.open(d, { paper }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(30); assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); a.stop();
-  const b = await p.open(new Device(io), { paper }); paper.record = null; assert.ok((await b.restoreBackup(paper.text, code)).ok); assert.ok((await b.setUpBackup({ with: 'window' })).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); await wait(30); b.stop(); const n = sent(io).length;
-  paper.record = { ...paper.record!, id: 'a', wrote: ['0'.repeat(64)] }; const a2 = await p.open(d, { paper }), c2 = await join(a2); await until('told', () => a2.notices.at(-1) === 'changed-elsewhere'); assert.equal(said(await c2.vote('3')), STOP.other); assert.equal(sent(io).length, n); a2.stop();
-});
-test('the file window: a first request with the permission refused, or a file that is not this device\'s, is told what to do, and before the wallet', async () => {
+test('the folder window: a first request with the permission refused is told what to do, and before the wallet', async () => {
   const { p, d } = world(), paper = new Paper(); let asked = 0; const s = await p.open(d, { paper, hooks: { asked: () => { asked++; } } }); await p.ready(s); const c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); await wait(30); const n = asked;
-  paper.permission = 'prompt'; paper.onAsk = 'denied'; const c2 = await fresh(s, SPEC2), r = await c2.vote('1'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /does not allow writing/); assert.ok(r.setUp, 'the button is where it is allowed'); assert.equal(asked, n);
-  paper.permission = 'granted'; paper.text = 'something else'; const q = await c2.vote('1'); assert.equal(said(q), STOP.gone); assert.match(plain(q.advice.text), /not last written by this device/); assert.ok(q.setUp); assert.equal(asked, n); assert.equal(paper.text, 'something else'); s.stop();
+  paper.permission = 'prompt'; paper.onAsk = 'denied'; const c2 = await fresh(s, SPEC2), r = await c2.vote('1'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /does not allow writing/); assert.ok(r.setUp, 'the button is where it is allowed'); assert.equal(asked, n); s.stop();
 });
-test('the browser is not asked for a file\'s permission by a press that is stopped anyway', async () => {
+test('the browser is not asked for a folder\'s permission by a press that is stopped anyway', async () => {
   const { p, d } = world(), paper = new Paper(), s = await p.open(d, { paper }), b = await s.setUpBackup(); assert.ok(b.ok); const c = await fresh(s); paper.permission = 'prompt'; const r = await c.vote('1'); assert.equal(said(r), STOP.gone); assert.match(r.advice.text, /wrote the recovery code down/); assert.equal(paper.asked, 0); s.stop();
 });
 test('the refused write says whose envelope is there: heard although the store does not answer the next question', async () => {

@@ -966,8 +966,8 @@ export const SAY = {
   },
   /** 'backup-gap' (I293): a file of this account in the folder cannot be read, and only a person knows whether another device was used. */
   unreadBeside: {
-    ko: '백업 폴더에 아직 읽을 수 없는 백업 파일이 있어서 아무것도 보내거나 바꾸지 않았어요. 폴더가 동기화되는 중일 수 있고, 다른 기기의 더 새로운 백업일 수도 있어요. 다른 기기에서도 썼다면 동기화가 끝난 뒤에 다시 눌러 주세요. 아니라면 지금 다시 눌러 그 파일 없이 계속하세요.',
-    en: 'There is a backup file in the backup folder that cannot be read yet, so nothing was sent or changed. The folder may still be syncing, and it can be a newer backup of another device. If you used another device as well, wait until the folder is synced and press again then. If not, press again now to go on without that file.',
+    ko: '백업 폴더에 지금 읽을 수 없는 백업 파일이 있어서 아무것도 보내거나 바꾸지 않았어요. 폴더가 아직 동기화되는 중이거나, 이 앱의 새 판이 만든 파일일 수 있어요. 다른 기기의 더 새로운 백업일 수도 있으니, 다른 기기에서도 썼다면 동기화가 끝난 뒤에 이 페이지를 새로 고치고 다시 눌러 주세요. 아니라면 지금 다시 눌러 그 파일 없이 계속하세요.',
+    en: 'There is a backup file in the backup folder that cannot be read now, so nothing was sent or changed. The folder may still be syncing, or a newer version of this app made the file. It can be a newer backup of another device: if you used another device as well, wait until the folder is synced, reload this page and press again. If not, press again now to go on without that file.',
   },
   /** 'backup-unreadable' and 'backup-not-found', from the folder. */
   folderUnread: {
