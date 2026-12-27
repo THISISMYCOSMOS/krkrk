@@ -3089,9 +3089,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.call.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.s-old]",
+   "says": "already-done saved"
   },
   "n.call.v-silent": {
    "status": "kept",
@@ -3287,9 +3288,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "n.plain.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.s-old]",
+   "says": "already-done saved"
   },
   "n.plain.v-silent": {
    "status": "kept",
@@ -3485,9 +3487,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.batch.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.s-old]",
+   "says": "already-done saved"
   },
   "n.batch.v-silent": {
    "status": "kept",
@@ -3683,7 +3686,7 @@
   },
   "n.deploy.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
+   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
    "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.deploy.v-silent": {
@@ -3879,7 +3882,7 @@
   },
   "n.key.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
+   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
    "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.key.v-silent": {
@@ -4079,7 +4082,7 @@
   },
   "n.pay.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
+   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
    "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.pay.v-silent": {
@@ -4280,7 +4283,7 @@
   },
   "n.steps.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
+   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요",
    "at": "start/node.ts :: <name>-call-guard/journal"
   },
   "n.steps.v-silent": {
@@ -4477,9 +4480,10 @@
    "says": "no file state-missing > (place: backup-ready)"
   },
   "n.backup.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.s-old]",
+   "says": "file backup-made > (place: backup-ready)"
   },
   "n.backup.v-silent": {
    "status": "kept",
@@ -4624,7 +4628,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.p-same]",
-   "says": "(opened: saved) > restored > previous-call-open > already-done saved"
+   "says": "(opened: saved) > previous-call-open > restored > already-done saved"
   },
   "n.restore.p-diff": {
    "status": "kept",
@@ -4675,9 +4679,10 @@
    "says": "restored > already-done saved"
   },
   "n.restore.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.s-old]",
+   "says": "restored > (it was said to be saved)"
   },
   "n.restore.v-silent": {
    "status": "kept",
@@ -4865,9 +4870,10 @@
    "says": "ok > (join: state-missing) > joined > (then restored: backup-parted)"
   },
   "n.adopt.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.adopt.s-old]",
+   "says": "already-done saved"
   },
   "n.adopt.v-silent": {
    "status": "never",
@@ -5053,9 +5059,10 @@
    "says": "ok > (join: state-missing) > joined > (then restored: restored)"
   },
   "n.first.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.s-old]",
+   "says": "(join-failed) > already-done saved"
   },
   "n.first.v-silent": {
    "status": "never",
@@ -5249,9 +5256,10 @@
    "says": "(nothing)"
   },
   "n.recover.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.s-old]",
+   "says": "(saved)"
   },
   "n.recover.v-silent": {
    "status": "kept",
@@ -5447,9 +5455,10 @@
    "says": "restored > (the value is there)"
   },
   "n.result.s-old": {
-   "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.s-old]",
+   "says": "(the value is there)"
   },
   "n.result.v-silent": {
    "status": "kept",
@@ -5648,8 +5657,8 @@
   },
   "n.cancel.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "why": "예전 판이 요청을 만들고 있는 동안에는 옮겨 오기가 문장과 함께 멈춰요. 넘긴 요청만 넘어오고, 그것은 그만둘 수 없어요",
+   "at": "start/adopt.ts :: the version before is at work"
   },
   "n.cancel.v-silent": {
    "status": "kept",
@@ -5844,8 +5853,8 @@
   },
   "n.docs.s-old": {
    "status": "never",
-   "why": "0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요(\"옮겨 오기\" 줄)",
-   "at": "start/node.ts :: <name>-call-guard/journal"
+   "why": "START-NODE의 예시는 새로 만드는 앱이에요. 쓰던 앱을 옮기는 것은 \"옮겨 오기\" 줄이 봐요",
+   "at": "docs/START-NODE.md :: callTx.vote(choice)"
   },
   "n.docs.v-silent": {
    "status": "kept",
@@ -5946,8 +5955,9 @@
    "line": "console.log("
   },
   "x.harness.models": {
-   "status": "blank",
-   "why": "변이가 시험을 빨갛게 하는지(기준 9)로만 봐요. 저장소의 모양이나 \"값 없음\"을 0으로 세는지 보는 검사는 없어요"
+   "status": "kept",
+   "test": "test/models.unit.ts",
+   "line": "the model sees it"
   },
   "x.api.recipient": {
    "status": "kept",

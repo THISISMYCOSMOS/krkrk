@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fork } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { tmpdir } from 'node:os';
+import { tempDir } from './tmp.ts';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Level } from 'level';
@@ -13,7 +13,7 @@ import { fileCopies, folderStore, levelIn, WrongPasswordError } from '../start/f
 import { fileLocks } from '../start/filelocks.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 
-const HERE = fileURLToPath(import.meta.url), tmp = () => fs.mkdtempSync(path.join(tmpdir(), 'cg-files-')), ok = (m: string) => console.log(`ok ${m}`), PW = 'Files-Test-Pass!x9Q';
+const HERE = fileURLToPath(import.meta.url), tmp = () => tempDir('cg-files-'), ok = (m: string) => console.log(`ok ${m}`), PW = 'Files-Test-Pass!x9Q';
 const BOX = (x: unknown) => JSON.stringify({ format: 'call-guard-backup', v: 2, x }), ID = 'a'.repeat(52);
 
 if (process.argv[2] === 'level') { // opens, writes and closes like the official provider, as fast as it can

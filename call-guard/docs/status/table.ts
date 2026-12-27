@@ -52,7 +52,7 @@ export const EXTRA: Record<string, { what: string; test: string; line: string } 
   'x.tool.audit': { what: 'audit: 놓침과 잘못 짚음', test: 'test/audit.unit.ts', line: 'C-call-no-journal' },
   'x.tool.flow': { what: 'flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음', test: 'test/flow.run.ts', line: 'console.log(' },
   'x.tool.lab': { what: 'lab: 끊은 칸이 정말 끊겼는지 스스로 봄', test: 'test/lab/injection.unit.ts', line: 'console.log(' },
-  'x.harness.models': { what: '모델 시험과 측정 스크립트가 위험한 것을 기대값으로 굳히지 않음', blank: '변이가 시험을 빨갛게 하는지(기준 9)로만 봐요. 저장소의 모양이나 "값 없음"을 0으로 세는지 보는 검사는 없어요' },
+  'x.harness.models': { what: '모델 시험 여섯이 저마다 심은 고장 하나를 알아봄', test: 'test/models.unit.ts', line: 'the model sees it' },
   'x.api.recipient': { what: '받는 사람의 암호 키를 넘기는 호출', test: 'test/start.unit.ts', line: 'callTxWith: the recipient key is passed on' },
   'x.api.assert': { what: '회로가 막은 요청(assert)', test: 'test/accept.unit.ts', line: 'I142: a failed assert is contract-refused' },
   'x.api.release': { what: '보내지 않은 거래가 지갑 코인을 묶어 두지 않음', test: 'test/release.unit.ts', line: 'cancelled while the wallet was asked: released' },

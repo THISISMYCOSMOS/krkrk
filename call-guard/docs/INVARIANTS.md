@@ -227,6 +227,13 @@
 | I254 | 제 페이지가 하던 일은 기다려요. 그 일 때문에 거절하지 않아요 **(새로, 0.2.0, 시작 길, 조각)** |
 | I255 | 아무도 답하지 않을 수 있는 물음을 끝없이 기다리지 않아요 **(새로, 0.2.0, vault, 시작 길)** |
 | I256 | "백업이 준비됐어요"는 한 번 쓰고 그대로 되읽은 뒤에만 말해요 **(새로, 0.2.0, 시작 길)** |
+| I260 | 말없이 두 번 들어간 요청은 한 번에 하나씩 다 말해요 **(새로, 0.2.0, 조각, 시작 길)** |
+| I261 | 예전 일지가 있을 수 있는데 못 봤으면 시작 길로 넘어가지 않아요 **(새로, 0.2.0, 시작 길)** |
+| I262 | 계정이 바뀐 것을 볼 수 없는 guard는 한 번 말해요 **(새로, 0.2.0, 조각)** |
+| I263 | 살아 있는 것이 확실한 주인의 잠금은 오래됐다고 깨지 않아요 **(새로, 0.2.0, Linux의 파일 일지)** |
+| I264 | 폴더를 다른 컴퓨터가 쓰고 있으면 말해요 **(새로, 0.2.0, Node 시작 길)** |
+| I265 | 자동 백업 파일은 닫기 직전에 다시 보고, 쓴 뒤에 되읽어요 **(새로, 0.2.0, 시작 길)** |
+| I266 | 적어 둔 표시만 깨졌으면 그 표시만 새로 시작해요. 멀쩡한 데이터를 옆에 두지 않아요 **(새로, 0.2.0, vault, 시작 길)** |
 
 ---
 
@@ -1746,6 +1753,51 @@
 - **지키는 곳:** `start/place.ts` `tryText`·`tries`·`holds`, `start/autofile.ts`, `start/backup.ts`. **검사:** `ready.unit.ts`(저장소, 파일, Node 폴더), `backup-two.unit.ts` I209; 변이 L23–L32, L34.
 - **남은 틈:** 손으로 받거나 공유한 파일이 정말 저장됐는지는 브라우저가 말하지 않아요.
 
+### I260. 말없이 두 번 들어간 요청은 한 번에 하나씩 다 말해요 (새로, 0.2.0)
+
+- **형식:** 못 들은 착지 표시가 같은 요청에 `n`개면, 다시 누를 때마다 표시 **하나**를 말하고 지움. `n`개를 다 말하기 전에는 새로 보내지 않음. 남은 수는 `SettleResult.more`와 문장으로 말함.
+- **왜:** 가장 새것 하나를 말하면서 표시를 모두 지웠어요. 두 번 들어간 사람이 한 번으로 알았어요.
+- **지키는 곳:** `src/guard.ts` `checkAside`. **검사:** `invariants.prop.ts`(고정한 예와 모델), `told.unit.ts`; `real.mutants.ts` L40부터.
+
+### I261. 예전 일지가 있을 수 있는데 못 봤으면 시작 길로 넘어가지 않아요 (새로, 0.2.0)
+
+- **형식:** `join({ adopt })`은 `adopt.journal`(저장소 또는 `null`)이 없으면 거절. 저장소를 주면 그 계약의 끝나지 않은 요청과 못 들은 표시를 먼저 옮기고, 그다음에 상태를 적음. 읽지 못하거나 예전 페이지가 아직 일하면 문장과 함께 거절하고, 그 뒤의 `joinAsNew()`와 `adopt` 없는 `join()`도 넘어가지 않음.
+- **왜:** 예전 앱의 일지는 다른 이름에 있어서, 상태만 옮기면 이미 들어간 요청을 모르고 또 보냈어요.
+- **지키는 곳:** `start/adopt.ts` `bringCalls`, `src/guard.ts` `bring`, `start/index.ts`. **검사:** `oldjournal.unit.ts`(Node와 브라우저, 쓰기 1–18번마다 끊김), `situations.node.unit.ts`의 `s-old` 아홉 칸.
+- **남은 틈:** `journal: null`은 앱의 말이에요. 일지가 있는데 없다고 적으면 알 길이 없어요. `adopt`을 아예 안 적은 앱도 같아요.
+
+### I262. 계정이 바뀐 것을 볼 수 없는 guard는 한 번 말해요 (새로, 0.2.0)
+
+- **형식:** `createCallGuard`에 `scopeNow`가 없으면 프로그램마다 한 번 `CALL_GUARD_NO_SCOPE_NOW` 경고. 요청은 전처럼 감.
+- **지키는 곳:** `src/say-scope.ts`. **검사:** `pieces.unit.ts`(Node와 브라우저 입구).
+
+### I263. 살아 있는 것이 확실한 주인의 잠금은 오래됐다고 깨지 않아요 (새로, 0.2.0, Linux)
+
+- **형식:** 잠금의 주인과 pid와 시작한 시각이 같은 프로세스가 지금 있으면 `stale` = 거짓. 나이는 보지 않음.
+- **왜:** 30분 넘게 멈춘 프로세스의 잠금을 남이 깨면, 깨어났을 때 둘이 썼어요.
+- **지키는 곳:** `src/lock/owner.ts` `surelyAlive`, `src/journal/file.ts`. **검사:** `pieces.unit.ts`(실제 프로세스를 SIGSTOP).
+- **남은 틈:** macOS와 Windows는 시작한 시각을 알려 주지 않아서 전처럼 30분이에요. 다른 컴퓨터의 주인도 같아요. Linux에서는 멈춘 프로세스가 끝나거나 깰 때까지 남이 기다려요(`busy`).
+
+### I264. 폴더를 다른 컴퓨터가 쓰고 있으면 말해요 (새로, 0.2.0, Node)
+
+- **형식:** 시작 길은 자기 기록을 5초마다 새로 적음. 시작한 뒤 12.5초 사이에 다른 컴퓨터의 기록이 움직이면 `CALL_GUARD_OTHER_HOST` 경고. 시계를 견주지 않고 움직이는지만 봄.
+- **왜 거절하지 않나:** 컨테이너를 새로 띄우면 컴퓨터 이름이 바뀌고 앞의 기록이 남아요. 시작할 때는 죽은 것인지 알 수 없어요.
+- **지키는 곳:** `start/filelocks.ts` `levelPresence`. **검사:** `pieces.unit.ts`.
+- **남은 틈:** 12.5초보다 먼저 끝나는 프로그램은 못 봐요. 말할 뿐 막지는 못해요.
+
+### I265. 자동 백업 파일은 닫기 직전에 다시 보고, 쓴 뒤에 되읽어요 (새로, 0.2.0)
+
+- **형식:** 새 글을 다 적은 뒤 `close()` 바로 앞에서 파일을 다시 읽음. 다른 기기의 것이면 `abort()`하고 `auto-backup-other`. 닫은 뒤 되읽은 것이 쓴 것과 다르면 썼다고 하지 않음.
+- **지키는 곳:** `start/autofile.ts` `write`. **검사:** `autofile.unit.ts`.
+- **남은 틈:** `close()` 안에서 들어온 것은 덮어요. 브라우저에 "그대로일 때만 바꾸기"가 없어요. 기기마다 파일 하나로 하면 없앨 수 있어요. 이번 판은 파일 하나로 해요.
+
+### I266. 적어 둔 표시만 깨졌으면 그 표시만 새로 시작해요 (새로, 0.2.0)
+
+- **형식:** 기록 `backup`·`news`·`adopted`·`going`·`fresh`가 깨졌고 읽을 사본도 없으면 그 기록만 비우고 시작. `deploys`·`steps`·`payments`·`closed`와 vault의 목록은 전처럼 거절(비우면 두 번 보낼 수 있음).
+- **왜:** 알림을 봤다는 표시 하나가 깨져도 시작하지 않았고, 남은 길인 `setAside`는 멀쩡한 비공개 데이터까지 옆에 뒀어요.
+- **지키는 곳:** `vault/vault.ts` `record(…, { anew })`, `start/index.ts` `NOTES`. **검사:** `aside.unit.ts`, `copies.unit.ts`.
+- **남은 틈:** `backup` 기록이 깨지면 "다른 기기가 이어 쓰고 있다"는 표시도 없어져요. 다음 요청 전에 백업부터 다시 준비하게 해요.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
@@ -1753,7 +1805,7 @@
 | ID | 검사 종류 | 시험 이름 (또는 실행 중 검사) | 남은 틈 / 기계로 안 봄 |
 |---|---|---|---|
 | I1 | prop, reg, unit, runtime, model | prop `I1 delete only with chain proof…`, `I1 time-monotone…`, `I1 FailEntirely…`; reg `indexer: time from R1…`; unit `calltx.unit.ts` 6–6d, `settle.unit.ts`; runtime `checkDecision`; model | 인덱서 전제(I250), 거절 문구 |
-| I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더(경고, I226), 다른 호스트 30분 한도 |
+| I2 | prop, runtime, model, 2proc | prop `I2/I8 save only on SucceedEntirely…`; runtime `checkDecision`; model `external`; `twoproc.ts` 덮어쓰기 감지기(50/50 × 3 × 2) | 다른 일지 폴더(경고, I226), 다른 호스트 30분 한도(시작 길은 경고, I264) |
 | I3 | runtime, unit, model | runtime `checkSubmittable`; unit `journal.unit.ts` "I3 file journal"(소금·create = 임시 fsync → link → 디렉터리 fsync); model 가짜 노드 | 실제 기계의 전원(디스크 그림으로는 80번, `powercut.node.ts`), 디렉터리 fsync 못 하는 곳, `link()` 못 하는 파일 시스템(던짐) |
 | I4 | runtime, model | runtime `checkSubmittable`; model 일지 `put`·노드; S8: unit `calltx.unit.ts` 31절 실제 ledger-v9 거래가 `loadSdk().inspect`를 지남(식별자 전부, 밀리초 TTL); 변이 X97·X98 | — |
 | I5 | runtime, reg, unit, model | runtime `invariant('I5')`; reg `I5 runtime`; unit `settle.unit.ts` "I5 resolve", `calltx.unit.ts` 13, "I31 remove fails before deleting, after the save …"(삭제 실패 뒤에도 `stored` + `journal` 칸) | — (0.1.0 코드는 삭제만 실패해도 `offline`이었어요, I31로 고침) |

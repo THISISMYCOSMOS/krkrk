@@ -1,11 +1,11 @@
 // Journal file: encrypted, survives a reopen, one open entry per private state, bad files reported not thrown.
 // node test/journal.unit.ts
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore, JournalUnreadableError, keyOf } from '../src/journal.ts';
-const dir = mkdtempSync(path.join(tmpdir(), 'cg-'));
+import { tempDir } from './tmp.ts';
+const dir = tempDir('cg-');
 const secret = new Uint8Array([0xde, 0xad, 0xbe, 0xef, 1, 2, 3, 4]);
 const key = keyOf('c', 'votingPrivateState');
 const e = { key, id: 'x1', contractAddress: 'c', privateStateId: 'votingPrivateState', circuitId: 'voteCommit', phase: 'built' as const,
@@ -42,7 +42,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
   fs.linkSync = (a: string, b: string) => { if (/\.entry$|salt$/.test(String(b))) log.push(`link:${String(b).endsWith('salt') ? 'salt' : 'entry'}`); return orig.linkSync(a, b); };
   syncBuiltinESMExports();
   try {
-    const d2 = mkdtempSync(path.join(tmpdir(), 'cg-sync-')); const s2 = new FileJournalStore(d2, 'correct horse battery');
+    const d2 = tempDir('cg-sync-'); const s2 = new FileJournalStore(d2, 'correct horse battery');
     assert.deepEqual(log, ['fsync:tmp', 'link:salt', 'fsync:dir'], `salt: ${log}`); log.length = 0;
     const e2 = { ...e, key: keyOf('c', 'sync') };
     await s2.create(e2); assert.deepEqual(log, ['fsync:tmp', 'link:entry', 'fsync:dir'], `create: ${log}`);
@@ -59,7 +59,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 
 // Fable recommendation 7: an entry file moved under another key's name is unreadable (not silently another call).
 {
-  const d3 = mkdtempSync(path.join(tmpdir(), 'cg-key-')); const s3 = new FileJournalStore(d3, 'correct horse battery');
+  const d3 = tempDir('cg-key-'); const s3 = new FileJournalStore(d3, 'correct horse battery');
   const ka = keyOf('c', 'a'), kb = keyOf('c', 'b');
   await s3.create({ ...e, key: ka });
   writeFileSync(path.join(d3, `${kb}.entry`), readFileSync(path.join(d3, `${ka}.entry`), 'utf8'));
@@ -72,7 +72,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 // Fable recommendation 3: a LIVE holder keeps its hold past holdStaleMs (refreshed every holdStaleMs / 3); a holder
 // that stopped refreshing (simulated by an old timestamp from a dead run) is broken by age as before.
 {
-  const d4 = mkdtempSync(path.join(tmpdir(), 'cg-hold-'));
+  const d4 = tempDir('cg-hold-');
   const a = new FileJournalStore(d4, 'correct horse battery', { holdStaleMs: 300 });
   const b = new FileJournalStore(d4, 'correct horse battery', { holdStaleMs: 300 });
   const k = keyOf('c', 'hold');
@@ -89,7 +89,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 // Fable F2 recommendation 2: holdStaleMs must be finite and positive (Infinity/NaN used to overflow the refresh
 // interval to 1 ms); a very large finite value is clamped to setInterval's maximum (no overflow, no rewrites).
 {
-  const d5 = mkdtempSync(path.join(tmpdir(), 'cg-stale-'));
+  const d5 = tempDir('cg-stale-');
   for (const v of [Infinity, NaN, 0, -1, '600000' as any]) assert.throws(() => new FileJournalStore(d5, 'correct horse battery', { holdStaleMs: v }), /holdStaleMs must be a finite positive/, `holdStaleMs ${String(v)}`);
   const warnings: string[] = []; const onWarn = (w: Error) => warnings.push(w.name); process.on('warning', onWarn);
   const big = new FileJournalStore(d5, 'correct horse battery', { holdStaleMs: 1e12 }); // ~31 years: interval clamped
@@ -104,7 +104,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 // Fable F2 recommendation 3: a hold taken over by another process (this one was frozen past holdStaleMs) is marked
 // lost; refreshing stops and never touches the new holder's file; release leaves it alone. callTx then sends nothing.
 {
-  const d6 = mkdtempSync(path.join(tmpdir(), 'cg-lost-'));
+  const d6 = tempDir('cg-lost-');
   const a = new FileJournalStore(d6, 'correct horse battery', { holdStaleMs: 300 });
   const k = keyOf('c', 'lost'); const hf = path.join(d6, `${k}.hold`);
   const rel = await a.hold(k); assert.ok(rel); assert.equal(rel!.lost?.(), false);
@@ -118,7 +118,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 
   // the guard: the hold is taken over while the call builds -> PendingCallError before the bytes leave, entry dropped
   const { createCallGuard, PendingCallError } = await import('../src/index.ts');
-  const d7 = mkdtempSync(path.join(tmpdir(), 'cg-lostcall-'));
+  const d7 = tempDir('cg-lostcall-');
   const j = new FileJournalStore(d7, 'correct horse battery', { holdStaleMs: 60_000 });
   const store = new Map<string, any>([['ps', { n: 0n }]]); let sent = 0;
   const kk = keyOf('c1', 'ps'); const hold7 = path.join(d7, `${kk}.hold`);
@@ -154,7 +154,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
   fs.fsyncSync = (fd: number) => { if (dirSyncFails && !/\.(tmp|entry)$/.test(fdPath.get(fd) ?? '.tmp')) throw eio('fsync'); return orig.fsyncSync(fd); };
   syncBuiltinESMExports();
   try {
-    const d = mkdtempSync(path.join(tmpdir(), 'cg-release-'));
+    const d = tempDir('cg-release-');
     const a = new FileJournalStore(d, 'correct horse battery', { holdStaleMs: 60_000 });
     const b = new FileJournalStore(d, 'correct horse battery', { holdStaleMs: 60_000 });
     const k = keyOf('c', 'release'); const hf = path.join(d, `${k}.hold`);
@@ -196,7 +196,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
 {
   const S = await import('../src/seal.ts');
   assert.deepEqual(Object.keys(S).sort(), ['PBKDF2_ITERATIONS', 'decode', 'deriveKey', 'deriveTagKey', 'encode', 'newSalt', 'seal', 'tagWith', 'unseal']);
-  const d = mkdtempSync(path.join(tmpdir(), 'cg-seal-')); const pw = 'correct horse battery';
+  const d = tempDir('cg-seal-'); const pw = 'correct horse battery';
   const st = new FileJournalStore(d, pw);
   const old = { ...e, key: keyOf('c', 'sealed'), id: 's1' }; // an entry without era (as 0.1.1-rc1 wrote): read back unchanged
   await st.create(old);
@@ -218,7 +218,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
   const nfc = '비밀번호를아주길게씁니다é'.normalize('NFC'), nfd = nfc.normalize('NFD'); assert.notEqual(nfc, nfd);
   const S = await import('../src/seal.ts');
   for (const [made, typed] of [[nfc, nfd], [nfd, nfc], [nfd, nfd]]) {
-    const d = mkdtempSync(path.join(tmpdir(), 'cg-nf-')); const key = keyOf('c', 'nf');
+    const d = tempDir('cg-nf-'); const key = keyOf('c', 'nf');
     // the box as every version up to 0.1.1-rc3 sealed it: the key of the raw typed password alone
     const st0 = new FileJournalStore(d, made); await st0.create({ ...e, key, id: 'n1' });
     const salt = readFileSync(path.join(d, 'salt'), 'utf8').trim(), file = path.join(d, `${key}.entry`);
@@ -232,7 +232,7 @@ assert.equal(await s.get(keyOf('c', 'other')), null); console.log('ok empty left
   assert.deepEqual([(await deriveKeys('correct horse battery', 'ab')).length, (await deriveKeys(nfc, 'ab')).length, (await deriveKeys(nfd, 'ab')).length], [1, 2, 2], 'one key for a password with one form');
   assert.equal((await deriveKeys('가각간갇갈'.normalize('NFD'), 'ab')).length, 1, 'a form under 12 characters never made a journal');
   // the envelope
-  const d = mkdtempSync(path.join(tmpdir(), 'cg-env-')); const key = keyOf('c', 'env'); const st = new FileJournalStore(d, 'correct horse battery'); await st.create({ ...e, key, id: 'v1' });
+  const d = tempDir('cg-env-'); const key = keyOf('c', 'env'); const st = new FileJournalStore(d, 'correct horse battery'); await st.create({ ...e, key, id: 'v1' });
   const file = path.join(d, `${key}.entry`); const good = readFileSync(file, 'utf8');
   for (const [name, change] of [['another kdf', { kdf: 'argon2id' }], ['no kdf', { kdf: undefined }], ['another count', { it: 1000 }], ['no count', { it: undefined }], ['a bad count', { it: '600000' }]] as const) {
     writeFileSync(file, JSON.stringify({ ...JSON.parse(good), ...change }));

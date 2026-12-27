@@ -3,11 +3,12 @@
 // Children are this same file forked with a mode argument; every shared thing is the journal folder itself.
 import assert from 'node:assert/strict';
 import { fork, spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, readdirSync, statSync, utimesSync, readFileSync } from 'node:fs';
+import { writeFileSync, existsSync, readdirSync, statSync, utimesSync, readFileSync } from 'node:fs';
 import { tmpdir, hostname } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileJournalStore, createCallGuard, PendingCallError, keyOf, type JournalEntry } from '../src/index.ts';
+import { tempDir } from './tmp.ts';
 
 const HERE = fileURLToPath(import.meta.url);
 const PW = 'xproc-journal-password';
@@ -54,7 +55,7 @@ if (process.argv[2] === 'hold') {
 async function main() {
   // 1. Two processes churn create/put/remove on ONE key; a third (this one) samples the file: never empty, never lost.
   {
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-churn-'));
+    const dir = tempDir('xproc-churn-');
     new FileJournalStore(dir, PW); // salt first
     const N = 400;
     const kids = ['a', 'b'].map((t) => fork(HERE, ['churn', dir, t, String(N)]));
@@ -76,7 +77,7 @@ async function main() {
 
   // 2. Empty file: provable debris only when older than a minute; never removed by the guard without an id.
   {
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-empty-'));
+    const dir = tempDir('xproc-empty-');
     const j = new FileJournalStore(dir, PW);
     const key = keyOf('c', 'ps'); const f = path.join(dir, `${key}.entry`);
     writeFileSync(f, '');
@@ -97,7 +98,7 @@ async function main() {
 
   // 3. put / remove are id-conditional under the operation lock; put re-creates a removed entry only through link().
   {
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-put-'));
+    const dir = tempDir('xproc-put-');
     const j = new FileJournalStore(dir, PW);
     await j.create(entry('k', 'one'));
     await j.remove('k', 'two'); assert.equal((await j.get('k'))?.id, 'one');
@@ -111,7 +112,7 @@ async function main() {
 
   // 4. Locks: a live holder blocks; a dead pid, a lock from before boot, a garbage lock, an old other-host lock are broken.
   {
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-lock-'));
+    const dir = tempDir('xproc-lock-');
     const j = new FileJournalStore(dir, PW, { holdStaleMs: 5_000 });
     const sleeper = spawn(process.execPath, [HERE, 'sleep'], { stdio: 'ignore' });
     await sleep(100);
@@ -143,7 +144,7 @@ async function main() {
   // 4b. I30: a hold whose release failed is abandoned only in the process that held it (it re-takes the key at once);
   //     another process still sees a live pid and waits for holdStaleMs, as for any live holder.
   {
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-abandon-'));
+    const dir = tempDir('xproc-abandon-');
     const j = new FileJournalStore(dir, PW, { holdStaleMs: 60_000 });
     const { createRequire, syncBuiltinESMExports } = await import('node:module');
     const fs = createRequire(import.meta.url)('node:fs'); const rm = fs.rmSync;
@@ -163,7 +164,7 @@ async function main() {
 
   // 5. The guard holds the cross-process lock (I18): while another process holds a key, reconcile says busy and callTx refuses.
   {
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-guard-'));
+    const dir = tempDir('xproc-guard-');
     const j = new FileJournalStore(dir, PW);
     const key = keyOf('c', 'ps');
     await j.create(entry(key, 'sub', 'submitted', { txIds: ['aa'], ttl: new Date(Date.now() + 60_000).toISOString(), network: 'g' }));
@@ -186,9 +187,9 @@ async function main() {
   {
     const missing = path.join(tmpdir(), `xproc-missing-${process.pid}`);
     assert.throws(() => FileJournalStore.open(missing, PW, { readOnly: true }), /no journal folder/); assert.equal(existsSync(missing), false);
-    const bare = mkdtempSync(path.join(tmpdir(), 'xproc-bare-'));
+    const bare = tempDir('xproc-bare-');
     assert.throws(() => FileJournalStore.open(bare, PW, { readOnly: true }), /no salt file/); assert.deepEqual(readdirSync(bare), []);
-    const dir = mkdtempSync(path.join(tmpdir(), 'xproc-ro-'));
+    const dir = tempDir('xproc-ro-');
     const w = new FileJournalStore(dir, PW);
     await w.create(entry('k', 'one', 'built', { nextPrivateState: { secret: 'PLAINTEXT-MARK' } }));
     const before = readdirSync(dir).map((f) => `${f}:${statSync(path.join(dir, f)).mtimeMs}`).sort();

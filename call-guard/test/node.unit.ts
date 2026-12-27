@@ -2,7 +2,7 @@
 //   node test/node.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
-import fs, { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,8 +10,9 @@ import { StartError, newRecoveryCode, folderStore, terminalScreen, type StartSes
 import { PW, edit, fakeProviders } from './start.fixture.ts';
 import { SPEC, dirWorld, envelopes, handed, openNode } from './node.fixture.ts';
 import { said } from './backup-first.fixture.ts';
+import { tempDir } from './tmp.ts';
 
-const tmp = () => mkdtempSync(path.join(tmpdir(), 'cg-node-')), ok = (m: string) => console.log(`ok ${m}`);
+const tmp = () => tempDir('cg-node-'), ok = (m: string) => console.log(`ok ${m}`);
 const place = () => { const at = tmp(); return { world: path.join(at, 'world'), dir: path.join(at, 'data'), backupDir: path.join(at, 'backup') }; };
 const refused = async (p: Promise<unknown>, code: string, text: RegExp) => { await assert.rejects(p, (e: any) => { assert.ok(e instanceof StartError, String(e)); assert.equal(e.advice.code, code); assert.match(e.advice.text, text); return true; }); };
 const first = async (s: StartSession) => { const j = await s.joinAsNew(SPEC, { votes: 0 }); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); return j.contract; };
@@ -54,7 +55,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 { // on the same disk: it goes, and the operator is told at every start
   const { backupDir, ...w } = place(), code = await newRecoveryCode(), warned: string[] = [], note = (e: any) => { if (e.code === 'CALL_GUARD_SAME_DISK') warned.push(e.message); }; process.on('warning', note);
   await (await openNode(w, { backupDir, recoveryCode: code })).close(); assert.equal(warned.length, 1); assert.ok(warned[0].includes(backupDir) && /same disk/.test(warned[0]));
-  const shm = existsSync('/dev/shm') && statSync('/dev/shm').dev !== statSync(tmpdir()).dev ? mkdtempSync('/dev/shm/cg-node-') : undefined;
+  const shm = existsSync('/dev/shm') && statSync('/dev/shm').dev !== statSync(tmpdir()).dev ? tempDir('cg-node-', '/dev/shm') : undefined;
   if (shm) try { await (await openNode({ ...w, dir: `${w.dir}-2` }, { backupDir: path.join(shm, 'b'), recoveryCode: await newRecoveryCode() })).close(); assert.equal(warned.length, 1, 'another disk: nothing to say'); } finally { rmSync(shm, { recursive: true, force: true }); }
   process.off('warning', note); ok(`I224 a backup folder on the disk of the data (a share that is not mounted looks like this) is said at the start${shm ? '; on another disk nothing is' : ' (no second disk here)'}`);
 }
@@ -83,7 +84,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 }
 
 { // the place is not there now
-  const { backupDir, ...w } = place(), code = await newRecoveryCode(), real = folderStore((await import('node:fs')).mkdtempSync(path.join(tmpdir(), 'cg-node-s-'))); let down = true;
+  const { backupDir, ...w } = place(), code = await newRecoveryCode(), real = folderStore(tempDir('cg-node-s-')); let down = true;
   const backupStore = Object.fromEntries((['get', 'put', 'delete'] as const).map((k) => [k, async (...a: any[]) => { if (down) throw new Error('ECONNREFUSED'); return (real[k] as any)(...a); }])) as any;
   const warned: string[] = [], note = (e: any) => { if (e.code === 'CALL_GUARD_BACKUP') warned.push(e.message); }; process.on('warning', note); const needs: string[] = [];
   const s = await openNode({ ...w, env: { timing: { fileMs: 1_000, laterMs: 1_000 } } }, { backupStore, recoveryCode: code, onBackupNeeded: (n) => { needs.push(n.advice.text); } }); await new Promise((r) => setTimeout(r, 10)); process.off('warning', note);

@@ -7,8 +7,8 @@
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
 | 브라우저 시작 길 | 451 | 34 | 10 | 0 | 0 | 0 |
-| Node 길 | 449 | 36 | 10 | 0 | 0 | 0 |
-| 문서·도구·API | 17 | 0 | 0 | 0 | 0 | 2 |
+| Node 길 | 458 | 27 | 10 | 0 | 0 | 0 |
+| 문서·도구·API | 18 | 0 | 0 | 0 | 0 | 1 |
 
 ## 빨강: 시험이 보여 준 결함
 
@@ -88,7 +88,7 @@
 | 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | ✓ | ✓ | ✓ | · | · | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
 | 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 때: 늦게 온 옛 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -702,7 +702,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.call.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.call.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.call.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.call.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.call.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.call.t-late]` |
@@ -740,7 +740,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > not-sent not-sent again` | `situations.node.unit.ts` `[n.plain.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.plain.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.plain.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.plain.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.plain.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.plain.t-late]` |
@@ -778,7 +778,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.batch.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.batch.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.batch.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.batch.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.batch.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.batch.t-late]` |
@@ -816,7 +816,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again` | `situations.node.unit.ts` `[n.deploy.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요 `start/node.ts :: <name>-call-guard/journal` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.deploy.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.deploy.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.deploy.t-late]` |
@@ -854,7 +854,7 @@
 | 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > not-sent backup-first again > not-sent storage-full again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again` | `situations.node.unit.ts` `[n.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요 `start/node.ts :: <name>-call-guard/journal` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.key.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.key.t-late]` |
@@ -892,7 +892,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > not-sent app-bug > already-done saved` | `situations.node.unit.ts` `[n.pay.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.pay.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.pay.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요 `start/node.ts :: <name>-call-guard/journal` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.pay.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.node.unit.ts` `[n.pay.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.pay.t-late]` |
@@ -930,7 +930,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 3: waiting previous-call-open > 1: needs-person storage-full > 2: not-sent storage-full again > 1: not-sent not-sent again` | `situations.node.unit.ts` `[n.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.node.unit.ts` `[n.steps.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 그때 Node 앱이 쓰던 조각(`createCallGuard`)은 호출과 묶음만 기록해요. 배포, 키 교체, 이체, 여러 단계의 옛 기록은 있을 수 없어요. 호출의 옛 기록은 이 열의 다른 칸들이 봐요 `start/node.ts :: <name>-call-guard/journal` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.steps.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.steps.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.steps.t-late]` |
@@ -968,7 +968,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open` | `situations.node.unit.ts` `[n.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.t-late]` |
@@ -997,7 +997,7 @@
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting checking > network-down > (again: restored) > already-done saved` | `situations.node.unit.ts` `[n.restore.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: other-network) > backup-other-network > (opened: saved) > (again: restored) > already-done saved` | `situations.node.unit.ts` `[n.restore.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.c-new]` |
-| 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.node.unit.ts` `[n.restore.p-same]` |
+| 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > previous-call-open > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-same]` |
 | 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.node.unit.ts` `[n.restore.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.p-device]` |
@@ -1006,7 +1006,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > restored > restore-unfinished > backup-same` | `situations.node.unit.ts` `[n.restore.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `restored > ok` | `situations.node.unit.ts` `[n.restore.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > restored > ok` | `situations.node.unit.ts` `[n.restore.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.t-late]` |
@@ -1044,7 +1044,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > joined` | `situations.node.unit.ts` `[n.adopt.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.adopt.s-old]` |
 | 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.t-late]` |
@@ -1082,7 +1082,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > joined` | `situations.node.unit.ts` `[n.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.node.unit.ts` `[n.first.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(join-failed) > already-done saved` | `situations.node.unit.ts` `[n.first.s-old]` |
 | 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.node.unit.ts` `[n.first.t-late]` |
@@ -1120,7 +1120,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `saved > already-done saved > storage-full` | `situations.node.unit.ts` `[n.recover.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(nothing)` | `situations.node.unit.ts` `[n.recover.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(saved)` | `situations.node.unit.ts` `[n.recover.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(checking) > ok` | `situations.node.unit.ts` `[n.recover.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > (nothing) > ok` | `situations.node.unit.ts` `[n.recover.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > (nothing)` | `situations.node.unit.ts` `[n.recover.t-late]` |
@@ -1158,7 +1158,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 |  | `situations.node.unit.ts` `[n.result.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > (the value is there)` | `situations.node.unit.ts` `[n.result.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 지킴 | `(the value is there)` | `situations.node.unit.ts` `[n.result.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `ok > (the value is there)` | `situations.node.unit.ts` `[n.result.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.t-late]` |
@@ -1196,7 +1196,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(row: not-sent-yet) > not-sent not-sent again` | `situations.node.unit.ts` `[n.cancel.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 예전 판이 요청을 만들고 있는 동안에는 옮겨 오기가 문장과 함께 멈춰요. 넘긴 요청만 넘어오고, 그것은 그만둘 수 없어요 `start/adopt.ts :: the version before is at work` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.t-late]` |
@@ -1234,7 +1234,7 @@
 | 사람: 누를 때마다 새 인자 | 일어날 수 없음 | START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요 `docs/START-NODE.md :: callTx.vote(choice)` |  |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again` | `situations.node.unit.ts` `[n.docs.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.docs.s-wiped]` |
-| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | 0.1.1-rc5에는 Node 시작 길이 없었어요. 이 폴더(`<dir>/<name>-call-guard`)에 옛 판이 쓴 것이 있을 수 없어요. `createCallGuard`로 쓰던 앱은 `adopt`로 옮겨 와요("옮겨 오기" 줄) `start/node.ts :: <name>-call-guard/journal` |  |
+| 저장: 옛 판(0.1.1-rc5)의 데이터 | 일어날 수 없음 | START-NODE의 예시는 새로 만드는 앱이에요. 쓰던 앱을 옮기는 것은 "옮겨 오기" 줄이 봐요 `docs/START-NODE.md :: callTx.vote(choice)` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.docs.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.docs.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.docs.t-late]` |
@@ -1260,7 +1260,7 @@
 | `x.tool.audit` | audit: 놓침과 잘못 짚음 | 지킴 | `test/audit.unit.ts` "C-call-no-journal" |
 | `x.tool.flow` | flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음 | 지킴 | `test/flow.run.ts` "console.log(" |
 | `x.tool.lab` | lab: 끊은 칸이 정말 끊겼는지 스스로 봄 | 지킴 | `test/lab/injection.unit.ts` "console.log(" |
-| `x.harness.models` | 모델 시험과 측정 스크립트가 위험한 것을 기대값으로 굳히지 않음 | 빈칸. 변이가 시험을 빨갛게 하는지(기준 9)로만 봐요. 저장소의 모양이나 "값 없음"을 0으로 세는지 보는 검사는 없어요 |  |
+| `x.harness.models` | 모델 시험 여섯이 저마다 심은 고장 하나를 알아봄 | 지킴 | `test/models.unit.ts` "the model sees it" |
 | `x.api.recipient` | 받는 사람의 암호 키를 넘기는 호출 | 지킴 | `test/start.unit.ts` "callTxWith: the recipient key is passed on" |
 | `x.api.assert` | 회로가 막은 요청(assert) | 지킴 | `test/accept.unit.ts` "I142: a failed assert is contract-refused" |
 | `x.api.release` | 보내지 않은 거래가 지갑 코인을 묶어 두지 않음 | 지킴 | `test/release.unit.ts` "cancelled while the wallet was asked: released" |
@@ -1279,10 +1279,10 @@
 |--|--|
 | 1 | `b.call.a-types` 지킴, `n.call.a-types` 지킴 |
 | 2 | `b.recover.p-account` 지킴, `n.recover.p-account` 지킴 |
-| 3 | `n.call.s-old` 일어날 수 없음, `b.call.s-old` 지킴 |
+| 3 | `n.call.s-old` 지킴, `b.call.s-old` 지킴 |
 | 4 | `b.call.p-account` 지킴, `n.call.p-account` 지킴 |
 | 5 | `x.api.scope` 지킴 |
-| 6 | `x.harness.models` 빈칸 |
+| 6 | `x.harness.models` 지킴 |
 | 7 | `x.docs.brag` 빈칸 |
 | 8 | `n.call.s-fail` 지킴, `b.call.s-fail` 지킴 |
 | 9 | `n.call.s-fail` 지킴 |
@@ -1291,9 +1291,9 @@
 | 12 | `n.call.t-frozen` 지킴, `b.call.t-frozen` 지킴 |
 | 13 | `n.recover.p-tab` 지킴, `b.recover.p-tab` 지킴 |
 | 14 | `b.call.p-account` 지킴 |
-| 15 | `x.harness.models` 빈칸 |
+| 15 | `x.harness.models` 지킴 |
 | 16 | `x.api.open` 지킴 |
-| 17 | `n.recover.s-old` 일어날 수 없음, `x.api.scope` 지킴 |
+| 17 | `n.recover.s-old` 지킴, `x.api.scope` 지킴 |
 | 18 | `b.recover.cut-after` 지킴, `n.recover.cut-after` 지킴 |
 | 19 | `b.recover.c-index` 지킴, `b.first.t-over` 지킴 |
 | 20 | `n.result.cut-landed` 지킴, `b.result.cut-landed` 지킴 |
@@ -1308,7 +1308,7 @@
 | 29 | `n.first.p-tab` 지킴, `n.first.p-same` 지킴 |
 | 30 | `n.restore.power` 지킴, `b.restore.power` 지킴 |
 | 31 | `x.api.block1` 지킴, `n.call.c-index` 지킴 |
-| 32 | `x.harness.models` 빈칸 |
+| 32 | `x.harness.models` 지킴 |
 | 33 | `x.docs.claims` 지킴 |
 | 34 | `x.tool.audit` 지킴 |
 | 35 | `b.first.s-wiped` 지킴, `n.first.s-wiped` 지킴 |
@@ -1346,7 +1346,7 @@
 | 67 | `b.deploy.w-refuse` 지킴 |
 | 68 | `x.api.open` 지킴, `n.call.cut-after` 지킴 |
 | 69 | `b.call.c-node` 지킴, `n.call.c-node` 지킴 |
-| 70 | `x.harness.models` 빈칸 |
+| 70 | `x.harness.models` 지킴 |
 | 71 | `n.adopt.s-wiped` 지킴, `n.adopt.t-both` 지킴 |
 | 72 | `n.docs.cut-after` 지킴, `n.docs.cut-landed` 지킴 |
 | 73 | `b.call.t-over` 지킴 |

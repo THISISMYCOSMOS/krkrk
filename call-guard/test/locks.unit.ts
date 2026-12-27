@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fork, spawnSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { hostname, tmpdir } from 'node:os';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { FileJournalStore, InflightRegistry } from '../src/index.ts';
+import { tempDir } from './tmp.ts';
 
 const HERE = fileURLToPath(import.meta.url), PW = 'locks-unit-password';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +48,7 @@ async function main() {
     for (const n of names) (fs as any)[n] = (...a: any[]) => { if (!inside) { const go = at.get(calls++); if (go) { inside = true; try { go(); } finally { inside = false; } } } return real[n](...a); };
     syncBuiltinESMExports();
     try {
-      const dir = fs.mkdtempSync(path.join(tmpdir(), 'locks-search-')), pid = deadPid();
+      const dir = tempDir('locks-search-'), pid = deadPid();
       const [a, b, c] = [1, 2, 3].map(() => new FileJournalStore(dir, PW)), f = path.join(dir, 'k.hold');
       let tried = 0, nobody = 0; const bad: string[] = [];
       const fresh = () => { for (const x of fs.readdirSync(dir)) if (x.startsWith('k.')) real.unlinkSync(path.join(dir, x)); fs.writeFileSync(f, lock(pid)); calls = 0; };
@@ -71,7 +72,7 @@ async function main() {
 
   // 2. four real processes at the same dead locks
   {
-    const dir = fs.mkdtempSync(path.join(tmpdir(), 'locks-procs-')), N = 300, pid = deadPid(); new FileJournalStore(dir, PW);
+    const dir = tempDir('locks-procs-'), N = 300, pid = deadPid(); new FileJournalStore(dir, PW);
     for (let r = 0; r < N; r++) fs.writeFileSync(path.join(dir, `k${r}.hold`), lock(pid));
     const kids = Array.from({ length: 4 }, () => fork(HERE, ['breaker', dir, String(N)]));
     const answers = kids.map((k) => { const seen: any[] = []; k.on('message', (m) => seen.push(m)); return seen; });
@@ -87,7 +88,7 @@ async function main() {
 
   // 3. threads of one process (F12): a pid is not enough
   {
-    const dir = fs.mkdtempSync(path.join(tmpdir(), 'locks-threads-')), j = new FileJournalStore(dir, PW);
+    const dir = tempDir('locks-threads-'), j = new FileJournalStore(dir, PW);
     const ask = (what: string) => { const w = new Worker(HERE, { workerData: { dir, what } }); return { w, got: new Promise<boolean>((ok, no) => { w.once('message', ok); w.once('error', no); }) }; };
     const mine = await j.hold('k'); assert.ok(mine);
     assert.equal(await ask('try').got, false, 'a worker took the lock this thread holds'); await mine!();
@@ -100,7 +101,7 @@ async function main() {
 
   // 4. a pid that another program has by now (I221): on Linux the process's start time tells
   if (process.platform === 'linux') {
-    const dir = fs.mkdtempSync(path.join(tmpdir(), 'locks-pid-')), j = new FileJournalStore(dir, PW), other = fork(HERE, ['breaker', dir, '1']); await new Promise((r) => other.once('message', r));
+    const dir = tempDir('locks-pid-'), j = new FileJournalStore(dir, PW), other = fork(HERE, ['breaker', dir, '1']); await new Promise((r) => other.once('message', r));
     fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!, { start: 't1', thread: `${other.pid}.1` })); const rel = await j.hold('k'); assert.ok(rel, 'the lock of a process that ended, whose pid another program has now, is not free'); await rel();
     fs.writeFileSync(path.join(dir, 'k.hold'), lock(other.pid!)); assert.equal(await j.hold('k'), null, 'an older version wrote no start time: it is taken for alive'); other.kill('SIGKILL');
     console.log('ok I221 a lock whose pid belongs to another program by now is free at once');
@@ -108,7 +109,7 @@ async function main() {
 
   // 5. the coin registry's lock (coinCheck) is one of these too
   {
-    const dir = fs.mkdtempSync(path.join(tmpdir(), 'locks-coins-')), file = path.join(dir, 'coins.json'), reg = new InflightRegistry(file), rec = (label: string, coin: string) => ({ label, pid: process.pid, at: Date.now(), ttl: Date.now() + 60_000, zswap: [coin], dust: [] });
+    const dir = tempDir('locks-coins-'), file = path.join(dir, 'coins.json'), reg = new InflightRegistry(file), rec = (label: string, coin: string) => ({ label, pid: process.pid, at: Date.now(), ttl: Date.now() + 60_000, zswap: [coin], dust: [] });
     const soon = <T>(p: Promise<T>) => Promise.race([p, sleep(3_000).then(() => { throw new Error('the registry waits for a process that ended'); })]) as Promise<T>;
     fs.writeFileSync(`${file}.lock`, lock(deadPid())); assert.deepEqual(await soon(reg.claim(rec('a', 'c1'))), []);
     fs.writeFileSync(`${file}.lock`, ''); fs.utimesSync(`${file}.lock`, 1, 1); assert.deepEqual((await soon(reg.claim(rec('b', 'c1')))).map((c) => c.other.label), ['a']); // left by an older version

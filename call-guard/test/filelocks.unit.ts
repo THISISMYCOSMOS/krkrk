@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fork, type ChildProcess } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileLocks, locksIn, type Presence } from '../start/filelocks.ts';
+import { tempDir } from './tmp.ts';
 
 const HERE = fileURLToPath(import.meta.url), sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const JOB = process.argv[2], DIR = process.argv[3];
@@ -41,7 +41,7 @@ else await main();
 
 async function main() {
   const awake = setInterval(() => {}, 1000); // (whoever waits only for the word that its lock was stolen has nothing else open)
-  const dirOf = (t: string) => fs.mkdtempSync(path.join(tmpdir(), `filelocks-${t}-`));
+  const dirOf = (t: string) => tempDir(`filelocks-${t}-`);
   const answer = (k: ChildProcess) => new Promise<any>((r) => k.once('message', r));
 
   // 1. the same answers as navigator.locks, for two that share only the folder

@@ -5,8 +5,7 @@
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -14,12 +13,13 @@ import type { StartSession } from '../start/node.ts';
 import * as core from '../src/index.ts';
 import { newRecoveryCode } from '../start/node.ts';
 import { openNode, SPEC, dirWorld, envelopes, handed } from './node.fixture.ts';
+import { tempDir } from './tmp.ts';
 import { ADDR, PW, fakeProviders, type Hooks } from './start.fixture.ts';
 import { chainOf, sdkOf } from './deploy.fixture.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (f: string) => readFileSync(path.join(root, f), 'utf8'), Fn = Object.getPrototypeOf(async () => {}).constructor;
 const js = (code: string) => ts.transpile(code.replace(/^import .*\n/gm, ''), { target: ts.ScriptTarget.ES2022 }), ok = (m: string) => console.log(`ok ${m}`);
-const tmp = mkdtempSync(path.join(tmpdir(), 'cg-docs-node-')); process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
+const tmp = process.argv[2] === 'cut' ? '' : tempDir('cg-docs-node-'); // the process that is killed makes none
 const pages = ['docs/START-NODE.md', 'docs/START-NODE.en.md'], IMPORT = "import { startCallGuardNode } from '@proof-kit/call-guard/start/node';\n";
 const example = (f: string) => { const b = [...read(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]); assert.equal(b.length, 1, f); assert.ok(b[0].startsWith(IMPORT), f); assert.ok(b[0].trimEnd().split('\n').length <= 30, `${f}: a short one`); return b[0]; };
 
