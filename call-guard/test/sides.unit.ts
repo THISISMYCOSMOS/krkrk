@@ -138,6 +138,14 @@ test('the other device writes once more while this one follows the answer: the a
   assert.equal(said(await ca.vote('9')), 'ok'); a.stop();
 });
 
+test('one device settled a request the other one had sent, and went on: the first one follows it, and nothing is called apart', async () => {
+  let n = 0; const hooks = (d: string): Hooks => ({ nextState: (cur: any) => ({ ...cur, votes: cur.votes + 1, log: [...(cur.log ?? []), d + (++n)] }) }), slow = { ...T, tidyMs: 600_000 }; // (every envelope there still has the request it was written for)
+  const io = memoryWorld(), p = new Person(io), a = await p.open(new Device(io), { hooks: hooks('A'), more: { timing: slow } }), code = await p.ready(a); assert.ok((await a.joinAsNew(SPEC, { votes: 0, log: [] } as any)).ok); assert.equal(said(await (await join(a)).vote('1')), 'ok');
+  const b = await p.open(new Device(io), { hooks: hooks('B'), more: { timing: slow } }); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await (await join(b)).vote('2')), 'ok');
+  assert.equal(show(await a.takeOver()), 'true restored'); assert.equal(said(await (await join(a)).vote('3')), 'ok'); assert.deepEqual(await log(a), ['A1', 'B2', 'A3']);
+  const r = await b.takeOver(); assert.equal(show(r), 'true restored', r.advice.text); assert.equal(said(await (await join(b)).vote('4')), 'ok'); assert.deepEqual(await log(b), ['A1', 'B2', 'A3', 'B4']); a.stop(); b.stop();
+});
+
 const only = process.argv[2]; let bad = 0, n = 0;
 for (const [name, fn] of tests) { if (only && !name.includes(only)) continue; n++; const t = performance.now(); try { await fn(); console.log(`ok ${name} (${Math.round(performance.now() - t)} ms)`); } catch (e) { bad++; console.log(`RED ${name}\n    ${String((e as Error)?.message ?? e).split('\n').filter(Boolean).slice(0, 6).join(' | ').slice(0, 500)}\n    ${String((e as Error)?.stack).split('\n').find((l) => l.includes('sides.unit')) ?? ''}`); } }
 if (bad) { console.log(`${bad} of ${n} red`); process.exit(1); }

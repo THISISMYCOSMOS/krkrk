@@ -155,6 +155,8 @@ const survey = async (go: Promise<void>) => { try { await go; } catch (e) { if (
 const v = (d: number): Op => ({ t: 'vote', d, tab: 0, c: 0 }), take = (d: number): Op => ({ t: 'take', d }), moved: Op[] = [{ t: 'setUp', d: 0, with: 'window' }, take(1)], no = (d: number): Op => ({ t: 'without', d });
 const BEFORE: Op[][] = [[...moved, v(0), take(1), v(1)], [...moved, v(0), take(1)], [...moved, take(1), v(1)], [...moved, v(0), take(1), v(1), { t: 'reload', d: 1 }], [take(1), v(1), no(0), no(0), v(0)], [take(1), no(0), no(0), v(0), v(1), { t: 'reload', d: 0 }]];
 const ops = (max: number) => fc.array(op, { minLength: 3, maxLength: max, size: 'max' }), go = async (list: Op[], loose: number) => { steps += list.length; await survey(run(list, loose !== 0, list.length)); }, o = { seed: SEED, endOnFailure: !!process.env.FC_NO_SHRINK };
+/** FC_OPS='[…]': this one history, three times. */
+if (process.env.FC_OPS) { for (let i = 0; i < 3; i++) await run(JSON.parse(process.env.FC_OPS), true, i); console.log('ok this history'); process.exit(0); }
 try {
   await fc.assert(fc.asyncProperty(ops(14), fc.integer({ min: 0, max: 3 }), go), { numRuns: Math.ceil(RUNS / 2), ...o });
   await fc.assert(fc.asyncProperty(ops(7), fc.integer({ min: 0, max: 3 }), fc.constantFrom(...BEFORE), (list, loose, before) => go([...before, ...list], loose)), { numRuns: Math.floor(RUNS / 2), ...o });

@@ -21,7 +21,7 @@ import { keyring, type Keys } from './official.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { leadsTo, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
-import { relation, position, type Relation } from './relation.ts';
+import { relation, oneStep, position, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
 import { pointFields, type Expect, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
 
@@ -181,9 +181,9 @@ const sameCall = (dev: DeviceEntry, e: JournalEntry) => (dev.phase === 'submitti
   && (e.txIds ?? []).every((t) => dev.txIds?.some((d) => d.toLowerCase().replace(/^0x/, '') === t.toLowerCase().replace(/^0x/, '')))
   && typeof dev.ttl === 'string' && Date.parse(dev.ttl) === Date.parse(e.ttl!) && dev.nextHash === e.nextHash && dev.prevHash === e.prevHash
   && eraOf(dev as JournalEntry) === eraOf(e);
-/** R for a carried entry on equal hashes: same only on the very point or a later one (3.3 row 10, REPORT §2 라). */
+/** R for a carried entry on equal hashes: same only on the very point (whichever of the two devices wrote it down) or a later one (3.3 row 10, REPORT §2 라). */
 const carriedOnSame = (d: PortMeta, b: PortMeta): Relation => {
-  if (d.lineage === b.lineage && d.generation === b.generation && d.root === b.root) return 'same';
+  if ((d.lineage === b.lineage && d.generation === b.generation && d.root === b.root) || oneStep(d, b)) return 'same';
   const at = position(d, b);
   return at === 'newer' ? 'same' : at;
 };
