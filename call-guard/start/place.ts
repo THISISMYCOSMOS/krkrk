@@ -26,8 +26,8 @@ export const hashIn = (x: string) => x.split(' ')[0], numberIn = (x: string) => 
  * I291: whoever has this name, sent these and took over from these has everything that the envelope w holds. Numbers of one device only are compared. The same name and not among
  * what was sent: so old that it dropped out of that list, or a copy of this browser profile (or a later state of it) wrote it.
  */
-export function knows(me: { device?: string; sent?: readonly string[]; past?: Record<string, number> }, w: Pick<Writer, 'device' | 'n'>, hash: string): boolean {
-  const sent = me.sent ?? []; if (sent.some((x) => hashIn(x) === hash)) return true; if (w.device !== me.device) return w.n <= (me.past?.[w.device] ?? 0);
+export function knows(me: { device?: string; sent?: readonly string[]; past?: Record<string, number> }, w: Pick<Writer, 'device' | 'n' | 'last'>, hash: string): boolean {
+  const sent = me.sent ?? []; if (sent.some((x) => hashIn(x) === hash)) return true; if (w.device !== me.device) return (w.last ?? w.n) <= (me.past?.[w.device] ?? 0);
   const own = sent.map(numberIn).filter((n) => n > 0); return sent.length >= SENT && own.length > 0 && w.n < Math.min(...own);
 }
 /** past after one more was taken over: what that one had taken over is taken over with it. */

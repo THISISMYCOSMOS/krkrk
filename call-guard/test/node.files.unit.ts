@@ -1,5 +1,5 @@
 // What the Node start path keeps as files (start/files.ts, I223, I224): the copies, the official Level folder shared by processes, and the
-// folder for the backups, with its answers to two that write at the same moment.      node test/node.files.unit.ts
+// folder for the backups, in which several devices write at the same moment.      node test/node.files.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,9 +22,9 @@ if (process.argv[2] === 'level') { // opens, writes and closes like the official
   process.send!('done'); process.disconnect?.();
 } else if (process.argv[2] === 'peek') { // can it be opened, without any lock of ours?
   const db = new Level(process.argv[3]); process.send!(await db.open().then(() => 'open', (e) => e.cause?.code)); await db.close().catch(() => {}); process.disconnect?.();
-} else if (process.argv[2] === 'store') { // writes over what it has just read, and counts what it was told went in
-  const [, , , dir, tag] = process.argv, s = folderStore(dir), mine: string[] = [];
-  for (let i = 0; i < 150; i++) { const now = await s.get(ID), list = now ? JSON.parse(now.text).x as string[] : []; const r = await s.put(ID, BOX([...list, `${tag}${i}`]), { ifVersion: now?.version ?? null }); if (r.ok) mine.push(`${tag}${i}`); }
+} else if (process.argv[2] === 'store') { // a device that writes into its own file, and says what it was told went in
+  const [, , , dir, by] = process.argv, s = folderStore(dir); let mine = '';
+  for (let i = 0; i < 150; i++) { const now = await s.get(ID, { by }), text = BOX(`${by}${i}`); if (now?.text) if (now.text !== mine) throw new Error(`${by} finds ${now.text}`); if ((await s.put(ID, text, { ifVersion: now?.version ?? null, by })).ok) mine = text; }
   process.send!(mine); process.disconnect?.();
 } else await main();
 
@@ -59,31 +59,25 @@ async function main() {
     ok('I223 Level: three processes open, write and close one folder at once: no error, nothing missing; somebody who does not know these locks is waited for');
   }
 
-  { // the backup folder
-    const dir = tmp(), s = folderStore(dir); assert.equal(await s.get(ID), null); assert.deepEqual(await s.put(ID, BOX(0), { ifVersion: 'x' }), { ok: false, conflict: true });
-    const a: any = await s.put(ID, BOX(1), { ifVersion: null }); assert.ok(a.ok); assert.deepEqual(await s.get(ID), { text: BOX(1), version: a.version }); assert.equal((await s.put(ID, BOX(2), { ifVersion: null })).ok, false);
-    const b: any = await s.put(ID, BOX(2), { ifVersion: a.version }); assert.ok(b.ok && b.version !== a.version); assert.equal((await s.put(ID, BOX(3), { ifVersion: a.version })).ok, false); assert.equal((await s.get(ID))!.text, BOX(2)); assert.equal(fs.readdirSync(dir).length, 1, 'the older one is taken away');
-    assert.deepEqual(await s.delete!(ID, { ifVersion: a.version }), { ok: false, conflict: true }); assert.deepEqual(await s.delete!(ID, { ifVersion: b.version }), { ok: true }); assert.equal(await s.get(ID), null); assert.equal((await s.put(ID, BOX(4), { ifVersion: b.version })).ok, false, 'over one that is gone');
-    const c: any = await s.put(ID, BOX(2), { ifVersion: null }); assert.ok(c.ok && c.version !== b.version, 'the same text later is another version'); assert.equal(await s.get('b'.repeat(52)), null);
-    fs.writeFileSync(path.join(dir, `${ID}.0000000099.cgbackup`), '{"format":"call-gu'); assert.equal((await s.get(ID))!.text, BOX(2), 'a half written one is not there yet'); const d: any = await s.put(ID, BOX(5), { ifVersion: c.version }); assert.ok(d.ok); assert.equal((await s.get(ID))!.text, BOX(5));
-    ok('I224 a folder as backupStore: only over the version that was read, null only where nothing is, a deleted one is gone, a half written one is not there');
+  { // the backup folder (I224, I290): the same store as the folder a person picks in a browser
+    const dir = tmp(), s = folderStore(dir), by = 'a'; assert.equal(await s.get(ID, { by }), null); assert.deepEqual(await s.put(ID, BOX(0), { ifVersion: 'x', by }), { ok: false, conflict: true });
+    const a: any = await s.put(ID, BOX(1), { ifVersion: null, by }); assert.ok(a.ok); assert.deepEqual(await s.get(ID, { by }), { text: BOX(1), beside: [], version: a.version }); assert.equal((await s.put(ID, BOX(2), { ifVersion: null, by })).ok, false); assert.deepEqual(fs.readdirSync(dir), [`${ID}-a.cgbackup`]);
+    const b: any = await s.put(ID, BOX(2), { ifVersion: a.version, by }); assert.ok(b.ok && b.version !== a.version); assert.equal((await s.put(ID, BOX(3), { ifVersion: a.version, by })).ok, false); assert.equal((await s.get(ID, { by }))!.text, BOX(2)); assert.equal(fs.readdirSync(dir).length, 1);
+    // another device, the copy that a program made, one that is no file, one that is written now, one of another code
+    for (const [name, text] of [[`${ID}-a (1).cgbackup`, BOX(1)], [`.${ID}-a.cgbackup`, 'x'], [`${ID}-a.cgbackup.1.tmp`, 'x'], [`${'b'.repeat(52)}-a.cgbackup`, 'x']]) fs.writeFileSync(path.join(dir, name), text); fs.mkdirSync(path.join(dir, `${ID}-d.cgbackup`));
+    assert.equal((await s.put(ID, BOX(3), { ifVersion: b.version, by })).ok, false, 'something came beside it'); const now = (await s.get(ID, { by: 'b' }))!; assert.deepEqual([now.text, now.beside!.map((x) => x.name)], ['', [`${ID}-a (1).cgbackup`, `${ID}-a.cgbackup`]]); assert.ok((await s.put(ID, BOX(4), { ifVersion: now.version, by: 'b' })).ok); assert.equal((await s.get(ID, { by }))!.text, BOX(2), "the other one's is what it was");
+    assert.deepEqual(await s.delete!(ID, { ifVersion: b.version, by }), { ok: false, conflict: true }); assert.deepEqual(await s.delete!(ID, { ifVersion: (await s.get(ID, { by }))!.version, by }), { ok: true }); assert.deepEqual((await s.get(ID, { by }))!.beside!.map((x) => x.name), [`${ID}-a (1).cgbackup`, `${ID}-b.cgbackup`]);
+    ok('I224, I290 a folder as backupStore: each device has a file of its own, only over what it has read, and it sees those of the others and the copies of them');
   }
-  for (const links of [true, false]) { // two devices at the same moment, on a disk with hard links and on one without
-    const dir = tmp(), real = fs.linkSync; if (!links) { (fs as any).linkSync = () => { throw Object.assign(new Error('EPERM: operation not permitted, link'), { code: 'EPERM' }); }; syncBuiltinESMExports(); }
-    try {
-      const said: string[] = links ? (await crowd('store', dir, ['a', 'b', 'c'])).flat() : await (async () => {
-        const s = [folderStore(dir), folderStore(dir)], n: string[] = [];
-        for (let i = 0; i < 100; i++) { const now = await s[0].get(ID), list = now ? JSON.parse(now.text).x : []; const rs = await Promise.all(s.map((x, k) => x.put(ID, BOX([...list, `${k}${i}`]), { ifVersion: now?.version ?? null }))); assert.equal(rs.filter((r) => r.ok).length, 1); n.push(`${rs.findIndex((r) => r.ok)}${i}`); } return n;
-      })();
-      const now = JSON.parse((await folderStore(dir).get(ID))!.text).x as string[]; assert.deepEqual(said.filter((x) => !now.includes(x)), [], 'told that it went in, and it is not there'); assert.ok(said.length > 50, `${said.length} ${now.length}`); assert.equal(fs.readdirSync(dir).filter((f) => !f.endsWith('.tmp')).length, 1);
-    } finally { (fs as any).linkSync = real; syncBuiltinESMExports(); }
+  {
+    const dir = tmp(), last = await crowd('store', dir, ['a', 'b', 'c']); for (const [i, by] of ['a', 'b', 'c'].entries()) { assert.equal((await folderStore(dir).get(ID, { by }))!.text, last[i], 'told that it went in, and it is not there'); assert.match(last[i], new RegExp(`"${by}`)); } assert.equal(fs.readdirSync(dir).length, 3);
+    ok('I290 three devices write into it as fast as they can: none finds or leaves anything but its own in its file');
   }
-  ok('I224 three processes write into it as fast as they can: each write that was said to be in is in, none over another; also without hard links');
 
   { // what is said to be written is on the disk: file first, then its name
-    const dir = tmp(), log: string[] = [], at = new Map<number, string>(), real = { openSync: fs.openSync, fsyncSync: fs.fsyncSync, renameSync: fs.renameSync, linkSync: fs.linkSync }; const c = fileCopies(dir, PW), s = folderStore(dir); await c.ready();
+    const dir = tmp(), log: string[] = [], at = new Map<number, string>(), real = { openSync: fs.openSync, fsyncSync: fs.fsyncSync, renameSync: fs.renameSync }; const c = fileCopies(dir, PW), s = folderStore(dir); await c.ready();
     (fs as any).openSync = (p: string, ...r: any[]) => { const fd = (real.openSync as any)(p, ...r); at.set(fd, p === dir ? 'folder' : p.endsWith('.tmp') ? 'file' : 'other'); return fd; }; (fs as any).fsyncSync = (fd: number) => { log.push(`sync ${at.get(fd)}`); return real.fsyncSync(fd); };
-    (fs as any).renameSync = (...a: any[]) => { log.push('name'); return (real.renameSync as any)(...a); }; (fs as any).linkSync = (...a: any[]) => { log.push('name'); return (real.linkSync as any)(...a); }; syncBuiltinESMExports();
+    (fs as any).renameSync = (...a: any[]) => { log.push('name'); return (real.renameSync as any)(...a); }; syncBuiltinESMExports();
     try { await c.put('k', { meta: {} as any, value: 1 }); assert.deepEqual(log.splice(0), ['sync file', 'name', 'sync folder']); await s.put(ID, BOX(1), { ifVersion: null }); assert.deepEqual(log.splice(0), ['sync file', 'name', 'sync folder']); } finally { Object.assign(fs, real); syncBuiltinESMExports(); }
     const seen: any[] = [], P: any = Level.prototype, puts = { _put: P._put, _del: P._del, _batch: P._batch }; for (const k of ['_put', '_del', '_batch']) P[k] = function (...a: any[]) { seen.push(a.at(-1).sync); return (puts as any)[k].apply(this, a); };
     try { const db = levelIn(path.join(dir, 'level'), fileLocks(path.join(dir, 'locks'))); await db.open(); const sub = db.sublevel('x', { valueEncoding: 'utf8' }); await sub.put('a', '1'); await sub.del('a'); await sub.batch([{ type: 'put', key: 'b', value: '2' }]); await db.close(); } finally { Object.assign(P, puts); }

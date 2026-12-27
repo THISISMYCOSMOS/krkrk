@@ -40,7 +40,7 @@ for (const how of ['forgetBackup() on the new device', 'the store lost it'] as c
   // taking over is not possible: nothing of the other device is there
   const t = await a2.takeOver(); assert.ok(!t.ok); plain(t.advice.text); assert.match(said(await c2.vote('2')), /^not-sent/); assert.equal(sent(io).length, n);
   if (how === 'the store lost it') { // it knows of the other device: that one's file by hand brings everything here, and it goes on
-    assert.match(t.advice.text, /its backup is not in the app's store/); const b2 = await p.open(B), f = await b2.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; b2.stop();
+    assert.match(t.advice.text, /its backup is not where the backups go/); const b2 = await p.open(B), f = await b2.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; b2.stop();
     const back = await a2.restoreBackup(f.file, code); assert.ok(back.ok, back.advice.text); assert.deepEqual((await state(a2)).votes, 2); { const c2 = await join(a2); assert.equal(said(await after(() => c2.vote('3'))), 'ok'); } assert.equal((await state(a2)).votes, 3); assert.equal(await p.allHeld(), p.went.length);
     const b3 = await p.open(B); assert.equal(said(await (await join(b3)).vote('4')), STOP.other, 'and now the other one is the old one'); b3.stop();
   } else { // it does not know: whoever still presses the button after reading that goes on
