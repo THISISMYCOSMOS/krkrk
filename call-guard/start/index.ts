@@ -672,7 +672,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
   /** here: told with the press that found it, which says itself which request it speaks of. */
   /** I245: a damaged entry of a journal is in the way for good, and nobody can read which request it was. The backup has that request: afresh beside it, not without it. */
-  const lost = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void> }>(r: R): R => (asides && r.ok !== true && r.advice.code === 'unreadable' && !r.acknowledge ? Object.assign(r, { advice: { ...r.advice, text: SAY.entryGone[lang] }, acknowledge: leave(asides, where).go }) : r);
+  const lost = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void> }>(r: R): R => (asides && r.ok !== true && r.advice.code === 'unreadable' && !r.acknowledge ? Object.assign(r, { advice: { ...r.advice, text: (asides.how?.entry ?? SAY.entryGone)[lang] }, acknowledge: leave(asides, where).go }) : r);
   const view = (r: SettleResult, here = false): Recovery => {
     const row = lost(viewOf(r, here)), id = r.entry?.id;
     return r.outcome === 'dropped' && id !== undefined && !here ? Object.assign(row, { acknowledge: () => dropNews((x) => x.entry!.id === id) }) : row;

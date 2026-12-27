@@ -1,8 +1,8 @@
 // I304, I305: every record and every file the start reads, damaged one at a time (cut short, one letter changed, empty, gone), in a browser and in Node. What must come of it:
 //  - the app starts, the private state is the one that was there, and a request goes; or
 //  - a request that nobody can read any more is said to be so, and nothing new goes past it (that is the one loss no copy can make good); or
-//  - the start is refused with words for that place and with setAside(). Never for data that a copy still holds.
-// Run: node test/damage.unit.ts [browser|node] [<part of a record's name>]
+//  - the start is refused with words for that place and with setAside(). Only for the key of a browser: everything else has a second place.
+// Run: node test/damage.unit.ts [browser|node] [<part of a record's name>]. Of the many files of LevelDB and of the copies in Node only every fourth; every one of them: ALL=1.
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -33,21 +33,20 @@ const PAGE = /\bpage\b|\btabs?\b|this site|"OK"/, PROGRAM = /setAside\(\)|\bdir\
 
 interface Place { name: string; was: number; start(): Promise<StartSession>; join(s: StartSession): Promise<any>; words: RegExp }
 /** What came of it, and whether that is allowed. lost: the record is the only one of an open request. */
-async function look(p: Place, lost: boolean): Promise<[string, boolean]> {
+async function look(p: Place, where: string, lost: boolean, gone = false): Promise<[string, boolean]> {
   let s: StartSession; try { s = await within(p.start(), 20_000, 'the start'); } catch (e) {
     const x = e as StartError; if (!x.advice) return [`threw ${String(e).slice(0, 140)}`, false];
-    return [`refused: ${x.advice.code}${x.setAside ? ' + setAside' : ''}: ${x.advice.text}`, typeof x.setAside === 'function' && !p.words.test(x.advice.text)];
+    return [`refused: ${x.advice.code}${x.setAside ? ' + setAside' : ''}: ${x.advice.text}`, p.name === 'browser' && /secret$/.test(where) && typeof x.setAside === 'function' && !p.words.test(x.advice.text)];
   }
   try {
     const rows = s.recovered.filter((r) => r.advice.code === 'unreadable'); if (rows.length) return [`starts, and says of the open request: ${rows[0].advice.text}`, lost && typeof rows[0].acknowledge === 'function' && !p.words.test(rows[0].advice.text)];
-    const c = await p.join(s), v = (await state(s))?.votes; if (v !== p.was) return [`starts with ${v} votes instead of ${p.was}`, false];
+    const c = await p.join(s), v = (await state(s))?.votes; if (lost && gone && v === p.was - 1) return ['starts, and nothing tells that a request was open (the record itself is away, as after one that is done)', true]; if (v !== p.was) return [`starts with ${v} votes instead of ${p.was}`, false];
     let r = await within<any>(c.vote(9n), 15_000, 'a vote'); if (!r.ok && r.advice.code === 'saved') r = await within<any>(c.vote(9n), 15_000, 'a vote'); // ("that one is done": pressed once more)
     if (!r.ok) return [`starts, and the vote ends: ${r.advice.code}: ${r.advice.text}`, false];
     return ['goes on', true];
   } catch (e) { return [`threw later: ${String((e as Error)?.stack ?? e).slice(0, 300)}`, false]; }
   finally { await within(s.close(), 9_000, 'close').catch((e) => note(p.name, '', '', String(e), false)); }
 }
-export { seen, bad, note, look, WAYS, PAGE, PROGRAM, only, part };
 
 // ---- a browser: every row of the official store and of the databases of ./start
 type Db = [name: string, store: string, key: IDBValidKey, value: unknown][];
@@ -68,9 +67,47 @@ if (only !== 'node') {
   const place: Place = { name: 'browser', was: 2, start: () => b.start(), join: (s) => fresh(s), words: PROGRAM };
   const short = (x: string) => x.replaceAll(b.name, 'app').replace(/[0-9a-f]{20,}/g, (h) => `${h.slice(0, 6)}…`);
   for (const [way, f] of Object.entries(WAYS)) {
-    for (const [k, v] of inLevel) { const what = `level ${short(k)}`; if (part && !what.includes(part)) continue; await back(); const x = f(v), l = await level(); if (x === null) await l.del(k); else await l.put(k, x); note('browser', way, what, ...await look(place, false)); }
-    for (const r of inDb) { const what = `${short(r[0])}/${r[1]} ${short(String(r[2]))}`; if ((part && !what.includes(part)) || !text(r[3])) continue; await back(); await put(r, f(r[3])); note('browser', way, what, ...await look(place, /-journal\//.test(what))); }
+    for (const [k, v] of inLevel) { const what = `level ${short(k)}`; if (part && !what.includes(part)) continue; await back(); const x = f(v), l = await level(); if (x === null) await l.del(k); else await l.put(k, x); note('browser', way, what, ...await look(place, what, false)); }
+    for (const r of inDb) { const what = `${short(r[0])}/${r[1]} ${short(String(r[2]))}`; if ((part && !what.includes(part)) || !text(r[3])) continue; await back(); await put(r, f(r[3])); note('browser', way, what, ...await look(place, what, /-journal\//.test(what), way === 'gone' && !/#id| salt/.test(what))); }
   }
+}
+// ---- Node: every file under dir (what only marks who runs apart)
+if (only !== 'browser') {
+  const root = mkdtempSync(path.join(tmpdir(), 'cg-damage-')); process.on('exit', () => rmSync(root, { recursive: true, force: true })); process.removeAllListeners('warning');
+  const base = path.join(root, 'base'), at = (r: string) => ({ world: path.join(r, 'world'), dir: path.join(r, 'data') }), o = (r: string) => ({ recoveryCode: CODE, backupDir: path.join(r, 'backup') });
+  { const s = await openNode(at(base), o(base)), j: any = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok((await j.contract.callTx.vote(1n)).ok); writeFileSync(path.join(base, 'world', 'hold'), ''); assert.equal((await j.contract.callTx.vote(2n)).ok, false); await s.close(); rmSync(path.join(base, 'world', 'hold')); }
+  const every = (l: string[]) => { let n = 0; return l.filter((f) => process.env.ALL || !/\.(ldb|copy)$/.test(f) || n++ % 4 === 0); }, files = every((readdirSync(path.join(base, 'data'), { recursive: true }) as string[]).filter((f) => statSync(path.join(base, 'data', f)).isFile() && !/alive|\/(LOCK|LOG|LOG\.old)$/.test(f)).sort()); let n = 0;
+  for (const [way, f] of Object.entries(WAYS)) for (const file of files) {
+    const what = file.replace(/[^/]*call-guard@undeployed\//g, '').replace(/[0-9a-f]{20,}/g, (h) => `${h.slice(0, 6)}…`); if (part && !`${way} ${what}`.includes(part)) continue;
+    const r = path.join(root, `r${++n}`), t = path.join(r, 'data', file); cpSync(base, r, { recursive: true }); const x = f(new Uint8Array(readFileSync(t))); if (x === null) rmSync(t); else writeFileSync(t, x); block(dirWorld(path.join(r, 'world')));
+    const place: Place = { name: 'node', was: 2, start: () => openNode(at(r), o(r)), join: async (s) => { const j: any = await s.join(SPEC); assert.ok(j.ok, j.advice?.text); return { vote: (v: bigint) => j.contract.callTx.vote(v) }; }, words: PAGE };
+    note('node', way, what, ...await look(place, what, /journal\//.test(what), way === 'gone' && /entry$/.test(what))); rmSync(r, { recursive: true, force: true });
+  }
+}
+// ---- Node: both places at once, another password, no right to the disk
+if (only !== 'browser' && !part) {
+  const root = mkdtempSync(path.join(tmpdir(), 'cg-damage2-')); process.on('exit', () => rmSync(root, { recursive: true, force: true })); process.removeAllListeners('warning'); const said: string[] = []; process.on('warning', (w) => { if ((w as { code?: string }).code === 'CALL_GUARD_DAMAGED') said.push(w.message); });
+  const at = { world: path.join(root, 'world'), dir: path.join(root, 'data') }, o = { recoveryCode: CODE, backupDir: path.join(root, 'backup') }, app = path.join(at.dir, 'node-dapp-call-guard@undeployed');
+  const refused = async (more = {}): Promise<StartError> => { const e = await openNode(at, { ...o, ...more }).then(async (s) => { await s.close(); return null; }, (x) => x); assert.ok(e?.advice, `started, or threw ${String(e?.stack)}`); assert.ok(!PAGE.test(e.advice.text), e.advice.text); return e; };
+  const votes = async () => { const s = await openNode(at, o), j: any = await s.join(SPEC); assert.ok(j.ok, j.advice?.text); const n = (await state(s)).votes; await s.close(); return n; };
+  { const s = await openNode(at, o), j: any = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok((await j.contract.callTx.vote(1n)).ok); await s.close(); }
+  const there = () => (readdirSync(at.dir, { recursive: true }) as string[]).filter((f) => /damaged/.test(f) && !/damaged[^/]*\//.test(f)), level = path.join(app, 'level', 'node-dapp-call-guard@undeployed');
+  const other = await refused({ password: 'Another-Password-2' }); assert.equal(other.advice.code, 'device-secret-changed'); assert.deepEqual(there(), [], 'another password moves nothing');
+  // the store broken, and started with another password: nothing is moved either; then with the right one it is filled again
+  writeFileSync(path.join(level, 'CURRENT'), ''); assert.equal((await refused({ password: 'Another-Password-2' })).advice.code, 'device-secret-changed'); assert.deepEqual(there(), []);
+  assert.deepEqual(await Promise.all([votes(), votes()]), [1, 1], 'two that start at once'); assert.equal(there().length, 1, 'put beside once'); await new Promise((r) => setTimeout(r, 20)); assert.equal(said.length, 1); assert.ok(said[0].includes(there()[0]), said[0]);
+  // the second copies gone wrong as a whole, then the store: each time the other one
+  writeFileSync(path.join(app, 'copies', 'salt'), 'zz'); assert.equal(await votes(), 1); writeFileSync(path.join(level, 'CURRENT'), ''); assert.equal(await votes(), 1); assert.equal(there().length, 3);
+  // both: refused with a way on, and after setAside() it goes on from the backup
+  writeFileSync(path.join(app, 'copies', 'salt'), 'zz'); writeFileSync(path.join(level, 'CURRENT'), ''); const both = await refused(); assert.equal(both.advice.code, 'unreadable'); assert.match(both.advice.text, /setAside\(\)/); assert.equal(there().length, 3); await both.setAside!(); assert.equal(await votes(), 1, 'from the backup');
+  // the set that counts now is mended as well
+  const now = path.join(at.dir, 'node-dapp-call-guard@undeployed@1'); writeFileSync(path.join(now, 'level', 'node-dapp-call-guard@undeployed', 'CURRENT'), ''); assert.equal(await votes(), 1); assert.equal(there().length, 4);
+  // a disk that fails is no damage: nothing is moved, and the words are for a program
+  rmSync(path.join(now, 'copies'), { recursive: true }); writeFileSync(path.join(now, 'copies'), ''); const disk = await refused(); assert.equal(disk.advice.code, 'storage-unavailable'); assert.equal(disk.setAside, undefined); assert.equal(there().length, 4);
+  rmSync(path.join(now, 'copies')); const which = path.join(at.dir, readdirSync(at.dir).find((f) => f.endsWith('-aside.json'))!), good = readFileSync(which);
+  for (const f of ['cut', 'empty', 'letter']) { writeFileSync(which, f === 'letter' ? good.toString().replace('"now":1', '"now":"') : WAYS[f](good)!); const e = await refused(); assert.equal(e.advice.code, 'unreadable'); assert.match(e.advice.text, /-aside\.json/); }
+  writeFileSync(which, good); assert.equal(await votes(), 1);
+  console.log('ok I305 either place fills the other; another password and a failing disk move nothing');
 }
 for (const [k, l] of seen) console.log(`\n${k}\n${l.map((x) => `   ${x}`).join('\n')}`);
 console.log(bad.length, 'wrong'); process.exit(bad.length ? 1 : 0);

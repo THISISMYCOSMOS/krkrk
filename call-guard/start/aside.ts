@@ -9,8 +9,8 @@ import type { KnownNetwork } from '../vault/errors.ts';
 
 /** now: the number of the set that counts. nets: the network of each set, where that was known when it was left or begun. */
 export interface Aside { id: string; v: 1; now: number; nets: Record<string, string> }
-/** how: what the reader does where there is no button "OK" (./node); after the sentence that says what is so. */
-export interface AsideStore { get(): Promise<Aside | null>; set(r: Aside): Promise<unknown>; how?: Record<'aside' | 'asideReset' | 'asideBack', Record<'ko' | 'en', string>> }
+/** how: what the reader does where there is no button "OK" (./node); after the sentence that says what is so. entry: all that is said of a request whose record is damaged. */
+export interface AsideStore { get(): Promise<Aside | null>; set(r: Aside): Promise<unknown>; how?: Record<'aside' | 'asideReset' | 'asideBack' | 'entry', Record<'ko' | 'en', string>> }
 /** What the names of a set begin with. I281: each network has its own from the first day (its name written so that it cannot be mistaken for another one's, in a file's name too). */
 export const baseOf = (name: string, networkId: string, n = 0): string => `${name}-call-guard@${encodeURIComponent(networkId.toLowerCase())}${n > 0 ? `@${n}` : ''}`;
 const nameOf = (n: KnownNetwork | undefined): string | undefined => (n?.genesis === undefined ? undefined : `${n.networkId} ${n.genesis} ${(n as { origin?: string }).origin ?? ''}`);

@@ -18,6 +18,7 @@ import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNe
 import { textOf } from './advice.ts';
 import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
+import { freshSalt, hasCopies, levelLock, putBeside, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
 import { terminalScreen } from './terminal.ts';
@@ -80,6 +81,31 @@ const SAYS = {
     ko: '이 폴더는 다른 비밀번호로 잠겨 있어요. 처음에 쓰던 비밀번호를 주세요. 지운 것은 없어요.',
     en: 'This folder is locked with another password. Give the one it was started with. Nothing was removed.',
   },
+  /** I305. */
+  damaged: {
+    ko: 'dir에 저장된 것이 깨져서 읽을 수 없어요. 지운 것은 없어요.',
+    en: 'What is stored in dir is damaged and cannot be read. Nothing was removed.',
+  },
+  whichFolder: {
+    ko: 'dir의 -aside.json 파일을 읽을 수 없어요. 어느 폴더를 쓰는지 적은 파일이에요. 백업해 둔 것이 있으면 되돌려 놓고, 처음 폴더로 이어 가도 되면 지우고 다시 켜세요.',
+    en: 'The -aside.json file in dir cannot be read. It says which folder there counts. Put it back if you have a copy of it, or remove it to go on with the first folder, and start again.',
+  },
+  mended: {
+    ko: 'dir의 파일이 깨져 있어서, 같은 데이터가 있는 다른 쪽에서 다시 채웠어요. 디스크를 살펴봐 주세요. 깨진 폴더는 그대로 옮겨 두었어요:',
+    en: 'A file in dir was damaged, and what it held was filled again from the other place that has the same data. Look at the disk. The damaged folder was kept as it is:',
+  },
+  entry: {
+    ko: '적어 둔 지난 요청의 기록이 깨져서 읽을 수 없어요. 그 요청이 됐는지 알 수 없어서 새 요청을 보내지 않아요. 지운 것은 없어요. 백업이 있으면 이 결과의 acknowledge()를 한 번 부르고 앱을 다시 켜세요. 이 폴더는 그대로 두고, 같은 recoveryCode의 백업에서 이어 가요. 백업이 없으면 부르지 마세요.',
+    en: 'The record of an earlier request is damaged and cannot be read. Nobody can tell what became of it, so no new request is sent. Nothing was removed. If there is a backup, call acknowledge() of this result once and start the app again: this folder stays as it is, and with the same recoveryCode the app goes on from the backup. Without a backup do not call it.',
+  },
+  notStarted: {
+    ko: '시작하지 못했어요. 저장된 데이터는 바뀌지 않았어요. 다시 켜 보고, 또 같으면 이 오류의 cause를 봐 주세요.',
+    en: 'This program could not start. What it has stored did not change. Start it again; if it says the same, look at the cause of this error.',
+  },
+  noStorage: {
+    ko: 'dir이 있는 디스크에서 읽거나 쓸 수 없어서 멈췄어요. 보낸 것은 없어요. 디스크와 폴더의 권한을 보고, dir은 지우지 말고 다시 켜세요. 까닭은 이 오류의 cause에 있어요.',
+    en: 'The disk that dir is on could not be read or written, so this was stopped and nothing was sent. Check the disk and the permissions of the folder, do not remove dir, and start again. The cause of this error says why.',
+  },
   lostPassword: { ko: '잃어버렸으면 되찾을 수 없어요.', en: 'If it is lost, nobody can bring it back.' },
   /** I245, instead of the button "OK": after the sentence that says what is so. */
   aside: {
@@ -129,7 +155,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   if (code === null) throw no('notACode', 'recoveryCode cannot be read');
   if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');
 
-  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : e; });
+  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : no('whichFolder', e.message, 'unreadable', e); });
   const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }
@@ -142,11 +168,22 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
     if (statSync(b).dev === statSync(path.resolve(dir)).dev) process.emitWarning(`call-guard: ${SAYS.sameDisk[lang]} (${b})`, { code: 'CALL_GUARD_SAME_DISK' });
     store = folderStore(b);
   }
-  const locks = own.locks ?? fileLocks(at('locks')), copies = fileCopies(at('copies'), password);
-  try { await copies.ready(); } catch (e) {
-    if (!(e instanceof WrongPasswordError)) throw e; const said = no('otherPassword', 'the password does not open this folder', 'device-secret-changed', e);
-    throw new StartError({ ...said.advice, text: `${said.advice.text} ${SAYS.lostPassword[lang]} ${SAYS.aside[lang]}` }, said.cause, leave(aside, was).go);
-  }
+  const locks = own.locks ?? fileLocks(at('locks')); let copies = fileCopies(at('copies'), password);
+  // I305: which of the two places of every value can be read. One process of the folder at a time
+  const away = (why: StartError, ...more: string[]) => new StartError({ ...why.advice, text: [why.advice.text, ...more, SAYS.aside[lang]].join(' ') }, why.cause, leave(aside, was).go);
+  const mended = (dir: string) => process.emitWarning(`call-guard: ${SAYS.mended[lang]} ${putBeside(dir)}`, { code: 'CALL_GUARD_DAMAGED' });
+  const folder = path.join(at('level'), baseOf(opts.name, networkId)); // (what startCallGuard() calls its store here: the set is in root)
+  await locks.request(levelLock(folder), { mode: 'exclusive' }, async () => {
+    const e: any = await copies.ready().then(() => undefined, (x) => x), level = own.levelFactory ? { opens: async () => false } as Awaited<ReturnType<typeof readLevel>> : await readLevel(folder, e !== undefined);
+    if (e !== undefined) {
+      if (e.syscall) throw no('noStorage', `${at('copies')}: ${e.message}`, 'storage-unavailable', e);
+      if (!level.broken && await level.opens(password)) { mended(at('copies')); copies = fileCopies(at('copies'), password); await copies.ready(); }
+      else if (e instanceof WrongPasswordError) throw away(no('otherPassword', 'the password does not open this folder', 'device-secret-changed', e), SAYS.lostPassword[lang]);
+      else throw away(no('damaged', 'neither of the two places can be read', 'unreadable', e));
+    }
+    if (level.broken) { if (!hasCopies(at('copies'))) throw away(no('damaged', 'the store is broken and has no second copies', 'unreadable', level.broken)); mended(folder); }
+  });
+  for (const x of ['journal', 'deploys', 'payments']) freshSalt(at(x));
   const journal = (x: string) => new FileJournalStore(at(x), password, { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) }); // I282: one lock counts, the system's
   const made: StartEnvironment = {
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
@@ -176,7 +213,9 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
-  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then, quiet) => { go = then; silent = quiet; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } });
+  /** The words for a page fit no program. */
+  const here = (e: unknown): unknown => { const what = e instanceof StartError && !e.setAside ? ({ 'start-failed': 'notStarted', 'storage-unavailable': 'noStorage' } as const)[e.advice.code as 'start-failed'] : undefined; return what ? new StartError({ ...(e as StartError).advice, text: SAYS[what][lang] }, (e as StartError).cause) : e; };
+  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then, quiet) => { go = then; silent = quiet; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } }).catch((e) => { throw here(e); });
   try {
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
