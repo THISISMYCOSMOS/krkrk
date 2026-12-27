@@ -2,6 +2,7 @@
 // first time, looking again, reading what a request returned, stopping. "In a situation" means: while it holds, or with a request of this device that it struck still
 // open. The world, the lines and what every answer is checked for: test/situations.unit.ts.
 //   node test/situations.more.unit.ts [part of an id...]
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ACTS, HOUR, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, otherSchema, rejected, sentence, stateKept, statuses, until, upgraded, wait, type Page, ACCOUNT, FRESH, KINDS, NO_KIND, SPELLED, spelled } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';

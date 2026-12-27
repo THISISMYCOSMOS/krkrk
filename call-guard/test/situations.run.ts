@@ -5,11 +5,12 @@ import { existsSync, readFileSync } from 'node:fs';
 export interface Cell { say(s: string): void; /** The same, for a cell that runs a scene many times: once each. */ also(s: string): void; world?: { hits: number; why: Record<string, number> }; hits: number; /** It is not kept, as docs/LIMITS.md says under this number (or heading). `what`: 'loss' or 'double' when private state is lost, or done twice, and nobody is told. */ limit(n: string, what?: 'loss' | 'double'): void }
 export interface Job { row: string; col: string; run: (c: Cell) => Promise<void> }
 /** MUTANT=1 (test/situations.mutants.ts): what is not as the table is said at once, a cell is run again once, and one that hangs is left sooner. */
-const MUTANT = !!process.env.MUTANT, cellMs = (col: string) => (col === 's-fail' ? 900_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write: two minutes alone, over five on a busy machine)
+const MUTANT = !!process.env.MUTANT, cellMs = (col: string) => (process.env.STALL || process.env.SLOW ? 1e9 : col === 's-fail' ? 900_000 : MUTANT ? 30_000 : 90_000); // (s-fail runs its scene once for every write: two minutes alone, over five on a busy machine)
 const TABLE = new URL('../docs/status/cells.json', import.meta.url);
 
-export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process.env.LANES ?? 3)): Promise<void> {
-  const args = process.argv.slice(2).filter((x) => !x.startsWith('-')), todo = jobs.map((j) => ({ ...j, id: `${path}.${j.row}.${j.col}` })).filter((j) => !args.length || args.some((x) => (x.endsWith('$') ? j.id.endsWith(x.slice(0, -1)) : j.id.includes(x))));
+export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process.env.LANES ?? 1)): Promise<void> {
+  const args = process.argv.slice(2).filter((x) => !x.startsWith('-')), is = (id: string, x: string) => (x.endsWith('$') ? id.endsWith(x.slice(0, -1)) : id.includes(x)), only = args.filter((x) => !x.startsWith('!')), not = args.filter((x) => x.startsWith('!')).map((x) => x.slice(1)); // ('!s-fail': all but those)
+  const todo = jobs.map((j) => ({ ...j, id: `${path}.${j.row}.${j.col}` })).filter((j) => (!only.length || only.some((x) => is(j.id, x))) && !not.some((x) => is(j.id, x)));
   const table: Record<string, any> = existsSync(TABLE) ? JSON.parse(readFileSync(TABLE, 'utf8')).cells : {}, out: string[] = [], wrong: string[] = []; let red = 0, ok = 0;
   const go = async (j: (typeof todo)[number]) => {
     let limits = ''; const said: string[] = [], cell: Cell = { say: (s) => { said.push(s); }, also: (s) => { if (!said.includes(s)) said.push(s); }, hits: 0, limit: (n, what) => { limits = what ? `${n} ${what}` : n; } }; let error: any, timer: any;

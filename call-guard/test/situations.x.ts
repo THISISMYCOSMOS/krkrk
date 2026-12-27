@@ -1,8 +1,14 @@
 // For test/situations*.unit.ts: one cell at work on the start path: a world, a row, a page, and what is checked of every answer it gives.
+import { hiccup, slow } from './virtual-clock.ts';
 import assert from 'node:assert/strict';
+import { Device, Life } from './deploy.fixture.ts';
+import { pace } from './backup-first.fixture.ts';
 import { World, block, codeOf, edit, sentence, until, wait, type Act, type Fault, type Page, type Rows } from './situations.fixture.ts';
 import type { Cell } from './situations.run.ts';
 
+/** SLOW=<ms>[~<ms>@<n>[#seed]]: the same scenes on a slow device with the time limits the package has: every step of WebCrypto and of the disk takes so long, and one in n stands still for so long besides; a person's moment is a thousand times longer. */
+if (process.env.SLOW) { const [, ms, l, n, seed] = /^([\d.]+)(?:~([\d.]+)@(\d+))?(?:#(\d+))?$/.exec(process.env.SLOW)!; slow({ ms: +ms, stallMs: +(l ?? 0), oneIn: +(n ?? 0), seed: +(seed ?? 1) }); Device.asShipped = true; pace.times = 1_000; }
+if (process.env.STALL || process.env.SLOW) Life.cost = hiccup;
 export class X {
   w = new World(); a: Act; cell: Cell; p!: Page; constructor(a: Act, cell: Cell) { this.a = a; this.cell = cell; }
   told: string[] = []; /** What the answers that said ok gave back. */ values: unknown[] = []; say = (s: string) => { this.told.push(s); this.cell.say(s); }; get f() { return this.p.f; }
@@ -26,7 +32,7 @@ await this.a.ready?.(this.w, p); const read = this.a.told?.(this.w, p, n); if (r
       const r = await this.press(p, n); if (r.ok || (r.status === 'already-done' && !r.sendAgain)) return this.end(p, n);
       if (r.sendAgain) { if (r.status === 'refused' || r.advice.code === 'node-refused') await wait(8); continue; }
       if (this.sum(n) === this.a.labels(n).length && r.advice.kind === 'show') return this.end(p, n);
-      block(this.w.io); await p.s.recover(); await wait(5);
+      block(this.w.io); (p.heard ??= []).push(...await p.s.recover()); await wait(5);
     }
     assert.fail('eight presses, each as the sentence said, and it is not done');
   }
@@ -35,7 +41,7 @@ await this.a.ready?.(this.w, p); const read = this.a.told?.(this.w, p, n); if (r
   async cut(at: 'before' | 'after' | 'landed', n = 1) {
     const { w, a, p } = this, { life } = p.d; let seen = 0; const die = () => { w.hit(`cut ${at}`); life.dead = true; life.on = undefined; throw new Error('killed'); };
     life.on = (what) => { if (what === 'hand over' && ++seen === a.nth) { if (at === 'before') die(); if (at === 'after') w.later(); } else if (what === 'answered' && seen === a.nth) die(); };
-    void a.press(w, p, n).catch(() => {}); await until('it was cut', () => life.dead, 10_000); await wait(5); w.later(false); if (at === 'after') block(w.io);
+    void a.press(w, p, n).catch(() => {}); await until('it was cut', () => life.dead); await wait(5); w.later(false); if (at === 'after') block(w.io);
   }
   /** Opened again. */
   async again(o: { level?: Rows; attach?: boolean; f?: Fault } = {}) {

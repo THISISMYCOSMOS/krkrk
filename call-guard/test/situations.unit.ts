@@ -4,6 +4,7 @@
 // test/situations.node.unit.ts. What every cell checks, besides its own: nothing took effect twice; what took effect is on the device; "not sent" sent nothing, "done"
 // is in a block; every answer carries one sentence; following the sentences ends with the request in effect once.
 //   node test/situations.unit.ts [part of an id...]        TRACE=1: the stack of what is red
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ACTS, DEPLOY, DOCS, GENESIS, HOUR, PayDevice, SPEC, World, api, block, codeOf, edit, expire, noDust, otherSchema, rejected, sentence, statuses, until, upgraded, wait, type Act, type Page, type Rows, ACCOUNT, FRESH, KINDS, NO_KIND, pay, spelled } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
@@ -103,7 +104,7 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     let told = false; try { await x.a.prep(x.w, x.p, false); } catch (e: any) { if (!e.said) throw e; told = true; x.say(`(join: ${e.said})`); assert.equal(e.said, 'state-missing'); } if (!told) { const r = await x.press(); if (!r.ok && r.advice.code === 'backup-first') told = true; else if (r.ok) return x.end(); }
     const b = await x.p.s.restoreBackup(null, x.w.code); x.say(`(restored: ${b.advice.code})`); if (x.a.holds) assert.ok(b.ok, b.advice.text); await x.a.prep(x.w, x.p, false); await x.follow();
   },
-  async 'v-silent'(x) { x.w.stallMs = 20; await x.start(); x.f.prove = x.w.never('no proof'); const p = x.press(); p.catch(() => {}); await until('the proof is asked for', () => x.w.hits > 0); /* (the row may come before that: 20 ms are here what a minute is) */ await until('the proof is asked', () => x.w.hits > 0, 10_000); await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); assert.equal(x.sum(), 0); await x.follow(); },
+  async 'v-silent'(x) { x.w.stallMs = 20; await x.start(); x.f.prove = x.w.never('no proof'); const p = x.press(); p.catch(() => {}); await until('the proof is asked for', () => x.w.hits > 0); /* (the row may come before that: 20 ms are here what a minute is) */ await until('the proof is asked', () => x.w.hits > 0); await x.cancel(); const r = await p; assert.ok(!r.ok && r.sendAgain, codeOf(r)); x.calm(); assert.equal(x.sum(), 0); await x.follow(); },
   async 'v-dust'(x) { // none at all, which the wallet can say before the proof; and too little, which it says when it is asked to pay
     await x.start(); x.f.dust = { balance: 0n, cap: 0n }; x.w.hit('no DUST at all'); const r = await x.press(); if (r.ok) return x.end(); assert.equal(r.advice.code, 'not-enough-funds'); x.calm();
     x.f.window = { then: (a: any, b: any) => { x.w.hit('too little'); return Promise.reject(noDust()).then(a, b); } } as any; const q = await x.press(); assert.equal(q.advice?.code, 'not-enough-funds', codeOf(q)); assert.equal(x.sum(), 0); x.calm(); await x.follow();

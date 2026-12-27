@@ -20,7 +20,8 @@ export class Life {
   /** The transaction of the step 'hand over'. */ handing = '';
   /** Runs before a step; a throw is that step failing (a full disk, say), not the end of the process. */
   on: ((what: string) => void) | undefined;
-  step(what: string) { this.live(); if (this.steps.length >= this.at) { this.dead = true; this.live(); } this.steps.push(what); this.on?.(what); }
+  /** What a write costs besides (test/virtual-clock.ts): on a busy disk the page stands still for it. */ static cost: ((what: string) => void) | undefined;
+  step(what: string) { this.live(); if (this.steps.length >= this.at) { this.dead = true; this.live(); } this.steps.push(what); Life.cost?.(what); this.on?.(what); }
   live() { if (this.dead) throw new Error('this process is dead'); }
 }
 class Disk extends MemoryLevel<string, string> {
@@ -53,6 +54,7 @@ export interface More extends Partial<StartEnvironment> { opts?: Partial<StartOp
 export class Device {
   io: WorldIo; made: Made[]; life = new Life(); level: Disk; journal: Journal; deploys: Journal; locks = isolatedLocks();
   /** test/situations.node.fixture.ts: the same device under the Node start path. `heir`: `to` is `from` after its process ended. */
+  /** The time limits the package is shipped with, whatever a test asks for (SLOW=, test/situations.x.ts). */ static asShipped = false;
   static node?: { start(d: Device, opts: StartOptions, env: StartEnvironment): Promise<StartSession>; heir(from: Device, to: Device): void };
   constructor(io: WorldIo, made: Made[] = [], from?: Device) {
     if (from) Device.node?.heir(from, this);
@@ -74,7 +76,7 @@ export class Device {
     const submit = providers.midnightProvider.submitTx; providers.midnightProvider.submitTx = async (tx) => { life.handing = tx.id; life.step('hand over'); const id = await submit(tx); life.step('answered'); return id; };
     return (Device.node ? (o: StartOptions, e: StartEnvironment) => Device.node!.start(this, o, e) : startCallGuard)({ backup: 'remind', providers, name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', ...opts }, {
       journal: this.journal, deployJournal: this.deploys, liveness: pageLiveness(this.locks), locks: this.locks, levelFactory: () => this.level, password: () => PW, chain: chainOf(io), sdk: sdkOf(io, hooks), find: fakeFind(),
-      buildDeploy: buildDeploy(io, made), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...env });
+      buildDeploy: buildDeploy(io, made), timing: { waitMs: 30, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 5 }, ...env, ...(Device.asShipped ? { timing: {} } : {}) });
   }
 }
 /** statuses: transaction id -> what the block says of it (default SucceedEntirely). */

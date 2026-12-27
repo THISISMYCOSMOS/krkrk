@@ -44,7 +44,7 @@ export class Fault {
   calm() { this.prove = this.window = this.submit = this.relayed = this.answer = this.nextState = this.returns = undefined; this.status = { status: 'connected', networkId: 'undeployed' }; this.dust = { balance: 5n, cap: 10n }; }
 }
 export type Rows = { type: 'put'; key: string; value: string }[];
-export interface Page { s: Opened; d: PayDevice; f: Fault; c?: Joined; plain?: Joined; own?: Joined; closed?: boolean }
+export interface Page { s: Opened; d: PayDevice; f: Fault; c?: Joined; plain?: Joined; own?: Joined; closed?: boolean; /** What recover() answered: the person has read it as well. */ heard?: Opened['rows'] }
 
 export class World extends Together {
   /** How often the situation really occurred. */ hits = 0; why: Record<string, number> = {};
@@ -155,7 +155,7 @@ export const ACTS: Act[] = [
   act({ row: 'deploy', prep: async () => {}, press: (_w, p, n = 1) => p.s.deploy({ ...DEPLOY, privateStateId: `owner${n}` }), labels: (n) => [`deploy owner${n}`],
     count: (w, n) => [new Set(w.landed(`deploy owner${n}`).map((id) => w.deploys.find((m) => m.tx === id)!.address)).size],
     kept: async (w, p) => { for (const m of w.deploys) if (w.landed(w.made.get(m.tx)!).includes(m.tx)) { const h = await held(p.s, m.address, w.made.get(m.tx)!.slice(7)); assert.deepEqual([h.key, h.state], [m.key, m.state], 'the signing key and the first state of a contract that is there'); } } }),
-  act({ row: 'key', told: (_w, p, n) => ([...p.s.recovered, ...p.s.rows].some((r) => r.authority?.contractAddress === (n === 1 ? SPEC.contractAddress : OTHER) && r.outcome === 'stored') ? 'authority-replaced' : undefined), prep: async (_w, p, fresh) => { await joined(p, fresh); const j = fresh ? await p.s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 0, secret: 's' }) : await p.s.join({ ...SPEC, contractAddress: OTHER }); assert.ok(j.ok); },
+  act({ row: 'key', told: (_w, p, n) => ([...p.s.recovered, ...p.s.rows, ...p.heard ?? []].some((r) => r.authority?.contractAddress === (n === 1 ? SPEC.contractAddress : OTHER) && r.outcome === 'stored') ? 'authority-replaced' : undefined), prep: async (_w, p, fresh) => { await joined(p, fresh); const j = fresh ? await p.s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 0, secret: 's' }) : await p.s.join({ ...SPEC, contractAddress: OTHER }); assert.ok(j.ok); },
     press: (_w, p, n = 1) => p.s.replaceAuthority({ contractAddress: n === 1 ? SPEC.contractAddress : OTHER, compiledContract: SPEC.compiledContract }), labels: (n) => [`key ${n}`],
     count: (w, n) => { const a = n === 1 ? SPEC.contractAddress : OTHER; return [Number(w.keys.now(a).counter)]; },
     kept: async (w, p) => { for (const a of [SPEC.contractAddress, OTHER]) assert.equal(nameOf(await p.s.vault.getSigningKey(a as any)), w.keys.now(a).key, 'the key the contract takes now is on the device'); } }),

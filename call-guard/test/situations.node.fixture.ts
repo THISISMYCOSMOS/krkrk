@@ -1,6 +1,8 @@
 // For test/situations.node.unit.ts: the world of the table (test/situations.fixture.ts) with every device a folder, opened by startCallGuardNode(): its own file
 // journals, copies, locks and liveness, as they are made there. Around each of them stands the device's Life, so that a process can die before any one of its writes.
 // The official store stays in memory (its writes are steps of the same Life): test/node.files.unit.ts and test/node.procs.unit.ts have it in its folder.
+import { outside } from './virtual-clock.ts';
+import { Level } from 'level';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
@@ -16,6 +18,7 @@ import { bare as bareText } from './start.fixture.ts';
 import { Device, PW, type Life } from './deploy.fixture.ts';
 import { DOCS, SPEC, codeOf, textCode, type Act, type Page } from './situations.fixture.ts';
 
+outside(Level.prototype, ['_open', '_close', '_get', '_put', '_del', '_batch', '_clear']); // (what says that a process lives: start/filelocks.ts)
 process.removeAllListeners('warning'); // (one disk, and many pages that listen to the one window of this process)
 const ALL = mkdtempSync(path.join(tmpdir(), 'cg-situations-')); process.on('exit', () => rmSync(ALL, { recursive: true, force: true }));
 const folders = new WeakMap<Device, string>(); let made = 0;

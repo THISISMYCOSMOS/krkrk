@@ -87,8 +87,9 @@ export type Call = Record<string, (...a: unknown[]) => Promise<any>>;
 export const fresh = async (s: StartSession, spec = SPEC): Promise<Call> => { const j = await s.joinAsNew(spec, { votes: 0, secret: MARK }); assert.ok(j.ok, (j as any).advice?.text); return (j as { contract: Joined }).contract.callTx as Call; };
 export const join = async (s: StartSession, spec = SPEC): Promise<Call> => { const j = await s.join(spec); assert.ok(j.ok, `${(j as any).advice?.code} ${String((j as any).error)}`); return (j as { contract: Joined }).contract.callTx as Call; };
 export const state = (s: StartSession, spec = SPEC) => s.vault.forContract(spec.contractAddress).get(spec.privateStateId!) as Promise<any>;
-export const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
-export const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 3_000) => { for (const end = performance.now() + ms; performance.now() < end;) { if (await f()) return; await wait(5); } assert.fail(`never: ${what}`); };
+/** How many times longer a moment is (SLOW=, test/situations.x.ts). */ export const pace = { times: 1 };
+export const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms * pace.times); });
+export const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 60_000) => { for (const end = performance.now() + ms * pace.times; performance.now() < end;) { if (await f()) return; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`never: ${what}`); };
 /** What one press said: [ok, status, code, sendAgain, backup]. */
 export const said = (r: any): string => (r.ok ? `ok${r.backup ? ` ${r.backup}` : ''}` : `${r.status} ${r.advice.code}${r.sendAgain ? ' again' : ''}${r.backup ? ` ${r.backup}` : ''}`);
 /** A person who read that this device comes from an older backup, has done nothing since, and presses again (I273). */

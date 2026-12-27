@@ -1,6 +1,7 @@
 // The situation table (criterion 13) on the Node start path (path n): the same rows, the same situations and the same questions as in the browser
 // (test/situations.unit.ts, test/situations.more.unit.ts), asked of startCallGuardNode() over folders (test/situations.node.fixture.ts).
 //   node test/situations.node.unit.ts [part of an id...]
+import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { NODE_DOCS, forms } from './situations.node.fixture.ts';
 import { ACTS } from './situations.fixture.ts';
