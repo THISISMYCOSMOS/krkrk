@@ -2,6 +2,7 @@
 // envelope has to be in its place before the wallet has the bytes. What is asked every time: did anything go that was in no envelope, did anybody get a thing
 // twice, and does a sentence say more than what happened? Scene by scene, then the process killed before every one of its writes with the device lost after it.
 //   node test/together.unit.ts          ONLY=<n> node test/together.unit.ts   (one scene)
+import './steady-clock.ts';
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { ADVICE_CODES } from '../start/advice.ts';

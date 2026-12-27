@@ -13,6 +13,7 @@
 //   h  what a button says of the two is true: "newer" and "holds everything" only of data that came through every request in the backup, "restored" only when it is all here, "went separate ways" only
 //      when each has something the other lacks, "goes on with its own data" only when nothing of it changed; nothing of this device that landed goes away unless the person was told and chose (I271, I272)
 //   node test/backup-two.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/backup-two.prop.ts          SURVEY=1 node test/backup-two.prop.ts
+import './steady-clock.ts';
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
