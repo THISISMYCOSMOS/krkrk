@@ -48,7 +48,7 @@ const base = (over: Record<string, unknown>) => ({
   createdAt: '2026-12-20T00:00:00.000Z', updatedAt: '2026-12-20T00:00:00.000Z', ...over,
 });
 
-// --- prepared journal: pending (same network), other network, never sent, unreadable (other password), empty leftover
+// --- prepared journal: pending (same network), other network, never sent, unreadable (other password, and an empty file)
 const root = mkdtempSync(path.join(tmpdir(), 'cg-doctor-'));
 const full = path.join(root, 'full'); mkdirSync(full);
 const ttl = new Date(Date.now() + 3600_000).toISOString();
@@ -106,13 +106,13 @@ try {
     const r = await run(['doctor', '--journal', full, '--indexer', indexer]);
     assert.equal(r.code, 0, r.err); assert.equal(r.err, ''); noLeak(r, 'indexer run');
     const lines = entryLines(r.out);
-    assert.equal(lines.length, 4, r.out);
+    assert.equal(lines.length, 5, r.out);
     const one = (re: RegExp) => { const m = lines.filter((l) => re.test(l)); assert.equal(m.length, 1, `${re}: ${r.out}`); return m[0]; };
-    one(/^- unreadable [0-9a-f]{12}…: .*cannot be read/);
+    assert.equal(lines.filter((l) => /^- unreadable [0-9a-f]{12}…: .*cannot be read/.test(l)).length, 2, r.out); // (the other password, and the empty file)
     assert.match(one(/^- not on chain: voteCommit .*journal pend0001, submitted/), /indexer has none of its ids.*TTL /);
     assert.match(one(/^- other network: voteCommit .*journal frgn0001/), new RegExp(`network ${G2.slice(0, 12)}….*indexer is on genesis ${G1.slice(0, 12)}…; kept`));
     assert.match(one(/^- never sent: voteCommit .*journal bilt0001, built/), /owner pid 4242/);
-    assert.match(r.out, /: 3 entries, 1 unreadable \(read-only\)/);
+    assert.match(r.out, /: 3 entries, 2 unreadable \(read-only\)/);
     assert.ok(queries.length >= 3, 'the indexer was asked');
     console.log('ok doctor --indexer: one line each for pending, other network, never sent, unreadable');
   }
@@ -121,7 +121,7 @@ try {
     const r = await run(['doctor', '--journal', full]);
     assert.equal(r.code, 0, r.err); noLeak(r, 'offline run');
     const lines = entryLines(r.out);
-    assert.equal(lines.length, 4, r.out);
+    assert.equal(lines.length, 5, r.out);
     assert.equal(lines.filter((l) => l.startsWith('- not checked: ')).length, 2, r.out);
     assert.ok(lines.some((l) => l.includes(`journal frgn0001`) && l.includes(`network ${G2.slice(0, 12)}…`)), r.out);
     console.log('ok doctor without --indexer: one line each, network of each entry shown, marked not checked');
@@ -169,7 +169,7 @@ try {
     assert.ok(!existsSync(missing), 'doctor created the folder');
     r = await run(['doctor', '--journal', full], { CALL_GUARD_PASSWORD: 'wrong password but long' });
     assert.equal(r.code, 0); noLeak(r, 'wrong password run');
-    assert.equal(entryLines(r.out).filter((l) => l.startsWith('- unreadable ')).length, 4, r.out);
+    assert.equal(entryLines(r.out).filter((l) => l.startsWith('- unreadable ')).length, 5, r.out);
     console.log('ok short/missing password, bad usage, missing folder: friendly message, exit 2, no stack; wrong password: all unreadable');
   }
   // 6b. stuck entries: one line each naming why, with the discard(key, { force: true, reason }) hint and the key

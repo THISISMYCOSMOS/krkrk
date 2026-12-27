@@ -98,11 +98,11 @@ const w = g.watch({ minMs: 1, maxMs: 20, onChange: (results) => dispatch({ type:
 for (let i = 0; i < 200 && m.state !== 'done'; i++) await new Promise((r) => setTimeout(r, 5));
 w.stop(); await settle();
 assert.equal(m.state, 'done'); assert.equal(store.get('ps').total, 4n);
-// confirm and the next press in one go: the press meets acknowledge() in the guard and is not sent; the screen comes back to idle, not stuck in checking
-const sentSoFar = events.filter((e) => e.kind === 'beforeSubmit').length;
+// confirm and the next press in one go: the press waits for what this page still does with that state (acknowledge(), I254), then it is a new request like any other: it goes, once, and the screen follows it
+const sentSoFar = events.filter((e) => e.kind === 'beforeSubmit').length; landOnSubmit = true;
 dispatch({ type: 'user', action: 'confirm' }); dispatch({ type: 'user', action: 'call' }); await settle();
-assert.equal(m.state, 'idle', 'the button is back'); assert.equal(events.filter((e) => e.kind === 'beforeSubmit').length, sentSoFar);
-landOnSubmit = true;
+assert.equal(m.state, 'done', 'the screen follows the new request'); assert.equal(events.filter((e) => e.kind === 'beforeSubmit').length, sentSoFar + 1); assert.equal(store.get('ps').total, 5n);
+dispatch({ type: 'user', action: 'confirm' }); assert.equal(m.state, 'idle');
 console.log('ok real CallNotStoredError(pending): pending with chainTime/settlesAfter; real PendingCallError.settled -> pending; watch() -> done');
 
 // 5. landed, but the stored state changed meanwhile: conflict -> needs-decision holding { id, storedHash }
@@ -127,7 +127,7 @@ assert.ok(!r1.effects.some((e) => e.kind === 'resolve')); assert.equal(r1.model.
 // on the current screen it goes through
 dispatch({ type: 'user', action: 'resolve', role: 'operator', seen: { ...m.seen! }, choice: 'store' });
 dispatch({ type: 'user', action: 'resolve', role: 'operator', seen: { ...m.seen! }, choice: 'store', confirm: true }); await settle();
-assert.equal(m.state, 'idle', "real 'resolved' event -> idle"); assert.equal(store.get('ps').total, 5n);
+assert.equal(m.state, 'idle', "real 'resolved' event -> idle"); assert.equal(store.get('ps').total, 6n);
 assert.equal((await g.reconcile()).length, 0);
 landOnSubmit = true;
 console.log('ok real conflict: needs-decision with seen; stale decision refused by the guard and the screen refreshed; current decision -> resolved -> idle');

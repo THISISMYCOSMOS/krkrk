@@ -174,7 +174,7 @@ interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: 
 function runOne(dir: string, file: string): Promise<Run> {
   return new Promise((res) => {
     const t = performance.now();
-    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', UPGRADE_GIT_DIR: join(PKG, 'test') }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let buf = '';
     p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
     let timeout = false;

@@ -38,7 +38,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 3));
 const ALL = args.includes('--all');
 
 // The behavioural part of `npm test` (browser-bundle.check and tsc check bundling/types, not behaviour).
-const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-empty-create.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/silent.unit.ts', 'test/cancel.unit.ts', 'test/result.unit.ts', 'test/plain.unit.ts', 'test/told.unit.ts', 'test/pressed.unit.ts', 'test/invariants.prop.ts'];
+const TESTS = ['test/hash.unit.ts', 'test/journalable.unit.ts', 'test/settle.unit.ts', 'test/journal.unit.ts', 'test/journal-xproc.unit.ts', 'test/twoproc/repro-stale-remove.ts', 'test/idb.unit.ts', 'test/journal-contract.unit.ts', 'test/calltx.unit.ts', 'test/refused.unit.ts', 'test/settling.unit.ts', 'test/busy.unit.ts', 'test/silent.unit.ts', 'test/cancel.unit.ts', 'test/result.unit.ts', 'test/plain.unit.ts', 'test/told.unit.ts', 'test/pressed.unit.ts', 'test/invariants.prop.ts'];
 
 interface Patch { file: string; from: string; to: string }
 // alt: other patch sets for the SAME sabotage when the code around it changed (tried in order if `patches` does not fit).
@@ -158,7 +158,7 @@ const MUTATIONS: Mutation[] = [
     // A10 (I33 나): the check under the lock reads current() and fails closed
     alt: [[{ file: 'src/journal/file.ts', from: "      if (id !== undefined) { const cur = await this.current(key); if (cur.kind !== 'entry' || cur.e.id !== id) return; }\n", to: '' }]] },
   { id: 'X12', name: 'create를 O_EXCL 열기 + 쓰기로 되돌림 (빈 파일이 보임, T3 버그 1의 저장소 쪽)', inv: 'I6', patches: [
-    { file: 'src/journal/file.ts', from: '      if (linkNew(this.file(e.key), box, true)) { syncDir(this.dir); return true; }', to: "      { let fd = -1; try { fd = openSync(this.file(e.key), 'wx'); } catch (err: any) { if (err?.code !== 'EEXIST') throw err; } if (fd >= 0) { try { writeSync(fd, box); fsyncSync(fd); } finally { closeSync(fd); } syncDir(this.dir); return true; } }" }] },
+    { file: 'src/journal/file.ts', from: '    if (!linkNew(this.file(e.key), box, true)) return false;\n    syncDir(this.dir); return true;', to: "      { let fd = -1; try { fd = openSync(this.file(e.key), 'wx'); } catch (err: any) { if (err?.code !== 'EEXIST') throw err; } if (fd >= 0) { try { writeSync(fd, box); fsyncSync(fd); } finally { closeSync(fd); } syncDir(this.dir); return true; } return false; }" }] },
   { id: 'X13', name: 'guard가 일지의 프로세스 간 잠금(hold)을 잡지 않음', inv: 'I18', patches: [
     { file: G, from: '    const release = journal.hold ? await journal.hold(key) : null;\n    if (journal.hold && !release) return BUSY;\n', to: '    const release = null as (null | (() => Promise<void>));\n' }] },
   // F2: I26 (Fable F must-fix 1): values the journal cannot carry exactly (Map, Set, Date, class instances, ...).
@@ -272,8 +272,6 @@ const MUTATIONS: Mutation[] = [
   { id: 'X30d', name: 'IndexedDbJournalStore: #id 없는 상자를 이 호출의 것으로 봄 (put이 덮고 remove가 지움)', inv: 'I33/I9', patches: [
     { file: 'src/journal/indexeddb.ts', from: '    if (cur.present && cur.id === undefined) { abort(t); throw noId(e.key); }\n', to: '    if (cur.present && cur.id === undefined) cur = { present: true, id: e.id };\n' },
     { file: 'src/journal/indexeddb.ts', from: '      if (cur.id === undefined) { abort(t); throw noId(key); }\n', to: '      if (cur.id === undefined) cur = { present: true, id };\n' }] },
-  { id: 'X30e', name: 'FileJournalStore.put이 빈 파일(진행 중인 옛 create)을 덮어씀', inv: 'I33/I6', patches: [
-    { file: 'src/journal/file.ts', from: "      if (cur.kind === 'empty') throw new JournalOwnershipError(e.key);\n", to: '' }] },
   { id: 'X30f', name: '해제 실패한 자기 잠금을 버려진 것으로 보지 않음 (ABANDONED 확인 빼기)', inv: 'I30', patches: [
     { file: 'src/journal/file.ts', from: '    if (ABANDONED.has(seen)) return true; // our own, its release failed (I30)\n', to: '' }] },
   { id: 'X30g', name: 'hold 해제 실패 때 토큰을 ABANDONED에 넣지 않음', inv: 'I30', patches: [

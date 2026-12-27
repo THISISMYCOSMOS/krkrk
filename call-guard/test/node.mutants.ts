@@ -82,6 +82,10 @@ const MUTATIONS: Mutation[] = [
     "other = was !== null && was !== mine;", ""),
   one('N25', 'I222', 'node.unit, node.procs.unit end', "close()가 적고 있던 백업을 기다리지 않음", 'start/index.ts',
     "await backups.finish();", ""),
+  one('N28', 'I282', 'node.host.unit wallet, node.host.unit cut', "시작 길의 일지가 제 잠금 파일도 만듦 (다른 호스트 이름으로 다시 켜면 막힘)", N,
+    ", { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) });", ");"),
+  one('N29', 'I282', 'node.host.unit crowd', "일지의 한 줄을 고칠 때 아무 잠금도 잡지 않음", N,
+    "locks.request(`journal:${x}:${key}`, {}, fn) });", "fn() });"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

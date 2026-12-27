@@ -30,7 +30,7 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 
 const MUTATIONS: Mutation[] = [
   one('F1', 'I160', "계정의 열쇠를 두지 않고 쓸 때마다 새로 만듦", B, "if (sealing?.id === id) return sealing;\n    if (drawing?.id !== id) { const key = d.keys.get().catch(() => null).then(async (k) => (k?.id === id ?", "if (drawing?.id !== id) { const key = d.keys.get().catch(() => null).then(async (k) => (false ?"),
-  one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    await adopt();", "    return;\n    await adopt();"),
+  one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    const why = await notReady(at.address, !!at.deploy || !!at.plain);\n", "    return;\n    const why = await notReady(at.address, !!at.deploy || !!at.plain);\n"),
   one('F3', 'I161', "코드를 확인하지 않아도 준비됐다고 봄", B, "if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };", ""),
   one('F4', 'I161', "열린 요청을 이어 가는 누름까지 막음", B, "if (!open) throw stop(why, why.what !== 'notWritten');", "throw stop(why, why.what !== 'notWritten');"),
   one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "(byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address))", "d.strict !== false"),
@@ -93,8 +93,8 @@ const MUTATIONS: Mutation[] = [
   // a request waits for its envelope unless the app says strict: false (I248, I249)
   one('F65', 'I248', "저장소가 없어도 지갑에 먼저 물음", B, "must = itself && (d.strict !== false || !!at.deploy || none);", "must = itself && (!!d.strict || !!at.deploy || none);"),
   one('F66', 'I248', "저장소가 답하지 않으면 다른 길을 묻지 않음", B, "return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;", "return b;"),
-  one('F67', 'I248', "저장소가 돌아와도 '백업 없이'가 끝나지 않음", B, "...(c.confirmed ? ['without' as const] : [])", ""),
-  one('F68', 'I248', "코드를 확인하지 않은 사람의 '백업 없이'를 끝냄", B, "...(c.confirmed ? ['without' as const] : [])", "'without' as const"),
+  one('F67', 'I248', "저장소가 돌아와도 '백업 없이'가 끝나지 않음", B, "...(c.confirmed && c.place ? ['without' as const] : [])", ""),
+  one('F68', 'I248', "코드를 확인하지 않은 사람의 '백업 없이'를 끝냄", B, "...(c.confirmed && c.place ? ['without' as const] : [])", "...(c.place ? ['without' as const] : [])"),
   one('F69', 'I248', "멈춘 요청에 백업 버튼이 없음", B, "'otherWayProgram' : 'otherWay'] });", "'otherWayProgram' : 'otherWay'] }, false);"),
   one('F70', 'I248', "못 쓰는 저장소를 알림이 말하지 않음", B, "now.size && stock?.unfit()) return { code: 'app-config' };", "false) return { code: 'app-config' };"),
   one('F71', 'I248', "묻는 창 뒤의 버튼이 저장소를 또 오래 기다림", B, "performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms", "ms"),
@@ -129,7 +129,7 @@ interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: 
 function runOne(dir: string, file: string): Promise<Run> {
   return new Promise((res) => {
     const t = performance.now();
-    const p = spawn(process.execPath, [file], { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', UPGRADE_GIT_DIR: join(PKG, 'test') }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(process.execPath, [file], { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let buf = '';
     p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
     let timeout = false;
