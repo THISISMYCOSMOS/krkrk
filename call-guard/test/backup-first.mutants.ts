@@ -1,5 +1,5 @@
 // Mutants of backup: 'first' (start/backup.ts, start/place.ts and what start/index.ts, start/authority.ts, portable and vault do for it; INVARIANTS
-// I160-I169, I195-I198). Same harness and rules as test/more.mutants.ts. The relation of two devices (I167) is mutated in test/portable.mutants.ts (X64-X68).
+// I160-I169, I195-I198, I296). Same harness and rules as test/more.mutants.ts. The relation of two devices (I167) is mutated in test/portable.mutants.ts (X64-X68).
 //
 //   node test/backup-first.mutants.ts [--ref HEAD] [--log test/logs/backup-first-mutants.txt] [--only F1,F3 | --check-sites] [--jobs 1]
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
@@ -20,7 +20,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 
 // fastest first
-const TESTS = ['test/strict.unit.ts', 'test/backup-two.unit.ts', 'test/backup-first.unit.ts'];
+const TESTS = ['test/strict.unit.ts', 'test/slow.unit.ts', 'test/backup-two.unit.ts', 'test/backup-first.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -102,6 +102,11 @@ const MUTATIONS: Mutation[] = [
   one('F73', 'I249', "새것이 자꾸 들어오면 쉬지 않고 씀", B, "|| round === 4 ||", "||"),
   one('F74', 'I198', "방금 파일로 복구한 사람에게 파일을 찾으라고 함", B, "toldLeft !== there.text && !hadFile)", "toldLeft !== there.text)"),
   one('F64', 'I162', "큰 정수나 바이트가 든 요청을 봉투에 적지 못함", B, "encode(v) !== encode(was)", "JSON.stringify(v) !== JSON.stringify(was)"),
+  // a slow device (I296)
+  one('F90', 'I296', "what the device works itself counts as the place's silence", B, "ms - (quiet() - was)", "ms - (performance.now() - from)"),
+  one('F91', 'I296', 'a place that says nothing is waited for without end', B, "const quiet = () => silent + (out ? performance.now() - askedAt : 0);", "const quiet = () => 0;"),
+  one('F92', 'I296', 'a step of the device that never ends is waited for without end', B, "Math.max(step, from) + OWN_MS - performance.now()", "Infinity"),
+  one('F93', 'I296', 'an answer nobody waits for any more counts for ever', B, "atPlace(within(p, () => undefined))", "atPlace(p)"),
 ];
 
 
