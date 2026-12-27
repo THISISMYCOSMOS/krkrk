@@ -26,6 +26,7 @@ const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M =
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'], SAY = ['test/say.unit.ts'], AD = 'start/advice.ts', L = 'start/wallet.ts';
+const SIDES = ['test/sides.unit.ts'], VERDICTS = ['test/portable.verdicts.ts'];
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -122,11 +123,29 @@ const MUTATIONS: Mutation[] = [
   one('G86', 'I243', '뒤진 "들어감" 표시를 그대로 둠 (가져온 요청의 상태가 말없이 안 들어옴)', ['test/sdk-errors.unit.ts'], M, "await ctx.guard.acknowledge?.(m.key, { id: m.id });", "void m;"),
   one('G87', 'I244', '체인에 못 물어 못 끝냈는데 다시 보이지 않음 (끝난 줄 앎)', SAY, 'start/closing.ts', "if (!forPerson(r)) return d.again(key, id);", "if (!forPerson(r)) return;"),
   one('G88', 'I244', '요청이 만든 값을 옆에 안 둠', SAY, 'start/closing.ts', "if (e && made !== undefined && made !== null) await put(", "if (false as boolean) await put("),
-  one('G89', 'I244', '갈라진 백업을 한 번 더 복구해도 고르지 못함', SAY, B, "if (parted.length && toldParted === which)", "if (false as boolean)"),
+  one('G89', 'I244', '갈라진 백업을 한 번 더 복구해도 고르지 못함', SAY, B, "if (chosen && !held) {", "if (false as boolean) {"),
   one('G90', 'I245', '옆에 두기가 새 저장소로 안 감', ['test/aside.unit.ts'], 'start/aside.ts', "now: old === undefined ? next : Number(old)", "now: from"),
   one('G91', 'I246', '노드가 거절한 뒤 회로 키를 안 봄 (끝없이 "다시 만들어 보세요")', SAY, S, "said.advice.code === 'node-refused' ? await keysChanged(ofContract(given, own), press.contractAddress, circuits) : undefined", "undefined as Error | undefined"),
   one('G92', 'I247', 'Rejected로 온 잔액 부족을 사람의 거절로 읽음', SAY, L, "case 'Rejected': return wordsOf(x) ?? 'no';", "case 'Rejected': return 'no';"),
   one('G93', 'I247', 'InternalError의 말을 안 읽음', SAY, L, "default: return x && wordsOf(x);", "default: return undefined;"),
+  // I270-I274: two devices that are apart, a file that requests went ahead of, the first reads
+  one('G94', 'I270', '답하지 않는 저장소가 고른 파일의 쓰기도 붙잡음 (누를 때마다 지갑을 묻고 멈춤)', ['test/backup-two.unit.ts I270'], B, "${at === 'store' ? 'store' : 'auto'}", "${at === 'store' ? 'auto' : 'auto'}"),
+  one('G95', 'I271', '백업 버튼으로 이 기기의 것을 고르지 못함 (막다른 길)', SIDES, B, "const chosen = side !== null && apart", "const chosen = side === 'backup' && apart"),
+  one('G96', 'I271', '다른 계약의 요청이 안 끝났는데 고른 것을 반만 함', SIDES, B, "if (chosen && !held) {", "if (chosen) {"),
+  one('G97', 'I271', '상대의 걸음을 지나온 것을 두 걸음부터 갈라졌다고 함', VERDICTS, 'portable/relation.ts', "  if (through(b, d)) return 'newer'; if (through(d, b)) return 'older';\n", ""),
+  one('G98', 'I271', '같은 요청을 저마다 끝낸 두 기기를 갈라졌다고 함', SIDES, M, " || oneStep(d, b)) return 'same';", ") return 'same';"),
+  one('G99', 'I271', '이 기기가 멈춘 요청이 제 백업으로 "가고 있는 요청"이 되어 돌아옴', SIDES, B, "stopped: (id) => !!stopped?.includes(id), ", ""),
+  one('G100', 'I271', '고르지 않은 쪽을 따로 두지 않음', SIDES, 'start/sides.ts', "if (x !== undefined && x !== null) await d.aside(at, id, x, v?.shape ?? 0);", "void x;"),
+  one('G101', 'I272', '상대의 요청이 들어갔는데 이 기기가 새것이라고 함', SIDES, 'start/sides.ts', "outcome === 'pending' ? 'open' : 'landed'", "outcome === 'pending' ? 'open' : 'gone'"),
+  one('G102', 'I273', '요청이 앞서간 파일로 복구하고도 다음 요청을 말없이 보냄', ['test/gap.unit.ts'], B, "if (answered !== gap) { toldGap", "if (false as boolean) { toldGap"),
+  one('G103', 'I273', '언제 만든 백업인지 말하지 않음', ['test/gap.unit.ts'], B, "notes: [...(gap ? ['madeAt' as const] : []), ", "notes: ["),
+  one('G104', 'I274', '시작할 때 읽을 때마다 새로 기다림 (30초)', ['test/first-read.unit.ts'], 'start/first-read.ts', "if (till === Infinity) {", "clearTimeout(said); {"),
+  one('G105', 'I274', '열린 뒤에도 "기다리고 있어요" 줄이 남음', ['test/first-read.unit.ts'], S, " else over(); }", " }"),
+  one('G106', 'I244', '사람을 기다리는 요청이 고르기를 막는데 "확인"을 안 줌', OLD, S, "...(held ? await waitsForPerson(spec.contractAddress, id, 'choosePerson') : {})", ""),
+  one('G110', 'I270', '자리가 없는데 뒤에서 쓴 파일이 "백업 없이"를 지움 (지갑을 묻고 멈춤)', ['test/backup-two.unit.ts I248 without'], B, "...(c.confirmed && c.place ? ['without' as const] : [])), holds: b.holds", "...(c.confirmed ? ['without' as const] : [])), holds: b.holds"),
+  one('G107', 'I273', '답하지 않은 기기가 만든 백업이 물음을 잃음 (다음 기기에서 말없이 두 번)', ['test/gap.unit.ts'], B, "...(k?.gap ? { gap: k.gap } : {}) };", "};"),
+  one('G108', 'I273', '저장소에 있는 것이 이미 다 여기 있는데도 물음', ['test/gap.unit.ts'], B, "...(brings || known_ ? ['gap' as const] : [])", "...(brings ? ['gap' as const] : [])"),
+  one('G109', 'I273', '복구한 파일 뒤로 몇 번 바뀌었는지 모르면서 숫자를 말함', ['test/gap.unit.ts'], B, "!holds[k].some((y) => y.startsWith('#'))) ? undefined :", "false as boolean) ? undefined :"),
 ];
 
 

@@ -58,7 +58,7 @@ for (const types of ['1', '2']) { // a store that says nothing for as long as it
 const newKey = async (s: Page, key: string) => { await s.vault.getSigningKey(ADDR as any); await s.vault.setSigningKey(ADDR as any, key as any).catch(() => {}); };
 { // I249: something new of the same contract comes while the envelope is being written (a key change pressed at the same moment). It was written, and lacks that: once more, and not "could not be saved"
   for (const strict of [undefined, true, false]) {
-    const w = await ready(strict === undefined ? {} : { strict }); let k = 0; w.p.shelf.during = () => { if (++k === 1) void newKey(w.s, '7'.repeat(64)); }; w.hooks.asked = () => { w.hooks.n++; k = 0; };
+    const w = await ready(strict === undefined ? {} : { strict }, { ...QUICK.timing, retryMs: 40, laterMs: 3_000 }); /* (how fast this machine writes is not the question) */ let k = 0; w.p.shelf.during = () => { if (++k === 1) void newKey(w.s, '7'.repeat(64)); }; w.hooks.asked = () => { w.hooks.n++; k = 0; };
     const r = await w.c.vote('2'); assert.equal(said(r), 'ok', `strict: ${strict}`); assert.ok(w.p.shelf.puts.length < 12, `${w.p.shelf.puts.length} writes`); await w.p.allHeld(); w.s.stop();
     // it never ends: a few times, and then it is said. No timer at work without a pause
     const v = await ready(strict === undefined ? {} : { strict }, { fileMs: 3_000, laterMs: 3_000, retryMs: 60_000 }); let i = 0; Object.defineProperty(v.p.shelf, 'hold', { configurable: true, get: () => ({ then: (r: () => void) => { void newKey(v.s, (++i).toString(16).padStart(64, '0')).then(r); } }) });

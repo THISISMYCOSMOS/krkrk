@@ -37,6 +37,7 @@ import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupGateEvent, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type KeepResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
+import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFile, idbAuto, type AutoFile, type AutoState, type AutoStore } from './autofile.ts';
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
@@ -48,6 +49,7 @@ import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './ve
 import { afterwards, answered } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
+import { fateOf } from './sides.ts';
 import { createClosing, forPerson, type ClosingGuard } from './closing.ts';
 import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
@@ -186,7 +188,7 @@ export interface StartEnvironment {
   code?: string;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; askMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
+  timing?: { /** I274: for all that is read of the network while it starts (10 s), and after how long somebody hears of it (2 s). */ startMs?: number; startSayMs?: number; zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; askMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -432,6 +434,8 @@ const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEn
   },
 });
 
+/** The vault asks the app's reader for the head of the chain too, when it can tell. */
+const withAnchor = (chain: ChainReader, given: StartEnvironment['chain']) => (typeof given?.anchor === 'function' ? { ...chain, anchor: () => given.anchor!() } : chain);
 /** Everything start/ keeps with vault.record(). */
 const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'adopted', 'going', 'fresh', 'closed'];
 /** I266: of these, the ones this device can do without: a backup is set up once more (the person is asked for it before the next request), the rest is noted again. No reason to put intact data aside. */
@@ -442,6 +446,10 @@ const keptKeys = (s: AutoStore<KeptKey>): KeyStore => ({ get: () => s.get(), set
 const langNow = (): Lang => String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en';
 
 export async function startCallGuard(opts: StartOptions, env: StartEnvironment = {}): Promise<StartSession> {
+  let end = (_refused: boolean) => {};
+  try { const s = await begin(opts, env, (f) => { end = f; }); end(false); return s; } catch (error) { end(true); throw error; }
+}
+async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refused: boolean) => void) => void): Promise<StartSession> {
   if (!opts || typeof opts !== 'object') throw new Error('call-guard/start: startCallGuard({ providers, name, indexerUri })');
   const { providers: given, name, indexerUri } = opts;
   if (!given || typeof given !== 'object') throw new Error('call-guard/start: providers (the midnight-js providers) are required');
@@ -462,13 +470,17 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const stage = async <T>(otherwise: AdviceCode, run: () => T | Promise<T>): Promise<T> => {
     try { return await run(); } catch (error) { throw asideOf(adviceForFailure(error, otherwise, lang), error); }
   };
+  // I274: one limit for all that is read of the network before the page is there, and a word when it takes long
+  let waiting = false, over = () => {}; const slow: Recovery = { key: '', outcome: 'offline', detail: 'startCallGuard() is waiting for the indexer', sendAgain: false, advice: { ...show('offline'), text: SAY.startWaits[lang] } };
+  const reads = firstReads(env.chain ?? indexerChain(indexerUri!), { ms: env.timing?.startMs ?? 10_000, sayMs: env.timing?.startSayMs ?? 2_000, wait: () => { waiting = true; try { opts.onChange?.([slow]); } catch { /* an app handler must not stop the start */ } } });
+  const chain = reads.chain; onEnd((refused) => { reads.done(); if (waiting) { waiting = false; if (refused) try { opts.onChange?.([]); } catch { /* as above */ } else over(); } });
   let asides: AsideStore | undefined, where: Aside | null = null;
   /** I245: with a way out where there is no other. */
   const asideOf = (advice: Advice, error: unknown, net?: { stored?: KnownNetwork; now?: KnownNetwork }): StartError => {
     const said = net ? 'networkReset' : advice.code === 'device-secret-changed' ? 'keyGone' : advice.code === 'unreadable' ? 'recordGone' : undefined; if (!said) return new StartError(advice, error);
     if (!asides) return new StartError({ ...advice, text: `${SAY[said][lang]} ${NOTE.asideTeam[lang]}` }, error);
     const { back, go } = leave(asides, where, net?.stored, net?.now), then = (asides.how ?? NOTE)[back ? 'asideBack' : net ? 'asideReset' : 'aside'];
-    return new StartError({ ...advice, text: `${SAY[back ? 'asideBack' : said][lang]} ${then[lang]}` }, error, go);
+    return new StartError({ ...advice, text: `${SAY[back ? 'asideBack' : said][lang]} ${then[lang]}${!back && said === 'recordGone' ? ` ${NOTE.asideOld[lang]}` : ''}` }, error, go);
   };
   // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
   const spelled = await stage('wallet-locked', async () => {
@@ -495,7 +507,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   let bare = () => {}; // I208: set when there is somebody to tell
   const made = await stage('start-failed', () => createVault({
     name: base, accountId, password, networkId,
-    ...(env.chain ? { chain: env.chain } : { indexerUri }),
+    chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
     signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
@@ -513,7 +525,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const providers = { ...given, config, privateStateProvider: vault };
   const liveness = env.liveness ?? webLocksLiveness(); // one for all the guards of this page: they wait for each other's work (I254)
   const t = env.timing ?? {}, connect = connector(networkId, t.connectMs !== undefined ? { ms: t.connectMs } : {});
-  const send = handsOver({ wallet: opts.wallet, connect: connect.again, height: async () => (await (env.chain ?? indexerChain(indexerUri!)).identity?.())?.height });
+  const send = handsOver({ wallet: opts.wallet, connect: connect.again, height: async () => (await (chain).identity?.())?.height });
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = Object.create(given.midnightProvider);
     providers.midnightProvider.submitTx = async (tx: unknown) => {
@@ -589,7 +601,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     // said, by circuit; after a reload the same press went twice.)
     holdUntold: true, tellLater: true, beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
     journal: noted(journal, (e) => steps.begun(e)), // I187
-    ...(env.chain ? { chain: env.chain } : { indexerUri }),
+    chain, ...(env.chain ? {} : { indexerUri }),
     scope: vault.scope, scopeNow: account,
     onEvent: (e) => seen(guard, e),
     ...release, ...holding(),
@@ -623,7 +635,8 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
-    aside: closing.aside, counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key || (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function')) return false; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
+    aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
+    counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(env.program ? { program: true } : {}), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}), ...(opts.onBackupGate ? { onGate: opts.onBackupGate } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
@@ -641,7 +654,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   const keyTools = env.authority ?? authorityTools(() => given.publicDataProvider);
   const deploys = createDeploys({
     ...release, ...holding(true),
-    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: { chain },
     journal: deploysHere, exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, liveness,
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
@@ -651,18 +664,18 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   });
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
-    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: env.chain ?? indexerChain(indexerUri!), tools: keyTools, wallet: () => lined(timing()), ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: chain, tools: keyTools, wallet: () => lined(timing()), ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),
     waits: (row) => { const id = {}; stalled.set(id, row); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${base}-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
   const transfers = createTransfers({
-    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, send, chain: env.chain ? { chain: env.chain } : { indexerUri },
+    account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, send, chain: { chain },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, liveness,
     end: closing.end, timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
-  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: env.chain ?? indexerChain(indexerUri!), ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
+  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
     entries: async () => (await journal.list()).entries.filter((e) => !guard.toldOf(e)), settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
@@ -719,7 +732,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     const paying = transfers.waiting();
     try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
   };
-  const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra);
+  const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
   async function changed(which: 'calls' | 'deploys', rs: SettleResult[]): Promise<void> {
     const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length;
@@ -839,6 +852,11 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
     return { ok: true, contract: joined };
   }
   /** I234: the stored state is of the version this page works with, or is brought to it; what is in the way of that otherwise. */
+  /** I244: what holds this private state is over on the chain and does not end by waiting: its own sentence, and its "OK". */
+  const waitsForPerson = async (at: string, id: string, say: 'versionPerson' | 'choosePerson'): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
+    const mine = (await settleAll().catch(() => [])).find((r) => r.entry?.contractAddress.toLowerCase() === at.toLowerCase() && r.entry.privateStateId === id && !['stored', 'dropped', 'pending', 'busy', 'offline'].includes(r.outcome)); if (!mine) return null;
+    const { advice, acknowledge } = view(mine); return { advice: acknowledge ? { ...advice, text: SAY[say][lang] } : advice, ...(acknowledge ? { acknowledge } : {}) };
+  };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
     try {
@@ -849,8 +867,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         catch (error) {
           if (!(error instanceof PendingCallError)) throw error;
           // I244: one that is over on the chain and waits for the person does not end by waiting: its own sentence and its "OK"
-          const mine = (await settleAll().catch(() => [])).find((r) => r.entry?.contractAddress.toLowerCase() === at.toLowerCase() && r.entry.privateStateId === id && !['stored', 'dropped', 'pending', 'busy', 'offline'].includes(r.outcome));
-          if (mine) { const { advice, acknowledge } = view(mine); return { ok: false, advice: acknowledge ? { ...advice, text: SAY.versionPerson[lang] } : advice, error, ...(acknowledge ? { acknowledge } : {}) }; }
+          const mine = await waitsForPerson(at, id, 'versionPerson'); if (mine) return { ok: false, ...mine, error };
           if (performance.now() >= end) throw error; await new Promise((r) => setTimeout(r, Math.min(500, t.contractWaitMs ?? 500)));
         }
       }
@@ -948,7 +965,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
         const put = (state: unknown, was: string) => vault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; }, { keep: true, shape: 0 }); // (as at the first move: of no version)
         const choose = await sinceAdopted({ ...old, open, put }, spec.contractAddress, id, adopt as Adopt, asked);
         if (choose) return { ok: false, advice: oldStoreChanged(ctx), error: new Error('call-guard/start: the old store changed since its data was moved (the older version of the app was used): choose(\'here\') or choose(\'old\')'),
-          choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { return { ok: false, advice: (error as Error)?.name === 'PendingCallError' ? show('previous-call-open') : joinAdvice(error), error }; } return session.join(spec, options); } };
+          choose: async (which) => { if (which !== 'here' && which !== 'old') throw new Error("call-guard/start: choose('here') or choose('old')"); try { await choose(which); } catch (error) { const held = (error as Error)?.name === 'PendingCallError'; return { ok: false, advice: held ? show('previous-call-open') : joinAdvice(error), error, ...(held ? await waitsForPerson(spec.contractAddress, id, 'choosePerson') : {}) }; } return session.join(spec, options); } };
       }
       if (adopt) sinceSeen.add(looked);
       return await fitted(spec) ?? attach(spec);

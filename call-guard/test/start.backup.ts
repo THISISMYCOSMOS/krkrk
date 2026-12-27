@@ -100,11 +100,13 @@ const A = device(io, 'A'); let fileA: File, codeA = '', a = await A.open();
 }
 
 // ---- 3. another device: restore, join, the code goes along
+/** Without the sentence on when the file was made (I273). */
+const unmade = (t: string) => { const m = t.replace(/ This data comes from a backup made on [^;]+; requests made after that may be missing from it\./, ''); assert.notEqual(m, t, t); return m; };
 let fileMid: File; const B = device(io, 'B');
 {
-  const b = await B.open(); const j = await b.join(SPEC); assert.ok(!j.ok && j.advice.code === 'state-missing'); if (!j.ok) assert.match(j.advice.text, /restore your backup file first; join as new only if/);
+  const b = await B.open(); const j = await b.join(SPEC); assert.ok(!j.ok && j.advice.code === 'state-missing'); if (!j.ok) assert.match(j.advice.text, /restore your backup first, with the file or the recovery code; join as new only if/);
   assert.deepEqual(said(await b.makeBackup()), [false, 'state-missing'], 'no file, so no code of its own either (seen below: it takes over the one it restores with)');
-  const r = await b.restoreBackup(fileA!, codeA.toLowerCase().replaceAll('-', ' ')); assert.deepEqual(said(r), [true, 'restored']); assert.equal(r.advice.text, textOf('restored', 'en'), 'no notes');
+  const r = await b.restoreBackup(fileA!, codeA.toLowerCase().replaceAll('-', ' ')); assert.deepEqual(said(r), [true, 'restored']); assert.ok(r.advice.text.startsWith(`${textOf('restored', 'en')} This data comes from a backup made on `) && r.advice.text.endsWith('; requests made after that may be missing from it.'), r.advice.text); /* I273, and no other note */
   assert.deepEqual(await state(b), await state(a)); assert.deepEqual(await b.vault.getSigningKey(ADDR), await a.vault.getSigningKey(ADDR), 'the contract signing key too');
   const call = await joined(b); assert.deepEqual(await settled(b), [], 'the file it was restored from holds everything: no notice');
   assert.deepEqual(await b.vault.getSigningKey(ADDR), await a.vault.getSigningKey(ADDR), 'join kept the restored key');
@@ -131,14 +133,14 @@ let fileMid: File; const B = device(io, 'B');
   const r = await call.vote('yes'); assert.equal(r.status, 'waiting');
   const mid = made(await d.makeBackup()); fileMid = mid.file;
   assert.equal((await settled(d)).at(-1), null, 'the file leads to the state this call will store'); d.stop(); // gone
-  const f = await F.open({ bytes: true }); for (const what of ['before the block', 'and again: the same open call, once']) assert.equal((await f.restoreBackup(mid.file, mid.code)).advice.text, `${textOf('restored', 'en')} ${NOTE.underWay.en}`, what);
+  const f = await F.open({ bytes: true }); for (const what of ['before the block', 'and again: the same open call, once']) { const t = (await f.restoreBackup(mid.file, mid.code)).advice.text; assert.equal(what === 'before the block' ? unmade(t) : t, `${textOf('restored', 'en')} ${NOTE.underWay.en}`, what); }
   { const [r0] = await f.recover(); assert.deepEqual([r0.advice.code, r0.sendAgain, r0.advice.text.startsWith(SAY.carriedUnsent.en)], ['checking', true, true], 'I152: which request, and that pressing it goes on with it'); }
   const fcall = await joined(f); { const other = await fcall.vote('no'); assert.deepEqual([other.ok, other.advice.code, other.sendAgain, [9, 10, 11].some((m) => other.advice.text === inMinutes(SAY.carriedUnsentOther.en, m))], [false, 'previous-call-open', false, true], other.advice.text); }
   const held = await fcall.vote('yes'); assert.deepEqual([held.ok, held.status, held.sendAgain, held.advice.text], [false, 'waiting', false, SAY.sentOn.en], 'I152: pressed again there: the same transaction goes on, no new one, and that is what it says');
   assert.equal(Object.keys(w.read().mempool).length, 1, 'one transaction');
   edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; });
   { const d2 = await D.open(); assert.equal((await state(d2)).votes, 1); assert.deepEqual(await settled(d2), [], 'the device itself: the state this call stored is in reach of that file, no reminder'); d2.stop(); }
-  const e = await E.open(); const re = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(re), [true, 'restored']); assert.equal(re.advice.text, textOf('restored', 'en')); // after the block
+  const e = await E.open(); const re = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(re), [true, 'restored']); assert.equal(unmade(re.advice.text), textOf('restored', 'en')); // after the block
   assert.equal((await state(e)).votes, 1, 'the interrupted call is finished on the new device'); assert.deepEqual((await e.recover()).map((x) => x.result), [PAID], 'I55: with what the circuit returned'); assert.deepEqual(await settled(e), [], 'the file led there: no notice');
   const ecall = await joined(e); const again = await ecall.vote('yes'); assert.deepEqual([again.ok, again.status], [false, 'already-done'], 'nobody was told there: the next press of this circuit stops once'); assert.ok((await ecall.vote('yes')).ok);
   assert.deepEqual((await f.recover()).map((x) => [x.advice.code, x.result]), [['saved', PAID]]); assert.equal((await state(f)).votes, 1); assert.equal(Object.keys(w.read().landed).length, 2);
@@ -187,7 +189,7 @@ let fileMid: File; const B = device(io, 'B');
   hooks.refuse = 'before'; assert.equal((await call.vote('yes')).status, 'refused'); delete hooks.refuse;
   // I151: a refused call travels: the file is whole, the restored device presses on and hears of nothing that is under way
   const whole = made(await d.makeBackup()); assert.equal(whole.advice.code, 'backup-made'); assert.equal((await settled(d)).at(-1), null);
-  { const T = device(w), t = await T.open(); const x = await t.restoreBackup(whole.file, whole.code); assert.deepEqual(said(x), [true, 'restored']); assert.equal(x.advice.text, textOf('restored', 'en'));
+  { const T = device(w), t = await T.open(); const x = await t.restoreBackup(whole.file, whole.code); assert.deepEqual(said(x), [true, 'restored']); assert.equal(unmade(x.advice.text), textOf('restored', 'en'));
     const [e] = (await T.journal.list()).entries; assert.ok(e.refused && e.key === SLOT && e.id === (await D.journal.list()).entries[0].id, 'watched here too'); assert.equal((await state(t)).votes, 0);
     const again = await (await joined(t)).vote('no'); assert.notEqual(again.advice.code, 'previous-call-open', again.advice.text); assert.ok((await T.journal.list()).entries.some((y) => y.id === e.id && y.slot === SLOT), 'stepped aside, still watched'); t.stop(); }
   // a call that is being made this moment has nothing to carry yet
@@ -222,15 +224,15 @@ let fileMid: File; const B = device(io, 'B');
 {
   const w = memoryWorld(); const D = device(w), E = device(w); const d = await D.open(), e = await E.open(); await newcomer(d); await newcomer(e, SPEC2);
   const fd = made(await d.makeBackup()), fe = made(await e.makeBackup()); assert.notEqual(fd.code, fe.code);
-  const r = await e.restoreBackup(fd.file, fd.code); assert.deepEqual(said(r), [true, 'restored']); assert.equal(r.advice.text, `${textOf('restored', 'en')} ${NOTE.ownCode.en}`);
+  const r = await e.restoreBackup(fd.file, fd.code); assert.deepEqual(said(r), [true, 'restored']); assert.equal(unmade(r.advice.text), `${textOf('restored', 'en')} ${NOTE.ownCode.en}`);
   const all = made(await e.makeBackup()); assert.equal(all.code, fe.code); assert.equal((await settled(e)).at(-1), null, 'one file for both contracts');
   const n = await device(w).open(); assert.deepEqual(said(await n.restoreBackup(all.file, fe.code)), [true, 'restored']); assert.deepEqual([(await state(n)).votes, (await state(n, SPEC2.contractAddress)).votes], [0, 0]); n.stop();
   // a file with nothing for the contract this page uses (another app's, another contract's): taken in, and said; the right one after it
-  { const p = await device(w).open(); assert.equal((await p.join(SPEC2) as any).advice.code, 'state-missing'); const x = await p.restoreBackup(fd.file, fd.code); assert.deepEqual(said(x), [true, 'restored']); assert.equal(x.advice.text, SAY.restoredOther.en);
+  { const p = await device(w).open(); assert.equal((await p.join(SPEC2) as any).advice.code, 'state-missing'); const x = await p.restoreBackup(fd.file, fd.code); assert.deepEqual(said(x), [true, 'restored']); assert.equal(unmade(x.advice.text), SAY.restoredOther.en);
     const y = await p.restoreBackup(fe.file, fe.code); assert.ok(y.advice.text.startsWith(textOf('restored', 'en'))); assert.ok((await p.join(SPEC2)).ok); assert.ok((await p.join(SPEC)).ok); p.stop(); }
   // another signing key on the device for the same contract: the state comes, the key stays, and it is said
   const G = device(w), g = await G.open(); await newcomer(g, { ...SPEC, privateStateId: 'someone' }); const key = await g.vault.getSigningKey(ADDR);
-  const k = await g.restoreBackup(fd.file, fd.code); assert.deepEqual(said(k), [true, 'restored']); assert.equal(k.advice.text, `${textOf('restored', 'en')} ${NOTE.otherKey.en}`); assert.deepEqual(await g.vault.getSigningKey(ADDR), key); assert.deepEqual(await state(g), await state(d));
+  const k = await g.restoreBackup(fd.file, fd.code); assert.deepEqual(said(k), [true, 'restored']); assert.equal(unmade(k.advice.text), `${textOf('restored', 'en')} ${NOTE.otherKey.en}`); assert.deepEqual(await g.vault.getSigningKey(ADDR), key); assert.deepEqual(await state(g), await state(d));
   d.stop(); e.stop(); g.stop();
   ok("I52: a device that made files with its own code keeps it after restoring another device's file, both files stay openable, and the sentence says which code is for what; another signing key on the device is not replaced, and that is said; a file with nothing for the contract this page asked for says so");
 }
@@ -287,11 +289,11 @@ let fileMid: File; const B = device(io, 'B');
   const e = await E.open(), f = await F.open(); assert.ok((await e.restoreBackup(start.file, start.code)).ok); edit(w, (x) => { x.landOnSubmit = false; }); await call.vote('yes'); const mid = made(await d.makeBackup());
   assert.ok((await f.restoreBackup(mid.file, mid.code)).ok); edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; }); await d.recover(); await f.recover();
   await (await joined(e)).vote('no'); // this device never heard of the call in that file
-  const r = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(r), [false, 'backup-older']); assert.equal(r.advice.text, SAY.olderCall.en, 'not "just go on"'); assert.equal((await state(e)).votes, 1);
+  const r = await e.restoreBackup(mid.file, mid.code); assert.deepEqual(said(r), [false, 'backup-parted'], 'the chain shows that call: the backup has something this device lacks (I272)'); assert.equal(r.advice.text, textOf('backup-parted', 'en'), 'not "newer"'); assert.equal((await state(e)).votes, 1);
   // the device that made it, and one that brought the call along earlier: they settled it themselves
   assert.deepEqual(said(await d.restoreBackup(mid.file, mid.code)), [true, 'backup-older']); const g = await joined(f); await g.vote('no'); await g.vote('no'); assert.ok((await state(f)).votes >= 2);
   const again = await f.restoreBackup(mid.file, mid.code); assert.deepEqual(said(again), [true, 'backup-older']); assert.equal(again.advice.text, textOf('backup-older', 'en')); await call.vote('no'); assert.deepEqual(said(await d.restoreBackup(mid.file, mid.code)), [true, 'backup-older']); for (const x of [d, e, f]) x.stop();
-  ok('I53: a file older than the device that carries a call which was open: "just go on" only where this device knows what became of that call (it made the file, holds just that result, or took the call along); else: keep the file, tell the team');
+  ok('I53: a file older than the device that carries a call which was open: "just go on" only where this device knows what became of that call (it made the file, holds just that result, or took the call along); else the chain is asked, and it is the person who chooses');
 }
 { // a file of which one contract parts and the other is new here: both said, the code and the reminder follow
   const w = memoryWorld(), D = device(w), E = device(w); const d = await D.open(); await newcomer(d, SPEC, 'first'); await newcomer(d, SPEC2, 'second'); const f = made(await d.makeBackup());
@@ -324,7 +326,7 @@ let fileMid: File; const B = device(io, 'B');
 }
 { // a request that landed and nobody was told of travels in the file as "untold": the new device says so
   const w = memoryWorld(), D = device(w), d = await D.open(), call = await newcomer(d); edit(w, (x) => { x.landOnSubmit = false; }); await call.vote('yes'); edit(w, (x) => { for (const id of Object.keys(x.mempool)) x.landed[id] = 9; x.mempool = {}; x.landOnSubmit = true; }); await d.recover();
-  const u = made(await d.makeBackup()); assert.equal(u.advice.text, `${textOf('backup-made', 'en')} ${NOTE.untold.en}`); const e = await device(w).open(); const r = await e.restoreBackup(u.file, u.code); assert.deepEqual(said(r), [true, 'restored']); assert.equal(r.advice.text, `${textOf('restored', 'en')} ${NOTE.untoldThere.en}`);
+  const u = made(await d.makeBackup()); assert.equal(u.advice.text, `${textOf('backup-made', 'en')} ${NOTE.untold.en}`); const e = await device(w).open(); const r = await e.restoreBackup(u.file, u.code); assert.deepEqual(said(r), [true, 'restored']); assert.equal(unmade(r.advice.text), `${textOf('restored', 'en')} ${NOTE.untoldThere.en}`);
   assert.equal((await e.restoreBackup(u.file, u.code)).advice.text, textOf('backup-same', 'en'), 'said once, where it was brought in'); assert.ok((await (await joined(e)).vote('yes')).ok, 'its guard has never seen that request: it is sent (limit 11)'); assert.equal((await state(e)).votes, 2); d.stop(); e.stop();
   ok('I53: a file that holds a request nobody was told of says so where it is restored (the call guard there cannot stop the same request)');
 }
@@ -335,13 +337,14 @@ let fileMid: File; const B = device(io, 'B');
   const say = (rows: any[], applied: any = 'all') => { const s = sayOfReport({ rows, applied }); return [s.ok, s.code, s.mark, ...(s.what ? [s.what] : []), ...(s.notes?.length ? [s.notes.join()] : [])].join(' '); };
   const table: [string, any[], any?][] = [
     ['true backup-same none', [row('same'), key('same')]], ['true restored none', [row('same'), row('fresh')]], ['true restored none', [row('older'), row('newer')]], ['true backup-older none', [row('older'), row('same')]],
-    ['false backup-parted none', [row('fresh'), row('diverged')]], ['false backup-parted none restRestored', [row('fresh', { changed: true }), row('diverged')]], ['false backup-parted none restRestored,underWay', [row('carried', { changed: true, outcome: 'pending' }), row('unknown')]], ['false previous-call-open before restoreHeld restRestored', [row('newer', { changed: true }), row('busy', { why: 'open-call' })]],
+    ['false backup-parted none', [row('fresh'), row('diverged')]], ['false backup-parted none restRestored', [row('fresh', { changed: true }), row('diverged')]], ['false backup-parted none restRestored,underWay', [row('carried', { changed: true, outcome: 'pending' }), row('unknown')]], ['false previous-call-open before restoreWaits restRestored', [row('newer', { changed: true }), row('busy', { why: 'open-call' })]],
     ['false backup-older none olderCall', [row('older', { carriedHash: 'h', device: { stateHash: 'x' } })]], ['false backup-older none olderCall', [row('older', { asideHashes: ['g', 'h'], device: { stateHash: 'g' } })]], ['true backup-older none', [row('older', { carriedHash: 'h', device: { stateHash: 'h' } })]], ['true restored none untoldThere', [row('fresh', { changed: true, untold: true })]], ['true backup-same none', [row('same', { untold: true })]], ['false backup-parted none', [row('unknown')]], ['false backup-parted none', [row('newer', { needs: 'allowDelete' })]],
-    ['false previous-call-open before restoreHeld', [row('diverged'), row('busy', { why: 'open-call' })]], ['false store-other-network before', [row('busy', { why: 'open-call' }), row('busy', { why: 'other-network' })]], ['false unreadable before', [row('busy', { why: 'entry-unreadable' })]], ['false app-config before', [row('busy', { why: 'era' })]],
+    ['false previous-call-open before restoreWaits', [row('diverged'), row('busy', { why: 'open-call' })]], ['false store-other-network before', [row('busy', { why: 'open-call' }), row('busy', { why: 'other-network' })]], ['false unreadable before', [row('busy', { why: 'entry-unreadable' })]], ['false app-config before', [row('busy', { why: 'era' })]],
     ['false refused-landed before refusedLandedFirst', [row('busy', { why: 'tell-first' })]], ['false restore-unfinished stays', [row('fresh')], 'partial'], ['false restore-unfinished before', [row('fresh')], 'none'],
     ['true restored none underWay', [row('carried', { outcome: 'pending' })]], ['true restored none', [row('carried', { outcome: 'stored' })]], ['true restored none otherKey', [row('fresh'), key('diverged')]], ['true backup-same none otherKey', [row('same'), key('unknown')]], ['true restored none', [key('fresh')]], ['false backup-parted none', [key('diverged')]],
   ];
   for (const [want, rows, applied] of table) assert.equal(say(rows, applied), want);
+  for (const [fate, want] of [['landed', 'backup-parted'], ['open', 'backup-older olderCall'], ['gone', 'backup-older']] as const) { const s = sayOfReport({ rows: [row('older', { carriedHash: 'h', device: { stateHash: 'x' } })], applied: 'all' }, () => false, () => fate); assert.equal([s.code, ...(s.what ? [s.what] : [])].join(' '), want); assert.equal(s.ok, fate === 'gone'); } // I272
   for (const [why, want] of Object.entries({ file: 'backup-unreadable', contents: 'backup-unreadable', password: 'backup-code-other', account: 'backup-other-account', network: 'backup-other-network', restarted: 'backup-other-network' })) assert.equal(sayOfReport({ rows: [{ verdict: 'foreign', changed: false, detail: '', why }] as any, applied: 'none' }).code, want);
   for (const lang of ['ko', 'en'] as const) for (const t of [...ADVICE_CODES.map((c) => textOf(c, lang)), ...Object.values(SAY).map((x) => x[lang]), ...Object.values(NOTE).map((x) => x[lang])]) {
     assert.ok(!t.includes('\n') && t.length > 10); assert.ok(!/you are backed up|is backed up|safely saved|백업됐어요|백업되었|안전하게 저장/.test(t), `honest wording: ${t}`);

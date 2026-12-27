@@ -347,7 +347,11 @@ test('3.5 R table (pure relation()): every row, top to bottom; \'opaque\' equals
     ['the device came to the same value by another request', by(P('L', 3, h1), S), P('M', 5, h2, [['L', 2, h1R]]), 'diverged'],
     ['the device came to the same value by nothing that is known', P('L', 3, h1), P('M', 5, h2, [['L', 2, h1R]]), 'diverged'],
     ['the device did another first step', by(P('L', 3, h2), S), P('M', 5, h3, [['L', 2, h1R]]), 'diverged'],
-    ['the device did the first step and one of its own', by(P('L', 4, h2), S, `3 ${h1R}`), by(P('M', 5, h3, [['L', 2, h1R]]), T, `4 ${h2S}`, `3 ${h1R}`), 'diverged'],
+    ['the device did the first step and one of its own', by(P('L', 4, h2), S, `3 ${h1R}`), by(P('M', 5, h3, [['L', 2, h1R]]), T, `4 ${stepOf(h2, 'request-u')}`, `3 ${h1R}`), 'diverged'],
+    // I271: two steps settled by both, and more: the later one came through the very step the other one stands on
+    ['the device did two steps too, the backup went on', by(P('L', 4, h2), S, `3 ${h1R}`), by(P('M', 5, h3, [['L', 2, h1R]]), T, `4 ${h2S}`, `3 ${h1R}`), 'newer'],
+    ['the backup did two steps too, the device went on', by(P('M', 5, h3, [['L', 2, h1R]]), T, `4 ${h2S}`, `3 ${h1R}`), by(P('L', 4, h2), S, `3 ${h1R}`), 'older'],
+    ['the same request at another number of the way', by(P('L', 4, h2), S, `3 ${h1R}`), by(P('M', 6, h3, [['L', 2, h1R]]), T, `5 ${h2S}`, `3 ${h1R}`), 'diverged'],
     ['the backup did the first step too, the device went on', P('M', 5, h2, [['L', 2, h1R]]), by(P('L', 3, h1), R), 'older'],
     ['the backup did the first step and one of its own', P('M', 5, h2, [['L', 2, h1R]]), by(P('L', 4, h3), S, `3 ${h1R}`), 'diverged'],
     ['the backup went on where it was, the device only settled that request', by(P('M', 3, h1, [['L', 2, h1R]]), R), by(P('L', 6, h3), S, `5 ${h2S}`, `3 ${h1R}`), 'newer'],

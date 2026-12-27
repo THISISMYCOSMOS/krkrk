@@ -133,7 +133,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `restored` | `restoreBackup`: 백업을 이 기기에 넣음 | `show` | – |
 | `backup-same` | `restoreBackup`: 파일에 든 것이 이미 다 있음(파일과 코드가 맞음) | `show` | – |
 | `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음. 또는 저장소의 백업이 예전 것(그 기기가 다른 곳에 백업함): 한 번 더 누르면 가져옴 | `show` | – |
-| `backup-parted` | `restoreBackup`: 이 기기와 파일의 데이터가 갈라져 덮어쓰지 않음 | `show` | – |
+| `backup-parted` | `restoreBackup`·`takeOver`·`setUpBackup`: 이 기기와 백업의 데이터가 갈라져 덮어쓰지 않음. 같은 복구를 한 번 더: 백업의 것으로. 백업 버튼: 이 기기의 것으로 | `show` | – |
+| `backup-gap` | 빠진 요청이 있을 수 있는 백업(손으로 받은 파일, 떠난 기기의 백업)으로 복구한 뒤 첫 요청: 보낸 것 없음. 읽고 다시 누르면 나감 | `show` | – |
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
 | `auto-backup-on` | `keepBackup`: 고른 파일에 저절로 다시 씀 | `show` | – |
 | `auto-backup-off` | `keepBackup`(고르지 않음)·`stopKeepingBackup`: 꺼짐 | `show` | – |

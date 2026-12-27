@@ -6,7 +6,7 @@
 //   the same value                         -> 'backup-same',   neither                                     -> 'backup-parted'
 //   the same file onto the same value again after 'backup-parted' -> the file's ('restored', I244)
 //   a call of this device still open       -> 'previous-call-open' (unless it is the file's own call)
-//   (older, and the file carries a call this device never heard of -> not ok: it may have landed)
+//   (older, and the file carries a call this device never heard of: the chain is asked (I272): it landed -> 'backup-parted'; still open -> not ok, for nobody knows yet; gone -> 'backup-older')
 // and change nothing whenever it does not say 'restored'. Beside it: the notice, the device's one code, the signing key, the
 // number of transactions sent; and at the end every file ever made opens on an empty device with the code shown with it.
 //   node test/start.backup.prop.ts          FC_RUNS=1000 FC_SEED=1 node test/start.backup.prop.ts
@@ -84,13 +84,15 @@ async function run(ops: Op[]) {
         if (!files.length) continue; const f = files[o.f % files.length];
         const r = await s.restoreBackup(f.file, f.code.toLowerCase());
         const own = !!m.open && f.open?.tx === m.open.tx;
-        const wouldBe = m.open && !own ? 'previous-call-open' : !m.now ? 'restored'
+        const w0 = io.read(), strange = !!f.open && f.by !== m.name && !m.had.has(f.open.tx) && m.now?.value !== f.open.next, fate = !strange ? '' : w0.landed[f.open!.tx] !== undefined ? 'landed' : w0.mempool[f.open!.tx] !== undefined ? 'open' : 'gone';
+        const lies = m.open && !own ? 'previous-call-open' : !m.now ? 'restored'
           : m.now.value === f.now.value && !f.open ? 'backup-same' : m.now === f.now ? 'restored' : isAbove(f.now, m.now) ? 'backup-older' : isAbove(m.now, f.now) ? 'restored' : 'backup-parted';
+        const wouldBe = lies === 'backup-older' && fate === 'landed' ? 'backup-parted' : lies; if (wouldBe !== lies) count("parted by the file's call, which landed");
         // I143: "first time here" pressed by mistake, and nothing happened after it: the file's comes in its place, with its signing key
         const mistaken = wouldBe === 'backup-parted' && m.now === m.first, insisted = wouldBe === 'backup-parted' && !mistaken && m.told?.f === f && m.told.now === m.now, want = mistaken || insisted ? 'restored' : wouldBe; if (mistaken) count('a mistaken first join gave way'); if (insisted) count('parted, and once more');
         m.told = want === 'backup-parted' ? { f, now: m.now } : null;
         assert.equal(r.advice.code, want, `${at}: ${JSON.stringify(r.report?.rows.map((x) => [x.verdict, x.outcome, x.detail]))} ${String(r.error)}`); // a call the file carries that this device never had in its journal, and whose result is not just what it holds: not "all is fine"
-        const unsure = want === 'backup-older' && !!f.open && f.by !== m.name && !m.had.has(f.open.tx) && m.now!.value !== f.open.next; if (unsure) count("backup-older, but the file's open call is not known here");
+        const unsure = want === 'backup-older' && fate === 'open'; if (unsure) count("backup-older, but the file's open call is not decided yet");
         assert.equal(r.ok, ['restored', 'backup-same', 'backup-older'].includes(want) && !unsure, `${at} ${r.advice.text}`); count(want + (f.open && want === 'restored' ? ' with an open call' : ''));
         const freshKey = (m.key === null || mistaken || insisted) && f.key !== null;
         if (want === 'restored') { m.now = f.now; if (f.open) { m.open = f.open; m.had.add(f.open.tx); } }
@@ -115,6 +117,6 @@ console.log(`start backup model: ${RUNS} runs, seed ${SEED}`);
 let steps = 0; const t0 = performance.now();
 await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 4, maxLength: 24, size: 'max' }), async (ops) => { steps += ops.length; await run([{ t: 'new', d: 0 }, ...ops]); }), { numRuns: RUNS, seed: SEED,
   // rare by chance: B took an earlier file, A made one mid-call, B went on, then that file onto B
-  examples: [[[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 0, when: 'later' }, { t: 'make', d: 0 }, { t: 'block' }, { t: 'call', d: 1, when: 'now' }, { t: 'restore', d: 1, f: 1 }] as Op[]], [[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 0, when: 'now' }, { t: 'call', d: 1, when: 'now' }, { t: 'make', d: 1 }, { t: 'restore', d: 0, f: 1 }, { t: 'restore', d: 0, f: 1 }, { t: 'call', d: 0, when: 'now' }, { t: 'restore', d: 0, f: 1 }] as Op[]]] });
-for (const k of ['parted, and once more', 'made', 'made mid-call', 'restored', 'restored with an open call', 'backup-same', 'backup-older', 'backup-parted', 'a mistaken first join gave way', "backup-older, but the file's open call is not known here", 'previous-call-open', 'opened at the end']) assert.ok((seen.get(k) ?? 0) > 0, `the runs never reached: ${k} (${JSON.stringify([...seen])})`);
+  examples: [[[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 0, when: 'later' }, { t: 'make', d: 0 }, { t: 'block' }, { t: 'call', d: 1, when: 'now' }, { t: 'restore', d: 1, f: 1 }, { t: 'restore', d: 1, f: 1 }] as Op[]], [[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 1, when: 'now' }, { t: 'call', d: 0, when: 'later' }, { t: 'make', d: 0 }, { t: 'restore', d: 1, f: 1 }, { t: 'block' }, { t: 'restore', d: 1, f: 1 }] as Op[]], [[{ t: 'make', d: 0 }, { t: 'restore', d: 1, f: 0 }, { t: 'call', d: 0, when: 'now' }, { t: 'call', d: 1, when: 'now' }, { t: 'make', d: 1 }, { t: 'restore', d: 0, f: 1 }, { t: 'restore', d: 0, f: 1 }, { t: 'call', d: 0, when: 'now' }, { t: 'restore', d: 0, f: 1 }] as Op[]]] });
+for (const k of ['parted, and once more', 'made', 'made mid-call', 'restored', 'restored with an open call', 'backup-same', 'backup-older', 'backup-parted', 'a mistaken first join gave way', "backup-older, but the file's open call is not decided yet", "parted by the file's call, which landed", 'previous-call-open', 'opened at the end']) assert.ok((seen.get(k) ?? 0) > 0, `the runs never reached: ${k} (${JSON.stringify([...seen])})`);
 console.log(`ok I51-I53 model: ${RUNS} histories of 3 devices, ${steps} steps, seed ${SEED}: value, open calls, signing key, notice, code and the verdict as in the model after every step; ${JSON.stringify(Object.fromEntries([...seen].sort()))} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);

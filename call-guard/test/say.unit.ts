@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ADVICE_CODES, NOTE, SAY, adviceForError, adviceForWallet, backupAdvice, inMinutes, textOf } from '../start/advice.ts';
 import { NotSentError } from '../src/browser.ts';
-import { Person, PSID, SPEC, fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
+import { Person, PSID, SPEC, after, fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
 import { Device, block, statuses } from './deploy.fixture.ts';
 import { PAYMENT } from '../start/transfer.ts';
 import { STEPS } from '../start/steps.ts';
@@ -100,11 +100,11 @@ await part('3a', async () => { // what "OK" must never do: end a request that co
 await part('4', async () => {
   const io = memoryWorld(), me = new Person(io), ha: Hooks = {}, a = await me.open(new Device(io), { hooks: ha }), code = await me.ready(a), ca = await fresh(a); assert.ok((await ca.vote(1n)).ok); const file = await a.makeBackup(); assert.ok(file.ok); if (!file.ok) return;
   const b = await me.open(new Device(io), { store: false }); assert.ok((await b.restoreBackup(file.file, code)).ok); const cb = await join(b);
-  assert.ok((await cb.vote(2n)).ok); assert.ok((await ca.vote(3n)).ok); assert.ok((await cb.vote(4n)).ok); const fb = await b.makeBackup(); assert.ok(fb.ok); if (!fb.ok) return;
+  assert.ok((await after(() => cb.vote(2n))).ok); assert.ok((await ca.vote(3n)).ok); assert.ok((await cb.vote(4n)).ok); const fb = await b.makeBackup(); assert.ok(fb.ok); if (!fb.ok) return;
   const mine = await state(a), its = await state(b); assert.notDeepEqual(mine, its);
   const r = await a.restoreBackup(fb.file, code); assert.deepEqual([r.ok, r.advice.code], [false, 'backup-parted']); assert.match(r.advice.text, /once more/); assert.deepEqual(await state(a), mine);
   const again = await a.restoreBackup(fb.file, code); assert.deepEqual([again.ok, again.advice.code], [true, 'restored'], again.advice.text); assert.deepEqual(await state(a), its);
-  ha.buildThrows = new Error('failed assert: no'); const no = await ca.vote(9n); assert.ok(!no.ok); assert.ok(no.advice.text.includes(NOTE.closedData.en)); await no.acknowledge!(); assert.deepEqual(await state(a), mine, 'and back to the data of this device'); a.stop(); b.stop();
+  ha.buildThrows = new Error('failed assert: no'); const no = await after(() => ca.vote(9n)); assert.ok(!no.ok); assert.ok(no.advice.text.includes(NOTE.closedData.en)); await no.acknowledge!(); assert.deepEqual(await state(a), mine, 'and back to the data of this device'); a.stop(); b.stop();
   // what was paid stays paid and what is done stays done, whichever of the two knows of it: only the app's data is one side or the other
   const A = 'c'.repeat(64), pay = (done?: string) => ({ v: 1, paymentId: 'p', outputs: [], at: '2026-01-01', ...(done ? { done } : {}) }), run = (n: number) => ({ v: 1, name: 'n', contractAddress: 'a1'.repeat(32), of: 3, at: '2026-01-01', done: Array.from({ length: n }, (_, i) => ({ id: `${i}` })), going: [], told: 0 });
   for (const [here, there] of [[pay('tx-here'), pay()], [pay(), pay('tx-there')]] as const) for (const [i, j] of [[2, 1], [1, 2]]) {

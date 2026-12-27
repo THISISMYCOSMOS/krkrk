@@ -25,7 +25,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // with the private data stored here. None: "… restore your backup file first …"
+let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // with the private data stored here. None: "… restore your backup first …"
 async function vote(choice: number) {
   if (!voting.ok) return;
   sending = true; button(); show('Sending. Approve it in your wallet when it asks.');

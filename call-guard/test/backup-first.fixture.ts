@@ -16,16 +16,17 @@ const TRY = /^\{"format":"call-guard-backup","v":2,"try":/;
 /** A store as an app would have one. mode: how it answers. */
 export class Shelf {
   data = new Map<string, { text: string; version: string }>(); mode: 'up' | 'silent' | 'error' | 'junk' | 'lost answers' = 'up'; slowMs = 0; versions = true; /** Writes whatever ifVersion says: 'null', where it says that nothing is there; 'old', where it names an older version. */ deaf: 'null' | 'old' | undefined; /** The version is made from the text. */ byText: ((text: string) => string) | undefined; n = 0; canDelete = true;
-  puts: { id: string; text: string; ok: boolean; /** What was there. */ over: string }[] = []; /** I256: what was written only to see whether it is taken. */ tries = 0; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
+  /** What get() answered, and to which device. */ gave: { to: Life | undefined; text: string }[] = [];
+  puts: { by: Life | undefined; id: string; text: string; ok: boolean; /** What was there. */ over: string }[] = []; /** I256: what was written only to see whether it is taken. */ tries = 0; asked = 0; /** Runs inside put(), before anything is compared. */ during: (() => void) | undefined; life: Life | undefined;
   /** Run inside get() and delete(); hold: a write that begins now lands when this resolves. */ getting: (() => void) | undefined; deleting: (() => Promise<void>) | undefined; /** It is gone, and its answer waits. */ deleted: (() => Promise<void>) | undefined; hold: Promise<void> | undefined;
   async turn(): Promise<void> { this.asked++; if (this.slowMs) await new Promise((r) => setTimeout(r, this.slowMs)); if (this.mode === 'silent') await new Promise(() => {}); if (this.mode === 'error') throw new Error('503'); }
   for(life?: Life): BackupStore {
     return {
-      get: async (id) => { life?.live(); await this.turn(); this.getting?.(); life?.live(); if (this.mode === 'junk') return { body: 1 } as any; const x = this.data.get(id); return x ? { text: x.text, ...(this.versions ? { version: x.version } : {}) } : null; },
+      get: async (id) => { life?.live(); await this.turn(); this.getting?.(); life?.live(); if (this.mode === 'junk') return { body: 1 } as any; const x = this.data.get(id); this.gave.push({ to: life, text: x?.text ?? '' }); return x ? { text: x.text, ...(this.versions ? { version: x.version } : {}) } : null; },
       put: async (id, text, o) => {
         life?.step('store put'); const { hold } = this; await this.turn(); this.during?.(); if (hold) await hold;
         const x = this.data.get(id), late = this.versions && o?.ifVersion !== undefined && (x?.version ?? null) !== o.ifVersion && this.deaf !== (o.ifVersion === null ? 'null' : 'old');
-        if (TRY.test(text)) this.tries++; else this.puts.push({ id, text, ok: !late, over: x?.text ?? '' }); if (late) return { ok: false, conflict: true };
+        if (TRY.test(text)) this.tries++; else this.puts.push({ by: life, id, text, ok: !late, over: x?.text ?? '' }); if (late) return { ok: false, conflict: true };
         const version = this.byText ? this.byText(text) : `v${++this.n}`; this.data.set(id, { text, version }); life?.step('store put answered');
         if (this.mode === 'junk') return { fine: true } as any; if (this.mode === 'lost answers') throw new Error('connection reset');
         return { ok: true, ...(this.versions ? { version } : {}) };
@@ -90,5 +91,7 @@ export const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms)
 export const until = async (what: string, f: () => boolean | Promise<boolean>, ms = 3_000) => { for (const end = performance.now() + ms; performance.now() < end;) { if (await f()) return; await wait(5); } assert.fail(`never: ${what}`); };
 /** What one press said: [ok, status, code, sendAgain, backup]. */
 export const said = (r: any): string => (r.ok ? `ok${r.backup ? ` ${r.backup}` : ''}` : `${r.status} ${r.advice.code}${r.sendAgain ? ' again' : ''}${r.backup ? ` ${r.backup}` : ''}`);
+/** A person who read that this device comes from an older backup, has done nothing since, and presses again (I273). */
+export const after = async (press: () => Promise<any>): Promise<any> => { const r = await press(); if (r.advice?.code !== 'backup-gap') return r; assert.deepEqual([r.ok, r.status, r.sendAgain], [false, 'not-sent', false]); assert.match(plain(r.advice.text), /made on .*press again/); return press(); };
 export const plain = (text: string) => { assert.ok(text.length > 10 && !/[\n{}]/.test(text), text); return text; };
 export { ADVICE_CODES, Device, edit };

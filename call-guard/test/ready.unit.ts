@@ -54,8 +54,8 @@ ok('the try is written at a place of its own and taken away: a new device with t
   let kept = 0, left = 0;
   for (let i = 0; i < 24; i++) {
     const { p, d } = world(), paper = new Paper(), held: Promise<boolean>[] = [], hooks = { beforeSubmit: () => { const tx = d.life.handing; held.push(Promise.all([p.holds(p.shelf.text, tx), p.holds(paper.text, tx)]).then(([a, b]) => a || b)); } };
-    const s = await p.open(d, { hooks, more: { timing: { fileMs: 40, laterMs: 40 }, autoFile: paper.file(d.life) } }); await p.ready(s); const call = await fresh(s); assert.equal(said(await call.vote('a')), 'ok'); paper.delay = 60 + 2 * i; (await s.setUpBackup({ with: 'window' })).ok ? kept++ : left++;
-    const r = await call.vote('b'); assert.ok(said(r) === 'ok' || said(r) === 'ok behind' || /^not-sent/.test(said(r)), said(r)); if (said(r) === 'ok') assert.ok(await held.at(-1), `a request went and is in no backup, and nobody was told (${60 + 2 * i} ms)`); s.stop();
+    const s = await p.open(d, { hooks, more: { timing: { fileMs: 150, laterMs: 150 }, autoFile: paper.file(d.life) } }); await p.ready(s); const call = await fresh(s); assert.equal(said(await call.vote('a')), 'ok'); paper.delay = 110 + 4 * i; (await s.setUpBackup({ with: 'window' })).ok ? kept++ : left++;
+    const r = await call.vote('b'); assert.ok(said(r) === 'ok' || said(r) === 'ok behind' || /^not-sent/.test(said(r)), said(r)); if (said(r) === 'ok') assert.ok(await held.at(-1), `a request went and is in no backup, and nobody was told (${110 + 4 * i} ms)`); s.stop();
   }
   assert.ok(left > 0, `${kept} ${left}`); ok(`a file that is written as the button gives up on it: chosen ${kept} times, let go ${left} times, and every request was in the backup that counts`);
 }

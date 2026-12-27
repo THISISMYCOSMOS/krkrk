@@ -83,6 +83,6 @@ export function createClosing(d: ClosingDeps) {
       } catch { /* as it was: the next refusal offers it again */ }
     };
   }
-  return { end, other, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: async (address: string, id: string, value: unknown) => put(keyOf(address, id, d.vault.scope), as(value, await shapeOf(address, id))) };
+  return { end, other, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: async (address: string, id: string, value: unknown, shape?: number) => put(keyOf(address, id, d.vault.scope), as(value, shape ?? await shapeOf(address, id))) };
 }
 export type Closing = ReturnType<typeof createClosing>;
