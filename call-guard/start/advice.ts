@@ -708,8 +708,8 @@ export const SAY = {
     en: 'The key that opens this device\'s data has changed, so the saved data cannot be opened. Nothing was removed.',
   },
   recordGone: {
-    ko: '이 기기에 저장된 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요.',
-    en: 'A record saved on this device is damaged and cannot be read. Nothing was removed.',
+    ko: '이 기기에 저장된 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요. 받아 둔 백업 파일이 오래됐으면 그 뒤의 변경은 돌아오지 않아요.',
+    en: 'A record saved on this device is damaged and cannot be read. Nothing was removed. If the backup file you have is an old one, what changed after it does not come back.',
   },
   /** One entry of a journal: the rest can be read, so the person without a backup is told not to leave it. */
   entryGone: {

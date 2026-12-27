@@ -142,6 +142,13 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   const w = f.write('three'); await new Promise((r) => setTimeout(r, 5)); await f.off(); go(); assert.equal(await w, false); assert.equal(await f.state(), 'off'); assert.equal(d.text, 'one');
   ok('I92: another device writes, or the person switches it off, between the look and the write: nothing is written, and it stays off');
 }
+{ // I265: the synchronising program brings another device's file while ours is being written beside it, and right after ours took its place
+  for (const when of ['before', 'after'] as const) {
+    const d = new Disk(), f = autoFile(memStore(), async () => { const h = d.handle(), make = h.createWritable.bind(h); let armed = false; h.createWritable = async () => { const w = await make(); return { ...w, write: async (x: unknown) => { await w.write(x); if (armed && when === 'before') d.text = 'of another device'; }, close: async () => { await w.close(); if (armed && when === 'after') d.text = 'of another device'; armed = true; } }; }; return h; });
+    await f.choose('x'); assert.equal(await f.write('one'), true); assert.equal(await f.write('two'), false, `${when}: said to be written`); assert.equal(d.text, 'of another device', 'written over'); assert.equal(d.writes.length, when === 'before' ? 1 : 2); assert.equal(await f.state(), 'other', 'and the person hears it');
+  }
+  ok("I265: another device's file that comes while this one writes is left there, and a file that was replaced right after is not counted as written");
+}
 { // a value that comes back (off, on, off) has the hash the file already held
   const w = memoryWorld(), D = device(w, 'T'), file = new Disk(), hooks: Hooks = { nextState: (c: any) => ({ ...c, on: !c.on }) }, s = await D.open(hooks, { timing: { ...T, fileMs: 100_000 } }), call = await begin(s); assert.ok((await call.vote('0')).ok); assert.ok((await call.vote('0')).ok);
   D.picks.push(file); const k = await s.keepBackup(); assert.ok(k.ok); await settled(s); const byHand = await s.makeBackup(); assert.ok(byHand.ok);

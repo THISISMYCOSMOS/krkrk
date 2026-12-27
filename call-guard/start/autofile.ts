@@ -90,8 +90,13 @@ export function autoFile(store: AutoStore, picker: ((o: object) => Promise<FileH
       if (!await store.set(next, r.id)) return false; // switched off, or another file chosen, meanwhile
       known = next; // before the file: a page that dies around close() still knows the file, whichever of the two it holds
       const w = await r.handle.createWritable();
-      try { await w.write(text); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; }
-      return true;
+      try {
+        await w.write(text); // (beside the file: only close() puts it in its place)
+        // I265: a program that synchronises the folder may have put another device's file here since the look above: left as it is. Only close() itself is not looked into
+        const is = await inside(r.handle); if (is !== now && !(await store.get())?.wrote.includes(is)) { await w.abort?.().catch(() => {}); return false; }
+        await w.close();
+      } catch (e) { await w.abort?.().catch(() => {}); throw e; }
+      const is = await inside(r.handle); return is === next.wrote[0] || !!(await store.get())?.wrote.includes(is); // another device's came right after it: this one is not there
     },
     async tries(text) {
       const r = await file.write(text) ? await store.get() : null; if (!r || await inside(r.handle) !== await sha(text)) throw new Error('the file does not hold what was written to it');

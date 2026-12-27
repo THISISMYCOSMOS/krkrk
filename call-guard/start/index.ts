@@ -434,6 +434,8 @@ const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEn
 
 /** Everything start/ keeps with vault.record(). */
 const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'adopted', 'going', 'fresh', 'closed'];
+/** I266: of these, the ones this device can do without: a backup is set up once more (the person is asked for it before the next request), the rest is noted again. No reason to put intact data aside. */
+const NOTES = ['backup', 'news', 'adopted', 'going', 'fresh'];
 /** The key beside the file handle: a CryptoKey that cannot be read out goes into IndexedDB as it is. */
 const keptKeys = (s: AutoStore<KeptKey>): KeyStore => ({ get: () => s.get(), set: (k) => s.set(k) });
 
@@ -504,7 +506,7 @@ export async function startCallGuard(opts: StartOptions, env: StartEnvironment =
   { const net = await made.network(), { recorded, current } = net, own = recorded?.networkId === current?.networkId;
     if (current && ((net.state === 'foreign-network' && own && recorded) || (!recorded && strayed(where, current)))) throw asideOf(show('store-other-network'), new VaultNetworkError(recorded ?? current, current), { stored: recorded, now: current }); }
   // I242: a record of ours that is damaged and has no copy would fail later, at a press, where nothing can be done about it: said now, with the way out (setAside)
-  await stage('start-failed', async () => { if ((await made.network()).state !== 'foreign-network') for (const r of RECORDS) await made.record(r); });
+  await stage('start-failed', async () => { if ((await made.network()).state !== 'foreign-network') for (const r of RECORDS) await made.record(r, undefined, { anew: NOTES.includes(r) }); });
   const vault = env.store?.(made) ?? made;
   // midnight-js refuses a missing ttlSeconds and call-guard sends nothing without a TTL: 600 s unless the app set one
   const config = { ...given.config, ttlSeconds: given.config?.ttlSeconds ?? 600 };

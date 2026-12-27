@@ -29,10 +29,32 @@ await part('key', async () => {
   ok('the key is gone: said each time, begins afresh only on "OK", the backup brings everything back, and the old databases stay byte for byte');
 });
 
+/** One record of ours is no longer readable, in the store and in its second copy (as: under another record's name, for one this device has not written). */
+async function damage(b: Browser, which: string, as = which): Promise<number> {
+  const l = b.levels.get(`${b.name}-call-guard`)!; if (l.status !== 'open') await l.open(); let n = 0, bad = (v: string) => `${v.slice(0, 60)}${v[60] === 'A' ? 'B' : 'A'}${v.slice(61)}`;
+  for (const [k, v] of await l.iterator().all()) if (k.includes(`r~${which}`) || k.includes(which)) { await l.put(k.replace(which, as), bad(v)); n++; }
+  for (const { name } of await indexedDB.databases()) if (name === `${b.name}-call-guard-copies`) {
+    const db: IDBDatabase = await new Promise((y, no) => { const r = indexedDB.open(name!); r.onsuccess = () => y(r.result); r.onerror = () => no(r.error); }), t = db.transaction([...db.objectStoreNames], 'readwrite');
+    for (const st of t.objectStoreNames) { const o = t.objectStore(st), ks: IDBValidKey[] = await new Promise((y) => { const r = o.getAllKeys(); r.onsuccess = () => y(r.result); }); for (const k of ks) if (String(k).includes(which) || as !== which) { const q = o.get(k); q.onsuccess = () => { if (String(k).includes(which)) o.delete(k); }; } }
+    await new Promise((y) => { t.oncomplete = y; }); db.close();
+  }
+  return n;
+}
+await part('notes', async () => { // I266: only bookkeeping: the intact data is not put aside for it
+  for (const which of ['backup', 'news', 'adopted', 'going', 'fresh']) for (const store of [true, false]) {
+    const io = memoryWorld(), b = new Browser(io), O = store ? {} : { backupStore: undefined as any }, files: string[] = [], up = async (s: StartSession) => { const r = await s.setUpBackup(store ? { with: 'store' } : { saveFile: async (f: File) => { files.push(await f.text()); } } as any); assert.ok(r.ok, r.advice.text); if (r.ok && !r.confirmed) await s.confirmCode(r.code.split('-')[s.codeQuestion()! - 1] ?? r.code); return r; };
+    const s = await b.start(O); await up(s); const c = await fresh(s); if (!store) await up(s); assert.ok((await c.vote('v1')).ok); assert.ok((await c.vote('v2')).ok); const mine = await state(s); await s.close(); if (which !== 'backup' && which !== 'fresh') { const t = await b.start(O); await (t.vault as any).record?.(which, () => ({ v: 1, of: {}, gone: [] })); await t.close(); }
+    const n = await damage(b, which); assert.ok(n > 0 || !['backup', 'fresh'].includes(which), `${which}: there is no such record`);
+    const t = await b.start(O).catch((e) => { throw new Error(`${which}: the start is refused: ${e.advice?.text ?? e}`); }), c2 = await join(t); assert.deepEqual(await state(t), mine, `${which}: the data is here`); assert.equal(Object.keys(io.read().landed).length, 2);
+    if (which === 'backup') { const no = await c2.vote('v3'); assert.ok(!no.ok); assert.equal(no.advice.code, 'backup-first', 'the person is asked for a backup first'); await up(t); if (!store) await up(t); } const v = await c2.vote('v3'); assert.ok(v.ok, `${which} ${store}: ${v.advice?.text}`); assert.equal((await state(t)).votes, 3); await t.close();
+    const u = await b.start(O); await join(u); assert.equal((await state(u)).votes, 3); u.stop();
+  }
+  ok('I266: a damaged record of the backup, of news, of what was moved here, of a first state: the app starts with the data it has, and asks for a backup when that was the one');
+});
+
 await part('damaged', async () => {
   const io = memoryWorld(), b = new Browser(io), { code, now } = await used(b);
-  // one record of ours is no longer readable, in the store and in its copy
-  { const l = b.levels.get(`${b.name}-call-guard`)!; if (l.status !== 'open') await l.open(); let n = 0; for await (const [k, v] of l.iterator()) if (k.includes('backup')) { await l.put(k, `${v.slice(0, 60)}${v[60] === 'A' ? 'B' : 'A'}${v.slice(61)}`); n++; } assert.ok(n > 0); }
+  await damage(b, 'backup', 'steps'); // (a record that is no bookkeeping: which steps went)
   await press(b, SAY.recordGone.en, NOTE.aside.en, 'unreadable');
   const s = await b.start(), r = await s.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); const c = await join(s); assert.deepEqual(await state(s), now); assert.ok((await c.vote(2n)).ok); s.stop();
   ok('a damaged record: the same way on');

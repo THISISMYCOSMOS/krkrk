@@ -142,9 +142,10 @@ export interface Vault extends SigningKeyMembers {
    * vault's own meta rows, so encrypted and re-encrypted (changePassword) as they are; it is not a private state: never in
    * list(), an archive() or a backup, and clearAll() leaves it. fn runs under the record's own lock (all tabs): it gets the
    * stored value and returns the one to store; undefined, or no fn, writes nothing. Resolves to what is stored then.
-   * With VaultOptions.copies a power cut does not take it back (I207).
+   * With VaultOptions.copies a power cut does not take it back (I207). anew: when it is damaged and no copy of it can be read, it is as one that was never
+   * written (I266), for a record whose holder can do without; one that cannot be read for another reason is thrown as ever.
    */
-  record<T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null>;
+  record<T>(name: string, fn?: (cur: T | null) => T | undefined, o?: { anew?: boolean }): Promise<T | null>;
   /**
    * I208: values written in this page whose second copy (VaultOptions.copies) failed: tried once more now; null when every one has its
    * copy (or there are no copies), else how many have none and what the last try said. A power cut can still take those back.
@@ -350,6 +351,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     try { return (await readRow<IndexRow>(ROW.index)) ?? { v: 2, keys: [], signing: [] }; }
     catch (e) { const is = await ofCopy<IndexRow>(ROW.index, e); await writeRow(ROW.index, is); return is; }
   };
+  /** The place of the copies did not answer (IndexedDB, the disk); any other error: what is there is no copy any more. */
+  const silent = (e: any) => e?.syscall !== undefined || (typeof DOMException !== 'undefined' && e instanceof DOMException && !['OperationError', 'InvalidCharacterError'].includes(e.name));
   /** I242: a row of the vault's own that is damaged, as its copy has it; none: the error. */
   const ofCopy = async <T>(row: string, e: unknown): Promise<T> => {
     const c = isDamaged(e) && opts.copies ? await opts.copies.get(asideKey(row)).catch(() => null) : null, is = (c?.value as { is?: T } | undefined)?.is, net = whose();
@@ -977,10 +980,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       });
       return { persisted, webLocks: usingWebLocks, indexedDB: typeof (globalThis as any).indexedDB !== 'undefined', signingKeys: signingMode, network: netState(), passwordSource, opaqueKeys };
     },
-    record: async <T>(name: string, fn?: (cur: T | null) => T | undefined): Promise<T | null> => {
+    record: async <T>(name: string, fn?: (cur: T | null) => T | undefined, o: { anew?: boolean } = {}): Promise<T | null> => {
       if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new InvalidArgumentError('call-guard vault: record() name must be 1-32 lower-case letters, digits or "-"');
       return allShared(() => keyLock(`r~${name}`, async () => {
-        let n = 0, cur = await readRow<T>(ROW.r(name)).catch(async (e) => { const is = await ofCopy<T>(ROW.r(name), e); await writeRow(ROW.r(name), is); return is; });
+        let n = 0, cur = await readRow<T>(ROW.r(name)).catch(async (e) => {
+          let is: T; try { is = await ofCopy<T>(ROW.r(name), e); } catch (x) {
+            if (!o.anew || !isDamaged(x)) throw x; if (copies) await copies.get(asideKey(ROW.r(name))).catch((y) => { if (silent(y)) throw y; }); // (a copy that only does not answer now can have it)
+            await delRow(ROW.r(name)); emit({ kind: 'warning', code: 'damaged', detail: `the record "${name}" could not be opened although the key is right (damaged), and has no copy: it begins anew` }); return null;
+          }
+          await writeRow(ROW.r(name), is); return is;
+        });
         if (copies && (fn || !looked.has(`r~${name}`))) ({ cur, n } = await settleRecord(name, cur));
         const next = fn?.(cur);
         if (next === undefined) return cur;
