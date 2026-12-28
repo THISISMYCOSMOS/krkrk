@@ -358,7 +358,7 @@
 | 사람: 계정 바꿈 | 지킴 | `1: not-sent other-account again > 1: not-sent other-account again > ok` | `situations.unit.ts` `[b.steps.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.unit.ts` `[b.steps.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.p-fresh]` |
-| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: waiting checking > 3: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
+| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: refused wallet-refused again > 2: refused wallet-refused again > 3: refused wallet-refused again > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.unit.ts` `[b.steps.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `1: waiting previous-call-open > 1: needs-person changed-elsewhere > (opened: nothing) > ok` | `situations.unit.ts` `[b.steps.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.unit.ts` `[b.steps.v-silent]` |
@@ -396,7 +396,7 @@
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-fresh]` |
-| 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open` | `situations.more.unit.ts` `[b.backup.s-fail]` |
+| 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed` | `situations.more.unit.ts` `[b.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `state-missing > (moved: backup-made)` | `situations.more.unit.ts` `[b.backup.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.v-silent]` |
@@ -928,7 +928,7 @@
 | 사람: 계정 바꿈 | 지킴 | `1: not-sent other-account again > 1: not-sent other-account again > ok` | `situations.node.unit.ts` `[n.steps.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.node.unit.ts` `[n.steps.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.p-fresh]` |
-| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: waiting checking > 3: not-sent not-sent again` | `situations.node.unit.ts` `[n.steps.s-fail]` |
+| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: refused wallet-refused again > 2: refused wallet-refused again > 3: refused wallet-refused again > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again` | `situations.node.unit.ts` `[n.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.node.unit.ts` `[n.steps.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `1: waiting previous-call-open > 1: needs-person changed-elsewhere > (opened: nothing) > ok` | `situations.node.unit.ts` `[n.steps.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.steps.v-silent]` |
@@ -966,7 +966,7 @@
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-fresh]` |
-| 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open` | `situations.node.unit.ts` `[n.backup.s-fail]` |
+| 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed` | `situations.node.unit.ts` `[n.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `state-missing > (moved: backup-made)` | `situations.node.unit.ts` `[n.backup.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.v-silent]` |
