@@ -752,7 +752,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   const ERA = typeof opts.sdk?.era === 'string' && opts.sdk.era ? opts.sdk.era : LEDGER_ERA;
   const eraNow = () => ERA;
-  const emit = (e: GuardEvent) => { try { opts.onEvent?.(e); } catch { /* a UI handler must not break the call */ } };
+  const emit = (e: GuardEvent) => { try { const r = opts.onEvent?.(e) as unknown; if (r instanceof Promise) r.catch(() => {}); /* I346 */ } catch { /* a UI handler must not break the call */ } };
   const why = (err: unknown) => said((err as Error)?.message ?? err, 120);
   // I18: the liveness lock (in-process / Web Locks) and, if the journal has one, its cross-process lock (FileJournalStore).
   // fn gets held(): false once the journal saw its cross-process lock taken over (callTx then sends nothing), or fn ended.

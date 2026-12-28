@@ -19,3 +19,8 @@ export function afterwards(ms: number) {
   const run = (f: () => Promise<void>) => (owed.delete(f) ? line = line.then(f).catch(() => { /* told once more, then */ }) : line);
   return { now: async () => { for (const f of [...owed]) void run(f); await Promise.race([line, new Promise<void>((r) => setTimeout(r, 500))]); /* (a request at work holds the lock) */ }, add(f: (() => Promise<void>) | null | undefined) { if (!f) return; owed.add(f); setTimeout(() => void run(f), ms); } };
 }
+
+/** I346: a handler of the app that is an async function and fails says so by a promise nobody looks at: Node ends the process for that, in the middle of a request. What it throws at once is the caller's, as before. */
+export const quietly = <F extends ((...a: any[]) => unknown) | undefined>(f: F, of?: unknown): F => (typeof f !== 'function' ? f : ((...a: unknown[]) => {
+  const r = f.apply(of, a); if (typeof (r as { then?: unknown } | null | undefined)?.then === 'function') Promise.resolve(r).catch(() => {}); return r;
+}) as F);

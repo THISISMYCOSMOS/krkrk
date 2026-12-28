@@ -243,7 +243,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const ofOurs = async <T>(visit: () => Promise<T>): Promise<T> => { try { return await visit(); } finally { if (ours === undefined || lies !== ours) await readHeader(); } };
   let header!: VaultHeader, torn = false; // torn: the row is damaged, and what counts is its copy (I304)
   const writeHeader = async (h: VaultHeader) => { if (opts.copies) await copyAside(ROW.header, 1, h); await writeRow(ROW.header, h); };
-  const emit = (e: VaultEvent) => { try { opts.onEvent?.(e); } catch { /* an app handler must not break a write */ } };
+  const emit = (e: VaultEvent) => { try { const r = opts.onEvent?.(e) as unknown; if (r instanceof Promise) r.catch(() => {}); /* I346 */ } catch { /* an app handler must not break a write */ } };
 
   // ---- locks (1.2.6, V-I17): key op = all(shared) -> <key> -> index; multi-key op = all(exclusive).
   const L = (s: string) => `call-guard-vault:${opts.name}:${s}`;

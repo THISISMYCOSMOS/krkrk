@@ -23,6 +23,7 @@ import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
 import { olderFolders } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
+import { quietly } from './soon.ts';
 import { terminalScreen } from './terminal.ts';
 
 export * from './index.ts';
@@ -147,6 +148,7 @@ const valueOf = async (g: Given | undefined): Promise<string | undefined> => (ty
  */
 export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnvironment = {}): Promise<StartSession> {
   if (!opts || typeof opts !== 'object') throw new Error('call-guard/start/node: startCallGuardNode({ providers, name, indexerUri, dir, password })');
+  { const app = opts; opts = { ...app, onBackupNeeded: quietly(app.onBackupNeeded, app) } as typeof opts; } // I346
   const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, ...own } = env;
   if (typeof dir !== 'string' || !dir) throw new Error('call-guard/start/node: dir (the folder everything is kept in) is required');
   if (typeof opts.name !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(opts.name)) throw new Error('call-guard/start: name must be 1-64 letters, digits, ".", "_" or "-"');

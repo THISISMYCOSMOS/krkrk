@@ -198,14 +198,19 @@ export function createTransfers(d: TransferDeps) {
   function row(key: string, p: Payment | null, r: Pick<SettleResult, 'outcome' | 'detail' | 'reason'>, said: { advice: Advice; sendAgain: boolean }, acknowledge?: () => Promise<void>): Recovery {
     return { key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), ...said, ...(p?.at ? { pressedAt: p.at } : {}), payment: { ...(p?.paymentId !== undefined ? { paymentId: p.paymentId } : {}), ...(p?.done ? { txId: p.done } : {}) }, ...(acknowledge ? { acknowledge } : {}) };
   }
+  /** I346: news that could not be written down (its journal entry is gone already): by id, written at the next look. */
+  const owed = new Map<string, string>(), pay = async () => { const now = [...owed]; try { await own((k) => { const more = now.filter(([id]) => !k.gone.some((x) => x.id === id)); return more.length ? { ...k, gone: [...k.gone, ...more.map(([id, address]) => ({ address, id }))].slice(-20) } : undefined; }); for (const [id] of now) owed.delete(id); } catch { /* at the next look */ } };
   async function view(rs: SettleResult[]): Promise<Recovery[]> {
-    const out: Recovery[] = [], here = new Set<string>();
+    const out: Recovery[] = [], here = new Set<string>(), noted = async (e: { id: string; contractAddress: string }) => { owed.set(e.id, e.contractAddress); await pay(); };
+    if (owed.size) await pay();
     for (const r of rs) {
       if (making.has(r.key) || r.outcome === 'busy') continue; // a press, here or in another tab, is on it
-      const e = r.entry, p = e ? await read(e.contractAddress).catch(() => null) : null;
+      const e = r.entry; let unread = false; const p = e ? await read(e.contractAddress).catch(() => { unread = true; return null; }) : null;
       if (r.outcome === 'dropped') {
+        // (I324: a record that cannot be read now says nothing. The journal has this one no more, so it is noted here or nobody is told: the look below reads it again)
+        if (unread && e && e.phase !== 'reserved' && e.phase !== 'built') { await noted(e); continue; }
         if (!e || !p?.going || p.going.id !== e.id || e.phase === 'reserved' || e.phase === 'built') continue; // nothing of it was ever handed over: its press said so, or died before the wallet's answer was kept
-        here.add(e.contractAddress); await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));
+        here.add(e.contractAddress); await noted(e);
       }
       // I319: the page died between writing down that it goes and giving it to the wallet, and the chain was asked: not "checking" until its TTL. The next press takes the same transaction up
       const never = r.outcome === 'pending' && e !== undefined && await unsentAt(e.contractAddress).catch(() => undefined) === e.id && await alone(r.key, async (lock) => !!lock);
@@ -214,7 +219,8 @@ export function createTransfers(d: TransferDeps) {
     }
     for (const x of await news()) {
       if (here.has(x.address) || making.has(keyAt(x.address))) continue;
-      const p = await read(x.address).catch(() => null); if (p?.going?.id !== x.id) { await forget(x.address); continue; }
+      let p: Payment | null; try { p = await read(x.address); } catch { continue; } // (told at the next look: a read that failed takes no news away)
+      if (p?.going?.id !== x.id) { await forget(x.address); continue; }
       out.push(row(keyAt(x.address), p, { outcome: 'dropped', detail: 'this payment never landed' }, adviceForPayment({ outcome: 'dropped' }, ctx), async () => { await forget(x.address); }));
     }
     waiting = out.filter((r) => r.outcome === 'pending' || r.outcome === 'offline');
