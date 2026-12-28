@@ -192,7 +192,7 @@ const mark = (b: string, n: number) => { if (RESUME) { done.set(b, n); fs.append
 const t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
 /** Each of these went wrong on the code before the rule it stands for (docs/fixes/k-io.md), and they are always run. The others are drawn. */
 const PINNED = NODE ? ['press call | journal write short | 7', 'open plain | journal write short | 1', 'joinAsNew | journal write once | 10', 'setUpBackup | journal read on | 0', 'press plain | locks write on | 57', 'press plain | locks write after | 159', 'press deploy | locks write on | 814', 'open batch | locks write on | 613',
-    'two tabs call | store read while | 1', 'two tabs call | locks write on | 1125', 'two tabs pay | locks write on | 495']
+    'two tabs call | store read while | 1', 'two tabs call | locks write on | 1125', 'two tabs pay | locks write on | 495', 'press steps | locks write on | 933', 'press steps | locks read while | 3']
   : ['open call | journal read on | 1', 'open batch | journal read once | 5', 'exportBackup | list read on | 1', 'join after a restore that was cut off | store read once | 96', 'join after a restore that was cut off | store read once | 100', 'join after a restore that was cut off | store read while | 97', 'open after a power cut call | copies read on | 1', 'open after a power cut key | copies read once | 2',
     'restore from the store | store read on | 147', 'takeOver | store read once | 7', 'undoChange | store read on | 10', 'forgetBackup | store read once | 1', 'forgetBackup | store write after | 0', 'setUpBackup | store read once | 75', 'setUpBackup | store write on | 14', 'restoreBackup | store write after | 13',
     // found through the merge (docs/fixes/merge3.md)

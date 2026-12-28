@@ -133,7 +133,7 @@ const MUTATIONS: Mutation[] = [
   one('M50', 'I188', "백업에 실려 온 호출을 guard에 넘기지 않음", S,
     "        await d.open({", "        void ({"),
   one('M51', 'I188', "거절된 것을 기록에 옮기지 않음", S,
-    "if (r && !x && run.privateStateId === undefined) await handing(me);", "if (false) await handing(me);"),
+    "if (r && !x && run.privateStateId === undefined) await fill(me).catch(() => {});", "if (false) await handing(me);"),
   one('M52', 'I191', "끝난 단계가 목록과 달라도 차례로 이어 함", S,
     "!run.done.some((x, i) => i < names.length && x.step !== undefined && x.step !== names[i])", "true"),
   one('M53', 'I188', "두 탭이 함께 이어 함", S,

@@ -609,8 +609,8 @@ export const SAY = {
     en: 'A similar request you made before is already done. It is not known whether it was this same one, so this one was not sent; press again if it is a different request or you want one more.',
   },
   handOverRefused: {
-    ko: '지갑이 잠겨 있거나 승인하지 않아서 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
-    en: 'The wallet is locked or did not approve, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
+    ko: '지갑이 잠겨 있거나 승인하지 않았거나 보내기 직전에 멈춰서, 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
+    en: 'The wallet is locked or did not approve, or it was stopped right before it went, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
   },
   /** I47 / I152: the press of a request whose own transaction was cut off: that transaction was sent again. */
   sentOn: {
@@ -1480,6 +1480,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   if (e instanceof InvariantError) return pick({ advice: show('stopped', c), sendAgain: false });
   // I172: the wallet called the finished transaction invalid: a mistake of the app, but the chain has the last word on whether it went
   if (e instanceof CallNotStoredError && e.outcome === 'pending' && e.reason === 'not-on-chain' && walletSaid(e) === 'invalid') return { status: 'waiting', advice: saying(auto('app-bug', c), 'walletInvalid', c), sendAgain: false };
+  { const own = e instanceof CallNotStoredError && e.reason === 'hand-over-refused' ? whose(e, c) : undefined; if (own) return own; } // (stopped by this page, not by the wallet, and the refusal could not be journaled)
   if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}), ...(e.entry?.privateStateId === '' ? { plain: true } : {}) }));
   // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
   if (e instanceof RefusedCallLandedError) {

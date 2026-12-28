@@ -41,8 +41,15 @@
 
 - **원인:** 단계가 나간다는 것을 못 적어 멈춘 것을 "지갑이 승인하지 않았어요"라고 했어요. 결제를 다른 탭에서 들을 때도 그랬어요. 배포와 키의 "기다려 주세요"는 "끝나면 다시 누르세요"로 읽혔어요.
 - **옆자리:** `says.unit.ts`의 두 목록이 k-start의 새 문장 다섯(`deployRunning`, `authorityRunning`, `oldCallsPress`, `oldAppApart`, `keyNotOpened`)을 아직 못 들었다고 해서, 앞의 넷은 장면으로 따라 해 봤고 마지막은 `oldstore.unit.ts`가 봐요.
-- **먼저 빨개지는 시험:** `faultsweep.unit.ts` `press steps | store write on | 50`; `says.unit.ts`의 두 목록. 배포 문장은 읽고 고쳤고, 빨간 시험은 없었어요.
+- **먼저 빨개지는 시험:** `faultsweep.unit.ts` `press steps | store write on | 50`, Node `press steps | locks write on | 933`(거절을 일지에도 못 적은 때); `says.unit.ts`의 두 목록. 배포 문장은 읽고 고쳤고, 빨간 시험은 없었어요.
 - **이 수정이 새로 만들 수 있는 문제:** 진짜 지갑 거절을 다르게 말하는 것. 그 오류에만 붙어요(변이 Y7).
+
+## 7. Node에서 잠금 폴더를 못 읽으면 `steps()`가 답 대신 오류를 던짐 (I338, 합치기 전부터)
+
+- **원인:** 단계의 잠금을 잡는 자리만 실패를 받아 주지 않았어요. 보낸 것은 없어요.
+- **옆자리:** 배포, 키, 결제가 잠금을 잡는 자리는 이미 받아서 답으로 바꿔요. 되풀이해 본 다른 누름도 던지지 않았어요.
+- **먼저 빨개지는 시험:** Node `press steps | locks read while | 3`.
+- **이 수정이 새로 만들 수 있는 문제:** 앱의 단계 함수가 던진 오류를 삼키는 것. 단계가 시작된 뒤의 오류는 전처럼 그대로 나와요(`steps.unit.ts` "what the app itself throws").
 
 ## 합칠 때 정한 것
 

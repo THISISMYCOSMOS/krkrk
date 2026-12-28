@@ -302,7 +302,9 @@ export function createSteps(d: StepsDeps) {
       ({ ok: false, step: Math.min(run.done.length + 1, run.of), of: run.of, results: given(run, beside), status: r.status ?? statusOf(r.advice.code), sendAgain: r.sendAgain, advice: r.advice, error, ...(r.earlier ? { earlier: r.earlier } : {}), ...(r.setUp ? { setUp: r.setUp } : {}), ...(r.backup ? { backup: r.backup } : {}), ...(r.acknowledge ? { acknowledge: r.acknowledge } : {}) });
     const held = await mayPress(); if (held) return no(adviceForError(held, ctx), held); // I345
     // (a look holds lockOf() for a moment: waited for, and not taken for another press)
-    return d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? d.locks.request(lockOf(address), { mode: 'exclusive' }, () => press(true)) : press(false)));
+    let begun = false; const go = (lock: boolean) => { begun = true; return press(lock); };
+    try { return await d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? d.locks.request(lockOf(address), { mode: 'exclusive' }, () => go(true)) : go(false))); }
+    catch (error) { if (begun) throw error; /* (what the app's own function threw comes through) */ return no(unsent(error), error); } // I338: the folder of the locks cannot be read
     async function press(lock: boolean): Promise<StepsOutcome> {
       try { run = await read(address) ?? run; } catch (error) { return no(unsent(error), error); }
       if (!lock) { const error = new PendingCallError({ id: address, circuitId: name }, 'these steps are being done right now (this page or another tab); nothing was sent'); Object.assign(error, { elsewhere: true }); /* (isElsewhere() of start/othertab.ts) */ return no(adviceForError(error, ctx), error); }
