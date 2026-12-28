@@ -132,6 +132,10 @@
   "types": "dist/src/index.d.ts",
   "files": [
     "dist",
+    "!dist/docs",
+    "!dist/lab/t0",
+    "!dist/lab/t3",
+    "!dist/lab/subjects/t3",
     "README.md",
     "README.en.md",
     "DESIGN.md",

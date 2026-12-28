@@ -145,6 +145,16 @@ if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r
 - **The name.** It names this one piece of work. Give the same name at every press of it, and another name to other work.
 - **The name of each step.** Your app names every step, like `reveal` and `item`. What is done is written down by that name, not by its place. So a new version of your app may add, leave out or reorder steps that are not done yet, and the work goes on. Keep the names and the order of those that are done. A list with another name in the place of a done step is `app-bug` and nothing is called. A list that is shorter than what is done, with the same names in the same order, is all done: `ok`, and nothing is called either. With `app-bug`, `r.error.done` holds the names of what is done. A step that keeps its name and does something else cannot be noticed: give it another name. An array, or a name that is only a number, is refused.
 - **One step is one call.** Call one of `c.callTx`, `c.callTxWith()` or `c.batch()` and return its answer. The function of a step that is done is not called again. What a later step needs from an earlier one it reads from the chain or the private state, not from `r.results`.
+- **Two contracts: one `steps` on each.** The function of a step calls only through the `c` it is given; a call of another contract does not belong in it. Minting on the token contract and then joining on the game contract goes as below. The same button pressed again gives the stored result of the part that is done and does only the rest. When the page closed after the first contract's part was done, nothing says at the next opening that the other part is left: keep the number of what was begun in the private state or on the screen.
+
+```ts
+// recipe: two-contracts
+const play = async (n) => {
+  const m = await token.steps(`play ${n}: mint`, { mint: (c) => c.callTx.mint(n) }); if (!m.ok) return m;
+  return game.steps(`play ${n}: join`, { join: (c) => c.callTx.join(n) });
+};
+```
+
 - **Nothing goes by itself.** Opened again, `steps-left` ("1 of 3 steps are done") comes in `cg.recovered` and `onChange`, with `steps: { name, done, of }`. The same button goes on.
 - **The step it stopped at.** You get that call's own sentence and `sendAgain`. While a call could still land it is not made again, also when its arguments differ at every press (a new salt). A step the wallet refused, pressed again, goes as a new transaction only after the time the first one needs to show up on the chain (30 seconds from the refusal); the proof is made meanwhile. Where there is no room to write it down, it is not made.
 - **Backup.** How far it got travels in the backup, so another device goes on. A file does not know the steps done after it was made. Each piece of work counts as one item in a backup (up to 10,000 in a file).
@@ -213,7 +223,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 - **After a cut.** When opened again it is finished from the chain. The `Recovery` in `cg.recovered` (or later in `onChange`) has `authority: { contractAddress }`. While it is not known, `cg.recover()` lists it as `authority-checking`.
 - **Pressed again, it is still once.** The chain takes a replacement only for the count it was signed for, and while one is open the **same new key** is sent again. Whichever transaction lands, its key is on this device. It is the same when the app makes a new `signingKey` at every press: if the earlier replacement landed and nobody has heard of it, that press sends nothing and answers `ok: false`, `status: 'already-done'`, `authority-replaced`. The key given this time was not used; to replace by that one, press once more.
 - **Backup.** A new key on its way is in the file too, and the restoring device finishes it.
-- **What it does not do.** Ledger 9 contracts only, and only contracts maintained by one signing key (not an authority several people sign for). `deployed.contractMaintenanceTx.replaceAuthority` called directly is not protected. Changing verifier keys (`insertVerifierKey`, `removeVerifierKey`) has no secret to lose and is not wrapped. If the wallet does not answer before the hand-over, that press waits until it does; it has no `cancel()`.
+- **What it does not do.** Ledger 9 contracts only, and only contracts maintained by one signing key (not an authority several people sign for). `deployed.contractMaintenanceTx.replaceAuthority` called directly is not protected. Changing verifier keys (`insertVerifierKey`, `removeVerifierKey`) has no secret to lose and is not wrapped. If the wallet does not answer before the hand-over, that press waits until it does; after a minute `not-sent-yet` with `cancel()` comes to `onChange`, as for a call.
 
 ## `once()`: once, on any device
 
@@ -396,16 +406,18 @@ await room.callTxWith({ patchState: (s) => ({ ...s, amount }) }).deposit(id);
 
 - For a circuit that reads an amount or a new secret from the private state. An app that stores it first and calls then loses the way to save an earlier request that is still open (`landed-but-changed`).
 - It gets a copy of what is stored now and gives back the whole new state. It runs after the earlier requests are settled; while one is open it does not run (`previous-call-open`).
+- What is needed again later (the amount and the salt that open a commitment) must not be written over: keep [one under each commitment](#not-losing-the-secrets-your-app-makes). When a request that was refused lands late, the value from before has to be there.
 - **What it put in stays when the request is not sent.** Run twice, it must give the same: make a new secret outside of the function. Otherwise it is `app-bug` and nothing is sent.
 - The value is in the backup before the request goes. Together with `requestId`, a request that is sent on goes with the value of the first press.
 
 ### Contracts of more than one kind: `providers`
 
 ```ts
-const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href);
+const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href, { fetchFunc: fetch.bind(globalThis) });
 await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: httpClientProofProvider(PROOF_URL, zk) } });
 ```
 
+- Without `fetchFunc`, midnight-js 6.0.0 cannot get the circuit keys in a browser: `Illegal invocation` (both were run in Chromium 158).
 - Each kind of contract has circuit keys of its own. Give them here instead of opening a second session: then there is **one backup and one recovery code**.
 - `join`, `joinAsNew`, `deploy` and `replaceAuthority` take it, and only these two: the wallet and the store are the session's. A proof provider is bound to the keys it was made with, so give both.
 
@@ -540,6 +552,7 @@ All this path knows is that a file with everything stored now was made on this d
    - The new device does not send a carried request again. It saves it when it shows up on the chain, and drops it once its time is over.
 11. **There is no way to change the recovery code.** If a code leaks, have the files made with it deleted. Whoever finds a lost device can learn its code, but needs that device or a file to see the data. A forgotten code can be seen again on the device where the backup was set up, by pressing the backup button there (`showCode` is called again; an app without that screen finds it in the result's `code`). A file without its code cannot be opened by anyone.
 12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`. A file too big for the memory of the browser is said to be one that could not be read to its end, not a damaged one.
+13. **What your app calls on the wallet's connector itself is not guarded**: `makeTransfer`, `makeIntent` (swaps), `balanceSealedTransaction`, `submitTransaction`. Pay with [`cg.transfer`](#paying-out-of-the-wallet-once-transfer). Nothing wraps a swap: when its answer did not come, let the person look at the wallet's history before pressing again.
 
 ## Tests
 

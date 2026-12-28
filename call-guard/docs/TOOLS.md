@@ -82,4 +82,4 @@ npx call-guard audit <폴더> [--json] [--include-tests] [--notes]              
 npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                                       # 손실 시험기(lab)
 ```
 
-`audit`·`lab`은 부를 때만 불러와서 `doctor`는 그 코드를 읽지 않아요. 꾸러미 smoke(`node test/pack/smoke.mjs`)가 설치한 꾸러미로 네 명령과 진입점 9개(`./start` 포함)를 돌려요.
+`audit`·`lab`은 부를 때만 불러와서 `doctor`는 그 코드를 읽지 않아요. 꾸러미 smoke(`node test/pack/smoke.mjs`)가 설치한 꾸러미로 네 명령과 진입점 10개(`./start`, `./start/node` 포함)를 돌려요.

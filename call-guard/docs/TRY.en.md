@@ -78,7 +78,7 @@ if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', pri
 console.log('private state:', await providers.privateStateProvider.get('ps1'), '/ journal:', (await guard.pending()).entries.length, 'entries');
 ```
 
-Output (0.1.1-rc3 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run):
+Output (0.1.1-rc3 package tarball installed in a fresh folder by `node test/pack/smoke.mjs`, Node 22.23; the `callTx:` line is shortened to one line and `txId` differs each run). Every run also prints the warning `CALL_GUARD_NO_SCOPE_NOW`: it speaks to apps whose wallet account can change while they run; this example has one account and nothing to do:
 
 ```text
 $ node try-call-guard.mjs cut

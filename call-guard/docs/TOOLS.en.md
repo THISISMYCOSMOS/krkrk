@@ -82,4 +82,4 @@ npx call-guard audit <folder> [--json] [--include-tests] [--notes]              
 npx call-guard lab [--runner fake|kill] [--runs N] [--out DIR]                                       # loss tester
 ```
 
-`audit` and `lab` are loaded only when asked for, so `doctor` never reads their code. The pack smoke (`node test/pack/smoke.mjs`) runs the four commands and the 9 entry points (`./start` included) from the installed package.
+`audit` and `lab` are loaded only when asked for, so `doctor` never reads their code. The pack smoke (`node test/pack/smoke.mjs`) runs the four commands and the 10 entry points (`./start` and `./start/node` included) from the installed package.

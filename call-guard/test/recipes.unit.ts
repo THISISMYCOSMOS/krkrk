@@ -14,8 +14,9 @@ import { ADDR, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
 const only = process.argv[2], Fn = Object.getPrototypeOf(async () => {}).constructor, read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); let passed = 0;
 const pages = ['docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'], found = (f: string) => new Map([...read(f).matchAll(/```ts\n\/\/ recipe: ([a-z-]+)\n([\s\S]*?)```/g)].map((m) => [m[1], m[2]]));
 const strip = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022, removeComments: true }).replace(/'[^'\n]*[가-힣ㄱ-ㅎ][^'\n]*'|'I am new in[^']*'/g, "''").replace(/\s+/g, ' ');
-const NAMES = ['secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed'];
+const NAMES = ['two-contracts', 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed'];
 { const [ko, en] = pages.map(found); assert.deepEqual([...ko.keys()], NAMES); assert.deepEqual([...en.keys()], NAMES); for (const n of NAMES) assert.equal(strip(ko.get(n)!), strip(en.get(n)!), `${n}: the two languages differ`); }
+const nodePages = ['docs/START-NODE.md', 'docs/START-NODE.en.md']; { const [ko, en] = nodePages.map(found); assert.deepEqual([...ko.keys()], ['job-again']); assert.equal(strip(ko.get('job-again')!), strip(en.get('job-again')!)); }
 
 const compiledContract = SPEC.compiledContract, commit = async (x: unknown) => JSON.stringify(x, (_k, v) => (typeof v === 'bigint' ? `${v}` : v instanceof Uint8Array ? [...v] : v)); let n = 0; const newSecret = () => `secret-${++n}`;
 /** The recipe with these names, and what it left in the variables of `out`. */
@@ -36,6 +37,18 @@ async function pressed(how: typeof PRESSED[number], o: { hooks?: Hooks; before?:
   const b = await o.press(at, s, 2); if (!landed()) block(w.io); /* (the same request again is the same transaction, sent on) */ await s.recover(); const n = landed(), on = n === 2 ? [a!.id, b.id] : n === 1 ? [b.r.ok ? b.id : a!.id] : []; assert.ok(on.length, `${how}: nothing landed (${b.r.advice?.code})`);
   for (const id of on) assert.ok(await o.opens(s, id), `${how}: what the contract holds cannot be opened: ${id}`); await s.makeBackup(); await new Promise((y) => setTimeout(y, 1_700)); const t = await another(w); await t.recover(); for (const id of on) assert.ok(await o.opens(t, id), `${how}, on another device: ${id}`); t.stop(); s.stop();
 }
+/** Pressed again after the page died at any step of it, the work is there once. */
+const landedOf = (io: any) => Object.keys(io.read().landed).length;
+await recipe('two-contracts', 'one steps() on each: cut before or after any hand-over, or told and delivered again, one mint and one join', async (page) => {
+  const both = async (s: Page) => { const c: any[] = []; for (const spec of [SPEC, SPEC2]) { const j = await s.join(spec), k = j.ok ? j : await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.ok(k.ok); c.push(k.contract); } return run(page, 'two-contracts', ['play'], { token: c[0], game: c[1] }, (x) => x.replace(/callTx\.(mint|join)/g, 'callTx.vote')); };
+  for (const [step, nth] of [['hand over', 1], ['answered', 1], ['hand over', 2], ['answered', 2], ['told', 1]] as const) { const w = await world({ nextState: (x) => ({ ...x, votes: x.votes + 1 }) }), a = await both(w.s); let n = 0;
+    if (step === 'told') assert.ok((await a.play(7n)).ok); else { w.d.life.on = (what: string) => { if (what === step && ++n === nth) { w.d.life.dead = true; throw new Error('killed'); } }; void a.play(7n).catch(() => {}); for (let i = 0; i < 2_000 && !w.d.life.dead; i++) await new Promise((y) => setTimeout(y, 5)); assert.ok(w.d.life.dead); }
+    const s = await w.me.open(await w.d.died(), { hooks: w.hooks }); await s.recover(); const b = await both(s); let r = await b.play(7n); for (let i = 0; i < 3 && !r.ok; i++) { assert.ok(r.sendAgain || r.advice.kind === 'auto', r.advice.text); block(w.io); await s.recover(); r = await b.play(7n); } assert.ok(r.ok, r.advice?.text); assert.equal(landedOf(w.io), 2, `${step} ${nth}`); s.stop(); }
+});
+if (!only || only === 'job-again') { for (const page of nodePages) for (const plain of [false, true]) {
+  const w = await world(), spec: any = plain ? { contractAddress: SPEC.contractAddress, compiledContract } : SPEC, done: any[] = []; const of = async (s: Page, written: boolean) => { const j = await s.join(spec), k = j.ok ? j : await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.ok(k.ok); return run(page, 'job-again', ['pay'], { contract: k.contract, jobDone: async (id: string, x: unknown) => { if (!written) throw new Error('the process died here'); done.push([id, x]); } }); };
+  await assert.rejects((await of(w.s, false)).pay({ id: 'job-1', choice: 1n })); await new Promise((y) => setTimeout(y, 5_000)); const s = await w.me.open(await w.d.died()), r = await (await of(s, true)).pay({ id: 'job-1', choice: 1n }); assert.ok(r.ok); assert.equal(landedOf(w.io), 1); assert.equal(done.length, 1); s.stop(); }
+  passed++; console.log('ok job-again: a job that is delivered again after its result came is not sent twice, and gives the stored result'); }
 const each = async (name: string, f: (page: string, how: typeof PRESSED[number]) => Promise<void>) => recipe(name, `pressed under refusals, a closed tab and a late landing: what is on the chain can be opened`, async (page) => { for (const how of PRESSED) await f(page, how); });
 const seal = (x: any) => commit({ amount: x.amount, salt: x.salt }), amountOf = (n: number) => (code: string) => code.replace(/\b[79]00n/, `${n}00n`);
 await each('secret-argument', (page, how) => pressed(how, { at: async () => null, opens: async (s, id) => { for (const e of (await rawVault(s.vault).list()).entries) if (e.privateStateId === 'bid' && await seal(await rawVault(s.vault).forContract(e.contractAddress).get('bid')) === id) return true; return false; },

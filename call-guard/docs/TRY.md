@@ -76,7 +76,7 @@ if (mode) console.log('callTx:', await guard.callTx({ contractAddress: 'c1', pri
 console.log('비공개 상태:', await providers.privateStateProvider.get('ps1'), '/ 일지:', (await guard.pending()).entries.length, '건');
 ```
 
-실제 출력(0.1.1-rc3 꾸러미 tgz를 새 폴더에 설치해 돌림, Node 22.23. `node test/pack/smoke.mjs`는 [TRY.en.md](TRY.en.md)의 같은 예시를 영어 출력으로 돌려요. `callTx:` 줄은 한 줄로 줄였고 txId는 매번 달라요):
+실제 출력(0.1.1-rc3 꾸러미 tgz를 새 폴더에 설치해 돌림, Node 22.23. `node test/pack/smoke.mjs`는 [TRY.en.md](TRY.en.md)의 같은 예시를 영어 출력으로 돌려요. `callTx:` 줄은 한 줄로 줄였고 txId는 매번 달라요). 돌릴 때마다 `CALL_GUARD_NO_SCOPE_NOW` 경고도 한 번 나와요. 지갑 계정이 도중에 바뀔 수 있는 앱에게 하는 말이고, 계정이 하나인 이 예시는 할 일이 없어요:
 
 ```text
 $ node try-call-guard.mjs cut

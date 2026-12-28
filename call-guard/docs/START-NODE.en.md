@@ -61,6 +61,21 @@ With `first`, something else has to happen before. Until then the answer is the 
 
 Where a sentence says "press again", make the request again; where it says "reload this page", start the app again.
 
+### When the same job is delivered again
+
+A server that takes jobs from a queue calls `steps` with the number of the job, also when it has one step only. When the process dies after the result came and before "done" was written, the queue delivers the job again. Then `steps` sends nothing and gives the stored result. `callTxWith({ requestId: job.id })` sends a second one there: a `requestId` is the same request only until its result was told.
+
+```ts
+// recipe: job-again
+async function pay(job) {                                  // called by the queue; the same job can come more than once
+  const r = await contract.steps(job.id, { pay: (c) => c.callTx.vote(job.choice) });
+  if (r.ok) await jobDone(job.id, r.results[0].result);    // write "done" into your own database
+  return r;                                                // not ok: call again by the rules above
+}
+```
+
+The name of a job that is done is kept, so give every job a number of its own.
+
 ## Good to know
 
 - **A new machine.** With an empty `dir` and the same `RECOVERY_CODE` and `BACKUP_DIR` it goes on from the newest backup by itself. A `dir` that was in use before never takes over by itself: if another machine went on, requests stop with `changed-elsewhere`, and `cg.takeOver()` goes on here. After `restoreBackup(file, code)` with a file from `makeBackup()`, or a start from the backup of a device that has left that place, the first request stops once with `backup-gap`: check that it was not made after the backup, then call it again (I273). Nobody asks when `BACKUP_DIR` itself was copied: a copy is byte for byte the original, so when it was made cannot be told. Stop the old machine first, then copy. With a copy made earlier the new machine does not know the requests made after it, and the same request can go twice.
