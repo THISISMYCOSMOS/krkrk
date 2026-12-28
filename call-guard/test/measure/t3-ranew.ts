@@ -19,6 +19,8 @@ for (let r = 1; r <= rounds; r++) {
   try {
     const A = await host.open({ storage: host.newStorage('A') }), kept = await A.exportBackup!(), paper = JSON.parse(kept) as { file: string | null; code: string }; if (paper.file !== null) throw new Error('the new device was to have a code only');
     const c1 = await A.call(), c2 = await A.call(), had = await A.stateHash(); say.push(`calls ${c1.ok} ${c2.ok}`); await A.kill(); // never closed: the device is gone as it is
+    // another machine shares no locks with the lost one, which in this process still has a last write under way: a lock table of its own (vault/locks.ts keeps one per process)
+    delete (globalThis as any)[Symbol.for('@proof-kit/call-guard/vault:memoryLocks')];
     const B = await host.open({ storage: host.newStorage('B') }), before = await B.stateHash(); await B.importBackup!(kept); const back = await B.stateHash(), next = await B.call(); // the one thing done by hand: the code
     say.push(`before the code ${before === null ? 'nothing' : 'SOMETHING'}`, `state ${back === had && had !== null ? 'back' : 'NOT BACK'}`, `next call ${next.ok ? 'ok' : next.error}`); good = !!(c1.ok && c2.ok && before === null && had !== null && back === had && next.ok); await B.close();
   } catch (e: any) { say.push(String(e?.stack ?? e).slice(0, 300)); }

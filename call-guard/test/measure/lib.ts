@@ -1,9 +1,9 @@
 // The measurement of docs/COMPLETION-CRITERIA-V7.md after the code freeze (docs/status/MEASURE.md). A criterion is a file here (c01.ts ...) with its runs;
 // a run is a list of steps, a step is a command whose answer is counted. This file runs the steps and writes the record that test/done.ts reads.
 //
-//   node test/measure/c01.ts [run ...] [--smoke] [--only <text in a step's id>] [--list]
+//   node test/measure/c01.ts [run ...] [--smoke] [--only <text in a step's id>] [--part 1/3] [--list]
 //
-// Resumable: every step that ended is one line of test/logs/measure/<criterion>-<run>.jsonl (append only). A step that was counted for the same files is not run
+// --part 1/3: every third step from the first: three processes share one run, and the one that ends last writes the record. Resumable (this is --skip, always on): every step that ended is one line of test/logs/measure/<criterion>-<run>.jsonl (append only). A step that was counted for the same files is not run
 // again, and a red one neither: criteria V6, "같은 측정을 그냥 다시 돌리지 않아요". A void one (the devnet, not the product) is run again, twice at most, and counted
 // as void. The record is written only when every step of the run is there. --smoke: a few rounds, everything goes to MEASURE_WORK/smoke, and no record is written.
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ export const PKG = path.resolve(import.meta.dirname, '..', '..'), WORK = process
 export type Counts = Record<string, number>;
 /** What a step's output says. `red`: what was wrong (the step still counts). `void`: it says nothing about the product; why. */
 export interface Said { counts: Counts; red?: string; void?: string; with?: Record<string, string> }
-export interface Step { id: string; cmd: string[]; env?: Record<string, string>; cwd?: string; minutes: number; read(out: string, exit: number): Said | Promise<Said> }
+export interface Step { id: string; cmd: string[]; env?: Record<string, string>; cwd?: string; minutes: number; /** Said when it is too early for this step (it reads what others wrote): nothing is run and nothing is counted. */ early?(): string | undefined; read(out: string, exit: number): Said | Promise<Said> }
 export interface RunDef {
   run: string;
   /** Named in the record: the scripts that a change of ends the record (test/done.ts reads the paths out of it). */
@@ -57,8 +57,9 @@ async function alone<T>(f: () => T): Promise<T> {
   try { return f(); } finally { rmdirSync(lock); }
 }
 
-export async function measure(criterion: number, file: string, runs: RunDef[]): Promise<void> {
-  const args = process.argv.slice(2), smoke = args.includes('--smoke'), i = args.indexOf('--only'), only = i >= 0 ? args[i + 1] : '', names = args.filter((a, k) => !a.startsWith('--') && !(i >= 0 && k === i + 1));
+/** after: when every step of a run is there, before its sum() */
+export async function measure(criterion: number, file: string, runs: RunDef[], after?: (run: string) => Promise<void>): Promise<void> {
+  const args = process.argv.slice(2), smoke = args.includes('--smoke'), i = args.indexOf('--only'), j = args.indexOf('--part'), only = i >= 0 ? args[i + 1] : '', [part, parts] = j >= 0 ? args[j + 1].split('/').map(Number) : [1, 1], names = args.filter((a, k) => !a.startsWith('--') && !(i >= 0 && k === i + 1) && !(j >= 0 && k === j + 1));
   const c = CRITERIA.find((x) => x.n === criterion)!, w = new Where(PKG), dir = smoke ? path.join(WORK, 'smoke') : path.join(PKG, 'test/logs/measure'); let bad = 0;
   for (const n of names) if (!runs.some((r) => r.run === n)) throw new Error(`${n}: one of ${runs.map((r) => r.run).join(', ')}`);
   for (const def of runs.filter((r) => !names.length || names.includes(r.run))) {
@@ -66,18 +67,19 @@ export async function measure(criterion: number, file: string, runs: RunDef[]): 
     const need = c.needs.find((x) => (x.run.endsWith(':') ? def.run.startsWith(x.run) : x.run === def.run)), command = `node ${file} ${def.run}${def.scripts.length ? `, which runs ${def.scripts.join(' ')}` : ''}`, covers = w.covers(need?.deps ?? c.deps, command).hash;
     mkdirSync(dir, { recursive: true }); const name = `${String(criterion).padStart(2, '0')}-${def.run.replace(/[^\w.-]+/g, '-')}`, jsonl = path.join(dir, `${String(criterion).padStart(2, '0')}-${(def.share ?? def.run).replace(/[^\w.-]+/g, '-')}.jsonl`);
     const rows = (): Row[] => (existsSync(jsonl) ? readFileSync(jsonl, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Row).filter((r) => r.covers === covers) : []);
-    for (const s of steps) {
-      if (!s.id.includes(only)) continue;
+    for (const [at, s] of steps.entries()) {
+      if (!s.id.includes(only) || at % parts !== part - 1) continue;
+      const early = s.early?.(); if (early) { console.log(`\n== ${criterion} ${def.run} / ${s.id}: not yet, ${early}`); continue; }
       for (let had = rows().filter((r) => r.step === s.id); !had.some((r) => !r.void) && had.length < 3; had = rows().filter((r) => r.step === s.id)) {
-        console.log(`\n== ${criterion} ${def.run} / ${s.id}${had.length ? ` (void ${had.length} time(s): once more)` : ''}`); const t = Date.now(), at = new Date().toISOString(), { out, exit } = await sh(s.cmd, { env: s.env, cwd: s.cwd, minutes: s.minutes });
+        console.log(`\n== ${criterion} ${def.run} / ${s.id}${had.length ? ` (void ${had.length} time(s): once more)` : ''}`); const t = Date.now(), began = new Date().toISOString(), { out, exit } = await sh(s.cmd, { env: s.env, cwd: s.cwd, minutes: s.minutes });
         let said: Said; try { said = await s.read(out, typeof exit === 'number' ? exit : -1); } catch (e: any) { const v = voidOf(out); said = v ? { counts: {}, void: v } : { counts: {}, red: `${String(e.message).slice(0, 300)} (exit ${exit})` }; }
-        const row: Row = { step: s.id, covers, commit: w.head, at, seconds: Math.round((Date.now() - t) / 1000), exit, ...said, cmd: s.cmd.join(' '), out };
+        const row: Row = { step: s.id, covers, commit: w.head, at: began, seconds: Math.round((Date.now() - t) / 1000), exit, ...said, cmd: s.cmd.join(' '), out };
         appendFileSync(jsonl, `${JSON.stringify(row)}\n`); console.log(`-- ${s.id}: ${said.void ? `VOID, ${said.void}` : said.red ? `RED, ${said.red}` : 'ok'} ${JSON.stringify(said.counts)} in ${row.seconds} s`);
       }
     }
     const all = rows(), counted = await Promise.all(steps.flatMap((s) => all.filter((r) => r.step === s.id && !r.void).slice(-1).map(async (r) => { if (!def.share) return r; const { red: _, ...bare } = r; try { return { ...bare, ...(await s.read(r.out, typeof r.exit === 'number' ? r.exit : -1)) } as Row; } catch (e: any) { return { ...bare, counts: {}, red: String(e.message) } as Row; } }))), left = steps.filter((s) => !counted.some((r) => r.step === s.id)), voids = all.filter((r) => r.void), counts: Counts = {};
     for (const r of counted) for (const [k, v] of Object.entries(r.counts)) { const how = def.join?.[k]; counts[k] = counts[k] === undefined ? v : how === 'max' ? Math.max(counts[k], v) : how === 'min' ? Math.min(counts[k], v) : how === 'same' ? (counts[k] === v ? v : NaN) : counts[k] + v; }
-    Object.assign(counts, def.sum?.(counted)); const reds = counted.filter((r) => r.red); if (reds.length && !(counts[def.zero] > 0)) counts[def.zero] = reds.length;
+    if (!left.length) await after?.(def.run); Object.assign(counts, left.length ? {} : def.sum?.(counted)); const reds = counted.filter((r) => r.red); if (reds.length && !(counts[def.zero] > 0)) counts[def.zero] = reds.length;
     const extra = { ...(await def.with?.()), ...Object.assign({}, ...counted.map((r) => r.with ?? {})) }, miss = [...unmet(need?.want ?? [], counts), ...(need?.with ?? []).filter((k) => !extra[k]).map((k) => `${k} missing`)];
     console.log(`\n${criterion} ${def.run}: ${counted.length} of ${steps.length} steps, ${voids.length} void, ${reds.length} red, ${Math.round(all.reduce((a, r) => a + r.seconds, 0) / 6) / 10} min  ${JSON.stringify(counts)}${reds.length ? `\n   red: ${reds.map((r) => `${r.step}: ${r.red}`).join('\n        ')}` : ''}`);
     if (left.length) { bad++; console.log(`   not yet: ${left.map((s) => s.id).join(', ')}${smoke ? '' : '; no record was written'}`); continue; }

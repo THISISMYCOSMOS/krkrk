@@ -6,7 +6,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { inspect } from 'node:util';
-import { DEVNET, DevnetChain, DevnetHost, INDEXER, PSID, WORK, compiled, counterTable, deploy, devnetSdk, devnetSubjects, planFor, realProviders, type PlanLine } from '../../lab/t3/devnet.ts';
+import { DEVNET, DevnetChain, DevnetHost, INDEXER, PSID, WORK, compiled, counterTable, deploy, devnetSdk, devnetSubjects, planFor, realProviders } from '../../lab/t3/devnet.ts';
+import { planLines } from './t3-plan.ts';
 import { runDevnetCell } from '../../lab/t3/devnet-cell.ts';
 import { cgStart020Subject, CG_020_FROM } from '../../lab/subjects/t3/cg-start-020.ts';
 import { readGrid } from '../../lab/bench/spec.ts';
@@ -14,9 +15,6 @@ import { check } from '../../lab/judge/check.ts';
 import { stateHash } from '../../src/index.ts';
 import type { LabRun } from '../../lab/engine/host.ts';
 
-export const PLAN = path.join(import.meta.dirname, '../logs/gate3-T3-R4/devnet-plan.jsonl');
-/** The lines of one cell, or of all of them, with the arm's name of this version. */
-export const planLines = (cell?: string): PlanLine[] => readFileSync(PLAN, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as PlanLine).filter((l) => !cell || l.cell === cell).map((l) => ({ ...l, subject: l.subject === 'cg-start' ? 'cg-start-020' : l.subject }));
 
 if (import.meta.main) {
   const arg = (k: string, d?: string) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; }, cell = arg('--cell')!, out = arg('--out')!, arms = arg('--arms', 'cg-start-020,obr')!.split(','), most = Number(arg('--runs', '5'));
