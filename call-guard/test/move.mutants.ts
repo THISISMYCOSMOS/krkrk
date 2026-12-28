@@ -93,7 +93,7 @@ const MUTATIONS: Mutation[] = [
   one('M30', 'I199', "창이 열린 사이 바뀐 계정을 기록을 적기 전에 안 봄", T,
     "const last = async (f: object) => {\n        await d.account('hand-over');", "const last = async (f: object) => {"),
   one('M31', 'I184', "안 들어간 결제를 한 번만 말함", T,
-    "here.add(e.contractAddress); await noted(e);", "here.add(e.contractAddress);"),
+    "await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));", ""),
   one('M32', 'I185', "아직 보낼 수 있는 결제를 안 들어갔다고 말함", T,
     " || e.phase === 'reserved' || e.phase === 'built') continue;", ") continue;"),
   one('M33', 'I183', "백업에 실려 온 결제를 말하지 않음", I,

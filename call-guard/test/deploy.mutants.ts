@@ -157,7 +157,7 @@ const MUTATIONS: Mutation[] = [
   one('D57', 'I23', "정리된 요청을 onChange가 다시 확인 중이라 함", X,
     "last = last.filter(open); now.calls", "now.calls"),
   one('D58', 'I66', "서명 키가 안 온 채 끊긴 복구 뒤에 그냥 참여함", X,
-    "if (toCome) return", "if (false) return"),
+    "if (await backups.keyToCome(spec.contractAddress)) return", "if (false) return"),
   one('D59', 'I63', "거절된 배포가 들어갔고 다른 탭이 알려 기록이 없으면 새 배포를 보냄", S,
     "if (there >= 0) throw new LandedAfterAll(", "if (false) throw new LandedAfterAll("),
   one('D60', 'I63', "기록이 없는 거절된 배포가 들어갔는데 보내지 못했다고만 말함", S,

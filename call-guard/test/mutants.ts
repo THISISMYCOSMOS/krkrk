@@ -578,7 +578,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: 'own && clock.mono() < end; own', to: 'own; own' }] },
   // ACCEPTANCE-RC3: the advice that was missing, and #9 (the start side)
   { id: 'X131', name: 'ACCEPTANCE-RC3: 지갑이 잠겨도 권고 없이 그대로 던짐 (계정 이름 "undefined"로도 시작)', inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "  const spelled = await stage('wallet-locked', async () => {\n    const k = await wallet.getCoinPublicKey();\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const spelled = String(await wallet.getCoinPublicKey());' }] },
+    { file: SI, from: "  const spelled = await stage('wallet-locked', async () => {\n    const k = await answered(Promise.resolve(wallet.getCoinPublicKey()), 'the account of the wallet', Math.max(env.timing?.accountMs ?? 0, 10_000)); // I343\n    if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');\n    return String(k);\n  });", to: '  const spelled = String(await wallet.getCoinPublicKey());' }] },
   { id: 'X132', name: 'ACCEPTANCE-RC3: 저장소의 오류 종류를 안 가름 (설정 오류·틀린 주소·바뀐 비밀도 "잠시 뒤 다시")', inv: '시작 길', tests: START_TESTS, patches: [
     { file: SA, from: "export function codeOfCause(err: unknown): AdviceCode | undefined { const why = whyOf(err); return why === 'again' ? undefined : why?.code; }", to: 'export function codeOfCause(err: unknown): AdviceCode | undefined { return undefined; }' }] },
   { id: 'X133', name: 'ACCEPTANCE-RC3 #9: 다른 망의 저장소라 저장 못 한 호출도 "연결이 돌아오면 저절로" (offline)', inv: '시작 길', tests: START_TESTS, patches: [
@@ -804,7 +804,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X310', name: 'I54: 일지가 답하지 않아도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, patches: [
     { file: G, from: "try { await update(s, { cancelled: iso() }); } catch (err) { if (!mine) throw err; }", to: "await update(s, { cancelled: iso() }).catch(() => {});" }] },
   { id: 'X311', name: 'I54: 답이 없다는 말을 안 함 (stalled 사건 없음)', inv: 'I54', tests: CANCEL_TESTS, patches: [
-    { file: G, from: "setTimeout(() => { told = true; tell(); }, stallMs)", to: "setTimeout(() => { told = true; }, stallMs)" }] },
+    { file: G, from: "setTimeout(() => { told = true; tell(); }, ms)", to: "setTimeout(() => { told = true; }, ms)" }] },
   { id: 'X312', name: '시작 길: 넘긴 뒤에도 그만두기 버튼이 남음', inv: 'I54', tests: START_TESTS, patches: [
     { file: SI, from: "else if (e.kind === 'stall-over') { if (stalled.delete(e.entry.id)) tellRows(); }", to: "else if (e.kind === 'stall-over') { /* left */ }" }] },
   { id: 'X313', name: '시작 길: 너무 늦은 그만두기를 말하지 않음', inv: 'I54', tests: START_TESTS, patches: [

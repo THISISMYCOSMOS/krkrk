@@ -212,7 +212,7 @@ const MUTATIONS: Mutation[] = [
   one("C4", "I173", "앞 요청이 열려 있어도 막음 (앞 결과를 못 듣고 이어 보내지도 못함)", S,
     "return stop && !open ?", "return stop ?"),
   one("C5", "I173", "배포는 점검하지 않음", S,
-    "const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; ", "const no = await gated({ deploy: true }); if (no) return no; "),
+    "const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); ", "const no = await gated({ deploy: true }); "),
   one("C6", "I173", "같은 네트워크를 대소문자가 달라 막음", P,
     ".toLowerCase() !== d.networkId.trim().toLowerCase()", " !== d.networkId"),
   one("C7", "I173", "증명 서버에 못 닿은 것을 증명 서버라고 말하지 않음", V,

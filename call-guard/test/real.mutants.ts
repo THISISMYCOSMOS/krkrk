@@ -170,7 +170,7 @@ const MUTATIONS: Mutation[] = [
   one('K104', 'I313', '시작 길이 기다리는 동안 바뀐 인자를 보냄', ['start'], S, "{ const args = asPressed(given); /* I313", "{ const args = given; /* I313"),
   one('K105', 'I313', '시작 길이 기다리는 동안 바뀐 묶음을 보냄', ['start'], S, "{ args: asPressed(c.args) }", "{ args: c.args }"),
   one('K106', 'I313', 'join에 준 객체를 앱이 다시 쓰면 다른 계약에 보냄', ['start'], S, "spec = specNow(spec); /* I313", "/* I313"),
-  one('K107', 'I313', '배포가 기다리는 동안 바뀐 인자와 첫 상태로 나감', ['copied'], S, "const pressed = told.press(), spec = specNow(given), left = connect.press(); try {", "const pressed = told.press(), spec = given, left = connect.press(); try {"),
+  one('K107', 'I313', '배포가 기다리는 동안 바뀐 인자와 첫 상태로 나감', ['copied'], S, "at = others.begin(deployId(given), deployId(given)), spec = specNow(given)", "at = others.begin(deployId(given), deployId(given)), spec = given"),
   one('K108', 'I313', '결제가 기다리는 동안 바뀐 받는 사람에게 나감', ['transfer'], S, "transfers.check(given); const spec = specNow(given)", "transfers.check(given); const spec = { ...given }"),
   one('K109', 'I313', '단계가 기다리는 동안 바뀐 인자를 보냄', ['steps'], 'start/steps.ts', "{ const args = asPressed(given); return one(", "{ const args = given; return one("),
   one('K110', 'I313', '처음 넣는 비공개 상태를 기다리는 동안 바뀐 것으로 저장함', ['start'], S, "initialPrivateState = asPressed(initialPrivateState); const open", "const open"),

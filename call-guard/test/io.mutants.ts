@@ -24,7 +24,7 @@ interface Patch { file: string; from: string; to: string }
 /** tests: a file of test/, and the part of it that is asked (its first argument). Any of them that fails has caught it. */
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
-const L = 'src/lock/lockfile.ts', V = 'vault/vault.ts', B = 'start/backup.ts', K = 'start/filelocks.ts';
+const L = 'src/lock/lockfile.ts', V = 'vault/vault.ts', B = 'start/backup.ts', K = 'start/filelocks.ts', I = 'start/index.ts', O = 'start/othertab.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -51,6 +51,15 @@ const MUTATIONS: Mutation[] = [
   one('K4', 'I338', 'io.unit', "다른 실패가 치울 파일을 잊게 함", K, "`${f}\\n${holds}`", "f"),
   one('K5', 'I338', 'io.unit', "만들어졌는데 오류만 온 잠금을 모르는 채 둠", L, "if (data !== '' && readFileSync(final, 'utf8') === data) return true;", ""),
   one('N1', 'I335', 'faultsweep.unit node joinAsNew | store write, faultsweep.unit node open call | other', "디스크 오류를 권한 문제라고 말함", 'start/node.ts', "NOT_OURS.has(e?.code) ? no(", "true ? no("),
+  // what the three lanes only do together (docs/fixes/merge3.md)
+  one('Y1', 'I344', 'faultsweep.unit browser done | store read once', "예전 앱 옆에서 이 기기가 못 읽은 것을 달라진 것이 없다고 봄", I, "waitMs: 2_000, strict: true }", "waitMs: 2_000 }"),
+  one('Y2', 'I352', 'faultsweep.unit browser two tabs call | list read on | 15', "두 번째 탭이 디스크가 한 번 답하지 않으면 기다리기를 그만둠", O, "catch { await tick(); if (over()) return undefined; } } };", "catch { return undefined; } } };"),
+  one('Y3', 'I352', 'faultsweep.unit node two tabs pay | locks write on | 495', "\"지금은 모름\"을 다른 탭이 끝난 것으로 봄 (결제·단계)", I, "if (!r || r.outcome === 'offline') {", "if (!r) {"),
+  one('Y4', 'I352', 'faultsweep.unit node two tabs call | locks write on | 1125', "\"확인 중\"을 다른 탭이 끝난 것으로 봄 (호출)", I, "(its.some((r) => view(r).advice.kind === 'show') || 'open')", "true"),
+  one('Y5', 'I352', 'faultsweep.unit node two tabs call | store read while | 1', "안 보내고 \"다시 눌러 주세요\"라고 한 누름 뒤의 누름을 새 바람으로 봄", I, "else if (asksOn({ ok: false, ...said })) how = 'away';", ""),
+  one('Y6', 'I361', 'steps.unit, faultsweep.unit browser two tabs steps | store read while | 491', "단계가 나간다는 것을 적지 않고 보냄", I, "await steps.ahead(e, !own)", "own ? await steps.ahead(e, !own) : undefined"),
+  one('Y7', 'I361', 'faultsweep.unit browser press steps | store write on | 50', "적지 못해 멈춘 단계를 지갑이 거절했다고 말함", 'start/advice.ts', " || y instanceof NotNotedError); return x", "); return x"),
+  one('Y8', 'I356', 'faultsweep.unit browser bring back by the button | store write', "지운 데이터를 서명 키보다 먼저 되돌림", 'start/removed.ts', "await keyBack(vault, address); return vault.putBack(address, id);", "const r = await vault.putBack(address, id); await keyBack(vault, address); return r;"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
