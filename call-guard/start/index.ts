@@ -260,10 +260,15 @@ export interface JoinSpec { contractAddress: string; privateStateId?: string; co
    * One session, one backup and one recovery code then serve them all. Left out: the session's.
    */
   providers?: ContractProviders }
-export interface Joined {
+/**
+ * The circuits of a contract with what they take. C: the `Contract` type of your compiled contract (compactc writes it into contract/index.d.ts): cg.join<Contract>(spec). Then a number where a
+ * circuit takes a bigint does not compile. Without it any circuit and any argument does, and a wrong one is told at the press ('app-bug', I329).
+ */
+export type CircuitCalls<C = unknown> = C extends { provableCircuits: infer P } ? { [K in keyof P]: P[K] extends (context: any, ...args: infer A) => unknown ? (...args: A) => Promise<CallOutcome> : never } : Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+export interface Joined<C = unknown> {
   contractAddress: string; privateStateId?: string;
   /** callTx.<circuit>(...args): never throws; ok: false carries one Advice. */
-  callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+  callTx: CircuitCalls<C>;
   /**
    * callTx for a circuit that pays a shielded coin to somebody else: midnight-js needs the recipient's encryption key beside
    * the coin public key in the arguments, and sends nothing without it ('recipient-key-missing').
@@ -273,7 +278,7 @@ export interface Joined {
    *   contract.callTxWith({ requestId: `deposit:${roomId}`, patchState: (s) => ({ ...s, amount }) }).deposit(freshNonce)
    * Guarded as callTx is. Throws only for options that are wrong before anything runs.
    */
-  callTxWith(options: CallTxOptions): Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+  callTxWith(options: CallTxOptions): CircuitCalls<C>;
   /**
    * Several calls of this contract in ONE transaction, guarded as one request:
    *   contract.batch([{ circuit: 'approve', args: [to] }, { circuit: 'pay', args: [to, amount] }])
@@ -296,7 +301,7 @@ export interface Joined {
 }
 /** acknowledge: "OK" beside the sentence, as in Recovery (join({ version }) while a request waits for the person: its end, and then the page is loaded again).
  * choose: only for an app whose person went back to its older version for a while (join({ adopt }), I210): a button for each. 'old': go on with what the older version has; 'here': with what is here. */
-export type JoinResult = { ok: true; contract: Joined } | { ok: false; advice: Advice; error: unknown; acknowledge?: () => Promise<void>; choose?: (which: 'here' | 'old') => Promise<JoinResult> };
+export type JoinResult<C = unknown> = { ok: true; contract: Joined<C> } | { ok: false; advice: Advice; error: unknown; acknowledge?: () => Promise<void>; choose?: (which: 'here' | 'old') => Promise<JoinResult<C>> };
 
 export interface StartSession {
   /**
@@ -307,9 +312,9 @@ export interface StartSession {
    * stored without one has 0. A lower number here: migrate(state, from) makes the new state, once, while no request is open. A higher one: this page is the
    * old one, and it writes and sends nothing for this contract ('app-outdated': load the page again). Data that adopt gives has version 0.
    */
-  join(spec: JoinSpec, options?: { adopt?: Adopt | AdoptCalls } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult>;
+  join<C = unknown>(spec: JoinSpec, options?: { adopt?: Adopt | AdoptCalls } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult<C>>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
-  joinAsNew(spec: JoinSpec, initialPrivateState: unknown, options?: { /** Of the first state; left out: the one join() was called with on this page. */ version?: number; migrate?: VersionOptions['migrate'] }): Promise<JoinResult>;
+  joinAsNew<C = unknown>(spec: JoinSpec, initialPrivateState: unknown, options?: { /** Of the first state; left out: the one join() was called with on this page. */ version?: number; migrate?: VersionOptions['migrate'] }): Promise<JoinResult<C>>;
   /**
    * Deploys a contract and joins it. Its address, maintenance signing key and first private state are written on this device
    * before anything is sent, and are usable at once after a deployment that was cut off: `recovered` / onChange then give a
