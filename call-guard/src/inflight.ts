@@ -33,7 +33,7 @@ export class InflightRegistry {
       if (Date.now() - t > STALE_MS + 5_000) throw new Error('in-flight registry lock timeout');
       await new Promise((r) => setTimeout(r, 20));
     }
-    try { return fn(); } finally { if (readOrNull(lock) === mine) rmSync(lock, { force: true }); }
+    try { return fn(); } finally { try { if (readOrNull(lock) === mine) rmSync(lock, { force: true }); } catch { /* it is old in a moment (STALE_MS); what was asked is done, and that is the answer */ } }
   }
   /** (Beside it, then renamed: whoever reads finds the old list or the new one, also after a kill.) */
   private write(all: InflightRecord[]) { replaceFile(this.file, JSON.stringify(all), false); }

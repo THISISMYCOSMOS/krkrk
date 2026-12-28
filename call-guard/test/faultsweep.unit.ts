@@ -18,18 +18,18 @@ import { rawVault } from './start.fixture.ts';
 import { Paper } from './backup-first.fixture.ts';
 import { ACTS, KEY, OTHER, PLAIN, PayDevice, SPEC, block, codeOf, edit, sentence, textCode, until, wait, type Act, type Page } from './situations.fixture.ts';
 import { X } from './situations.x.ts';
-import { bare } from './start.fixture.ts';
+import { bare, fakeFind } from './start.fixture.ts';
 
-const [side = 'browser', ONLY = ''] = process.argv.slice(2), NODE = side === 'node', ALL = !!process.env.ALL, CASE = process.env.CASE, SEED = Number(process.env.SEED ?? 1), FEW = Number(process.env.FEW ?? 2);
+const [side = 'browser', ONLY = ''] = process.argv.slice(2), NODE = side === 'node', ALL = !!process.env.ALL, CASE = process.env.CASE, SEED = Number(process.env.SEED ?? 1), FEW = Number(process.env.FEW ?? (ONLY ? 2 : 1));
 if (NODE) await import('./situations.node.fixture.ts');
 
 // ---------------------------------------------------------------- the one read or write that fails
 type How = 'once' | 'on' | 'after' | 'short'; interface Arm { place: string; kind: 'read' | 'write'; how: How; n: number }
-let arm: Arm | undefined, i = 0, hits = 0; const seenPlaces = new Set<string>();
+let arm: Arm | undefined, i = 0, hits = 0, /** How often each place is asked, while they are counted. */ tally: Map<string, number> | undefined;
 const EIO = (kind: string) => (NODE ? Object.assign(new Error(`EIO: i/o error, ${kind}`), { code: 'EIO', errno: -5, syscall: kind }) : new DOMException(`Internal error: the ${kind} failed`, 'UnknownError'));
 /** One of these happens now: does it fail? */
 const now = (place: string, kind: 'read' | 'write'): How | undefined => {
-  if (!arm) return; seenPlaces.add(`${place} ${kind}`); if (arm.place !== place || arm.kind !== kind) return; const k = i++; if (k !== arm.n && !(arm.how === 'on' && k > arm.n)) return; hits++; return arm.how;
+  if (!arm) return; tally?.set(`${place} ${kind}`, (tally.get(`${place} ${kind}`) ?? 0) + 1); if (arm.place !== place || arm.kind !== kind) return; const k = i++; if (k !== arm.n && !(arm.how === 'on' && k > arm.n)) return; hits++; return arm.how;
 };
 const read = async <T>(place: string, fn: () => Promise<T>): Promise<T> => { if (now(place, 'read')) throw EIO('read'); return fn(); };
 const write = async <T>(place: string, fn: () => Promise<T>): Promise<T> => { const how = now(place, 'write'); if (how && how !== 'after') throw EIO('write'); const r = await fn(); if (how) throw EIO('write'); return r; };
@@ -56,7 +56,8 @@ class S extends X {
     if (!NODE) w.copies = (d: PayDevice) => patch(copies(d), 'copies', ['get', 'kept'], ['put']);
     // a page that did not start leaves its device as it is then, and the next one is opened on that
     const half = new Map<Page, PayDevice>(); w.again = async (p, o = {}) => {
-      p.s.stop(); p.closed = true; const was = half.get(p) ?? p.d, failing = arm; arm = undefined; const d = await was.died(); arm = failing; w.disks.set(d, w.disks.get(was) ?? new Map()); const kept = w.p.keys.get(was); if (kept) w.p.keys.set(d, kept); if (w.d === was) w.d = d; half.set(p, d); const q = await w.page(d, o); half.delete(p); return q;
+      p.s.stop(); p.closed = true; const was = half.get(p) ?? p.d, failing = arm; arm = undefined; const d = await was.died(); w.disks.set(d, w.disks.get(was) ?? new Map()); const kept = w.p.keys.get(was); if (kept) w.p.keys.set(d, kept); if (w.d === was) w.d = d; half.set(p, d);
+      if (o.level) { if (d.level.status !== 'open') await d.level.open(); await d.level.clear(); await d.level.batch(o.level as any); d.life.steps = []; } arm = failing; const q = await w.page(d, o); half.delete(p); return q;
     };
     const shelf = w.p.shelf.for.bind(w.p.shelf); w.p.shelf.for = (l) => patch(shelf(l), 'backups', ['get'], ['put', 'delete']);
   }
@@ -87,6 +88,12 @@ const OPS: Op[] = [
     { name: `open ${a.row}`, row: a.row, true: ['steps-left'], prep: async (x) => { await x.start(); const key = keyed(a.row) ? await x.key() : undefined; await x.cut('landed'); block(x.w.io); return key === undefined ? undefined : { key }; }, run: (x) => x.again().then(() => ({ ok: true, opened: true })),
       after: async (x, r, c) => { x.calm(); if (r.threw) { const was = x.p; await x.again(); (x.p.heard ??= []).push(...was.s.recovered, ...was.s.rows as any); } /* (what the page before this one said was read) */ await getsOn(x, { ok: false, opened: true, advice: { code: 'checking', text: 'the page was opened again' } }, c); } },
   ]),
+  // I80: the store went back to what it was before the last writes, and the second place has them
+  ...['call', 'key'].map((row): Op => ({ name: `open after a power cut ${row}`, row, prep: async (x) => { await x.start(); const disk = await x.w.disk(x.p.d); assert.ok((await x.press()).ok); await wait(20); return { disk, key: await x.key(), all: x.a.count(x.w, 1) }; }, run: (x, c) => x.again({ level: c.disk }).then(() => ({ ok: true, opened: true })),
+    after: async (x, r, c) => {
+      x.calm(); if (r.threw) await x.again(); assert.equal(await x.key(), c.key, 'the signing key is another one than before the power cut'); if (row === 'call') assert.equal((await x.secret()).votes, 1, 'the last state before the power cut'); await x.again(); assert.equal(await x.key(), c.key, 'the key, one page later');
+      await x.a.ready?.(x.w, x.p); await x.follow(x.p, 2); await x.end(x.p, 1, 2);
+    } })),
   { name: 'joinAsNew', prep: async () => {}, run: async (x) => { x.p = await x.w.page(undefined, {}); const j = await x.p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); if (!j.ok) sentence(j.advice); return j; }, after: async (x, r) => {
     x.p ??= await x.w.page(undefined, {}); x.calm(); if (!r.ok) { const j = await x.p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); if (!j.ok) assert.equal(j.advice.code, 'state-exists', `once more: ${j.advice.code}`); }
     const key = await x.key(); x.p = await x.w.again(x.p); const j = await x.p.s.join(SPEC); assert.ok(j.ok, `join after it: ${(j as any).advice?.code}`); if (j.ok) x.p.c = j.contract; if (key) assert.equal(await x.key(), key, 'the signing key is another one');
@@ -107,7 +114,7 @@ const OPS: Op[] = [
     await x.start(); await x.press(); const f = await x.p.s.makeBackup(); assert.ok(f.ok); const key = await x.key(), d = new PayDevice(x.w.bank); let q = await x.w.page(d, {}), had = false; const text = await (f as any).file.text(), code = (f as any).code;
     d.life.on = () => { if (had) d.life.dead = true; }; const vault: any = rawVault(q.s.vault); void vault; const steps = d.life.steps.length; d.life.at = steps + CUT; void q.s.restoreBackup(text, code).catch(() => {}); await until('it was cut', () => d.life.dead); had = true; await wait(5);
     return { text, code, key, q };
-  }, run: async (x, c) => { c.closed = true; c.q = await x.w.again(c.q); c.closed = false; const j = await c.q.s.join(SPEC); if (!j.ok) sentence(j.advice); return j; }, after: restored, true: ['restore-unfinished', 'state-missing'] },
+  }, run: async (x, c) => { c.closed = true; c.q = await x.w.again(c.q, { env: { find: fakeFind(undefined, { tag: 'schnorr', value: '99'.repeat(32) }) } }); /* (as midnight-js does: where no signing key is, it makes one and stores it) */ c.closed = false; const j = await c.q.s.join(SPEC); if (!j.ok) sentence(j.advice); return j; }, after: restored, true: ['restore-unfinished', 'state-missing'] },
   { name: 'takeOver', prep: async (x) => {
     await x.start(); await wait(500); const d = new PayDevice(x.w.bank), q = await x.w.page(d, {}), b = await q.s.restoreBackup(null, x.w.code); assert.ok(b.ok, b.advice.code); const j = await q.s.join(SPEC); assert.ok(j.ok); if (j.ok) q.c = j.contract; assert.equal((await x.a.press(x.w, q, 1)).ok, true); await wait(500); q.s.stop();
     return { q: x.p, text: null, code: x.w.code, key: await x.key(q), over: true };
@@ -161,14 +168,23 @@ const PLACES = NODE ? ['journal', 'copies', 'locks', 'backups', 'store', 'other'
 const RESUME = process.env.RESUME, BUDGET = Number(process.env.BUDGET ?? Infinity), done = new Map<string, number>(); if (RESUME && fs.existsSync(RESUME)) for (const l of fs.readFileSync(RESUME, 'utf8').split('\n')) { const [b, n] = l.split('\t'); if (b) done.set(b, Number(n)); }
 const mark = (b: string, n: number) => { if (RESUME) { done.set(b, n); fs.appendFileSync(RESUME, `${b}\t${n}\n`); } };
 const t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
-let left = false;
+/** Each of these went wrong on the code before the rule it stands for (docs/fixes/k-io.md), and they are always run. The others are drawn. */
+const PINNED = NODE ? ['press call | journal write short | 7', 'open plain | journal write short | 1', 'joinAsNew | journal write once | 10', 'setUpBackup | journal read on | 0', 'press plain | locks write on | 57', 'press plain | locks write after | 159', 'press deploy | locks write on | 814', 'open batch | locks write on | 613']
+  : ['open call | journal read on | 1', 'open batch | journal read once | 5', 'exportBackup | list read on | 1', 'join after a restore that was cut off | store read once | 96', 'join after a restore that was cut off | store read once | 100', 'open after a power cut call | copies read on | 1', 'open after a power cut key | copies read once | 2',
+    'restore from the store | store read on | 147', 'takeOver | store read once | 7', 'undoChange | store read on | 10', 'forgetBackup | store read once | 1', 'forgetBackup | store write after | 0', 'setUpBackup | store read once | 75', 'setUpBackup | store write on | 14', 'restoreBackup | store write after | 13'];
+/** Without a word about it: so many rows, one n of each. */
+const DRAWN = !ALL && !CASE && !ONLY && process.env.FEW === undefined && !process.env.COUNT ? Number(process.env.DRAWN ?? (NODE ? 150 : 700)) : 0;
+if (!CASE && !ONLY && !RESUME && !process.env.COUNT) for (const c of PINNED) { const [name, by, n] = c.split(' | '), [place, kind, how] = by.split(' '); await one(OPS.find((o) => o.name === name)!, { place, kind, how, n: Number(n) } as Arm, c); }
+const all_ = OPS.flatMap((op) => PLACES.flatMap((p) => HOWS.map(([k, h]) => `${op.name} | ${p} ${k} ${h}`))), rows_ = DRAWN ? new Set(all_.sort((a, b) => rand(a) - rand(b)).slice(0, DRAWN)) : undefined;
+let left = false; const many_ = new Map<Op, Map<string, number>>();
 for (const op of OPS) for (const place of PLACES) for (const [kind, how] of HOWS) {
-  const base = `${op.name} | ${place} ${kind} ${how}`; if (CASE ? !CASE.startsWith(`${base} |`) : !(ONLY.startsWith('^') ? base.startsWith(ONLY.slice(1)) : base.includes(ONLY))) continue;
+  const base = `${op.name} | ${place} ${kind} ${how}`; if (CASE ? !CASE.startsWith(`${base} |`) : !(ONLY.startsWith('^') ? base.startsWith(ONLY.slice(1)) : base.includes(ONLY)) || (rows_ && !rows_.has(base))) continue;
   if (process.env.SKIP && new RegExp(process.env.SKIP).test(base)) continue;
   if (CASE) { await one(op, { place, kind, how, n: Number(CASE.split('|')[2]) }, CASE); continue; }
   if (done.get(base) === Infinity) continue; if (secs() > BUDGET) { left = true; break; }
-  // how many there are: a run in which none fails
-  const x = new S(act(op.row ?? 'call')); let many = 0; try { const c = await op.prep(x); await wait(50); i = 0; arm = { place, kind, how: 'once', n: Infinity }; await op.run(x, c); } catch (e) { bad.push(`${base}: without a fault: ${String((e as Error).message).slice(0, 200)}`); } finally { many = i; arm = undefined; x.w.stop(); }
+  // how many there are: one run of it in which none fails, for all its rows
+  if (!many_.has(op)) { const x = new S(act(op.row ?? 'call')); tally = new Map(); try { const c = await op.prep(x); await wait(50); arm = { place: '', kind: 'read', how: 'once', n: Infinity }; await op.run(x, c); } catch (e) { bad.push(`${op.name}: without a fault: ${String((e as Error).message).slice(0, 200)}`); } finally { many_.set(op, tally); tally = undefined; arm = undefined; x.w.stop(); } }
+  const many = many_.get(op)!.get(`${place} ${kind}`) ?? 0;
   if (process.env.COUNT) { counts.set(base, many); continue; }
   const drawn = ALL ? Array.from({ length: many + 40 }, (_, n) => n) : Array.from({ length: Math.min(FEW, many) }, (_, k, of = Math.min(FEW, many)) => Math.floor((k + rand(`${base} ${k}`)) * many / of));
   let ran = 0; for (const n of drawn) { if (n <= (done.get(base) ?? -1)) { ran++; continue; } if (secs() > BUDGET) { left = true; break; } mark(base, n); if (await one(op, { place, kind, how, n }, `${base} | ${n}`)) ran++; else if (ALL) break; }

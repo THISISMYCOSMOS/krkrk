@@ -136,7 +136,7 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
     const f = path.join(q, `${lock}.gate`), ended = (seen: string) => { try { return over.has(JSON.parse(seen).run); } catch { return true; } };
     for (let wait = 0, dark: number | undefined; ; wait++) {
       const mine = token(run);
-      let got = false; try { got = linkNew(f, mine, false); } catch (e) { drop(f, mine, false); throw e; } // (it may be there all the same)
+      let got = false; try { got = !existsSync(f) && linkNew(f, mine, false); } catch (e) { drop(f, mine, false); throw e; } // (it may be there all the same)
       if (got) { try { return { v: fn() }; } finally { drop(f, mine); } } // (nobody breaks the lock of a thread that lives: it is still ours)
       let seen: string | null = null; const stuck = (e: unknown) => { if (performance.now() - (dark ??= performance.now()) > DARK_MS) throw e; }; // I338: said after so long, not waited for without an end:
       try { seen = readOrNull(f); if (seen === null || !owed.has(owes(f, seen))) dark = undefined; else stuck(owing); } catch (e) { stuck(e); } // it cannot be read, or it is one of this thread that cannot be taken away
