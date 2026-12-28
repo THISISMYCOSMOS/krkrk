@@ -127,6 +127,8 @@ const MUTATIONS: Mutation[] = [
   // I318: what an import says and does in the place of what is there
   one('L91', 'I318', '깨진 값을 치우고도 아무것도 안 썼다고 함', ['portable.verdicts'], M, "if (x.damaged) { stays = true;", "if (x.damaged) {"),
   one('L92', 'I318', '깨진 값을 다른 키를 다시 보기 전에 치움', ['portable.verdicts'], M, "const m = await ctx.vault.meta(x.slot).catch(", "if (x.damaged) await ctx.vault.dropDamaged!(x.slot); const m = await ctx.vault.meta(x.slot).catch("),
+  one('L93', 'I318', '끝난 요청을 기다리라고 함', ['portable.requests', 'requests'], M, "else if (there && !untold(there) && there.landed !== undefined) {", "else if (there && !untold(there) && !there) {"),
+  one('L94', 'I318', '알려야 할 요청을 못 찾아 알렸다고 적지 않음 (막다른 길)', ['requests'], B, "map((r) => r.here ?? r.key!)", "map((r) => r.key!)"),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),

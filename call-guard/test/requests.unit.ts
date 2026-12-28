@@ -29,5 +29,11 @@ const world = () => { const io = memoryWorld(), p = new Person(io); return { io,
     // the same file once more: this device knows what became of it, and does not hold the request again
     const f = await b.makeBackup(); assert.equal(f.advice.code, 'state-missing', 'nothing is under way, and there is no state'); const back = await b.restoreBackup(w.p.went[0] ? new Blob([(w.p.shelf.puts.find((x) => x.ok) ?? { text: '' }).text]) : '', code); void back; assert.equal(said(await bc.vote('x')), 'ok'); b.stop();
   }
+  { // I318: a request that was refused came here with a backup, and landed all the same; the other device heard of it and made the same one again. Told first here, and the next press restores
+    const w = world(), h: Hooks = {}, a = await w.p.open(w.d, { hooks: h, more: { timing: { waitMs: 60 } } }), code = await w.p.ready(a), ac = await plainly(a); edit(w.io, (x) => { x.landOnSubmit = false; }); h.refuse = 'after-relay'; assert.match(said(await ac.vote('x')), /wallet-refused/); h.refuse = undefined; edit(w.io, (x) => { x.landOnSubmit = true; }); assert.equal(said(await ac.vote('y')), 'ok'); edit(w.io, (x) => { x.landOnSubmit = false; });
+    const b = await w.p.open(new Device(w.io)), r = await b.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); block(w.io); assert.ok((await b.recover()).some((x) => x.advice.code === 'refused-landed'));
+    const t = await a.restoreBackup(null, code); assert.ok(t.ok, t.advice.text); for (const x of await a.recover()) await x.acknowledge?.(); assert.equal(said(await ac.vote('x')), 'waiting checking'); a.stop();
+    const first = await b.restoreBackup(null, code); assert.deepEqual([first.ok, first.advice.code], [false, 'refused-landed'], first.advice.text); assert.match(first.advice.text, /restore/i); const next = await b.restoreBackup(null, code); assert.ok(next.ok, `the next press: ${next.advice.code} ${next.advice.text}`); block(w.io); assert.ok((await b.recover()).every((x) => x.advice.code === 'saved')); b.stop();
+  }
   ok('I200: a contract without private state: its request waits for the set-up and is in the envelope before it goes; told, it is taken out again; lost with the device, the next one holds it once');
 }

@@ -145,6 +145,8 @@ export interface ImportRow {
   untold?: true;
   /** I151: all that is carried on this key are calls the wallet (or the node) refused: nothing waits for them, they are watched. */
   refusedOnly?: true;
+  /** I318: 'tell-first' for a request without private state: the key of the call of this device that is to be told (its row has another name). */
+  here?: string;
   /** Why the verdict is unreadable, foreign or busy, for code that tells a person what to do (`detail` is for a log). */
   why?: ImportWhy;
   sourceMayContinue?: true;
@@ -349,6 +351,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     else if (eraOf(e) !== era) no('busy', `the request was built for ledger era ${eraOf(e)}, this guard reads ${era} (I37)`, 'era');
     else if (here || head.ownFile || ctx.knows?.(row.key!)) no('same', here ? 'this device already has this request: nothing to write' : 'this device had this request before, and it is over: nothing to write');
     else if (open.has(sideKey(slot, e.id)) || there === null) no('busy', 'this device has an unreadable journal entry in the place of this request: fix or discard it first', 'entry-unreadable');
+    else if (there && !untold(there) && there.landed !== undefined) { no('busy', TELL_FIRST, 'tell-first'); row.here = there.key; } // I318
     else if (there && !untold(there)) no('busy', 'this device has another call without private state in the place of this one: reconcile() first', 'open-call');
     else asked.push({ row, entry: e });
   }
