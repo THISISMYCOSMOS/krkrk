@@ -21,7 +21,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read
 const js = (code: string) => ts.transpile(code.replace(/^import .*\n/gm, ''), { target: ts.ScriptTarget.ES2022 }), ok = (m: string) => console.log(`ok ${m}`);
 const tmp = process.argv[2] === 'cut' ? '' : tempDir('cg-docs-node-'); // the process that is killed makes none
 const pages = ['docs/START-NODE.md', 'docs/START-NODE.en.md'], IMPORT = "import { startCallGuardNode } from '@proof-kit/call-guard/start/node';\n";
-const example = (f: string) => { const b = [...read(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]); assert.equal(b.length, 1, f); assert.ok(b[0].startsWith(IMPORT), f); assert.ok(b[0].trimEnd().split('\n').length <= 30, `${f}: a short one`); return b[0]; };
+const example = (f: string) => { const b = [...read(f).matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1]).filter((x) => !x.startsWith('// recipe: ') /* (test/recipes.unit.ts runs those) */); assert.equal(b.length, 1, f); assert.ok(b[0].startsWith(IMPORT), f); assert.ok(b[0].trimEnd().split('\n').length <= 30, `${f}: a short one`); return b[0]; };
 
 if (process.argv[2] !== 'cut') {
   const has = 'declare const providers: any, INDEXER_GRAPHQL_URL: string, contractAddress: string, compiledContract: unknown; declare function log(s: string): void; declare function freshPrivateState(): unknown;';
