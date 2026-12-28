@@ -101,8 +101,8 @@ export function createAuthority(d: AuthorityDeps) {
   const lockOf = (address: string) => `call-guard-start:${d.name}:authority:${vault.scope}:${address}`;
   const say = (code: AdviceCode) => authorityAdvice(code, ctx);
   let stopped = false, timer: ReturnType<typeof setTimeout> | undefined, wait = 0;
-  /** By contract: the new key this page has already said is in place. */
-  const heard = new Map<string, string>();
+  /** By contract: the new key this page has already said is in place, and what that is called where the told ones are noted (I322). */
+  const heard = new Map<string, JournalEntry>(), knows = (address: string, hash: string, pressed?: Press) => { const e = heard.get(address); return e?.nextHash === hash && (!pressed || d.told.knew(e.id, pressed)); };
   /** I322: a replacement that is done, as what was told is noted. nextHash: which key it was. */
   const REPLACED = 'replaceAuthority', done = (address: string, hash: string) => ({ key: `authority:${address}`, id: globalThis.crypto.randomUUID(), contractAddress: address, privateStateId: '', circuitId: REPLACED, phase: 'submitted', nextHash: hash, ...(vault.scope === undefined ? {} : { scope: vault.scope }), createdAt: new Date().toISOString() }) as JournalEntry;
   const now_ = (address: string) => answered(d.tools.now(address), 'what the contract is now', d.timing.chainMs);
@@ -127,9 +127,9 @@ export function createAuthority(d: AuthorityDeps) {
   const drop = async (address: string, ids: string[] = []) => { for (const id of ids) await vault.forContract(address).remove(id); };
   /** I201: once what was said is out. It stays when the store takes no writes now, and is said again when the page is opened next. */
   const leave = (address: string, s: Stand) => {
-    let kept: Promise<void> = Promise.resolve(); if (s.is === 'replaced' && heard.get(address) !== s.hash) { const e = done(address, s.hash); heard.set(address, s.hash); d.told.told(e.id); kept = d.told.keep(e); kept.catch(() => {}); } // (I322: a press that began before this moment hears the same; so it is written down before the record goes)
-    if (!s.over?.length) return;
-    setTimeout(() => { void d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => { await kept; await drop(address, s.over); }).catch(() => {}); }, 0);
+    if (s.is === 'replaced' && !knows(address, s.hash)) { const e = done(address, s.hash); heard.set(address, e); d.told.told(e.id); }
+    const e = s.is === 'replaced' ? heard.get(address) : undefined; if (!s.over?.length) return;
+    setTimeout(() => { void d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => { if (e) await d.told.keep(e); /* (I322: a press that began before that moment hears the same, so it is written down before the record goes) */ await drop(address, s.over); }).catch(() => {}); }, 0);
   };
   /** I322: what to do about a row once it is with the app, and not before: until then nobody knows. */
   const gives = new WeakMap<Recovery, () => void>(), said = (rows: readonly Recovery[]) => { for (const r of rows) { const f = gives.get(r); gives.delete(r); f?.(); } };
@@ -166,7 +166,7 @@ export function createAuthority(d: AuthorityDeps) {
     for (const address of new Set((await nexts()).map((x) => x.address))) {
       const s = await d.locks.request(lockOf(address), { mode: 'exclusive', ifAvailable: true }, async (lock) => (lock ? settle(address).catch((): Stand => ({ is: 'offline' })) : null));
       if (!s || s.is === 'none') continue;
-      if (s.is === 'replaced' && heard.get(address) === s.hash) { leave(address, s); continue; }
+      if (s.is === 'replaced' && knows(address, s.hash)) { leave(address, s); continue; }
       const r = row(address, s.is, s.outdated); rows.push(r); if (s.is === 'open' || s.is === 'offline') leave(address, s); else gives.set(r, () => leave(address, s));
     }
     if (rows.some((r) => r.outcome === 'pending' || r.outcome === 'offline')) look();
@@ -205,7 +205,7 @@ export function createAuthority(d: AuthorityDeps) {
         const before = await settle(address);
         if (before.is === 'offline') return before.outdated ? { ...no('app-outdated', false, why('the chain cannot be read by this version'), 'needs-person'), advice: unread() } as AuthorityOutcome : no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
         // an earlier press did it and nobody had heard: that was what this one is for
-        if (before.is === 'replaced' && heard.get(address) !== before.hash && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { tells(before); return yes(); }
+        if (before.is === 'replaced' && !knows(address, before.hash, pressed) && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { tells(before); return yes(); }
         // I322: it was told while this press was on its way
         const since = await d.told.since(pressed, (e) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope && (spec.signingKey === undefined || H(spec.signingKey) === e.nextHash)); if (since.length) return yes();
         await drop(address, before.over); // what is left of it would be taken for this one
