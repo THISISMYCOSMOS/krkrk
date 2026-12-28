@@ -3,8 +3,10 @@
 //      node test/says.unit.ts [part of a name]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { ACTS, SPEC, codeOf, sentence, until, wait, type Act, type Page } from './situations.fixture.ts';
-import { SAY } from '../start/advice.ts';
+import { inspect } from 'node:util';
+import { ACTS, OTHER, PayDevice, SPEC, World, textCode, codeOf, noDust, rawVault, sentence, until, upgraded, wait, type Act, type Page } from './situations.fixture.ts';
+import { find } from './steps.fixture.ts';
+import { ADVICE_CODES, SAY, textOf } from '../start/advice.ts';
 import { X } from './situations.x.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
@@ -42,6 +44,71 @@ for (const row of ['call', 'batch']) test(`I352: ${row}: another request in the 
 for (const row of ['call', 'plain', 'batch', 'deploy']) test(`I352: ${row}: pressed twice on one page: the second press is not told to press again, and a press after the first one's result is a wish of its own`, async () => {
   const x = await begin(row); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.press(x.p, 1, { alone: false }); await wait(50); const r = await x.press(x.p, 1, { alone: false }); assert.equal(r.status, 'waiting');
   assert.ok(row === 'deploy' || [SAY.sameOpen.ko, SAY.sameOpen.en].includes(r.advice.text), r.advice.text); go(); x.f.prove = undefined; assert.ok((await first).ok); await wait(500); await x.end(); assert.ok((await x.a.press(x.w, x.p, 1)).ok); assert.equal(x.sum(), 2 * x.a.labels(1).length); x.w.stop();
+});
+
+// ---------------------------------------------------------------- I354, I355: "nothing was sent", "nothing was changed"
+/** What the sentence claims, in both languages. */
+const UNSENT = /\bnot sent\b|nothing (was|has been) sent|before it was sent|sent nothing|보내지 (않|못)|보낸 것은 없/i, UNCHANGED = /nothing (was |has )?(sent(,| or) )?changed|nothing (was )?(sent, )?changed|nothing was (saved|written or removed)|(data|state) did not change|is as it was|is unchanged|바뀌지 않았|바꾸지 않았|데이터는? 그대로(예요|이고)|쓰거나 지우지 않/i;
+/** What a person has on this device: the private states and the signing keys, by their values (the notes of this path, whose names begin with "(", are not theirs). */
+const has = async (p: Page): Promise<string> => {
+  const v = rawVault(p.s.vault), out: string[] = []; for (const e of (await v.list()).entries) if (!e.privateStateId.startsWith('(')) out.push(`${e.contractAddress} ${e.privateStateId} ${inspect(await v.forContract(e.contractAddress).get(e.privateStateId).catch((x: Error) => x.name), { depth: 9 })}`);
+  for (const a of [SPEC.contractAddress, OTHER]) out.push(`key ${a} ${inspect(await v.getSigningKey(a).catch((x: Error) => x.name))}`); return out.sort().join('\n');
+};
+const named = (name: string, message = name, more: object = {}) => Object.assign(new Error(message), { name }, more);
+/** One error of every kind that a sentence of its own is made for. */
+const KIND: [string, () => Error][] = [
+  ['nothing known', () => new Error('out of the blue')], ['no network', () => new TypeError('Failed to fetch')], ['the setting', () => named('ConfigurationError', 'x', { code: 'MIDNIGHT_JS_G_CONFIGURATION_MISSING' })], ['an old browser', () => named('EnvironmentUnsupportedError', 'x', { code: 'MIDNIGHT_JS_G_ENVIRONMENT_UNSUPPORTED' })],
+  ['the network is newer', () => upgraded()[0]], ['files gone', () => named('ZkArtifactFetchError', 'HTTP 404', { code: 'MIDNIGHT_JS_PR_ZK_ARTIFACT_NOT_SERVED' })], ['files down', () => named('ZkArtifactFetchError', 'x', { code: 'MIDNIGHT_JS_PR_ZK_ARTIFACT_FETCH_FAILED' })], ['other proofs', () => named('VerifierKeyMismatchError', 'x', { code: 'MIDNIGHT_JS_C_VERIFIER_KEY_MISMATCH' })],
+  ['no contract', () => named('ContractNotFoundError', 'x', { code: 'MIDNIGHT_JS_C_CONTRACT_NOT_FOUND' })], ['a bug', () => named('InvariantViolationError', 'x', { code: 'MIDNIGHT_JS_G_INVARIANT_VIOLATED' })], ['no key of the recipient', () => named('ZswapOutputResolutionError', 'encryption public key for recipient', { code: 'MIDNIGHT_JS_C_ZSWAP_OUTPUT_UNRESOLVED' })],
+  ['no signing keys kept', () => named('VaultSigningKeysOffError')], ['another tab', () => named('VaultRaceError')], ['the disk is full', () => named('QuotaExceededError')], ['the store broke', () => named('PrivateStateStorageError', 'x', { code: 'MIDNIGHT_JS_PR_PRIVATE_STATE_STORAGE_FAILED' })], ['another network', () => named('VaultNetworkError')],
+  ['the prover is away', () => named('ProofServerError', 'x', { code: 'MIDNIGHT_JS_PR_PROOF_SERVER_UNAVAILABLE' })], ['the prover says no', () => named('ProofServerError', 'code="400"', { code: 'MIDNIGHT_JS_PR_PROOF_SERVER_REFUSED' })], ['the indexer is away', () => named('IndexerQueryError', 'x', { code: 'MIDNIGHT_JS_PR_INDEXER_QUERY_FAILED' })], ['the contract says no', () => new Error('failed assert: not now')], ['no dust', noDust],
+];
+interface Op { /** Before it: a page with a contract on it. */ on: boolean; fresh?: boolean; go(p: Page): Promise<any> }
+const OPS: Record<string, Op> = {
+  'joinAsNew()': { on: false, go: (p) => p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }) }, 'join()': { on: true, go: (p) => p.s.join(SPEC) },
+  'join() with a new version': { on: true, go: (p) => p.s.join(SPEC, { version: 1, migrate: (x: any) => ({ ...x, v: 1 }) } as any) },
+  'join() that takes over the old store': { on: false, go: (p) => p.s.join(SPEC, { adopt: async () => ({ state: { votes: 0, secret: 's' } }) } as any) },
+  call: { on: true, go: (p) => p.c!.callTx.reveal(1n) }, 'a call with patchState': { on: true, go: (p) => p.c!.callTxWith({ patchState: (x: any) => ({ ...x, amount: 5n }) }).reveal(1n) },
+  batch: { on: true, go: (p) => act('batch').press(null as any, p, 1) }, deploy: { on: true, go: (p) => act('deploy').press(null as any, p, 1) }, key: { on: true, go: (p) => act('key').press(null as any, p, 1) }, pay: { on: true, go: (p) => act('pay').press(null as any, p, 1) },
+  'makeBackup()': { on: true, go: (p) => p.s.makeBackup() },
+};
+/** They are said where nothing can have been written yet, or by a test of their own. */
+const KNOWN: Record<string, string> = {
+  ...Object.fromEntries(['backup-other-account', 'backup-other-network', 'networkRestarted', 'olderFile', 'newerFile', 'storeDamaged', 'folderUnread', 'restoreUnreachable'].map((k) => [k, 'said before importBackup() has judged a single row; of a second envelope in the same press only while the first one brought nothing (I355, start/backup.ts restoreFrom)'])),
+  ...Object.fromEntries(['oldCallsOpen', 'oldCallsUnread', 'oldAppUsed', 'adoptFailed'].map((k) => [k, 'the old store is read before anything is moved (test/adopt.unit.ts)'])), ...Object.fromEntries(['versionWaits', 'versionPerson', 'choosePerson', 'migrateFailed', 'pageOld', 'olderStore'].map((k) => [k, 'asked before the value is written anew (test/version.unit.ts, test/older.unit.ts)'])),
+  'authority-refused': 'of the key on the chain (test/authority.unit.ts)', 'authority-not-replaced': 'of the key on the chain (test/authority.unit.ts)', 'double-landing': 'of the value of this device, which a request of unknown outcome leaves alone (test/refused.unit.ts)', codeShown: 'of the code', olderStopped: 'backup-older, and another device goes on (test/sides.unit.ts)',
+  olderCall: 'of the one contract it is about (its row is left out: test/start.backup.ts)', 'backup-forgotten': 'of the store of the app, not of this device', nothingStored: 'of the store of the app, not of this device', folderRefused: 'the envelope was not written; only the notes of the backup are touched', noFolderChosen: 'the person closed the window',
+};
+const heard = new Set<string>(); // the claiming sentences the scenes below produced
+async function claims(op: Op, where: 'find' | 'proof' | 'wallet' | `disk ${number}`, kind: () => Error): Promise<string[]> {
+  const w = new World(), bad: string[] = []; let strike = false, p = await w.page(undefined, { env: { find: async (pr: any, o: any) => { if (strike && where === 'find') throw kind(); return find(pr, o); } } }); w.code = await w.p.ready(p.s); if (op.on) { await act('call').prep(w, p, true); }
+  await wait(5); const had = await has(p), sent = new Set(w.all()), { life } = p.d, no = () => Promise.reject(kind()); let step = 0; strike = true;
+  if (where === 'proof') p.f.prove = { then: (a: any, b: any) => no().then(a, b) }; if (where === 'wallet') p.f.window = { then: (a: any, b: any) => no().then(a, b) };
+  if (where.startsWith('disk')) life.on = (what) => { if (what !== 'hand over' && what !== 'answered' && ++step >= Number(where.slice(5))) throw kind(); };
+  const r = await op.go(p).catch((e: any) => ({ ok: false, thrown: e })); life.on = undefined; p.f.calm(); if (r.ok || !r.advice) { w.stop(); return bad; }
+  const { text } = r.advice, now = await has(p), more = w.all().filter((id) => !sent.has(id)); w.stop();
+  if (UNSENT.test(text) || UNCHANGED.test(text)) heard.add(textCode(text) ?? r.advice.code);
+  if (UNCHANGED.test(text) && now !== had) bad.push(`"${text}" (${r.advice.code}), and the device holds other data than before:\n${had}\n→\n${now}`);
+  if (UNSENT.test(text) && more.length) bad.push(`"${text}" (${r.advice.code}), and it was sent`); return bad;
+}
+for (const [name, op] of Object.entries(OPS)) for (const where of ['find', 'proof', 'wallet', 'disk 1', 'disk 3', 'disk 5', 'disk 8'] as const) {
+  if ((where === 'find') !== /^join/.test(name) && !where.startsWith('disk')) continue;
+  test(`I354: ${name}, stopped at ${where} by every kind of error: whatever is said about what was sent or changed is so`, async () => {
+    const bad: string[] = []; for (const [k, kind] of KIND) bad.push(...(await claims(op, where, kind)).map((x) => `${k}: ${x}`)); assert.equal(bad.length, 0, `${bad.length} untrue:\n${bad.slice(0, 3).join('\n')}`);
+  });
+}
+// a restore, for what it says it left alone: this device went on by itself or not, the other one as well or not (or has a request under way), and there is a second contract it has not got
+for (const here of ['nothing', 'the first', 'the first, and went on']) for (const there of ['no more', 'went on', 'under way', 'from before']) for (const second of [false, true]) for (const cut of [0, 1, 2, 3, 5, 8, 12]) test(`I355: restoreBackup(): this device has ${here}; the backup: ${there}${second ? ', and a second contract' : ''}${cut ? `; the disk fails at write ${cut}` : ''}: "nothing was changed" is so`, async () => {
+  const w = new World(), p = await w.page(); w.code = await w.p.ready(p.s); await act('call').prep(w, p, true); const file = async () => { const m = await p.s.makeBackup(); assert.ok(m.ok); return m.file; }, one = await file();
+  const d = new PayDevice(w.bank, w.deploys), q = await w.page(d); if (here !== 'nothing') { const r = await q.s.restoreBackup(one, w.code); assert.ok(r.ok, r.advice.code); await p.s.takeOver(); await act('call').prep(w, p, false); }
+  const goOn = async () => { if (here.endsWith('went on')) { const t = await q.s.takeOver(); assert.ok(t.ok, t.advice.code); await act('call').prep(w, q, false); assert.ok((await q.c!.callTx.reveal(7n)).ok); } }; if (there !== 'from before') { await goOn(); if (here !== 'nothing') { await p.s.takeOver(); await act('call').prep(w, p, false); } }
+  if (second) assert.ok((await p.s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 0, secret: 's' })).ok); if (there === 'went on') { const r = await p.c!.callTx.reveal(1n); assert.ok(r.ok, codeOf(r)); } if (there === 'under way') { w.later(); void p.c!.callTx.reveal(1n).catch(() => {}); await until('under way', () => w.all().length > (here.endsWith('went on') ? 1 : 0)); }
+  const two = await file(); if (there === 'from before') await goOn(); const had = await has(q); let n = 0; if (cut) q.d.life.on = () => { if (++n >= cut) throw named('QuotaExceededError'); }; const r = await q.s.restoreBackup(two, w.code); q.d.life.on = undefined; const now = await has(q); w.stop(); heard.add(textCode(r.advice.text) ?? r.advice.code);
+  if (UNCHANGED.test(r.advice.text)) assert.equal(now, had, `"${r.advice.text}"`);
+});
+test('I355: every sentence that says that nothing was changed is one the scenes above heard, or is listed here with why it is so', async () => {
+  const said = [...ADVICE_CODES.map((c) => [c, textOf(c, 'ko'), textOf(c, 'en')]), ...Object.entries(SAY).map(([k, v]) => [k, v.ko, v.en])].filter(([, ko, en]) => UNCHANGED.test(ko) || UNCHANGED.test(en)).map(([k]) => k), open = said.filter((k) => !heard.has(k) && !(k in KNOWN)), old = Object.keys(KNOWN).filter((k) => !said.includes(k));
+  if (!only || only === 'I35') assert.equal(open.join(' '), ''); assert.deepEqual(old, [], 'listed, and they say it no more');
 });
 
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }

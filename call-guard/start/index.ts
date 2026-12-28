@@ -60,7 +60,7 @@ import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { otherTabDone, oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { otherTabDone, newStored, oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
 export type { BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, RestoreResult, SetUpResult } from './backup.ts';
@@ -1005,13 +1005,13 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       }
       try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
-      try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
+      let made = false; try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); made = true; await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // a state is already stored: keep it (nothing was written) and join with it
         if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };
       }
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
-      return await fitted(spec) ?? attach(spec);
+      const j = await fitted(spec) ?? await attach(spec); return j.ok || !made ? j : { ...j, advice: newStored(j.advice, ctx) }; // I354
     },
     async replaceAuthority(given) {
       const its = `key ${String(given?.contractAddress).toLowerCase()}`, at = others.begin(its, its), { pressed } = at, spec = { ...given }, left = connect.press(); let how: Parameters<Begun['end']>[0]; try {
