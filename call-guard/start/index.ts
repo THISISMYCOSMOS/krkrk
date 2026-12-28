@@ -25,7 +25,7 @@ import { batchName, CallNotStoredError, checkBatch, lockKeyOf, keyOf, createCall
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
-import { listAll } from '../src/core/again.ts';
+import { again, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { usual } from './spelling.ts';
 import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
@@ -518,7 +518,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     onEvent: (e) => { if (e.code === 'copy-failed') setTimeout(bare, 0); },
   }));
   // I245: the same name of a network and another chain under it: it was made anew (or the indexer is another one). No wallet can be switched back to the one before
-  { const net = await made.network(), { recorded, current } = net, own = recorded?.networkId === current?.networkId;
+  { const net = await stage('start-failed', () => made.network()), { recorded, current } = net, own = recorded?.networkId === current?.networkId;
     if (current && ((net.state === 'foreign-network' && own && recorded) || (!recorded && strayed(where, current)))) throw asideOf(show('store-other-network'), new VaultNetworkError(recorded ?? current, current), { stored: recorded, now: current }); }
   // I242: a record of ours that is damaged and has no copy would fail later, at a press, where nothing can be done about it: said now, with the way out (setAside)
   await stage('start-failed', async () => { if ((await made.network()).state !== 'foreign-network') for (const r of RECORDS) await made.record(r, undefined, { anew: NOTES.includes(r) }); });
@@ -546,7 +546,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */
-  const told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, await vault.record<ToldRow[]>('told').catch(() => null) ?? []);
+  const told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, await again(() => vault.record<ToldRow[]>('told')).catch(() => null) ?? []);
   const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of });
   const asked = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }), account: typeof asked = (when) => (when === 'hand-over' ? reads.ask(() => asked(when)) : asked(when)); // I199 (I300: a request that is sent again while it starts)
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
@@ -630,7 +630,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
 
   const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void looked().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); } }); // I244
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
-  const openOn = async (address: string, id: string) => (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
+  const pendingAll = () => listAll({ list: () => guard.pending() }); // (I334: for whoever concludes something from an entry that is not there)
+  const openOn = async (address: string, id: string) => (await pendingAll()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
   const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60), ...(env.program ? { program: env.program } : {}) };
   const settleAll = async (o?: { wait: false }): Promise<SettleResult[]> => {
     try { return await guard.reconcile({ deadlineMs: 20_000, ...o }); }
@@ -744,7 +745,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const { odd, part } = looks(), rs = (await Promise.all([part(() => settleAll()), part(() => deploys.settle())])).flat(), far = await part(() => steps.settleAll()), keys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; backups.look();
     return [...odd, ...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
   }
-  const all = await withNews(await stage('start-failed', () => settleEvery({ wait: false }))), { odd, part } = looks(), far = await part(() => steps.settleAll()), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; firstKeys.unshift(...odd); backups.look();
+  const all = await stage('start-failed', async () => withNews(await settleEvery({ wait: false }))), { odd, part } = looks(), far = await part(() => steps.settleAll()), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; firstKeys.unshift(...odd); backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(), read = new Set<string>(); let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
@@ -767,8 +768,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (rs.some(steps.covers)) void steps.settleAll().then((far) => { if (far.length) tellRows(far); }, () => {}); // "2 of 3"
     if (!now[other].length) { if (which === 'calls' || !none) change(rs); return; }
     const before = now[other];
-    const open = new Set((await (other === 'calls' ? guard : deploys.guard!).pending().catch(() => ({ entries: [] as { id: string }[] }))).entries.map((e) => e.id));
-    now[other] = now[other].filter((x) => x.entry === undefined || !before.includes(x) || open.has(x.entry.id)); // (a row that came meanwhile is newer than that list)
+    const g = other === 'calls' ? guard : deploys.guard!, open = await listAll({ list: () => g.pending() }).then((p) => new Set(p.entries.map((e) => e.id)), () => null); // (null: not known now: they stay)
+    now[other] = now[other].filter((x) => x.entry === undefined || !before.includes(x) || !open || open.has(x.entry.id)); // (a row that came meanwhile is newer than that list)
     change([...now.calls, ...now.deploys]);
   }
   const watch = guard.watch({
@@ -791,7 +792,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       for (let free = 0, landed = 0; free < 2;) { // (twice: its entry may not be written yet)
         await new Promise((r) => { const x = setTimeout(r, Math.min(1_000, (t.pollMs ?? 1_000) * 5)); (x as { unref?: () => void }).unref?.(); });
         if (over()) return;
-        const open = (await guard.pending()).entries.filter((x) => lockKeyOf(x.key) === slot && !isSideKey(x.key));
+        const open = (await pendingAll()).entries.filter((x) => lockKeyOf(x.key) === slot && !isSideKey(x.key));
         for (const x of open) seen.add(x.id);
         if (open.some((x) => x.landed !== undefined)) { landed ||= performance.now(); if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue; } // the other tab is gone and it landed: the watch tells it, with its own sentence. (Not at once: a tab that has told it takes it out a moment later, I206)
         free = open.length ? 0 : free + 1;
@@ -930,7 +931,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
 
   async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
-    await telling.now(); const r = await backups.restoreBackup(file, code); await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)); return r;
+    await telling.now(); const r: RestoreResult = await backups.restoreBackup(file, code).catch((error) => ({ ok: false, advice: unreadStore(error, lang), error })); await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)); return r;
   }
   /** brought: something came in, also where another part of the file did not. */
   async function afterRestore(brought: boolean): Promise<void> {
@@ -990,7 +991,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       if (toCome) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
       { const no = await inOld(); if (no) return no; }
       if (adopt && !fresh && !sinceSeen.has(looked)) { // I210
-        const open = () => guard.pending().then((p) => p.entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === id && e.landed === undefined));
+        const open = () => pendingAll().then((p) => p.entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === id && e.landed === undefined));
         const put = (state: unknown, was: string) => vault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; }, { keep: true, shape: 0 }); // (as at the first move: of no version)
         const choose = await sinceAdopted({ ...old, open, put }, spec.contractAddress, id, adopt as Adopt, asked);
         if (choose) return { ok: false, advice: oldStoreChanged(ctx), error: new Error('call-guard/start: the old store changed since its data was moved (the older version of the app was used): choose(\'here\') or choose(\'old\')'),

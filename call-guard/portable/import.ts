@@ -13,7 +13,7 @@
 // when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
-import { again, JournalNotReadError } from '../src/core/again.ts';
+import { again, listAll } from '../src/core/again.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
@@ -236,7 +236,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   if (p.source.scope !== scope) { p = respelled(p, scope); c = await verifyContents(p, password, keys); } // I232: checked as it was made, and once more under the names it has here
 
   // device facts for verdict 3
-  const pend = await again(async () => { const p = await ctx.guard.pending(); if (p.unreadable.some((u) => u.retry)) throw new JournalNotReadError('a read error'); return p; }); // I334: thrown: nothing is judged from what could not be read
+  const pend = await listAll({ list: () => ctx.guard.pending() }); // I334: thrown: nothing is judged from what could not be read
   const open = new Map<string, DeviceEntry | null>();
   for (const e of pend.entries) open.set(e.key, e);
   for (const u of pend.unreadable) open.set(u.key, null);

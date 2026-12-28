@@ -495,6 +495,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const behind = (d: KeyMeta, c: KeyMeta): boolean => d.root === c.root && (d.lineage === c.lineage ? d.generation < c.generation
     : c.ancestry.some((p) => p.lineage === d.lineage && d.generation <= p.generation) && !d.ancestry.some((p) => p.lineage === c.lineage && p.generation >= c.generation));
   const looked = new Set<string>();
+  /** I333: a write that was not taken, and its copy could not go back at that moment: it goes with the next look, or this page would work with the value that is stored and the next one with the one that was refused. */
+  const unwound = new Map<string, (is: { meta: KeyMeta | null; state: unknown }) => Promise<void>>();
   /** Copies of a store that has nothing under their name, while the network is not known: not judged yet, so a first write here keeps them (I82). */
   const unjudged = new Map<string, StateCopy>();
   /**
@@ -505,6 +507,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const settle = async (slot: Slot, how: 'access' | 'import' = 'access'): Promise<{ meta: KeyMeta | null; state: unknown }> => {
     let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
     if (!copies) return was;
+    const undo = unwound.get(slot.key); if (undo) { await undo(was); unwound.delete(slot.key); }
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
     const c = await askCopy(copyKey(slot));
     if (!c) { looked.add(slot.key); if (was.meta) await putCopy(slot, was.meta, was.state); return was; }
@@ -565,7 +568,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     await putCopy(slot, next, value, blind ? undefined : now);
     try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); if (blind && now) await putCopy(slot, m, value, now); return m; }
     catch (e) { // not accepted: the copy goes back too, else the next page would bring in a value that was never stored
-      try { const s = await slot.read(); await putCopy(slot, base ?? { ...next, stateHash: ABSENT, tombstone: true }, s, had); } catch { /* the store does not answer: the write is as open as the caller's error says */ }
+      try { const s = await slot.read(); await putCopy(slot, base ?? { ...next, stateHash: ABSENT, tombstone: true }, s, had); } catch { unwound.set(slot.key, (is) => putCopy(slot, is.meta ?? base ?? { ...next, stateHash: ABSENT, tombstone: true }, is.state, had)); /* the store does not answer: before the next answer about this value (I333) */ }
       throw e;
     }
   };

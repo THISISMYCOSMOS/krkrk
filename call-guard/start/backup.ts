@@ -137,7 +137,7 @@ export function shareSheet(n: any = (globalThis as any).navigator): ShareSheet |
 export interface BackupDeps {
   name: string; networkId: string; era?: string;
   vault: Vault; journal: JournalStore; locks: LockManagerLike;
-  guard: Omit<GuardLike, 'pending'> & { pending(): Promise<{ entries: ReadonlyArray<EntryInfo>; unreadable: ReadonlyArray<{ key: string }> }> };
+  guard: Omit<GuardLike, 'pending'> & { pending(): Promise<{ entries: ReadonlyArray<EntryInfo>; unreadable: ReadonlyArray<{ key: string; error?: string; retry?: true }> }> };
   /** The journal of deployments (start/deploy.ts, I64): recorded(), null when this device has none; journal(), made if it has to be. */
   deploys: { recorded(): Promise<JournalStore | null>; journal(): JournalStore | null; reconcile(): Promise<ReadonlyArray<{ entry?: { id: string }; outcome: string }>> };
   /** Where the network is read (portable's anchor). */
@@ -478,6 +478,7 @@ export function createBackups(d: BackupDeps) {
   /** A promise of the file system or a store, for FILE_MS at most. at: for an envelope that is made and written there. */
   const within = <T, E>(p: Promise<T>, late: () => E, ms = FILE_MS, ...at: Where[]): Promise<T | E> => { let t: ReturnType<typeof setTimeout>; const left = patience(ms, ...at); return Promise.race([p, new Promise<E>((r) => { const over = () => { if (at.length && left() > 0) t = setTimeout(over, left()); else r(late()); }; t = setTimeout(over, ms); })]).finally(() => clearTimeout(t)); };
   const written = async (at?: Where) => { const to = at ?? whereOf(await read().catch(() => null)); return within(writeAuto(), () => null, FILE_MS, to); };
+  const pendingAll = () => listAll({ list: () => d.guard.pending() }); // (I334)
   const recordedAll = async () => { const j = await d.deploys.recorded(); return j && listAll(j); };
   /** I200: a request without private state that is with the wallet or the chain, or landed and nobody was told of it. */
   const waits = (e: JournalEntry) => !otherScope(e, vault.scope) && e.privateStateId === '' && (e.phase === 'submitting' || e.phase === 'submitted');
@@ -591,7 +592,7 @@ export function createBackups(d: BackupDeps) {
     // the permission of the folder ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && !at.again && d.auto && k?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000);
     if (!why) { if (asks(k).length) askNow(k); return; }
-    const open = at.open ? await at.open() : at.deploy ? ((await recordedAll())?.entries ?? []).some((e) => !otherScope(e, vault.scope)) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
+    const open = at.open ? await at.open() : at.deploy ? ((await recordedAll())?.entries ?? []).some((e) => !otherScope(e, vault.scope)) : (await pendingAll()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
     if (!open) throw stop(why, why.what !== 'notWritten');
   }
   /** Why nothing could be written, for a request that does not go without it. */
@@ -764,7 +765,7 @@ export function createBackups(d: BackupDeps) {
       if (how === 'store' && !stock) return no({ code: 'app-config' });
       if (how === 'store' || how === 'window') {
         if (how === 'window') { const first = here?.other === 'folder' ? null : await warn(await known(1_000)), not = first ?? await pick(); if (not) return no(not); } // (not longer: the browser opens the window only right after the press)
-        const code = await ownCode(), why = await into(how); if (!why) return yes(how);
+        const code = await ownCode(), why = await into(how); if (!why) return await yes(how);
         if (why !== OTHER) return no(why);
         const r = await restoreFrom(how, code, side); // another device wrote there last: this press makes this one the device that goes on
         return r.ok ? yes(how, r.advice) : { ok: false, advice: r.advice, ...(r.error === undefined ? {} : { error: r.error }) };
@@ -775,12 +776,12 @@ export function createBackups(d: BackupDeps) {
       }
       const first = await warn(await known()); if (first) return no(first); // another place for this device's backups does not make another device stop
       await ownCode();
-      if (!(await stored()).size) { await keep((k) => placed(decided(k), 'hand')); return yes('file'); }
+      if (!(await stored()).size) { await keep((k) => placed(decided(k), 'hand')); return await yes('file'); }
       const f = await fileNow(); if (!f.ok) return f;
       const sent = how === 'share' ? await shared(f.file) : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
       await keep((k) => placed(decided(k), 'hand')); handedOut(f.b.code, f.b.holds, f.b.was);
       await within(leave(), () => null, LATER_MS);
-      return yes(sent === 'shared' ? 'share' : 'file', !(await read())?.confirmed ? undefined : f.advice.code === 'backup-made' ? say({ code: 'backup-made', what: 'madeAgain', notes: f.notes }) : f.advice, f.file);
+      return await yes(sent === 'shared' ? 'share' : 'file', !(await read())?.confirmed ? undefined : f.advice.code === 'backup-made' ? say({ code: 'backup-made', what: 'madeAgain', notes: f.notes }) : f.advice, f.file);
     } catch (error) {
       // (I315: a reload helps no folder: the next press opens the window for one, see broke)
       const place = error instanceof StoreError ? how : undefined, s: Say | null = place === 'store' ? { code: 'backup-store-unreachable' } : place === 'window' && codeOfCause(error) !== 'storage-full' ? { code: 'backup-failed', what: 'folderRefused' } : null;
@@ -1019,7 +1020,7 @@ export function createBackups(d: BackupDeps) {
       const code = await readCode(typed);
       if (code === null) return { ok: false, advice: say({ code: 'backup-code-typo' }) };
       // a request that is over on the chain, and that nobody here has looked at yet, holds nothing up (I271)
-      if ((await d.guard.pending()).entries.length) await settledNow();
+      if ((await pendingAll()).entries.length) await settledNow();
       return await locks.request(LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock): Promise<RestoreResult> => {
         if (!lock) { writes = building.size > 0; return { ok: false, advice: say({ code: 'previous-call-open', what: 'restoreHeld' }) }; }
         const before = (await read())?.restoring;
