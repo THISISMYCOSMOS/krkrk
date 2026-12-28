@@ -6,13 +6,18 @@
 // Encrypted with the same password as the journal, under names that say nothing (HMAC). Not in a backup file: it holds nothing
 // the vault does not, except the one value the app replaced last (kept, I84).
 import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal } from '../src/seal.ts';
-import type { CopyStore, StateCopy } from '../vault/index.ts';
+import { CopyDamagedError, type CopyStore, type StateCopy } from '../vault/index.ts';
 
 const ROWS = 'copies', META = 'meta', STRICT = { durability: 'strict' } as IDBTransactionOptions;
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 const done = (t: IDBTransaction) => new Promise<void>((ok, bad) => { t.oncomplete = () => ok(); t.onerror = () => bad(t.error ?? new Error('transaction failed')); t.onabort = () => bad(t.error ?? new Error('transaction aborted')); });
 
-/** In IndexedDB. Opened at the first use; a database that cannot be opened makes every call throw, which the vault takes as "no copies". */
+/** What was read under this name; what does not open, or has another name in it, is damaged and nothing else is (I333). */
+export async function whole<T extends { name: string }>(name: string, open: () => Promise<T>): Promise<T> {
+  let c: T; try { c = await open(); } catch (e) { throw new CopyDamagedError(e); }
+  if (c?.name !== name) throw new CopyDamagedError(new Error('call-guard/start: a copy is not under its own name')); return c;
+}
+/** In IndexedDB. Opened at the first use; a database that cannot be opened makes every call throw, which the vault takes as no answer (I333). */
 export function idbCopies(dbName: string, password: string, idb: IDBFactory = (globalThis as any).indexedDB): CopyStore {
   let opened: Promise<{ db: IDBDatabase; seals: CryptoKey; tag: CryptoKey }> | undefined;
   const open = () => (opened ??= (async () => {
@@ -33,9 +38,7 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
     const { db, seals, tag } = await open(), name = await tagWith(tag, key);
     const raw = await req(db.transaction(ROWS).objectStore(ROWS).get(name + suffix));
     if (raw === undefined) return null;
-    const c = decode<{ name: string; copy: StateCopy }>(await unseal(seals, String(raw)));
-    if (c.name !== name + suffix) throw new Error('call-guard/start: a copy is not under its own name');
-    return c.copy;
+    return whole(name + suffix, async () => decode<{ name: string; copy: StateCopy }>(await unseal(seals, String(raw)))).then((c) => c.copy);
   };
   return {
     get: (key) => read(key, ''),
@@ -54,7 +57,7 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
 
 /** For tests and scripts without IndexedDB: the same contract in a Map given from outside (what a "disk" holds). */
 export function memoryCopies(disk: Map<string, string> = new Map()): CopyStore {
-  const read = (k: string) => { const v = disk.get(k); return v === undefined ? null : decode<StateCopy>(v); };
+  const read = (k: string) => { const v = disk.get(k); try { return v === undefined ? null : decode<StateCopy>(v); } catch (e) { throw new CopyDamagedError(e); } };
   return {
     get: async (key) => read(key), kept: async (key) => read(`${key}#kept`),
     async put(key, copy, kept) { const a = encode(copy), b = kept ? encode(kept) : undefined; disk.set(key, a); if (b !== undefined) disk.set(`${key}#kept`, b); else if (kept === null) disk.delete(`${key}#kept`); },

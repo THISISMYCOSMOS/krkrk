@@ -7,19 +7,32 @@
 // touches a lock file with content S without first making `<lock>.<name of S>.brk` with link(), which only one can. A content never
 // comes back (each carries a random name), so what is still there when the claim is held stays until its holder is done. A claim is a
 // lock file itself: when the process that holds it dies in between, the claim is broken in the same way.
-import { closeSync, fsyncSync, linkSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, linkSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+
+/** I332: all of it, or an error: writeSync() may write less than it was given (a disk that is nearly full) and says so only by its number. */
+export function writeAll(fd: number, text: string): void {
+  const b = Buffer.from(text, 'utf8');
+  for (let i = 0; i < b.length;) { const n = writeSync(fd, b, i); if (!(n > 0)) throw Object.assign(new Error('ENOSPC: nothing more could be written'), { code: 'ENOSPC', syscall: 'write' }); i += n; }
+}
+const quiet = (f: string) => { try { rmSync(f, { force: true }); } catch { /* a leftover under a name of its own; nothing reads it */ } };
+/** I332: `text`, whole, in a new file beside `f` under a name of its own. The one way a file is written here that somebody reads: it gets its name after this. */
+export function beside(f: string, text: string, sync = true, mode = 0o666): string {
+  const tmp = `${f}.${globalThis.crypto.randomUUID()}.tmp`, fd = openSync(tmp, 'wx', mode);
+  try { try { writeAll(fd, text); if (sync) fsyncSync(fd); } finally { closeSync(fd); } } catch (err) { quiet(tmp); throw err; }
+  return tmp;
+}
+/** I332: `f` holds `text` from now on, or what it held before. */
+export function replaceFile(f: string, text: string, sync = true, mode?: number): void { const tmp = beside(f, text, sync, mode); try { renameSync(tmp, f); } catch (err) { quiet(tmp); throw err; } }
 
 export const readOrNull = (f: string) => { try { return readFileSync(f, 'utf8'); } catch (err: any) { if (err?.code === 'ENOENT') return null; throw err; } };
 
 /** Write data to a unique tmp file next to `final` (fsynced if sync), then link it to `final`. false: `final` exists. */
 export function linkNew(final: string, data: string, sync: boolean): boolean {
-  const tmp = `${final}.${globalThis.crypto.randomUUID()}.tmp`;
-  const fd = openSync(tmp, 'wx');
-  try { writeSync(fd, data); if (sync) fsyncSync(fd); } catch (err) { rmSync(tmp, { force: true }); throw err; } finally { closeSync(fd); }
+  const tmp = beside(final, data, sync);
   try { linkSync(tmp, final); return true; }
   catch (err: any) { if (err?.code === 'EEXIST') return false; throw err; }
-  finally { rmSync(tmp, { force: true }); }
+  finally { quiet(tmp); } // (not thrown: the link is there, and whoever asked for it has to know that)
 }
 
 /** The name of a lock's content: the random one it carries, or a hash of what somebody else wrote there. */

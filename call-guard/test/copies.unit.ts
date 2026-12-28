@@ -121,13 +121,15 @@ await check('I84: the value kept beside the last one cannot be read for a moment
 });
 await check('I304, I81: a value that is gone, or older than its copy, while the second place does not answer: it is not taken for removed, and comes back when it answers', async () => {
   { const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); await p.save(); d.level = d.level.filter(([k]) => !(k.includes(ID) && !/__cg|meta/i.test(k))); const n = d.level.length;
-    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 1; const first = await q.v.forContract(A).get(ID).then((x) => x, (e: Error) => e.name); assert.ok(o.n === 0, `${n} rows`); assert.equal(first, 'UnknownError', 'nobody says that nothing is there'); assert.deepEqual(await q.v.open(A, ID), at(1)); }
+    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 3; const first = await q.v.forContract(A).get(ID).then((x) => x, (e: Error) => e.name); assert.ok(o.n === 0, `${n} rows`); assert.equal(first, 'UnknownError', 'nobody says that nothing is there'); assert.deepEqual(await q.v.open(A, ID), at(1)); }
   { const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); const old = await p.save(); await p.v.forContract(A).set(ID, at(2)); d.level = old;
-    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 1; assert.deepEqual(await q.v.open(A, ID), at(1)); assert.equal(o.n, 0); assert.deepEqual(await q.v.open(A, ID), at(2), 'asked again'); }
+    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 3; assert.equal(await q.v.open(A, ID).then((x) => (x as { n: number }).n, (e: Error) => e.name), 'UnknownError', 'I333: an older value is not handed out as the last one'); assert.equal(o.n, 0); assert.deepEqual(await q.v.open(A, ID), at(2), 'asked again'); }
+  { const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); const old = await p.save(); await p.v.forContract(A).set(ID, at(2)); d.level = old;
+    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 1; assert.deepEqual(await q.v.open(A, ID), at(2), 'one question without an answer is asked again at once'); }
 });
 await check('I242: a damaged value whose copy does not answer at the moment does not make room for a backup: its copy has it, and it is there at the next look', async () => {
   const d = new Disk(), p = await d.open(), ref = { contractAddress: A, privateStateId: ID }; await p.v.create(A, ID, at(1)); await p.save(); const spoil = () => { d.level = d.level.map(([k, v]) => [k, k.includes(ID) && !/__cg|meta/i.test(k) ? `${v.slice(0, 60)}${v[60] === 'A' ? 'B' : 'A'}${v.slice(61)}` : v]); }; spoil();
-  const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 1; assert.equal(await q.v.dropDamaged(ref).then(String, (e: Error) => e.name), 'UnknownError'); assert.equal(o.n, 0); assert.deepEqual(await q.v.open(A, ID), at(1));
+  const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 3; assert.equal(await q.v.dropDamaged(ref).then(String, (e: Error) => e.name), 'UnknownError'); assert.equal(o.n, 0); assert.deepEqual(await q.v.open(A, ID), at(1));
 });
 await check('I82: a first state written while the lost one cannot be judged yet (offline) keeps the lost one', async () => {
   const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); d.level = []; d.genesis = null;

@@ -70,6 +70,8 @@ export interface StateCopy { meta: KeyMeta; network?: NetworkIdentity; value?: u
  * I80-I82: a second place for every value the vault accepts, on disk before the vault's own write. The official Level store
  * writes with the browser's relaxed durability: after a power cut its last writes can be gone although they were read back,
  * and a landed state with them. Written under the key's lock. A failing put() does not stop a write (it is then as without copies).
+ * I333: a get() that throws CopyDamagedError says that what is there is no copy any more; any other error is "no answer": the vault asks again and then
+ * throws it, since a value that is behind its copy would be given out as the last one.
  */
 export interface CopyStore {
   get(key: string): Promise<StateCopy | null>;

@@ -16,8 +16,9 @@ import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
 import { graphqlError, httpError } from '../src/chain/schema.ts';
 import { isDamaged } from '../src/core/errors.ts';
-import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
+import { seal, deriveKey, newSalt, encode, decode } from '../src/seal.ts';
 import { useBuffer } from '../src/core/codec.ts';
+import { asPressed } from '../src/core/request.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
 import { webLocks } from './locks.ts';
@@ -40,7 +41,11 @@ interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
 type AnyMeta = KeyMeta | ProvisionalMeta;
 const isProv = (m: AnyMeta): m is ProvisionalMeta => (m as ProvisionalMeta).provisional === true;
 const shaped = (m: KeyMeta, n: number | undefined): KeyMeta => { if (n === undefined || (m.shape ?? 0) === n) return m; const { shape: _s, ...o } = m; return n > 0 ? { ...o, shape: n } : o; };
+/** I333: the names of what an answer that is no copy (any more) throws: CopyDamagedError, and WebCrypto's and JSON's own for a CopyStore of the app's. */
+const NO_COPY = new Set(['CopyDamagedError', 'WrongPasswordError', 'OperationError', 'InvalidCharacterError', 'SyntaxError']);
 const strip = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest; };
+/** I337 (as I313): the value as it is when it is given. What is written takes many steps, and the app may go on with its object meanwhile: the copy, the row and the value would each hold another one. */
+const asGiven = <T>(v: T): T => (v === null || v === undefined || uncarried(v) ? asPressed(v) : decode<T>(encode(v)));
 const sameNet = (a?: NetworkIdentity, b?: NetworkIdentity) => !!a && !!b && a.genesis === b.genesis && a.networkId === b.networkId && !(a.origin && b.origin && a.origin !== b.origin);
 const normGenesis = (g: string) => String(g).toLowerCase().replace(/^0x/, '');
 
@@ -299,11 +304,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     try { await opts.copies!.put(asideKey(row), { meta: { v: 2, root: 'row', lineage: 'row', generation: n, ancestry: [], stateHash: 'row', updatedAt: new Date().toISOString() }, ...(header?.network ? { network: header.network } : {}), value: { is: value } }); lacking.delete(row); }
     catch (e) { lacks(row, e, row, () => copyAgain(row)); }
   };
-  /** The place of the copies did not answer (IndexedDB, the disk); any other error: what is there is no copy any more. */
-  const silent = (e: any) => e?.syscall !== undefined || (typeof DOMException !== 'undefined' && e instanceof DOMException && !['OperationError', 'InvalidCharacterError'].includes(e.name));
+  /**
+   * I333: what the second place has under this name. null: nothing, or something that was read and is no copy any more (NO_COPY). Every other error is no answer, whatever it is
+   * called: asked again for a moment, then thrown. Nobody can say then whether the store has gone back behind its copy, so nothing is given out and nothing is written on top of it.
+   */
+  const askCopy = async (key: string): Promise<StateCopy | null> => {
+    for (let i = 0; ; i++) try { return await opts.copies!.get(key); } catch (e) { if (NO_COPY.has(String((e as Error | null)?.name))) return null; if (i === 2) throw e; await new Promise((r) => setTimeout(r, 20 + 60 * i)); }
+  };
   /** I242: a row of the vault's own that is damaged, as its copy has it; none: the error. */
   const ofCopy = async <T>(row: string, e: unknown, net: NetworkIdentity | null | undefined = whose()): Promise<T> => {
-    const c = isDamaged(e) && opts.copies ? await opts.copies.get(asideKey(row)).catch(() => null) : null, is = (c?.value as { is?: T } | undefined)?.is;
+    const c = isDamaged(e) && opts.copies ? await askCopy(asideKey(row)) : null, is = (c?.value as { is?: T } | undefined)?.is;
     if (is === undefined || is === null || (c!.network && net && !sameNet(c!.network, net))) throw e;
     emit({ kind: 'warning', code: 'damaged', detail: `the row ${row} could not be opened although the key is right (damaged); it was put back from its copy` }); return is;
   };
@@ -383,11 +393,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   });
   /** Names that only the copy has are taken in: settle() says of each whether its value comes back (I81). */
   const mendIndex = () => allShared(() => indexLock(async () => {
-    let was: IndexRow | undefined; try { was = ((await opts.copies!.get(asideKey(ROW.index)))?.value as { is?: IndexRow } | undefined)?.is; } catch { return; }
+    const was = ((await askCopy(asideKey(ROW.index)))?.value as { is?: IndexRow } | undefined)?.is; // (no answer: the vault does not open, or whoever asks for all names would not hear of the ones only the copy has)
     const idx = await readIndex(), all: IndexRow = { ...idx, keys: [...idx.keys, ...(was?.keys ?? []).filter((x) => !idx.keys.some((y) => y.key === x.key))], signing: [...new Set([...idx.signing, ...(was?.signing ?? [])])] };
     const n = (x?: IndexRow) => (x ? x.keys.length + x.signing.length : 0);
     if (n(all) > n(idx)) await writeRow(ROW.index, all); if (n(all) > n(was)) await copyAside(ROW.index, 1, all);
-    const h = (await opts.copies!.get(asideKey(ROW.header)).catch(() => null))?.value as { is?: VaultHeader } | undefined; if (h?.is === undefined || H(h.is) !== H(header)) await copyAside(ROW.header, 1, header); // I304 (a store of before)
+    const h = (await askCopy(asideKey(ROW.header)))?.value as { is?: VaultHeader } | undefined; if (h?.is === undefined || H(h.is) !== H(header)) await copyAside(ROW.header, 1, header); // I304 (a store of before)
   }));
 
   // ---- slots: a state key (contract, id) or a signing key (contract).
@@ -452,7 +462,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const out = how === 'access';
       // I304: gone alone, with its row still naming it, and the copy is of that very point: lost. Once per page, as I81: what is taken away while the page is open is taken away
       if (out && h === ABSENT && opts.copies && !looked.has(slot.key)) {
-        const c = await opts.copies.get(copyKey(slot)).catch((x) => { if (silent(x)) throw x; return null; }); // (it does not answer now: nobody can say that the value is gone)
+        const c = await askCopy(copyKey(slot)); // (it does not answer now: nobody can say that the value is gone)
         if (c && c.meta.lineage === m.lineage && c.meta.generation === m.generation && c.meta.stateHash === m.stateHash && H(c.value) === m.stateHash) {
           await slot.write(c.value); emit({ kind: 'warning', code: 'rolled-back', key: slot.key, generation: m.generation, detail: 'the store had lost this value and still had its row; it was put back from its copy' }); return { meta: m, state: c.value };
         }
@@ -495,8 +505,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
     if (!copies) return was;
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
-    let c: StateCopy | null;
-    try { c = await copies.get(copyKey(slot)); } catch (x) { if (!silent(x)) looked.add(slot.key); return was; } // unreadable: as without copies, the next write replaces it; no answer: asked again at the next look
+    const c = await askCopy(copyKey(slot));
     if (!c) { looked.add(slot.key); if (was.meta) await putCopy(slot, was.meta, was.state); return was; }
     const same = was.meta && was.meta.lineage === c.meta.lineage && was.meta.generation === c.meta.generation && was.meta.stateHash === c.meta.stateHash;
     if (same) { looked.add(slot.key); return was; }
@@ -524,9 +533,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * I242: the value, or its row, cannot be opened although the key is right: it is damaged. The copy takes its place when it is the value of that very point, or of a
    * later one (it is written first, I80); with a damaged row, when there is no readable value that says otherwise. Else the error: nothing is guessed.
    */
-  const unasked = new WeakMap<object, unknown>(); // the damage -> what the second place threw instead of an answer: it can have the value
   const mended = async (slot: Slot, e: unknown): Promise<{ meta: KeyMeta | null; state: unknown }> => {
-    const c = copies ? await copies.get(copyKey(slot)).catch((x) => { if (silent(x)) unasked.set(e as object, x); return null; }) : null, net = whose();
+    const c = copies ? await askCopy(copyKey(slot)) : null, net = whose(); // (no answer: it can have the value, so nobody says that it is damaged for good)
     if (!c || c.meta.stateHash === OPAQUE || (c.meta.stateHash !== ABSENT && H(c.value) !== c.meta.stateHash) || (c.network && (!net || !sameNet(c.network, net)))) throw e;
     const points = await pointsOf(slot), h = points === undefined ? await slot.read().then(H, (x) => { if (isDamaged(x)) return undefined; throw x; }) : undefined;
     if (points === undefined ? h !== undefined && h !== c.meta.stateHash : points.length > 0 && !points.some((m) => (m.lineage === c.meta.lineage && m.generation === c.meta.generation && m.stateHash === c.meta.stateHash) || behind(m, c.meta))) throw e;
@@ -538,7 +546,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const dropDamaged = async (slot: Slot): Promise<boolean> => {
     await beforeWrite();
     return withKey(slot, async () => {
-      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; if (unasked.has(e as object)) throw unasked.get(e as object); }
+      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; }
       await slot.del(); await delRow(slot.metaRow); looked.add(slot.key); if (copies) await putCopy(slot, fresh(ABSENT), null, null);
       emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'a value that could not be opened (damaged) was removed, because a backup of it is being brought in' }); return true;
     });
@@ -581,7 +589,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   };
   const writeSlot = async (slot: Slot, value: unknown, via: Via) => {
     await beforeWrite();
-    carried(slot, value, true); // (set() of the official provider: midnight-js calls it after the call is on chain)
+    value = asGiven(value); carried(slot, value, true); // (set() of the official provider: midnight-js calls it after the call is on chain)
     return withKey(slot, async () => {
       await assertNetwork(); let meta: KeyMeta | null;
       try { ({ meta } = await settle(slot)); } catch (e) { if (!isDamaged(e)) throw e; meta = (await pointsOf(slot))?.[0] ?? null; emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'the stored value could not be opened (damaged); the new one is written over it' }); } // I242
@@ -706,7 +714,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     signingKeyMeta: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; }); },
     listSigningKeys: () => allShared(async () => {
       const out: string[] = [];
-      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); try { if ((await keyLock(slot.lock, () => settle(slot))).meta === null) continue; } catch { /* it cannot be read: named all the same, signingKeyMeta() says why */ } out.push(a); }
+      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); try { if ((await keyLock(slot.lock, () => settle(slot))).meta === null) continue; } catch (x) { if (!isDamaged(x)) throw x; /* named all the same, signingKeyMeta() says why */ } out.push(a); }
       return out;
     }),
     importSigningKeyRecord: (a, key, point, expect, mode) => importInto(signingSlot(addrOf(a)), key, point, expect, mode, 'importSigningKeyRecord'),
@@ -732,7 +740,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
 
   const createIn = async (contractAddress: string, privateStateId: string, initial: unknown, shape = 0): Promise<{ state: unknown; meta: KeyMeta }> => {
     if (initial === null || initial === undefined) throw new InvalidArgumentError('call-guard vault: create() needs a state (null / undefined would be a removal)');
-    const slot = stateSlot(addrOf(contractAddress), privateStateId);
+    const slot = stateSlot(addrOf(contractAddress), privateStateId); initial = asGiven(initial);
     carried(slot, initial, false);
     await refreshNet();
     return withKey(slot, async () => {
@@ -749,8 +757,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       await assertNetwork();
       const { meta, state } = await settle(slot);
       if (o?.mustExist && (state === null || state === undefined)) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);
-      const next = await fn(state ?? null, meta);          // fn throws -> nothing written
-      if (next !== state) carried(slot, next, landed);
+      const made = await fn(state ?? null, meta), next = asGiven(made);          // fn throws -> nothing written
+      if (made !== state) carried(slot, next, landed);
       if (o?.keep && meta && meta.stateHash !== OPAQUE && meta.stateHash === H(next) && (o.shape === undefined || o.shape === (meta.shape ?? 0))) return { state: next, meta }; // the same value: no change to keep the one before for
       return { state: next, meta: await writeSettled(slot, meta, shaped(nextOf(meta, H(next), o?.by), o?.shape), next === null || next === undefined ? 'remove' : 'write', next, o?.keep ? { state } : undefined) };
     });
@@ -764,8 +772,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const settleRecord = async <T>(name: string, cur: T | null): Promise<{ cur: T | null; n: number }> => {
     const n = await countOf(name);
     if (looked.has(`r~${name}`)) return { cur, n };
-    let c: StateCopy | null; const done = () => { looked.add(`r~${name}`); };
-    try { c = await copies!.get(asideKey(ROW.r(name))); } catch { done(); return { cur, n }; } // unreadable: the next write replaces it
+    const c = await askCopy(asideKey(ROW.r(name))), done = () => { looked.add(`r~${name}`); };
     const at = c?.meta.generation ?? 0, is = (c?.value as { is?: T } | undefined)?.is ?? null;
     if (at < n || (at === n && (cur !== null || is === null))) { // (I304: a record is never taken away, so where its number stands without it, it was lost)
       done(); if (cur === null || (c && at === n && sameRecord(cur, is))) return { cur, n };
@@ -852,7 +859,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const look = async (slot: Slot) => { const { meta, state } = await withKey(slot, () => settle(slot)); return saw(slot.key, state === undefined ? null : state, meta); };
       const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const n = mine(slot), r = await updateSlot(slot, (cur, meta) => { fits(slot, meta); return fn(cur, meta); }, { ...o, keep: true, ...(n === undefined ? {} : { shape: n }) }, given?.landed?.() ?? false); return saw(slot.key, r.state, r.meta); };
       /** A value put where one may be: only over the one this view knows, or the same one again. */
-      const put = (slot: Slot, v: unknown) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
+      const put = (slot: Slot, given: unknown, v = asGiven(given)) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
       const at = (a: string, id: string) => { if (own(id)) throw new InvalidArgumentError(`call-guard vault: "${id}" is not the app's: it belongs to what keeps its requests`); return stateSlot(addrOf(a), id); };
       const clear = async (a?: string) => { for (const e of (await vault.list()).entries) if ((a === undefined || e.contractAddress === a) && !own(e.privateStateId)) await change(stateSlot(e.contractAddress, e.privateStateId), () => null); };
       const app: Vault = Object.create(vault, {
@@ -888,7 +895,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const idx = await readIndex(); const entries: IndexEntry[] = []; const unreadable: string[] = [];
       for (const e of idx.keys) {
         const slot = stateSlot(e.contractAddress, e.privateStateId);
-        try { if ((await keyLock(slot.lock, () => settle(slot))).meta) entries.push(e); } catch { unreadable.push(e.key); }
+        try { if ((await keyLock(slot.lock, () => settle(slot))).meta) entries.push(e); } catch (x) { if (!isDamaged(x)) throw x; unreadable.push(e.key); } // (I332: only what was read and is damaged)
       }
       return { entries, unreadable };
     }),
@@ -896,7 +903,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const idx = await readIndex(), out: Held[] = [];
       for (const [slot, address] of [...idx.keys.map((e) => [stateSlot(e.contractAddress, e.privateStateId), e.contractAddress] as const), ...(signingMode === 'include' ? idx.signing.map((a) => [signingSlot(a), a] as const) : [])]) {
         if (halt?.()) throw new Error('call-guard vault: stopped');
-        const m = await keyLock(slot.lock, () => settle(slot)).then((r) => r.meta, () => null); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
+        const m = await keyLock(slot.lock, () => settle(slot)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
       }
       return out;
     }),
@@ -1010,7 +1017,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       return allShared(() => keyLock(`r~${name}`, async () => {
         let n = 0, cur = await ofOurs(() => readRow<T>(ROW.r(name))).catch(async (e) => {
           let is: T; try { is = await ofCopy<T>(ROW.r(name), e); } catch (x) {
-            if (!o.anew || !isDamaged(x)) throw x; if (copies) await copies.get(asideKey(ROW.r(name))).catch((y) => { if (silent(y)) throw y; }); // (a copy that only does not answer now can have it)
+            if (!o.anew || !isDamaged(x)) throw x; // (a copy that only does not answer now can have it: ofCopy() threw that)
             await delRow(ROW.r(name)); emit({ kind: 'warning', code: 'damaged', detail: `the record "${name}" could not be opened although the key is right (damaged), and has no copy: it begins anew` }); return null;
           }
           await writeRow(ROW.r(name), is); return is;
