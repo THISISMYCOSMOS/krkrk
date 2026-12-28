@@ -81,8 +81,8 @@ export class World extends Together {
   env(d: PayDevice, f: Fault, hooks: Hooks) {
     const w = this, sdk = sdkOf(w.io, hooks) as any, tools = w.keys.tools(), chain = chainOf(w.io);
     // an address is taken once: of two transactions that deploy it the second one in a block failed
-    const first = (id: string) => { const m = w.deploys.find((x) => x.tx === id); return !m || !w.deploys.some((x) => x.address === m.address && x.tx !== id && (w.io.read().landed[x.tx] ?? Infinity) < (w.io.read().landed[id] ?? Infinity)); };
-    const real = async (ids: string[]) => { const best = ids.find((id) => w.io.read().landed[id] !== undefined && first(id)), a: any = await chain.observe(best ? [best] : ids); return a.found && !first(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' } } : a; };
+    const first = (id: string) => { const m = w.deploys.find((x) => x.tx === id); return !m || !w.deploys.some((x) => x.address === m.address && x.tx !== id && (statuses.get(x.tx) ?? 'SucceedEntirely') === 'SucceedEntirely' && (w.io.read().landed[x.tx] ?? Infinity) < (w.io.read().landed[id] ?? Infinity)); };
+    const real = async (ids: string[]) => { const there = ids.filter((id) => w.io.read().landed[id] !== undefined && first(id)), best = there.find((id) => (statuses.get(id) ?? 'SucceedEntirely') === 'SucceedEntirely') ?? there[0], a: any = await chain.observe(best ? [best] : ids); return a.found && !first(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' } } : a; };
     return {
       copies: w.copies(d), find: (async (p: any, o: any) => { const r = await find(p, o); return { ...r, callTx: { ...r.callTx, vote: async () => { throw new Error('the unguarded handle was called'); } } }; }) as any, coin: () => f.account,
       sdk: { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {

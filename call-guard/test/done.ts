@@ -186,7 +186,7 @@ export function record(root: string, n: number, run: string, o: { log: string; c
   const file = join(w.root, `docs/status/records/${n}.json`), old = w.record(n)?.runs ?? []; mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify({ criterion: n, runs: [...old.filter((r) => r.run !== run), made] } satisfies RecordFile, null, 1)}\n`); return made;
 }
 /** The files a run of this name answers for. */
-function depsOf(c: Criterion, run: string): string[] {
+export function depsOf(c: Criterion, run: string): string[] {
   if (c.n === 13) return run === 'never-review' ? ['docs/status/cells.json'] : cellDeps(run); if ((c.n === 14 && run.startsWith('finder:')) || (c.n === 16 && (run.endsWith(':accept') || run === 'finders'))) return [...PRODUCT, ...DOCS];
   return c.needs.find((x) => (x.run.endsWith(':') ? run.startsWith(x.run) : x.run === run))?.deps ?? c.deps;
 }
