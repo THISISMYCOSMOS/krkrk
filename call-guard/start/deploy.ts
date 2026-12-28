@@ -13,6 +13,7 @@
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63);
 //   - one the wallet refused, pressed again, goes on as the same contract in a new transaction (start/again.ts, I73).
+import { elsewhereError } from './othertab.ts';
 import type { Press, ToldLog } from '../src/told.ts';
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { badProviders, ofContract } from '../src/providers.ts';
@@ -89,7 +90,7 @@ export interface DeployDeps {
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** afterwards() of start/soon.ts (I206). */
   /** I322: what was told on this device, and when. */
-  told: ToldLog;
+  told: ToldLog; /** I352: the person said OK to the row of this record. */ acked?: (id: string) => void;
   telling: { add(f: (() => Promise<void>) | null): void };
   attach: (spec: JoinSpec, version?: number) => Promise<JoinResult>;
   /** The watch's rows changed. */
@@ -247,7 +248,7 @@ export function createDeploys(d: DeployDeps) {
   /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. */
   const tell = (key: string, id: string) => d.telling.add(made!.told(null, { key, id }));
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
-  const acknowledged = async (key: string, id: string) => { const writes = made!.acknowledge(key, { id }).catch(() => { /* as above */ }); oks.add(writes); await writes; oks.delete(writes); };
+  const acknowledged = async (key: string, id: string) => { d.acked?.(id); const writes = made!.acknowledge(key, { id }).catch(() => { /* as above */ }); oks.add(writes); await writes; oks.delete(writes); };
   /** What this page is still writing down of an "OK": a deployment that is pressed right after it waits for that (I254, I322). */
   const oks = new Set<Promise<unknown>>();
 
@@ -397,9 +398,16 @@ export function createDeploys(d: DeployDeps) {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
         return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun, pressed)
-          : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
+          : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, elsewhereError('another deployment with this private state id is running (this page or another tab); this one was not sent', 'DeploymentOpenError'))))));
       } catch (error) { return notSent(error); } finally { running--; making.delete(begun.slot); seen?.over(begun.slot); }
     },
+    /** I352: for a press that was turned away: when the other tab is through, what is left of it, and whether what was told is it. */
+    elsewhere: (spec: DeploySpec) => ({
+      first: () => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'shared' }, () => {}),
+      open: async () => ((await (await known())?.pending())?.entries ?? []).filter((e) => own(e) && e.privateStateId === idOf(spec) && !e.refused),
+      same: (e: JournalEntry) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === idOf(spec),
+      held: (address: string) => deploymentAdvice('deployed', ctx, address, 'deployHeld'),
+    }),
     settle, view, quiet, look, tag,
     /** For a backup and a restore (I64). */
     recorded: async () => (made || await d.exists() ? d.journal() : null), journal: d.journal,

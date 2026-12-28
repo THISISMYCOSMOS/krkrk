@@ -94,8 +94,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The chain cannot be reached right now, so the check is on hold. Do not send the request again; it goes on by itself once the connection is back.',
   },
   'previous-call-open': {
-    ko: '앞 요청을 아직 확인하고 있어서 이번 요청은 보내지 않았어요. 앞 요청이 끝나면 다시 해 주세요.',
-    en: 'An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.',
+    ko: '앞 요청을 아직 확인하고 있어서 이번 요청은 보내지 않았어요. 앞 요청이 끝난 뒤, 이번 것이 그것과 다른 요청이면 다시 해 주세요.',
+    en: 'An earlier request is still being checked, so this one was not sent. Once the earlier one is done, please make this one again if it was a different request.',
   },
   'landed-but-changed': {
     ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
@@ -568,6 +568,16 @@ export const SAY = {
   earlierSaved: {
     ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
     en: 'The request you sent before got onto the chain and is saved on this device.',
+  },
+  /** I352: 'previous-call-open' where the earlier one is this very request: nobody is told to press it again. */
+  sameOpen: {
+    ko: '방금 누른 것과 같은 요청이 이미 진행 중이라 이번에는 보내지 않았어요. 다시 누르지 말고 결과를 기다려 주세요.',
+    en: 'This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.',
+  },
+  /** I352: 'saved': the same request, pressed in this tab too, went in from another one. */
+  sameElsewhere: {
+    ko: '다른 탭에서 보낸 같은 요청이 이미 반영됐어요. 이 탭에서 누른 것은 보내지 않았고, 다시 누르지 않아도 돼요. 한 번 더 하고 싶을 때만 다시 눌러 주세요.',
+    en: 'The same request went in from another tab. What you pressed in this tab was not sent, and there is no need to press again; press only if you want it once more.',
   },
   earlierLandedHeld: {
     ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
@@ -1442,6 +1452,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));
       if (r.advice.kind === 'show') return pick({ ...r, sendAgain: false });
     }
+    if (e.sameRequest || (s?.sameRequest && (s.outcome === 'pending' || s.outcome === 'busy'))) return pick({ advice: saying(auto('previous-call-open', c), 'sameOpen', c), sendAgain: false }); // I352
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
   if (e instanceof CallCancelledError) return pick({ advice: show('cancelled', c), sendAgain: true }); // I54: the person stopped it
@@ -1490,6 +1501,9 @@ export const oldStoreChanged = (c: AdviceContext): Advice => saying(show('change
 export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-failed', c), 'adoptFailed', c);
 /** I280 (start/adopt.ts). */
 export const oldCalls = (c: AdviceContext, unread: boolean): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), 'oldCallsOpen', c));
+
+/** I352: the request of another tab is over; same: it was this very one and went in (undefined: nobody can say whether it was). */
+export const otherTabDone = (c: AdviceContext, landed: boolean, same?: boolean): Advice => (landed ? saying(show('saved', c), same ? 'sameElsewhere' : 'earlierLandedUnknown', c) : show('previous-done', c));
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);

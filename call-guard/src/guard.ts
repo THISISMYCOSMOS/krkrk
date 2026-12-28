@@ -151,6 +151,8 @@ export interface DiscardRecord { key: string; action: 'discard' | 'force-discard
 export class PendingCallError extends NotSentError {
   entry: EntryInfo;
   settled?: SettleResult;
+  /** I352: only without `settled`: the request under way there is this very one. Left out: it is another one, or nobody can say. */
+  sameRequest?: true;
   constructor(entry: Partial<JournalEntry> | EntryInfo, why: string, settled?: SettleResult) {
     const info = entryInfo(entry as Partial<JournalEntry>);
     super(`call-guard: ${why} ("${info.circuitId}", journal ${String(info.id).slice(0, 8)}, phase ${info.phase}).`);
@@ -2157,8 +2159,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (r === BUSY) {
       poke('busy'); // B1: the holder may leave an entry behind (another tab or process): watch() looks again after offlineMs
       // I33: the one journal read whose failure is read as "none": it only names the other call in the message.
-      const other = await journal.get(key).catch(() => null);
-      throw new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)');
+      const other = await journal.get(key).catch(() => null), same = other && other.landed === undefined && sameRequest(other, requestOf(options.circuitId, options.args, options.requestId)) === true;
+      throw Object.assign(new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)'), same ? { sameRequest: true as const } : {});
     }
     return r;
   }
