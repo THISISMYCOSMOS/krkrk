@@ -4,6 +4,7 @@
 //   node test/stress/chaos.ts [--stories 300] [--seed 1] [--minutes 5] [--workers 2] [--features call,pay] [--faults kill,idx-lag] [--table] [--no-shrink] [--until-red]
 //   node test/stress/chaos.ts --seed 17 --aim '{"feature":"call"}' --verbose        that story alone, told event by event
 //   node test/stress/chaos.ts --story '<json>' [--verbose]                          the story as it was printed
+//   node test/stress/chaos.ts --found                                               the defects it found (found.json), told again: which of them are still there
 import '../virtual-clock.ts';
 import { here } from './per-tab.ts'; // (before the product)
 import type { Ev, Result, Story, Teller as Told } from './story.ts';
@@ -66,6 +67,7 @@ function table(s: Sum) {
   const all = rows.length * NAMES.length * SHAPES.length, seen = rows.reduce((n, f) => n + NAMES.reduce((m, x) => m + SHAPES.filter(([d, t]) => hit(f, x, `${d}x${t}`)).length, 0), 0), blind = rows.flatMap((f) => NAMES.filter((x) => !hit(f, x)).map((x) => `${f}+${x}`)); console.log(`cells feature x fault x (devices x tabs): ${seen} of ${all} seen; feature x fault never seen: ${blind.join(', ') || 'none'}`); console.log(`besides: ${DOES.map((x) => `${x} ${Object.entries(s.cells).filter(([k]) => k.split('|')[1] === `do-${x}` || k.split('|')[1] === x).reduce((n, [, v]) => n + v, 0)}`).join(', ')}`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (has('--found')) { let there = 0; for (const [id, s] of Object.entries(JSON.parse(readFileSync(new URL('./found.json', import.meta.url), 'utf8')) as Record<string, Story>)) { const r = await tell(s); if (r.bad.length) there++; console.log(`${r.bad.length ? 'there ' : 'gone  '} ${id}${r.bad.length ? `: ${r.bad[0].slice(0, 200)}` : ''}`); } console.log(`found: ${there} of them are there`); process.exit(there ? 1 : 0); }
   const one = val('--story') ?? (has('--aim') ? JSON.stringify(make(SEED, JSON.parse(val('--aim')!))) : undefined);
   if (one) { const s = JSON.parse(one.startsWith('@') ? readFileSync(one.slice(1), 'utf8') : one) as Story; if (has('--verbose')) console.log(JSON.stringify(s)); let r = await tell(s); if (r.bad.length && has('--shrink')) { const x = await shrink(s, kindOf(r.bad[0])); console.log(`    story (${x.events.length} of ${s.events.length} events): ${JSON.stringify(x)}`); r = await tell(x); } if (has('--verbose')) console.log(r.log.join('\n')); for (const b of r.bad) console.log(`RED ${b}`); console.log(r.bad.length ? `${r.bad.length} wrong` : `ok, ${r.presses} presses, allowed ${JSON.stringify(r.allowed)}`); process.exit(r.bad.length ? 1 : 0); }
   if (process.send && has('--child')) { const s = await work(SEED, num('--step', 1), { stories: STORIES, until: MINUTES ? MINUTES * 60 : Infinity }); process.send(s, () => process.exit(0)); await new Promise(() => {}); }
