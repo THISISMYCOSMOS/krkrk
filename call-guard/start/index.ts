@@ -693,7 +693,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
     entries: async () => (await journal.list()).entries.filter((e) => !guard.toldOf(e)), settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
-  const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
+  const inOrder = (rs: SettleResult[]): SettleResult[] => {
+    const out = [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
+    for (const x of rs) { const was = afterWhat.get(x.entry?.id ?? ''); if (!was?.length) continue; const i = out.indexOf(x), j = Math.max(...out.map((r, n) => (was.includes(r.entry?.id ?? '') ? n : -1))); if (j > i) { out.splice(j + 1, 0, x); out.splice(i, 1); } } // I357: what had landed before it, whatever the clock said
+    return out;
+  };
   /** here: told with the press that found it, which says itself which request it speaks of. */
   /** I245: a damaged entry of a journal is in the way for good, and nobody can read which request it was. The backup has that request: afresh beside it, not without it. */
   const lost = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void> }>(r: R): R => (asides && r.ok !== true && r.advice.code === 'unreadable' && !r.acknowledge ? Object.assign(r, { advice: { ...r.advice, text: (asides.how?.entry ?? SAY.entryGone)[lang] }, acknowledge: leave(asides, where).go }) : r);
@@ -716,15 +720,18 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
    * I145: "it did not land" is told until acknowledge(), or until a later request there came through. The journal has no entry of such a
    * request any more, while an older one that landed is told until acknowledged: that one would be the last word at the next opening.
    */
-  type News = { v: 1; gone: { r: SettleResult; deploy?: true }[] };
+  type News = { v: 1; gone: { r: SettleResult; deploy?: true; /** I357: what had landed there when this was noted (entry ids): only what is not among them came later. The clock of the device may have been set in between. */ before?: string[] }[] };
+  /** The same place: a private state, or the deployments of one contract (each has an address of its own). */
+  const sameSlot = (x: News['gone'][number], r: SettleResult) => (x.deploy ? deploys.mine(r) && r.entry!.privateStateId === x.r.entry!.privateStateId : r.key === x.r.key);
+  const afterWhat = new Map<string, readonly string[]>(); // by the entry id of a news: its `before`
   const isNews = (r: SettleResult) => r.outcome === 'dropped' && r.entry !== undefined && view(r).advice.code === 'did-not-land'; // (a refused one was told at its press)
   /** I317: a later one came through, whichever page finds that: a request on the same private state, or a deployment of the same contract (each has an address of its own). */
-  const overtaken = (x: News['gone'][number], rs: SettleResult[]) => rs.some((r) => r.outcome === 'stored' && r.entry !== undefined && r.entry.createdAt > x.r.entry!.createdAt && (x.deploy ? deploys.mine(r) && r.entry.privateStateId === x.r.entry!.privateStateId : r.key === x.r.key));
+  const overtaken = (x: News['gone'][number], rs: SettleResult[]) => rs.some((r) => r.outcome === 'stored' && r.entry !== undefined && sameSlot(x, r) && (x.before ? !x.before.includes(r.entry.id) : r.entry.createdAt > x.r.entry!.createdAt));
   const keepNews = async (rs: SettleResult[]): Promise<News['gone']> => {
     const what = ({ id, key, contractAddress, privateStateId, circuitId, createdAt, scope }: NonNullable<SettleResult['entry']>) => ({ id, key, contractAddress, privateStateId, circuitId, createdAt, ...(scope !== undefined ? { scope } : {}) });
-    const add = rs.filter(isNews).map((r) => ({ r: { key: r.key, entry: what(r.entry!), outcome: r.outcome, detail: r.detail, ms: 0, journal: 'removed', ...(r.reason !== undefined ? { reason: r.reason } : {}) } as SettleResult, ...(deploys.mine(r) ? { deploy: true as const } : {}) }));
+    const add = rs.filter(isNews).map((r) => ({ r: { key: r.key, entry: what(r.entry!), outcome: r.outcome, detail: r.detail, ms: 0, journal: 'removed', ...(r.reason !== undefined ? { reason: r.reason } : {}) } as SettleResult, ...(deploys.mine(r) ? { deploy: true as const } : {}) })).map((x) => ({ ...x, before: rs.filter((r) => r.outcome === 'stored' && r.entry !== undefined && (sameSlot(x, r) || (!x.deploy && !deploys.mine(r) && r.entry.contractAddress === x.r.entry!.contractAddress && r.entry.privateStateId === x.r.entry!.privateStateId))).map((r) => r.entry!.id) }));
     const kept = await vault.record<News>('news', (n) => { const more = add.filter((x) => !n?.gone.some((y) => y.r.entry!.id === x.r.entry!.id)), gone = [...(n?.gone ?? []), ...more].filter((x) => !overtaken(x, rs)); return more.length || gone.length !== (n?.gone.length ?? 0) ? { v: 1, gone: gone.slice(-20) } : undefined; }).catch(() => null);
-    return kept?.gone ?? add;
+    const all = kept?.gone ?? add; for (const x of all) if (x.before) afterWhat.set(x.r.entry!.id, x.before); return all;
   };
   const dropNews = (which: (r: SettleResult) => boolean) => vault.record<News>('news', (n) => (n?.gone.some((x) => which(x.r)) ? { v: 1, gone: n.gone.filter((x) => !which(x.r)) } : undefined)).then(() => {}, () => { /* told once more */ });
   const withNews = async (rs: SettleResult[]): Promise<SettleResult[]> => {
@@ -1011,7 +1018,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       }
       try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
-      let made = false; try { await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); made = true; await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
+      let made = false; try { await backups.startingAnew(spec.contractAddress, spec.privateStateId, initialPrivateState); await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); made = true; await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // a state is already stored: keep it (nothing was written) and join with it
         if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };

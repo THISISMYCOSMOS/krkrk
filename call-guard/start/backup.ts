@@ -19,11 +19,11 @@
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { bringBack, onlyRemoved } from './removed.ts';
-import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { keyOf, lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { sameRequest, type Request } from '../src/core/request.ts';
-import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { H, OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForFailure, backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
 import { folderStore, type AutoFolder, type AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
@@ -911,6 +911,10 @@ export function createBackups(d: BackupDeps) {
       const notes = open.some((e) => e.landed !== undefined && b.held.includes(lockKeyOf(e.key))) ? ['untold' as const] : [];
       return { ok: true, file, b, notes, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), notes }) };
   }
+  /** joinAsNew() is about to make this first state where nothing is stored: noted before it is there, for the page can die between the two (I358). */
+  async function startingAnew(address: string, id: string, state: unknown): Promise<void> {
+    try { if (!await vault.meta(address, id)) await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [keyOf(address.toLowerCase(), id, vault.scope)]: { address: address.toLowerCase(), hash: H(state) } } })); } catch { /* not noted: asked, as for any state of its own */ }
+  }
   /** joinAsNew() made this first state just now. */
   async function startedAnew(address: string, id: string): Promise<void> {
     try { const m = await vault.meta(address, id); if (m) await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [m.key]: { address: address.toLowerCase(), hash: m.stateHash } } })); } catch { /* not noted: a restore then leaves it alone */ }
@@ -1097,7 +1101,7 @@ export function createBackups(d: BackupDeps) {
 
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
-    makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
+    makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
 /** For takeOver(): '' when there is none. */
     code: async (): Promise<string> => (await read().catch(() => null))?.code ?? '',

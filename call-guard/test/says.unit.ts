@@ -181,5 +181,30 @@ test('I356: removed while a request is under way: the "OK" brings the data back 
 });
 test('I356: "I am new" after the app removed the data starts anew, as it says', async () => { const { x } = await removed('clearAll()'); const j = await x.p.s.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(j.ok); assert.equal((await stateOf(x.p)).secret, 'new'); x.w.stop(); });
 
+// ---------------------------------------------------------------- I357: the clock of the device was set back between two requests
+const setBack = (ms: number) => { const D = Date; class Back extends D { constructor(...a: any[]) { super(...((a.length ? a : [D.now() - ms]) as [any])); } static now() { return D.now() - ms; } } globalThis.Date = Back as any; return () => { globalThis.Date = D; }; };
+/** The page dies with the answer of the wallet to that press: nobody was told how it ended. */
+const untold = async (x: X, lands: boolean) => { x.w.later(!lands); await x.cut('landed'); if (!lands) expire(x.w.io); x.w.later(false); };
+for (const row of ['call', 'plain', 'batch', 'deploy']) for (const back of [0, 3_600_000]) {
+  test(`I357: ${row}: it did not land, was pressed again${back ? ' after the clock was set back' : ''} and landed, and nobody was told: the last thing said of it is that it is there, and nobody is told to do it again`, async () => {
+    const x = await begin(row); await untold(x, false); await x.again(); assert.deepEqual(x.p.s.recovered.map((r) => r.advice.code), ['did-not-land']); const undo = setBack(back);
+    try { await untold(x, true); await x.again(); const rs = x.p.s.recovered; assert.ok(rs.length); assert.ok(rs.every((r) => r.advice.code !== 'did-not-land' && !r.sendAgain), rs.map((r) => `${r.advice.code} ${r.pressedAt}`).join(' | ')); assert.equal(rs.at(-1)!.outcome, 'stored'); await x.again(); assert.ok(x.p.s.recovered.every((r) => !r.sendAgain)); await x.end(); } finally { undo(); } x.w.stop();
+  });
+}
+for (const row of ['call', 'batch']) for (const back of [0, 3_600_000]) test(`I357: ${row}: one landed and nobody was told, another one${back ? ' after the clock was set back' : ''} did not land: that is the last thing said, and it stays said`, async () => {
+  const x = await begin(row); await untold(x, true); await x.again(); const undo = setBack(back);
+  try { const r = await x.a.press(x.w, x.p, 2); void r; x.w.later(); await x.cut('landed', 2); expire(x.w.io); x.w.later(false); for (let i = 0; i < 2; i++) { await x.again(); const rs = x.p.s.recovered; assert.equal(rs.at(-1)?.advice.code, 'did-not-land', rs.map((q) => `${q.advice.code} ${q.pressedAt}`).join(' | ')); } } finally { undo(); } x.w.stop();
+});
+
+// ---------------------------------------------------------------- I358: "I am new", pressed by somebody who is not, and the page dies in the middle of it
+for (let cut = 0; cut < 14; cut++) for (const fail of [false, true]) test(`I358: joinAsNew() of a person who has a backup ${fail ? 'fails' : 'dies'} at write ${cut + 1}: the restore after it brings the backup, without a question`, async () => {
+  const x = await begin('call'); assert.ok((await x.press()).ok); await wait(100); const d = new PayDevice(x.w.bank, x.w.deploys); let q = await x.w.page(d); d.life.steps.length = 0; if (fail) { let n = 0; d.life.on = () => { if (n++ === cut) throw new Error('the disk said no'); }; } else d.life.at = cut;
+  await q.s.joinAsNew(SPEC, { votes: 0, secret: 'new' }).catch(() => {}); const died = d.life.dead; d.life.on = undefined; d.life.at = Infinity; if (died) q = await x.w.again(q); const r = await q.s.restoreBackup(null, x.w.code); assert.equal(r.advice.code, 'restored', r.advice.text); assert.deepEqual([(await stateOf(q)).votes, (await stateOf(q)).secret], [1, 's']); x.w.stop();
+});
+test('I358: a first state that a request was made on is not taken for one nobody used', async () => {
+  const x = await begin('call'); assert.ok((await x.press()).ok); await wait(100); const q = await x.w.page(new PayDevice(x.w.bank, x.w.deploys)), j = await q.s.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(j.ok); await rawVault(q.s.vault).forContract(SPEC.contractAddress).set(SPEC.privateStateId, { votes: 1, secret: 'new' });
+  const r = await q.s.restoreBackup(null, x.w.code); assert.equal(r.advice.code, 'backup-parted'); assert.equal((await stateOf(q)).secret, 'new'); x.w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`says: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
