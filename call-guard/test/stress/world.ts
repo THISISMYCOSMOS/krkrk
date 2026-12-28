@@ -137,10 +137,16 @@ export class Tab {
 export class OldApp {
   state: any; key: any; journal = new MemoryJournalStore(); box: Box; guard: any; at: string; tab: Tab;
   constructor(box: Box, at: string, state: any, key: any) {
-    this.box = box; this.at = at; this.state = state; this.key = key; const tab = this.tab = new Tab(box, 99); box.tabs = box.tabs.filter((t) => t !== tab); const w = box.who.world;
+    this.box = box; this.at = at; this.state = state; this.key = key; this.tab = undefined!; this.open();
+  }
+  /** The app of before, opened (again). */
+  open() {
+    const { box } = this, tab = this.tab = new Tab(box, 99); box.tabs = box.tabs.filter((t) => t !== tab); const w = box.who.world;
     const store = { forContract: () => ({ get: async () => structuredClone(this.state), set: async (_: string, v: any) => { this.state = structuredClone(v); } }), setContractAddress() {} };
     this.guard = here.run({ tab }, () => createCallGuard({ ...w.providers(tab), privateStateProvider: store } as any, { journal: this.journal, liveness: pageLiveness(box.locks.for(tab)), scope: box.who.account, scopeNow: async () => box.who.account, indexerUri: URI, sdk: w.sdk(tab) as any } as any));
   }
+  /** What the docs ask of an app that moves over: what the version before left open is ended with it (I280). */
+  async end() { this.tab.kill(); if (!(await this.journal.list()).entries.length) return; this.open(); const w = this.box.who.world; w.say(`the old app on d${this.box.n} is opened once more, and ends what it had begun`); for (let i = 0; i < 16; i++) { const rs = await here.run({ tab: this.tab }, () => this.guard.reconcile()).catch(() => []); for (const r of rs as any[]) if (r.outcome === 'stored') await here.run({ tab: this.tab }, () => this.guard.acknowledge(r.key, { id: r.entry?.id })).catch(() => {}); if (!(await this.journal.list()).entries.length) break; await wait(60_000); } this.tab.kill(); }
   adopt = async () => ({ state: structuredClone(this.state), signingKey: this.key, journal: this.journal }) as any;
 }
 /** What once() goes by: the same on every device of everybody (their contracts are not the same). */ export const SECRET = new Uint8Array(32).fill(7);
