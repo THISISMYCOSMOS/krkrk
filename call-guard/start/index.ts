@@ -27,7 +27,7 @@ import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { usual } from './spelling.ts';
-import { requestOf, sameRequest } from '../src/core/request.ts';
+import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
 import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
@@ -261,10 +261,15 @@ export interface JoinSpec { contractAddress: string; privateStateId?: string; co
    * One session, one backup and one recovery code then serve them all. Left out: the session's.
    */
   providers?: ContractProviders }
-export interface Joined {
+/**
+ * The circuits of a contract with what they take. C: the `Contract` type of your compiled contract (compactc writes it into contract/index.d.ts): cg.join<Contract>(spec). Then a number where a
+ * circuit takes a bigint does not compile. Without it any circuit and any argument does, and a wrong one is told at the press ('app-bug', I329).
+ */
+export type CircuitCalls<C = unknown> = C extends { provableCircuits: infer P } ? { [K in keyof P]: P[K] extends (context: any, ...args: infer A) => unknown ? (...args: A) => Promise<CallOutcome> : never } : Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+export interface Joined<C = unknown> {
   contractAddress: string; privateStateId?: string;
   /** callTx.<circuit>(...args): never throws; ok: false carries one Advice. */
-  callTx: Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+  callTx: CircuitCalls<C>;
   /**
    * callTx for a circuit that pays a shielded coin to somebody else: midnight-js needs the recipient's encryption key beside
    * the coin public key in the arguments, and sends nothing without it ('recipient-key-missing').
@@ -274,7 +279,7 @@ export interface Joined {
    *   contract.callTxWith({ requestId: `deposit:${roomId}`, patchState: (s) => ({ ...s, amount }) }).deposit(freshNonce)
    * Guarded as callTx is. Throws only for options that are wrong before anything runs.
    */
-  callTxWith(options: CallTxOptions): Record<string, (...args: unknown[]) => Promise<CallOutcome>>;
+  callTxWith(options: CallTxOptions): CircuitCalls<C>;
   /**
    * Several calls of this contract in ONE transaction, guarded as one request:
    *   contract.batch([{ circuit: 'approve', args: [to] }, { circuit: 'pay', args: [to, amount] }])
@@ -297,7 +302,7 @@ export interface Joined {
 }
 /** acknowledge: "OK" beside the sentence, as in Recovery (join({ version }) while a request waits for the person: its end, and then the page is loaded again).
  * choose: only for an app whose person went back to its older version for a while (join({ adopt }), I210): a button for each. 'old': go on with what the older version has; 'here': with what is here. */
-export type JoinResult = { ok: true; contract: Joined } | { ok: false; advice: Advice; error: unknown; acknowledge?: () => Promise<void>; choose?: (which: 'here' | 'old') => Promise<JoinResult> };
+export type JoinResult<C = unknown> = { ok: true; contract: Joined<C> } | { ok: false; advice: Advice; error: unknown; acknowledge?: () => Promise<void>; choose?: (which: 'here' | 'old') => Promise<JoinResult<C>> };
 
 export interface StartSession {
   /**
@@ -308,9 +313,9 @@ export interface StartSession {
    * stored without one has 0. A lower number here: migrate(state, from) makes the new state, once, while no request is open. A higher one: this page is the
    * old one, and it writes and sends nothing for this contract ('app-outdated': load the page again). Data that adopt gives has version 0.
    */
-  join(spec: JoinSpec, options?: { adopt?: Adopt | AdoptCalls } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult>;
+  join<C = unknown>(spec: JoinSpec, options?: { adopt?: Adopt | AdoptCalls } & (VersionOptions | { version?: undefined; migrate?: undefined })): Promise<JoinResult<C>>;
   /** Only when the person said "I am new here": stores the first state if none is stored, then joins. */
-  joinAsNew(spec: JoinSpec, initialPrivateState: unknown, options?: { /** Of the first state; left out: the one join() was called with on this page. */ version?: number; migrate?: VersionOptions['migrate'] }): Promise<JoinResult>;
+  joinAsNew<C = unknown>(spec: JoinSpec, initialPrivateState: unknown, options?: { /** Of the first state; left out: the one join() was called with on this page. */ version?: number; migrate?: VersionOptions['migrate'] }): Promise<JoinResult<C>>;
   /**
    * Deploys a contract and joins it. Its address, maintenance signing key and first private state are written on this device
    * before anything is sent, and are usable at once after a deployment that was cut off: `recovered` / onChange then give a
@@ -583,11 +588,20 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /**
    * I197: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. A step without private state is one
    * too; the gate of the steps asks for it, unless an earlier call of that step was open (openStep): what comes here then is a new one all the same.
+   * The store's answer is waited for right before the proof: until then the call is only worked out on this device.
    */
-  const askedFirst = (sdk: Sdk): Sdk => (!backupFirst ? sdk : { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
-    if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if (!await isStep(o)) await backups.sure({ plain: true }); else if (openStep) await backups.sure({ deploy: true });
-    return sdk.createUnprovenCallTx(p, o);
-  } });
+  const askedFirst = (sdk: Sdk): Sdk => {
+    if (!backupFirst) return sdk;
+    const waits = new WeakMap<object, () => Promise<void>>();
+    return { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
+      const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress }) : !await isStep(o) ? await backups.nearly({ plain: true }) : openStep ? await backups.nearly({ deploy: true }) : undefined;
+      const made = await sdk.createUnprovenCallTx(p, o); if (heard) waits.set(made.private.unprovenTx, heard); return made;
+    }, submitTxAsync: async (p: any, o: any) => {
+      const heard = waits.get(o.unprovenTx); if (!heard) return sdk.submitTxAsync(p, o);
+      let no: { e: unknown } | undefined; const first = (of: any, name: string) => of && new Proxy(of, { get: (t, k) => (typeof t[k] !== 'function' ? t[k] : k !== name ? t[k].bind(t) : async (...a: unknown[]) => { await heard().catch((e) => { no = { e }; throw e; }); return t[name](...a); }) });
+      return sdk.submitTxAsync({ ...p, proofProvider: first(p.proofProvider, 'proveTx'), walletProvider: first(p.walletProvider, 'balanceTx') }, o).catch((e) => { throw no ? no.e : e; }); // (as it was thrown, however midnight-js puts it)
+    } };
+  };
   let openStep = false;
   const isStep = async (o: any) => { for (const e of (await journal.list()).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
@@ -737,7 +751,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x) && (x.advice.kind === 'auto' || !read.has(alike(x))))]); for (const x of rows) heard.add(x.name); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
+    // I328: a sentence to show comes once, also of a payment that is not over yet; what keeps a button off comes every time
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying, ...extra.filter((x) => !paying.includes(x))].filter((x) => x.advice.kind === 'auto' || !read.has(alike(x)))]); for (const x of rows) heard.add(x.name); for (const x of paying) read.add(alike(x)); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -759,7 +774,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const beside = (x: SettleResult | undefined, ok = false) => {
     if (!x) return {};
     const r = view(x, true); if (ok) heard.add(nameOf(view(x), x)); // said with this result: onChange does not say it again
-    return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key)) }, x) };
+    return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key), ok) }, x) };
   };
   // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
   // journal on this device is looked at until that request is out of it (nothing goes over the network for this).
@@ -828,7 +843,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const of = (options: CallTxOptions = {}): Joined['callTx'] => {
       let pressed: Press | undefined; const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { pressed: () => pressed, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own, ...its });
       return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
-        (...args: unknown[]) => guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers)])));
+        async (...given: unknown[]) => { const args = asPressed(given); /* I313: this waits before the guard has them */ return guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers); }])));
     };
     try {
       await there;
@@ -839,7 +854,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
     const batch: Joined['batch'] = (calls, options = {}) => {
-      const given = Array.isArray(calls) ? calls.map((c) => ({ circuitId: c?.circuit, ...(c?.args === undefined ? {} : { args: c.args }) })) : calls as any;
+      const given = Array.isArray(calls) ? calls.map((c) => ({ circuitId: c?.circuit, ...(c?.args === undefined ? {} : { args: asPressed(c.args) }) })) : calls as any;
       checkBatch(given);
       for (const c of given) {
         if (!Object.hasOwn(callTx, c.circuitId) || (spec.circuitIds && !spec.circuitIds.includes(c.circuitId))) throw new Error(`call-guard/start: batch: this contract has no circuit "${c.circuitId}"`);
@@ -894,7 +909,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const named = (why: string, cause?: unknown) => Object.assign(new Error(`call-guard/start: ${why}`, cause === undefined ? undefined : { cause }), { name: 'ContractNotFoundError' });
     for (const end = performance.now() + (t.contractWaitMs ?? 30_000); ;) {
       let state: unknown;
-      try { state = await answered(reads.ask(async () => pdp.queryContractState(address)), 'whether the contract is there', Math.max(1, Math.min(end - performance.now(), reads.silent() ? 2_000 : t.startMs ?? 10_000))); }
+      try { state = await answered(reads.ask(async () => pdp.queryContractState(address)), 'whether the contract is there', reads.silent() ? 2_000 : t.startMs ?? 10_000); } // (I327: each ask has its own time, also the last one)
       catch (error) { if ((error as Error | undefined)?.name === 'InvalidArgumentError') throw named(`contractAddress is not a contract address (${String((error as Error).message).slice(0, 80)})`, error); throw error; }
       if (state !== null && state !== undefined) return;
       const left = end - performance.now(); if (left <= 0) throw named('no contract is deployed at contractAddress on this network');
@@ -937,7 +952,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const session: StartSession = {
     async join(spec, options = {}) {
       const { adopt } = options, { version, migrate } = options as Partial<VersionOptions>;
-      checkSpec(spec); checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
+      checkSpec(spec); spec = { ...spec }; /* I313: the app may use its object for the next one */ checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       if (adopt !== undefined && typeof adopt !== 'function') throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey, journal } of the version before; for a spec without a privateStateId only { journal }');
       const open = (adopt ? undefined : untaken.get(whose(spec))) ?? await deploying(spec); if (open) return open;
       const id = spec.privateStateId ?? '', looked = whose(spec), left = (no: NotJoined) => { if (isUntaken(no.error)) untaken.set(looked, no); return no; }, asked: Seen = {}, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(spelled, networkId), waitMs: t.contractWaitMs ?? 30_000 };
@@ -979,8 +994,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return await fitted(spec) ?? attach(spec, there);
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
-      checkSpec(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
-      const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;
+      checkSpec(spec); spec = { ...spec }; checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
+      initialPrivateState = asPressed(initialPrivateState); const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
         return attach(spec);
@@ -995,15 +1010,15 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       return await fitted(spec) ?? attach(spec);
     },
-    async replaceAuthority(spec) {
-      const pressed = told.press(), left = connect.press(); try {
+    async replaceAuthority(given) {
+      const pressed = told.press(), spec = { ...given }, left = connect.press(); try {
         const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
         const r = await authority.replace(spec, pressed); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { left(); backups.look(); }
     },
-    async deploy(spec) { const pressed = told.press(), left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
-    async transfer(spec) {
-      transfers.check(spec); const left = connect.press();
+    async deploy(given) { const pressed = told.press(), spec = given && { ...given, args: asPressed(given.args), initialPrivateState: asPressed(given.initialPrivateState) }, left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
+    async transfer(given) {
+      transfers.check(given); const spec = { ...given, outputs: asPressed(given.outputs) }, left = connect.press();
       try {
         const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
         const r = await transfers.transfer(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });

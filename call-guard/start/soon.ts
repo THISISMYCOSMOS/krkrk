@@ -4,8 +4,9 @@ export const ANSWER_MS = 20_000;
 /** Its message is what codeOfCause() reads as network-down. */
 export class NoAnswerError extends Error { constructor(what: string, ms: number) { super(`call-guard/start: no answer from the network in ${ms} ms (${what})`); this.name = 'NoAnswerError'; } }
 export function answered<T>(ask: Promise<T>, what: string, ms = ANSWER_MS): Promise<T> {
-  let t: ReturnType<typeof setTimeout> | undefined; void ask.catch(() => {});
-  return Promise.race([ask, new Promise<never>((_, no) => { t = setTimeout(() => no(new NoAnswerError(what, ms)), ms); })]).finally(() => clearTimeout(t));
+  let t: ReturnType<typeof setTimeout> | undefined, at = performance.now(); void ask.catch(() => {});
+  // I327: a limit that is over far too late was not over: the tab stood still (a phone that was put away), and the answer had no time either. It gets some now
+  return Promise.race([ask, new Promise<never>((_, no) => { const over = () => { const late = performance.now() - at - ms > 1_000; at = Infinity; if (late) t = setTimeout(over, Math.min(ms, 5_000)); else no(new NoAnswerError(what, ms)); }; t = setTimeout(over, ms); })]).finally(() => clearTimeout(t));
 }
 
 /**

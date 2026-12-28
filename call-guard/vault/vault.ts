@@ -75,6 +75,8 @@ export interface UpdateOptions {
   by?: string;
 }
 
+/** hash: of the value; n: its generation; at: the contract, lower case. */
+export interface Held { key: string; hash: string; n: number; at: string }
 export interface Vault extends SigningKeyMembers {
   readonly vaultId: string; readonly scope: string;
   forContract(contractAddress: string): ContractPrivateStates<string, unknown>;
@@ -106,6 +108,8 @@ export interface Vault extends SigningKeyMembers {
   /** I84: puts the kept value back, and keeps the one it replaces: calling it twice changes nothing. Nothing kept, or something else was written since (a call landed) -> false. */
   putBack(contractAddress: string, privateStateId: string): Promise<boolean>;
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
+  /** @internal ./start: every private state and signing key that is stored here now, each looked at once. halt: read no further. */
+  held(halt?: () => boolean): Promise<Held[]>;
   adopt(keys: KeyRef[]): Promise<void>;
   /** I242: removes a value that cannot be opened (damaged) and has no copy, so that a backup of it can come in. Without privateStateId: the contract's signing key. False: it can be read, nothing was done. */
   dropDamaged(ref: KeyRef | { contractAddress: string }): Promise<boolean>;
@@ -192,17 +196,21 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    */
   let unfound = false; const OWN = '__midnight_encryption_metadata__';
   const anew = async <T>(ask: () => Promise<T>): Promise<T> => { try { return await ask(); } catch (e) { unfound = true; try { return await ask(); } catch { throw e; } finally { unfound = false; } } };
+  /** I283: the header as it lay there at the last visit to the store, sealed, and the one that was opened and is ours. midnight-js reads its own record first at each visit: the header comes along, in one go. */
+  const HEADER = `${META}:${ROW.header}`; let lies: string | undefined, ours: string | undefined;
   const naming = (make: NonNullable<VaultOptions['levelFactory']>): NonNullable<VaultOptions['levelFactory']> => (db) => {
     const level: any = make(db);
-    if ((!names && !unfound) || typeof level?.sublevel !== 'function') return level;
-    const sublevel = level.sublevel.bind(level);
-    level.sublevel = (name: string, ...rest: unknown[]) => {
-      const sub = sublevel(name, ...rest), open = sub.open.bind(sub), get = sub.get.bind(sub);
-      if (unfound) sub.get = async (k: unknown, ...a: unknown[]) => (k === OWN ? undefined : get(k, ...a));
+    if (typeof level?.sublevel !== 'function') return level;
+    const sublevel = (name: string, ...rest: unknown[]) => {
+      const sub = level.sublevel(name, ...rest), open = sub.open.bind(sub), get = sub.get.bind(sub);
+      sub.get = async (k: unknown, ...a: unknown[]) => {
+        if (k !== OWN) return get(k, ...a);
+        const [own, head] = await sub.getMany([OWN, HEADER]); if (head !== undefined) lies = head; /* (the store of the signing keys has none) */ return unfound ? undefined : own;
+      };
       sub.open = async (...a: unknown[]) => { const r = await open(...a); try { if (names && !names.has(name)) names.set(name, await sub.keys().all()); } catch { /* a store that lists nothing: export says when it finds nothing */ } return r; };
       return sub;
     };
-    return level;
+    return new Proxy(level, { get: (o, k) => (k === 'sublevel' ? sublevel : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) }); // (what was given stays as it is: it may be the same one each time)
   };
   // V-I22: the same password can be typed in two forms (Korean or accented letters: NFC, NFD). As it was given first; the other two only where that opens nothing.
   let form: (p: string) => string = (p) => p, before: typeof form | undefined; // before: until the last changePassword(); the store of the signing keys is changed by a call of its own
@@ -228,8 +236,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const delRow = (r: string) => metaView.remove(r);
   /** I283: a header of another number than ours was written by a version that knows more: nothing is read on, and nothing written. */
   const readHeader = async (): Promise<VaultHeader | null> => {
-    const h = await readRow<VaultHeader>(ROW.header).catch((e) => ofCopy<VaultHeader>(ROW.header, e, null).then((is) => { torn = true; return is; })); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); return h;
+    const h = await readRow<VaultHeader>(ROW.header).catch((e) => ofCopy<VaultHeader>(ROW.header, e, null).then((is) => { torn = true; return is; })); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); ours = h ? lies : undefined; return h;
   };
+  /** What a visit gave, once the header it found is known to be ours: one that is there anew is opened first. */
+  const ofOurs = async <T>(visit: () => Promise<T>): Promise<T> => { try { return await visit(); } finally { if (ours === undefined || lies !== ours) await readHeader(); } };
   let header!: VaultHeader, torn = false; // torn: the row is damaged, and what counts is its copy (I304)
   const writeHeader = async (h: VaultHeader) => { if (opts.copies) await copyAside(ROW.header, 1, h); await writeRow(ROW.header, h); };
   const emit = (e: VaultEvent) => { try { opts.onEvent?.(e); } catch { /* an app handler must not break a write */ } };
@@ -422,8 +432,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * how = 'import': a change found right after an official import is counted without a warning (1.3 table ③).
    */
   const settleStored = async (slot: Slot, how: 'access' | 'import'): Promise<{ meta: KeyMeta | null; state: unknown; changed?: true }> => {
-    await readHeader(); // I283: every look at a value, and what is written with it, begins here
-    let m = await readRow<AnyMeta>(slot.metaRow);
+    let m = await ofOurs(() => readRow<AnyMeta>(slot.metaRow)); // I283: every look at a value, and what is written with it, begins here
     const s = await slot.read();
     const h = H(s);
     let outside = false;
@@ -443,7 +452,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const out = how === 'access';
       // I304: gone alone, with its row still naming it, and the copy is of that very point: lost. Once per page, as I81: what is taken away while the page is open is taken away
       if (out && h === ABSENT && opts.copies && !looked.has(slot.key)) {
-        const c = await opts.copies.get(copyKey(slot)).catch(() => null);
+        const c = await opts.copies.get(copyKey(slot)).catch((x) => { if (silent(x)) throw x; return null; }); // (it does not answer now: nobody can say that the value is gone)
         if (c && c.meta.lineage === m.lineage && c.meta.generation === m.generation && c.meta.stateHash === m.stateHash && H(c.value) === m.stateHash) {
           await slot.write(c.value); emit({ kind: 'warning', code: 'rolled-back', key: slot.key, generation: m.generation, detail: 'the store had lost this value and still had its row; it was put back from its copy' }); return { meta: m, state: c.value };
         }
@@ -487,7 +496,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (!copies) return was;
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
     let c: StateCopy | null;
-    try { c = await copies.get(copyKey(slot)); } catch { looked.add(slot.key); return was; } // unreadable: as without copies; the next write replaces it
+    try { c = await copies.get(copyKey(slot)); } catch (x) { if (!silent(x)) looked.add(slot.key); return was; } // unreadable: as without copies, the next write replaces it; no answer: asked again at the next look
     if (!c) { looked.add(slot.key); if (was.meta) await putCopy(slot, was.meta, was.state); return was; }
     const same = was.meta && was.meta.lineage === c.meta.lineage && was.meta.generation === c.meta.generation && was.meta.stateHash === c.meta.stateHash;
     if (same) { looked.add(slot.key); return was; }
@@ -515,8 +524,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * I242: the value, or its row, cannot be opened although the key is right: it is damaged. The copy takes its place when it is the value of that very point, or of a
    * later one (it is written first, I80); with a damaged row, when there is no readable value that says otherwise. Else the error: nothing is guessed.
    */
+  const unasked = new WeakMap<object, unknown>(); // the damage -> what the second place threw instead of an answer: it can have the value
   const mended = async (slot: Slot, e: unknown): Promise<{ meta: KeyMeta | null; state: unknown }> => {
-    const c = copies ? await copies.get(copyKey(slot)).catch(() => null) : null, net = whose();
+    const c = copies ? await copies.get(copyKey(slot)).catch((x) => { if (silent(x)) unasked.set(e as object, x); return null; }) : null, net = whose();
     if (!c || c.meta.stateHash === OPAQUE || (c.meta.stateHash !== ABSENT && H(c.value) !== c.meta.stateHash) || (c.network && (!net || !sameNet(c.network, net)))) throw e;
     const points = await pointsOf(slot), h = points === undefined ? await slot.read().then(H, (x) => { if (isDamaged(x)) return undefined; throw x; }) : undefined;
     if (points === undefined ? h !== undefined && h !== c.meta.stateHash : points.length > 0 && !points.some((m) => (m.lineage === c.meta.lineage && m.generation === c.meta.generation && m.stateHash === c.meta.stateHash) || behind(m, c.meta))) throw e;
@@ -528,7 +538,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const dropDamaged = async (slot: Slot): Promise<boolean> => {
     await beforeWrite();
     return withKey(slot, async () => {
-      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; }
+      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; if (unasked.has(e as object)) throw unasked.get(e as object); }
       await slot.del(); await delRow(slot.metaRow); looked.add(slot.key); if (copies) await putCopy(slot, fresh(ABSENT), null, null);
       emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'a value that could not be opened (damaged) was removed, because a backup of it is being brought in' }); return true;
     });
@@ -540,9 +550,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    */
   const writeSettled = async (slot: Slot, base: KeyMeta | null, next: KeyMeta, via: Via, value: unknown, keep?: { state: unknown }): Promise<KeyMeta> => {
     if (!copies) return writeStored(slot, base, next, via, value);
-    const waits = unjudged.get(slot.key), had = keep ? await copies.kept(copyKey(slot)).catch(() => null) : undefined;
-    await putCopy(slot, next, value, waits ?? (next.stateHash === ABSENT && !keep ? null : keep && base && base.stateHash !== ABSENT && base.stateHash !== OPAQUE && base.stateHash !== next.stateHash ? copyOf(base, keep.state) : undefined));
-    try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); return m; }
+    // (had undefined though keep is given: what was kept until now cannot be read at the moment. It stays there until this write is taken, or a refused one would have lost it)
+    const waits = unjudged.get(slot.key), had = keep ? await copies.kept(copyKey(slot)).catch(() => undefined) : undefined, blind = keep !== undefined && had === undefined,
+      now = waits ?? (next.stateHash === ABSENT && !keep ? null : keep && base && base.stateHash !== ABSENT && base.stateHash !== OPAQUE && base.stateHash !== next.stateHash ? copyOf(base, keep.state) : undefined);
+    await putCopy(slot, next, value, blind ? undefined : now);
+    try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); if (blind && now) await putCopy(slot, m, value, now); return m; }
     catch (e) { // not accepted: the copy goes back too, else the next page would bring in a value that was never stored
       try { const s = await slot.read(); await putCopy(slot, base ?? { ...next, stateHash: ABSENT, tombstone: true }, s, had); } catch { /* the store does not answer: the write is as open as the caller's error says */ }
       throw e;
@@ -880,6 +892,14 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       }
       return { entries, unreadable };
     }),
+    held: (halt) => allShared(async () => {
+      const idx = await readIndex(), out: Held[] = [];
+      for (const [slot, address] of [...idx.keys.map((e) => [stateSlot(e.contractAddress, e.privateStateId), e.contractAddress] as const), ...(signingMode === 'include' ? idx.signing.map((a) => [signingSlot(a), a] as const) : [])]) {
+        if (halt?.()) throw new Error('call-guard vault: stopped');
+        const m = await keyLock(slot.lock, () => settle(slot)).then((r) => r.meta, () => null); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
+      }
+      return out;
+    }),
     adopt: async (keys) => {
       for (const k of keys) { const slot = stateSlot(addrOf(k.contractAddress), k.privateStateId); await withKey(slot, () => settle(slot)); }
     },
@@ -988,17 +1008,17 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     record: async <T>(name: string, fn?: (cur: T | null) => T | undefined, o: { anew?: boolean } = {}): Promise<T | null> => {
       if (typeof name !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(name)) throw new InvalidArgumentError('call-guard vault: record() name must be 1-32 lower-case letters, digits or "-"');
       return allShared(() => keyLock(`r~${name}`, async () => {
-        await readHeader(); // (I283)
-        let n = 0, cur = await readRow<T>(ROW.r(name)).catch(async (e) => {
+        let n = 0, cur = await ofOurs(() => readRow<T>(ROW.r(name))).catch(async (e) => {
           let is: T; try { is = await ofCopy<T>(ROW.r(name), e); } catch (x) {
             if (!o.anew || !isDamaged(x)) throw x; if (copies) await copies.get(asideKey(ROW.r(name))).catch((y) => { if (silent(y)) throw y; }); // (a copy that only does not answer now can have it)
             await delRow(ROW.r(name)); emit({ kind: 'warning', code: 'damaged', detail: `the record "${name}" could not be opened although the key is right (damaged), and has no copy: it begins anew` }); return null;
           }
           await writeRow(ROW.r(name), is); return is;
         });
-        if (copies && (fn || !looked.has(`r~${name}`))) ({ cur, n } = await settleRecord(name, cur));
+        const settled_ = looked.has(`r~${name}`); if (copies && !settled_) ({ cur, n } = await settleRecord(name, cur));
         const next = fn?.(cur);
         if (next === undefined) return cur;
+        if (copies && settled_) n = await countOf(name);
         await takeNetwork();
         if (!copies) { await writeRow(ROW.r(name), next); return next; }
         await copyRecord(name, n + 1, next);

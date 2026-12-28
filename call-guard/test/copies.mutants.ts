@@ -91,6 +91,16 @@ const MUTATIONS: Mutation[] = [
     "later = setTimeout(() => { stock?.again(); look(); }, wait = Math.max(wait, first)); wait", "wait"),
   one('C32', 'I84', "같은 값을 또 쓰면 앞 값을 잃음", V,
     "if (o?.keep && meta && meta.stateHash !== OPAQUE", "if (false && meta && meta.stateHash !== OPAQUE"),
+  one('C33', 'I84', "간직한 값을 못 읽은 것을 없는 것으로 봄 (거절된 쓰기가 지움)", V,
+    "await copies.kept(copyKey(slot)).catch(() => undefined) : undefined, blind", "await copies.kept(copyKey(slot)).catch(() => null) : undefined, blind"),
+  one('C34', 'I84', "간직한 값을 못 읽은 채 쓰고 앞 값을 남기지 않음", V,
+    "if (blind && now) await putCopy(slot, m, value, now); return m;", "return m;"),
+  one('C35', 'I304', "둘째 자리가 잠깐 답하지 않으면 값이 없다고 함", V,
+    "if (silent(x)) throw x; return null; });", "return null; });"),
+  one('C36', 'I81', "둘째 자리가 잠깐 답하지 않으면 옛 값을 다시 보지 않음", V,
+    "if (!silent(x)) looked.add(slot.key); return was;", "looked.add(slot.key); return was;"),
+  one('C37', 'I242', "답하지 않는 둘째 자리에 있을 값을 백업으로 덮음", V,
+    "if (unasked.has(e as object)) throw unasked.get(e as object); ", ""),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

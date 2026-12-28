@@ -213,7 +213,9 @@ ok('I187: another device with the backup knows the steps that are done, says how
 // ---- 14. batch and callTxWith as steps
 {
   const w = world(), { s, c } = await w.page(true), keys = new Map([['aa'.repeat(32), 'bb'.repeat(32)]]); yes(await c.steps(NAME, { reveal: (y) => y.callTxWith({ additionalCoinEncPublicKeyMappings: keys }).reveal(7n), claimItem: THREE.claimItem })); assert.deepEqual(w.a.times(), [1, 1, 0]); await assert.rejects(c.steps('b', { two: (y) => y.batch([{ circuit: 'nope' }, { circuit: 'reveal' }]) }), /no circuit "nope"/); s.stop();
-  ok('callTxWith() is a step; a wrong batch() comes through');
+  { const got: unknown[] = [], v = world(), T: More = {}; const inner = (await import('./steps.fixture.ts')).sdkFor(v.a, v.hooks); T.sdk = { ...inner, async createUnprovenCallTx(p: any, o: any) { got.push(o.args); return inner.createUnprovenCallTx(p, o); } } as any; const x = await v.page(true, T), row = [1n];
+    yes(await x.c.steps(NAME, { reveal: (y) => { const r = y.callTx.reveal(row as any); row[0] = 2n; return r; }, claimItem: THREE.claimItem })); assert.deepEqual(got[0], [[1n]]); x.s.stop(); } // I313
+  ok('callTxWith() is a step; a wrong batch() comes through; I313: a step sends the arguments of the moment it was called with');
 }
 
 // ---- 15. killed before every one of its writes and hand-overs

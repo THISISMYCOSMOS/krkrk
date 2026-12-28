@@ -170,8 +170,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This request is already done, so it was not done a second time. If you did it on another device, the data here may be behind: please restore a backup made there.',
   },
   'authority-replaced': {
-    ko: '계약을 관리하는 키를 새 키로 바꿨고, 이 기기에 저장했어요. 예전에 만든 백업 파일에는 새 키가 없으니 백업을 다시 만들어 주세요.',
-    en: 'The key that manages the contract was replaced, and the new one is saved on this device. Earlier backup files do not hold it, so please make a new backup.',
+    ko: '계약을 관리하는 키를 새 키로 바꿨고, 이 기기에 저장했어요. 그 전에 받아 둔 백업 파일에는 새 키가 없어요.',
+    en: 'The key that manages the contract was replaced, and the new one is saved on this device. Backup files that were saved before do not hold it.',
   },
   'authority-checking': {
     ko: '계약을 관리하는 키가 바뀌었는지 확인하고 있어요. 새 키는 이 기기에 저장해 두었으니, 화면을 닫아도 다음에 열 때 이어서 확인해요.',
@@ -564,6 +564,11 @@ export const SAY = {
     ko: '앞서 보낸 요청도 체인에 들어가 이 기기에 저장했어요. 이번 요청과 따로 반영됐어요.',
     en: 'The request you sent before this one got onto the chain too and is saved on this device. It counts separately from this one.',
   },
+  /** The same beside a result that is not ok: this one was not sent, or is not over (I328). */
+  earlierSaved: {
+    ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
+    en: 'The request you sent before got onto the chain and is saved on this device.',
+  },
   earlierLandedHeld: {
     ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
     en: 'The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.',
@@ -703,6 +708,15 @@ export const SAY = {
   olderStopped: {
     ko: '이 기기의 데이터가 백업 파일보다 새것이라 아무것도 바꾸지 않았어요. 다만 다른 기기가 이 데이터로 이어 쓰고 있어요. 이 기기에서 쓰려면 백업 버튼을 눌러 주세요.',
     en: 'This device\'s data is newer than the backup file, so nothing was changed. But another device goes on with this data. To use this device, press the backup button.',
+  },
+  /** 'backup-same' and 'backup-older' where no file was given: what was read lay in the store or in the folder of the backups. sameTaken: another device had written it, and this one goes on now. */
+  sameTaken: {
+    ko: '백업에 든 것이 이 기기에 모두 있고, 이제부터 이 기기에서 이어 써요. 예전 기기에서는 더 쓰지 마세요.',
+    en: 'This device has everything that is in the backup and goes on with it. From now on use this device only.',
+  },
+  sameKept: {
+    ko: '백업에 든 것이 이 기기에 이미 모두 있어요. 이 기기에서 그대로 쓰면 돼요.',
+    en: 'This device already has everything that is in its backup. Just go on using this device.',
   },
   /** setUpBackup() with `ask`: the question, with a field for one line of text (I271). */
   whichSide: {
@@ -1251,11 +1265,11 @@ export class BackupFirstError extends NotSentError {
   constructor(advice: Advice, needs: boolean, cause?: unknown) { super(`call-guard/start: ${advice.code}: stopped for the backup; not sent${cause ? ` (${String((cause as Error).message ?? cause)})` : ''}`, cause === undefined ? undefined : { cause }); this.name = 'BackupFirstError'; this.advice = advice; this.needs = needs; }
 }
 /**
- * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one.
+ * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one, where this one is done as well (ok).
  * givenUp (I47): the wallet had refused it, and this different request went past it: pressing it again asks the chain about it first (S8).
  */
-export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false) => (
-  r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, 'earlierLanded', c) }
+export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false, ok = true) => (
+  r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, ok ? 'earlierLanded' : 'earlierSaved', c) }
   : givenUp ? { ...r, advice: saying(show('wallet-refused', c), 'earlierGivenUp', c), sendAgain: true }
   : r);
 
@@ -1309,7 +1323,8 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     // I49: the wallet was handed the request and has not answered (it may never): the chain is asked instead
     case 'pending': if (d.reason === 'no-wallet-answer') return { advice: saying(auto('checking', c), 'walletSilent', c), sendAgain: false };
     case 'busy': return { advice: auto('checking', c), sendAgain: false };
-    case 'offline': return { advice: auto('offline', c), sendAgain: false };
+    // I327: something here threw, or nobody had come to it yet: "the chain cannot be reached" would be untrue, and the check goes on all the same
+    case 'offline': return { advice: auto(d.reason !== 'not-looked-at' && (d.fault === undefined || (fault !== 'again' && fault?.code === 'network-down')) ? 'offline' : 'checking', c), sendAgain: false };
     case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
     case 'undecidable': return d.reason === 'cross-era' ? { advice: saying(show('partly-landed', c), 'beforeUpgrade', c), sendAgain: false } : { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
     case 'foreign': return { advice: show(entryScope !== undefined && entryScope !== c.scope ? 'other-account' : 'other-network', c), sendAgain: false };

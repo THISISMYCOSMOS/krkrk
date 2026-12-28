@@ -2,7 +2,7 @@
 //   node test/node.unit.ts
 import './virtual-level.ts';
 import assert from 'node:assert/strict';
-import fs, { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, cpSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,7 +64,9 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
     const { backupDir, ...w } = place(); let s = await openNode(w, { backupDir, recoveryCode }); assert.ok((await (await first(s)).callTx.vote()).ok); const f = await s.makeBackup(); assert.ok(f.ok); await s.close();
     const other = { world: w.world, dir: `${w.dir}-3` }, run = async <R>(g: (y: StartSession) => Promise<R>): Promise<R> => { s = await openNode(other, { backupDir: `${backupDir}-3`, recoveryCode }); try { return await g(s); } finally { await s.close(); } };
     const press = () => run(async (y) => said(await (await again(y)).callTx.vote())); assert.ok((await run((y) => y.restoreBackup((f as { file: string }).file, recoveryCode))).ok);
-    assert.deepEqual([await press(), await press(), await press()], ['not-sent backup-gap', 'ok', 'ok']); }
+    assert.deepEqual([await press(), await press(), await press()], ['not-sent backup-gap', 'ok', 'ok']);
+    // the folder itself, copied to another machine: its file is byte for byte what the machine wrote, so nobody asks (docs/START-NODE.md, "새 기계"; LIMITS 32)
+    cpSync(`${backupDir}-3`, `${backupDir}-4`, { recursive: true }); s = await openNode({ world: w.world, dir: `${w.dir}-4` }, { backupDir: `${backupDir}-4`, recoveryCode }); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close(); }
   { // the place was away when the app started for the first time: got ready by itself, or by the one function, which is enough in Node
     for (const by of ['itself', 'setUpBackup']) { const { backupDir: _, ...w } = place(), { at, store } = shelf(); at.up = false; const s = await openNode(w, { backupStore: store, recoveryCode }), vote = (await first(s)).callTx.vote, no = await vote();
       assert.ok(!no.ok); if (!no.ok) { assert.deepEqual([said(no), no.advice.first], ['not-sent backup-first again', undefined]); assert.match(no.advice.text, /in a little while.*cg\.setUpBackup\(\)/); } assert.equal((await s.setUpBackup()).advice.code, 'backup-store-unreachable'); at.up = true;
@@ -156,7 +158,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 { // F27: the indexer takes the connection and says nothing: the join of docs/START-NODE.md (cg.join, cg.joinAsNew) ends by itself with a sentence, and leaves nothing behind
   const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, never = new Promise<never>(() => {}), io = dirWorld(w.world);
   for (const [what, env, more] of [['whether the contract is there', {}, { providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: () => never } } as any }], ['its state', { find: () => never }, {}]] as const) {
-    const s = await openNode({ ...w, env: { ...env, timing: { contractWaitMs: 60 } } as any }, { ...o, ...more }), t = performance.now();
+    const s = await openNode({ ...w, env: { ...env, timing: { contractWaitMs: 60, startMs: 400 } } as any }, { ...o, ...more }), t = performance.now();
     for (const j of [await s.joinAsNew(SPEC, { votes: 0 }), await s.join(SPEC)]) { assert.ok(!j.ok, what); if (!j.ok) assert.ok(['network-down', 'state-missing'].includes(j.advice.code), `${what}: ${j.advice.code}`); }
     assert.ok(performance.now() - t < 3_000, what); await s.close();
   }
@@ -171,7 +173,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 { // I302: news of a request that was cut off comes once, and `recovered` has all of it, whatever this start still had to do
   for (const how of ['landed', 'open'] as const) for (const reads of [true, false]) {
     const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }; let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); writeFileSync(path.join(w.world, 'hold'), '');
-    assert.equal(said(await (await again(s)).callTx.vote()), 'waiting checking'); await s.close(); rmSync(path.join(w.world, 'hold')); if (how === 'landed') block(dirWorld(w.world));
+    assert.equal(said(await (await again(s)).callTx.vote()), 'waiting checking'); await s.close(); if (how === 'landed') { rmSync(path.join(w.world, 'hold')); block(dirWorld(w.world)); } // (open: what is sent again does not land either)
     const heard: string[] = [], log = (rs: readonly any[]) => { for (const r of rs) if (r.advice.kind === 'show') heard.push(r.advice.code); }; let back = false, soon = 0;
     s = await openNode({ ...w, env: { timing: { watchMinMs: 20 } } }, { ...o, onChange: (rs) => { if (!back) soon++; log(rs); } }); back = true; assert.equal(soon, 0, 'nothing before the app has the session');
     if (reads) { assert.deepEqual(s.recovered.map((r) => r.advice.code), [how === 'landed' ? 'saved' : 'checking']); log(s.recovered); } await new Promise((r) => setTimeout(r, 150));

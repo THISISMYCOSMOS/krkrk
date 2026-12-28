@@ -137,8 +137,8 @@ export function createAuthority(d: AuthorityDeps) {
   async function settle(address: string): Promise<Stand> {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' };
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
-    const seen = new Map<Next, Awaited<ReturnType<ChainReader['observe']>>>(); let now: AuthorityNow;
-    try { await vault.checkNetwork(); for (const { next: x } of mine) seen.set(x, await d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since })); now = await now_(address); } catch (error) { if ((error as Error)?.name === 'VaultNetworkError') throw error; return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
+    const seen = new Map<Next, Awaited<ReturnType<ChainReader['observe']>>>(); let now: AuthorityNow; await vault.checkNetwork(); // (read from this device: when that throws, it is not the network: I327)
+    try { for (const { next: x } of mine) seen.set(x, await d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since })); now = await now_(address); } catch (error) { return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
     for (const x of mine) {
       if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);

@@ -118,7 +118,7 @@ const MUTATIONS: Mutation[] = [
   one('V18', 'I283', 'format.unit store', "다른 형식의 저장소를 읽고 씀", V,
     "if (h && h.v !== 2) throw new VaultOutdatedError(", "if (false) throw new VaultOutdatedError("),
   one('V24', 'I283', 'format.unit store', "열려 있던 페이지의 기록이 다른 형식의 저장소에 들어감", V,
-    "        await readHeader(); // (I283)\n", ""),
+    "if (ours === undefined || lies !== ours) await readHeader(); } };", "} };"),
   one('V25', 'I283', 'format.unit entry, format.unit pieces', "다른 형식의 글을 짐작해서 읽음", K,
     "if (!text.startsWith(FORM)) throw", "if (!/^cg\\d:/.test(text)) throw"),
   // where I234 meets I240-I245 (test/crossed.unit.ts)

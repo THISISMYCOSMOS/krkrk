@@ -96,7 +96,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `unreadable` | 일지나 저장된 데이터가 깨져 읽을 수 없고, 둘째 사본도 없음(`unreadable`, I242) | `show` | 아니요 |
 | `app-outdated` | 네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜(프로토콜 판, 증명 자료의 판, 모양이 다른 인덱서. I240, I241). 보내기 전이면 보내지 않았고, 보낸 뒤면 앱을 올린 다음 확인해요 | `show` | 아니요 |
 | `app-outdated` | 이 페이지가 앱의 예전 판이에요: 더 새 판이 이 기기의 데이터를 이미 바꿨거나(`join(spec, { version, migrate })`, I234), 백업 파일이 더 새 판의 것이에요. 보내지 않고 바꾸지 않아요. 새로 고치면 돼요 | `show` | 아니요 |
-| `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
+| `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 회로가 받는 것과 종류나 개수가 다른 인자(예: `Uint`에 `number`), 보내지 않음(I329). `cg.join<Contract>(spec)`처럼 `compactc`가 만든 `Contract` 타입을 주면 이런 인자는 컴파일에서 걸려요. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
 | `wallet-refused` | 지갑이 거절했다고 답함. 잔액을 맞출 때면 보내지 않은 것이 확실하고(`status: 'not-sent'`), 다시 누르면 기다리지 않고 가요. 제출할 때면(`WalletRefusedError`, `status: 'refused'`) 들어갔을 수도 있어 먼저 확인해요. 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 (`wallet`) |

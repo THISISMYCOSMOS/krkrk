@@ -13,7 +13,7 @@ import { batchArgs } from '../src/batch.ts';
 import { landedShown } from '../src/core/decide.ts';
 import { accountText } from '../src/core/account.ts';
 import { waitedSince } from '../src/guard.ts';
-import { requestOf, sameRequest, type Request } from '../src/core/request.ts';
+import { asPressed, requestOf, sameRequest, type Request } from '../src/core/request.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
@@ -230,8 +230,8 @@ export function createSteps(d: StepsDeps) {
       const call = me.call = requestOf(circuitId, args, requestId); me.since = performance.now(); const other = [...active].find((o) => o !== me && o.call && o.run.contractAddress === me.run.contractAddress && o.run.privateStateId === me.run.privateStateId && o.call.circuitId === circuitId && o.call.text === call.text);
       return me.out = (async () => { if (other) return stop({ id: other.address, circuitId }, 'other steps of this page are making the very same call right now; not sent'); const no = me.run.privateStateId === undefined ? await d.gate?.(open) : null; if (no) return no; try { await found(me); } catch (error) { return unsent(error); } return (open ? await another(me, args, requestId) : null) ?? go(); })();
     };
-    const each = (fs: Joined['callTx'], requestId?: string): Joined['callTx'] => Object.freeze(Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, (...args: unknown[]) => one(c, args, () => f(...args), requestId)])));
-    return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o), o.requestId), batch: (calls, o) => { const list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o), o?.requestId); } };
+    const each = (fs: Joined['callTx'], requestId?: string): Joined['callTx'] => Object.freeze(Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, (...given: unknown[]) => { const args = asPressed(given); return one(c, args, () => f(...args), requestId); }])));
+    return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o), o.requestId), batch: (given, o) => { const calls = asPressed(given), list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o), o?.requestId); } };
   }
   /**
    * I188: a step pressed with other arguments would pass its own open call: without private state the guard lets different requests go

@@ -3,6 +3,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { firstReads } from '../start/first-read.ts';
 import { fakeProviders, memoryWorld } from './start.fixture.ts';
+import { adviceForOutcome } from '../start/advice.ts';
 import { block, chainOf } from './deploy.fixture.ts';
 import { Device, Person, edit, join, fresh, said, SPEC, SPEC2, until, wait } from './backup-first.fixture.ts';
 
@@ -58,6 +59,23 @@ test('the reads themselves: no more wait once the limit is over, a failure is as
   let n = 0, waited = 0; const chain: any = { observe: never, genesis: async () => { if (++n === 1) throw new Error('503'); return `g${n}`; } }, f = firstReads(chain, { ms: 80, sayMs: 20, wait: () => { waited++; } });
   await assert.rejects(f.chain.genesis(), /503/); assert.equal(await f.chain.genesis(), 'g2'); assert.equal(await f.chain.genesis(), 'g2'); assert.equal(f.chain.identity, undefined);
   await assert.rejects(f.chain.observe([]), /no answer in time/); const t = performance.now(); await assert.rejects(f.chain.observe([]), /no answer in time/); assert.ok(performance.now() - t < 20); assert.equal(waited, 1); f.done(); assert.equal(await f.chain.genesis(), 'g3');
+});
+for (const [ms, how] of [[5, 'join'], [180, 'joinAsNew'], [1_500, 'join']] as const) test(`I327 ${how}() to an address nobody deployed at, on a network that is well and takes ${ms} ms: asked for 30 seconds, and it is the address that is told, not the network`, async () => {
+  const w = await world(); w.set(0); let asked = 0; const s = await w.again(SHIPPED, { providers: { ...fakeProviders(w.io), publicDataProvider: { queryContractState: async () => { asked++; await wait(ms); return null; } } } });
+  const t = performance.now(), j: any = await (how === 'join' ? s.join(SPEC) : s.joinAsNew(SPEC2, { votes: 0 })), took = performance.now() - t; assert.deepEqual([j.ok, j.advice.code], [false, 'wrong-contract'], String(j.error)); assert.ok(took > 29_000 && took < 33_000 && asked >= 9, `${Math.round(took)} ms, asked ${asked} times`); s.stop();
+});
+test('I327 a device that works for long between two reads: that is not the silence of the network', async () => {
+  let waited = 0; const chain: any = { observe: async () => { await wait(20); return 1; }, genesis: async () => { await wait(20); return 'g'; } }, f = firstReads(chain, { ms: 100, sayMs: 50, wait: () => { waited++; } });
+  assert.equal(await f.chain.genesis(), 'g'); await wait(500); assert.equal(await f.chain.observe([]), 1); await wait(500); assert.deepEqual([f.silent(), waited], [false, 0]);
+  // two at once are waited for once; and all of it together has the one limit
+  await Promise.all([f.chain.observe([]), f.chain.observe([])]); assert.equal(waited, 1, 'said after 50 ms of waiting'); await f.chain.observe([]); await assert.rejects((async () => { for (;;) await f.chain.observe([]); })(), /no answer in time/); f.done();
+});
+test('I327 a request that could not be settled for another reason than the network: "checking", and "cannot be reached" only where it was asked', async () => {
+  const c = { lang: 'en' as const, scope: 'me', recover: async () => {} }, code = (d: object) => adviceForOutcome('offline', 'me', c, d).advice.code;
+  assert.deepEqual([{}, { fault: 'NoAnswerError' }, { fault: 'Error' }, { fault: 'InvalidStateError' }, { reason: 'not-looked-at' }, { fault: 'QuotaExceededError' }].map(code), ['offline', 'offline', 'checking', 'checking', 'checking', 'storage-full']);
+  // seen in a page: the disk cannot be read once the request is with the chain
+  const io = memoryWorld(), p = new Person(io), d = new Device(io), s = await p.open(d, { hooks: { afterSubmit: () => { (d.level as any)._get = async () => { throw new Error('the disk cannot be read'); }; } } }); await p.ready(s); const call = await fresh(s), r: any = await call.vote('1');
+  assert.equal(said(r), 'waiting checking'); assert.doesNotMatch(r.advice.text, /cannot be reached|connection/); delete (d.level as any)._get; await until('settled', async () => (await s.recover()).every((x) => x.outcome === 'stored')); s.stop();
 });
 
 const only = process.argv[2]; let bad = 0;

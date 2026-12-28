@@ -59,6 +59,13 @@ const record = async (s: StartSession) => { for (const e of (await s.vault.list(
   ok('I183: who gets what and the transaction are in the vault, not readable, before the bytes go; paid: its txId; pressed again, opened again, 40 days later: already-done with that txId, and nothing is sent; another paymentId is paid');
 }
 
+// ---- 1a. I313: who is paid, and how much, is what was pressed
+{
+  const w = world(), s = await w.open(), one = out(), outputs = [one], p = s.transfer({ paymentId: ORDER, outputs }); (one as any).value = 500n; (one as any).recipient = 'mn_addr_somebody_else'; outputs.push(out(7n)); yes(await p);
+  assert.deepEqual([w.bob(), (await record(s)).outputs], [5n, [out()]]); s.stop();
+  ok('I313: the outputs are the ones of the moment transfer() was called');
+}
+
 // ---- 2. row 1: before there is a transaction
 {
   const w = world(), s = await w.open(); w.ways.window = 'refused';
@@ -140,6 +147,11 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
   const v = world(true), a = await v.open(); await pay(a); const mid = await a.makeBackup(); if (!mid.ok) throw 0; a.stop(); // not landed yet: the other device sends the very same one
   const d = new PayDevice(v.bank), t = await v.open({}, {}, d); v.rows.length = 0; assert.ok((await t.restoreBackup(mid.file, mid.code)).ok); assert.deepEqual(line(v.rows).at(-1), ['pending', 'checking', true, ORDER], 'onChange says so');
   assert.deepEqual(said(await pay(t)), ['waiting', 'checking', true]); assert.deepEqual([d.asked, d.handed], [0, v.d.handed]); const first = await v.again(); await pay(first); block(v.io); assert.equal(said(await pay(t))[0], 'already-done'); assert.equal(said(await pay(first))[0], 'already-done'); assert.equal(v.bob(), 5n); t.stop(); first.stop();
+  // I328: a page that opens on a payment that is not over says so once: in `recovered`, or by onChange to an app that does not read that; what ends it is said as well
+  for (const reads of [true, false]) {
+    const u = world(true), one = await u.open(), rows: Recovery[] = []; await pay(one); one.stop(); u.d = await u.d.died(); const s = await u.d.pay(u.ways, { opts: { onChange: (rs) => { rows.push(...rs); } } }); if (reads) assert.deepEqual(line(s.recovered), [['pending', 'checking', true, ORDER]]);
+    await rest(80); await s.recover(); await rest(); assert.deepEqual(line(rows), reads ? [] : [['pending', 'checking', true, ORDER]], `recovered was ${reads ? '' : 'not '}read`); s.stop();
+  }
   // a file made before this payment cannot know it, on a device that does: nothing is lost
   const x = await w.again(); await x.restoreBackup(before.file, before.code); assert.equal(said(await pay(x))[0], 'already-done'); assert.equal(w.bob(), 5n); x.stop();
   ok('another device with the backup knows the payment: on its way it sends the very same transaction, paid it says already-done; an older file takes nothing away');

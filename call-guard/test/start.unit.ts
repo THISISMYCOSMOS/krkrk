@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, StartError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
+import { answered } from '../start/soon.ts';
 import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, SAY, NOTE, type Advice, type AdviceCode } from '../start/advice.ts';
 import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
@@ -98,6 +99,12 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   const bad = (c: any, why: RegExp, o?: any) => assert.throws(() => { void j.contract.batch(c, o); }, why);
   bad([{ circuit: 'vote' }], /at least two/); bad(undefined, /at least two/); bad([{ circuit: 'vote' }, { circuit: 'no' }], /no circuit "no"/); bad([{ circuit: 'vote' }, { circuit: 'reveal' }], /must be a Map/, { additionalCoinEncPublicKeyMappings: {} });
   const o = await s.join({ ...SPEC, once }); assert.ok(o.ok); assert.throws(() => { void o.contract.batch([{ circuit: 'vote' }, { circuit: 'reveal' }]); }, /uses once\(\)/); assert.equal(made.length, 1);
+  // I313: from the press on, also while this file waits before the guard has them
+  const row = [1n], bytes = new Uint8Array([1]), one = j.contract.callTx.vote(row, bytes), wait = [new Promise((r) => void one.then(r))]; row[0] = 2n; bytes[0] = 9; await Promise.all(wait); const calls = [{ circuit: 'vote', args: [row] }, { circuit: 'reveal' }], two = j.contract.batch(calls); row[0] = 3n; calls[0].args![0] = [4n]; assert.ok((await one).ok); assert.ok((await two).ok);
+  assert.deepEqual([made[1].args, made[2].calls[0].args], [[[1n], new Uint8Array([1])], [[2n]]]);
+  { const mine: any = { ...SPEC }, x = await s.join(mine); assert.ok(x.ok); mine.contractAddress = 'ff'.repeat(32); mine.privateStateId = 'other'; made.length = 0; assert.ok((await x.contract.batch([{ circuit: 'vote', args: ['yes'] }, { circuit: 'reveal' }])).ok); assert.ok((await x.contract.callTxWith({}).vote('yes')).ok);
+    assert.deepEqual(made.map((m) => [m.contractAddress, m.privateStateId]), [[SPEC.contractAddress, SPEC.privateStateId], [SPEC.contractAddress, SPEC.privateStateId]], 'one object used for two joins: each contract is the one it was joined as'); }
+  { const first = { votes: 0, secret: 's' }, d2 = device(memoryWorld()), s2 = await d2.start(), going = s2.joinAsNew(SPEC, first); first.votes = 7; first.secret = 'changed'; assert.ok((await going).ok); assert.deepEqual(await s2.vault.open(SPEC.contractAddress, SPEC.privateStateId), { votes: 0, secret: 's' }); s2.stop(); }
   s.stop();
   ok('batch: one request with every circuit and its arguments; fewer than two calls, an unknown circuit or once(): thrown at once');
 }
@@ -338,7 +345,7 @@ const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: numbe
   return { io, d, hooks, open, s, c, books, block, cut, handed: () => handed };
 };
 /** Held: not sent, said in one sentence, and not "send again". */
-const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.status, h.advice.kind, h.advice.code, bare(h.advice.text), h.sendAgain, h.earlier?.outcome], ['already-done', 'show', 'saved', SAY.earlierLandedHeld.ko, false, 'stored'], JSON.stringify(h)); oneSentence(h.advice); assert.ok(h.error instanceof PendingCallError); return h; };
+const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.status, h.advice.kind, h.advice.code, bare(h.advice.text), h.sendAgain, h.earlier?.outcome], ['already-done', 'show', 'saved', SAY.earlierLandedHeld.ko, false, 'stored'], JSON.stringify(h)); oneSentence(h.advice); assert.doesNotMatch(h.earlier!.advice.text, /이번 요청과 따로|요청도/, 'this one was not sent (I328)'); assert.ok(h.error instanceof PendingCallError); return h; };
 {
   // a) it landed: ok, saved, although the wallet never answers; nothing left open
   { const x = await setup(); x.hooks.answer = new Promise(() => {}); const r = await x.c.vote('yes'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(await x.books(), [1, 1]); assert.equal((await x.s.guard.pending()).entries.length, 0); x.s.stop(); }
@@ -656,6 +663,12 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   state = () => { throw new TypeError('Failed to fetch'); }; assert.equal(codeOf(await x.join(SPEC)), 'state-missing', 'no connection: what this device knows'); state = () => ({}); assert.equal(codeOf(await x.join(SPEC)), 'state-missing'); x.stop();
   ok(`ACCEPTANCE-RC3: join() failures: ${rows.length} kinds (by class name, also as a cause) -> their own advice, join-failed only for the rest; an address nobody deployed at -> wrong-contract, find not called, joinAsNew stores nothing; nothing stored + no such contract -> wrong-contract, not state-missing`);
 }
+{ // I327: a tab that stood still for longer than a limit: the answer that comes as it wakes counts, and one that does not come still ends it
+  const stands = (ms: number) => { for (const end = performance.now() + ms; performance.now() < end;); };
+  const woke = answered(new Promise<string>((r) => { setTimeout(() => r('there'), 40); }), 'x', 20); stands(1_100); assert.equal(await woke, 'there');
+  const t = performance.now(), never = answered(new Promise(() => {}), 'x', 20); stands(1_100); await assert.rejects(never, { name: 'NoAnswerError' }); assert.ok(performance.now() - t < 1_500); await assert.rejects(answered(new Promise(() => {}), 'x', 20), { name: 'NoAnswerError' });
+  ok('I327: a limit that was over while the tab stood still gives the answer a moment more, once');
+}
 
 // ---- 5d. ACCEPTANCE-RC3 #9: a call that landed while the store refuses to save it: not "offline, goes on by itself"
 {
@@ -718,7 +731,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const pdl = new PendingCallError({ id: 'p1', circuitId: 'vote', scope: COIN }, 'x', { key: 'k', outcome: 'conflict', reason: 'double-landing', detail: 'both', ms: 1, journal: 'kept' } as any);
   assert.deepEqual([e(pdl).advice.code, e(pdl).sendAgain], ['double-landing', false]);
   // ACCEPTANCE-RC3: a settle that threw (fault), and why nothing was sent
-  assert.deepEqual(['VaultNetworkError', 'VaultConfigError', 'PrivateStateDecryptionError', 'VaultOfflineError', 'TypeError'].map((fault) => o('offline', { fault })[0]), ['store-other-network', 'app-config', 'device-secret-changed', 'offline', 'offline']);
+  assert.deepEqual(['VaultNetworkError', 'VaultConfigError', 'PrivateStateDecryptionError', 'VaultOfflineError', 'TypeError'].map((fault) => o('offline', { fault })[0]), ['store-other-network', 'app-config', 'device-secret-changed', 'offline', 'checking'] /* (I327: whatever threw, it was not the chain's silence) */);
   assert.deepEqual(o('pending', { fault: 'VaultNetworkError' }), ['checking', false], 'only for a settle that did not run to its end'); assert.deepEqual(o('offline', { reason: 'invariant' }), ['stopped', false]);
   const nse = (cause: unknown) => { const r = e(new NotSentError('x', { cause })); return [r.status, r.advice.code, r.sendAgain]; };
   assert.deepEqual(nse(new V.VaultOfflineError('get')), ['not-sent', 'network-down', true]); assert.deepEqual(nse(new V.VaultConfigError('x')), ['not-sent', 'app-config', false]); assert.deepEqual(nse(new V.VaultStateMissingError('k', false, null)), ['not-sent', 'state-missing', false]);

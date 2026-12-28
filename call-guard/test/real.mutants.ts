@@ -71,7 +71,7 @@ const MUTATIONS: Mutation[] = [
   one('L31', 'I256', '적어 둔 코드만으로 "준비됐어요"', READY, B, "      if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet\n", ""),
   one('L32', 'I256', '저장소가 왜 안 되는지 앱에 안 말함', READY, B, "if (!now?.other && !b && !f.unfit() && (at === 'window' || no instanceof StoreError)) throw no;", "void no;"),
   // I203 in Node (F27)
-  one('L33', 'I203', 'Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림', ['node'], 'start/soon.ts', "t = setTimeout(() => no(new NoAnswerError(what, ms)), ms);", "void no; void ms;"),
+  one('L33', 'I203', 'Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림', ['node'], 'start/soon.ts', "else no(new NoAnswerError(what, ms));", "else void no;"),
   // I260: one press tells of one landing
   one('L40', 'I260', '남은 착지가 몇인지 안 말함', ['told'], G, "?? newest[0];\n    if (s && held()) {", "?? newest[0]; newest.length = 0;\n    if (s && held()) {"),
   // I280: the journal of the app before
@@ -80,7 +80,7 @@ const MUTATIONS: Mutation[] = [
   one('L43', 'I280', '다른 이름(scope)으로 적힌 옛 요청을 말없이 지나감', OLDJ, AD, "l.entries.filter((e) => e.contractAddress.toLowerCase() === address)", "l.entries.filter((e) => e.contractAddress.toLowerCase() === address && (e.scope === undefined || d.accountIds.includes(e.scope)))"),
   one('L44', 'I280', '데이터를 옮긴 다음에야 옛 요청을 봄', OLDJ, AD, "const no = none && !old.journal ? null : await inTheWay(d, address, old, d.waitMs); if (no) return no;", ""),
   one('L45', 'I280', '옛 일지를 못 읽었는데 비었다고 봄', OLDJ, AD, "return gone ? null : no(true, 'the old journal cannot be read', error);", "void gone; void error; return null;"),
-  one('L46', 'I280', '옛 요청이 남았는데 "처음 참여"로 지나감', OLDJ, S, "      const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {", "      const open = await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {"),
+  one('L46', 'I280', '옛 요청이 남았는데 "처음 참여"로 지나감', OLDJ, S, "      initialPrivateState = asPressed(initialPrivateState); const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {", "      const open = await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {"),
   one('L47', 'I280', '비공개 상태 없는 계약의 옛 요청을 안 봄', OLDJ, S, "if (spec.privateStateId === undefined) { const no = await inOld(); if (no) return no;", "if (spec.privateStateId === undefined) {"),
   one('L48', 'I280', '다음에 열 때는 옛 일지를 안 봄 (그사이 예전 앱을 썼어도)', OLDJ, S, "      { const no = await inOld(); if (no) return no; }\n", ""),
   // I262, I263, I264: the pieces, and a folder that computers share
@@ -149,36 +149,43 @@ const MUTATIONS: Mutation[] = [
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
   one('L59', 'I266', '단계의 기록이 깨진 것도 말없이 지나감', ['aside'], S, "const NOTES = ['backup',", "const NOTES = ['steps', 'backup',"),
   // I310: what the wallet or the node answered while another tab had the lock
-  one('L80', 'I310', '거절을 일지에 한 번만 적어 봄 (자물쇠가 바쁘면 잊음)', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => false && clock.wall() < until;"),
-  one('L81', 'I310', '적기를 기다리는 동안 호출 자물쇠를 쥐지 않음', CORE, G, "let mine = false; await takeLock(callLockOf(e.key), async () => { for (mine = true; more();) r = await retake(e.key, write); });", "let mine = false;"),
-  one('L82', 'I310', '이미 받은 답을 적는 일을 이 호출의 것으로 두지 않음 (호출 자물쇠를 먼저 놓음)', CORE, G, "if (answered) past.rest = noted; }", "void noted; }"),
-  one('L83', 'I310', '아무것도 못 적고 끝난 호출이 답을 버림', CORE, G, "let late = given !== undefined;", "let late = false;"),
-  one('L84', 'I310', '보낼 수 있는 시간이 지나도 계속 적으려 함', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => r === BUSY; void until;"),
+  one('K80', 'I310', '거절을 일지에 한 번만 적어 봄 (자물쇠가 바쁘면 잊음)', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => false && clock.wall() < until;"),
+  one('K81', 'I310', '적기를 기다리는 동안 호출 자물쇠를 쥐지 않음', CORE, G, "let mine = false; await takeLock(callLockOf(e.key), async () => { for (mine = true; more();) r = await retake(e.key, write); });", "let mine = false;"),
+  one('K82', 'I310', '이미 받은 답을 적는 일을 이 호출의 것으로 두지 않음 (호출 자물쇠를 먼저 놓음)', CORE, G, "if (answered) past.rest = noted; }", "void noted; }"),
+  one('K83', 'I310', '아무것도 못 적고 끝난 호출이 답을 버림', CORE, G, "let late = given !== undefined;", "let late = false;"),
+  one('K84', 'I310', '보낼 수 있는 시간이 지나도 계속 적으려 함', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => r === BUSY; void until;"),
   // I311: a damaged stored value and a call that a person has to decide
-  one('L85', 'I311', '손상된 저장값을 읽다 난 오류를 그대로 던짐', CORE, G, "if (!isDamaged(err) || typeof e.prevHash !== 'string') throw err;", "throw err;"),
-  one('L86', 'I311', '손상된 값을 이전 상태로 보여 줌 (그 사이 바뀌어도 모름)', CORE, G, "hash: e.prevHash, shown: DAMAGED } : g; }", "hash: e.prevHash } : g; }"),
-  one('L87', 'I311', '"확인"이 두 번째 자리가 없으면 손상된 값 앞에서 멈춤', ['crossed'], 'start/closing.ts', "if (!isDamaged(e)) throw e; return { shape: await", "throw e; return { shape: await"),
-  one('L102', 'I311', '결정할 때의 값이 손상됐는지 보지 않음', CORE, G, "const now = st.shown ?? st.hash; // I311", "const now = st.hash;"),
-  one('L103', 'I35', '손을 넘기기를 기다린 뒤 거절된 호출을 다시 묻지 않음', CORE, G, "const open = await recheckAside(aside, held, entry, began, request, past);", "const open = again < 3 ? [] : await recheckAside(aside, held, entry, began, request, past);"),
+  one('K85', 'I311', '손상된 저장값을 읽다 난 오류를 그대로 던짐', CORE, G, "if (!isDamaged(err) || typeof e.prevHash !== 'string') throw err;", "throw err;"),
+  one('K86', 'I311', '손상된 값을 이전 상태로 보여 줌 (그 사이 바뀌어도 모름)', CORE, G, "hash: e.prevHash, shown: DAMAGED } : g; }", "hash: e.prevHash } : g; }"),
+  one('K87', 'I311', '"확인"이 두 번째 자리가 없으면 손상된 값 앞에서 멈춤', ['crossed'], 'start/closing.ts', "if (!isDamaged(e)) throw e; return { shape: await", "throw e; return { shape: await"),
+  one('K102', 'I311', '결정할 때의 값이 손상됐는지 보지 않음', CORE, G, "const now = st.shown ?? st.hash; // I311", "const now = st.hash;"),
+  one('K103', 'I35', '손을 넘기기를 기다린 뒤 거절된 호출을 다시 묻지 않음', CORE, G, "const open = await recheckAside(aside, held, entry, began, request, past);", "const open = again < 3 ? [] : await recheckAside(aside, held, entry, began, request, past);"),
   // I312: a lock file of another machine
-  one('L88', 'I312', '이 컴퓨터가 켜진 때로 다른 컴퓨터의 자물쇠를 재봄', CORE, 'src/journal/file.ts', "return r.host === this.me.host && r.at < now", "return r.at < now"),
+  one('K88', 'I312', '이 컴퓨터가 켜진 때로 다른 컴퓨터의 자물쇠를 재봄', CORE, 'src/journal/file.ts', "return r.host === this.me.host && r.at < now", "return r.at < now"),
   // I313: what is sent is what was pressed
-  one('L89', 'I313', '앱이 준 인자를 그대로 물고 있음', CORE, G, "args: asPressed(options.args) };", "args: options.args };"),
-  one('L90', 'I313', '묶음 안의 인자는 겉만 복사함', CORE, G, "args: asPressed([...(c.args ?? [])]) }));", "args: [...(c.args ?? [])] }));"),
-  one('L91', 'I313', 'open()이 받은 다음 상태를 그대로 물고 있음', CORE, G, "none ? undefined : decode(encode(spec.nextPrivateState))", "none ? undefined : spec.nextPrivateState"),
+  one('K89', 'I313', '앱이 준 인자를 그대로 물고 있음', CORE, G, "args: asPressed(options.args) };", "args: options.args };"),
+  one('K90', 'I313', '묶음 안의 인자는 겉만 복사함', CORE, G, "args: asPressed([...(c.args ?? [])]) }));", "args: [...(c.args ?? [])] }));"),
+  one('K91', 'I313', 'open()이 받은 다음 상태를 그대로 물고 있음', CORE, G, "none ? undefined : decode(encode(spec.nextPrivateState))", "none ? undefined : spec.nextPrivateState"),
+  one('K104', 'I313', '시작 길이 기다리는 동안 바뀐 인자를 보냄', ['start'], S, "{ const args = asPressed(given); /* I313", "{ const args = given; /* I313"),
+  one('K105', 'I313', '시작 길이 기다리는 동안 바뀐 묶음을 보냄', ['start'], S, "{ args: asPressed(c.args) }", "{ args: c.args }"),
+  one('K106', 'I313', 'join에 준 객체를 앱이 다시 쓰면 다른 계약에 보냄', ['start'], S, "spec = { ...spec }; /* I313", "/* I313"),
+  one('K107', 'I313', '배포가 기다리는 동안 바뀐 인자와 첫 상태로 나감', ['deploy'], S, "{ ...given, args: asPressed(given.args), initialPrivateState: asPressed(given.initialPrivateState) }", "given"),
+  one('K108', 'I313', '결제가 기다리는 동안 바뀐 받는 사람에게 나감', ['transfer'], S, "outputs: asPressed(given.outputs)", "outputs: given.outputs"),
+  one('K109', 'I313', '단계가 기다리는 동안 바뀐 인자를 보냄', ['steps'], 'start/steps.ts', "{ const args = asPressed(given); return one(", "{ const args = given; return one("),
+  one('K110', 'I313', '처음 넣는 비공개 상태를 기다리는 동안 바뀐 것으로 저장함', ['start'], S, "initialPrivateState = asPressed(initialPrivateState); const open", "const open"),
   // I250 / I199 / I192 / I35: the last looks before the bytes go
-  one('L92', 'I250', "open()이 'submitting'에 높이를 적지 않음", CORE, G, "...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}),", ""),
-  one('L93', 'I199', '자물쇠를 기다린 뒤 다시 보지 않고 보냄', CORE, G, "if (old?.()) return false;", ""),
-  one('L94', 'I199', 'open()이 기다린 뒤 계정을 다시 묻지 않음', CORE, G, "if (clock.mono() - began > LOOK_MS) { const now", "if (false as boolean) { const now"),
-  one('L95', 'I199', '붙들릴 때마다 끝없이 다시 봄', CORE, G, "for (let again = 3; ; again--) {", "for (let again = 3; ; again += 0) {"),
+  one('K92', 'I250', "open()이 'submitting'에 높이를 적지 않음", CORE, G, "...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}),", ""),
+  one('K93', 'I199', '자물쇠를 기다린 뒤 다시 보지 않고 보냄', CORE, G, "if (old?.()) return false;", ""),
+  one('K94', 'I199', 'open()이 기다린 뒤 계정을 다시 묻지 않음', CORE, G, "if (clock.mono() - began > LOOK_MS) { const now", "if (false as boolean) { const now"),
+  one('K95', 'I199', '붙들릴 때마다 끝없이 다시 봄', CORE, G, "for (let again = 3; ; again--) {", "for (let again = 3; ; again += 0) {"),
   // the coin of a call that may still land
-  one('L96', 'coinCheck', '거절된 호출의 코인을 놓지 않음', CORE, G, "if (no) await freeCoins(e.id);\n", ""),
-  one('L97', 'coinCheck', '아직 앉을 수 있는 호출의 코인을 놓음', CORE, G, "if (over || (answered && !answered.ok", "if (!over || (answered && !answered.ok"),
+  one('K96', 'coinCheck', '거절된 호출의 코인을 놓지 않음', CORE, G, "if (no) await freeCoins(e.id);\n", ""),
+  one('K97', 'coinCheck', '아직 앉을 수 있는 호출의 코인을 놓음', CORE, G, "if (over || (answered && !answered.ok", "if (!over || (answered && !answered.ok"),
   // I314: the browser closed the journal's connection
-  one('L98', 'I314', '닫힌 연결을 다시 열지 않음', CORE, IDB, "if ((err as Error)?.name !== 'InvalidStateError') throw err;", "throw err;"),
-  one('L99', 'I314', '지우려는 다른 페이지를 막고 서 있음', CORE, IDB, "db.onversionchange = () => db.close(); return db;", "return db;"),
-  one('L100', 'I314', '없어진 일지를 빈 것으로 새로 만듦', CORE, IDB, "made = true; r.transaction!.abort(); }; // nothing is made here", "r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };"),
-  one('L101', 'I314', '다른 페이지가 새로 만든 일지를 이어 씀', CORE, IDB, "if (salt !== this.salt) { db.close(); throw no('the journal database was cleared", "if (false as boolean) { db.close(); throw no('the journal database was cleared"),
+  one('K98', 'I314', '닫힌 연결을 다시 열지 않음', CORE, IDB, "if ((err as Error)?.name !== 'InvalidStateError') throw err;", "throw err;"),
+  one('K99', 'I314', '지우려는 다른 페이지를 막고 서 있음', CORE, IDB, "db.onversionchange = () => db.close(); return db;", "return db;"),
+  one('K100', 'I314', '없어진 일지를 빈 것으로 새로 만듦', CORE, IDB, "made = true; r.transaction!.abort(); }; // nothing is made here", "r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };"),
+  one('K101', 'I314', '다른 페이지가 새로 만든 일지를 이어 씀', CORE, IDB, "if (salt !== this.salt) { db.close(); throw no('the journal database was cleared", "if (false as boolean) { db.close(); throw no('the journal database was cleared"),
 ];
 
 

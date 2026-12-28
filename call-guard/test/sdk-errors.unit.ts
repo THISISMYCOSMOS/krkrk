@@ -11,6 +11,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ErrorCodes } from '@midnightntwrk/dapp-connector-api';
 import * as contracts from '@midnightntwrk/midnight-js-contracts';
+import * as RT from '@midnight-ntwrk/compact-runtime';
 import * as indexerPkg from '@midnightntwrk/midnight-js-indexer-public-data-provider';
 import * as protocol from '@midnightntwrk/midnight-js-protocol';
 import * as types from '@midnightntwrk/midnight-js-types';
@@ -76,6 +77,7 @@ const unknownTo = (names: Iterable<string>) => [...names].filter((n) => !Object.
   /** As midnight-js passes on what a provider threw: a copy with its name and its words. */
   const provider = (method: string, e: Error) => new c.ProviderFailedError(method, 'vote', e);
   const http = (status: number) => `Failed Proof Server response: url="http://x/prove", code="${status}", status="x"`;
+  const wrongType = from(() => RT.typeError('vote', 'argument 1 (as invoked from Typescript)', 'vote.compact line 3 char 1', 'Uint<0..65535>', 5));
   const rows: [what: string, error: unknown, code: string, sendAgain: boolean][] = [
     // B1: the network went to another version
     ['a protocol version of later', from(() => p.protocolVersionToLedger(3_000_000, 'read')), 'app-outdated', false], ['an era of later', new p.UnknownLedgerEraError('v10'), 'app-outdated', false], ['the provider', new t.ProviderEraUnsupportedError('proveTx', 'v10', ['v8', 'v9']), 'app-outdated', false],
@@ -86,6 +88,9 @@ const unknownTo = (names: Iterable<string>) => [...names].filter((n) => !Object.
     ['the same through the ledger', ledger(new t.ZkArtifactFetchError('could not fetch /keys/vote.prover: HTTP 404', 404)), 'app-config', false], ['the same through midnight-js', provider('proveTx', new t.ZkArtifactFetchError('could not fetch /keys/vote.prover', 404)), 'app-config', false],
     ['a value that cannot be stored', new t.PrivateStateSerializationError('a.b', 'dropped_property', 'voter'), 'app-bug', false], ['a value that is too large', new t.PrivateStateLimitExceededError(1, 1), 'app-bug', false], ['the store fails', new t.PrivateStateStorageError('write failed'), 'storage-unavailable', false],
     ['refused by the proof server', new t.ProofServerError(http(400), 400), 'app-config', false], ['the same through the ledger', ledger(new t.ProofServerError(http(400), 400)), 'app-config', false], ['another key in the contract', new c.VerifierKeyMismatchError ? Object.assign(new Error('x'), { name: 'VerifierKeyMismatchError' }) : null, 'wrong-contract', false],
+    // I329: a number for a Uint, too few arguments: as compact-runtime throws them, and as midnight-js passes them on
+    ...[wrongType, new RT.CompactError('vote: expected 2 arguments (as invoked from Typescript), received 1')].flatMap((e) => [['an argument the circuit does not take', e, 'app-bug', false], ['the same through midnight-js', Object.assign(new Error("Error executing circuit 'vote'", { cause: e }), { name: 'ContractRuntimeError' }), 'app-bug', false]] as [string, unknown, string, boolean][]),
+    ['the runtime, for another reason', new RT.CompactError('something else'), 'not-sent', true],
     // passes: another try is the right thing
     ['the proof server is busy', new t.ProofServerError(http(503), 503), 'network-down', true], ['the same through the ledger', ledger(new t.ProofServerError(http(503), 503)), 'network-down', true], ['no proof server', ledger(new t.ProofServerError('Proof Server request failed: url="http://x"')), 'network-down', true], ['no connection to the files', ledger(Object.assign(new Error('Failed to fetch'), { name: 'TypeError' })), 'network-down', true],
     ['a proof file, not now', new t.ZkArtifactFetchError('could not fetch /keys/vote.prover', 503), 'network-down', true], ['the version could not be read', new c.NetworkVersionReadFailedError('no latest block'), 'network-down', true], ['in the minutes of the change', new c.NetworkVersionStateMismatchError('v8', 'v9'), 'not-sent', true],

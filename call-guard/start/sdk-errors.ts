@@ -88,7 +88,8 @@ export const SDK_ERRORS: Record<string, Row> = {
   TxFailedError: row('after', `${C}TX_FAILED`), ForkCrossedDuringOperationError: row('after', `${C}FORK_CROSSED_DURING_OPERATION`), SubmitRejectionUndiagnosedError: row('after', `${C}SUBMIT_REJECTION_UNDIAGNOSED`), Ledger8UnconfirmedError: row('after', `${C}LEDGER8_UNCONFIRMED`), Ledger8NotStoredError: row('after', `${C}LEDGER8_NOT_STORED`),
 
   // compact-js, compact-runtime, platform-js
-  CompactError: row('unsure'), ModuleResolutionError: row('app-config'), ContractConfigurationError: row('app-config'), ContractEventValidationError: row(OUTDATED), ContractRuntimeError: row('unsure'), MalformedHexPrefixError: row('app-bug'), ParseError: row('app-bug'),
+  // (an argument or a witness of another type or number than the circuit has, say a number for a Uint: the same at every press: I329)
+  CompactError: row((e) => (/^type error: |: expected \d+ arguments? /.test(text(e)) ? 'app-bug' : 'unsure')), ModuleResolutionError: row('app-config'), ContractConfigurationError: row('app-config'), ContractEventValidationError: row(OUTDATED), ContractRuntimeError: row('unsure'), MalformedHexPrefixError: row('app-bug'), ParseError: row('app-bug'),
   ZKConfigurationReadError: row(FILES_GONE), ZKManifestError: row(FILES_GONE),
 
   // the wallet SDK: a server, or a wallet inside the app (behind the connector a wallet may pass its words on)
