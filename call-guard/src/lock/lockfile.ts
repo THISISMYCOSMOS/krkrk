@@ -31,7 +31,11 @@ export const readOrNull = (f: string) => { try { return readFileSync(f, 'utf8');
 export function linkNew(final: string, data: string, sync: boolean): boolean {
   const tmp = beside(final, data, sync);
   try { linkSync(tmp, final); return true; }
-  catch (err: any) { if (err?.code === 'EEXIST') return false; throw err; }
+  catch (err: any) {
+    if (err?.code === 'EEXIST') return false;
+    try { if (data !== '' && readFileSync(final, 'utf8') === data) return true; } catch { /* not there, or not known */ } // I338: it was made all the same (a network disk whose answer was lost): one of ours that nobody knows of would be a lock for ever
+    throw err;
+  }
   finally { quiet(tmp); } // (not thrown: the link is there, and whoever asked for it has to know that)
 }
 

@@ -57,7 +57,7 @@ export function createClosing(d: ClosingDeps) {
 
   /** Recovery.acknowledge of such a request. The rows are asked for again: "what this device has" is what it has when the person says so. */
   const end = (g: () => ClosingGuard, { key, id }: Pick<EntryInfo, 'key' | 'id'>) => async (): Promise<void> => {
-    const now = async () => (await g().settle()).find((x) => x.key === key && x.entry?.id === id);
+    const now = async () => { const rs = await g().settle(); if (rs.some((x) => x.key === key && !x.entry && x.outcome === 'offline')) throw new Error('call-guard/start: its record cannot be read now'); /* I334: not "over by now" */ return rs.find((x) => x.key === key && x.entry?.id === id); };
     try {
       let r = await now(); if (!r) return; // over by now: another press or tab
       const e = await g().journal.get(key); if (forPerson(r) && e?.id === id && g().fill) { await g().fill!(e); r = await now(); if (!r) return; }

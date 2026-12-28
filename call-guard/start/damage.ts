@@ -11,7 +11,8 @@ import { causesOf } from '../src/core/errors.ts';
 
 /** LevelDB on a file of its own that is not whole. A folder that is in use, not ours to read, or on a disk that is full or fails: not this. */
 const broken = (e: unknown): boolean => causesOf(e).some((x) => { const { code, message } = x as { code?: string; message?: string }; return code === 'LEVEL_CORRUPTION' || (code === 'LEVEL_IO_ERROR' && /(\.ldb|MANIFEST-\d+): (Invalid argument|No such file or directory)/.test(message ?? '')); });
-const list = (dir: string): string[] => { try { return readdirSync(dir); } catch { return []; } };
+/** [] only where there is no such folder. One that cannot be read now is not an empty one (I332): thrown, and the start says so. */
+const list = (dir: string): string[] => { try { return readdirSync(dir); } catch (e: any) { if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') return []; throw e; } };
 
 export interface LevelFound { broken?: unknown; /** Its own check of the key (midnight-js) says that this is its password. */ opens(password: string): Promise<boolean> }
 /** Reads the folder of the official store through. Under the lock everybody opens it with (levelIn). untouched: a copy of it is read, since Level writes to what it opens. */

@@ -51,7 +51,7 @@ else {
 /** The world of the table, with every place of it in the hand of the sweep. */
 class S extends X {
   constructor(a: Act) {
-    super(a, { say: () => {}, also: () => {}, limit: () => {}, hits: 0 } as any); const { w } = this, copies = w.copies.bind(w);
+    super(a, { say: (s: string) => { if (CASE) console.log('   said', s); }, also: () => {}, limit: () => {}, hits: 0 } as any); const { w } = this, copies = w.copies.bind(w);
     if (!NODE) w.copies = (d: PayDevice) => patch(copies(d), 'copies', ['get', 'kept'], ['put']);
     // a page that did not start leaves its device as it is then, and the next one is opened on that
     const half = new Map<Page, PayDevice>(); w.again = async (p, o = {}) => {
@@ -133,10 +133,11 @@ async function restored(x: S, r: any, c: any) {
 
 // ---------------------------------------------------------------- what may be said while a disk does not answer: that, or what is so. Everything else is a verdict from nothing.
 const TRUE = new Set(['ok', 'saved', 'not-sent', 'not-sent-yet', 'checking', 'offline', 'previous-call-open', 'previous-call-stopped', 'unknown', 'join-failed', 'start-failed', 'storage-unavailable', 'backup-failed', 'restore-failed', 'restore-unfinished', 'backup-behind', 'auto-backup-paused', 'backup-missing', 'backup-stale',
-  'backup-first', 'restored', 'backup-made', 'backup-same', 'backup-older', 'authority-replaced', 'backup-store-unreachable', 'backup-forgotten', 'backup-ready', 'deployed', 'authority-checking', 'copyFailed', 'storeFailed', 'backupHeld']);
+  'backup-first', 'restored', 'backup-made', 'backup-same', 'backup-older', 'authority-replaced', 'backup-store-unreachable', 'backup-forgotten', 'backup-ready', 'noStorage', 'deployed', 'authority-checking', 'copyFailed', 'storeFailed', 'backupHeld']);
 const said = (r: any): string[] => (r?.threw ? [] : r?.advice ? [r.advice.code] : []);
 const bad = { all: [] as string[], push(x: string) { this.all.push(x); if (this.all.length <= 60) console.log('WRONG', x); }, get length() { return this.all.length; } }, codes = new Map<string, number>(), counts = new Map<string, number>(); let cases = 0;
 async function one(op: Op, a: Arm, name: string): Promise<boolean> {
+  if (process.env.TRACE === '2') console.log('  ', name);
   const x = new S(act(op.row ?? 'call')); let r: any, stage = 'before', told: string[] = [];
   try {
     const c = await op.prep(x); await wait(50); const from = x.p?.s.rows.length ?? 0; if (x.p) x.p.s.texts.length = 0; stage = 'while it fails'; hits = i = 0; arm = a;
@@ -161,7 +162,7 @@ for (const op of OPS) for (const place of PLACES) for (const [kind, how] of HOWS
   const x = new S(act(op.row ?? 'call')); let many = 0; try { const c = await op.prep(x); await wait(50); i = 0; arm = { place, kind, how: 'once', n: Infinity }; await op.run(x, c); } catch (e) { bad.push(`${base}: without a fault: ${String((e as Error).message).slice(0, 200)}`); } finally { many = i; arm = undefined; x.w.stop(); }
   const drawn = ALL ? Array.from({ length: many + 40 }, (_, n) => n) : Array.from({ length: Math.min(FEW, many) }, (_, k, of = Math.min(FEW, many)) => Math.floor((k + rand(`${base} ${k}`)) * many / of));
   let ran = 0; for (const n of drawn) { if (await one(op, { place, kind, how, n }, `${base} | ${n}`)) ran++; else if (ALL) break; }
-  if (many) counts.set(base, ran); if (ALL && many) console.log(`${base}: ${ran} (${secs().toFixed(0)} s, ${bad.length} wrong)`);
+  if (many) counts.set(base, ran); if ((ALL || process.env.TRACE) && many) console.log(`${base}: ${ran} of ${many} (${secs().toFixed(0)} s, ${bad.length} wrong)`);
 }
 void began; void edit; void OTHER; void PLAIN;
 if (!CASE) console.log(`${side}: ${cases} cases in ${counts.size} rows, ${secs().toFixed(0)} s; said: ${[...codes].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);

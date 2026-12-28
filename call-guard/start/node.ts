@@ -11,6 +11,7 @@ import path from 'node:path';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { linkNew } from '../src/lock/lockfile.ts';
 import { thisOwner } from '../src/lock/owner.ts';
+import { causesOf } from '../src/core/errors.ts';
 import { BUSY, type Liveness } from '../src/core/types.ts';
 import { passwordOk } from '../portable/index.ts';
 import type { LockManagerLike, Vault } from '../vault/index.ts';
@@ -147,14 +148,27 @@ const valueOf = async (g: Given | undefined): Promise<string | undefined> => (ty
  */
 export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnvironment = {}): Promise<StartSession> {
   if (!opts || typeof opts !== 'object') throw new Error('call-guard/start/node: startCallGuardNode({ providers, name, indexerUri, dir, password })');
+  // I335: whatever step of the start it was, a disk that did not answer is said as that, and nothing about what is on it
+  try { return await started(opts, env); } catch (e) {
+    if (e instanceof StartError || (e as Error | null)?.message?.startsWith('call-guard/start/node:') || !causesOf(e).some((x) => ofDisk(x))) throw e; const lang = langOf(opts);
+    throw new StartError({ kind: 'show', code: 'storage-unavailable', text: SAYS.noStorage[lang] }, e);
+  }
+}
+const langOf = (opts: NodeStartOptions): Lang => opts.lang ?? (String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en');
+/** An error of the file system, or of LevelDB. */
+const ofDisk = (x: unknown): boolean => { const { syscall, code } = x as { syscall?: unknown; code?: unknown }; return (typeof syscall === 'string' && !['connect', 'getaddrinfo'].includes(syscall)) || code === 'LEVEL_IO_ERROR'; };
+/** These say that dir is not one to write in. Any other error (EIO, EMFILE, ENOSPC …) says only that it did not work now. */
+const NOT_OURS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'ENOENT', 'EEXIST', 'ENAMETOOLONG']);
+async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<StartSession> {
   const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, ...own } = env;
   if (typeof dir !== 'string' || !dir) throw new Error('call-guard/start/node: dir (the folder everything is kept in) is required');
   if (typeof opts.name !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(opts.name)) throw new Error('call-guard/start: name must be 1-64 letters, digits, ".", "_" or "-"');
   const networkId = opts.providers?.config?.networkId; if (typeof networkId !== 'string' || !networkId) throw new Error('call-guard/start: providers.config.networkId is required (midnight-js MidnightConfig)');
   if (backupDir !== undefined && (typeof backupDir !== 'string' || !backupDir)) throw new Error('call-guard/start/node: backupDir must be a folder');
   if (backupDir !== undefined && opts.backupStore) throw new Error('call-guard/start/node: give backupDir or backupStore, not both');
-  const lang: Lang = opts.lang ?? (String((globalThis as any).navigator?.language ?? 'en').toLowerCase().startsWith('ko') ? 'ko' : 'en');
+  const lang = langOf(opts);
   const no = (what: keyof typeof SAYS, why: string, code: AdviceCode = 'app-config', cause?: unknown) => new StartError({ kind: 'show', code, text: SAYS[what][lang] }, new Error(why, { cause }));
+  const unusable = (at: string, e: any) => (NOT_OURS.has(e?.code) ? no('cannotWrite', `${at}: ${e.message}`, 'app-config', e) : no('noStorage', `${at}: ${e?.message}`, 'storage-unavailable', e));
   const typed = await valueOf(given);
   if (typeof typed !== 'string' || !typed) throw new Error('call-guard/start/node: password is required (from a secret of this machine)');
   const password = typed.normalize('NFC'); if (!(await passwordOk(password))) throw no('weakPassword', 'the password is refused by the policy of the official private state store');
@@ -162,7 +176,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   if (code === null) throw no('notACode', 'recoveryCode cannot be read');
   if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');
 
-  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : no('whichFolder', e.message, 'unreadable', e); });
+  const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? unusable(dir, e) : no('whichFolder', e.message, 'unreadable', e); });
   const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
   if (!was && !existsSync(root)) { // I331
     const top = path.resolve(dir), inside = (() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })();
@@ -170,14 +184,15 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
-  catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }
+  catch (e: any) { throw e?.syscall === 'link' && e.code !== 'EIO' ? no('noLinks', `${root}: ${e.message}`, 'app-config', e) : unusable(root, e); }
   let store: BackupStore | undefined = opts.backupStore;
   if (backupDir !== undefined) {
     const b = path.resolve(backupDir);
     try { mkdirSync(b, { mode: 0o700 }); } catch (e: any) { if (e?.code !== 'EEXIST') throw new Error(`call-guard/start/node: backupDir ${b} cannot be made (is the disk or the share it is on there?)`, { cause: e }); }
-    if (inside(realpathSync(b), realpathSync(path.resolve(dir)))) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other');
+    let real: string, dev: number; try { real = realpathSync(b); dev = statSync(b).dev; } catch (e) { throw new Error(`call-guard/start/node: backupDir ${b} cannot be read now (is the disk or the share it is on there?)`, { cause: e }); }
+    if (inside(real, realpathSync(path.resolve(dir)))) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other');
     // (also when a share is not mounted: its empty mount point is a folder of the disk under it)
-    if (statSync(b).dev === statSync(path.resolve(dir)).dev) process.emitWarning(`call-guard: ${SAYS.sameDisk[lang]} (${b})`, { code: 'CALL_GUARD_SAME_DISK' });
+    if (dev === statSync(path.resolve(dir)).dev) process.emitWarning(`call-guard: ${SAYS.sameDisk[lang]} (${b})`, { code: 'CALL_GUARD_SAME_DISK' });
     store = folderStore(b);
   }
   const locks = own.locks ?? fileLocks(at('locks')); let copies = fileCopies(at('copies'), password);

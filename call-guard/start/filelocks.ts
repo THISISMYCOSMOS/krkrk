@@ -107,20 +107,23 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
    * I338: a file of this thread that could not be taken away (the folder was away for a moment, the disk gave an error) would hold its lock for as long as this process lives, since nobody
    * else may touch it. So it is owed, and taken away as soon as that works. holds: only while that is what is in it (the short lock has one name for everybody).
    */
-  const owed = new Map<string, string | undefined>(); let paying: ReturnType<typeof setInterval> | undefined;
+  const owed = new Map<string, [f: string, holds?: string]>(), owes = (f: string, holds = '') => `${f}\n${holds}`; let owing: unknown, paying: ReturnType<typeof setInterval> | undefined;
   const dropped = (f: string, holds?: string): boolean => {
     try { if (holds !== undefined) { const is = readOrNull(f); if (is !== null && is !== holds) return true; } } catch { return false; }
-    for (let i = 0; i < 2; i++) try { unlinkSync(f); return true; } catch (e: any) { if (e?.code !== 'ENOENT' || !existsSync(q)) return false; } // (twice: the folder may have come back between the two looks)
+    for (let i = 0; i < 2; i++) try { unlinkSync(f); return true; } catch (e: any) { if (e?.code !== 'ENOENT' || !existsSync(q)) { owing = e; return false; } } // (twice: the folder may have come back between the two looks)
     return true;
   };
-  const drop = (f: string, holds?: string) => {
-    if (dropped(f, holds)) { owed.delete(f); return; }
-    owed.set(f, holds); if (paying) return;
-    paying = setInterval(() => { for (const [x, h] of [...owed]) if (dropped(x, h)) owed.delete(x); if (!owed.size) { clearInterval(paying); paying = undefined; } }, 250); (paying as any).unref?.();
+  const pay = () => { for (const [k, [x, h]] of [...owed]) if (dropped(x, h)) owed.delete(k); if (!owed.size) { clearInterval(paying); paying = undefined; } };
+  /** sure: it is ours, and need not be read first. */
+  const drop = (f: string, holds?: string, sure = true) => {
+    if (dropped(f, sure ? undefined : holds)) { owed.delete(owes(f, holds)); return; }
+    owed.set(owes(f, holds), [f, holds]); if (paying) return; // (by what is in it too: that a later one of ours never got there says nothing about the one that is there)
+    paying = setInterval(pay, 250); (paying as any).unref?.();
   };
   const over = new Set<string>(); // the runs known to have ended
   const all = (): Ticket[] => readdirSync(q).map(ticketOf).filter((t): t is Ticket => t !== null);
   const isGone = async (run: string) => { if (over.has(run)) return true; if (!(await presence.isGone(run))) return false; over.add(run); return true; };
+  const DARK_MS = 2_000;
   const token = (run: string) => JSON.stringify({ run, n: any() });
 
   /** Asks about those who are breaking the short lock of this line (their claims, src/lock/lockfile.ts). */
@@ -130,10 +133,12 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
   /** Under the short lock of a lock's line. fn does not wait for anything, so it is held for some file calls. undefined: not to be had until `end`. */
   const atGate = async <T>(lock: string, run: string, end: number, fn: () => T): Promise<{ v: T } | undefined> => {
     const f = path.join(q, `${lock}.gate`), ended = (seen: string) => { try { return over.has(JSON.parse(seen).run); } catch { return true; } };
-    for (let wait = 0; ; wait++) {
+    for (let wait = 0, dark: number | undefined; ; wait++) {
       const mine = token(run);
-      if (linkNew(f, mine, false)) { try { return { v: fn() }; } finally { drop(f, mine); } } // (nobody breaks the lock of a thread that lives: it is still ours)
-      const seen = (() => { try { return readFileSync(f, 'utf8'); } catch { return null; } })();
+      let got = false; try { got = linkNew(f, mine, false); } catch (e) { drop(f, mine, false); throw e; } // (it may be there all the same)
+      if (got) { try { return { v: fn() }; } finally { drop(f, mine); } } // (nobody breaks the lock of a thread that lives: it is still ours)
+      let seen: string | null = null; const stuck = (e: unknown) => { if (performance.now() - (dark ??= performance.now()) > DARK_MS) throw e; }; // I338: said after so long, not waited for without an end:
+      try { seen = readOrNull(f); if (seen === null || !owed.has(owes(f, seen))) dark = undefined; else stuck(owing); } catch (e) { stuck(e); } // it cannot be read, or it is one of this thread that cannot be taken away
       if (seen !== null && wait > 3) {
         let who: string | undefined; try { who = JSON.parse(seen).run; } catch { /* not ours */ }
         if (who === undefined || await isGone(who)) {
@@ -160,7 +165,7 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
 
   /** Waits for the lock among all processes; null only with ifAvailable. */
   const take = async (name: string, mode: Mode, how: { ifAvailable?: boolean; steal?: boolean }): Promise<string | null> => {
-    const run = await presence.me(), lock = hash(name);
+    const run = await presence.me(), lock = hash(name); if (owed.size) pay();
     const join = () => {
       const now = all().filter((x) => x.lock === lock);
       let seq = now.length ? Math.max(...now.map((x) => x.seq)) + 1 : FIRST;
@@ -168,7 +173,7 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
         for (const x of now) if (!against(x, now).length) { writeFileSync(path.join(q, `stolen.${x.file}`), ''); gone(path.join(q, x.file)); }
         seq = Math.min(FIRST, ...now.map((x) => x.seq)) - 1;
       } else if (how.ifAvailable) { const x = against({ lock, mode }, now); if (x.length) return x; }
-      const file = `${lock}.${pad(seq)}.${mode}.${run}.${any()}`; linkNew(path.join(q, file), JSON.stringify({ name }), false); return file;
+      const file = `${lock}.${pad(seq)}.${mode}.${run}.${any()}`; try { linkNew(path.join(q, file), JSON.stringify({ name }), false); } catch (e) { drop(path.join(q, file)); throw e; } return file;
     };
     let got: string | Ticket[] | undefined;
     for (let i = 0; i < 3; i++) { // ifAvailable: once more when those who had it have ended
