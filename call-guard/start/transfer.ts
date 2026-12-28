@@ -18,6 +18,7 @@ import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForPayment, adviceForPaymentError, detailOf, minutesOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
+import { again as reads } from '../src/core/again.ts';
 import { forPerson, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -188,7 +189,12 @@ export function createTransfers(d: TransferDeps) {
   // ---- what a person is told of payments nobody waits for
   const name = (r: Recovery) => `${r.key} ${r.pressedAt} ${r.advice.text}`;
   const own = (fn?: (k: Gone) => Gone | undefined) => vault.record<Gone>('payments', fn && ((k) => fn(k ?? { v: 1, gone: [] })));
-  const news = (fn?: (x: Gone['gone']) => Gone['gone']) => own(fn && ((k) => { const next = fn(k.gone); return next === k.gone ? undefined : { ...k, gone: next.slice(-20) }; })).then((k) => k?.gone ?? [], () => []);
+  /** I336: what could not be written down is kept here and goes with the next look: the journal has let go of the entry by then, so nothing else would ever say it. */
+  let owed: ((x: Gone['gone']) => Gone['gone'])[] = [];
+  const news = async (fn?: (x: Gone['gone']) => Gone['gone']): Promise<Gone['gone']> => {
+    if (fn) owed.push(fn); const due = [...owed], all = (l: Gone['gone']) => due.reduce((x, f) => f(x), l);
+    try { const k = await reads(() => own(due.length ? (k) => { const next = all(k.gone); return next === k.gone ? undefined : { ...k, gone: next.slice(-20) }; } : undefined)); owed = owed.filter((f) => !due.includes(f)); return k?.gone ?? []; } catch { return all([]); }
+  };
   const unsentAt = async (address: string) => (await own())?.unsent?.[address];
   /** With an id: this one is made and with nobody. Without: it goes now. */
   const unsent = (address: string, id?: string) => own((k) => { if (k.unsent?.[address] === id) return undefined; const { [address]: _, ...others } = k.unsent ?? {}; return { ...k, unsent: { ...others, ...(id === undefined ? {} : { [address]: id }) } }; });

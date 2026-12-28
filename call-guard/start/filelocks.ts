@@ -11,17 +11,20 @@
 //    (`<lock>.gate`, src/lock/lockfile.ts) and is always behind everybody who is there, so whoever once has the lock keeps it until its
 //    file goes: when it is done, or when its owner is gone (then anybody may take the file away: it has a name of its own).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, readlinkSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, readlinkSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { ownerState, thisOwner } from '../src/lock/owner.ts';
-import { changeLock, linkNew } from '../src/lock/lockfile.ts';
+import { again } from '../src/core/again.ts';
+import { changeLock, linkNew, readOrNull, replaceFile } from '../src/lock/lockfile.ts';
 import type { LockManagerLike } from '../vault/index.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const any = () => globalThis.crypto.randomUUID().replaceAll('-', '');
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 32);
 const gone = (f: string) => { try { rmSync(f, { force: true, recursive: true }); } catch { /* in use elsewhere: the next one does it */ } };
+/** Is there really nothing under `f`? A folder that is away for a moment (a mount, a rename) has nothing in it either, and that says nothing: only while `dir`, where it would be, is there. Another error: thrown, not known. */
+const absent = (f: string, dir: string): boolean => { try { statSync(f); return false; } catch (e: any) { if (e?.code !== 'ENOENT') throw e; } return existsSync(dir) && !existsSync(f); };
 /** The pid namespace (a container has its own): with pid and start time it names a process of this machine. */
 const SPACE = (() => { try { return readlinkSync('/proc/self/ns/pid'); } catch { return ''; } })();
 /** This start of this machine: containers on one machine have the same, whatever they are called. */
@@ -48,13 +51,15 @@ export function levelPresence(dir: string, beatMs = 5_000, me: { host?: string; 
   let up: Promise<string> | undefined, kept: Level | undefined; // (kept: an open database nobody refers to is closed)
   const over = new Set<string>(), asking = new Map<string, Promise<boolean>>();
   const card = (r: string) => path.join(at, `${r}.json`), moved = (r: string) => { try { return statSync(card(r)).mtimeMs; } catch { return 0; } }, elsewhere = (w: any) => !!w && (w.boot && boot ? w.boot !== boot : w.host !== owner.host);
-  const who = (r: string) => { try { return JSON.parse(readFileSync(path.join(at, `${r}.json`), 'utf8')); } catch { return null; } };
+  /** null: it has none (any more). Thrown: it cannot be read now. */
+  const record = (r: string) => { const raw = readOrNull(card(r)); try { return raw === null ? null : JSON.parse(raw); } catch { return null; } }, who = (r: string) => { try { return record(r); } catch { return null; } };
   /** Asked of the system: a database that is open somewhere cannot be opened. */
   const free = async (r: string): Promise<boolean> => {
-    const w = who(r), folder = path.join(at, r);
+    let w: any, none: boolean; const folder = path.join(at, r); try { w = record(r); none = absent(folder, at); } catch { return false; } // I338: not known is not ended (and a thread of this process whose record was not read must not have its database opened: below)
+    if (!existsSync(at)) return false;
     // a thread of this very process: opening its database here would, on POSIX, let go of the lock this process has on it
     if (w && w.pid === owner.pid && w.start === owner.start && w.host === owner.host && w.space === SPACE) return ownerState(w) === 'gone';
-    if (!existsSync(folder)) return !w || ownerState(w) !== 'alive' || w.space !== SPACE; // cleared away: by who saw it ended, or by hand
+    if (none) return !w || ownerState(w) !== 'alive' || w.space !== SPACE; // cleared away: by who saw it ended, or by hand
     const db = new Level(folder, { createIfMissing: false } as any);
     try { await db.open(); await db.close(); return true; }
     catch (e: any) { // damaged, or a file of it is missing (cut while it was made, a power cut): nobody has it. Held, or not known (no more files can be opened): not ended
@@ -71,8 +76,8 @@ export function levelPresence(dir: string, beatMs = 5_000, me: { host?: string; 
     isGone,
     me: () => (up ??= (async () => {
       mkdirSync(at, { recursive: true });
-      kept = new Level(path.join(at, run)); await kept.open();
-      const write = () => writeFileSync(card(run), JSON.stringify({ ...owner, space: SPACE, boot })); write();
+      const db = kept = new Level(path.join(at, run)); await db.open();
+      const write = () => replaceFile(card(run), JSON.stringify({ ...owner, space: SPACE, boot }), false); try { write(); } catch (e) { await db.close(); throw e; } // (closed: the next try opens it again)
       setInterval(() => { try { const t = new Date(); utimesSync(card(run), t, t); } catch { try { write(); } catch { /* next time */ } } }, beatMs).unref();
       const there = readdirSync(at).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, 32)).filter((r) => elsewhere(who(r))), was = there.map((r) => [r, moved(r), who(r)?.host] as const);
       if (was.length) setTimeout(() => { const live = was.find(([r, t]) => moved(r) !== t && moved(r) !== 0); if (live) sayOther(dir, String(live[2])); for (const [r, t] of was) if (moved(r) === t) void isGone(r).catch(() => {}); }, 2.5 * beatMs).unref();
@@ -97,7 +102,22 @@ export function fileLocks(dir: string): LockManagerLike {
 export function locksIn(dir: string, presence: Presence): LockManagerLike {
   const q = path.join(dir, 'q'); mkdirSync(q, { recursive: true });
   // who waits looks again and again; somebody of this very thread who lets go says so at once
-  const wakes = new Set<() => void>(), nap = (ms: number) => new Promise<void>((r) => { const up = () => { clearTimeout(t); wakes.delete(up); r(); }; const t = setTimeout(up, ms); wakes.add(up); }), leave = (file: string) => { gone(path.join(q, file)); for (const up of [...wakes]) up(); };
+  const wakes = new Set<() => void>(), nap = (ms: number) => new Promise<void>((r) => { const up = () => { clearTimeout(t); wakes.delete(up); r(); }; const t = setTimeout(up, ms); wakes.add(up); }), leave = (file: string) => { drop(path.join(q, file)); for (const up of [...wakes]) up(); };
+  /**
+   * I338: a file of this thread that could not be taken away (the folder was away for a moment, the disk gave an error) would hold its lock for as long as this process lives, since nobody
+   * else may touch it. So it is owed, and taken away as soon as that works. holds: only while that is what is in it (the short lock has one name for everybody).
+   */
+  const owed = new Map<string, string | undefined>(); let paying: ReturnType<typeof setInterval> | undefined;
+  const dropped = (f: string, holds?: string): boolean => {
+    try { if (holds !== undefined) { const is = readOrNull(f); if (is !== null && is !== holds) return true; } } catch { return false; }
+    for (let i = 0; i < 2; i++) try { unlinkSync(f); return true; } catch (e: any) { if (e?.code !== 'ENOENT' || !existsSync(q)) return false; } // (twice: the folder may have come back between the two looks)
+    return true;
+  };
+  const drop = (f: string, holds?: string) => {
+    if (dropped(f, holds)) { owed.delete(f); return; }
+    owed.set(f, holds); if (paying) return;
+    paying = setInterval(() => { for (const [x, h] of [...owed]) if (dropped(x, h)) owed.delete(x); if (!owed.size) { clearInterval(paying); paying = undefined; } }, 250); (paying as any).unref?.();
+  };
   const over = new Set<string>(); // the runs known to have ended
   const all = (): Ticket[] => readdirSync(q).map(ticketOf).filter((t): t is Ticket => t !== null);
   const isGone = async (run: string) => { if (over.has(run)) return true; if (!(await presence.isGone(run))) return false; over.add(run); return true; };
@@ -112,7 +132,7 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
     const f = path.join(q, `${lock}.gate`), ended = (seen: string) => { try { return over.has(JSON.parse(seen).run); } catch { return true; } };
     for (let wait = 0; ; wait++) {
       const mine = token(run);
-      if (linkNew(f, mine, false)) { try { return { v: fn() }; } finally { gone(f); } } // (nobody breaks the lock of a thread that lives: it is still ours)
+      if (linkNew(f, mine, false)) { try { return { v: fn() }; } finally { drop(f, mine); } } // (nobody breaks the lock of a thread that lives: it is still ours)
       const seen = (() => { try { return readFileSync(f, 'utf8'); } catch { return null; } })();
       if (seen !== null && wait > 3) {
         let who: string | undefined; try { who = JSON.parse(seen).run; } catch { /* not ours */ }
@@ -159,11 +179,15 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
     if (typeof got !== 'string') return null;
     if (how.steal) tell();
     const t = ticketOf(got)!; let ask = performance.now() + 30;
-    for (let ms = 1; ; ms = Math.min(40, ms * 1.4)) {
-      const now = all(), x = against(t, now); if (!x.length) return got;
-      if (performance.now() > ask) { if (await clear(x)) continue; ask = performance.now() + 500; }
-      await nap(ms + Math.random());
-    }
+    try {
+      for (let ms = 1; ; ms = Math.min(40, ms * 1.4)) {
+        const now = await again(async () => all()), x = against(t, now); if (!now.some((x) => x.file === t.file)) break; // its place in line is gone (the folder was made anew, or it was next when the lock was stolen): without it nobody sees that this one has the lock
+        if (!x.length) return got;
+        if (performance.now() > ask) { if (await clear(x)) continue; ask = performance.now() + 500; }
+        await nap(ms + Math.random());
+      }
+    } catch (e) { leave(got); throw e; } // (I338: its place in line goes with it)
+    return take(name, mode, how);
   };
 
   return {

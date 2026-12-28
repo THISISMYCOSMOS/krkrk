@@ -50,7 +50,7 @@ export class IndexedDbJournalStore implements JournalStore {
         if (!salt) { salt = newSalt(); m.add(salt, 'salt'); }
         await done(t).catch(async () => { salt = undefined; });
         if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string | undefined;
-        if (!salt) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)
+        if (salt === undefined) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)
         this.salt = salt;
         return deriveKeys(password, salt);
       });

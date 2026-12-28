@@ -107,5 +107,5 @@ export class VaultStateMismatchError extends Error {
 /** I333: for a CopyStore: what is there under this name was read, and is no copy any more (damaged, sealed with another key, under another's name). Every other error of a CopyStore is taken as "it does not answer now". */
 export class CopyDamagedError extends Error {
   readonly code = 'CALL_GUARD_COPY_DAMAGED';
-  constructor(cause: unknown) { super('call-guard vault: what the second place holds under this name cannot be opened', { cause }); this.name = 'CopyDamagedError'; }
+  constructor(cause: unknown) { super(`call-guard vault: what the second place holds under this name is no copy: ${String((cause as Error | null)?.message ?? cause).slice(0, 160)}`, { cause }); this.name = 'CopyDamagedError'; }
 }
