@@ -13,6 +13,7 @@
 //   I186  a paymentId whose record has another recipient, token or amount is never sent. One that is paid stays paid, for good.
 // Checked before it was built (test/devnet/transfer-check.ts): makeTransfer sends nothing by itself, every id read from its transaction
 // is found on the indexer, and its ttl can be read (an hour, in Lace 2.5.3).
+import type { Waits } from './waits.ts';
 import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForPayment, adviceForPaymentError, detailOf, minutesOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
@@ -246,7 +247,7 @@ export function createTransfers(d: TransferDeps) {
   }
 
   // ---- transfer()
-  async function run(spec: { paymentId: string; outputs: TransferOutput[] }, journal: JournalStore, address: string): Promise<TransferOutcome> {
+  async function run(spec: { paymentId: string; outputs: TransferOutput[] }, journal: JournalStore, address: string, w?: Waits): Promise<TransferOutcome> {
     const { paymentId, outputs } = spec, key = keyAt(address), g = guardOf(journal);
     const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, txId?: string): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error, ...(txId ? { txId } : {}) });
     const paid = (p: Payment): No => ({ ...no({ advice: paymentAdvice('saved', ctx, 'payAlready'), sendAgain: false }, named('PaidBeforeError', `the payment with this paymentId is on chain already (${p.done}); this one was not sent`), p.done), status: 'already-done' });
@@ -255,6 +256,7 @@ export function createTransfers(d: TransferDeps) {
       const p = await read(address); if (fits(p)) return p;
       throw named('PaymentMismatchError', 'this paymentId was used before with another recipient, token or amount; not sent. Give each payment a paymentId of its own');
     };
+    const or = <T>(p: T | Promise<T>): Promise<T> => (w ? w.or(p) : Promise.resolve(p)); // I343
     let ended: unknown, over = false, going: Promise<void> | undefined; // ended: what last() or goes() threw, as thrown
     try {
       await vault.checkNetwork();
@@ -270,7 +272,7 @@ export function createTransfers(d: TransferDeps) {
         return no({ ...said, sendAgain: before.outcome === 'offline' && said.advice.code === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`));
       }
       if (was?.going && before === undefined) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'the journal does not hold the transaction of this payment; nothing was sent'));
-      const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await d.ready?.();
+      const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await or(d.ready?.());
 
       /** Right before the bytes are journaled and handed over: the record of what goes. */
       const last = async (f: object) => {
@@ -286,9 +288,9 @@ export function createTransfers(d: TransferDeps) {
       /** The very last thing before the wallet has it. Not written: it does not go, or the next start would say that it never went (and another device's record would count, yields()). */
       const goes = () => going = (async () => { try { await d.beforeHandOver(); await unsent(address); } catch (e) { throw ended = new NotSentError('call-guard/start: that this payment goes could not be written down; not sent', { cause: e }); } })();
       const facts = new WeakMap<object, { txIds: string[]; ttl: number; era: string; fallibleIn?: number[] }>();
-      const sdk = d.sdk ?? await d.loadSdk();
+      const sdk = d.sdk ?? await or(d.loadSdk());
       const note = (f: object) => { const i = sdk.inspect(f), at = segments.get(f); facts.set(f, { txIds: i.txIds.map((x) => x.toLowerCase().replace(/^0x/, '')), ttl: i.ttl!, era: eraOf({ era: sdk.era } as any), ...(at ? { fallibleIn: at } : {}) }); };
-      const r = await g.callTx({ contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, args: [], made: { public: {}, private: { result: undefined, nextPrivateState: MADE, unprovenTx: { outputs, on, last: async (f: object) => { try { note(f); await last(f); } catch (e) { ended = e; throw e; } }, goes } satisfies Made } } });
+      const r = await g.callTx({ contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, args: [], ...(w ? { waits: w } : {}), made: { public: {}, private: { result: undefined, nextPrivateState: MADE, unprovenTx: { outputs, on, last: async (f: object) => { try { note(f); await last(f); } catch (e) { ended = e; throw e; } }, goes } satisfies Made } } });
       await forget(address);
       return { ok: true, paymentId, txId: String((r as any).txId) };
     } catch (error) {
@@ -316,7 +318,7 @@ export function createTransfers(d: TransferDeps) {
     begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
     /** Two devices each have a record of this payment. true: the one here is of a payment that never went, so the other one counts. */
     yields: async (address: string, here: unknown): Promise<boolean> => { const p = here as Payment | null; return p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id; },
-    async transfer(spec: TransferSpec): Promise<TransferOutcome> {
+    async transfer(spec: TransferSpec, w?: Waits): Promise<TransferOutcome> {
       check(spec);
       const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address);
       const stop = (r: { advice: Advice; sendAgain: boolean }, error: unknown): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error });
@@ -327,7 +329,7 @@ export function createTransfers(d: TransferDeps) {
         return await d.during(() => alone(key, async (lock) => {
           if (!lock) return stop({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'this payment is being made right now (this page or another tab); this press sent nothing'));
           making.add(key); waiting = waiting.filter((r) => r.key !== key);
-          return run({ paymentId, outputs }, journal, address);
+          return run({ paymentId, outputs }, journal, address, w);
         }));
       } catch (error) { return stop(adviceForPaymentError(new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }), ctx), error); }
       finally {

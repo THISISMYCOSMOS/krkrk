@@ -649,6 +649,11 @@ export const SAY = {
     ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
     en: 'The deployment you started before is still being checked, so this one was not sent. You are told how the earlier one ended once it is done.',
   },
+  /** Another press of it is at work right now, here or in another tab: it may have sent nothing yet (I343). */
+  deployRunning: {
+    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽 화면에 멈추는 버튼이 나오면 멈춘 뒤 다시 눌러 주세요. 그 탭을 닫아도 돼요.',
+    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there if it shows a button for that, and press again. You can also close that tab.',
+  },
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
     en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
@@ -876,6 +881,11 @@ export const SAY = {
   oldAppApart: {
     ko: '이 기기의 데이터와 이 앱의 예전 판에 남아 있는 데이터가 서로 달라요. 둘은 합칠 수 없어서 멈췄고, 아무것도 바꾸지 않았어요. 어느 쪽으로 이어 갈지 골라 주세요. 고르는 버튼이 없으면 앱 운영자에게 알려 주세요.',
     en: 'The data on this device and the data left by the older version of this app are not the same. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
+  },
+  /** 'authority-checking', at a press: another press of it is at work, here or in another tab, and may have sent nothing yet (I343). */
+  authorityRunning: {
+    ko: '먼저 누른 키 바꾸기가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽 화면에 멈추는 버튼이 나오면 멈춘 뒤 다시 눌러 주세요.',
+    en: 'A key replacement you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there if it shows a button for that, and press again.',
   },
   /** 'authority-elsewhere': nothing of this contract was ever kept here, so it says nothing of another device yet (I347). */
   keyNotOpened: {
@@ -1207,7 +1217,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   NoAnswerError: 'network-down', TimeoutError: 'network-down',
   TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
-  OnceConfigError: 'app-bug', PatchStateError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
+  OnceConfigError: 'app-bug', StepElsewhereError: 'app-bug', PatchStateError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 /** They only say that a read or a write failed: a cause that says why wins (I240). */

@@ -21,7 +21,7 @@
 //     its place, and the person has the code: setUpBackup(), codeQuestion(), confirmCode().
 // Every result a person may see carries exactly one default recommendation (Advice, start/advice.ts), also when it cannot
 // start at all (a locked wallet, a changed device secret, no storage): startCallGuard() then throws a StartError with it.
-import { batchName, CallNotStoredError, checkBatch, lockKeyOf, keyOf, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, NotSentError, wasNotSent, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
+import { batchName, CallNotStoredError, checkBatch, lockKeyOf, keyOf, CallCancelledError, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, NotSentError, wasNotSent, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
@@ -48,6 +48,8 @@ import { sameDeploy, type SameDeploy } from './again.ts';
 import { givenWith, specNow, type CallTxOptions } from './given.ts';
 import { adoptInto, isUntaken, oldRequests, sinceAdopted, type Adopt, type AdoptCalls, type Seen } from './adopt.ts';
 import { createBeside, OldAppError } from './beside.ts';
+import { createWaits, type Waits } from './waits.ts';
+import { limited } from '../src/chain/limit.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
@@ -475,7 +477,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   // I274: one limit for all that is read of the network before the page is there, and a word when it takes long
   let waiting = false, over = () => {}, go = () => {}; const slow: Recovery = { key: '', outcome: 'offline', detail: 'startCallGuard() is waiting for the indexer', sendAgain: false, advice: { ...show('offline'), text: SAY.startWaits[lang] } };
-  const reads = firstReads(env.chain ?? indexerChain(indexerUri!), { ms: env.timing?.startMs ?? 10_000, sayMs: env.timing?.startSayMs ?? 2_000, wait: () => { waiting = true; try { opts.onChange?.([slow]); } catch { /* an app handler must not stop the start */ } } });
+  const reads = firstReads(env.chain ? limited(env.chain, env.timing?.chainMs) : indexerChain(indexerUri!), { ms: env.timing?.startMs ?? 10_000, sayMs: env.timing?.startSayMs ?? 2_000, wait: () => { waiting = true; try { opts.onChange?.([slow]); } catch { /* an app handler must not stop the start */ } } });
   const chain = reads.chain; onEnd((refused) => { reads.done(); if (waiting) { waiting = false; if (refused) try { opts.onChange?.([]); } catch { /* as above */ } else over(); } if (!refused) (env.handed ?? ((f) => { setTimeout(f, 0); }))(() => go(), reads.silent()); });
   let asides: AsideStore | undefined, where: Aside | null = null;
   /** I245: with a way out where there is no other. */
@@ -487,7 +489,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   // a locked or disconnected wallet throws here, or names no account: never the account "undefined"
   const spelled = await stage('wallet-locked', async () => {
-    const k = await wallet.getCoinPublicKey();
+    const k = await answered(Promise.resolve(wallet.getCoinPublicKey()), 'the account of the wallet', Math.max(env.timing?.accountMs ?? 0, 10_000)); // I343
     if (k === undefined || k === null || String(k).trim() === '') throw new Error('the wallet gave no coin public key');
     return String(k);
   });
@@ -565,6 +567,15 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     stalled.set(id, row(backups.waitsAtHand() ?? adviceForStall(e.stage, ctx))); tellRows();
   };
   const dust = zeroDust(t.zeroMs); // I173
+  /** I343: a press, until the guard (or whoever has rows of its own) goes on with it. */
+  const waitsOf = createWaits({ stallMs: t.stallMs ?? 60_000, show: (r) => { const id = {}; stalled.set(id, r); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
+    row: (key, circuitId, cancel) => ({ key, ...(circuitId ? { circuitId } : {}), outcome: 'busy', detail: 'nothing handed over yet', sendAgain: false, advice: backups.waitsAtHand() ?? adviceForStall('building', ctx), cancel }) });
+  /** run() with a row and a way to stop it. What still goes on in it after that is told by the guard (take()) that it is over; the answer is that nothing was sent. */
+  const waiting_ = async <T>(key: string, circuitId: string | undefined, run: (w: Waits) => Promise<T>, no: (error: NotSentError) => T): Promise<T> => {
+    const held = await steps.mayPress(); if (held) return no(held); // I345 (asked before anything else is waited for)
+    const w = waitsOf(key, circuitId), work = run(w).finally(() => w.end()); work.catch(() => {});
+    try { return await w.or(work); } catch (error) { if (error instanceof CallCancelledError && error.entry.id === '') return no(error); throw error; }
+  };
   /** I54 and what onChange still shows, for calls and deployments alike. */
   const seen = (g: Pick<typeof guard, 'cancel'>, e: GuardEvent): void => {
     if (e.kind === 'beforeSubmit') dust.went();
@@ -691,7 +702,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, liveness,
     end: closing.end, timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
-  const steps = createSteps({ name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
+  const steps = createSteps({ waits: (key) => waitsOf(key), name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
     entries: async () => (await journal.list()).entries.filter((e) => !guard.toldOf(e)), settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => [...rs].sort((a, b) => Date.parse(a.entry?.createdAt ?? '') - Date.parse(b.entry?.createdAt ?? '') || 0);
@@ -816,8 +827,10 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   /** What ended a press before the guard had it (a read of this device's records that failed): nothing was sent, and the person is told so. */
   const unsent = (error: unknown) => (wasNotSent(error) || error instanceof InvariantError ? error : new NotSentError(`call-guard/start: ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
-  const guarded = async (fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> => {
-    const pressed = told.press(), slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId) };
+  const guarded = (fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> =>
+    waiting_(press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), press.circuitId, (waits) => guardedNow({ ...told.press(), waits }, fn, press, circuits, own), (error) => ({ ok: false, ...adviceForError(error, ctx), error }));
+  const guardedNow = async (pressed: Press, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
+    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId) };
     mine.set(slot, others + 1); waitingFor.delete(slot); let begun = false; const left = connect.press();
     try {
       await account('start'); // I199: before the state is read
@@ -853,7 +866,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         async (...given: unknown[]) => { const args = asPressed(given); /* I313: this waits before the guard has them */ return guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers); }])));
     };
     try {
-      await there; const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
+      await there; const find = env.find ?? (await answered(import('@midnightntwrk/midnight-js-contracts'), 'loading midnight-js', t.contractWaitMs ?? 30_000) as any).findDeployedContract;
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
       deployed = await answered(Promise.resolve(find({ ...ofContract(providers, spec.providers), ...(psid.privateStateId === undefined ? { privateStateProvider: noNewKey } : {}) }, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', t.contractWaitMs ?? 30_000); // I203
@@ -1029,16 +1042,27 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     },
     async replaceAuthority(given) {
       const pressed = told.press(), spec = specNow(given), left = connect.press(); try {
-        const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
-        const r = await authority.replace(spec, pressed); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+        return await waiting_(`authority:${String(spec?.contractAddress).toLowerCase()}`, undefined, async (w) => {
+          const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
+          const r = await authority.replace(spec, pressed, w); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+        }, (error) => ({ ok: false, contractAddress: String(spec?.contractAddress).toLowerCase(), ...adviceForError(error, ctx), error }));
       } finally { left(); backups.look(); }
     },
-    async deploy(given) { const pressed = told.press(), spec = specNow(given), left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
+    async deploy(given) {
+      const pressed = told.press(), spec = specNow(given), left = connect.press();
+      try {
+        return await waiting_('deploy', undefined, async (w) => {
+          const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed, w), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r;
+        }, (error) => ({ ok: false, ...adviceForError(error, ctx), error }));
+      } finally { left(); backups.look(); }
+    },
     async transfer(given) {
       transfers.check(given); const spec = specNow(given), left = connect.press();
       try {
-        const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
-        const r = await transfers.transfer(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+        return await waiting_('payment', undefined, async (w) => {
+          const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
+          const r = await transfers.transfer(spec, w); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+        }, (error) => ({ ok: false, paymentId: spec.paymentId, ...adviceForError(error, ctx), error }));
       } finally { left(); backups.look(); }
     },
     recover,
