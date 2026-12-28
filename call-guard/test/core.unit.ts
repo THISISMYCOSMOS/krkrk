@@ -83,6 +83,11 @@ await part('I310 the wallet refuses a send again while another tab stands on the
   const b = w.tab(), q = await b.press(); assert.ok(q.e instanceof PendingCallError, String(q.e)); assert.equal(w.sent.length, 2);
   await let_(); await sleep(2_000); await t; assert.equal(typeof (await w.entry())!.noResend, 'string', 'the refusal is not in the journal'); const [r] = await w.guard().reconcile(); assert.equal(said(r), 'pending/hand-over-refused'); assert.equal(w.sent.length, 2);
 });
+await part('I310 the person refuses it after the press was answered, while another tab stands in the middle of settling it: that tab does not send it again', async () => {
+  const w = world(), a = w.guard(); const p = a.press(); const s = await w.handed(); const { e } = await p; assert.equal(said(e), 'pending/no-wallet-answer', String(e));
+  let go!: () => void; w.gate = new Promise((r) => { go = r; }); const other = w.tab().reconcile(); await sleep(10); w.gate = undefined; s.no(locked()); await sleep(50_000); go(); await other; await sleep(2_000);
+  assert.equal(w.sent.length, 1, 'sent again after it was refused'); assert.equal(typeof (await w.entry())!.noResend, 'string');
+});
 await part('I310 the wallet accepts it under an id of its own while another tab has the lock: the id is journaled afterwards', async () => {
   const w = world(), a = w.guard(); const p = a.press(); const s = await w.handed(); const let_ = await w.stand(); s.ok('00ffee'); const { e } = await p; assert.equal(e?.outcome, 'busy', String(e)); await let_(); await sleep(2_000);
   assert.deepEqual((await w.entry())!.txIds, ['00ffee', s.f.id]);
@@ -175,6 +180,7 @@ await part('coinCheck: the coin of a call that may still land is not free for an
   w.chain.set(s.f.id, 'SucceedEntirely'); assert.equal((await g.reconcile())[0].outcome, 'stored'); assert.equal(left(), 0, 'settled: free');
   const r = g.press({ privateStateId: 'q' }); (await w.handed(2)).no(locked()); assert.ok((await r).e instanceof WalletRefusedError); assert.equal(left(), 0, 'refused: the wallet has its coins back');
   const x = g.press({ privateStateId: 'r' }); (await w.handed(3)).no(new Error('gone')); await x; assert.equal(left(), 1); await sleep(15 * MIN); const rs = await g.reconcile(); assert.ok(rs.some((y) => y.outcome === 'dropped'), JSON.stringify(rs.map(said))); assert.equal(left(), 0, 'dropped: free');
+  const y = g.press({ privateStateId: 's' }), s4 = await w.handed(4); assert.equal((await y).e?.outcome, 'pending'); assert.equal(left(), 1, 'the wallet has not said a word'); s4.no(locked()); await sleep(2_000); assert.equal(left(), 0, 'refused late: free');
 });
 
 // ---- I314: the browser closed the connection of the journal

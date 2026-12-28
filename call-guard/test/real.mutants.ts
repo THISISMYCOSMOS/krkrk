@@ -1,4 +1,4 @@
-// Mutants of the rules that came from the real Lace, the devnet's node and Firefox (docs/fixes/y-real.md, docs/fixes/z-fix.md, INVARIANTS I250-I256), of I260-I266 (docs/fixes/w-core.md) and I290-I295 (docs/fixes/f-folder.md). Same harness and rules as
+// Mutants of the rules that came from the real Lace, the devnet's node and Firefox (docs/fixes/y-real.md, docs/fixes/z-fix.md, INVARIANTS I250-I256), of I260-I266 (docs/fixes/w-core.md) I290-I295 (docs/fixes/f-folder.md) and I310-I314 (docs/fixes/h-core.md). Same harness and rules as
 // test/more.mutants.ts; each mutation names the tests that are to catch it.
 //
 //   node test/real.mutants.ts [--ref HEAD] [--log test/logs/real-mutants.txt] [--only L1,L3 | --check-sites] [--jobs 1]
@@ -25,6 +25,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t}.unit.ts`), patches: [{ file, from, to }] });
 const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
+const CORE = ['core'], IDB = 'src/journal/indexeddb.ts';
 
 const MUTATIONS: Mutation[] = [
   // I250: "it never landed"
@@ -114,6 +115,37 @@ const MUTATIONS: Mutation[] = [
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
   one('L59', 'I266', '단계의 기록이 깨진 것도 말없이 지나감', ['aside'], S, "const NOTES = ['backup',", "const NOTES = ['steps', 'backup',"),
+  // I310: what the wallet or the node answered while another tab had the lock
+  one('L80', 'I310', '거절을 일지에 한 번만 적어 봄 (자물쇠가 바쁘면 잊음)', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => false && clock.wall() < until;"),
+  one('L81', 'I310', '적기를 기다리는 동안 호출 자물쇠를 쥐지 않음', CORE, G, "let mine = false; await takeLock(callLockOf(e.key), async () => { for (mine = true; more();) r = await retake(e.key, write); });", "let mine = false;"),
+  one('L82', 'I310', '이미 받은 답을 적는 일을 이 호출의 것으로 두지 않음 (호출 자물쇠를 먼저 놓음)', CORE, G, "if (answered) past.rest = noted; }", "void noted; }"),
+  one('L83', 'I310', '아무것도 못 적고 끝난 호출이 답을 버림', CORE, G, "let late = given !== undefined;", "let late = false;"),
+  one('L84', 'I310', '보낼 수 있는 시간이 지나도 계속 적으려 함', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => r === BUSY; void until;"),
+  // I311: a damaged stored value and a call that a person has to decide
+  one('L85', 'I311', '손상된 저장값을 읽다 난 오류를 그대로 던짐', CORE, G, "if (!isDamaged(err) || typeof e.prevHash !== 'string') throw err;", "throw err;"),
+  one('L86', 'I311', '손상된 값을 이전 상태로 보여 줌 (그 사이 바뀌어도 모름)', CORE, G, "hash: e.prevHash, shown: DAMAGED } : g; }", "hash: e.prevHash } : g; }"),
+  one('L87', 'I311', '"확인"이 두 번째 자리가 없으면 손상된 값 앞에서 멈춤', ['crossed'], 'start/closing.ts', "if (!isDamaged(e)) throw e; return { shape: await", "throw e; return { shape: await"),
+  one('L102', 'I311', '결정할 때의 값이 손상됐는지 보지 않음', CORE, G, "const now = st.shown ?? st.hash; // I311", "const now = st.hash;"),
+  one('L103', 'I35', '손을 넘기기를 기다린 뒤 거절된 호출을 다시 묻지 않음', CORE, G, "const open = await recheckAside(aside, held, entry, began, request, past);", "const open = again < 3 ? [] : await recheckAside(aside, held, entry, began, request, past);"),
+  // I312: a lock file of another machine
+  one('L88', 'I312', '이 컴퓨터가 켜진 때로 다른 컴퓨터의 자물쇠를 재봄', CORE, 'src/journal/file.ts', "return r.host === this.me.host && r.at < now", "return r.at < now"),
+  // I313: what is sent is what was pressed
+  one('L89', 'I313', '앱이 준 인자를 그대로 물고 있음', CORE, G, "args: asPressed(options.args) };", "args: options.args };"),
+  one('L90', 'I313', '묶음 안의 인자는 겉만 복사함', CORE, G, "args: asPressed([...(c.args ?? [])]) }));", "args: [...(c.args ?? [])] }));"),
+  one('L91', 'I313', 'open()이 받은 다음 상태를 그대로 물고 있음', CORE, G, "none ? undefined : decode(encode(spec.nextPrivateState))", "none ? undefined : spec.nextPrivateState"),
+  // I250 / I199 / I192 / I35: the last looks before the bytes go
+  one('L92', 'I250', "open()이 'submitting'에 높이를 적지 않음", CORE, G, "...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}),", ""),
+  one('L93', 'I199', '자물쇠를 기다린 뒤 다시 보지 않고 보냄', CORE, G, "if (old?.()) return false;", ""),
+  one('L94', 'I199', 'open()이 기다린 뒤 계정을 다시 묻지 않음', CORE, G, "if (clock.mono() - began > LOOK_MS) { const now", "if (false as boolean) { const now"),
+  one('L95', 'I199', '붙들릴 때마다 끝없이 다시 봄', CORE, G, "for (let again = 3; ; again--) {", "for (let again = 3; ; again += 0) {"),
+  // the coin of a call that may still land
+  one('L96', 'coinCheck', '거절된 호출의 코인을 놓지 않음', CORE, G, "if (no) await freeCoins(e.id);\n", ""),
+  one('L97', 'coinCheck', '아직 앉을 수 있는 호출의 코인을 놓음', CORE, G, "if (over || (answered && !answered.ok", "if (!over || (answered && !answered.ok"),
+  // I314: the browser closed the journal's connection
+  one('L98', 'I314', '닫힌 연결을 다시 열지 않음', CORE, IDB, "if ((err as Error)?.name !== 'InvalidStateError') throw err;", "throw err;"),
+  one('L99', 'I314', '지우려는 다른 페이지를 막고 서 있음', CORE, IDB, "db.onversionchange = () => db.close(); return db;", "return db;"),
+  one('L100', 'I314', '없어진 일지를 빈 것으로 새로 만듦', CORE, IDB, "made = true; r.transaction!.abort(); }; // nothing is made here", "r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };"),
+  one('L101', 'I314', '다른 페이지가 새로 만든 일지를 이어 씀', CORE, IDB, "if (salt !== this.salt) { db.close(); throw no('the journal database was cleared", "if (false as boolean) { db.close(); throw no('the journal database was cleared"),
 ];
 
 

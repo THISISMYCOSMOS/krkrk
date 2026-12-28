@@ -11,8 +11,8 @@
 //  - hold(): the guard's cross-process per-key lock (<key>.hold) for a whole callTx / settle (I18). Non-blocking:
 //    null when another live process holds it. The holder rewrites its time every holdStaleMs / 3, so only a hold
 //    nobody refreshes (dead holder on another host, a frozen process) is ever broken by age.
-//  A lock whose holder is provably gone (ownerState: its process or its thread ended, or it was written before the last
-//  boot) or older than its bound (other hosts can't be checked) is broken, by one process at a time (I220, changeLock).
+//  A lock whose holder is provably gone (ownerState: its process or its thread ended, or it was written on this host before
+//  its last boot) or older than its bound (other hosts can't be checked) is broken, by one process at a time (I220, changeLock).
 //  A lock this process failed to release is abandoned (I30): this process breaks it at once (see ABANDONED).
 // Verification (I33 나): put() and remove(key, id) read the entry's id under the operation lock before anything changes.
 //  Only a missing file is "none". A file that exists but whose id cannot be read (wrong password, damaged, I/O error)
