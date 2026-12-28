@@ -135,7 +135,7 @@ async function better(d: AdoptDeps, address: string, theirs: unknown): Promise<b
 }
 
 /** The old store holds something else than what was moved: which goes on, this device's data ('here') or the old store's ('old'). true: it is done. */
-export type Choose = (which: 'here' | 'old') => Promise<boolean>;
+export type Choose = ((which: 'here' | 'old') => Promise<boolean>) & { /** I347: nothing of the old store was ever taken here (a backup came first): which of the two is the later one, nobody can tell. */ never?: true };
 /**
  * I210: the old store, looked at once more at a later join(). null: as it was, or that cannot be told now (it does not answer, a request is open, another
  * account: asked again at the next join). The old store is only read. An app's function that gives another answer each time says nothing.
@@ -144,13 +144,14 @@ export type Choose = (which: 'here' | 'old') => Promise<boolean>;
 export async function sinceAdopted(d: AdoptDeps & { open: () => Promise<boolean>; put: (state: unknown, was: string) => Promise<unknown> }, contractAddress: string, privateStateId: string, adopt: Adopt, seen: Seen = {}): Promise<Choose | null> {
   const { vault } = d, address = contractAddress.toLowerCase(), key = keyOf(address, privateStateId, vault.scope);
   const alone = <T>(fn: () => Promise<T>) => d.locks.request(`call-guard-start:${d.name}:adopt:${key}`, { mode: 'exclusive' }, () => d.during(fn));
-  const look = async (deciding?: Error): Promise<OldData | null> => {
+  let never = false; const look = async (deciding?: Error): Promise<OldData | null> => {
     const m = await vault.meta(address, privateStateId); if (!m || m.stateHash === ABSENT) return null;
     const begun = `adopted.${address}.`, note = (await vault.record<Taken>('adopted'))?.of[key], taken = note?.state !== undefined ? note : (m.root.startsWith(begun) ? { state: m.root.slice(begun.length), key: undefined } : undefined); // (a restored one has no note of its own)
-    if (!taken) return null;
+    // I347: what is here came with a backup, before the first join: the old store was never looked at, and nothing here is of it. (Begun on this device, joinAsNew(): the person chose that)
+    if (!taken && m.root.startsWith(`${vault.vaultId}.`)) return null;
     const old = !deciding && seen.old !== undefined ? seen.old : await given(d, adopt, Math.min(d.waitMs, 5_000)); if (!isOld(old)) return null;
-    const is = printOf(old), same = is.state === taken.state || (taken.key === undefined && H(old.state) === taken.state), here = H(old.state) === m.stateHash;
-    if (same && (taken.key === undefined || is.key === taken.key)) return null;
+    const is = printOf(old), same = !!taken && (is.state === taken.state || (taken.key === undefined && H(old.state) === taken.state)), here = H(old.state) === m.stateHash;
+    if (same && (taken!.key === undefined || is.key === taken!.key)) return null; never = !taken;
     assertJournalable(old.state, 'the old private state'); assertJournalable(old.signingKey ?? null, 'the old signing key');
     const twice = await given(d, adopt, Math.min(d.waitMs, 5_000)); if (!isOld(twice) || H(printOf(twice)) !== H(is)) return null;
     await d.account(); if (await d.cut()) return null;
@@ -158,11 +159,11 @@ export async function sinceAdopted(d: AdoptDeps & { open: () => Promise<boolean>
     if (!same && !here) return old;
     await takeKey(old); await noted(d, address, privateStateId, old); return null; // the same state: only the key can be another
   };
-  const takeKey = async (old: OldData) => { if (old.signingKey !== null && old.signingKey !== undefined && H(old.signingKey) !== (await vault.signingKeyMeta(address))?.stateHash && await better(d, address, old.signingKey)) await vault.setSigningKey(address as never, old.signingKey as never); };
+  const takeKey = async (old: OldData) => { const had = await vault.signingKeyMeta(address); if (old.signingKey !== null && old.signingKey !== undefined && H(old.signingKey) !== had?.stateHash && (!had || had.stateHash === ABSENT || await better(d, address, old.signingKey))) await vault.setSigningKey(address as never, old.signingKey as never); };
   if (!await alone(() => look()).catch(() => null)) return null;
-  return (which) => alone(async () => {
+  return Object.assign((which: 'here' | 'old') => alone(async () => {
     const old = await look(Object.assign(new Error('call-guard/start: a request on this data is open: choose once it is settled'), { name: 'PendingCallError' })); if (!old) return true; // (decided in another tab)
-    if (which === 'old') { await takeKey(old); await d.put(old.state, (await vault.meta(address, privateStateId))!.stateHash); }
+    if (which === 'old' || never) await takeKey(old); if (which === 'old') await d.put(old.state, (await vault.meta(address, privateStateId))!.stateHash);
     await noted(d, address, privateStateId, old); return true;
-  });
+  }), never ? { never } : {});
 }

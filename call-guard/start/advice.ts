@@ -684,8 +684,8 @@ export const SAY = {
     en: 'An earlier request that was said to be refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
   },
   nothingToBackUp: {
-    ko: '이 기기에는 아직 비공개 데이터가 없어서 백업 파일을 만들지 않았어요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
-    en: 'There is no private data on this device yet, so no backup file was made. If you have a backup file from before, please restore it.',
+    ko: '여기에 보관된 비공개 데이터가 아직 없어서 백업 파일을 만들지 않았어요. 이 앱을 전부터 썼다면 앱에서 데이터를 먼저 열고 다시 눌러 주세요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'No private data is kept here yet, so no backup file was made. If you used this app before, please open your data in it first and press again. If you have a backup file from before, please restore it.',
   },
   partialForGood: {
     ko: '이 기기의 데이터 일부는 백업 파일에 넣지 못했어요. 파일을 저장하고, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
@@ -861,6 +861,16 @@ export const SAY = {
   oldAppUsed: {
     ko: '이 앱의 예전 판에서 그 뒤에 한 일이 이 기기에 따로 저장돼 있어요. 둘은 합칠 수 없어서 멈췄고, 아무것도 바꾸지 않았어요. 어느 쪽으로 이어 갈지 골라 주세요. 고르는 버튼이 없으면 앱 운영자에게 알려 주세요.',
     en: 'What was done later in the older version of this app is stored apart on this device. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
+  },
+  /** 'changed-elsewhere', from join({ adopt }): the data here came another way (a backup restored first), and the old store holds something else (I347). */
+  oldAppApart: {
+    ko: '이 기기의 데이터와 이 앱의 예전 판에 남아 있는 데이터가 서로 달라요. 둘은 합칠 수 없어서 멈췄고, 아무것도 바꾸지 않았어요. 어느 쪽으로 이어 갈지 골라 주세요. 고르는 버튼이 없으면 앱 운영자에게 알려 주세요.',
+    en: 'The data on this device and the data left by the older version of this app are not the same. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
+  },
+  /** 'authority-elsewhere': nothing of this contract was ever kept here, so it says nothing of another device yet (I347). */
+  keyNotOpened: {
+    ko: '이 기기에는 아직 이 계약의 데이터도, 계약을 관리하는 키도 없어요. 이 앱에서 전에 쓰던 계약이면 그 계약을 먼저 열고 다시 눌러 주세요. 다른 기기에서 쓰던 계약이면 거기서 만든 백업 파일로 복구해 주세요. 지금은 아무것도 보내지 않았어요.',
+    en: 'This device has neither data of this contract yet nor the key that manages it. If you used this contract in this app before, please open it first and press again. If you used it on another device, please restore a backup file made there. Nothing was sent.',
   },
   networkRestarted: {
     ko: '이 백업은 네트워크가 새로 시작되기 전의 것이라 지금 네트워크에서는 쓸 수 없고, 아무것도 바꾸지 않았어요. 버리지는 말고, 지금 네트워크에서는 처음부터 새로 시작해 주세요.',
@@ -1248,7 +1258,7 @@ const FIRST: Partial<Record<AdviceCode, First>> = {
   'wallet-refused': 'wallet', 'wallet-locked': 'wallet', 'wallet-disconnected': 'wallet', 'wallet-permission': 'wallet', 'not-enough-funds': 'wallet',
 };
 const FIRST_OF: Partial<Record<keyof typeof SAY, First | undefined>> = {
-  notWritten: undefined, otherDevice: 'takeOver', apart: 'takeOver', otherLost: 'takeOver', oldAppUsed: 'person', accountChanged: 'wallet', walletOtherNetwork: 'wallet', walletNetwork: 'wallet',
+  notWritten: undefined, otherDevice: 'takeOver', apart: 'takeOver', otherLost: 'takeOver', oldAppUsed: 'person', oldAppApart: 'person', accountChanged: 'wallet', walletOtherNetwork: 'wallet', walletNetwork: 'wallet',
 };
 const firstOf = (code: AdviceCode, what?: keyof typeof SAY): { first?: First } => { const first = what !== undefined && Object.hasOwn(FIRST_OF, what) ? FIRST_OF[what] : FIRST[code]; return first === undefined ? {} : { first }; };
 const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang), ...firstOf(code) });
@@ -1486,7 +1496,7 @@ export function adviceForVersion(error: unknown, c: AdviceContext): Advice | und
 export const versionWaits = (c: AdviceContext): Advice => { const a = saying(show('previous-call-open', c), 'versionWaits', c); return { ...a, text: inMinutes(a.text, c.minutes ?? 12) }; };
 
 /** I180: the old store could not be read (start/adopt.ts). */
-export const oldStoreChanged = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppUsed', c);
+export const oldStoreChanged = (c: AdviceContext, never = false): Advice => saying(show('changed-elsewhere', c), never ? 'oldAppApart' : 'oldAppUsed', c);
 export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-failed', c), 'adoptFailed', c);
 /** I280 (start/adopt.ts). */
 export const oldCalls = (c: AdviceContext, unread: boolean): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), 'oldCallsOpen', c));
