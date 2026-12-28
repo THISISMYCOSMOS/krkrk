@@ -12,6 +12,7 @@ import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
 import { sameScope } from './core/account.ts';
+import { toldLog, type Press, type ToldLog } from './told.ts';
 import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
 import { badProviders, ofContract, type ContractProviders } from './providers.ts';
@@ -591,6 +592,8 @@ export interface GuardOptions {
    * that died in between has the marker, and the same request is held once.
    */
   tellLater?: boolean;
+  /** @internal ./start (I322): what was told on this device, and when, for all its pages and both its guards. Without it: for this guard alone. */
+  toldLog?: ToldLog;
   sdk?: Sdk;
   /** @internal ./start (deployments): what loads the SDK when `sdk` is not given. Default: midnight-js (loadSdk). */
   loadSdk?: () => Promise<Sdk>;
@@ -726,6 +729,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I206: ids this guard's callers have been told of while the marker is still in the journal: nobody here waits for those. */
   const toldHere = new Set<string>(), later = opts.tellLater === true && holdUntold, owed = new WeakMap<object, { key: string; id: string }[]>();
   const toldOf = (e: { id: string; landed?: string }) => e.landed !== undefined && toldHere.has(e.id);
+  /** I322: when that was. Between the look that found it and the moment the app has the answer nobody knows yet, and its marker is not cleared. */
+  const log = opts.toldLog ?? toldLog(), isOver = (e: { id: string; landed?: string }) => toldOf(e) && log.isTold(e.id);
   const scopeNow = opts.scopeNow;
   if (opts.releaseUnsent !== undefined && typeof opts.releaseUnsent !== 'function') throw new Error('call-guard: releaseUnsent must be a function that takes the transaction walletProvider.balanceTx returned');
   if (scopeNow !== undefined && typeof scopeNow !== 'function') throw new Error('call-guard: scopeNow must be a function returning the current account (as scope)');
@@ -1228,7 +1233,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let outOfRange: JournalValueError | undefined, unread: string | undefined; // (I311)
     const other = otherScope(e, scope); // I27: another account's entry is neither looked up nor compared with this account's store
     // ACCEPTANCE-RC3 #1 / I50: a call already seen landed and saved is not asked about again: it waits to be told
-    told ||= toldOf(e); // I206
+    told ||= isOver(e); // I206
     if (!other && isLandedMark(e)) {
       const m = told ? await clearMark(e, held) : await landedKept(e);
       if (!m) return lostHold('before removing its journal entry');
@@ -1287,6 +1292,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // call that landed, until acknowledge() or the next press of the same request
     const after = d.outcome === 'stored' && !!e.refused; // it landed although the wallet said it refused it
     const mark = d.outcome === 'stored' && !told && (after || holdUntold);
+    if (d.outcome === 'stored' && told && holdUntold && !lost) await log.keep(e).catch(() => {}); // I322 (a guard that is used directly; ./start clears a marker)
     const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     if (d.action !== 'none') await freeCoins(e.id);
     const chainTime = !o.pre && o.chain.ok ? isoOf(o.chain.answer.time) : undefined;
@@ -1337,6 +1343,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function clearMark(e: JournalEntry, held: () => boolean): Promise<{ journal: JournalState; note: string } | null> {
     const twin = await journal.get(isSideKey(e.key) ? lockKeyOf(e.key) : sideKey(e.key, e.id)).catch(() => null);
+    // I322: for a press of this very request that is on its way since before its person was told. It cannot be written down: the marker stays, and is told once more
+    try { await log.keep(e); } catch (err) { return { journal: 'kept', note: `; that it was told could not be written down (${why(err)}), so it stays` }; }
     if (!held()) return null;
     const copy = twin?.id === e.id ? await removeEntry(twin) : null;
     if (copy && !held()) return null;
@@ -1687,7 +1695,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (lockKeyOf(l.key) !== key || !(isSideKey(l.key) || isUntoldMark(l) || toldOf(l))) continue;
       if (!held()) throw new PendingCallError(call, `${LOST}; nothing settled, not sent (I34)`);
       const s = await journal.get(l.key); // again under this slot's lock (I18); throws: blocked until fixed or discarded
-      if (s?.id === l.id && toldOf(s)) { await clearMark(s, held); continue; } // I206
+      if (s?.id === l.id && toldOf(s) && (sameRequest(s, next) === false || !holdUntold || log.knew(s.id, past.pressed!))) { await clearMark(s, held); continue; } // I206 (I322: this press began when nobody knew: it is held below, as any other)
       if (!s || s.id !== l.id || s.id === mine) continue; // (mine, I170: another tab saw it land; it is this very press, and takeSlot() ends it)
       if (isUntoldMark(s)) { if (holdUntold && sameRequest(s, next) !== false) repeats.push(s); continue; }
       // Two copies of one call (a page died in moveAside() or bringBack()): the one in the slot speaks for it. Its bytes may have gone
@@ -1719,6 +1727,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       throw new PendingCallError(s, `the same request landed before, and its marker could not be cleared (${x.outcome}: ${x.detail.slice(0, 160)}); not sent`, x);
     }
     if (s) throw new PendingCallError(call, `${LOST}; nothing settled, not sent (I34)`);
+    if (holdUntold) { // I322: it was told while this press was on its way, and its marker is gone
+      const since = await log.since(past.pressed!, (x) => lockKeyOf(x.key) === key && x.id !== mine && sameRequest(x, next) !== false), e = since.find((x) => sameRequest(x, next) === true) ?? since[0];
+      if (e) {
+        const x = beside(resultOf(e, { outcome: 'stored', reason: 'landed-untold', journal: 'removed', detail: `this call landed${e.landed ? ` (seen ${e.landed})` : ''} and was told after this press had begun` }, 0), e, next);
+        emit(settledEvent(x)); throw heldBack(e, x);
+      }
+    }
     return keys;
   }
   /** An earlier call's result as a callTx / open() hands it out: with whether it was this same request (I50). */
@@ -1904,11 +1919,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     patch?: PatchState;
     /** I206 (tellLater): what this press tells of; their markers stay until told(). */
     told?: { key: string; id: string }[];
+    /** I322: when this press began. says: what a press of a guard that is used directly tells of when it ends. */
+    pressed?: Press; says?: string[];
     /** I310: what the wallet answered to this call, on its way into the journal: until then the call lock stays this call's. */
     rest?: Promise<void>;
   };
   /** I206: this press is where a person hears that `e` landed: from here on for this page, in the journal once the app has it (told()). */
   const heard = (past: Past, e: JournalEntry, r: Settled): Settled => {
+    if (r.outcome === 'stored' && !past.told) (past.says ??= []).push(e.id);
     if (!past.told || r.outcome !== 'stored' || r.journal === 'removed') return r;
     toldHere.add(e.id); past.told.push({ key: e.key, id: e.id }); return r;
   };
@@ -2074,7 +2092,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * patchState (I231): (stored) => next, run on the stored private state right before the call is built on it, under its lock.
    * providers (I233): zkConfigProvider and proofProvider of this contract, in the place of the guard's.
    */
-  async function callTx(options: CallOptions): Promise<CallResult> {
+  async function callTx({ pressed = log.press(), ...options }: CallOptions): Promise<CallResult> {
     const contractAddress: string = options.contractAddress, psid = idOf(options, 'callTx');
     // midnight-js refuses a privateStateId that is there but undefined: left out for it too
     if (psid === '' && 'privateStateId' in options) { const { privateStateId: _none, ...rest } = options; options = rest; }
@@ -2087,8 +2105,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     } catch (err) { throw notSent(err); }
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
     const sent = { handed: false }; // I35: set right before the node's submitTx is called
-    const past: Past = { ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}), ...(options.patchState && options.requestId === undefined ? { patch: options.patchState } : {}) };
-    const owes = <T>(x: T): T => { if (past.told?.length && typeof x === 'object' && x !== null) owed.set(x, past.told); return x; };
+    const past: Past = { pressed, ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}), ...(options.patchState && options.requestId === undefined ? { patch: options.patchState } : {}) };
+    const owes = <T>(x: T): T => { if (options.untold !== true) for (const id of past.says ?? []) log.told(id); if (past.told?.length && typeof x === 'object' && x !== null) owed.set(x, past.told); return x; };
     /** ACCEPTANCE-RC3-R2 CE1b: an earlier call this one settled away is named on its result, whatever that is (`earlier`). */
     const withEarlier = <T>(x: T): T => {
       owes(x);
@@ -2545,7 +2563,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           if (inFlight.has(e.id)) return BUSY; // I49: this guard's own callTx is waiting for it, and settles it as soon as the chain shows it
           const x = await ownSettle(e, () => stop.reason() !== null, async (held) => {
             const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
-            if (toldOf(cur)) { await clearMark(cur, held); return null; } // I206: not news here
+            if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here
             try { return await reopened(cur, await settle(cur, held, ans, mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
           });
           joined = x.joined; return x.v;
@@ -2911,7 +2929,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!e || e.id !== seen.id) return null;
       if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; acknowledge() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
       if (!isLandedMark(e)) throw new Error(`call-guard: this call is not one that landed and waits to be told (phase ${e.phase}${e.refused ? ', refused, not seen landed yet' : ''}): there is nothing to acknowledge; reconcile() or watch() settles it. Nothing is changed`);
-      const rm = await clearMark(e, held);
+      log.told(e.id); const rm = await clearMark(e, held);
       if (!rm) throw new Error(`call-guard: ${LOST}; acknowledge() did not clear this entry (I34)`);
       const rec: AcknowledgeRecord = { key: e.key, action: 'acknowledge', entry: entryInfo(e), journal: rm.journal };
       emit({ kind: 'resolved', ...rec, detail: `the user knows this ${e.refused ? 'refused ' : ''}call landed${rm.note}` });
@@ -3013,7 +3031,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (wentPast !== undefined && (!Array.isArray(wentPast) || wentPast.some((x) => typeof x !== 'string' || !x))) throw new Error('call-guard: open({ passedRefused }) must be a list of entry ids; nothing journaled');
       if (spec.tx !== undefined && (phase !== 'submitted' || spec.id === undefined || refused !== undefined || typeof spec.tx !== 'string' || !/^(?:[0-9a-f]{2})+$/.test(spec.tx))) throw new Error("call-guard: open({ tx }) is the hex of a carried call's bytes (phase: 'submitted', with its id, not refused); nothing journaled"); // I152
       if (spec.fallibleIn !== undefined && (!Array.isArray(spec.fallibleIn) || spec.fallibleIn.some((x) => !Number.isSafeInteger(x) || x < 1))) throw new Error('call-guard: open({ fallibleIn }) must be a list of segment ids; nothing journaled');
-      const past: Past = {};
+      const past: Past = { pressed: log.press() };
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
       const bad = badRequestId(spec.requestId); if (bad) throw new Error(`call-guard: open(): ${bad}; nothing journaled, do not submit`);
       const known: Request = spec.args === undefined && spec.requestId === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args, spec.requestId);
@@ -3143,7 +3161,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * else. It is no part of "the same request" (circuit and arguments): the same payment with another key is still one payment.
    * requestId (I230), patchState (I231), providers (I233): as in callTx, for every call of this handle.
    */
-  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[]; additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string>; requestId?: string; patchState?: PatchState; providers?: ContractProviders } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
+  function wrap<T extends { callTx: Record<string, unknown>; contractAddress?: string; compiledContract?: unknown; deployTxData?: any; era?: unknown }>(deployed: T, o: { privateStateId?: string; circuitIds?: readonly string[]; additionalCoinEncPublicKeyMappings?: ReadonlyMap<string, string>; requestId?: string; patchState?: PatchState; providers?: ContractProviders; /** @internal ./start (I322): when the press that calls now began. */ pressed?: () => Press | undefined } = {}): Omit<T, 'callTx'> & { callTx: Record<keyof T['callTx'], (...args: any[]) => Promise<CallResult>> } {
     if (!deployed || typeof deployed !== 'object' || !deployed.callTx || typeof deployed.callTx !== 'object') throw new Error('call-guard: wrap(deployed) needs the handle findDeployedContract / deployContract returned (with callTx)');
     if (!o || typeof o !== 'object') throw new Error('call-guard: wrap(deployed, { privateStateId }) needs the privateStateId given to findDeployedContract ({} when none was: a contract without private state, I56)');
     const psid = idOf(o, 'wrap');
@@ -3168,7 +3186,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (a0 && typeof a0 === 'object' && (typeof a0.getAdditionalMappings === 'function' || typeof a0.getLastUnsubmittedCallTxDataToTransact === 'function')) {
           throw new NotSentError(`call-guard: callTx.${circuitId}(txCtx, ...) (several calls in one transaction) is not guarded; nothing was sent. Use batch() for that, or call the circuits one at a time`);
         }
-        return callTx({ compiledContract, contractAddress, ...(psid !== '' ? { privateStateId: psid } : {}), circuitId, ...given, ...(args.length ? { args } : {}) });
+        return callTx({ compiledContract, contractAddress, ...(psid !== '' ? { privateStateId: psid } : {}), circuitId, ...given, ...((p) => (p ? { pressed: p } : {}))(o.pressed?.()), ...(args.length ? { args } : {}) });
       };
     }
     return { ...deployed, callTx: Object.freeze(callTxs) } as any;
@@ -3191,8 +3209,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const told = (x: unknown, mark?: { key: string; id: string }): (() => Promise<void>) | null => {
     if (mark) toldHere.add(mark.id);
     const l = mark ? [mark] : typeof x === 'object' && x !== null ? owed.get(x) : undefined; if (!l) return null;
+    for (const { id } of l) log.told(id); // I322
     return async () => {
       for (const { key, id } of l) {
+        for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await journal.get(k).catch(() => null); if (e?.id === id && toldOf(e)) await log.keep(e).catch(() => {}); } // (I322: written before the lock is asked for: a press of another tab that finds it taken is turned away)
         const gone = await retake(lockKeyOf(key), async (held) => { for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await journal.get(k); if (e?.id === id && toldOf(e)) return !!await clearMark(e, held); } return true; }).catch(() => false);
         if (gone !== true) poke('busy');
       }

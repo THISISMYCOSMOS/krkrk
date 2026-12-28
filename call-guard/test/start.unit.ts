@@ -560,7 +560,8 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   // g) an error nobody knows, with nothing left open: onChange follows, so the button is not off for good
   { const x = await page(); await x.look(); const n = x.ui.rows.length; const real = x.d.locks.request; (x.d.locks as any).request = (name: string, ...a: any[]) => (/backup/.test(name) ? (real as any).call(x.d.locks, name, ...a).then(() => { throw new Error('out of the blue'); }) : (real as any).call(x.d.locks, name, ...a)); // (after the request: one before it is "not sent")
     const r = await x.press('yes'); (x.d.locks as any).request = real; assert.deepEqual([r.ok, r.ok || r.advice.code, x.ui.disabled], [false, 'unknown', true]); for (let i = 0; i < 200 && x.ui.disabled; i++) await new Promise((y) => setTimeout(y, 5));
-    assert.equal(x.ui.disabled, false); assert.ok(x.ui.rows.length > n); assert.equal((await x.press('yes')).ok, true); x.s.stop(); }
+    assert.equal(x.ui.disabled, false); assert.ok(x.ui.rows.length > n);
+    const again = await x.press('yes'); assert.deepEqual([again.ok, again.ok || again.status], [false, 'already-done'], 'I322: it landed and nobody was told, so the same press is not sent'); assert.equal((await x.press('yes')).ok, true); x.s.stop(); }
   ok("onChange as START.md wires it: after checking, landed / did not land / refused late -> the outcome is said once and the button is back; a refused one set aside does not hold it; an old outcome is not the last word on a newer request; what `recovered` said is not said twice; an unknown error does not keep the button off");
 }
 

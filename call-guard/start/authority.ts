@@ -13,6 +13,8 @@
 //   I201  what became of a replacement is taken out of the store only after it was said: a page that dies in between, or a store that
 //         takes no writes just then, says it again when it is opened, and never goes silent;
 //   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests).
+import type { JournalEntry } from '../src/core/types.ts';
+import type { Press, ToldLog } from '../src/told.ts';
 import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
@@ -82,6 +84,8 @@ export interface AuthorityDeps {
   wallet: () => { wallet: any; said: () => unknown; stop: () => void };
   timing: { waitMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; stallMs?: number; chainMs?: number };
   during: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** I322: what was told on this device, and when. */
+  told: ToldLog;
   /** Rows for onChange: how a replacement that was cut off, or whose press stopped waiting, ended. */
   onRows: (rows: Recovery[]) => void;
   /** I202: a row that stands until the function it gives back is called: nothing was handed over yet, and cancel() stops it. */
@@ -99,6 +103,8 @@ export function createAuthority(d: AuthorityDeps) {
   let stopped = false, timer: ReturnType<typeof setTimeout> | undefined, wait = 0;
   /** By contract: the new key this page has already said is in place. */
   const heard = new Map<string, string>();
+  /** I322: a replacement that is done, as what was told is noted. nextHash: which key it was. */
+  const REPLACED = 'replaceAuthority', done = (address: string, hash: string) => ({ key: `authority:${address}`, id: globalThis.crypto.randomUUID(), contractAddress: address, privateStateId: '', circuitId: REPLACED, phase: 'submitted', nextHash: hash, ...(vault.scope === undefined ? {} : { scope: vault.scope }), createdAt: new Date().toISOString() }) as JournalEntry;
   const now_ = (address: string) => answered(d.tools.now(address), 'what the contract is now', d.timing.chainMs);
 
   async function nexts(address?: string): Promise<{ address: string; id: string; next: Next }[]> {
@@ -121,9 +127,12 @@ export function createAuthority(d: AuthorityDeps) {
   const drop = async (address: string, ids: string[] = []) => { for (const id of ids) await vault.forContract(address).remove(id); };
   /** I201: once what was said is out. It stays when the store takes no writes now, and is said again when the page is opened next. */
   const leave = (address: string, s: Stand) => {
-    if (s.is === 'replaced') heard.set(address, s.hash); if (!s.over?.length) return;
-    setTimeout(() => { void d.locks.request(lockOf(address), { mode: 'exclusive' }, () => drop(address, s.over)).catch(() => {}); }, 0);
+    let kept: Promise<void> = Promise.resolve(); if (s.is === 'replaced' && heard.get(address) !== s.hash) { const e = done(address, s.hash); heard.set(address, s.hash); d.told.told(e.id); kept = d.told.keep(e); kept.catch(() => {}); } // (I322: a press that began before this moment hears the same; so it is written down before the record goes)
+    if (!s.over?.length) return;
+    setTimeout(() => { void d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => { await kept; await drop(address, s.over); }).catch(() => {}); }, 0);
   };
+  /** I322: what to do about a row once it is with the app, and not before: until then nobody knows. */
+  const gives = new WeakMap<Recovery, () => void>(), said = (rows: readonly Recovery[]) => { for (const r of rows) { const f = gives.get(r); gives.delete(r); f?.(); } };
   /** Under the contract's lock. Writes a key only when the chain shows it, and names the ones that cannot come any more. */
   async function settle(address: string): Promise<Stand> {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' };
@@ -157,7 +166,8 @@ export function createAuthority(d: AuthorityDeps) {
     for (const address of new Set((await nexts()).map((x) => x.address))) {
       const s = await d.locks.request(lockOf(address), { mode: 'exclusive', ifAvailable: true }, async (lock) => (lock ? settle(address).catch((): Stand => ({ is: 'offline' })) : null));
       if (!s || s.is === 'none') continue;
-      if (!(s.is === 'replaced' && heard.get(address) === s.hash)) rows.push(row(address, s.is, s.outdated)); leave(address, s);
+      if (s.is === 'replaced' && heard.get(address) === s.hash) { leave(address, s); continue; }
+      const r = row(address, s.is, s.outdated); rows.push(r); if (s.is === 'open' || s.is === 'offline') leave(address, s); else gives.set(r, () => leave(address, s));
     }
     if (rows.some((r) => r.outcome === 'pending' || r.outcome === 'offline')) look();
     return rows;
@@ -172,7 +182,7 @@ export function createAuthority(d: AuthorityDeps) {
     (timer as any).unref?.();
   }
 
-  async function replace(spec: AuthoritySpec): Promise<AuthorityOutcome> {
+  async function replace(spec: AuthoritySpec, pressed: Press = d.told.press()): Promise<AuthorityOutcome> {
     if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || !spec.compiledContract) throw new Error('call-guard/start: replaceAuthority({ contractAddress, compiledContract })');
     const bad = badProviders(spec.providers); if (bad) throw new Error(`call-guard/start: replaceAuthority: ${bad}`);
     const address = spec.contractAddress.toLowerCase();
@@ -181,6 +191,7 @@ export function createAuthority(d: AuthorityDeps) {
     const notSent = (error: unknown): AuthorityOutcome => ({ ok: false, contractAddress: address, ...adviceForError(error instanceof NotSentError ? error : new NotSentError(String((error as Error)?.message ?? error), { cause: error }), ctx), error });
     const yes = (): AuthorityOutcome => ({ ok: true, contractAddress: address, advice: say('authority-replaced') });
     const why = (m: string) => new Error(`call-guard/start: ${m}`);
+    let out = () => {}; const tells = (s: Stand) => { out = () => leave(address, s); }; // (with the answer, once the locks are free)
     let given = false, held: unknown, over = false, stop = () => {}; const stopped = new Promise<void>((r) => { stop = () => { over = true; r(); }; });
     // I202: until the wallet is asked (it has rows of its own, start/wallet.ts): the chain, the proof server
     let end = () => {}, slow: ReturnType<typeof setTimeout> | undefined; const quiet = () => { clearTimeout(slow); end(); end = () => {}; };
@@ -194,7 +205,9 @@ export function createAuthority(d: AuthorityDeps) {
         const before = await settle(address);
         if (before.is === 'offline') return before.outdated ? { ...no('app-outdated', false, why('the chain cannot be read by this version'), 'needs-person'), advice: unread() } as AuthorityOutcome : no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
         // an earlier press did it and nobody had heard: that was what this one is for
-        if (before.is === 'replaced' && heard.get(address) !== before.hash && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { leave(address, before); return yes(); }
+        if (before.is === 'replaced' && heard.get(address) !== before.hash && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { tells(before); return yes(); }
+        // I322: it was told while this press was on its way
+        const since = await d.told.since(pressed, (e) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope && (spec.signingKey === undefined || H(spec.signingKey) === e.nextHash)); if (since.length) return yes();
         await drop(address, before.over); // what is left of it would be taken for this one
         const now = await now_(address), key = await taken(address, now);
         if (key === null) return no('authority-elsewhere', false, why('the contract does not take the signing key stored here')); // I103
@@ -232,7 +245,7 @@ export function createAuthority(d: AuthorityDeps) {
         if (!given) return notSent(failed); // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
-          const back = ended; last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') leave(address, last);
+          const back = ended; last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') tells(last);
           if (last.is === 'replaced') return last.hash === hash ? yes() : no('authority-replaced', false, why('an earlier replacement landed first; the key given now was not used'));
           if (last.is === 'gone') return no('authority-not-replaced', true, failed ?? why('the replacement did not get onto the chain'));
           if (last.is === 'elsewhere') return no('authority-elsewhere', false, failed ?? why('the key was replaced elsewhere'));
@@ -241,8 +254,8 @@ export function createAuthority(d: AuthorityDeps) {
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }
       })));
-    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { quiet(); }
+    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { quiet(); out(); }
   }
 
-  return { replace, settleAll, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
+  return { replace, settleAll, said, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
 }

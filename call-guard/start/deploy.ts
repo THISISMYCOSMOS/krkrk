@@ -13,6 +13,7 @@
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63);
 //   - one the wallet refused, pressed again, goes on as the same contract in a new transaction (start/again.ts, I73).
+import type { Press, ToldLog } from '../src/told.ts';
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { badProviders, ofContract } from '../src/providers.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
@@ -87,6 +88,8 @@ export interface DeployDeps {
   /** Runs beside other calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
   /** afterwards() of start/soon.ts (I206). */
+  /** I322: what was told on this device, and when. */
+  told: ToldLog;
   telling: { add(f: (() => Promise<void>) | null): void };
   attach: (spec: JoinSpec, version?: number) => Promise<JoinResult>;
   /** The watch's rows changed. */
@@ -202,7 +205,7 @@ export function createDeploys(d: DeployDeps) {
   function guardOf(store: JournalStore) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
-      journal, ...d.chain, holdUntold: true, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
+      journal, ...d.chain, holdUntold: true, toldLog: d.told, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
       ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
@@ -298,7 +301,7 @@ export function createDeploys(d: DeployDeps) {
     return { ok: false, ...adviceForError(e, ctx), error };
   };
 
-  async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }): Promise<DeployOutcome> {
+  async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }, pressed: Press): Promise<DeployOutcome> {
     const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
     let address = '', on: string | undefined /* the record this press goes on with (I73) */, ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
@@ -306,6 +309,7 @@ export function createDeploys(d: DeployDeps) {
       look();
       const before = await settle(), way = await inTheWay(before, id);
       if (way) return way;
+      const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === id); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
       const refused = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
 
       const tx = await d.build(ofContract(d.providers, spec.providers), {
@@ -378,7 +382,7 @@ export function createDeploys(d: DeployDeps) {
   }
 
   return {
-    async deploy(spec: DeploySpec): Promise<DeployOutcome> {
+    async deploy(spec: DeploySpec, pressed = d.told.press()): Promise<DeployOutcome> {
       if (!spec || typeof spec !== 'object' || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId || hasNoState(spec.privateStateId))) || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
       if ((spec.privateStateId === undefined) !== (spec.initialPrivateState === undefined || spec.initialPrivateState === null)) throw new Error('call-guard/start: deploy() needs privateStateId and initialPrivateState together, or neither (a contract without private state)');
       if ((spec.privateStateId === undefined) !== (typeof spec.kind === 'string' && spec.kind !== '')) throw new Error("call-guard/start: deploy() needs kind: a short name of this kind of contract, exactly when it has no privateStateId");
@@ -390,7 +394,7 @@ export function createDeploys(d: DeployDeps) {
       try {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
-        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun)
+        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun, pressed)
           : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
       } catch (error) { return notSent(error); } finally { running--; making.delete(begun.slot); seen?.over(begun.slot); }
     },

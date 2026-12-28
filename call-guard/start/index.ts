@@ -28,6 +28,7 @@ import { timed } from '../src/core/time.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { usual } from './spelling.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
+import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { accountText } from '../src/core/account.ts';
@@ -431,9 +432,9 @@ const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEn
 /** The vault asks the app's reader for the head of the chain too, when it can tell. */
 const withAnchor = (chain: ChainReader, given: StartEnvironment['chain']) => (typeof given?.anchor === 'function' ? { ...chain, anchor: () => given.anchor!() } : chain);
 /** Everything start/ keeps with vault.record(). */
-const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'adopted', 'going', 'fresh', 'closed'];
+const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'adopted', 'going', 'fresh', 'closed', 'told'];
 /** I266: of these, the ones this device can do without: a backup is set up once more (the person is asked for it before the next request), the rest is noted again. No reason to put intact data aside. */
-const NOTES = ['backup', 'news', 'adopted', 'going', 'fresh'];
+const NOTES = ['backup', 'news', 'adopted', 'going', 'fresh', 'told'];
 /** The key beside the file handle: a CryptoKey that cannot be read out goes into IndexedDB as it is. */
 const keptKeys = (s: AutoStore<KeptKey>): KeyStore => ({ get: () => s.get(), set: (k) => s.set(k) });
 
@@ -534,6 +535,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const midnight = given.midnightProvider && new Proxy(given.midnightProvider, { get: (o: any, k) => (k === 'submitTx' ? async (tx: unknown) => { sentByApp = true; return o.submitTx(tx); } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
+  /** I322: what was told, and when, for every page of this device. */
+  const told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, await vault.record<ToldRow[]>('told').catch(() => null) ?? []);
   const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of });
   const asked = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }), account: typeof asked = (when) => (when === 'hand-over' ? reads.ask(() => asked(when)) : asked(when)); // I199 (I300: a request that is sent again while it starts)
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
@@ -591,7 +594,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
-    holdUntold: true, tellLater: true, beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
+    holdUntold: true, tellLater: true, toldLog: told, beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
     journal: noted(journal, (e) => steps.begun(e)), // I187
     chain, ...(env.chain ? {} : { indexerUri }),
     scope: vault.scope, scopeNow: account,
@@ -606,7 +609,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
-  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void recover().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); } }); // I244
+  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void looked().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); } }); // I244
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
   const openOn = async (address: string, id: string) => (await guard.pending()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
   const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60), ...(env.program ? { program: env.program } : {}) };
@@ -625,7 +628,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     guard: { pending: () => guard.pending(), open: (o) => guard.open(o), acknowledge: (key, seen) => guard.acknowledge(key, seen), reconcile: async () => { const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs; return rs; } }, // I146: settled during a restore: told right after it
     deploys: { recorded: async () => { const j = await deploys.recorded(); return j && untold(j, () => deploys.guard); }, journal: () => { const j = deploys.journal(); return j && untold(j, () => deploys.guard); }, reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
-    tell: async (slots) => { for (const r of await recover()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
+    tell: async (slots) => { for (const r of await looked()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
@@ -652,13 +655,13 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     end: closing.end, tools: keyTools,
-    timing: t, telling, during: backups.during, attach: (spec, version) => { if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version }); return attach(spec); }, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
+    timing: t, telling, told, during: backups.during, attach: (spec, version) => { if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version }); return attach(spec); }, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: chain, tools: keyTools, wallet: () => lined(timing()), ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),
     waits: (row) => { const id = {}; stalled.set(id, row); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
-    sdk: async () => env.sdk ?? loadSdk(), timing: t, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
+    sdk: async () => env.sdk ?? loadSdk(), timing: t, told, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${base}-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
   const transfers = createTransfers({
@@ -709,23 +712,26 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return inOrder([...rs, ...(await keepNews(rs)).filter((x) => !ids.has(x.r.entry!.id)).map((x) => (x.deploy ? deploys.tag([x.r])[0] : x.r))]);
   };
   const settleEvery = async (o?: { wait: false }) => (await Promise.all([settleAll(o), deploys.settle(o)])).flat();
-  async function recover(): Promise<Recovery[]> {
+  /** I322: the app has it now, and whoever presses from here on can know it. */
+  async function recover(): Promise<Recovery[]> { const rows = await looked(); authority.said(rows); return rows; }
+  /** The same for this path itself: nobody was told by it. */
+  async function looked(): Promise<Recovery[]> {
     const rs = await settleEvery(), far = await steps.settleAll(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
     return [...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
   }
   const all = await withNews(await stage('start-failed', () => settleEvery({ wait: false }))), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
-  const heard = new Set<string>(), read = new Set<string>(); let during: SettleResult[] | null = null, early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
+  const heard = new Set<string>(), read = new Set<string>(); let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
   const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
-    if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
-    during = null; last = rs; if (rs.some((r) => isNews(r) || r.outcome === 'stored')) void keepNews(rs); if (early) { early.push(extra); return; }
+    if (backups.restoringHere) { during = rs; later.push(...extra); return; } // the restore speaks first; told right after it
+    extra = [...later.splice(0), ...extra]; during = null; last = rs; if (rs.some((r) => isNews(r) || r.outcome === 'stored')) void keepNews(rs); if (early) { early.push(extra); return; }
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x) && (x.advice.kind === 'auto' || !read.has(alike(x))))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x) && (x.advice.kind === 'auto' || !read.has(alike(x))))]); for (const x of rows) heard.add(x.name); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -781,8 +787,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   /** What ended a press before the guard had it (a read of this device's records that failed): nothing was sent, and the person is told so. */
   const unsent = (error: unknown) => (wasNotSent(error) || error instanceof InvariantError ? error : new NotSentError(`call-guard/start: ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
-  const guarded = async (fn: () => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> => {
-    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId) };
+  const guarded = async (fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> => {
+    const pressed = told.press(), slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), others = mine.get(slot) ?? 0, of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId) };
     mine.set(slot, others + 1); waitingFor.delete(slot); let begun = false; const left = connect.press();
     try {
       await account('start'); // I199: before the state is read
@@ -790,7 +796,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
-      const result = await backups.during(() => { begun = true; return fn(); }); telling.add(clears(result));
+      const result = await backups.during(() => { begun = true; return fn(pressed); }); telling.add(clears(result));
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
       return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
     } catch (thrown) {
@@ -814,9 +820,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const find = env.find ?? (await import('@midnightntwrk/midnight-js-contracts') as any).findDeployedContract;
     let deployed: any; let callTx: Joined['callTx']; const its = spec.providers === undefined ? {} : { providers: spec.providers };
     const of = (options: CallTxOptions = {}): Joined['callTx'] => {
-      const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own, ...its });
+      let pressed: Press | undefined; const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { pressed: () => pressed, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own, ...its });
       return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
-        (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers)])));
+        (...args: unknown[]) => guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers)])));
     };
     try {
       await there;
@@ -835,7 +841,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       }
       const own = givenWith(options, 'batch', spec.privateStateId !== undefined);
       const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
-      return guarded(() => guard.batch({ ...at, compiledContract: deployed.compiledContract, calls: given, ...own, ...its }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, given.map((c: { circuitId: string }) => c.circuitId), spec.providers);
+      return guarded((pressed) => guard.batch({ pressed, ...at, compiledContract: deployed.compiledContract, calls: given, ...own, ...its }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, given.map((c: { circuitId: string }) => c.circuitId), spec.providers);
     };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());
@@ -984,12 +990,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return await fitted(spec) ?? attach(spec);
     },
     async replaceAuthority(spec) {
-      const left = connect.press(); try {
+      const pressed = told.press(), left = connect.press(); try {
         const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
-        const r = await authority.replace(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+        const r = await authority.replace(spec, pressed); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { left(); backups.look(); }
     },
-    async deploy(spec) { const left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
+    async deploy(spec) { const pressed = told.press(), left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
     async transfer(spec) {
       transfers.check(spec); const left = connect.press();
       try {
@@ -1002,7 +1008,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
     restoreBackup, takeOver: async () => (opts.backupStore || auto?.able ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
-    get recovered() { transfers.heard(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
+    get recovered() { transfers.heard(firstKeys); authority.said(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;
       const open = await openOn(spec.contractAddress, spec.privateStateId);

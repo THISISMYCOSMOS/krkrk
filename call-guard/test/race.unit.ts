@@ -53,5 +53,22 @@ for (const row of ['call', 'deploy']) for (const [how, set] of REFUSED) test(`I3
   const held = JSON.stringify(await envelope(x, await file.file.text())); assert.ok(!held.includes(its[0])); assert.match(String(p.s.notices.at(-1)), /^backup-(stale|missing)$/, 'nothing is said of a file that knows nothing of it'); w.stop();
 });
 
+// ---------------------------------------------------------------- I322
+/** The next look at the account of this page takes so long: the press that asks is on its way that long before it looks at anything else. */
+const slowly = (p: Page, ms: number) => { const was = p.f.account; Object.defineProperty(p.f, 'account', { configurable: true, enumerable: true, get: () => { Object.defineProperty(p.f, 'account', { configurable: true, enumerable: true, writable: true, value: was }); return wait(ms).then(() => was); } }); };
+/** Presses that began before anybody was told; the later ones come to the locks once the first was told. All of it is one wish. */
+const together = async (x: X, pages: Page[], ms = 600) => { const all = pages.map((p, i) => { if (i) slowly(p, ms * i); return x.press(p, 1, { alone: false }); }); return Promise.all(all); };
+const ROWS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps'];
+for (const row of ROWS) for (const tabs of [false, true]) {
+  const where = tabs ? 'in three tabs' : 'on one page', other = async (x: X) => { if (!tabs) return [x.p, x.p, x.p]; const l = [x.p]; for (let i = 0; i < 2; i++) { const p = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, p, false); l.push(p); } return l; };
+  test(`I322: ${row}, pressed three times at once ${where}: the first is done before the others are on their way, and it is done once`, async () => {
+    const x = await begin(row), l = await other(x), [a, b, c] = await together(x, l); assert.ok(a.ok, codeOf(a)); for (const r of [b, c]) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r));
+    await x.end(); await wait(1_500); const n = x.w.all().length, r = await x.press(l.at(-1), 1, { alone: false, quiet: true }).catch((e) => e); if (['call', 'plain', 'batch', 'deploy'].includes(row)) { assert.equal(x.sum(), 2 * x.a.labels(1).length, `a new press is a new wish (${r.message ?? codeOf(r)})`); assert.equal(x.w.all().length, n + 1); } x.w.stop();
+  });
+  if (row !== 'steps') test(`I322: ${row} landed and nobody heard, and is pressed three times at once ${where}: each hears that it is done, and nothing goes`, async () => {
+    const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); /* (nobody reads `recovered`: for a key that is hearing it) */ const l = await other(x), rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); x.w.stop();
+  });
+}
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
