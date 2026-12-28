@@ -17,37 +17,34 @@ export const COLS: Record<string, [string, string]> = {
 };
 /** Which test prints the line of a cell. */
 export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'adopt', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
-const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-refuse', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
+const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
   { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 "옮겨 오기" 줄에서 봐요', at: 'start/index.ts :: deviceSecret' },
-  { path: 'b', rows: ['key'], cols: ['p-fresh'], why: '키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요', at: 'start/authority.ts :: open[0]?.next.signingKey' },
-  { path: 'n', rows: ['key'], cols: ['p-fresh'], why: '키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요', at: 'start/authority.ts :: open[0]?.next.signingKey' },
-  { path: 'b', rows: ['docs'], cols: ['p-fresh'], why: 'START의 예시가 넘기는 값은 사람의 선택 하나예요. 누를 때마다 새로 만드는 값이 없어요', at: 'docs/START.md :: callTx.vote(choice)' },
-  { path: 'n', rows: ['docs'], cols: ['p-fresh'], why: 'START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요', at: 'docs/START-NODE.md :: callTx.vote(choice)' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
   { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
-  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
+  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
+  'b.docs.p-fresh': ['b.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'], 'n.docs.p-fresh': ['n.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'],
   'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'],
 };
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [
 ];
 /** Things late defects were found in that are no action of a person or an app: the claims, the measuring tools, the tools beside the library. `line`: a text of the check's own ok line. */
-export const EXTRA: Record<string, { what: string; test: string; line: string } | { what: string; blank: string }> = {
+export const EXTRA: Record<string, { what: string; test: string; line: string } | { what: string; blank: string; by: string[] }> = {
   'x.docs.claims': { what: '문서의 숫자·링크·설치 줄이 코드와 기록에 맞음', test: 'test/docs.check.ts', line: 'console.log(' },
   'x.docs.run': { what: '문서의 START 예시가 그대로 돌아감', test: 'test/docs.run.unit.ts', line: 'console.log(' },
   'x.docs.node': { what: '문서의 Node 예시(START-NODE, REFERENCE의 조각)가 그대로 돌아감', test: 'test/docs.node.unit.ts', line: 'run as it stands: done, refused, not sent' },
   'x.node.procs': { what: 'Node: 프로세스를 요청의 쓰기마다 kill -9로 죽이고, 셋이 함께 쓰고, 멈췄다 깨움', test: 'test/node.procs.unit.ts', line: 'killed with SIGKILL before a write of a request' },
   'x.node.power': { what: 'Node: 요청 도중에 전원이 끊김(디스크 그림)', test: 'test/powercut.node.ts', line: 'power cuts (' },
-  'x.docs.brag': { what: '문서가 잰 것보다 크게 말하지 않음', blank: '사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요' },
+  'x.docs.brag': { what: '문서가 잰 것보다 크게 말하지 않음', blank: '기준 9의 독자가 봐요. 그 기록이 차면 찬 칸으로 세요. 문장이 크게 말하는지 보는 기계 검사는 없어요', by: ['9:reader'] },
   'x.tool.audit': { what: 'audit: 놓침과 잘못 짚음', test: 'test/audit.unit.ts', line: 'C-call-no-journal' },
   'x.tool.flow': { what: 'flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음', test: 'test/flow.run.ts', line: 'console.log(' },
   'x.tool.lab': { what: 'lab: 끊은 칸이 정말 끊겼는지 스스로 봄', test: 'test/lab/injection.unit.ts', line: 'console.log(' },
@@ -73,4 +70,30 @@ export const LATE: Record<number, string[]> = {
   61: ['b.result.cut-landed'], 62: ['b.key.cut-landed', 'b.key.cut-after'], 63: ['b.call.power', 'n.call.power'], 64: ['b.call.p-device', 'b.deploy.w-refuse'], 65: ['b.call.s-wiped'], 66: ['b.restore.power', 'n.restore.power'], 67: ['b.deploy.w-refuse'], 68: ['x.api.open', 'n.call.cut-after'], 69: ['b.call.c-node', 'n.call.c-node'], 70: ['x.harness.models'],
   71: ['n.adopt.s-wiped', 'n.adopt.t-both'], 72: ['n.docs.cut-after', 'n.docs.cut-landed'], 73: ['b.call.t-over'], 74: ['b.restore.cut-after'], 75: ['x.api.assert'], 76: ['b.deploy.cut-landed'], 77: ['b.first.p-device', 'n.first.p-device'], 78: ['b.call.t-over'], 79: ['n.first.t-late', 'n.first.s-wiped'], 80: ['b.call.c-part', 'n.call.c-part'],
   81: ['b.backup.w-refuse', 'n.backup.w-refuse'], 82: ['b.restore.w-silent'], 83: ['b.call.w-refuse'], 84: ['x.api.kdf', 'b.restore.t-both'], 85: ['x.api.window', 'b.call.p-tab'], 86: ['b.call.w-gone'], 87: ['b.call.v-silent', 'b.call.v-dust'], 88: ['b.restore.t-late', 'b.call.p-device'], 89: ['b.key.t-both'], 90: ['b.deploy.t-both'], 91: ['b.first.p-device', 'b.call.s-wiped'],
+  // since 2026-12-26 (docs/fixes/*.md)
+  92: ['n.call.p-tab', 'x.node.procs'], 93: ['n.call.p-tab', 'x.node.procs'], 94: ['n.first.p-tab'], 95: ['n.call.p-device'], 96: ['x.node.procs', 'n.restore.p-tab'],
+  97: ['x.node.procs', 'n.restore.cut-before'], 98: ['n.call.t-frozen', 'x.node.procs'], 99: ['x.node.procs'], 100: ['n.call.p-tab'], 101: ['b.call.p-account', 'n.call.p-account'],
+  102: ['b.plain.p-device', 'n.plain.p-device'], 103: ['b.key.s-fail', 'n.key.s-fail'], 104: ['b.key.v-silent', 'b.key.w-silent'], 105: ['b.key.a-over', 'n.key.a-over'], 106: ['b.first.t-over', 'b.first.c-index'],
+  107: ['b.deploy.p-device', 'b.pay.p-device', 'b.steps.p-device'], 108: ['b.call.cut-landed', 'b.result.cut-landed'], 109: ['b.call.a-types', 'b.backup.a-types'], 110: ['b.call.power', 'b.recover.power'], 111: ['b.call.s-fail'],
+  112: ['b.first.c-other', 'n.first.c-other'], 113: ['b.steps.w-lied-late', 'b.steps.w-lied'], 114: ['b.restore.p-device'], 115: ['x.api.open'], 116: ['b.call.a-types'],
+  117: ['n.call.a-nfc', 'b.adopt.a-nfc'], 118: ['b.call.c-index'], 119: ['x.docs.claims'], 120: ['b.backup.p-device', 'b.backup.t-both'], 121: ['b.adopt.a-over', 'b.adopt.p-same'],
+  122: ['b.call.p-fresh', 'n.call.p-fresh'], 123: ['b.call.a-over'], 124: ['b.first.p-spell', 'b.call.p-spell'], 125: ['b.call.p-diff', 'b.first.p-diff'], 126: ['b.first.c-new', 'b.call.t-frozen'],
+  127: ['b.call.a-types', 'n.call.a-types'], 128: ['b.call.t-frozen', 'b.recover.s-fail', 'b.first.c-new'], 129: ['b.call.c-new', 'n.call.c-new'], 130: ['b.restore.s-fail', 'b.call.s-fail'], 131: ['b.call.c-part', 'b.recover.c-part'],
+  132: ['b.first.c-other', 'b.recover.s-fail'], 133: ['b.call.c-node', 'b.call.c-new'], 134: ['b.backup.s-fail', 'b.backup.t-over'], 135: ['b.call.c-index', 'b.recover.c-index'], 136: ['b.call.w-gone'],
+  137: ['b.call.v-dust'], 138: ['b.call.c-node'], 139: ['b.steps.t-both', 'b.steps.p-same'], 140: ['b.first.s-fail'], 141: ['b.backup.s-fail'],
+  142: ['x.docs.claims'], 143: ['n.first.t-over', 'x.docs.node'], 144: ['b.call.p-device', 'b.backup.p-device'], 145: ['b.backup.p-device'], 146: ['b.backup.p-tab'],
+  147: ['b.backup.c-index', 'b.backup.s-fail'], 148: ['b.backup.p-device'], 149: ['b.backup.s-fail'], 150: ['b.backup.t-both'], 151: ['b.backup.t-late'],
+  152: ['b.backup.t-over'], 153: ['b.recover.w-lied', 'x.harness.models'], 154: ['b.adopt.s-old', 'n.adopt.s-old'], 155: ['b.first.s-old'], 156: ['n.call.t-frozen', 'n.call.p-account'],
+  157: ['b.backup.p-device', 'n.backup.p-device'], 158: ['b.recover.s-fail'], 159: ['x.harness.models'], 160: ['b.restore.p-device', 'b.recover.p-device'], 161: ['b.backup.t-over'],
+  162: ['b.restore.p-device'], 163: ['b.first.t-over', 'b.recover.t-over'], 164: ['b.adopt.t-both'], 165: ['b.steps.t-late', 'b.steps.p-tab'], 166: ['b.steps.p-diff'],
+  167: ['b.steps.w-lied'], 168: ['b.cancel.t-late', 'x.api.release'], 169: ['b.call.t-over', 'x.api.window'], 170: ['x.api.window'], 171: ['b.call.v-dust'],
+  172: ['b.deploy.w-lied', 'b.deploy.p-tab'], 173: ['b.steps.c-part', 'b.steps.c-index'], 174: ['b.adopt.s-old', 'x.api.scope'], 175: ['b.first.c-other', 'b.backup.c-other'], 176: ['n.call.t-frozen'],
+  177: ['b.first.c-new'], 178: ['b.recover.c-index'], 179: ['b.call.p-account', 'b.call.w-gone'], 180: ['b.restore.s-fail', 'x.harness.models'], 181: ['x.harness.models'],
+  182: ['b.backup.p-device', 'n.backup.p-device'], 183: ['b.restore.p-device', 'b.backup.p-device'], 184: ['b.restore.t-both'], 185: ['b.call.t-over', 'b.backup.t-over'], 186: ['b.backup.t-over'],
+  187: ['b.backup.s-wiped', 'n.backup.s-wiped'], 188: ['b.backup.p-same'], 189: ['n.backup.s-fail'], 190: ['x.docs.node', 'x.docs.run'], 191: ['x.node.procs'],
+  192: ['b.recover.cut-after', 'b.recover.t-over'], 193: ['b.first.t-over'], 194: ['b.recover.s-fail', 'n.recover.s-fail'], 195: ['b.recover.p-tab'], 196: ['n.recover.cut-landed', 'b.result.p-device'],
+  197: ['b.pay.cut-after'], 198: ['b.call.w-refuse', 'b.call.p-tab'], 199: ['b.recover.c-part', 'b.recover.s-fail'], 200: ['n.call.t-frozen'], 201: ['x.api.open'],
+  202: ['b.call.p-account', 'b.call.t-over'], 203: ['b.call.a-over'], 204: ['x.api.release'], 205: ['b.call.s-fail'], 206: ['b.backup.s-fail'],
+  207: ['b.plain.t-late', 'b.result.t-late'], 208: ['b.restore.s-fail'], 209: ['b.recover.w-lied'], 210: ['n.call.s-fail'], 211: ['b.pay.cut-before'],
+  212: ['b.backup.s-wiped', 'b.restore.p-device'], 213: ['b.backup.t-both'],
 };

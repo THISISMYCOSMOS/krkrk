@@ -104,6 +104,13 @@ await broken('13: no table', [13], /cells\.json이 없어요/, (p) => unlinkSync
 // 14
 await broken('14: something left to fix; what was approved for the old list no longer counts', [13, 14], /./, (p) => { p.put('docs/status/not-done.ts', LIST.replace('];', ", { id: 'F1', cls: 'fix' }];")); p.commit(); });
 await broken('14: something left to measure', [14], /재지 않은 것 1/, (p) => { p.put('docs/status/not-done.ts', LIST.replace('];', ", { id: 'M1', cls: 'measure' }];")); p.commit(); p.measure(14, 'user-approval', {}, { list: { approved: ['S1'] }, with: { where: 'chat' } }); p.measure(14, 'refutation', {}, { list: { upheld: ['P1'] }, with: { where: 'log' } }); });
+const settled = (p: Pkg, by: string) => { p.put('docs/status/not-done.ts', LIST.replace('];', `, { id: 'M1', cls: 'measure', by: ['${by}'] }];`)); p.commit(); p.measure(14, 'user-approval', {}, { list: { approved: ['S1'] }, with: { where: 'chat' } }); p.measure(14, 'refutation', {}, { list: { upheld: ['P1'] }, with: { where: 'log' } }); };
+await broken('14: what a run of another criterion measures, and its record holds: measured, and the list is not touched', [], /x/, (p) => settled(p, '9:reader'));
+await broken('14: the same, and that record says too little', [9, 14], /재지 않은 것 1: M1|tooStrong/, (p) => { settled(p, '9:reader'); p.run(9, 'reader', (r) => { r.counts.tooStrong = 1; }); });
+await broken('14: a run no criterion asks for measures nothing', [14], /재지 않은 것 1: M1/, (p) => settled(p, '9:nobody'));
+const brag = (p: Pkg) => { cell('x.docs.brag', { status: 'blank', by: ['9:reader'] })(p); p.commit(); p.measure(13, 'never-review', {}, { list: { upheld: ['b.first.v-dust'] } }); };
+await broken('13: a blank that the reader of 9 fills', [], /x/, brag);
+await broken('13: the same, and nobody has read', [9, 13], /빈칸 1: x\.docs\.brag|tooStrong/, (p) => { brag(p); p.run(9, 'reader', (r) => { r.counts.tooStrong = 1; }); });
 await broken('14: one item the user did not approve', [14], /사용자가 승인하지 않은 것 1/, (p) => p.run(14, 'user-approval', (r) => { r.list.approved = []; }));
 await broken('14: one "impossible" nobody refuted, and the limit cell that leans on it', [13, 14], /./, (p) => p.run(14, 'refutation', (r) => { r.list.upheld = []; }));
 await broken('14: an approval that says "이번 판에 안 넣음" for what is "원리로 안 됨"', [13, 14], /./, (p) => { p.run(14, 'user-approval', (r) => { r.list.approved = ['S1', 'P1']; }); p.run(14, 'refutation', (r) => { r.list.upheld = []; }); });

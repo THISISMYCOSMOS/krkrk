@@ -1,6 +1,6 @@
 # j-text: 누름마다 드는 시간과, 사실과 다른 문장 (2026-12-28)
 
-규칙은 INVARIANTS I326–I329와 고쳐 쓴 I84, I197, I273, I274, I304, I310, I313이에요. 변이는 `backup-first.mutants.ts` F97–F101, `gaps.mutants.ts` G318–G323, `copies.mutants.ts` C33–C37, `real.mutants.ts` K104–K110이고 모두 잡혔어요.
+규칙은 INVARIANTS I326–I329와 고쳐 쓴 I84, I197, I273, I274, I304, I310, I313이에요. 변이는 `backup-first.mutants.ts` F97–F101, `gaps.mutants.ts` G350–G355, `copies.mutants.ts` C33–C37, `real.mutants.ts` K104–K110이고 모두 잡혔어요.
 
 ## 1. 백업 먼저가 요청마다 0.5초 넘게 더 걸림 (D1, I326)
 

@@ -124,10 +124,12 @@ export function missing(w: Where, c: Criterion, needs = c.needs): string[] {
 
 const read = <T>(w: Where, f: string): T | null => { try { return JSON.parse(w.text(f)!) as T; } catch { return null; } };
 let LIST: { ITEMS: readonly Item[]; LIMIT_OF: Record<string, string[]>; faults(items?: readonly Item[]): string[] } | null = null;
+/** `9:reader`: this run of that criterion is there and holds for the code that is here now. */
+export function measured(w: Where, by: string[] = []): boolean { return by.length > 0 && by.every((b) => { const i = b.indexOf(':'), c = CRITERIA.find((x) => x.n === Number(b.slice(0, i))), need = c?.needs.find((x) => x.run === b.slice(i + 1)); return !!need && !missing(w, c!, [need]).length; }); }
 /** 13: every cell of docs/status/cells.json is kept, cannot happen, or is a limit that was approved; each named line is in the recorded run, its situation really occurred, and some mutant turns it red. */
 function cellsHold(w: Where): string[] {
   const table = read<{ cells: Record<string, CellRow> }>(w, 'docs/status/cells.json'); if (!table) return ['docs/status/cells.json이 없어요'];
-  const cells = Object.entries(table.cells), of = (s: string) => cells.filter(([, x]) => x.status === s).map(([id]) => id), out: string[] = [], runs = w.record(13)?.runs ?? [];
+  const cells = Object.entries(table.cells), of = (s: string) => cells.filter(([, x]) => x.status === s && !(s === 'blank' && measured(w, x.by))).map(([id]) => id), out: string[] = [], runs = w.record(13)?.runs ?? [];
   if (!cells.length) return ['상황표가 비어 있어요'];
   for (const [s, name] of [['blank', '빈칸'], ['unmeasured', '안 잼'], ['red', '빨강']]) if (of(s).length) out.push(`${name} ${of(s).length}: ${few(of(s))}`);
   const tests = [...new Set(cells.flatMap(([, x]) => (x.test ? [x.test] : [])))], none = tests.filter((t) => !runs.some((r) => r.run === t)); if (none.length) out.push(`기록 없음: ${few(none)}`);
@@ -147,7 +149,7 @@ function approved(w: Where): Set<string> { const runs = (w.record(14)?.runs ?? [
 /** 14: nothing left to fix or to measure, the rest approved, and two finders came back with nothing open. */
 function listHolds(w: Where): string[] {
   const c = CRITERIA[13], items = LIST?.ITEMS; if (!items?.length) return ['docs/status/not-done.ts가 없어요']; const out = LIST!.faults().map((f) => `목록이 틀렸어요: ${f}`), of = (cls: string) => items.filter((i) => i.cls === cls).map((i) => i.id), ok = approved(w);
-  if (of('fix').length) out.push(`고칠 것 ${of('fix').length}`); if (of('measure').length) out.push(`재지 않은 것 ${of('measure').length}`);
+  if (of('fix').length) out.push(`고칠 것 ${of('fix').length}`); const open = items.filter((i) => i.cls === 'measure' && !measured(w, i.by)).map((i) => i.id); if (open.length) out.push(`재지 않은 것 ${open.length}: ${few(open, 8)}`);
   for (const [cls, run, name] of [['no', 'refutation', '"원리로 안 됨"을 반박해 보지 않은 것'], ['later', 'user-approval', '"이번 판에 안 넣음"을 사용자가 승인하지 않은 것']]) { const left = of(cls).filter((id) => !ok.has(id)); if (left.length) out.push(`${name} ${left.length}`); out.push(...missing(w, c, [{ run, want: [], with: ['where'] }]).filter((s) => !s.startsWith('기록 없음') || !left.length)); }
   return [...out, ...missing(w, c, ['finder:app', 'finder:sdk'].map((run) => ({ run, want: ['open=0'], deps: [...PRODUCT, ...DOCS] })))];
 }

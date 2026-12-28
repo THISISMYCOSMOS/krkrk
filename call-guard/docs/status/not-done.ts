@@ -7,27 +7,23 @@ const ROOT = new URL('../../', import.meta.url), text = (f: string) => { const u
 export type Cls = 'fix' | 'measure' | 'no' | 'later';
 /** 'told': it can happen twice or be lost, and the person is told. The other three words mean that nobody would notice. */
 export type Risk = 'loss' | 'double' | 'both' | 'told' | 'none';
-export interface Item { id: string; cls: Cls; risk: Risk; what: string; who: string; sees: string; why: string; src: string[]; told?: string }
-export const CLASS: Record<Cls, string> = { fix: '고칠 것', measure: '고칠 것(재기)', no: '원리로 안 됨', later: '이번 판에 안 넣음' };
+export interface Item { id: string; cls: Cls; risk: Risk; what: string; who: string; sees: string; why: string; src: string[]; told?: string; /** For `measure`: the runs of the big measurement that settle it, as `<criterion>:<run>` of test/done.ts. Once their records hold, it is measured, and this file stays as it was approved. */ by?: string[] }
+export const CLASS: Record<Cls, string> = { fix: '고칠 것', measure: '큰 측정이 잴 것', no: '원리로 안 됨', later: '이번 판에 안 넣음' };
 export const RISK: Record<Risk, string> = { loss: '잃을 수 있음', double: '모르게 두 번', both: '잃거나 모르게 두 번', told: '될 수 있지만 말해 줌', none: '없음' };
 
 const list: Item[] = [], put = (cls: Cls) => (id: string, risk: Risk, what: string, who: string, sees: string, why: string, src: string[], told?: string) => { list.push({ id, cls, risk, what, who, sees, why, src, ...(told ? { told } : {}) }); };
-const fix = put('fix'), measure = put('measure'), no = put('no'), later = put('later');
+const fix = put('fix'), no = put('no'), later = put('later'), measure = (id: string, risk: Risk, what: string, who: string, sees: string, why: string, src: string[], by: string[]) => { put('measure')(id, risk, what, who, sees, why, src); list.at(-1)!.by = by; };
 // Sources: `L5` docs/LIMITS.md number 5, `I92` docs/INVARIANTS.md, `V12` the numbered limits of vault/README.md, `R1` a red cell's cause in docs/status/table.ts, `file :: text` a place that has that text.
 
 // ---- to fix -------------------------------------------------------------------------------------------------------------------------------------------------
 
 // ---- to measure ----------------------------------------------------------------------------------------------------------------------------------------------
-measure('M3', 'none', '실제 Lace와 devnet에서 백업 먼저·배포·호출·결제·단계를 많이 되풀이하기, 옮겨 오기와 다른 기기 복구', '모두', '모름', '짧게 봤어요(2026-12-26, `test/logs/lace-start-scenes-2026-12-26.txt`): 결제 2/2, 단계 2/5. F32를 고친 뒤 단계 11/11, 배포 뒤 바로 호출 5/5(`test/logs/lace-real-2026-12-27.txt`). 큰 측정은 판을 고정한 뒤에 해요. Preview는 S3', ['L2', 'L3', 'L34', 'L35', 'vault/README.md :: 실제 Lace에서의 동작', 'docs/TOOLS.md :: 가짜 체인 + 실제 Chromium이에요']);
-measure('M4', 'told', '실제 Lace에서 아직 못 본 것: 새로 등록해 정말 조금뿐인 DUST, 증명 도중의 거절, 겹친 요청', 'Lace 사용자', '모르면 최대 12분을 기다려요', '나머지 장면은 3번씩 재서 `test/lace/real/shapes.json`에 적었어요', ['L17', 'L24', 'L35', 'I27', 'I28', 'docs/INVARIANTS.md :: 실제 지갑은 확인하지 않았어요']);
-measure('M5', 'none', '자동 백업의 실제 폴더 창과 허락 창, 실제 동기화 프로그램', 'Chrome·Edge 사용자', '모름', '화면 없는 Chrome에서는 그 창을 누를 수 없어요. 화면이 있는 Chrome에서 사람이 눌러야 해요', ['L32', 'I93', 'docs/START-DETAILS.md :: 실제 폴더 창과 허락 창, 실제 동기화 프로그램은 아직 시험하지 않았']);
-measure('M6', 'none', 'Safari에서는 못 봤어요. WebKitGTK에서는 일지만 봤어요', 'Safari 사용자', '모름', 'Mac이 있어야 해요. WebKitGTK는 프로필을 디스크에 두지 않아 끊고 다시 여는 것과 평문 검사를 못 했어요', ['docs/LIMITS.md :: Safari에서는 못 봤어요']);
-measure('M8', 'none', '증명하는 동안 devnet이 새것으로 바뀌는 것', '개발 중인 사람', '모름', '블록 1이 바뀌는 것은 따로 띄운 노드로 봤어요(2번). 증명 도중에 바꾸는 것은 가짜 체인으로만 봤어요', ['I14', 'I48', 'docs/INVARIANTS.md :: S7 I14: 실제 devnet']);
-measure('M9', 'none', '탭을 정말 죽이는 시험과 lab 격자를 실제 devnet에서', '모두', '모름', '이번에는 하지 않았어요. 판을 고정한 뒤에 돌려요', ['docs/TOOLS.md :: devnet·testkit 실행기는 아직', 'docs/COMPLETION-CRITERIA-V6.md :: 우리 장면이 아닌 곳에서도']);
-measure('M11', 'none', '시간 숫자가 한 조건에서만 나왔어요: 제출 뒤 저장까지 21.5초(시험 지갑 5회), 느린 기기의 키 유도와 봉인', '문서를 읽는 개발자, 느린 기기 사용자', '실제와 다를 수 있는 숫자', '조건마다 재고 조건을 숫자 옆에 적어요. 지갑을 처음 맞추는 동안은 쟀어요: 3번 모두 연결 뒤 약 5초 동안 DUST 0', ['L4', 'L32']);
-measure('M10', 'none', 'T3를 백업 먼저가 들어간 뒤 다시 재지 않았어요. 거절 뒤 30초를 기다리는 칸과 복구가 느린 칸도 그대로예요', '비교 결과를 읽는 사람', 'T3 미통과 기록', '6판 측정 한 번으로 재요. 30초는 일부러 정한 시간이라 줄이려면 근거가 있어야 해요', ['docs/COMPLETION-CRITERIA-V6.md :: T3 6판 측정', 'docs/COMPLETION-CRITERIA-V6.md :: S3.wallet-reject.reopen', 'I35']);
-measure('M12', 'none', '0.2.0에서 다음 판으로 올리기. 아직 다음 판이 없어요', '다음 판으로 올리는 앱의 사용자', '모르는 형식이면 `app-outdated`나 읽을 수 없다는 문장. 쓴 것과 보낸 것 없음', '다음 판을 만들 때 0.2.0의 꾸러미로 적은 데이터를 모델 시험의 생성기에 넣어요. 지금 재는 것은 모르는 번호를 거절하는 것뿐이에요(`test/format.unit.ts`)', ['docs/LIMITS.md :: 다음 판으로 올리는 것은 아직 돌려 볼 수 없어요', 'I283']);
-measure('M14', 'none', '문서가 잰 것보다 크게 말하지 않는지 기계로 보지 않아요. 측정 스크립트가 틀린 값을 기대값으로 굳히지 않았는지도요', '문서를 읽는 사람', '없음', '상황표의 빈칸 하나예요. 기준 9의 독자가 이 일을 해요. 모델 시험 여섯은 이제 심은 고장을 알아보는지 봐요(`models.unit.ts`)', ['docs/status/table.ts :: x.docs.brag']);
+measure('M3', 'none', '실제 Lace와 devnet에서 백업 먼저·배포·호출·결제·단계를 많이 되풀이하기, 옮겨 오기와 다른 기기 복구', '모두', '모름', '짧게 봤어요(2026-12-26, `test/logs/lace-start-scenes-2026-12-26.txt`): 결제 2/2, 단계 2/5. F32를 고친 뒤 단계 11/11, 배포 뒤 바로 호출 5/5(`test/logs/lace-real-2026-12-27.txt`). 큰 측정은 판을 고정한 뒤에 해요. Preview는 S3', ['L2', 'L3', 'L34', 'L35', 'vault/README.md :: 실제 Lace에서의 동작', 'docs/TOOLS.md :: 가짜 체인 + 실제 Chromium이에요'], ['5:feature:wallet-window', '5:feature:adopt', '5:feature:transfer', '5:feature:steps', '6:lace', '7:devnet']);
+measure('M9', 'none', '탭을 정말 죽이는 시험과 lab 격자를 실제 devnet에서', '모두', '모름', '이번에는 하지 않았어요. 판을 고정한 뒤에 돌려요', ['docs/TOOLS.md :: devnet·testkit 실행기는 아직', 'docs/COMPLETION-CRITERIA-V6.md :: 우리 장면이 아닌 곳에서도'], ['4:t3-time', '6:lace', '7:devnet']);
+measure('M11', 'none', '시간 숫자가 한 조건에서만 나왔어요: 제출 뒤 저장까지 21.5초(시험 지갑 5회), 느린 기기의 키 유도와 봉인', '문서를 읽는 개발자, 느린 기기 사용자', '실제와 다를 수 있는 숫자', '조건마다 재고 조건을 숫자 옆에 적어요. 지갑을 처음 맞추는 동안은 쟀어요: 3번 모두 연결 뒤 약 5초 동안 DUST 0', ['L4', 'L32'], ['2:slow-cpu', '2:key-derivation']);
+measure('M10', 'none', 'T3를 백업 먼저가 들어간 뒤 다시 재지 않았어요. 거절 뒤 30초를 기다리는 칸과 복구가 느린 칸도 그대로예요', '비교 결과를 읽는 사람', 'T3 미통과 기록', '6판 측정 한 번으로 재요. 30초는 일부러 정한 시간이라 줄이려면 근거가 있어야 해요', ['docs/COMPLETION-CRITERIA-V6.md :: T3 6판 측정', 'docs/COMPLETION-CRITERIA-V6.md :: S3.wallet-reject.reopen', 'I35'], ['4:t3-time', '11:t3']);
+measure('M12', 'none', '0.2.0에서 다음 판으로 올리기. 아직 다음 판이 없어요', '다음 판으로 올리는 앱의 사용자', '모르는 형식이면 `app-outdated`나 읽을 수 없다는 문장. 쓴 것과 보낸 것 없음', '형식 번호가 하나 높은 시험 판을 만들어 양쪽으로 재요(`test/measure/upgrade.ts`, 고정 전 90회 중 틀림 0). 진짜 다음 판이 바꿀 것은 그 판에서 같은 장치로 재요', ['docs/LIMITS.md :: 진짜 다음 판으로 올리는 것은 그 판이 나올 때', 'I283'], ['12:upgrade']);
+measure('M14', 'none', '문서가 잰 것보다 크게 말하지 않는지 기계로 보지 않아요. 측정 스크립트가 틀린 값을 기대값으로 굳히지 않았는지도요', '문서를 읽는 사람', '없음', '상황표의 빈칸 하나예요. 기준 9의 독자가 이 일을 해요. 모델 시험 여섯은 이제 심은 고장을 알아보는지 봐요(`models.unit.ts`)', ['docs/status/table.ts :: x.docs.brag'], ['9:reader']);
 
 // ---- impossible in principle ---------------------------------------------------------------------------------------------------------------------------------
 no('P1', 'both', '백업이 한 번도 없던 기기를 잃음. 일지 없이 이미 잃은 상태 되살리기', '`remind`를 고른 앱이나 시작 길을 안 쓰는 앱의 사용자', '새 기기에서 `state-missing`', '비밀이 그 기기에만 있었어요. 기본 길에서는 첫 요청 전에 백업을 해요. 파일을 손으로 받는 사람은 그 뒤의 변경이 파일에 없을 수 있어요(P9)', ['L33', 'docs/LIMITS.md :: 일지 없이 이미 잃은 상태 되살리기'], 'START, 백업 화면');
@@ -61,6 +57,9 @@ no('P31', 'loss', '`version`을 견주기는 하는데, 견주기와 쓰기 사�
 no('P33', 'both', '블록은 보여 주면서 그 안의 거래를 빼는 인덱서', '그런 인덱서를 쓰는 사람', '들어간 거래를 `did-not-land`라고 해요', '체인에 대해 아는 것이 인덱서가 준 블록뿐이에요. 높이가 다른 복제본은 이제 괜찮아요(I250)', ['L6', 'I250'], 'LIMITS 6');
 
 // ---- not in this release -------------------------------------------------------------------------------------------------------------------------------------
+// S32, S33: nobody here can do them (a person at a screen, a Mac): the user's.
+later('S32', 'none', '자동 백업의 실제 폴더 창과 허락 창, 실제 동기화 프로그램', 'Chrome·Edge 사용자', '모름', '화면 없는 Chrome에서는 그 창을 누를 수 없어요. 화면이 있는 Chrome에서 사람이 한 번 눌러 봐야 해요. 가짜 창으로는 모두 시험했어요', ['L32', 'I93', 'docs/START-DETAILS.md :: 실제 폴더 창과 허락 창, 실제 동기화 프로그램은 아직 시험하지 않았']);
+later('S33', 'none', 'Safari에서는 못 봤어요. WebKitGTK에서는 일지만 봤어요', 'Safari 사용자', '모름', 'Mac이 있어야 해요. WebKitGTK는 프로필을 디스크에 두지 않아 끊고 다시 여는 것과 평문 검사를 못 했어요', ['docs/LIMITS.md :: Safari에서는 못 봤어요']);
 later('S1', 'none', '실제로 상태를 잃는 빈도', '없음', '없음', '쓰는 사람이 있어야 세요', ['L1']);
 later('S2', 'none', '사람 개발자가 START만 보고 끼워 보기', '처음 쓰는 개발자', '모름', '사람을 구해야 해요. AI 개발자 5명이 대신해요(6판 기준 8, 사용자 확인 "가")', ['L8', 'docs/COMPLETION-CRITERIA-V6.md :: 사람 개발자 3명이 START만 보고']);
 later('S3', 'none', 'Preview·mainnet의 Lace를 사람이 손으로 쓰기', 'Lace 사용자', '모름', '사용자의 지갑과 시간이 있어야 해요(사용자 확인 "나")', ['L2', 'docs/COMPLETION-CRITERIA-V6.md :: 사용자 PC의 Lace로 Preview에서']);
@@ -106,6 +105,7 @@ export function faults(items: readonly Item[] = ITEMS): string[] {
     if (it.cls === 'no' && ['loss', 'double', 'both'].includes(it.risk) && !it.told) out.push(`${it.id}: nothing says where the person is told`);
     for (const q of it.sees.match(/"[^"]+"/g) ?? []) out.push(`${it.id}: sees quotes ${q}: write the advice code`);
     for (const c of codesOf(it)) if (!sentence(c)) out.push(`${it.id}: no advice code ${c}`);
+    if (it.cls === 'measure' && !it.by?.length) out.push(`${it.id}: nothing says which run measures it`);
     if (!it.src.length) out.push(`${it.id}: no source`);
     for (const s of it.src) {
       const [f, what] = s.split(' :: '), n = /^([LIVR])(\d+)$/.exec(s);
@@ -126,11 +126,11 @@ export function page(): string {
     '문서, 검토 기록, 코드가 "안 함", "안 만듦", "안 잼", "다음 판", "일부러 정한 동작", "확인 안 한 전제"라고 적은 것을 한 곳에 모았어요. 같은 것은 합쳤어요.', '',
     '**갈래는 아직 제안이에요.** 만든 쪽이 적었고, "원리로 안 됨"은 다른 쪽이 하나씩 반박해 봐야 하고, "이번 판에 안 넣음"은 사용자의 승인이 있어야 해요. 승인받지 못한 것은 고칠 것이에요. 상태를 잃거나 모르게 두 번 될 수 있는 것은 "이번 판에 안 넣음"일 수 없어요. 기계가 검사해요.', '',
     '| 갈래(제안) | 개수 | 그중 잃거나 모르게 두 번 될 수 있는 것 |', '|--|--|--|', ...(['fix', 'measure', 'no', 'later'] as Cls[]).map((c) => `| ${CLASS[c]} | ${n(c)} | ${bad(c)} |`), `| 모두 | ${ITEMS.length} | ${(['fix', 'measure', 'no', 'later'] as Cls[]).reduce((a, c) => a + bad(c), 0)} |`];
-  const why: Record<Cls, string> = { fix: '어떻게', measure: '어떻게 재나', no: '왜 안 되나', later: '왜 안 넣나' };
-  const intro: Record<Cls, string> = { fix: '심한 것부터예요.', measure: '팀이 잴 수 있는데 안 잰 것이에요. 재서 틀린 것이 나오면 고칠 것이 돼요.', no: '앱 쪽에서는 막을 길이 없다고 보는 것이에요. 잃거나 모르게 두 번 될 수 있으면 미리 말하는 자리를 적었어요.', later: '**사용자 승인을 받을 목록이에요.** 상황표의 "안 지킴"과 함께 한 번에 올려요.' };
+  const why: Record<Cls, string> = { fix: '어떻게', measure: '지금까지, 재는 곳', no: '왜 안 되나', later: '왜 안 넣나' };
+  const intro: Record<Cls, string> = { fix: '심한 것부터예요.', measure: '줄마다 어느 기준의 측정이 재는지 적었어요. 그 기록이 차면 `npm run done`이 잰 것으로 세요. 재서 틀린 것이 나오면 고칠 것이 돼요.', no: '앱 쪽에서는 막을 길이 없다고 보는 것이에요. 잃거나 모르게 두 번 될 수 있으면 미리 말하는 자리를 적었어요.', later: '**사용자 승인을 받을 목록이에요.** 상황표의 "안 지킴"과 함께 한 번에 올려요.' };
   for (const c of ['fix', 'measure', 'no', 'later'] as Cls[]) {
     out.push('', `## ${CLASS[c]} (${n(c)})`, '', intro[c], '', `| # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | ${why[c]} | 나온 곳 |`, '|--|--|--|--|--|--|--|');
-    for (const i of ITEMS.filter((x) => x.cls === c)) out.push(`| ${i.id} | ${esc(i.what)} | ${esc(i.who)} | ${esc(i.sees)} | ${RISK[i.risk]} | ${esc(i.why)}${i.told ? `. 미리 말하는 곳: ${esc(i.told)}` : ''} | ${i.src.map(src).filter((s, k, a) => a.indexOf(s) === k).map(esc).join(', ')} |`);
+    for (const i of ITEMS.filter((x) => x.cls === c)) out.push(`| ${i.id} | ${esc(i.what)} | ${esc(i.who)} | ${esc(i.sees)} | ${RISK[i.risk]} | ${esc(i.why)}${i.by ? `. 재는 곳: ${i.by.map((b) => `${b.split(':')[0]}번 ${b.slice(b.indexOf(':') + 1)}`).join(', ')}` : ''}${i.told ? `. 미리 말하는 곳: ${esc(i.told)}` : ''} | ${i.src.map(src).filter((s, k, a) => a.indexOf(s) === k).map(esc).join(', ')} |`);
   }
   out.push('', '## 권고 코드의 문장', '', '| 코드 | 사람이 보는 문장 |', '|--|--|', ...[...new Set(ITEMS.flatMap(codesOf))].sort().map((c) => `| \`${c}\` | ${esc(sentence(c) ?? '')} |`));
   return `${out.join('\n')}\n`;

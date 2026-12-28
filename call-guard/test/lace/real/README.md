@@ -19,6 +19,7 @@
 | `… start.cjs check 10`, `nodust 10`, `prover 10` | 증명 전 점검 (I173) |
 | `LAUNCH=… PID=… node cold.cjs 20` | 막 켠 Lace가 있는 DUST를 0이라고 하나 |
 | `DAPP=http://localhost:3100 node scenes.cjs <장면> 3` | y-real이 찾은 것이 고쳐졌나(I250–I254). 장면: `worker`(뒷일꾼을 멈춤), `picked`(다른 계정을 고름), `next`(배포 뒤 바로 호출), `steps`(백업 저장소 필요), `refused`(노드가 거절), `nodust`(`LACE_ACCOUNT=1`, 빈 계정) |
+| `DAPP=http://localhost:3100 node last.cjs <장면> 5` | 넘긴 뒤 저장까지의 시간(`time`), 승인한 뒤의 거절(`midproof`), 막 켜서 정말 조금뿐인 DUST(`little`, 빈 지갑의 브라우저에서) |
 | `node nodesays.cjs 3` | 노드가 진짜 거래의 바이트를 물으면 무엇이라고 하나 (I253) |
 | `node shapes.cjs <장면> 3` | Lace가 정말 하는 답과 오류, 글자 그대로. 장면: `balance`, `worker`, `submit`, `connect`, `proving`, `removed`, `moved`, `accounts` |
 | `node shapes.make.cjs` | 그것을 `shapes.json`으로. `test/lace-shapes.unit.ts`가 써요 |

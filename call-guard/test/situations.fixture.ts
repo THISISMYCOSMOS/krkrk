@@ -3,6 +3,7 @@
 // so far, a chain that can lie, and a counter of how often the situation really occurred. What a request did is read off the chain, by what it says it is.
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -176,6 +177,7 @@ export const FRESH: Record<string, Act> = {
   batch: named('batch', (_w, p, n = 1) => p.c!.batch([{ circuit: 'reveal', args: [nonce(n)] }, { circuit: 'claimItem', args: [nonce(n)] }], { requestId: `press ${n}` })),
   steps: named('steps', (_w, p, n = 1) => p.c!.steps(`settle:${n}`, Object.fromEntries(STEP.map((x) => [x, (c: any) => c.callTxWith({ requestId: x })[x](nonce(n))])))),
   deploy: named('deploy', (_w, p, n = 1) => p.s.deploy({ ...DEPLOY, privateStateId: `owner${n}`, args: [nonce(n)] } as any)),
+  key: named('key', (_w, p, n = 1) => p.s.replaceAuthority({ contractAddress: n === 1 ? SPEC.contractAddress : OTHER, compiledContract: SPEC.compiledContract, signingKey: { tag: 'schnorr', value: createHash('sha256').update(String(nonce(n))).digest('hex') } })),
 };
 /** One word or two for what a press said. */
 export const codeOf = (r: any): string => (r.ok ? `ok${r.backup ? ' behind' : ''}` : `${r.step === undefined ? '' : `${r.step}: `}${r.status} ${r.advice.code}${r.sendAgain ? ' again' : ''}`);
