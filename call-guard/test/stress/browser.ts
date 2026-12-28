@@ -3,7 +3,7 @@
 // WebCrypto are the browser's; the chain and the wallet are this process. After each story all is well again, the page is opened anew and every request is
 // pressed until an answer says that it is done. Then: chain = private state, no request twice, the backup opens in an empty profile and holds the same,
 // no lock held, no private value on the disk as it is, no rejection that nobody took.
-//   PLAYWRIGHT_PATH=... node test/stress/browser.ts [--seed 1] [--stories 20] [--minutes 4] [--verbose]
+//   PLAYWRIGHT_PATH=... node test/stress/browser.ts [--seed 1] [--stories 20] [--minutes 4] [--features deploy,pay] [--verbose]
 import http from 'node:http';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -14,7 +14,7 @@ import { bundle } from '../browser-devnet/build.ts';
 import { backupStore } from '../../examples/backup-store.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? '/opt/node-tools/node_modules/playwright/index.js');
 
-const here = import.meta.dirname, args = process.argv.slice(2), val = (n: string, d: number) => { const i = args.indexOf(n); return i < 0 ? d : Number(args[i + 1]); }, SEED = val('--seed', 1), STORIES = val('--stories', 20), UNTIL = Date.now() + val('--minutes', 4) * 60_000, VERBOSE = args.includes('--verbose');
+const here = import.meta.dirname, args = process.argv.slice(2), val = (n: string, d: number) => { const i = args.indexOf(n); return i < 0 ? d : Number(args[i + 1]); }, SEED = val('--seed', 1), STORIES = val('--stories', 20), UNTIL = Date.now() + val('--minutes', 4) * 60_000, VERBOSE = args.includes('--verbose'), FEATS = args.includes('--features') ? args[args.indexOf('--features') + 1].split(',') : ['call', 'call', 'call', 'batch', 'steps', 'pay', 'deploy'];
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), root = fs.mkdtempSync(path.join(tmpdir(), 'cg-stress-browser-')), shelf = path.join(root, 'shelf');
 const T0 = Date.now(); let lines: string[] = []; const say = (s: string) => { const l = `${((Date.now() - T0) / 1000).toFixed(2)}s ${s}`; lines.push(l); if (VERBOSE) console.log(l); };
 
@@ -83,7 +83,7 @@ async function story(seed: number): Promise<{ wrong: string[]; presses: number; 
     const going: Promise<unknown>[] = [], N = 10 + Math.floor(random() * 12);
     for (let k = 0; k < N && !wrong.length; k++) {
       const x = random(), i = Math.floor(random() * 4);
-      if (x < 0.6) { const again = wishes.length && random() < 0.3 ? pick(wishes) : undefined, f = again?.f ?? pick(['call', 'call', 'call', 'batch', 'steps', 'pay', 'deploy']), w = again ?? { id: `w${wishes.length + 1}`, f, labels: [] as string[], at: [], said: [] }; if (!again) { w.labels = LABELS[f].map((c) => `${c}(${w.id})`); wishes.push(w); } if (!w.told) going.push(press(i, w)); }
+      if (x < 0.6) { const again = wishes.length && random() < 0.3 ? pick(wishes) : undefined, f = again?.f ?? pick(FEATS), w = again ?? { id: `w${wishes.length + 1}`, f, labels: [] as string[], at: [], said: [] }; if (!again) { w.labels = LABELS[f].map((c) => `${c}(${w.id})`); wishes.push(w); } if (!w.told) going.push(press(i, w)); }
       else if (x < 0.72) { const crash = random() < 0.5; say(`tab ${i} is ${crash ? 'crashed' : 'closed'}`); await shut(i, crash); }
       else if (x < 0.78 && sum.browsers < 2) { say('the browser is ended'); sum.browsers++; await A.kill(); pages.fill(null); A = await boot(name); }
       else if (x < 0.85) { const p = pages.find(Boolean); if (p) { small = !small; const used: any = await within(p.evaluate(() => navigator.storage.estimate().then((e) => e.usage)), 3_000, 'estimate').catch(() => 0), size = small ? used + Math.floor(random() * 20_000) : undefined; await quota(p, size).catch(() => {}); say(small ? `the storage is small: ${size} bytes` : 'the storage is as it was'); } }
