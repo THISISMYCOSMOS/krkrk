@@ -16,7 +16,7 @@ setInterval(() => {}, 60_000); // (a page stays, whatever its requests wait for)
 const gate = () => { let go!: () => void; const p = new Promise<void>((r) => { go = r; }); return { p, go }; };
 
 // ---- the start path: every row of requests
-async function start(row: string, timing: Record<string, number> = {}) { const cell: any = { say() {}, also() {}, limit() {} }, a = ACTS.find((x) => x.row === row)!, x = new X({ ...a, timing: { ...a.timing, ...timing } } as any, cell); await x.start(); return x; }
+async function start(row: string, timing: Record<string, number> = {}, /** No backup is asked for before a request: nothing else looks at the network then. */ bare = false) { const cell: any = { say() {}, also() {}, limit() {} }, a = ACTS.find((x) => x.row === row)!, x = new X({ ...a, timing: { ...a.timing, ...timing } } as any, cell); if (!bare) await x.start(); else { x.p = await x.w.page(undefined, { timing: x.a.timing, store: false, opts: { backup: 'remind' } }); await x.a.prep(x.w, x.p, true); await sleep(10); } return x; }
 const swap = (x: X, genesis: string | undefined, offline = false) => edit(x.w.io, (w) => { if (genesis === undefined) delete w.genesis; else w.genesis = genesis; w.offline = offline; });
 /** What it has to say: another network, nothing sent, and what to do. */
 const other = (r: any) => { assert.deepEqual([r.ok, r.status, r.advice.code, r.sendAgain], [false, 'not-sent', 'store-other-network', false], codeOf(r)); assert.ok(Object.values(SAY.networkMoved).includes(r.advice.text), r.advice.text); sentence(r.advice); assert.ok(wasNotSent(r.error)); };
@@ -27,20 +27,21 @@ for (const { row } of ACTS) {
     const x = await start(row), all = x.w.all().length, g = gate(); x.f.prove = g.p; const t = performance.now(), p = x.press(); await sleep(1_000); swap(x, NEW); await sleep(500); wallet(x); g.go(); const r = await p; other(r);
     assert.ok(performance.now() - t < 1_500 + ASK_MS + WAIT_MS, `${Math.round(performance.now() - t)} ms`); assert.equal(x.w.all().length, all); await sleep(130_000); assert.equal(x.w.all().length, all, 'it went later'); swap(x, undefined); x.calm(); await x.follow(); x.w.stop();
   });
-  await part(`${row}: the chain is made anew while the window is open, and it is approved then: not handed over`, async () => {
-    const x = await start(row), all = x.w.all().length, g = gate(); x.f.window = g.p; const p = x.press(); await sleep(1_000); swap(x, undefined, true); await sleep(20_000); swap(x, NEW); g.go(); const r = await p; other(r);
+  for (const bare of [false, true]) await part(`${row}: the chain is made anew while the window is open, and it is approved then: not handed over${bare ? ' (backup: remind)' : ''}`, async () => {
+    const x = await start(row, {}, bare), all = x.w.all().length, g = gate(); x.f.window = g.p; const p = x.press(); await sleep(1_000); swap(x, undefined, true); await sleep(20_000); swap(x, NEW); g.go(); const r = await p; other(r);
     await sleep(5_000); assert.equal(x.w.all().length, all, 'the finished bytes went to the wallet'); swap(x, undefined); x.calm(); await x.follow(); x.w.stop();
   });
 }
 
 // ---- the guard itself: how often it asks, and what it waits for
-function core() {
+function core(more: object = {}) {
   let hash = 'b1', id = 0; const w = { mode: 'up' as 'up' | 'down' | 'silent' | 'early', asked: 0, sent: 0, wallet: undefined as Promise<void> | undefined, remake: () => { hash = 'b2'; }, state: { n: 0 } as any, landed: new Set<string>(), genesisOnly: false, given: [] as unknown[] };
   const identity = async () => { w.asked++; if (w.mode === 'down') throw new Error('fetch failed'); if (w.mode === 'silent') return new Promise<never>(() => {}); return { network: 'g', origin: w.mode === 'early' ? null : { hash, time: new Date(0) }, height: 4 }; };
   const g = createGuardCore({ privateStateProvider: { get: async () => structuredClone(w.state), set: async (_: string, s: any) => { w.state = s; } }, walletProvider: { balanceTx: async (tx: any) => { await w.wallet; return tx; } }, midnightProvider: { submitTx: async (f: any) => { w.sent++; w.landed.add(f.id); return f.id; } } } as any, {
     journal: new MemoryJournalStore(), liveness: nodeLiveness(), waitMs: 10_000, pollMs: 1_000, releaseUnsent: (tx: unknown) => { w.given.push(tx); },
     chain: { genesis: async () => 'g', identity, observe: async (ids: string[]) => { const f = ids.find((x) => w.landed.has(x)); return { time: new Date(), network: 'g', origin: { hash, time: new Date(0) }, found: f ? { txId: f, status: 'SucceedEntirely', blockHeight: 3 } : null }; } } as any,
     sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: w.state.n + 1 }, unprovenTx: { id: `ab${(16 + id++).toString(16)}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any,
+    ...more,
   } as any), press = async () => { const t = performance.now(); return g.callTx({ contractAddress: `c${Math.random()}`, privateStateId: 'p', circuitId: 'pay' } as any).then(() => ({ e: undefined as any, ms: performance.now() - t }), (e: any) => ({ e, ms: performance.now() - t })); };
   return Object.assign(w, { g, press });
 }
@@ -59,6 +60,12 @@ await part('noticed in the moment of the hand-over: nothing goes, and no entry i
   // nobody answered for a while (the devnet is down), and the new one is there when the wallet answers
   const w = core(), g = gate(); w.wallet = g.p; const p = w.press(); await sleep(1_000); w.mode = 'down'; await sleep(20_500); w.mode = 'up'; w.remake(); g.go(); const { e } = await p; assert.ok(e instanceof NetworkChangedError, String(e)); assert.equal(w.sent, 0); assert.deepEqual((await w.g.pending()).entries, []);
 });
+for (const by of ['backup', 'wallet'] as const) await part(`the ${by} fails because its chain is gone: the network is what is said; it fails on the same chain: its own words stay`, async () => {
+  for (const gone of [true, false]) {
+    const w = core({ beforeHandOver: async () => { if (by === 'backup') { if (gone) w.remake(); throw new Error('it could not be done'); } } }); if (by === 'wallet') w.wallet = sleep(1_000).then(() => { if (gone) w.remake(); throw new Error('it could not be done'); }); w.wallet?.catch(() => {});
+    const { e, ms } = await w.press(); assert.equal(e instanceof NetworkChangedError, gone, String(e)); if (!gone) assert.match(`${e?.message} ${e?.cause?.message}`, /it could not be done/); assert.equal(w.sent, 0); assert.ok(ms < 1_100, `${ms}`); assert.deepEqual((await w.g.pending()).entries, []);
+  }
+});
 await part('open(): an app that submits by itself is told not to, after a wait', async () => {
   const w = core(), o = (id: string) => ({ phase: 'submitting', contractAddress: 'cx', privateStateId: 'p', circuitId: 'pay', txIds: [id], ttl: Date.now() + 600_000, nextPrivateState: { n: 1 } }) as any, get = MemoryJournalStore.prototype.create;
   MemoryJournalStore.prototype.create = async function (e: any) { MemoryJournalStore.prototype.create = get; await sleep(12_000); w.remake(); return get.call(this, e); }; await assert.rejects(w.g.open(o('ab01')), NetworkChangedError); assert.deepEqual((await w.g.pending()).entries, []); assert.equal((await w.g.open(o('ab02'))).opened, true);
@@ -66,5 +73,7 @@ await part('open(): an app that submits by itself is told not to, after a wait',
 await part('a question that never ends does not keep the next one from being asked; an old answer does not count over a newer one', async () => {
   const answers: ((x: any) => void)[] = []; let moved = 0; const s = stillThere(() => new Promise((r) => { answers.push(r); }), { network: 'g' }, () => { moved++; });
   await sleep(ASK_MS * 5 + 100); assert.equal(answers.length, 2); answers[1]({ network: 'g' }); await sleep(1); answers[0](undefined); await sleep(1); const t = performance.now(); await s.still(); assert.ok(performance.now() - t < 1); assert.equal(moved, 0); s.end(); await sleep(60_000); assert.equal(answers.length, 2);
+  { // the later question says all, and an older one (no block 1 yet) comes after it
+    const late: ((x: any) => void)[] = [], has = { network: 'g', origin: { hash: 'b1' } } as any, z = stillThere(() => new Promise((r) => { late.push(r); }), has, () => { moved++; }); await sleep(ASK_MS * 5 + 100); late[1](has); await sleep(1); late[0]({ network: 'g', origin: null }); await sleep(1); const t0 = performance.now(); await z.still(); assert.ok(performance.now() - t0 < 1, 'it asked again'); z.end(); }
 });
 console.log(red.length ? `still: ${red.length} RED: ${red.join('; ')}` : `still: ${n} ok`); process.exit(red.length ? 1 : 0);

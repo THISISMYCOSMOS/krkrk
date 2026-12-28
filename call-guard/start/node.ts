@@ -167,7 +167,7 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
   if (!was && !existsSync(root)) { // I331
     const top = path.resolve(dir), inside = (() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })();
     const old = olderFolders(opts.name, [top, ...inside, process.cwd()], path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
-    if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), leave(aside, null).go);
+    if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }

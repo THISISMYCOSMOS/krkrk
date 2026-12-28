@@ -95,7 +95,7 @@ const MUTATIONS: Mutation[] = [
   one('G56', 'I208', '못 쓴 사본을 다시 쓰지 않음', SPARE, V, "for (const again of [...lacking.values()]) await again().catch((e) => { refused = e; });", ""),
   one('G57', 'I208', '사본이 생겨도 없다고 셈', SPARE, V, "kept); lacking.delete(slot.metaRow); }", "kept); }"),
   // V-I21..V-I24: whose network, which password, which copy, which value
-  one('G58', 'V-I21', '열기만 해도 그 망의 저장소가 됨', VAULT, V, "vaultId: globalThis.crypto.randomUUID(), scope }; //", "vaultId: globalThis.crypto.randomUUID(), scope, networkId: opts.networkId, ...(current ? { network: current, networkSince: 'created' as const } : {}) }; //"),
+  one('G58', 'V-I21', '열기만 해도 그 망의 저장소가 됨', VAULT, V, "vaultId: globalThis.crypto.randomUUID(), scope, form: 'cg2' }; //", "vaultId: globalThis.crypto.randomUUID(), scope, form: 'cg2', networkId: opts.networkId, ...(current ? { network: current, networkSince: 'created' as const } : {}) }; //"),
   one('G59', 'V-I21', '쓰고도 망을 안 적음', VAULT, V, "    if (uses) await takeNetwork();\n", ""),
   one('G60', 'V-I21', '없는 것을 열어 본 것도 쓴 것으로 침', VAULT, V, "await assertNetwork(false); return settle(slot);", "await assertNetwork(); return settle(slot);"),
   one('G61', 'V-I22', '비밀번호의 다른 꼴을 안 해 봄', VAULT, V, "for (const f of FORMS) { if", "for (const f of [] as typeof FORMS) { if"),

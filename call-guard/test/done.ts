@@ -48,7 +48,7 @@ export const CRITERIA: Criterion[] = [
   { n: 10, name: '독립 인수', deps: [...PRODUCT, ...DOCS], needs: [{ run: 'acceptance', want: ['scenes>=1', 'lost=0', 'twice=0', 'exampleDefects=0', 'deadEnds=0', 'accepted=1'], with: ['scenesWrittenBefore'] }] },
   { n: 11, name: '전체 회귀, 한 번', deps: PRODUCT, needs: [{ run: 'npm-test', want: ['ok>=1', 'failed=0'] }, { run: 'mutants', want: ['planted>=1', 'survived=0'] }, { run: 'long-properties', want: ['stories>=1', 'failed=0'] },
     { run: 't3', want: ['ga=1', 'na=1', 'da=1', 'ma=1', 'raNewRounds>=10', 'raNewOk=raNewRounds', 'raOriginal>=0'], with: ['planCommit', 'tgz'] }] },
-  { n: 12, name: '꾸러미가 그대로 쓰인다', deps: [...PRODUCT, ...START], needs: [{ run: 'install', want: ['call=1', 'cut=1', 'restore=1'], with: ['tgz'] }, { run: 'upgrade', want: ['rows>=4', 'perRow>=5', 'wrong=0'] }], own: (w) => {
+  { n: 12, name: '꾸러미가 그대로 쓰인다', deps: [...PRODUCT, ...START], needs: [{ run: 'install', want: ['call=1', 'cut=1', 'restore=1'], with: ['tgz'] }, { run: 'upgrade', want: ['rows>=17', 'perRow>=10', 'wrong=0'] }], own: (w) => {
     const of = (c: number, r: string) => w.record(c)?.runs.find((x) => x.run === r)?.with?.tgz, all = [of(6, 'lace'), of(11, 't3'), of(12, 'install')]; return new Set(all.filter(Boolean)).size > 1 ? ['6, 11, 12번이 잰 꾸러미의 해시가 서로 달라요'] : []; } },
   { n: 13, name: '상황표에 빈칸이 없다', deps: PRODUCT, needs: [], own: cellsHold },
   { n: 14, name: '알고도 넘긴 것이 없다', deps: STATUS, needs: [], own: listHolds },

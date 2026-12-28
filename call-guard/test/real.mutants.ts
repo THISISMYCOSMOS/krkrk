@@ -25,6 +25,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts', M = 'portable/import.ts', T = 'start/transfer.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t.includes('.') ? t : `${t}.unit`}.ts`), patches: [{ file, from, to }] });
 const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
+const STILL = ['still'], OLDER = ['older'], IN = 'src/chain/still.ts';
 const CORE = ['core'], IDB = 'src/journal/indexeddb.ts';
 
 const MUTATIONS: Mutation[] = [
@@ -115,7 +116,7 @@ const MUTATIONS: Mutation[] = [
   one('L80', 'I315', '열 수 없는 폴더를 허락 문제로 봄', ['folder'], F, "return 'on'; } catch { return 'lost'; }", "return 'on'; } catch (e) { return gone(e) ? 'lost' : 'paused'; }"),
   one('L81', 'I315', '브라우저가 더 묻지 않는 허락을 또 청함', ['folder'], F, "if (h && may !== 'denied') {", "if (h && !another) {"),
   one('L82', 'I315', '저장이 안 되는 폴더인데 새로 고치라고 함', ['folder'], B, "place === 'window' && codeOfCause(error) !== 'storage-full'", "place === 'window' && !error"),
-  one('L83', 'I315', '새 기기가 읽을 수 없는 폴더를 놓지 않음', ['folder'], B, "{ await letGo(); return no((there.error", "{ return no((there.error"),
+  one('L83', 'I315', '새 기기가 읽을 수 없는 폴더를 놓지 않음', ['folder'], B, "{ await letGo(); const { why } = (there.error", "{ const { why } = (there.error"),
   one('L84', 'I315', '답이 없는 폴더를 끝없이 기다림', ['folder'], F, "await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on'", "await state() === 'on'"),
   // I316: a file that cannot be read just now
   one('L85', 'I316', '제 파일을 못 읽을 때마다 새 이름을 만듦', ['folder'], P, "if (d.store.apart && x.text === UNREAD) throw", "if (false as boolean) throw"),
@@ -176,7 +177,7 @@ const MUTATIONS: Mutation[] = [
   // I250 / I199 / I192 / I35: the last looks before the bytes go
   one('K92', 'I250', "open()이 'submitting'에 높이를 적지 않음", CORE, G, "...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}),", ""),
   one('K93', 'I199', '자물쇠를 기다린 뒤 다시 보지 않고 보냄', CORE, G, "if (old?.()) return false;", ""),
-  one('K94', 'I199', 'open()이 기다린 뒤 계정을 다시 묻지 않음', CORE, G, "if (clock.mono() - began > LOOK_MS) { const now", "if (false as boolean) { const now"),
+  one('K94', 'I199', 'open()이 기다린 뒤 계정을 다시 묻지 않음', CORE, G, "const now = await scopeHere('right before the app sends', 'hand-over'); if (!now.ok)", "const now = await scopeHere('right before the app sends', 'hand-over'); if (false as boolean)"),
   one('K95', 'I199', '붙들릴 때마다 끝없이 다시 봄', CORE, G, "for (let again = 3; ; again--) {", "for (let again = 3; ; again += 0) {"),
   // the coin of a call that may still land
   one('K96', 'coinCheck', '거절된 호출의 코인을 놓지 않음', CORE, G, "if (no) await freeCoins(e.id);\n", ""),
@@ -186,6 +187,34 @@ const MUTATIONS: Mutation[] = [
   one('K99', 'I314', '지우려는 다른 페이지를 막고 서 있음', CORE, IDB, "db.onversionchange = () => db.close(); return db;", "return db;"),
   one('K100', 'I314', '없어진 일지를 빈 것으로 새로 만듦', CORE, IDB, "made = true; r.transaction!.abort(); }; // nothing is made here", "r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };"),
   one('K101', 'I314', '다른 페이지가 새로 만든 일지를 이어 씀', CORE, IDB, "if (salt !== this.salt) { db.close(); throw no('the journal database was cleared", "if (false as boolean) { db.close(); throw no('the journal database was cleared"),
+  // I330: the network is made anew while a request is made
+  one('K111', 'I330', '넘기기 전에 망을 보지 않음', STILL, G, "          await there;\n", ""),
+  one('K112', 'I330', '증명하는 동안 망이 바뀌어도 끝내지 않음', STILL, G, "if (last || over) return; halted.add(entry); fail(e);", "void last; void fail;"),
+  one('K113', 'I330', '답이 없는 인덱서를 끝까지 기다림', STILL, IN, "await Promise.race([look(), new Promise<void>((r) => { t = setTimeout(r, WAIT_MS); })]);", "await look(); void t;"),
+  one('K114', 'I330', '답이 없으면 망이 바뀐 것으로 침', STILL, IN, "catch { if (mine >= at) known = false; }", "catch { moved(gone = new NetworkChangedError('?', '?')); }"),
+  one('K115', 'I330', '블록 1이 아직 없는 인덱서를 다른 망으로 침', STILL, IN, "now.origin?.hash ? now.origin.hash === was.origin.hash : undefined)", "now.origin?.hash === was.origin.hash)"),
+  one('K116', 'I330', '제네시스만 보고 같은 망이라고 함', STILL, IN, "!was.origin?.hash ? true :", "(true as boolean) ? true :"),
+  one('K117', 'I330', '호출이 끝나도 망을 계속 물음', STILL, G, "over = true; chainStill.end(); done();", "over = true; done();"),
+  one('K118', 'I330', '넘길 때마다 새로 묻고 기다림', STILL, IN, "if (!gone && (again || !known || now() - at > 2 * ASK_MS))", "if (!gone)"),
+  one('K119', 'I330', '늦게 온 옛 답이 새 답을 덮음', STILL, IN, "if (mine >= at) { known", "if (true as boolean) { known"),
+  one('K120', 'I330', '끝나지 않는 물음이 다음 물음을 막음', STILL, IN, "if (!busy || now() - asked > 2 * ASK_MS)", "if (!busy)"),
+  one('K121', 'I330', 'open()이 기다린 뒤 망을 다시 보지 않음', STILL, G, "await chainStill.still().finally(chainStill.end); // I330", "chainStill.end();"),
+  one('K122', 'I330', '다른 망이 된 것을 백업 탓으로 말함', STILL, G, "catch (err) { await before.still(true); throw err; }", "catch (err) { throw err; }"),
+  one('K123', 'I330', '다른 망이 된 것을 지갑 탓으로 말함', STILL, G, "try { await before.still(true); } catch (moved) { err = moved; }", ""),
+  one('K124', 'I330', '다른 망이 되었다는 문장이 없음', STILL, 'start/advice.ts', " || x.name === 'NetworkChangedError')", ")"),
+  one('K125', 'I330', '새 키를 넘기기 전에 망을 보지 않음', STILL, 'start/authority.ts', "await there?.still(); await d.hold?.(address); await there?.still(); await d.account", "await d.hold?.(address); await d.account"),
+  // I331: what a version before 0.2.0 left
+  one('K126', 'I331', '예전 판의 저장소가 있어도 처음인 것처럼 시작함', OLDER, S, "if (older && !where) throw", "if (false as boolean) throw"),
+  one('K127', 'I331', '정하기 전에 물어보는 것만으로 저장소를 만듦', OLDER, S, "where = older && !older.aside ? null :", "where ="),
+  one('K128', 'I331', '이 판의 데이터가 있어도 예전 판 때문에 멈춤', OLDER, 'start/older.ts', "NAMES(name).some(has) && !has(`${first}-journal`)", "NAMES(name).some(has)"),
+  one('K129', 'I331', '저장소 목록을 못 주는 브라우저에서 못 찾음', OLDER, 'start/older.ts', "for (const n of all) if (await isThere(idb, n)) names.add(n); has", "void isThere; has"),
+  one('K130', 'I331', '있는지 보면서 저장소를 만듦', OLDER, 'start/older.ts', "there = false; r.transaction!.abort();", "there = false;"),
+  one('K131', 'I331', 'Node에서 예전 판의 폴더를 찾지 않음', OLDER, 'start/node.ts', "if (!was && !existsSync(root)) {", "if (false as boolean) {"),
+  one('K132', 'I331', 'Node에서 아직 없는 dir 때문에 새로 시작하지 못함', OLDER, 'start/node.ts', "() => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }", "leave(aside, null).go"),
+  one('K133', 'I331', '예전 판의 백업을 깨진 파일이라고 함', OLDER, 'portable/inner.ts', "form === 'older' || form === 'newer' ? { why: form } : {}", "{}"),
+  one('K134', 'I331', '폴더에 있는 예전 판의 백업을 없다고 함', OLDER, B, "if (!there && await olderIn(at, code, keys))", "if (!there && (false as boolean))"),
+  one('K135', 'I331', '예전 판의 저장소를 읽고 씀', OLDER, 'vault/vault.ts', "if (h && h.form !== 'cg2') throw", "if (false as boolean) throw"),
+  one('K136', 'I331', '새 저장소에 형식 표시를 안 적음', OLDER, 'vault/vault.ts', "scope, form: 'cg2' }; //", "scope } as unknown as VaultHeader; //"),
 ];
 
 
