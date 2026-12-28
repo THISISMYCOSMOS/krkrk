@@ -42,7 +42,7 @@ export class IndexedDbJournalStore implements JournalStore {
         r.onupgradeneeded = () => { r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };
         r.onsuccess = () => ok(yields(r.result)); r.onerror = () => bad(r.error);
       });
-      this.k = this.db.then(async (db) => {
+      this.salted = this.db.then(async (db) => {
         // Salt: created once, inside one transaction (add fails if another tab created it first).
         const t = db.transaction(META, 'readwrite', { durability: 'strict' } as any);
         const m = t.objectStore(META);
@@ -51,15 +51,15 @@ export class IndexedDbJournalStore implements JournalStore {
         await done(t).catch(async () => { salt = undefined; });
         if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string | undefined;
         if (salt === undefined) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)
-        this.salt = salt;
-        return deriveKeys(password, salt);
+        return (this.salt = salt);
       });
+      this.k = this.salted.then((salt) => deriveKeys(password, salt));
       const mine = this.k; mine.catch(() => { if (this.k === mine) this.dead = true; });
     };
     this.begin();
     let t: Promise<CryptoKey> | undefined; this.tagKey = () => (t ??= this.key().then(() => deriveTagKey(password, this.salt!)).catch((e) => { t = undefined; throw e; }));
   }
-  private begin: () => void; private dead = false;
+  private begin: () => void; private dead = false; private salted!: Promise<string>;
   /** I334: a database that did not open, or whose salt could not be read, is asked again at the next use: one failed read at the start must not stand until a reload. */
   private key(): Promise<CryptoKey[]> { if (this.dead) { this.dead = false; this.begin(); } return this.k; }
   async tag(text: string) { return tagWith(await this.tagKey(), text); }
@@ -95,7 +95,7 @@ export class IndexedDbJournalStore implements JournalStore {
   private async tx(mode: IDBTransactionMode) {
     const start = (db: IDBDatabase) => db.transaction(ENTRIES, mode, { durability: 'strict' } as any);
     let t: IDBTransaction;
-    await this.key(); // (with its salt, or nothing)
+    void this.key(); await this.salted; // (with its salt, or nothing; what is in it is opened with the key, which takes longer)
     try { t = start(await this.db); }
     catch (err) { if ((err as Error)?.name !== 'InvalidStateError') throw err; t = start(await (this.opening ??= this.again().finally(() => { this.opening = undefined; }))); }
     return { t, s: t.objectStore(ENTRIES) };

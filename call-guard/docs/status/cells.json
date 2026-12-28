@@ -1457,7 +1457,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.c-index]",
-   "says": "waiting offline > no file network-down > (place: backup-store-unreachable)"
+   "says": "waiting offline > no file network-down > (place: network-down)"
   },
   "b.backup.c-other": {
    "status": "kept",
@@ -4417,7 +4417,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.c-index]",
-   "says": "waiting offline > no file network-down > (place: backup-store-unreachable)"
+   "says": "waiting offline > no file network-down > (place: network-down)"
   },
   "n.backup.c-other": {
    "status": "kept",

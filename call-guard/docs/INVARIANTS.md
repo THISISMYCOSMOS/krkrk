@@ -284,6 +284,13 @@
 | I329 | 회로에 맞지 않는 인자는 다시 누를 일이 아니라 앱을 고칠 일이라고 말해요 **(새로, 0.2.0, 시작 길)** |
 | I330 | 요청을 만드는 동안 망이 새로 만들어지면 그 요청은 몇 초 안에 끝나고, 다 된 거래도 넘기지 않아요 **(새로, 0.2.0)** |
 | I331 | 0.2.0보다 앞선 판이 남긴 데이터와 백업은 그렇다고 말해요. "처음"이나 "손상"이라고 하지 않고, 바꾸지 않아요 **(새로, 0.2.0)** |
+| I332 | 한 번 실패한 읽기는 답이 아니고, 일부만 한 쓰기는 한 것이 아니에요 **(새로, 0.2.0)** |
+| I333 | 둘째 자리가 답하지 않으면 옛 값을 주지도, 그 위에 쓰지도 않아요 **(새로, 0.2.0, vault)** |
+| I334 | 지금 못 읽은 기록은 "다시 해 보세요"이고, 손상은 정말 읽었는데 풀리지 않을 때만이에요 **(새로, 0.2.0, 일지)** |
+| I335 | 이 기기의 저장소가 실패하면 그렇다고 말해요. "없다", "손상", "앱의 저장소가 답하지 않는다", "권한 문제"라고 하지 않아요 **(새로, 0.2.0, 시작 길)** |
+| I336 | 결제가 안 나갔다는 소식은 못 적었어도 없어지지 않아요 **(새로, 0.2.0, 이체)** |
+| I337 | vault에 준 값은 준 그 순간의 값이에요 **(새로, 0.2.0, vault)** |
+| I338 | 못 치운 잠금 파일은 나중에 치우고, 그동안 제 것을 제가 기다리지 않아요 **(새로, 0.2.0, Node)** |
 
 ---
 
@@ -2167,6 +2174,52 @@
 - **지키는 곳:** `start/older.ts`, `start/index.ts`, `start/node.ts`, `src/core/codec.ts` `formOf`, `portable/inner.ts` `openBox`, `start/backup.ts` `olderIn`, `vault/vault.ts` `readHeader`. **검사:** `older.unit.ts`, 진짜 0.1.1-rc5 꾸러미로 `test/measure/older.ts`; 변이 K126–K136.
 - **남은 틈:** 누구의 데이터인지는 이름에 없어서, 같은 브라우저의 다른 계정도 한 번 물어요. Node에서는 `dir`, 그 바로 아래 폴더, 켠 자리만 봐요(앞선 판은 앱이 정한 아무 데나 뒀어요). 다른 이름의 폴더에 있으면 알 길이 없어요.
 
+### I332. 한 번 실패한 읽기는 답이 아니고, 일부만 한 쓰기는 한 것이 아니에요 (새로, 0.2.0)
+
+- **형식:** 어느 자리(일지, vault의 저장소, 둘째 자리, 백업 자리, 잠금 파일)의 n번째 읽기나 쓰기가 실패해도 ⇒ 디스크가 다시 되면 상태가 있고, 요청은 체인에 많아야 한 번이고, 서명 키가 그대로고, 멀쩡한 데이터를 손상이나 없음이라고 한 문장이 0이고, 나갈 길이 있음. 실패는 한 번, 한 줄이 잠깐(130 ms), 그때부터 쭉, 하고 나서 오류, 일부만(Node) 다섯 가지예요. 파일 쓰기는 모든 바이트를 쓰거나 실패하고, 이름은 그 뒤에 받아요.
+- **왜:** 읽기 오류를 "없음"으로 본 자리가 있으면 다른 키가 저장되고, 옛 기록이 새 것이 되고, 멀쩡한 기록을 손상이라며 치우게 해요. `writeSync`는 꽉 차 가는 디스크에서 일부만 쓰고 오류를 안 내요.
+- **지키는 곳:** `src/core/again.ts`(세 번 묻고 던짐), `src/lock/lockfile.ts` `writeAll`·`beside`·`replaceFile`(파일을 쓰는 길 하나), `src/inflight.ts`. **검사:** `faultsweep.unit.ts`(누름마다, 자리마다, n마다), `io.unit.ts`; 변이 W1–W4.
+- **남은 틈:** 평소 시험은 뽑아서 돌아요(`ALL=1`이면 전부). 읽기가 오류 없이 다른 바이트를 주는 디스크는 여기 없어요. 그것은 봉인이 알아내고 손상이라고 해요(I242).
+
+### I333. 둘째 자리가 답하지 않으면 옛 값을 주지 않아요 (새로, 0.2.0, vault)
+
+- **형식:** 첫 눈길에 `copies.get()`이 오류(사본이 아니라는 오류는 빼고) ⇒ 세 번 묻고, 그래도면 던짐. 값, 기록(`record`), 키가 모두 같고, 그 위에 쓴 것 0. 거절된 쓰기의 사본을 되돌리지 못했으면 다음 눈길에 먼저 되돌려요.
+- **왜:** 전원이 나간 뒤에는 둘째 자리에만 마지막 값이 있을 수 있어요. 답이 없는데 이 기기의 값을 주면 그것이 옛 값이고, 다음 쓰기가 옛 값을 마지막으로 만들어요.
+- **지키는 곳:** `vault/vault.ts` `askCopy`·`unwound`. 앱의 `CopyStore`는 읽었는데 못 쓰는 것일 때만 `CopyDamagedError`를 던져요(`vault/errors.ts`). **검사:** `io.unit.ts`, `copies.unit.ts`, `faultsweep.unit.ts` "open after a power cut"; 변이 V1–V3, C35–C37.
+- **남은 틈:** 둘째 자리가 계속 답하지 않으면 그 값은 못 써요. 답 없이 여는 것은 옛 값을 줄 수 있어서 일부러 안 해요.
+
+### I334. 지금 못 읽은 기록은 손상이 아니에요 (새로, 0.2.0, 일지)
+
+- **형식:** `list().unreadable`의 줄에 `retry: true` ⇔ 바이트를 못 읽음(EIO, EACCES, EMFILE …). 없는 것에서 무언가를 결론 내는 곳은 `listAll()`로 다 받거나 오류를 받아요. `retry`인 줄은 `offline`이고 `unreadable`(손상)이 아님.
+- **왜:** "이전 요청의 기록이 손상됐어요"는 데이터를 치우라는 말로 이어져요. 멀쩡한 기록이었어요.
+- **지키는 곳:** `src/core/types.ts` `unread`, `src/core/again.ts` `listAll`, 일지 세 가지, `src/guard.ts`, `portable/`, `start/`. **검사:** `io.unit.ts`, `faultsweep.unit.ts`; 변이 J1–J3.
+
+### I335. 이 기기의 저장소가 실패하면 그렇다고 말해요 (새로, 0.2.0, 시작 길)
+
+- **형식:** 이 기기의 디스크만 실패 ⇒ 문장이 `backup-store-unreachable`, `backup-not-found`, `backup-code-typo`, `unreadable`, `app-config`(권한)인 것 0. 끊긴 복구의 표시를 못 읽으면 join은 안 열어요(아니면 midnight-js가 서명 키를 새로 만들어요).
+- **왜:** 백업이 있는데 "백업이 없었어요", 코드를 안 쳤는데 "코드에 오타가 있어요", 앱의 저장소는 멀쩡한데 "답하지 않아요"라고 했어요. 사람이 엉뚱한 것을 고쳐요.
+- **지키는 곳:** `start/unread.ts`, `start/backup.ts` `cut`·`into`·`restoreFrom`·`forgetBackup`, `start/place.ts` `own`, `start/node.ts` `unusable`. **검사:** `faultsweep.unit.ts`(어느 자리가 실패했는지와 문장을 맞춰 봄); 변이 B1–B5, N1.
+
+### I336. 결제가 안 나갔다는 소식은 없어지지 않아요 (새로, 0.2.0, 이체)
+
+- **형식:** 일지가 결제 기록을 놓았고 소식을 저장하지 못함 ⇒ 페이지가 소식을 들고 있다가 다음에 볼 때 같이 적고, 사람이 확인할 때까지 말함.
+- **왜:** 일지의 기록은 그때 이미 없어서, 다른 아무 데서도 다시 나오지 않아요.
+- **지키는 곳:** `start/transfer.ts` `news`. **검사:** `io.unit.ts`; 변이 P1.
+- **남은 틈:** 저장하지 못한 채 그 페이지가 바로 죽으면 소식은 없어져요. 다시 누르면 새로 나가고, 두 번 나가지는 않아요.
+
+### I337. vault에 준 값은 준 그 순간의 값이에요 (새로, 0.2.0, vault)
+
+- **형식:** `set`·`setSigningKey`·`create`·`update`에 준 객체를 앱이 그 뒤에 바꿈 ⇒ 저장된 값, 사본, 해시는 모두 줄 때의 값.
+- **왜:** 쓰는 일은 여러 걸음이라, 그 사이에 바뀌면 사본과 값과 해시가 서로 달라져요. I313과 같은 규칙이에요.
+- **지키는 곳:** `vault/vault.ts` `asGiven`. **검사:** `io.unit.ts`(걸음마다 바꿔 봄); 변이 V4.
+
+### I338. 못 치운 잠금 파일은 나중에 치워요 (새로, 0.2.0, Node)
+
+- **형식:** 잠금 폴더가 잠깐 없거나 지우기가 실패 ⇒ 그 파일은 250 ms마다, 그리고 다음에 잠글 때 다시 치움. 그동안 이 스레드는 제 파일을 기다리지 않음. 문을 2초 동안 못 읽거나 못 치우면 던짐(끝없이 안 기다림).
+- **왜:** 살아 있는 프로세스의 잠금 파일은 아무도 못 치워요. 하나가 남으면 그 프로세스가 끝날 때까지 모든 요청이 말없이 멈췄어요.
+- **지키는 곳:** `start/filelocks.ts` `drop`·`owed`·`atGate`, `src/lock/lockfile.ts` `linkNew`. **검사:** `io.unit.ts`, `faultsweep.unit.ts` 잠금 줄; 변이 K1–K5.
+- **남은 틈:** 디스크가 계속 못 지우면 다른 프로세스는 기다려요. `.tmp` 조각이 남을 수 있는데 아무도 안 읽어요.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").
@@ -2557,4 +2610,4 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X336 | I56 | 시작 길: 비공개 상태 없는 요청에도 "이 기기에 저장했어요"라고 말함 |
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
-I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 31개(C1–C32, C23은 빼냄)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 29개(N1–N29)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
+I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 31개(C1–C32, C23은 빼냄)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 29개(N1–N29)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I332–I338의 변이 23개는 `test/io.mutants.ts`에 있어요(`npm run test:io-mutants`, 결과는 `test/logs/io-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).

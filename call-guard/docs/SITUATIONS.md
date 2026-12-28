@@ -386,7 +386,7 @@
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)` | `situations.more.unit.ts` `[b.backup.w-lied-late]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.c-part]` |
-| 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > no file network-down > (place: backup-store-unreachable)` | `situations.more.unit.ts` `[b.backup.c-index]` |
+| 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > no file network-down > (place: network-down)` | `situations.more.unit.ts` `[b.backup.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: nothing) > no file state-missing > (place: backup-ready) > (opened: saved)` | `situations.more.unit.ts` `[b.backup.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-same]` |
@@ -956,7 +956,7 @@
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)` | `situations.node.unit.ts` `[n.backup.w-lied-late]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.c-part]` |
-| 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > no file network-down > (place: backup-store-unreachable)` | `situations.node.unit.ts` `[n.backup.c-index]` |
+| 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > no file network-down > (place: network-down)` | `situations.node.unit.ts` `[n.backup.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: nothing) > no file state-missing > (place: backup-ready) > (opened: saved)` | `situations.node.unit.ts` `[n.backup.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-same]` |
@@ -1509,7 +1509,6 @@
 | `backup-parted` | 이 기기의 데이터와 백업의 데이터가 서로 다르게 이어져서 덮어쓰지 않았어요. 이 기기의 것으로 계속하려면 그대로 쓰면 돼요. 백업의 것으로 바꾸려면 복구를 한 번 더 눌러 주세요. 보통은 마지막에 쓴 쪽이 맞아요. 바꿔도 이 기기의 것은 따로 남겨 둬요. |
 | `backup-ready` | 백업을 준비했어요. 이제 저장된 데이터가 바뀔 때마다 저절로 백업해요. |
 | `backup-same` | 이 파일과 복구 코드는 서로 맞고, 파일에 든 것은 이 기기에 이미 다 있어요. 바꾼 것은 없으니 둘 다 잘 보관해 주세요. |
-| `backup-store-unreachable` | 저장소에 닿지 못해서 백업을 준비하지 못했어요. 다시 하거나 파일로 저장해 주세요. |
 | `cancel-too-late` | 이미 지갑에 넘긴 뒤라 그만두지 못했어요. 체인에 들어갈 수 있으니 같은 요청을 다시 하지 말고 결과를 기다려 주세요. |
 | `cancelled` | 요청을 그만뒀어요. 체인에 보내지 않았고, 나중에 지갑에서 승인해도 보내지 않아요. 아직 원하면 다시 해 주세요. |
 | `changed-elsewhere` | 이 기기의 데이터가 방금 다른 탭이나 창에서 바뀌어서 아무것도 덮어쓰지 않았어요. 이 페이지를 새로 고쳐 주세요. |
