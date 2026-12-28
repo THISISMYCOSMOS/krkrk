@@ -22,8 +22,8 @@ const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; tests: string[]; note?: string }
 
-const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts';
-const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t}.unit.ts`), patches: [{ file, from, to }] });
+const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts', M = 'portable/import.ts';
+const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t.includes('.') ? t : `${t}.unit`}.ts`), patches: [{ file, from, to }] });
 const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
 
 const MUTATIONS: Mutation[] = [
@@ -124,6 +124,9 @@ const MUTATIONS: Mutation[] = [
   one('L88', 'I317', "시작할 때 찾은 뒤의 요청이 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, ".filter((x) => !overtaken(x, rs))", ".filter((x) => !!x || !overtaken(x, rs))"),
   one('L89', 'I317', "누름이 찾아낸 요청이 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "if (past?.outcome === 'stored') await keepNews([past]);", ""),
   one('L90', 'I317', "누름이 찾아낸 배포가 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "if (r.ok || r.advice.code === 'deployed')", "if (r.ok)"),
+  // I318: what an import says and does in the place of what is there
+  one('L91', 'I318', '깨진 값을 치우고도 아무것도 안 썼다고 함', ['portable.verdicts'], M, "if (x.damaged) { stays = true;", "if (x.damaged) {"),
+  one('L92', 'I318', '깨진 값을 다른 키를 다시 보기 전에 치움', ['portable.verdicts'], M, "const m = await ctx.vault.meta(x.slot).catch(", "if (x.damaged) await ctx.vault.dropDamaged!(x.slot); const m = await ctx.vault.meta(x.slot).catch("),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
