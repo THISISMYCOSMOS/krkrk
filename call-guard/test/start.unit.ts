@@ -588,9 +588,9 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const press = x.c.vote('yes'); await x.shown(() => !!x.ui.cancel, 'told'); const cancel = x.ui.cancel!; answer(); await x.shown(() => !x.ui.cancel, 'handed over'); const n = x.ui.said.length;
     await cancel(); assert.deepEqual([x.ui.said.slice(n), x.ui.rows.at(-1)![0].cancel], [[text('cancel-too-late')], undefined]); oneSentence(x.ui.rows.at(-1)![0].advice);
     x.block(); const r = await press; assert.equal(r.ok, true, 'and it lands'); assert.deepEqual(await x.books(), [1, 1]); const m = x.ui.rows.length; await cancel(); assert.equal(x.ui.rows.length, m, 'over: its own press has said how it ended'); x.s.stop(); }
-  { // the journal does not answer: said, still there, and the next try goes; the page goes: never sent, nothing left after a reload
+  { // the journal takes nothing: this page runs the request, so it is stopped all the same (I325; a lock that is not free: test/race.unit.ts); nothing left after a reload
     const x = await page(); x.hooks.prove = never(); void x.c.vote('yes'); await x.shown(() => !!x.ui.cancel, 'told'); const put = x.d.journal.put.bind(x.d.journal); (x.d.journal as any).put = async () => { throw new Error('EIO'); };
-    await x.ui.cancel!(); assert.equal(x.ui.said.at(-1), SAY.cancelAgain.ko); assert.ok(x.ui.cancel); (x.d.journal as any).put = put; await x.ui.cancel!(); assert.equal(x.ui.cancel, null); assert.equal((await x.d.journal.list()).entries.length, 0); x.s.stop(); }
+    await x.ui.cancel!(); assert.equal(x.ui.cancel, null); (x.d.journal as any).put = put; await x.s.recover(); assert.equal((await x.d.journal.list()).entries.length, 0); assert.deepEqual(await x.books(), [0, 0]); x.s.stop(); }
   { const x = await page({ stallMs: 0 }); x.hooks.prove = new Promise((r) => { setTimeout(r, 60); }); assert.equal((await x.c.vote('yes')).ok, true); assert.deepEqual(x.ui.said, [], 'not told when it is off'); x.s.stop(); }
   ok('I54 the proof or the wallet does not answer: "not sent yet" with cancel(); cancelled: not sent, the late answer changes nothing, the same request can be pressed at once; handed over: "too late", and it goes on');
 }

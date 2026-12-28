@@ -202,9 +202,16 @@ console.log('5. what cannot be cancelled, and what is left behind');
   const w = world({ hang: ['prove'] }); const a = w.guard(); const p = a.press(); await w.at('prove'); const e = (await w.entry())!;
   await assert.rejects(w.guard({ scope: 'other' }).cancel(K, { id: e.id }), /account/); assert.equal((await w.entry())!.cancelled, undefined);
   const put = w.j.put.bind(w.j); (w.j as any).put = async () => { throw new Error('EIO'); };
-  await assert.rejects(a.cancel(K, { id: e.id }), /EIO/, 'nothing is claimed'); (w.j as any).put = put;
+  await assert.rejects(w.guard().cancel(K, { id: e.id }), /EIO/, 'nothing is claimed by a guard that does not run it'); (w.j as any).put = put; // (the one that runs it: I325, below)
   for (const bad of [[''], [K], [K, {}], [K, { id: '' }]] as any[]) await assert.rejects(a.cancel(...(bad as [string, { id: string }])), /needs the key and id/);
   w.let('prove'); assert.ok((await p).v, 'the call went on as if nothing had been asked'); ok("another account's call and a failing journal: rejects, nothing claimed, the call goes on");
+}
+{ // I325: the guard that runs it needs no journal for that; its next press is another one, and goes
+  for (const broken of ['put', 'get'] as const) {
+    const w = world({ hang: ['prove'] }); const a = w.guard(); const p = a.press(); await w.at('prove'); const e = (await w.entry())!, was = (w.j as any)[broken]; (w.j as any)[broken] = async () => { throw new Error('EIO'); };
+    assert.equal((await a.cancel(K, { id: e.id })).cancelled, true); assert.ok((await p).e instanceof CallCancelledError); (w.j as any)[broken] = was; w.let('prove'); await sleep(20); assert.deepEqual(w.books(), [0, 0], 'a late proof sends nothing'); await a.reconcile(); assert.ok((await a.press()).v);
+  }
+  ok('a journal that takes or gives nothing, and the guard that runs the call: cancelled, the late proof sends nothing, and the next press goes');
 }
 { // its entry vanished while it was proved (site data cleared): not sent, and not written anew
   const w = world({ hang: ['prove'] }); const a = w.guard(); const p = a.press(); await w.at('prove'); (w.j as MemoryJournalStore).m.clear(); w.let('prove');

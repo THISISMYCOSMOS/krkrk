@@ -5,6 +5,8 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ACCOUNT, ACTS, KEY, OTHER, PayDevice, SPEC, World, block, codeOf, edit, expire, rejected, sentence, until, wait, type Act, type Fault, type Page } from './situations.fixture.ts';
 import { NEXT_KEY } from '../start/authority.ts';
+import { SAY } from '../start/advice.ts';
+import { goLockOf } from '../src/journal.ts';
 import { nameOf } from './authority.fixture.ts';
 import { DEPLOY } from './situations.fixture.ts';
 import { held } from './deploy.fixture.ts';
@@ -109,6 +111,16 @@ for (const row of ROWS) for (const [how, bad] of [['takes no writes', FULL], ['c
   const x = await begin(row), { w } = x; w.stallMs = 20; x.p = await w.again(x.p, { timing: x.a.timing }); await x.a.prep(w, x.p, false); x.f.prove = w.never('no proof'); if (row === 'pay') x.f.window = w.never('no window'); let r: any; const p = x.press().then((y) => { r = y; }); await until('a way to stop', () => x.p.s.rows.some((y) => y.cancel)); await wait(50); bad(x);
   const n = w.all().length; await x.cancel(); await Promise.race([p, wait(20_000)]); assert.ok(r, `it still waits: ${x.p.s.rows.at(-1)?.advice.text}`); assert.ok(!r.ok); sentence(r.advice); assert.equal(r.status, 'not-sent', codeOf(r)); assert.equal(w.all().length, n);
   x.calm(); await wait(100); await x.follow(); w.stop();
+});
+for (const row of ['deploy', 'key', 'pay']) test(`I325: ${row}: refused, pressed again and stopped, pressed once more: it goes (the word "stopped" is of one press, not of the record it goes on with)`, async () => {
+  const x = await begin(row), { w } = x; w.stallMs = 20; x.p = await w.again(x.p, { timing: x.a.timing }); await x.a.prep(w, x.p, false); if (row !== 'pay') { x.f.submit = () => { throw rejected(); }; assert.ok(!(await x.press()).ok); x.calm(); } // (a payment that was refused goes again as the same bytes, and nobody is asked)
+  for (let i = 0; i < 2; i++) { x.f[row === 'pay' ? 'window' : 'prove'] = w.never('no answer'); const n = x.p.s.rows.length; let r: any; const p = x.press().then((y) => { r = y; }); await until('a way to stop', () => r || x.p.s.rows.slice(n).some((y) => y.cancel)); assert.ok(!r, r && codeOf(r)); await x.cancel(); await p; assert.equal(r.advice.code, 'cancelled', codeOf(r)); x.calm(); }
+  const n = w.all().length, r = await x.press(); if (!r.ok) await x.follow(); assert.ok(w.all().length > n); await x.end(); w.stop();
+});
+test('I325: the decision about a request is held by somebody else for longer than it is waited for: "press cancel once more", and once more does it', async () => {
+  const x = await begin('call'), { w } = x; w.stallMs = 20; x.p = await w.again(x.p, { timing: x.a.timing }); await x.a.prep(w, x.p, false); x.f.prove = w.never('no proof'); let r: any; const p = x.press().then((y) => { r = y; }), row = () => x.p.s.rows.findLast((y) => y.cancel); await until('a way to stop', () => !!row()); await wait(50);
+  let free!: () => void; const other = x.p.d.locks.request(`call-guard:${goLockOf(row()!.key)}`, {}, () => new Promise<void>((y) => { free = y; })); await wait(5); assert.ok(free); await row()!.cancel!(); assert.ok(row(), 'the button stays'); assert.ok([SAY.cancelAgain.ko, SAY.cancelAgain.en].some((t) => row()!.advice.text.startsWith(t)), row()!.advice.text); sentence(row()!.advice); assert.equal(r, undefined);
+  free(); await other; await row()!.cancel!(); await Promise.race([p, wait(20_000)]); assert.equal(r?.status, 'not-sent'); assert.equal(w.all().length, 0); x.calm(); await x.follow(); w.stop();
 });
 
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }

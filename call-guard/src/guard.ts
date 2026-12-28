@@ -870,9 +870,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const r = await deciding(e.key, async () => {
       if (old?.()) return false;
       const s = await journal.get(e.key);
-      if (stoppedHere.has(e.id) || (s?.id === e.id && s.cancelled)) throw new CallCancelledError(s ?? e); // (stoppedHere, I325: this guard's own word, where the journal took none)
+      if (halted.has(e) || (s?.id === e.id && s.cancelled)) throw new CallCancelledError(s ?? e); // (halted, I325: this guard's own word, where the journal took none)
       if (s?.id !== e.id) throw new NotSentError("call-guard: this call's journal entry is gone (or another call's now) although nothing was handed over yet; not sent");
-      const more = await first?.(); if (patch.phase === 'submitting') building.delete(e.id); // (from here on it is no more certain that nothing goes)
+      const more = await first?.(); if (patch.phase === 'submitting') built(e); // (from here on it is no more certain that nothing goes)
       await update(e, { ...patch, ...more }); return true;
     }, cleanup);
     if (r === BUSY) throw new NotSentError(`call-guard: the decision lock of this private state was not free for ${GO_MS / 1000} s; not sent, try again`);
@@ -881,7 +881,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I199: how long what the wallet said about its account stands, while the hand-over waits for a lock or a refused call. */
   const LOOK_MS = 1_000;
   /** I54: this guard's calls that have handed nothing over yet, by entry id: cancel() stops them at once. */
-  const building = new Map<string, () => void>();
+  const building = new Map<string, { entry: JournalEntry; stop: () => void }>();
+  const built = (e: JournalEntry) => { if (building.get(e.id)?.entry === e) building.delete(e.id); };
+  /** I325: the calls among them that cancel() stopped, each by its own entry object: a press that goes on with a record (start/again.ts) has the id of the one before it. */
+  const halted = new WeakSet<JournalEntry>();
   /** I54: what cancel() stopped here, so that a second cancel() of it says so and not 'gone'. */
   const stoppedHere = new Set<string>();
   /**
@@ -904,7 +907,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       journal.get(entry.key).then((s) => { if (s?.id === entry.id && s.cancelled) stop(); }, () => { /* asked again; stepOn() asks for sure */ }).finally(() => { asking = false; });
     }, Math.max(pollMs, 50));
     for (const t of [slow, look]) (t as any)?.unref?.();
-    building.set(entry.id, stop); cancelled.catch(() => done());
+    building.set(entry.id, { entry, stop }); cancelled.catch(() => done());
     return {
       or: <T>(p: T | Promise<T>): Promise<T> => Promise.race([Promise.resolve(p), cancelled]),
       at(s: CallStage) { if (s === stage) return; stage = s; if (told && !over) tell(); },
@@ -917,7 +920,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (on) { told = true; tell(); } else { told = false; emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); slow = wait(); (slow as any)?.unref?.(); }
       },
       ended,
-      end() { if (over) return; over = true; done(); clearTimeout(slow); clearInterval(look); building.delete(entry.id); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
+      end() { if (over) return; over = true; done(); clearTimeout(slow); clearInterval(look); built(entry); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
       get over() { return over; },
     };
   }
@@ -2946,7 +2949,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * two happens, also when the call runs in another tab or process: cancelled: true means its transaction never goes, even
    * if the proof or the wallet's answer comes later; else the wallet has it, and only the chain says what becomes of it.
    * It never touches a call that was handed over. Afterwards the same request, or another, can be pressed at once (freed).
-   * Rejects when the journal cannot be read or written (then nothing is claimed: ask again), or for another account's call.
+   * Rejects when the journal cannot be read or written and another tab or process runs the call (then nothing is claimed: ask again;
+   * the guard that runs it needs no journal for this, I325), or for another account's call.
    */
   async function cancel(key: string, seen: { id: string }): Promise<CancelResult> {
     if (typeof key !== 'string' || !key || !seen || typeof seen.id !== 'string' || !seen.id) throw new Error("call-guard: cancel(key, { id }) needs the key and id of the entry that is waiting (the 'stalled' event's entry, or pending()); nothing is changed");
@@ -2954,20 +2958,20 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const r = await deciding(key, async (): Promise<CancelResult | null> => {
       // I325: a call that this very guard is still building goes a step on only under this lock, and asks this guard as well as the journal (stepOn): what it says holds, also when the disk
       // takes or gives nothing. A call that waits for a proof that never comes could not be stopped at all then
-      const mine = building.has(seen.id); let s: JournalEntry | null;
-      try { s = await journal.get(key); } catch (err) { if (!mine) throw err; stoppedHere.add(seen.id); return null; }
+      const mine = building.get(seen.id)?.entry; let s: JournalEntry | null;
+      try { s = await journal.get(key); } catch (err) { if (!mine) throw err; halted.add(mine); return null; }
       if (s?.id !== seen.id || toldOf(s)) return stoppedHere.has(seen.id) ? null : no('gone', 'no such call is waiting to be sent: it has ended, or another one took its place; its own callTx says how it ended');
       if (otherScope(s, scope)) throw new Error(`call-guard: ${notOurs(s)}; cancel() it with a guard for that account. Nothing is changed`);
       if (s.cancelled) return null;
       if (!isPreSubmit(s)) return no('handed-over', 'too late to cancel: the wallet has been handed the transaction, so it may be on its way. Nothing was changed; the chain says what becomes of it');
       if (!s.mayCancel) return no('not-cancellable', 'whoever runs this call would not ask before sending it (open()): close or reload that page to stop it. Nothing was changed');
       try { await update(s, { cancelled: iso() }); } catch (err) { if (!mine) throw err; }
-      stoppedHere.add(seen.id); return null;
+      if (mine) halted.add(mine); return null;
     });
     if (r === BUSY) return no('busy', 'the call is being decided on at this moment; nothing was changed, try again');
     if (r) return r;
     stoppedHere.add(seen.id); if (stoppedHere.size > 256) stoppedHere.delete(stoppedHere.values().next().value!);
-    building.get(seen.id)?.();
+    building.get(seen.id)?.stop();
     // Whoever runs it lets go: this guard's own call right away, another tab's once it looks at the journal again (pollMs)
     // (it did, too, when another call has the slot by now)
     const letGo = async () => !(await callRunning(key)) || await journal.get(key).then((s) => s !== null && s.id !== seen.id, () => false);
