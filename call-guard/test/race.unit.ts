@@ -87,6 +87,14 @@ for (const row of ROWS) for (const tabs of [false, true]) {
     const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); /* (nobody reads `recovered`: for a key that is hearing it) */ const l = await other(x), rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); x.w.stop();
   });
 }
+/** "OK" beside the sentence and the next press in one go, as a screen does it that waits for nothing: the moment that counts is when the person said so, not when this device was done writing it down. */
+for (const row of ROWS) test(`I322: ${row} landed, its person says OK and presses again at once: that press is a new wish, as it is after the OK is written down`, async () => {
+  const seen: string[] = []; for (const waits of [true, false]) {
+    const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); const rows = [...x.p.s.recovered, ...await x.p.s.recover()], ok = rows.find((r: any) => r.acknowledge) as any; const n = x.w.all().length;
+    const written = ok?.acknowledge(); if (waits) await written; const r = await x.a.press(x.w, x.p, 1); await written; seen.push(`${ok ? 'OK, ' : ''}${r.ok ? 'ok' : `${r.status} ${r.advice.code}`}, ${x.w.all().length - n} more`); x.w.stop();
+  }
+  if (process.env.SHOW) console.log(row, seen); assert.equal(seen[1], seen[0]); if (['call', 'plain', 'batch', 'deploy'].includes(row)) assert.equal(seen[1], 'OK, ok, 1 more');
+});
 /** The guard alone, as ./start makes it: pages over one journal, and what they tell each other of what was told. */
 function bare(store?: ToldStore) {
   const j = new MemoryJournalStore(), landed = new Set<string>(), w = { j, landed, votes: 0n, sent: 0, lands: false, press: (g: any, pressed?: any) => g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], ...(pressed ? { pressed } : {}) }).then((v: any) => ({ v }), (e: any) => ({ e })), left: async () => (await j.list()).entries.length,
@@ -101,6 +109,11 @@ const heldBack = (r: any) => assert.equal(r.e?.settled?.reason, 'landed-untold',
 test('I322: the marker of a landed request stays until the app has the answer that tells of it: another press before that does not clear it, and a page that dies then loses nothing', async () => {
   const w = bare(); await w.cut(); const a = w.page(); heldBack(await w.press(a)); heldBack(await w.press(a)); /* (both answers are here, and the app has not seen them) */ assert.equal(await w.left(), 1, 'the marker stays');
   const b = w.page(), three = await w.press(b); heldBack(three); assert.equal(w.sent, 1); await b.told(three.e)!(); assert.equal(await w.left(), 0); assert.ok((await w.press(b)).v); assert.equal(w.sent, 2);
+});
+test('I322: acknowledge() counts from when it was called: the press after it goes, also when it is not done yet; one that began before hears that it is done; and one that is refused tells nobody', async () => {
+  const w = bare(); await w.cut(); const a = w.page(), before = a.log.press(); await a.reconcile(); const [e] = (await w.j.list()).entries, said = a.acknowledge(e.key, { id: e.id }), next = await w.press(a); assert.ok(next.v, `the press after the OK: ${next.e}`); assert.equal((await said)?.entry.id, e.id); assert.equal(w.sent, 2);
+  heldBack(await w.press(a, before)); assert.equal(w.sent, 2);
+  const v = bare(); const { e: no } = await v.press(v.page()); assert.ok(no); const b = v.page(), [open] = (await v.j.list()).entries; await assert.rejects(b.acknowledge(open.key, { id: open.id }), /not one that landed/); v.lands = true; v.landed.add('ab0'); heldBack(await v.press(b)); assert.equal(v.sent, 1, 'an OK to what had not landed is no OK to its landing');
 });
 test('I322: that it was told cannot be written down: its marker stays, and a press of another tab that is on its way finds it', async () => {
   const rows: ToldRow[] = []; let full = true; const w = bare({ read: async () => rows, add: async (r) => { if (full) throw new Error('the disk is full'); rows.unshift(r); } }); await w.cut(); const a = w.page(), b = w.page(), before = b.log.press(); await wait(2);

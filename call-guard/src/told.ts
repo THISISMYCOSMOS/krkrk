@@ -20,8 +20,8 @@ export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
   return {
     /** A press begins: before anything is waited for. */
     press: now,
-    /** From now on the person can know that it landed (the first time counts). */
-    told(id: string) { if (!told.has(id)) { told.set(id, now()); if (told.size > 4 * TOLD_ROWS) told.delete(told.keys().next().value!); } },
+    /** From now on the person can know that it landed (the first time counts); at: since that moment, taken with press(), where writing it down took a while. */
+    told(id: string, at: Press = now()) { if (!told.has(id)) { told.set(id, at); if (told.size > 4 * TOLD_ROWS) told.delete(told.keys().next().value!); } },
     isTold: (id: string) => told.has(id),
     /** Whoever pressed knew of it. */
     knew: (id: string, p: Press) => (its(id)?.n ?? Infinity) <= p.n,

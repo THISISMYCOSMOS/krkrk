@@ -2944,13 +2944,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function acknowledge(key: string, seen: { id: string }): Promise<AcknowledgeRecord | null> {
     if (typeof key !== 'string' || !key || !seen || typeof seen.id !== 'string' || !seen.id) throw new Error("call-guard: acknowledge(key, { id }) needs the key and entry.id of the 'refused-landed' or 'landed-untold' result that was shown; nothing is changed");
+    const said = log.press(); // I322: the person knows since now, not since it is written down: what they press after this is a new wish, also when they press it at once
     const r = await lockForPerson(lockKeyOf(key), async (held): Promise<AcknowledgeRecord | null> => {
       let e = await journal.get(key);
       if (e?.id !== seen.id && !isSideKey(key)) e = await journal.get(sideKey(key, seen.id));
       if (!e || e.id !== seen.id) return null;
       if (otherScope(e, scope)) throw new Error(`call-guard: ${notOurs(e)}; acknowledge() it with a guard for that account${e.scope === undefined ? ' (a guard without scope)' : ''}. Nothing is changed`);
       if (!isLandedMark(e)) throw new Error(`call-guard: this call is not one that landed and waits to be told (phase ${e.phase}${e.refused ? ', refused, not seen landed yet' : ''}): there is nothing to acknowledge; reconcile() or watch() settles it. Nothing is changed`);
-      log.told(e.id); const rm = await clearMark(e, held);
+      log.told(e.id, said); const rm = await clearMark(e, held);
       if (!rm) throw new Error(`call-guard: ${LOST}; acknowledge() did not clear this entry (I34)`);
       const rec: AcknowledgeRecord = { key: e.key, action: 'acknowledge', entry: entryInfo(e), journal: rm.journal };
       emit({ kind: 'resolved', ...rec, detail: `the user knows this ${e.refused ? 'refused ' : ''}call landed${rm.note}` });

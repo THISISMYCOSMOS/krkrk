@@ -247,7 +247,9 @@ export function createDeploys(d: DeployDeps) {
   /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. */
   const tell = (key: string, id: string) => d.telling.add(made!.told(null, { key, id }));
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
-  const acknowledged = async (key: string, id: string) => { try { await made!.acknowledge(key, { id }); } catch { /* as above */ } };
+  const acknowledged = async (key: string, id: string) => { const writes = made!.acknowledge(key, { id }).catch(() => { /* as above */ }); oks.add(writes); await writes; oks.delete(writes); };
+  /** What this page is still writing down of an "OK": a deployment that is pressed right after it waits for that (I254, I322). */
+  const oks = new Set<Promise<unknown>>();
 
   // ---- deploy()
   const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, contractAddress?: string): No =>
@@ -307,7 +309,7 @@ export function createDeploys(d: DeployDeps) {
     try {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
-      const before = await settle(), way = await inTheWay(before, id);
+      await Promise.all(oks); const before = await settle(), way = await inTheWay(before, id);
       if (way) return way;
       const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === id); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
       const refused = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
