@@ -2167,6 +2167,44 @@
 - **지키는 곳:** `start/older.ts`, `start/index.ts`, `start/node.ts`, `src/core/codec.ts` `formOf`, `portable/inner.ts` `openBox`, `start/backup.ts` `olderIn`, `vault/vault.ts` `readHeader`. **검사:** `older.unit.ts`, 진짜 0.1.1-rc5 꾸러미로 `test/measure/older.ts`; 변이 K126–K136.
 - **남은 틈:** 누구의 데이터인지는 이름에 없어서, 같은 브라우저의 다른 계정도 한 번 물어요. Node에서는 `dir`, 그 바로 아래 폴더, 켠 자리만 봐요(앞선 판은 앱이 정한 아무 데나 뒀어요). 다른 이름의 폴더에 있으면 알 길이 없어요.
 
+### I342. 앱이 준 값은 누른 때의 값이에요 (새로, 0.2.0)
+
+- **형식:** `call`·`batch`·`steps`·`deploy`·`transfer`·`replaceAuthority`·`join`·`joinAsNew`에 앱이 준 객체(인자, 첫 비공개 상태, 서명 키, 회로에 넘길 다른 값)를 앱이 누른 뒤에 바꾸거나 비워도 ⇒ 보낸 것, 저장한 것, 일지에 적은 것이 누른 때의 값. 복사할 수 없는 값(함수가 든 객체 등)은 그대로 둠.
+- **왜:** 서명 키를 다 쓴 줄 알고 0으로 덮은 앱에서, 계약은 새 키를 받고 기기에는 0이 저장됐어요. 관리 키를 잃어요.
+- **지키는 곳:** `src/core/request.ts` `asPressed`, `start/given.ts` `specNow`, `start/index.ts`, `start/deploy.ts`, `start/authority.ts`. **검사:** `copied.unit.ts`; 변이 Z1, Z2.
+
+### I343. 바깥의 답을 기다리는 동안에는 늘 나갈 길이 있어요 (새로, 0.2.0)
+
+- **형식:** 앱의 함수, 저장소, 지갑, 증명 서버, 인덱서, 노드 가운데 하나가 영영 답하지 않음 ⇒ `stallMs` 안에 `cancel()`이 있는 줄이 오거나, 한도 안에 문장이 있는 답이 옴. 한도: 앱이 만든 체인 읽기 20초, `migrate` 30초, 단계 함수가 호출을 부른 뒤 10초. 둘째 탭의 같은 배포·키 교체는 "다른 창에서 하고 있어요"라고 말함.
+- **왜:** `cg.deploy()`가 midnight-js가 거래를 만드는 동안 줄도 없이 기다렸어요. 앱이 만든 체인 읽기가 답하지 않으면 누름이 영영 안 끝났어요.
+- **지키는 곳:** `start/waits.ts`, `src/chain/limit.ts`, `src/guard.ts`(`PressWaits`), `start/index.ts` `waiting_`, `start/deploy.ts`, `start/authority.ts`, `start/transfer.ts`, `start/version.ts`, `start/steps.ts`. **검사:** `noanswer.unit.ts`(바깥 것 하나씩 × 하는 일마다); 변이 Z3–Z5.
+
+### I344. 옆에 열린 예전 앱을 누를 때마다 봐요 (새로, 0.2.0)
+
+- **형식:** `join(spec, { adopt })`로 들어온 계약에서, 예전 앱의 일지에 이 계약의 것이 있음 ⇒ 누름은 보낸 것 0, `previous-call-open`. 보는 때는 누른 때와 바이트를 넘기기 바로 전. 브라우저에서는 예전 앱이 요청마다 잡는 잠금을 이 누름이 끝날 때까지 함께 잡고, 남이 쥐고 있으면 보내지 않음. 예전 저장소가 들어온 뒤에 달라졌으면 보내지 않고 `changed-elsewhere`(다시 열면 고름). `recover()`에도 나옴. 예전 일지와 저장소는 읽기만 함.
+- **왜:** 예전 일지를 첫 참여 때 한 번만 봐서, 예전 탭이 그 뒤에 보낸 요청을 새 페이지가 한 번 더 보냈어요.
+- **지키는 곳:** `start/beside.ts`, `start/index.ts`, `src/guard.ts` `lastLook`. **검사:** `beside.unit.ts`, 상황표의 `s-old` 칸; 변이 Z6–Z8.
+- **남은 틈:** [LIMITS](LIMITS.md) 35 ⑦.
+
+### I345. 다른 계약을 부르는 단계는 보내기 전에 멈춰요 (새로, 0.2.0)
+
+- **형식:** `a.steps()`의 단계 안에서 같은 시작 객체의 다른 계약을 부르거나 배포, 이체, 키 교체를 함 ⇒ 보낸 것 0, `app-bug`. 그 일이 끝난 뒤에는 부를 수 있음.
+- **왜:** 호출은 들어가고 `steps`는 "부른 것이 없다"고 던져서, 다시 누르면 또 들어갔어요.
+- **지키는 곳:** `start/steps.ts` `mayPress`, `start/index.ts`. **검사:** `steps.two.unit.ts`; 변이 Z9.
+- **남은 틈:** 단계 함수가 아직 제 호출을 부르지 않은 동안에는 같은 페이지의 다른 버튼도 3초까지 기다리고, 그래도 안 불렀으면 `not-sent`예요. 둘을 가릴 수 없어서 막는 쪽을 골랐어요. 옛 요청이 다른 페이지(탭)에서 나간 것은 보지 않아요.
+
+### I346. 앱의 처리 함수와 읽기 실패는 소식을 지우지 못해요 (새로, 0.2.0)
+
+- **형식:** `onChange`·`onBackup`·`onBackupNeeded`가 거절된 Promise를 돌려줌 ⇒ 처리되지 않은 거절 0(바로 던진 오류처럼 삼킴). 이 기기의 기록을 읽다 실패함 ⇒ 결제·호출·배포의 소식은 남고 다음에 다시 읽음. `join()`·`joinAsNew()`는 던지지 않고 `ok: false`와 문장을 줌(잘못 준 모양만 `app-config`로 던짐).
+- **왜:** 읽기 한 번 실패에 "결제가 끝났어요"가 영영 사라졌고, Node는 거절 하나에 프로세스가 끝나요.
+- **지키는 곳:** `start/soon.ts` `quietly`, `start/index.ts` `keepNews`·`kept`, `start/transfer.ts` `view`·`pay`, `src/guard.ts`·`vault/vault.ts` `emit`. **검사:** `quiet.unit.ts`; 변이 Z10–Z12.
+
+### I347. 예전 저장소를 본 적이 없으면 그렇다고 해요 (새로, 0.2.0)
+
+- **형식:** 백업을 먼저 복구한 기기에서 처음 `join({ adopt })` ⇒ 예전 저장소와 값이 다르면 `changed-elsewhere`와 `choose`(한 번). 여기에 서명 키가 없으면 예전 것을 가져옴. 참여 전의 `replaceAuthority()`는 "키를 다른 기기에서 바꿨다면"이라고 하지 않고 데이터를 먼저 열라고 함. 데이터가 없을 때의 백업도 같음. `exportBackup`으로 비밀번호를 정해 만든 파일은 그 비밀번호로 복구됨.
+- **왜:** 새 값이 든 예전 저장소를 옛 백업이 말없이 가렸어요. 맞는 비밀번호를 "복구 코드에 오타가 있어요"라고 했어요.
+- **지키는 곳:** `start/adopt.ts` `sinceAdopted`, `start/authority.ts` `keyNotOpened`, `start/backup.ts` `restore`. **검사:** `oldstore.unit.ts`; 변이 Z13, Z14.
+
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 
 **0.1.1-rc1 코드(`bd2afb7`) 기준으로 어긴 채 둔 조건은 없어요. B 묶음 코드(`0fdcda5`)도 같아요(`npm test` ok 247줄, not ok 0줄; 변이 56/56은 병합 커밋 `0fdcda5` 메시지의 CI 기록). G 고침 코드(`e1bf292`)도 `npm test` ok 325줄, not ok 0줄이에요(이 문서 갈래가 다시 돌림). X49–X65를 넣은 변이 전체는 아직 안 돌렸어요.** 고친 문장(I5·I9·I18⑤·I19·I22·I23·I27)의 "0.1.0 코드" 기록은 고치기 전 동작이에요. 남은 틈은 각 절의 "남은 틈"·"기계로 못 보는 것"에 이유와 함께 있어요. 시험 이름은 `npm test` 출력의 `ok …` 줄 앞부분이에요(0.1.1-rc1: ok 216줄, not ok 0줄). 변이는 `test/mutants.ts`의 번호예요(아래 "변이 목록").

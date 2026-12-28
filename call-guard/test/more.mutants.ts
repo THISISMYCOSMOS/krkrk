@@ -39,7 +39,7 @@ const MUTATIONS: Mutation[] = [
   one("A1", "I100", "넘기기 전에 새 키를 저장하지 않음", A,
     "          await vault.update<Next>(address, id,", "          if (false) await vault.update<Next>(address, id,"),
   one("A2", "I101", "체인이 받지 않는 키를 저장함", A,
-    "if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;", ""),
+    "if (!now.keys.includes(await nameOf(x.next.signingKey))) continue;", ""),
   one("A3", "I102", "유효 시간 뒤 여유를 기다리지 않고 키를 버림", A,
     "a.time.getTime() > x.ttl + margin", "a.time.getTime() > 0"),
   one("A4", "I103", "이 기기의 키를 계약이 받지 않아도 보냄", A,

@@ -2,7 +2,7 @@
 // does with its object while the press waits: it may wipe a key, or go on with the same object. Each scene is run once for every moment at which this device writes something.
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { Device, SPEC, held, landed, memoryWorld } from './deploy.fixture.ts';
+import { Device, SPEC, buildDeploy, held, landed, memoryWorld } from './deploy.fixture.ts';
 import { Contracts, drawKey, nameOf } from './authority.fixture.ts';
 import { ADDR } from './start.fixture.ts';
 import { asPressed } from '../src/core/request.ts';
@@ -26,6 +26,11 @@ await scene(async () => { const many = await everywhere(async (d, spoil) => {
   const r = await press; assert.ok(r.ok, r.ok ? '' : r.advice.text); const h = await held(s, r.contractAddress);
   assert.deepEqual([d.made[0].key.value, h.key.value, h.state.count, h.state.tags], [ONE, ONE, 41, new Map([['a', new Set([1])]])]); s.stop();
 }); ok(`deploy(): the signing key and the first state are those of the press, changed at any of ${many} moments`); });
+
+await scene(async () => { const many = await everywhere(async (d, spoil) => { // a constructor that gives back the app's own object
+  const own: any = { count: 41 }, build = buildDeploy(d.io, d.made), s = await d.open({}, { buildDeploy: async (p: any, o: any) => { const r: any = await build(p, o); r.private.initialPrivateState = own; return r; } }), press = s.deploy(SPEC);
+  spoil(() => { if (d.made.length) own.count = 0; }); const r = await press; assert.ok(r.ok); assert.equal((await held(s, r.contractAddress)).state.count, 41); s.stop();
+}); ok(`deploy(): what the constructor gave is kept as it was, changed at any of ${many} moments`); });
 
 await scene(async () => { const io = memoryWorld(), chain = new Contracts(io), d = new Device(io); let wipe = () => {};
   const s = await d.open({}, { authority: chain.tools({ prove: async () => wipe() }), timing: T }), r = await s.deploy(SPEC); assert.ok(r.ok);

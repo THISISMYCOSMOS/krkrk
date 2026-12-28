@@ -78,4 +78,12 @@ await scene('cancel() on a deployment whose files come after all: nothing of it 
   const s: any = await d.pay({}, { chain: chainOf(io), sdk: sdkOf(io, {} as any), authority: chain.tools(), find: fakeFind(), buildDeploy: async (p: any, o: any) => { await new Promise<void>((r) => { come = r; }); return build(p, o); }, opts: { onChange: (x: any) => { rows.push(x); }, wallet: undefined } });
   const press = s.deploy(DEPLOY); await wait(61_000); await rows.at(-1).findLast((y: any) => y.cancel).cancel(); assert.equal((await press).advice.code, 'cancelled'); come(); await wait(5_000); assert.equal(Object.keys(io.read().landed).length, 0); assert.ok(!rows.at(-1).some((y: any) => y.cancel), 'the row is gone'); s.stop();
 });
+await scene('createCallGuard(): a chain reader of the app that never answers ends the call with nothing sent', async () => {
+  for (const name of ['genesis', 'observe'] as const) {
+    const io = memoryWorld(), chain: any = { ...chainOf(io) }, locks = isolatedLocks(); let state: any = { votes: 0 }, asked = 0; const real = chain[name]; chain[name] = () => { asked++; return NEVER; };
+    const g = createCallGuard({ ...fakeProviders(io, {}), privateStateProvider: { forContract: () => ({ get: async () => state, set: async (_: string, v: unknown) => { state = v; } }), setContractAddress() {} } } as any, { journal: new MemoryJournalStore(), scope: COIN, scopeNow: async () => COIN, chain, sdk: sdkOf(io, {} as any), waitMs: 30_000, liveness: { me: () => ({ pid: 0, host: 'x', run: 'r' }), alive: () => false, withLock: (k: string, f: any) => locks.request(k, { ifAvailable: true }, (l: unknown) => (l ? f() : (undefined as any))) } as any } as any);
+    const call = () => g.callTx({ ...J, circuitId: 'vote', args: [1n] } as any).then(() => 'ok', (e: any) => e), r = await within(call(), 5 * MIN); assert.ok(asked); assert.notEqual(r, HANG, `${name}() never answers, and neither does the call`); assert.notEqual(r, 'ok'); if (name === 'genesis') assert.equal(Object.keys(io.read().landed).length, 0);
+    chain[name] = real; await within(call(), 5 * MIN); assert.ok(Object.keys(io.read().landed).length <= 1);
+  }
+});
 console.log(red ? `noanswer.unit: ${red} RED, ${n} passed` : `noanswer.unit: ${n} passed`); process.exit(red ? 1 : 0);

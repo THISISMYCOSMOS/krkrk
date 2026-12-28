@@ -33,7 +33,7 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 
 const MUTATIONS: Mutation[] = [
   one('J1', 'I161', "백업이 없어도 결제의 거래를 지갑에 만들게 함", T,
-    "else await d.ready?.();", "else void 0;"),
+    "else await or(d.ready?.());", "else void 0;"),
   one('J2', 'I162', "결제를 봉투 없이 넘김", T,
     "=== id) await d.hold?.(address);", "=== id) await 0;"),
   one('J3', 'I161', "가는 중인 결제도 백업이 없다고 세움", T,

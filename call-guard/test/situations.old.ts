@@ -1,19 +1,19 @@
 // For test/situations*.unit.ts, column s-old: the app as it was before the start path, with call-guard's pieces: createCallGuard over a journal and a store of its own.
 import assert from 'node:assert/strict';
 import * as core from '../src/index.ts';
+import { pageLiveness } from './deploy.fixture.ts';
 import { fakeProviders } from './start.fixture.ts';
 import { Fault, KEY, OTHER, PLAIN, SPEC, codeOf, sentence, wait } from './situations.fixture.ts';
 import type { X } from './situations.x.ts';
 
 /** Where that app kept its journal (test/situations.node.unit.ts: a folder). A function that opens it again. */
 export const OWN = { journal: (): (() => core.JournalStore) => { const j = new core.MemoryJournalStore(); return () => j; } };
-let turn: Promise<unknown> = Promise.resolve(); // (the guard of one process does one request of a private state at a time, whichever journal it has)
-export type Old = Awaited<ReturnType<typeof make>>;
-/** An old app on the device of x. `at`: another contract than SPEC, without a private state. */
-async function make(x: X, signingKey: unknown, at?: { contractAddress: string }) {
+export type Old = Awaited<ReturnType<typeof oldAppOf>>;
+/** An old app on the device of x: a tab of its own, with the locks of that browser. `at`: another contract than SPEC, without a private state. */
+export async function oldAppOf(x: X, signingKey: unknown, at?: { contractAddress: string }) {
   const { w } = x, f = new Fault(), hooks = w.hooksOf(w.d, f), journal = OWN.journal(), env = w.env(w.d, f, hooks) as any; let state: any = { votes: 0, secret: 's' }, deaf = false;
   const store = { forContract: () => ({ get: async () => structuredClone(state), set: async (_: string, v: unknown) => { state = structuredClone(v); } }), setContractAddress() {} };
-  const guard = () => core.createCallGuard({ ...fakeProviders(w.io, hooks), privateStateProvider: store } as any, { journal: journal(), scope: f.account, chain: { ...env.chain, observe: async (ids: string[]) => { if (deaf) throw new Error('fetch failed'); return env.chain.observe(ids); } }, sdk: env.sdk, waitMs: 40, pollMs: 2, ttlMarginMs: 1_000, refusedSettleMs: 5 } as any);
+  const guard = () => core.createCallGuard({ ...fakeProviders(w.io, hooks), privateStateProvider: store } as any, { journal: journal(), liveness: pageLiveness(w.d.locks), scope: f.account, chain: { ...env.chain, observe: async (ids: string[]) => { if (deaf) throw new Error('fetch failed'); return env.chain.observe(ids); } }, sdk: env.sdk, waitMs: 40, pollMs: 2, ttlMarginMs: 1_000, refusedSettleMs: 5 } as any);
   const g = guard(), of = at ?? { contractAddress: SPEC.contractAddress, privateStateId: SPEC.privateStateId };
   const call = (circuitId: string, args: unknown[]) => g.callTx({ compiledContract: {}, ...of, circuitId, args } as any);
   return {
@@ -26,9 +26,8 @@ async function make(x: X, signingKey: unknown, at?: { contractAddress: string })
     async finish() { deaf = false; const h = guard(); for (const r of await h.reconcile()) if (r.entry) await h.acknowledge(r.key, { id: r.entry.id }).catch(() => {}); assert.equal((await h.pending()).entries.length, 0); },
   };
 }
-export const oldAppOf = (x: X, signingKey: unknown, at?: { contractAddress: string }): Promise<Old> => { const p = turn.then(() => make(x, signingKey, at)); turn = p.catch(() => {}); return p; };
 /** s-old (I280): it died with a request in a block and nobody told. */
-export const pieces = (x: X, signingKey: unknown) => { const p = turn.then(async () => { const o = await make(x, signingKey); await o.call('vote', [9n]); await o.lose('reveal', [1n]); assert.equal(x.sum(), 1, 'it is in a block'); return o; }); turn = p.catch(() => {}); return p; };
+export const pieces = async (x: X, signingKey: unknown) => { const o = await oldAppOf(x, signingKey); await o.call('vote', [9n]); await o.lose('reveal', [1n]); assert.equal(x.sum(), 1, 'it is in a block'); return o; };
 /** Every join of that contract on this page gives what the old app has: the one line an app that had one adds (docs/START-DETAILS.md). */
 export function adopting(x: X, o: Old, at = SPEC.contractAddress, p = x.p) {
   const s = p.s as any, last: { j?: any } = {}, join = async (spec: any, more: any) => { const mine = spec.contractAddress === at, j = await s.join(spec, mine ? { ...more, adopt: o.give } : more); if (mine) last.j = j; return j; };
