@@ -202,9 +202,9 @@ export function createTransfers(d: TransferDeps) {
     const out: Recovery[] = [], here = new Set<string>();
     for (const r of rs) {
       if (making.has(r.key) || r.outcome === 'busy') continue; // a press, here or in another tab, is on it
-      const e = r.entry, p = e ? await read(e.contractAddress).catch(() => null) : null;
+      const e = r.entry; let unread = false; const p = e ? await read(e.contractAddress).catch(() => { unread = true; return null; }) : null;
       if (r.outcome === 'dropped') {
-        if (!e || !p?.going || p.going.id !== e.id || e.phase === 'reserved' || e.phase === 'built') continue; // nothing of it was ever handed over: its press said so, or died before the wallet's answer was kept
+        if (!e || (!unread && p?.going?.id !== e.id) || e.phase === 'reserved' || e.phase === 'built') continue; // nothing of it was ever handed over: its press said so, or died before the wallet's answer was kept
         here.add(e.contractAddress); await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));
       }
       // I319: the page died between writing down that it goes and giving it to the wallet, and the chain was asked: not "checking" until its TTL. The next press takes the same transaction up
@@ -214,7 +214,8 @@ export function createTransfers(d: TransferDeps) {
     }
     for (const x of await news()) {
       if (here.has(x.address) || making.has(keyAt(x.address))) continue;
-      const p = await read(x.address).catch(() => null); if (p?.going?.id !== x.id) { await forget(x.address); continue; }
+      let unread = false; const p = await read(x.address).catch(() => { unread = true; return null; }); if (!unread && p?.going?.id !== x.id) { // (I332: one that cannot be read now is still news)
+        await forget(x.address); continue; }
       out.push(row(keyAt(x.address), p, { outcome: 'dropped', detail: 'this payment never landed' }, adviceForPayment({ outcome: 'dropped' }, ctx), async () => { await forget(x.address); }));
     }
     waiting = out.filter((r) => r.outcome === 'pending' || r.outcome === 'offline');

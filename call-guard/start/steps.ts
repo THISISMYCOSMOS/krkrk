@@ -186,6 +186,7 @@ export function createSteps(d: StepsDeps) {
         if (r.outcome === 'pending' && r.entry!.refused && !wasTaken(r.entry!)) refused.add(by.id);
         continue;
       }
+      if (rs.some((x) => !x.entry && x.outcome === 'offline')) { left.add('offline'); continue; } // I334: an entry could not be read now, and it may be this one
       if (!by.txIds) { over.add(by.id); continue; } // the journal has let go of it, and it had not been handed over
       // it landed and the page died before that was written here, its time is over, or it came with a backup without its entry
       try {

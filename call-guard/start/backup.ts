@@ -20,6 +20,8 @@
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
+import { unreadStore } from './unread.ts';
+import { again as reads, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { sameRequest, type Request } from '../src/core/request.ts';
 import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
@@ -233,7 +235,7 @@ export function createBackups(d: BackupDeps) {
   // Calls hold it shared for as long as they run; a restore takes it alone, or not at all. So no call is built on a state
   // that is being replaced, in any tab. (Outside it, portable still compares before it writes.)
   const LOCK = `call-guard-start:${d.name}:backup`;
-  const read = () => vault.record<Kept>('backup');
+  const read = () => reads(() => vault.record<Kept>('backup')); // (I332: asked again when it fails; what fails still is thrown, and is never "there is none")
   const keep = (fn: (k: Kept) => Kept | undefined) => vault.record<Kept>('backup', (k) => fn(k ?? { v: 1 }));
   const without = <T extends object>(k: T, ...names: (keyof T)[]): T => { const x = { ...k }; for (const n of names) delete x[n]; return x; };
   const say = (s: Say) => backupAdvice(s.code, ctx, s.what, s.notes, s);
@@ -388,9 +390,9 @@ export function createBackups(d: BackupDeps) {
   const decided = (k: Kept): Kept => { if (!k.other) return k; warned = undefined; return { ...without(k, 'other', 'auto'), there: false }; };
 
   let cutNow: NonNullable<Kept['restoring']> | null = null, restoringHere = false;
-  /** A restore was cut off before its end (a mark, and nobody is restoring). */
+  /** A restore was cut off before its end (a mark, and nobody is restoring). I335: thrown when that cannot be read: "no" would let midnight-js draw a signing key in the place of the one that is still to come (I66). */
   async function cut(): Promise<boolean> {
-    try { const mark = (await read())?.restoring; cutNow = mark && await locks.request(LOCK, { mode: 'shared', ifAvailable: true }, async (lock) => !!lock) ? mark : null; } catch { cutNow = null; }
+    const mark = (await read())?.restoring; cutNow = mark && await locks.request(LOCK, { mode: 'shared', ifAvailable: true }, async (lock) => !!lock) ? mark : null;
     return cutNow !== null;
   }
 
@@ -454,7 +456,7 @@ export function createBackups(d: BackupDeps) {
           if (bare && !wait && !(tidy && soon > 0) && !stopped) { clearTimeout(later); later = setTimeout(look, first); (later as any)?.unref?.(); } // I208: until every value has its second copy
           const sig = s === null ? '' : `${s.code} ${s.what ?? ''} ${[...now].map(([key, x]) => `${key} ${x.hash}`).join(' ')}`;
           if (sig !== told && !stopped) { told = sig; try { if (d.onBackup && s?.what === 'storeLost') await heardGone(); d.onBackup?.(s === null ? null : say(mayGo ? { ...s, notes: [...(s.notes ?? []), 'mayBeCleared'] } : s)); } catch { /* an app handler must not stop this */ } }
-        } catch { /* the store cannot be read now: looked at again after the next call */ }
+        } catch { if (!stopped) { clearTimeout(later); later = setTimeout(look, wait = Math.max(wait, RETRY_MS)); wait = Math.min(wait * 2, 300_000); (later as any)?.unref?.(); } /* the store cannot be read now: looked at again by itself, less and less often */ }
       } while (again && !stopped);
       looking = false;
     })();
@@ -476,17 +478,18 @@ export function createBackups(d: BackupDeps) {
   /** A promise of the file system or a store, for FILE_MS at most. at: for an envelope that is made and written there. */
   const within = <T, E>(p: Promise<T>, late: () => E, ms = FILE_MS, ...at: Where[]): Promise<T | E> => { let t: ReturnType<typeof setTimeout>; const left = patience(ms, ...at); return Promise.race([p, new Promise<E>((r) => { const over = () => { if (at.length && left() > 0) t = setTimeout(over, left()); else r(late()); }; t = setTimeout(over, ms); })]).finally(() => clearTimeout(t)); };
   const written = async (at?: Where) => { const to = at ?? whereOf(await read().catch(() => null)); return within(writeAuto(), () => null, FILE_MS, to); };
+  const recordedAll = async () => { const j = await d.deploys.recorded(); return j && listAll(j); };
   /** I200: a request without private state that is with the wallet or the chain, or landed and nobody was told of it. */
   const waits = (e: JournalEntry) => !otherScope(e, vault.scope) && e.privateStateId === '' && (e.phase === 'submitting' || e.phase === 'submitted');
-  const waiting = async () => (await d.journal.list()).entries.some(waits);
+  const waiting = async () => (await listAll(d.journal)).entries.some(waits);
   /** I321: it was refused, and the file has it with the very transactions it went in. */
   const asRefused = (holds: Held | undefined, e: JournalEntry) => !!e.refused && !!e.txIds?.length && !!holds && Object.hasOwn(holds, requestKey(e.id)) && e.txIds.every((x) => holds[requestKey(e.id)].includes(x));
   /** The file has this request: as it was refused (I321), one without private state by its own name (I200), any other as what its place leads to. Said here only: holdsCalls() and inAuto() ask it. */
   const has = (holds: Held | undefined, e: JournalEntry): boolean => !!holds && (asRefused(holds, e) || (e.privateStateId === '' ? Object.hasOwn(holds, requestKey(e.id)) : !!e.nextHash && !!holds[lockKeyOf(e.key)]?.includes(e.nextHash)));
   /** I91: every request that is with the wallet or the chain now is in the file too (its state after it is among the hashes; I200: one without private state by its own name). */
-  const holdsCalls = async (holds: Held, now: Now): Promise<boolean> => (await d.journal.list()).entries.every((e) => (waits(e) ? has(holds, e) : otherScope(e, vault.scope) || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
+  const holdsCalls = async (holds: Held, now: Now): Promise<boolean> => (await listAll(d.journal)).entries.every((e) => (waits(e) ? has(holds, e) : otherScope(e, vault.scope) || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
     || !e.nextHash || asRefused(holds, e) || (has(holds, e) && covers(holds, lockKeyOf(e.key), (now.get(lockKeyOf(e.key))?.n ?? -1) + 1))))
-    && ((await (await d.deploys.recorded())?.list())?.entries ?? []).every((e) => otherScope(e, vault.scope) || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || asRefused(holds, e) || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
+    && ((await recordedAll())?.entries ?? []).every((e) => otherScope(e, vault.scope) || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || asRefused(holds, e) || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
   /** The browser said it did not promise to keep this site's data (navigator.storage.persisted()). Unknown: not said. */
   const cleared = async (): Promise<boolean> => { try { return await (globalThis as any).navigator?.storage?.persisted?.() === false; } catch { return false; } };
 
@@ -530,7 +533,7 @@ export function createBackups(d: BackupDeps) {
     /** true: it is in there, or nothing has to be. */
     const write = async (): Promise<boolean> => {
       const k = await read(), f = target(k); if (!f || (d.first && (behind.size || plainBehind.size || k?.without))) return true; // hold() waited for it already
-      const goes = d.first ? (await d.journal.list()).entries.filter((e) => e.phase === 'submitting') : [], past = goes.some((e) => e.passedRefused?.length);
+      const goes = d.first ? (await listAll(d.journal)).entries.filter((e) => e.phase === 'submitting') : [], past = goes.some((e) => e.passedRefused?.length);
       if (goes.length && !past && goes.every((e) => k?.open?.includes(e.id) && inAuto(k, e))) return true; // hold() wrote it a moment ago
       const now = d.first && k?.auto && !past ? await stored() : undefined; if (now && holdsAll(k!.auto!, now) && await holdsCalls(k!.auto!, now)) return true;
       const s = await stateOf(f); return (s === 'on' || s === 'empty') && !!(await writeAuto())?.ok;
@@ -539,7 +542,7 @@ export function createBackups(d: BackupDeps) {
     clearTimeout(t); if (there || !d.first) return;
     // it goes now, and its envelope is not there: the result of its press says so, whatever took it out again since hold()
     const k = await read().catch(() => null), now = await stored().catch(() => null);
-    if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (!otherScope(e, vault.scope) && e.phase === 'submitting' && !inAuto(k, e)) { if (e.privateStateId === '') plainBehind.set(e.id, e); else behind.add(lockKeyOf(e.key)); }
+    if (k?.place && now) for (const e of (await listAll(d.journal).catch(() => null))?.entries ?? []) if (!otherScope(e, vault.scope) && e.phase === 'submitting' && !inAuto(k, e)) { if (e.privateStateId === '') plainBehind.set(e.id, e); else behind.add(lockKeyOf(e.key)); }
   }
   /** The envelope there has this request, as far as is noted here. */
   const inAuto = (k: Kept, e: JournalEntry): boolean => has(k.auto, e);
@@ -588,7 +591,7 @@ export function createBackups(d: BackupDeps) {
     // the permission of the folder ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && !at.again && d.auto && k?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000);
     if (!why) { if (asks(k).length) askNow(k); return; }
-    const open = at.open ? await at.open() : at.deploy ? ((await (await d.deploys.recorded())?.list())?.entries ?? []).some((e) => !otherScope(e, vault.scope)) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
+    const open = at.open ? await at.open() : at.deploy ? ((await recordedAll())?.entries ?? []).some((e) => !otherScope(e, vault.scope)) : (await d.guard.pending()).entries.some((e) => lockKeyOf(e.key) === at.slot && (e.landed === undefined || e.circuitId === at.circuit));
     if (!open) throw stop(why, why.what !== 'notWritten');
   }
   /** Why nothing could be written, for a request that does not go without it. */
@@ -830,7 +833,7 @@ export function createBackups(d: BackupDeps) {
   }
   /** Takes what this account put into the store away again, and the place with it: the next request asks for a backup. */
   async function forgetBackup(): Promise<Advice> {
-    const k = await read().catch(() => null), drop = stock?.drop; let there: Awaited<ReturnType<NonNullable<typeof drop>>>;
+    let k: Awaited<ReturnType<typeof read>>; try { k = await read(); } catch (error) { return unreadStore(error, ctx.lang); } const drop = stock?.drop; let there: Awaited<ReturnType<NonNullable<typeof drop>>>;
     if (!k?.code || !drop) return say({ code: stock && !drop ? 'app-config' : 'backup-not-found', ...(k?.code ? {} : { what: 'nothingStored' as const }) });
     if (k.other === 'device') return say({ code: 'changed-elsewhere', what: 'notYours' });
     try { there = await alone(async () => {
@@ -883,6 +886,7 @@ export function createBackups(d: BackupDeps) {
           writer = { device, n, ...(itself && at && stores[at] ? { place: await placeOf(code), ...(stores[at].apart ? { sent: k?.sent ?? [], past: k?.past ?? {}, last } : {}) } : {}), ...(leaving ? { left: true } : itself && d.first && d.strict !== false && !k?.without && target(k) ? { all: true } : {}), ...(k?.gap ? { gap: k.gap } : {}) };
           r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: steps(port), journal: steps(itself ? ahead(d.journal, shared, used) : d.journal), ...(deploys ? { deploys: steps(itself ? ahead(deploys, shared, used) : deploys) } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer }); step = performance.now();
           over = !!was && !(r.held.every((h) => h.hashes.every((x) => was[h.key]?.includes(x)) && (h.generation === undefined || covers(was, h.key, h.generation))) && r.open.every((id) => k!.open?.includes(id))); if (over) continue;
+          if (r.skipped.some((x) => x.retry)) { const why: Say = { code: 'backup-failed' }; return { ok: false, advice: say(why), why }; } // I334: not read now: no request is being checked, and nothing is damaged
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;
           if (!r.held.some((h) => !h.key.startsWith('signing-key:'))) {
             // a file without any state would only look like a backup. No file, so no code either: a device that never handed one
@@ -1096,8 +1100,9 @@ export function createBackups(d: BackupDeps) {
     makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
 /** For takeOver(): '' when there is none. */
-    code: async (): Promise<string> => (await read().catch(() => null))?.code ?? '',
-    autoState: async (): Promise<AutoState | 'unavailable'> => { const f = target(await read().catch(() => null)); return f ? stateOf(f).catch(() => 'paused' as const) : d.auto?.able ? 'off' : 'unavailable'; },
+    /** null: this device has no code. Thrown (I335): it cannot be read now. */
+    code: async (): Promise<string | null> => (await read())?.code ?? null,
+    autoState: async (): Promise<AutoState | 'unavailable'> => { let k: Awaited<ReturnType<typeof read>>; try { k = await read(); } catch { return 'paused'; } const f = target(k); return f ? stateOf(f).catch(() => 'paused' as const) : d.auto?.able ? 'off' : 'unavailable'; },
     /** A call of this path: while it runs no restore starts, and it waits for one that is running. */
     during: <T>(fn: () => Promise<T>): Promise<T> => locks.request(LOCK, { mode: 'shared' }, fn),
     /** The person goes on without the cut-off restore (joinAsNew). */

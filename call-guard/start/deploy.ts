@@ -13,6 +13,7 @@
 //     gets neither before the chain shows the contract (I62), so one that never lands leaves nothing that looks like a key;
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63);
 //   - one the wallet refused, pressed again, goes on as the same contract in a new transaction (start/again.ts, I73).
+import { listAll } from '../src/core/again.ts';
 import type { Press, ToldLog } from '../src/told.ts';
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { badProviders, ofContract } from '../src/providers.ts';
@@ -268,6 +269,7 @@ export function createDeploys(d: DeployDeps) {
       tell(landed.key, landed.entry!.id);
       return doneAt(landed.entry!.contractAddress);
     }
+    const unread = rs.find((r) => !r.entry && r.outcome === 'offline'); if (unread) throw new NotSentError(`call-guard/start: the record of an earlier deployment could not be read (${unread.detail}); not sent, try again`); // I334
     const lost = rs.find((r) => r.outcome === 'unreadable'); // whose it is cannot be told
     if (lost) return no(adviceForDeployment(factsOf(lost), ctx), named('JournalUnreadableError', 'the record of an earlier deployment cannot be read; not sent'));
     const open = mine.find((r) => r.outcome === 'conflict' || r.outcome === 'undecidable' || r.reason === 'invariant')
@@ -411,7 +413,7 @@ export function createDeploys(d: DeployDeps) {
      */
     async before(address: string): Promise<{ advice: Advice; error: unknown } | null> {
       const at = address.toLowerCase(), here = (e: { contractAddress: string; scope?: string } | undefined) => own(e) && e!.contractAddress === at;
-      if (!await known() || !(await d.journal()!.list()).entries.some((e) => here(e) && e.landed === undefined)) return null;
+      if (!await known() || !(await listAll(d.journal()!)).entries.some((e) => here(e) && e.landed === undefined)) return null;
       const r = (await settle()).find((x) => here(x.entry) && x.outcome !== 'stored' && x.outcome !== 'dropped');
       return r ? { advice: view(r).advice, error: named('DeploymentOpenError', `the deployment of this contract is not settled on this device yet (${r.outcome}); nothing was opened or stored`) } : null;
     },

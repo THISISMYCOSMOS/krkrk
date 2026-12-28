@@ -148,7 +148,14 @@ export class JournalUnreadableError extends NotSentError { // I35: callTx is blo
   }
 }
 
-export interface JournalList { entries: JournalEntry[]; unreadable: { key: string; error: string }[] }
+/**
+ * `retry` (I334): this entry was not read: the disk or the database gave an error instead (EIO, EACCES, EMFILE …). It may be whole, and the next look can have it: "try again",
+ * never "damaged", and nothing that puts it aside. Without `retry` its bytes were read and are no entry of this journal: damaged, or locked with another password.
+ */
+export interface Unread { key: string; error: string; retry?: true }
+export interface JournalList { entries: JournalEntry[]; unreadable: Unread[] }
+/** What list() says of an entry whose get() threw `err` (I334). */
+export const unread = (key: string, err: unknown): Unread => ({ key, error: String((err as Error)?.message ?? err).slice(0, 200), ...(err instanceof JournalUnreadableError ? {} : { retry: true as const }) });
 
 export interface JournalStore {
   /** Write e only if no entry with e.key exists. Atomic. Returns false if one exists. */

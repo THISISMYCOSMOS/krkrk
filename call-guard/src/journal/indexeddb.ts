@@ -7,7 +7,7 @@
 // A failed read inside the transaction aborts it: nothing is written.
 import { encode, decode } from '../core/codec.ts';
 import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
-import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
+import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
 
 const ENTRIES = 'entries'; const META = 'meta';
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
@@ -24,9 +24,9 @@ const yields = (db: IDBDatabase) => { db.onversionchange = () => db.close(); ret
 const REOPEN_MS = 2_000;
 
 export class IndexedDbJournalStore implements JournalStore {
-  private db: Promise<IDBDatabase>;
+  private db!: Promise<IDBDatabase>;
   /** The typed password's key first (seals), then its other Unicode forms' (read only): deriveKeys. */
-  private k: Promise<CryptoKey[]>;
+  private k!: Promise<CryptoKey[]>;
   /** I31: the salt the key was derived from, compared with the database's by reopenable(). */
   private salt: string | undefined;
   /** I56: tag()'s key, derived once, when it is first asked for. */
@@ -36,25 +36,32 @@ export class IndexedDbJournalStore implements JournalStore {
     this.name = dbName; this.idb = idb;
     if (!idb) throw new Error('call-guard: IndexedDB is not available');
     if (!password || password.length < 12) throw new Error('journal password must be at least 12 characters');
-    this.db = new Promise((ok, bad) => {
-      const r = idb.open(dbName, 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };
-      r.onsuccess = () => ok(yields(r.result)); r.onerror = () => bad(r.error);
-    });
-    this.k = this.db.then(async (db) => {
-      // Salt: created once, inside one transaction (add fails if another tab created it first).
-      const t = db.transaction(META, 'readwrite', { durability: 'strict' } as any);
-      const m = t.objectStore(META);
-      let salt = await req(m.get('salt')) as string | undefined;
-      if (!salt) { salt = newSalt(); m.add(salt, 'salt'); }
-      await done(t).catch(async () => { salt = undefined; });
-      if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string;
-      this.salt = salt;
-      return deriveKeys(password, salt);
-    });
-    this.k.catch(() => {});
-    let t: Promise<CryptoKey> | undefined; this.tagKey = () => (t ??= this.k.then(() => deriveTagKey(password, this.salt!)));
+    this.begin = () => {
+      this.db = new Promise((ok, bad) => {
+        const r = idb.open(dbName, 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };
+        r.onsuccess = () => ok(yields(r.result)); r.onerror = () => bad(r.error);
+      });
+      this.k = this.db.then(async (db) => {
+        // Salt: created once, inside one transaction (add fails if another tab created it first).
+        const t = db.transaction(META, 'readwrite', { durability: 'strict' } as any);
+        const m = t.objectStore(META);
+        let salt = await req(m.get('salt')) as string | undefined;
+        if (!salt) { salt = newSalt(); m.add(salt, 'salt'); }
+        await done(t).catch(async () => { salt = undefined; });
+        if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string | undefined;
+        if (!salt) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)
+        this.salt = salt;
+        return deriveKeys(password, salt);
+      });
+      const mine = this.k; mine.catch(() => { if (this.k === mine) this.dead = true; });
+    };
+    this.begin();
+    let t: Promise<CryptoKey> | undefined; this.tagKey = () => (t ??= this.key().then(() => deriveTagKey(password, this.salt!)).catch((e) => { t = undefined; throw e; }));
   }
+  private begin: () => void; private dead = false;
+  /** I334: a database that did not open, or whose salt could not be read, is asked again at the next use: one failed read at the start must not stand until a reload. */
+  private key(): Promise<CryptoKey[]> { if (this.dead) { this.dead = false; this.begin(); } return this.k; }
   async tag(text: string) { return tagWith(await this.tagKey(), text); }
   /**
    * I31 (ACCEPTANCE-RC3 #7): null when a reload can read what this object reads. This tab's key stays in memory, so after
@@ -63,7 +70,7 @@ export class IndexedDbJournalStore implements JournalStore {
    * salt must be the one the key came from, and the entry must be there. Else why not. Never throws, waits REOPEN_MS at most.
    */
   async reopenable(key?: string, id?: string): Promise<string | null> {
-    try { await this.k; } catch (err) { return `the journal database could not be opened (${String((err as Error)?.message ?? err).slice(0, 120)})`; }
+    try { await this.key(); } catch (err) { return `the journal database could not be opened (${String((err as Error)?.message ?? err).slice(0, 120)})`; }
     let timer: ReturnType<typeof setTimeout> | undefined; let late = false; let made = false; let open: IDBDatabase | undefined;
     const look = async (): Promise<string | null> => {
       const db = await new Promise<IDBDatabase>((ok, bad) => {
@@ -88,6 +95,7 @@ export class IndexedDbJournalStore implements JournalStore {
   private async tx(mode: IDBTransactionMode) {
     const start = (db: IDBDatabase) => db.transaction(ENTRIES, mode, { durability: 'strict' } as any);
     let t: IDBTransaction;
+    await this.key(); // (with its salt, or nothing)
     try { t = start(await this.db); }
     catch (err) { if ((err as Error)?.name !== 'InvalidStateError') throw err; t = start(await (this.opening ??= this.again().finally(() => { this.opening = undefined; }))); }
     return { t, s: t.objectStore(ENTRIES) };
@@ -114,8 +122,8 @@ export class IndexedDbJournalStore implements JournalStore {
    *  this key whose id the #id record holds (the id put/remove check). */
   private async open(key: string, raw: unknown, id: unknown): Promise<JournalEntry | null> {
     if (raw === undefined || raw === null) return null;
-    let e: JournalEntry;
-    try { e = decode<JournalEntry>(await unsealAny(await this.k, String(raw))); } catch (err) { throw new JournalUnreadableError(key, err); }
+    const keys = await this.key(); let e: JournalEntry; // (its failing says nothing about this entry: I334)
+    try { e = decode<JournalEntry>(await unsealAny(keys, String(raw))); } catch (err) { throw new JournalUnreadableError(key, err); }
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its record key`));
     if (idOf(id) === undefined) throw noId(key);
     if (e.id !== id) throw new JournalUnreadableError(key, new Error('its #id field does not match the entry'));
@@ -127,7 +135,7 @@ export class IndexedDbJournalStore implements JournalStore {
     return { present: true, id: idOf(await req(s.get(`${key}#id`))) };
   }
   async create(e: JournalEntry) {
-    const box = await seal((await this.k)[0], encode(e));
+    const box = await seal((await this.key())[0], encode(e));
     // readwrite transactions on one store run one at a time (also across tabs): check-then-add is exact.
     const { t, s } = await this.tx('readwrite');
     if (await req(s.getKey(e.key)) !== undefined) { t.abort(); return false; }
@@ -135,7 +143,7 @@ export class IndexedDbJournalStore implements JournalStore {
     await done(t); return true;
   }
   async put(e: JournalEntry) {
-    const box = await seal((await this.k)[0], encode(e));
+    const box = await seal((await this.key())[0], encode(e));
     // Read the current entry's id in the same transaction. Its decryption is async, so the id is kept beside the
     // box as a plain field (the id is a random UUID: no private data).
     const { t, s } = await this.tx('readwrite');
@@ -160,7 +168,7 @@ export class IndexedDbJournalStore implements JournalStore {
     for (let i = 0; i < keys.length; i++) { const k = String(keys[i]); if (k.endsWith('#id')) ids.set(k.slice(0, -3), vals[i]); }
     for (let i = 0; i < keys.length; i++) {
       const k = String(keys[i]); if (k.endsWith('#id')) continue;
-      try { const e = await this.open(k, vals[i], ids.get(k)); if (e) out.entries.push(e); } catch (err) { out.unreadable.push({ key: k, error: String((err as Error).message).slice(0, 200) }); }
+      try { const e = await this.open(k, vals[i], ids.get(k)); if (e) out.entries.push(e); } catch (err) { out.unreadable.push(unread(k, err)); }
     }
     out.entries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return out;

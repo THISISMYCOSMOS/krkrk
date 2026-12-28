@@ -13,7 +13,8 @@
 // when the vault answers for another slot than the backup's contract and id. importBackup is all or nothing over the
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
-import { keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { again, JournalNotReadError } from '../src/core/again.ts';
+import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
@@ -62,7 +63,7 @@ const specOf = (e: JournalEntry) => ({ contractAddress: e.contractAddress.toLowe
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
-  pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string }> }>;
+  pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string; retry?: true }> }>;
   open(spec: { contractAddress: string; /** Left out, with a `slot`: a call without private state (I200). */ privateStateId?: string; slot?: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState?: unknown; prevHash?: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; taken?: true; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string; entry?: { id: string } }>>;
   /** I243: takes back this device's mark that a call is done, when the state it left is not here any more. */
@@ -235,7 +236,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   if (p.source.scope !== scope) { p = respelled(p, scope); c = await verifyContents(p, password, keys); } // I232: checked as it was made, and once more under the names it has here
 
   // device facts for verdict 3
-  const pend = await ctx.guard.pending();
+  const pend = await again(async () => { const p = await ctx.guard.pending(); if (p.unreadable.some((u) => u.retry)) throw new JournalNotReadError('a read error'); return p; }); // I334: thrown: nothing is judged from what could not be read
   const open = new Map<string, DeviceEntry | null>();
   for (const e of pend.entries) open.set(e.key, e);
   for (const u of pend.unreadable) open.set(u.key, null);
@@ -330,7 +331,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     const journal = ctx.deploys?.journal() ?? null;
     if (!journal) { busy('no-deploys', 'the backup carries a contract deployment and this import has no journal of deployments (./start has one): not imported'); continue; }
     let dev: JournalEntry | null;
-    try { dev = await journal.get(e.key); } catch { busy('entry-unreadable', 'this device has an unreadable record of this deployment: discard it first'); continue; }
+    try { dev = await again(() => journal.get(e.key), (x) => x instanceof JournalUnreadableError); } catch (x) { if (!(x instanceof JournalUnreadableError)) throw x; busy('entry-unreadable', 'this device has an unreadable record of this deployment: discard it first'); continue; }
     if (dev && dev.id !== e.id) { busy('open-call', 'this device holds another deployment at this address: reconcile() it first'); continue; }
     const key = await vault.meta({ kind: 'signing', key: `signing-key:${e.contractAddress}`, contractAddress: e.contractAddress });
     // the key goes last into the vault (I61): with it here, this device has settled the deployment, or imported its result

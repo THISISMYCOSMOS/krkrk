@@ -2,7 +2,7 @@
 // an entry whose id cannot be read, or a failed read, makes put/remove(key, id) throw with nothing changed).
 import { encode, decode } from '../core/codec.ts';
 import { sha256hex } from '../core/hash.ts';
-import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
+import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
 
 export class MemoryJournalStore implements JournalStore {
   m = new Map<string, string>();
@@ -21,7 +21,7 @@ export class MemoryJournalStore implements JournalStore {
   async list() {
     const out: JournalList = { entries: [], unreadable: [] };
     for (const key of this.m.keys()) {
-      try { const e = await this.get(key); if (e) out.entries.push(e); } catch (err) { out.unreadable.push({ key, error: String((err as Error).message) }); }
+      try { const e = await this.get(key); if (e) out.entries.push(e); } catch (err) { out.unreadable.push(unread(key, err)); }
     }
     return out;
   }

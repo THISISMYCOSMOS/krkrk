@@ -19,14 +19,14 @@
 //  makes them throw with nothing changed (an empty file too: ours are linked whole).
 // Durability (I3): data is fsynced before it is made visible (tmp fsync, then link / rename), and the directory is
 // fsynced after the name changes, so an OS crash or power cut cannot roll back a write that returned.
-import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, openSync, writeSync, closeSync, fsyncSync, statSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, openSync, closeSync, fsyncSync, statSync, unlinkSync } from 'node:fs';
 import { uptime } from 'node:os';
 import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
 import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
-import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError } from '../core/types.ts';
+import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
 import { nodeLiveness, ownerState, surelyAlive } from '../lock/owner.ts';
-import { changeLock, linkNew, readOrNull } from '../lock/lockfile.ts';
+import { beside, changeLock, linkNew, readOrNull, replaceFile } from '../lock/lockfile.ts';
 
 /** fsync a directory so a create/rename/unlink in it survives an OS crash. Platforms that can't (Windows: EISDIR/EPERM on
  *  opening or syncing a directory; some filesystems: EINVAL/ENOTSUP) are skipped: the file data itself is still synced. */
@@ -158,10 +158,7 @@ export class FileJournalStore implements JournalStore {
         if (!linkNew(f, box, true)) throw new JournalOwnershipError(e.key);
       } else {
         // The name exists and is ours: nobody can replace or remove it while we hold the lock.
-        const tmp = `${f}.${uid()}.tmp`;
-        const fd = openSync(tmp, 'wx');
-        try { writeSync(fd, box); fsyncSync(fd); } finally { closeSync(fd); }
-        renameSync(tmp, f);
+        replaceFile(f, box);
       }
       syncDir(this.dir);
     });
@@ -180,8 +177,8 @@ export class FileJournalStore implements JournalStore {
   private async current(key: string): Promise<Current> {
     const raw = readOrNull(this.file(key));
     if (raw === null) return { kind: 'none' };
-    let e: JournalEntry;
-    try { e = decode<JournalEntry>(await unsealAny(await this.k, raw)); }
+    const keys = await this.k; let e: JournalEntry; // (its failing says nothing about this file)
+    try { e = decode<JournalEntry>(await unsealAny(keys, raw)); }
     catch (err) { throw new JournalUnreadableError(key, err); }
     // An entry sealed for another key (a file copied or renamed in the folder) is not this private state's call.
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its file name`));
@@ -193,7 +190,7 @@ export class FileJournalStore implements JournalStore {
     for (const f of readdirSync(this.dir).filter((f) => f.endsWith('.entry'))) {
       const key = f.slice(0, -6);
       try { const e = await this.get(key); if (e) out.entries.push(e); }
-      catch (err) { out.unreadable.push({ key, error: String((err as Error).message).slice(0, 200) }); }
+      catch (err) { out.unreadable.push(unread(key, err)); /* I334 */ }
     }
     out.entries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return out;
@@ -257,10 +254,7 @@ export class FileJournalStore implements JournalStore {
   /** Rewrite our own lock file with a new time (atomic rename). null if it is no longer ours (broken and re-taken). */
   private refresh(f: string, token: string): string | null {
     if (readOrNull(f) !== token) return null;
-    const next = this.token();
-    const tmp = `${f}.${uid()}.tmp`;
-    const fd = openSync(tmp, 'wx');
-    try { writeSync(fd, next); } finally { closeSync(fd); }
+    const next = this.token(), tmp = beside(f, next, false);
     try {
       if (changeLock(f, token, this.goneIn(OP_LOCK_STALE_MS, false), () => this.token(), () => renameSync(tmp, f))) return next;
       return readOrNull(f) === token ? token : null; // being broken right now (this process was frozen too long): the next look says

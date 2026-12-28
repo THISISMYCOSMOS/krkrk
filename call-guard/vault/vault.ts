@@ -15,6 +15,7 @@ import { Level } from 'level';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
 import { graphqlError, httpError } from '../src/chain/schema.ts';
+import { again } from '../src/core/again.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { seal, deriveKey, newSalt, encode, decode } from '../src/seal.ts';
 import { useBuffer } from '../src/core/codec.ts';
@@ -309,7 +310,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * called: asked again for a moment, then thrown. Nobody can say then whether the store has gone back behind its copy, so nothing is given out and nothing is written on top of it.
    */
   const askCopy = async (key: string): Promise<StateCopy | null> => {
-    for (let i = 0; ; i++) try { return await opts.copies!.get(key); } catch (e) { if (NO_COPY.has(String((e as Error | null)?.name))) return null; if (i === 2) throw e; await new Promise((r) => setTimeout(r, 20 + 60 * i)); }
+    const none = (e: unknown) => NO_COPY.has(String((e as Error | null)?.name)); return again(() => opts.copies!.get(key), none).catch((e) => { if (none(e)) return null; throw e; });
   };
   /** I242: a row of the vault's own that is damaged, as its copy has it; none: the error. */
   const ofCopy = async <T>(row: string, e: unknown, net: NetworkIdentity | null | undefined = whose()): Promise<T> => {

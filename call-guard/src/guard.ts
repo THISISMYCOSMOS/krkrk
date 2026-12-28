@@ -7,6 +7,7 @@
 import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
+import { JournalNotReadError, listAll } from './core/again.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged, causesOf } from './core/errors.ts';
 import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
@@ -1055,7 +1056,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * did), so a call without private state goes only when all can be read. (With one, its slot is found by its plain name.)
    */
   async function allReadable(): Promise<void> {
-    const bad = (await journal.list()).unreadable[0];
+    const bad = (await listAll(journal)).unreadable[0];
     if (bad) throw new JournalUnreadableError(bad.key, new Error(`${bad.error}; it may be this very request, so it is not sent`));
   }
 
@@ -1704,6 +1705,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     try { listed = await journal.list(); }
     catch (err) { throw new PendingCallError(call, `the journal could not list its entries (${why(err)}), so a call on this private state that the wallet refused earlier cannot be checked; not sent`); }
     const bad = listed.unreadable.find((u) => isSideKey(u.key) && lockKeyOf(u.key) === key);
+    if (bad?.retry) throw new PendingCallError(call, `an entry moved aside out of this private state's slot cannot be read now (${bad.error}), so it cannot be checked; not sent`); // I334
     if (bad) throw new PendingCallError(UNKNOWN_CALL, `an entry moved aside out of this private state's slot (a call the wallet refused) cannot be read (${String(bad.error).slice(0, 120)}); discard('${bad.key}') it once you are sure it did not land; not sent`);
     const keys: string[] = []; const repeats: JournalEntry[] = []; const slotId = listed.entries.find((l) => l.key === key)?.id;
     for (const l of listed.entries) {
@@ -2167,7 +2169,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const stateLock = (key: string, held: () => boolean, mine: JournalEntry): StateLock => ({
     still: () => { if (!held()) throw new PendingCallError(mine, `${LOST} before the private state was brought to this version; nothing was changed (I34)`); },
     alone: async () => {
-      const l = await journal.list(), bad = l.unreadable.find((u) => lockKeyOf(u.key) === key); if (bad) throw new JournalUnreadableError(bad.key, new Error('an earlier call of this private state cannot be read'));
+      const l = await journal.list(), bad = l.unreadable.find((u) => lockKeyOf(u.key) === key); if (bad?.retry) throw new JournalNotReadError(bad.error); if (bad) throw new JournalUnreadableError(bad.key, new Error('an earlier call of this private state cannot be read'));
       const open = l.entries.find((e) => lockKeyOf(e.key) === key && e.id !== mine.id && !isLandedMark(e)); if (open) throw new PendingCallError(open, 'an earlier call of this private state can still land, and was made from it as it is; not changed');
     },
   });
@@ -2556,8 +2558,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const out: SettleResult[] = [];
       for (const u of unreadable) {
         // nothing was removed, but an entry that cannot be read back is not 'kept' (I31, ACCEPTANCE-RC3 #7)
-        out.push({ key: u.key, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'unknown' });
-        emit({ kind: 'settled', entry: { key: u.key }, outcome: 'unreadable', detail: u.error, ms: 0, journal: 'unknown' });
+        // I334: one the disk did not give now is not said to be lost: as any entry whose settling threw
+        const x = u.retry ? { outcome: 'offline' as const, detail: `not read this time: ${u.error}`, ms: 0, journal: 'unknown' as const, fault: 'Error' } : { outcome: 'unreadable' as const, detail: u.error, ms: 0, journal: 'unknown' as const };
+        out.push({ key: u.key, ...x }); emit({ kind: 'settled', entry: { key: u.key }, ...x });
       }
       let broken: unknown; // I23: one entry's failure must not stop the others; an InvariantError is rethrown at the end
       const placed: { e: JournalEntry; at: number }[] = []; // I32 (S8): the results settled here, by their place in out

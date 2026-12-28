@@ -128,7 +128,7 @@ export function buildBundle(i: BundleInput) {
   const { value: extra, dropped } = redact(i.extra ?? {});
   const out: Record<string, unknown> = {
     format: FORMAT, producer: i.producer, exportedAt: (i.now ?? new Date()).toISOString(), version: i.version, network: i.network,
-    entries: i.entries.map(pickEntryInfo), unreadable: [...(i.unreadable ?? [])], environment: { checks: [...i.checks] }, redactions: dropped,
+    entries: i.entries.map(pickEntryInfo), unreadable: (i.unreadable ?? []).map(({ key, error }) => ({ key, error })), environment: { checks: [...i.checks] }, redactions: dropped,
   };
   if (i.vault) out.vault = i.vault;
   if (Object.keys(extra).length) out.extra = extra;

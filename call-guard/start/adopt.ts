@@ -15,6 +15,7 @@
 //        anything is written, and the old app ends it first. Whose name it stands under makes no difference: the old app gave that name.
 // The old store and the old journal are not written to, and not removed: that is the app's to decide.
 import { answered } from './soon.ts';
+import { listAll } from '../src/core/again.ts';
 import { assertJournalable, keyOf, type JournalStore } from '../src/browser.ts';
 import { ABSENT, H, OPAQUE, oddHash } from '../vault/hash.ts';
 import { type LockManagerLike, type Vault } from '../vault/index.ts';
@@ -108,7 +109,7 @@ async function inTheWay(d: AdoptDeps, address: string, old: OldCalls, waitMs: nu
   if (!('journal' in old) || (old.journal !== null && typeof old.journal?.list !== 'function')) throw untaken(wrong('give journal as well: the store that createCallGuard was given as `journal` in the version before (the same folder or name, the same password), or null if the app never used createCallGuard. A request under way there would be lost, and sent a second time'));
   if (old.journal === null) return null;
   const no = (unread: boolean, why: string, cause?: unknown) => ({ advice: oldCalls(d.ctx, unread), error: untaken(new Error(`call-guard/start: adopt: ${why}`, cause === undefined ? undefined : { cause })) });
-  let l; try { l = await answered(old.journal.list(), 'the old journal', waitMs); } catch (error) { return gone ? null : no(true, 'the old journal cannot be read', error); }
+  let l; try { l = await answered(listAll(old.journal), 'the old journal', waitMs); } catch (error) { return gone ? null : no(true, 'the old journal cannot be read', error); }
   const n = l.entries.filter((e) => e.contractAddress.toLowerCase() === address).length, bad = l.unreadable[0]; if (!n && !bad) return null;
   return no(!n, `the old journal still has ${n ? `${n} request${n > 1 ? 's' : ''} of this contract` : `an entry that cannot be read (${bad.error}): is the password the same as before?`}. Nothing was written or sent. End it with the app as it was before (createCallGuard with the same journal, private state store and scope): await reconcile() until pending() is empty, and acknowledge() what landed. Then join() again`);
 }

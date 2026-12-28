@@ -25,6 +25,7 @@ import { batchName, CallNotStoredError, checkBatch, lockKeyOf, keyOf, createCall
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
+import { listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { usual } from './spelling.ts';
 import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
@@ -60,6 +61,7 @@ import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
 export type { BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, RestoreResult, SetUpResult } from './backup.ts';
@@ -606,7 +608,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     } };
   };
   let openStep = false;
-  const isStep = async (o: any) => { for (const e of (await journal.list()).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
+  const isStep = async (o: any) => { for (const e of (await listAll(journal)).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -657,7 +659,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
   bare = backups.look;
-  await backups.cut();
+  await stage('start-failed', () => backups.cut()); // (I335)
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
   const withResult = <T extends object>(row: T, r: SettleResult): T => {
     const x = guard.circuitResult(r);
@@ -732,7 +734,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const settleEvery = async (o?: { wait: false }) => (await Promise.all([settleAll(o), deploys.settle(o)])).flat();
   /** I324: one part of what this device keeps, looked at. That it cannot be read is no reason to say nothing of the others, and is said once. */
   const looks = () => {
-    const odd: Recovery[] = [], failed = (error: unknown) => { const advice = error instanceof InvariantError ? adviceForError(error, ctx).advice : adviceForFailure(error, 'storage-unavailable', lang), text = advice.text === textOf('storage-unavailable', lang) ? SAY.storeFailed[lang] : advice.text; if (!odd.some((r) => r.advice.text === text)) odd.push({ key: '', outcome: 'offline', detail: `what this device keeps could not be looked at: ${String((error as Error | undefined)?.message ?? error).slice(0, 200)}`, sendAgain: false, advice: { ...advice, text } }); };
+    const odd: Recovery[] = [], failed = (error: unknown) => { const advice = error instanceof InvariantError ? adviceForError(error, ctx).advice : unreadStore(error, lang), text = advice.text; if (!odd.some((r) => r.advice.text === text)) odd.push({ key: '', outcome: 'offline', detail: `what this device keeps could not be looked at: ${String((error as Error | undefined)?.message ?? error).slice(0, 200)}`, sendAgain: false, advice }); };
     return { odd, part: <T>(look: () => Promise<T[]>): Promise<T[]> => Promise.resolve().then(look).catch((error) => { failed(error); return []; }) };
   };
   /** I322: the app has it now, and whoever presses from here on can know it. */
@@ -817,7 +819,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
-      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await journal.list()).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
+      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
       const result = await backups.during(() => { begun = true; return fn(pressed); }); telling.add(clears(result));
@@ -974,7 +976,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           try { await there; }
           catch (other) { if (adopt || codeOfCause(other) === 'wrong-contract') return { ok: false, advice: joinAdvice(other), error: other }; }
           missing.add(spec.contractAddress.toLowerCase());
-          if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
+          let cut: boolean; try { cut = await backups.cut(); } catch (e) { return { ok: false, advice: joinAdvice(e), error: e }; } if (cut) return { ok: false, advice: show('restore-unfinished'), error };
         }
         const moved = adopt && error instanceof VaultStateMissingError
           ? await adoptInto(old, spec.contractAddress, spec.privateStateId, adopt as Adopt, asked).catch((e) => ({ advice: joinAdvice(e), error: e }))
@@ -984,7 +986,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         fresh = true;
       }
       // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
-      if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
+      let toCome: boolean; try { toCome = await backups.keyToCome(spec.contractAddress); } catch (error) { return { ok: false, advice: joinAdvice(error), error }; } // (I335: not known: nothing is opened)
+      if (toCome) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };
       { const no = await inOld(); if (no) return no; }
       if (adopt && !fresh && !sinceSeen.has(looked)) { // I210
         const open = () => guard.pending().then((p) => p.entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === id && e.landed === undefined));
@@ -1031,7 +1034,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
-    restoreBackup, takeOver: async () => (opts.backupStore || auto?.able ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
+    restoreBackup, takeOver: async () => {
+      if (!opts.backupStore && !auto?.able) return { ok: false, advice: show('app-config') };
+      let code: string | null; try { code = await backups.code(); } catch (error) { return { ok: false, advice: unreadStore(error, lang), error }; } // I335: nobody typed anything
+      return code === null ? { ok: false, advice: show('backup-not-found') } : restoreBackup(null, code);
+    },
     get recovered() { transfers.heard(firstKeys); authority.said(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
       checkSpec(spec); if (spec.privateStateId === undefined) return false;

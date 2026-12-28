@@ -1,7 +1,8 @@
 // exportBackup (CONTRACTS 2.3): per key the journal first, then the vault point and state (2.3.2, V-I13); pending
 // entries (submitting / submitted) carried whole (2.3.3); the states of each contract in an official export of their own
 // (official.ts); the payload checked as an import would (2.2.2) and sealed.
-import { keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { again, listAll } from '../src/core/again.ts';
+import { JournalUnreadableError, keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
@@ -48,7 +49,7 @@ export interface ExportOptions {
 export interface ExportResult {
   file: string; backupId: string; carried: number;
   /** deployment (I64): the key is one of the journal of deployments: being made right now (nothing sent yet), of another network, or not readable. */
-  skipped: Array<{ key: string; reason: 'busy' | 'outside-range' | 'no-scope' | 'unreadable'; deployment?: 'open' | 'other-network' | 'unreadable' }>;
+  skipped: Array<{ key: string; reason: 'busy' | 'outside-range' | 'no-scope' | 'unreadable'; deployment?: 'open' | 'other-network' | 'unreadable'; /** I334: the journal did not give it now (a read error): try again. */ retry?: true }>;
   /**
    * What is in the file: every key (journal key, or `signing-key:<address>`) with the hash of its state, and beside it the
    * hash a carried call leads to. In-app only (state hashes, 0.7): for telling later whether the file still holds what the
@@ -145,7 +146,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const landed = new Set<string>();
   const listNow = async () => {
     const out = new Map<string, JournalEntry[] | null>(), told = new Map<string, string>(); // told: the markers of calls that landed, id -> key of the state
-    const jl = await o.journal.list();
+    const jl = await listAll(o.journal);
     const plain = jl.entries.filter((e) => e.privateStateId === '').map((e): JournalEntry => { const x = { ...e, contractAddress: e.contractAddress.toLowerCase() }; if (x.landed !== undefined) { delete x.tx; delete x.carriedTx; } return x; });
     for (const e of jl.entries) if (e.privateStateId === '') continue; else if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
     for (const u of jl.unreadable) if (isSideKey(u.key)) out.set(lockKeyOf(u.key), null);
@@ -159,8 +160,8 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const deployments: JournalEntry[] = [];
   if (o.deploys && !o.keys) {
     let jl: Awaited<ReturnType<JournalStore['list']>>;
-    try { jl = await o.deploys.list(); } catch { jl = { entries: [], unreadable: [{ key: 'deployments', error: '' }] }; }
-    for (const u of jl.unreadable) skipped.push({ key: u.key, reason: 'busy', deployment: 'unreadable' });
+    try { jl = await listAll(o.deploys); } catch { jl = { entries: [], unreadable: [{ key: 'deployments', error: '', retry: true }] }; }
+    for (const u of jl.unreadable) skipped.push({ key: u.key, reason: 'busy', ...(u.retry ? { retry: true } : { deployment: 'unreadable' }) });
     for (const { req: _req, ...e } of jl.entries) {
       if (e.scope !== scope) continue; // another account's: in that account's backups
       const x: JournalEntry = { ...e, contractAddress: e.contractAddress.toLowerCase() };
@@ -172,17 +173,18 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
 
   // I200: calls without private state: no key of the vault leads to them. One that nothing was handed over of yet (reserved, built) has nothing to carry
   const requests: JournalEntry[] = o.keys ? [] : (first?.plain ?? []).filter((e) => !otherScope(e, scope)).map((e) => ({ ...e, scope })).filter((e) => !requestFault(e, scope, network.genesis));
-  if (!o.keys) for (const key of first?.bad ?? ['requests']) if (!targets.some((t) => t.key === lockKeyOf(key) || keyOf(t.contractAddress, t.privateStateId) === key)) skipped.push({ key, reason: first ? 'unreadable' : 'busy' }); // (it may be one)
+  if (!o.keys) for (const key of first?.bad ?? ['requests']) if (!targets.some((t) => t.key === lockKeyOf(key) || keyOf(t.contractAddress, t.privateStateId) === key)) skipped.push({ key, reason: first ? 'unreadable' : 'busy', ...(first ? {} : { retry: true }) }); // (it may be one)
 
+  const got_ = (key: string) => again(() => o.journal.get(key), (e) => e instanceof JournalUnreadableError);
   // per key: journal first (2.3.2), then point and state
   let taken: Taken[] = [];
   let journal: JournalEntry[] = [];
   for (const t of targets) {
     const beside = first === null ? null : first.beside.get(t.key) ?? [];
-    if (beside === null || beside.some((e) => entryFault(e, scope, network.genesis))) { skipped.push({ key: t.key, reason: 'busy' }); continue; }
+    if (beside === null || beside.some((e) => entryFault(e, scope, network.genesis))) { skipped.push({ key: t.key, reason: 'busy', ...(first === null ? { retry: true } : {}) }); continue; }
     let entry: JournalEntry | null, legacy: JournalEntry | null;
-    try { entry = await o.journal.get(t.key); legacy = await o.journal.get(keyOf(t.contractAddress, t.privateStateId)); }
-    catch { skipped.push({ key: t.key, reason: 'busy' }); continue; } // unreadable entry: reconcile() / discard first
+    try { entry = await got_(t.key); legacy = await got_(keyOf(t.contractAddress, t.privateStateId)); }
+    catch (err) { skipped.push({ key: t.key, reason: 'busy', ...(err instanceof JournalUnreadableError ? {} : { retry: true }) }); continue; } // unreadable entry: reconcile() / discard first
     if (entry?.landed !== undefined) { landed.add(t.key); seenLanded.add(entry.id); entry = null; } // I35 (ACCEPTANCE-RC3 #1) / I50: settled and saved, only not told yet: nothing to carry
     if (legacy && legacy.scope === undefined && legacy.landed === undefined) { skipped.push({ key: t.key, reason: 'no-scope' }); continue; } // an unscoped call is still open (I29)
     if (legacy && legacy.scope === undefined) landed.add(t.key);
@@ -206,7 +208,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const idsOf = (l: JournalEntry[] | null | undefined) => (l === null ? null : (l ?? []).map((e) => e.id).sort().join());
   const moved = new Set(taken.map((t) => t.slot.key).filter((k) => last === null || idsOf(last.beside.get(k)) !== idsOf(first?.beside.get(k)) || [...last.told].some(([id, key]) => key === k && !seenLanded.has(id) && !journal.some((e) => e.id === id))));
   if (moved.size) {
-    for (const key of moved) skipped.push({ key, reason: 'busy' });
+    for (const key of moved) skipped.push({ key, reason: 'busy', ...(last === null ? { retry: true } : {}) });
     taken = taken.filter((t) => !moved.has(t.slot.key)); journal = journal.filter((e) => !moved.has(lockKeyOf(e.key)));
   }
 
