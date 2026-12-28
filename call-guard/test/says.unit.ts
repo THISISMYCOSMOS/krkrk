@@ -155,5 +155,31 @@ test('I353: every sentence that asks for another press is one the scenes above h
   if (!only || only === 'I35') assert.equal(open.join(' '), ''); assert.equal(old.join(' '), '', 'listed, and they do not ask for it');
 });
 
+// ---------------------------------------------------------------- I356: the app removed the private state
+const REMOVES: Record<string, (v: any) => Promise<void>> = { 'remove()': (v) => v.forContract(SPEC.contractAddress).remove(SPEC.privateStateId), 'clear()': (v) => v.forContract(SPEC.contractAddress).clear(), 'clearAll()': (v) => v.clearAll(), 'clearAll(), and the signing key': async (v) => { await v.getSigningKey(SPEC.contractAddress); await v.clearAll(); await v.removeSigningKey(SPEC.contractAddress); } };
+const stateOf = async (p: Page): Promise<any> => rawVault(p.s.vault).forContract(SPEC.contractAddress).get(SPEC.privateStateId), keyOf = async (p: Page): Promise<any> => rawVault(p.s.vault).getSigningKey(SPEC.contractAddress);
+/** A person with one request done, a good file of that moment, and then the app removed everything; the page is opened again. */
+const removed = async (how: string, store = true) => { const x = await begin('call'); assert.ok((await x.press()).ok); await wait(120); const made = await x.p.s.makeBackup(); assert.ok(made.ok); const key = await keyOf(x.p); assert.ok(key); await REMOVES[how](x.p.s.vault); await wait(1_600); await x.again({ attach: false }); assert.equal(await stateOf(x.p), null); return { x, file: made.file, key, store }; };
+const goesOn = async (x: X, p: Page, key: unknown) => { assert.deepEqual([(await stateOf(p))?.votes, (await stateOf(p))?.secret], [1, 's']); assert.deepEqual(await keyOf(p), key); await act('call').prep(x.w, p, false); const r = await x.press(p, 2); assert.ok(r.ok, codeOf(r)); x.w.stop(); };
+for (const how of Object.keys(REMOVES)) {
+  test(`I356: ${how} by the app, then join(): the sentence offers the data back, its "OK" brings it, and requests go on`, async () => {
+    const { x, key } = await removed(how), j: any = await x.p.s.join(SPEC); assert.equal(j.ok, false); assert.equal(j.advice.code, 'state-missing'); sentence(j.advice); assert.equal(typeof j.acknowledge, 'function', j.advice.text); assert.match(j.advice.text, /"OK"|"확인"/); await j.acknowledge(); await goesOn(x, x.p, key);
+  });
+  for (const from of ['the store', 'the file', 'the file, before any join()'] as const) test(`I356: ${how} by the app, then restoreBackup() from ${from}: it is back, and it says so`, async () => {
+    const { x, file, key } = await removed(how); if (!from.includes('before')) assert.equal((await x.p.s.join(SPEC)).ok, false); const r = await x.p.s.restoreBackup(from === 'the store' ? null : file, x.w.code); assert.equal(r.ok, true); assert.equal(r.advice.code, 'restored', r.advice.text); sentence(r.advice); await goesOn(x, x.p, key);
+  });
+  test(`I356: ${how} by the app; a device with nothing and the code alone: it is told that the backup has not got it, and an older file brings it`, async () => {
+    const { x, file } = await removed(how); const o: any = await x.p.s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 0, secret: 's' }); assert.ok(o.ok); await wait(3_000); // (that is when the removal reaches the store)
+    const q = await x.w.page(new PayDevice(x.w.bank, x.w.deploys)), r = await q.s.restoreBackup(null, x.w.code); assert.ok(r.ok, r.advice.text); assert.equal(await stateOf(q), null);
+    const j: any = await q.s.join(SPEC); assert.equal(j.ok, false); assert.ok([SAY.removedThere.ko, SAY.removedThere.en].includes(j.advice.text), j.advice.text); const t = await q.s.restoreBackup(null, x.w.code); assert.ok([SAY.removedThere.ko, SAY.removedThere.en].includes(t.advice.text), t.advice.text); const y = await q.s.restoreBackup(file, x.w.code); assert.equal(y.advice.code, 'restored', y.advice.text); assert.equal((await stateOf(q))?.votes, 1);
+    await act('call').prep(x.w, q, false); let z = await x.press(q, 2); if (!z.ok) { assert.equal(z.advice.code, 'backup-gap', codeOf(z)); z = await x.press(q, 2); } assert.ok(z.ok, codeOf(z)); x.w.stop();
+  });
+}
+test('I356: removed while a request is under way: the "OK" brings the data back and the request is saved on it', async () => {
+  const x = await begin('call'); x.w.later(); const r = x.press(x.p, 1, { alone: false }); await until('sent', () => x.w.all().length > 0); await REMOVES['clearAll()'](x.p.s.vault); await x.again({ attach: false }); const j: any = await x.p.s.join(SPEC); assert.equal(typeof j.acknowledge, 'function', j.advice?.text); await j.acknowledge(); block(x.w.io); void r.catch(() => {});
+  await act('call').prep(x.w, x.p, false); await x.p.s.recover(); await until('saved', async () => (await stateOf(x.p))?.votes === 1); x.w.stop();
+});
+test('I356: "I am new" after the app removed the data starts anew, as it says', async () => { const { x } = await removed('clearAll()'); const j = await x.p.s.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(j.ok); assert.equal((await stateOf(x.p)).secret, 'new'); x.w.stop(); });
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`says: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);

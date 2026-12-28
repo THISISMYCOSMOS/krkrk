@@ -569,6 +569,21 @@ export const SAY = {
     ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
     en: 'The request you sent before got onto the chain and is saved on this device.',
   },
+  /** I356: 'state-missing', from join(): the app removed it here (cg.vault), and the value is still beside it. */
+  removedHere: {
+    ko: '이 앱이 이 기기에서 이 계약의 비공개 데이터를 지웠어요. 되돌리려면 "확인"을 누르고 다시 들어와 주세요. 백업으로 복구해도 돌아와요. 처음부터 새로 하려는 때만 새로 참여해 주세요.',
+    en: 'This app removed the private data of this contract from this device. To bring it back, press "OK" and then come in again. Restoring your backup brings it back too. Join as new only if you want to begin from the start.',
+  },
+  /** I356: 'state-missing', from join(), and 'restored' or 'backup-same': it was removed before this backup was made. */
+  removedThere: {
+    ko: '이 계약의 비공개 데이터는 앱에서 지워져서 이 백업에는 없어요. 지우기 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요. 없으면 새로 참여해야 해요.',
+    en: 'The private data of this contract was removed in the app, so this backup does not hold it. If you have a backup file from before that, restore that one. If not, you have to join as new.',
+  },
+  /** I356: 'restored': nothing but what the app had removed, as it was here last. */
+  broughtBack: {
+    ko: '앱에서 지웠던 데이터를 이 기기에 마지막으로 있던 그대로 되돌렸어요.',
+    en: 'The data that was removed in the app is back on this device, as it was here last.',
+  },
   /** I352: 'previous-call-open' where the earlier one is this very request: nobody is told to press it again. */
   sameOpen: {
     ko: '방금 누른 것과 같은 요청이 이미 진행 중이라 이번에는 보내지 않았어요. 다시 누르지 말고 결과를 기다려 주세요.',
@@ -1507,6 +1522,8 @@ export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-faile
 /** I280 (start/adopt.ts). */
 export const oldCalls = (c: AdviceContext, unread: boolean): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), 'oldCallsOpen', c));
 
+/** I356: nothing is stored for it because it was removed. here: and it can be put back. */
+export const removedAdvice = (c: AdviceContext, here: boolean): Advice => saying(show('state-missing', c), here ? 'removedHere' : 'removedThere', c);
 /** I354: joinAsNew() that did not get through, with the first state stored by now. */
 export const newStored = (a: Advice, c: AdviceContext): Advice => ({ ...a, text: `${a.text} ${NOTE.newKept[c.lang]}` });
 /** I352: the request of another tab is over; same: it was this very one and went in (undefined: nobody can say whether it was). */

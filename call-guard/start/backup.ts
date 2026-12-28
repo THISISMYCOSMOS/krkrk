@@ -18,6 +18,7 @@
 // other: the file name carries four characters that go with the code (labelOf), which say nothing about the account. It is never derived from the device secret (a file must open without this device), and never in an error,
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
+import { bringBack, onlyRemoved } from './removed.ts';
 import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
 import { otherScope } from '../src/core/decide.ts';
@@ -1003,7 +1004,7 @@ export function createBackups(d: BackupDeps) {
     await noteBeside(); fileAt(at)!.again(); await written(at); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended), or there is one more in the folder: what it wrote is taken as well, and the answer the person gave of the two stands
     const came = (x: RestoreResult) => !!x.report?.rows.some((y) => y.changed && !isKey(y));
-    if ((await read())?.other === its && turn < (folder_ ? 9 : 3)) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; earlier ||= came(r); await settledNow(); /* a request the first one brought is looked at now: what the other device wrote since is on top of it */ const newer = await restoreFrom(at, code, side, turn + 1); if (newer.advice.code !== 'previous-call-open' && (newer.ok ? came(newer) : newer.report || !came(r))) return newer; /* (still open, or not read (I355: "nothing was changed" would be untrue by now): this much is restored, and the next press hears of the rest) */ }
+    if ((await read())?.other === its && turn < (folder_ ? 9 : 3)) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; earlier ||= came(r); await settledNow(); /* a request the first one brought is looked at now: what the other device wrote since is on top of it */ const newer = await restoreFrom(at, code, side, turn + 1); if (newer.advice.code !== 'previous-call-open' && (newer.ok ? came(newer) : newer.report || newer.error === undefined || !came(r))) return newer; /* (still open, or not read (I355: "nothing was changed" would be untrue by now): this much is restored, and the next press hears of the rest) */ }
     return r;
   }
   const settledNow = () => within(Promise.resolve(d.guard.reconcile()).catch(() => null), () => null, LATER_MS);
@@ -1032,6 +1033,8 @@ export function createBackups(d: BackupDeps) {
           /** What an import of this press wrote stays written, whatever the next one says of that key. */
           const again = async (choices: Record<string, ImportChoice>) => { const was = report.rows.filter((r) => r.changed); report = await importBackup(text, context, choices); report.rows = report.rows.map((r) => (r.changed ? r : was.find((x) => x.key === r.key) ?? r)); };
           const anew = await takeTheirs(report, sides) ?? {}; if (Object.keys(anew).length) await again(anew);
+          // I356: what the app removed here comes back
+          const back = await bringBack(vault, report, { byHand: !from, missing: d.missing }); if (Object.keys(back.choices).length) await again(back.choices); report.rows = report.rows.map((r) => (r.key && back.put.has(r.key) ? { ...r, changed: true } : r));
           // I272: what became of the requests in the backup that this device knows nothing of
           const settled = (hash: string) => took.has(hash), fates = new Map<string, Fate>(), missing = new Set(report.rows.flatMap((r) => lacksOf(report, r, settled)));
           const inside = missing.size || report.rows.some((r) => r.needs) ? (await openBox(text, code, keys)).payload : undefined;
@@ -1047,9 +1050,9 @@ export function createBackups(d: BackupDeps) {
           }
           for (const r of report.rows) delete r.verify;
           // what took the place of a first state nothing was ever done with came in as onto an empty device; and what the person chose is no question any more
-          const over_ = new Set([...Object.keys(anew), ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
+          const over_ = new Set([...Object.keys(anew), ...Object.keys(back.choices), ...back.put, ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
           const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate);
-          const more = report.rows.some((r) => r.changed && !isKey(r)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
+          const more = report.rows.some((r) => r.changed && !isKey(r) && !back.put.has(r.key!)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
           if (from && earlier && s.code === 'backup-parted' && !s.notes?.includes('restRestored')) s.notes = ['restRestored', ...(s.notes ?? [])];
           mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null;
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
@@ -1072,6 +1075,7 @@ export function createBackups(d: BackupDeps) {
           if (!s.ok) return { ok: false, advice: say(s), report };
           // the file of another app or another contract: brought in, but what this page needs is still not here
           if (s.code === 'restored' && d.missing.size && !report.rows.some((r) => !isKey(r) && d.missing.has(r.target!.contractAddress.toLowerCase()))) s.what = 'restoredOther';
+          if (s.code === 'restored' && back.put.size && !more) s.what = 'broughtBack'; else if ((s.code === 'restored' || s.code === 'backup-same' || s.code === 'backup-older') && !back.put.size && onlyRemoved(report, d.missing)) s.what = 'removedThere';
           if (gap) { toldOf.delete(gap); answered.delete(gap); }
           return { ok: true, advice: say({ ...s, ...(gap ? { when: gap } : {}), notes: [...(gap ? ['madeAt' as const] : []), ...s.notes!, ...(s.code === 'restored' && k.code !== code ? ['ownCode' as const] : [])] }), report };
         } finally {

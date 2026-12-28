@@ -60,7 +60,8 @@ import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { otherTabDone, newStored, oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { canPutBack, putBack } from './removed.ts';
+import { otherTabDone, newStored, removedAdvice, oldStoreChanged, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
 export type { BackupNeed, BackupPlace, BackupResult, BackupScreen, ConfirmResult, RestoreResult, SetUpResult } from './backup.ts';
@@ -882,6 +883,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const mine = (await settleAll().catch(() => [])).find((r) => r.entry?.contractAddress.toLowerCase() === at.toLowerCase() && r.entry.privateStateId === id && !['stored', 'dropped', 'pending', 'busy', 'offline'].includes(r.outcome)); if (!mine) return null;
     const { advice, acknowledge } = view(mine); return { advice: acknowledge ? { ...advice, text: SAY[say][lang] } : advice, ...(acknowledge ? { acknowledge } : {}) };
   };
+  /** I356: the app removed it itself: there is an "OK" that brings it back, or the person hears that a backup from after that has not got it either. */
+  const removedOne = async (at: string, id: string, error: unknown): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
+    if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const here = await canPutBack(vault, at, id);
+    return { advice: removedAdvice(ctx, here), ...(here ? { acknowledge: async () => { if (await putBack(vault, at, id)) backups.look(); } } : {}) };
+  };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
     try {
@@ -980,7 +986,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           ? await adoptInto(old, spec.contractAddress, spec.privateStateId, adopt as Adopt, asked).catch((e) => ({ advice: joinAdvice(e), error: e }))
           : 'none';
         if (typeof moved === 'object') return left({ ok: false, ...moved }); if (asked.clear) untaken.delete(looked);
-        if (moved !== 'there') return { ok: false, advice: moved === 'cut' ? show('restore-unfinished') : joinAdvice(error), error };
+        if (moved !== 'there') { const no = moved === 'cut' ? { advice: show('restore-unfinished') } : await removedOne(spec.contractAddress, spec.privateStateId, error) ?? { advice: joinAdvice(error) }; return { ok: false, ...no, error }; }
         fresh = true;
       }
       // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
