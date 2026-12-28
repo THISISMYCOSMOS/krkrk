@@ -89,5 +89,19 @@ test('I323: what the app keeps is no note: a state that the other device has no 
   const b = await p.s.takeOver(); assert.equal(b.ok, false, b.advice.code); assert.equal(b.advice.code, 'backup-parted'); w.stop();
 });
 
+// ---------------------------------------------------------------- I324
+const file = async (x: X) => new Blob([x.w.p.shelf.text]);
+/** Everything a session offers that reads this device. */
+const ASKED: [string, (x: X) => Promise<unknown>][] = [
+  ['recover', (x) => x.p.s.recover()], ['join', (x) => x.p.s.join(SPEC)], ['joinAsNew', (x) => x.p.s.joinAsNew(SPEC, { votes: 0, secret: 's' })], ['callTx', (x) => act('call').press(x.w, x.p, 2)], ['batch', (x) => act('batch').press(x.w, x.p, 2)], ['steps', (x) => act('steps').press(x.w, x.p, 2)],
+  ['deploy', (x) => act('deploy').press(x.w, x.p, 2)], ['replaceAuthority', (x) => act('key').press(x.w, x.p, 2)], ['transfer', (x) => act('pay').press(x.w, x.p, 2)], ['makeBackup', (x) => x.p.s.makeBackup()], ['setUpBackup', (x) => x.p.s.setUpBackup()], ['restoreBackup', async (x) => x.p.s.restoreBackup(await file(x), x.w.code)],
+  ['takeOver', (x) => x.p.s.takeOver()], ['codeQuestion', (x) => x.p.s.codeQuestion()], ['confirmCode', (x) => x.p.s.confirmCode('AAAA')], ['stopKeepingBackup', (x) => x.p.s.stopKeepingBackup()], ['autoBackup', (x) => x.p.s.autoBackup()], ['undoChange', (x) => x.p.s.undoChange(SPEC)],
+];
+for (const [name, ask] of ASKED) for (const n of [1, 3, Infinity]) test(`I324: ${name} while the disk cannot be read (${n === Infinity ? 'at all' : n === 1 ? 'once' : `${n} times`}): a sentence, and never a bare error`, async () => {
+  const x = await begin('call'), { w } = x; await act('steps').prep(w, x.p, false); w.later(); await x.press(); await wait(200); w.readFails = n; let r: any; try { r = await ask(x); } catch (e: any) { assert.ok(e?.advice, `it threw: ${e?.message}`); sentence(e.advice); }
+  w.readFails = 0; for (const y of Array.isArray(r) ? r : [r]) if (y?.advice) sentence(y.advice); if (name === 'recover' && n === Infinity) assert.ok(r.some((y: any) => y.advice.code === 'storage-unavailable'), `nothing says so: ${JSON.stringify(r)}`);
+  block(w.io); x.calm(); const rows = await x.p.s.recover(); assert.ok(!rows.some((y) => y.advice.code === 'storage-unavailable')); await x.follow(); w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);

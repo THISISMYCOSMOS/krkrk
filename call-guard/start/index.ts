@@ -333,7 +333,7 @@ export interface StartSession {
    * StartOptions.wallet. Never throws, except for a spec that is wrong before any person sees the page.
    */
   transfer(spec: TransferSpec): Promise<TransferOutcome>;
-  /** Look at the chain for every open call now (also run at start and by the built-in watch). */
+  /** Look at the chain for every open call now (also run at start and by the built-in watch). Never throws: what of this device cannot be read now is a row of its own that says so (I324). */
   recover(): Promise<Recovery[]>;
   /**
    * One encrypted file with everything this device holds: private states, contract signing keys and open calls, also in the
@@ -713,14 +713,19 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return inOrder([...rs, ...(await keepNews(rs)).filter((x) => !ids.has(x.r.entry!.id)).map((x) => (x.deploy ? deploys.tag([x.r])[0] : x.r))]);
   };
   const settleEvery = async (o?: { wait: false }) => (await Promise.all([settleAll(o), deploys.settle(o)])).flat();
+  /** I324: one part of what this device keeps, looked at. That it cannot be read is no reason to say nothing of the others, and is said once. */
+  const looks = () => {
+    const odd: Recovery[] = [], failed = (error: unknown) => { const advice = error instanceof InvariantError ? adviceForError(error, ctx).advice : adviceForFailure(error, 'storage-unavailable', lang), text = advice.text === textOf('storage-unavailable', lang) ? SAY.storeFailed[lang] : advice.text; if (!odd.some((r) => r.advice.text === text)) odd.push({ key: '', outcome: 'offline', detail: `what this device keeps could not be looked at: ${String((error as Error | undefined)?.message ?? error).slice(0, 200)}`, sendAgain: false, advice: { ...advice, text } }); };
+    return { odd, part: <T>(look: () => Promise<T[]>): Promise<T[]> => Promise.resolve().then(look).catch((error) => { failed(error); return []; }) };
+  };
   /** I322: the app has it now, and whoever presses from here on can know it. */
   async function recover(): Promise<Recovery[]> { const rows = await looked(); authority.said(rows); return rows; }
   /** The same for this path itself: nobody was told by it. */
   async function looked(): Promise<Recovery[]> {
-    const rs = await settleEvery(), far = await steps.settleAll(), keys = [...await authority.settleAll(), ...await transfers.settleAll()]; backups.look();
-    return [...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
+    const { odd, part } = looks(), rs = (await Promise.all([part(() => settleAll()), part(() => deploys.settle())])).flat(), far = await part(() => steps.settleAll()), keys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; backups.look();
+    return [...odd, ...keys, ...(await withNews(rs)).filter((r) => !steps.covers(r) && !steps.said(r, far)).map((r) => view(r)), ...far];
   }
-  const all = await withNews(await stage('start-failed', () => settleEvery({ wait: false }))), far = await steps.settleAll().catch((): Recovery[] => []), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await authority.settleAll().catch((): Recovery[] => []), ...await transfers.settleAll().catch((): Recovery[] => [])]; backups.look();
+  const all = await withNews(await stage('start-failed', () => settleEvery({ wait: false }))), { odd, part } = looks(), far = await part(() => steps.settleAll()), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; firstKeys.unshift(...odd); backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(), read = new Set<string>(); let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
@@ -913,7 +918,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
     // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
     for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
-    const keys = brought ? [...await authority.settleAll().catch(() => []), ...await transfers.carried().catch(() => []), ...await steps.settleAll().catch(() => [])] : []; if (keys.length) { backups.look(); tellRows(keys); }
+    const { odd, part } = looks(), keys = brought ? [...await part(() => authority.settleAll()), ...await part(() => transfers.carried()), ...await part(() => steps.settleAll())] : []; keys.unshift(...odd); if (keys.length) { backups.look(); tellRows(keys); }
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
   const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (thrown) { const error = unsent(thrown); return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
