@@ -552,6 +552,8 @@ export interface GuardOptions {
    * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
    */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** @internal ./start (I344): the last look at what this guard's journal does not hold (another journal), right before the account is looked at for the last time. What it throws ends the call: not sent. */
+  lastLook?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
   beforeState?: (at: { contractAddress: string; privateStateId: string }, lock: StateLock) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
@@ -2338,6 +2340,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           await checkUntold(key, entry, request, open);
           if (privateStateId === '') await checkBrought(key, contractAddress, request);
           await there;
+          if (opts.lastLook) await before.or(opts.lastLook(entry)); // I344
           // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
           const acctNow = await scopeHere('right before submitting', 'hand-over');
           if (!acctNow.ok) throw otherAccount(acctNow, 'not submitted');

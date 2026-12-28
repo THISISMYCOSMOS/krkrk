@@ -853,6 +853,16 @@ export const SAY = {
     ko: '이 앱의 예전 버전이 보낸 요청이 아직 정리되지 않아서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 예전 버전이 열린 탭이 있으면 끝날 때까지 기다린 뒤 다시 열어 주세요. 그래도 같으면 앱 운영자에게 알려 주세요.',
     en: 'A request of the older version of this app is not finished yet, so this was stopped; nothing was sent or changed. If the older version is open in another tab, wait until it is done and open this again. If it says the same again, please tell the app\'s team.',
   },
+  /** The same, at a press: the older version is open beside this page (I344). */
+  oldCallsPress: {
+    ko: '이 앱의 예전 버전에서 보낸 요청이 아직 끝나지 않아서 지금 누른 것은 보내지 않았어요. 같은 요청이면 두 번 될 수 있어요. 예전 버전이 열린 탭이 있으면 거기서 끝날 때까지 기다렸다가 다시 눌러 주세요. 그래도 같으면 앱 운영자에게 알려 주세요.',
+    en: 'A request sent from the older version of this app is not finished yet, so what you pressed now was not sent: if it is the same request, it would be done twice. If the older version is open in another tab, wait until it is done there and press again. If it says the same again, please tell the app\'s team.',
+  },
+  /** 'changed-elsewhere', at a press: the older version went on by itself since this page was opened (I344). */
+  oldAppMeanwhile: {
+    ko: '이 페이지를 연 뒤에 이 앱의 예전 버전에서도 요청을 보내서, 지금 누른 것은 보내지 않았어요. 예전 버전이 열린 탭을 닫고 이 페이지를 새로 고치면 어느 쪽 데이터로 이어 갈지 고를 수 있어요.',
+    en: 'The older version of this app was used too after this page was opened, so what you pressed now was not sent. Close the tab of the older version and reload this page: then you can choose which data to go on with.',
+  },
   oldCallsUnread: {
     ko: '이 앱의 예전 버전이 보낸 요청의 기록을 읽지 못해서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 그냥 이어 가면 이미 된 요청을 한 번 더 보낼 수 있어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
     en: 'What the older version of this app had sent could not be read, so this was stopped; nothing was sent or changed. Going on without it could send a request twice. Please reload this page, and if it says the same again, tell the app\'s team.',
@@ -1499,7 +1509,9 @@ export const versionWaits = (c: AdviceContext): Advice => { const a = saying(sho
 export const oldStoreChanged = (c: AdviceContext, never = false): Advice => saying(show('changed-elsewhere', c), never ? 'oldAppApart' : 'oldAppUsed', c);
 export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-failed', c), 'adoptFailed', c);
 /** I280 (start/adopt.ts). */
-export const oldCalls = (c: AdviceContext, unread: boolean): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), 'oldCallsOpen', c));
+export const oldCalls = (c: AdviceContext, unread: boolean, press = false): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), press ? 'oldCallsPress' : 'oldCallsOpen', c));
+/** I344: at a press: the older version of the app was used after this page had joined, and its data went on without this one's. */
+export const oldAppSent = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppMeanwhile', c);
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);

@@ -25,7 +25,7 @@ for (const [name, cell] of Object.entries(CELLS)) { const [good, what] = await c
   const tabs = await Promise.all([1, 2, 3].map(() => d.open())), js = await Promise.all(tabs.map((t) => t.join(SPEC, { adopt })));
   assert.deepEqual(js.map(said), ['joined', 'joined', 'joined']); assert.deepEqual(asked, [{ accountId: COIN }, { accountId: COIN }, { accountId: COIN }], 'three tabs: moved once, for this account; each page looks once whether the version before left a request (I280)');
   assert.equal((await rawVault(tabs[0].vault).meta(ADDR, PSID)).generation, 1);
-  const j = js[0] as any; assert.equal((await j.contract.callTx.vote(1)).ok, true); tabs.forEach((t) => t.stop());
+  const j = js[0] as any; assert.equal((await j.contract.callTx.vote(1)).ok, true); assert.equal(asked.length, 4, 'a press looks at the old store once (I344)'); asked.length = 3; tabs.forEach((t) => t.stop());
   const later = await d.open(); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 4, 'it is here: looked at once in this page, and it is as it was (I210)'); assert.equal(said(await later.join(SPEC, { adopt })), 'joined'); assert.equal(asked.length, 4); assert.equal((await held(later)).votes, 6); later.stop();
   assert.deepEqual([await old.get(PSID), await old.key()], [{ votes: 5, secret: 'old' }, key('aa')], 'the old store is as it was');
   const fresh = await device(io).open(); const n = await fresh.joinAsNew(SPEC, { votes: 0, secret: 'new' }); assert.ok(n.ok); assert.equal(said(await fresh.join(SPEC, { adopt })), 'joined'); assert.equal((await held(fresh)).secret, 'new', 'what is stored here is not replaced'); assert.equal(asked.length, 5, 'only looked at for its journal (I280)'); fresh.stop();
