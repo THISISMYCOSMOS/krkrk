@@ -452,7 +452,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const out = how === 'access';
       // I304: gone alone, with its row still naming it, and the copy is of that very point: lost. Once per page, as I81: what is taken away while the page is open is taken away
       if (out && h === ABSENT && opts.copies && !looked.has(slot.key)) {
-        const c = await opts.copies.get(copyKey(slot)).catch(() => null);
+        const c = await opts.copies.get(copyKey(slot)).catch((x) => { if (silent(x)) throw x; return null; }); // (it does not answer now: nobody can say that the value is gone)
         if (c && c.meta.lineage === m.lineage && c.meta.generation === m.generation && c.meta.stateHash === m.stateHash && H(c.value) === m.stateHash) {
           await slot.write(c.value); emit({ kind: 'warning', code: 'rolled-back', key: slot.key, generation: m.generation, detail: 'the store had lost this value and still had its row; it was put back from its copy' }); return { meta: m, state: c.value };
         }
@@ -496,7 +496,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (!copies) return was;
     if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
     let c: StateCopy | null;
-    try { c = await copies.get(copyKey(slot)); } catch { looked.add(slot.key); return was; } // unreadable: as without copies; the next write replaces it
+    try { c = await copies.get(copyKey(slot)); } catch (x) { if (!silent(x)) looked.add(slot.key); return was; } // unreadable: as without copies, the next write replaces it; no answer: asked again at the next look
     if (!c) { looked.add(slot.key); if (was.meta) await putCopy(slot, was.meta, was.state); return was; }
     const same = was.meta && was.meta.lineage === c.meta.lineage && was.meta.generation === c.meta.generation && was.meta.stateHash === c.meta.stateHash;
     if (same) { looked.add(slot.key); return was; }
@@ -549,9 +549,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    */
   const writeSettled = async (slot: Slot, base: KeyMeta | null, next: KeyMeta, via: Via, value: unknown, keep?: { state: unknown }): Promise<KeyMeta> => {
     if (!copies) return writeStored(slot, base, next, via, value);
-    const waits = unjudged.get(slot.key), had = keep ? await copies.kept(copyKey(slot)).catch(() => null) : undefined;
-    await putCopy(slot, next, value, waits ?? (next.stateHash === ABSENT && !keep ? null : keep && base && base.stateHash !== ABSENT && base.stateHash !== OPAQUE && base.stateHash !== next.stateHash ? copyOf(base, keep.state) : undefined));
-    try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); return m; }
+    // (had undefined though keep is given: what was kept until now cannot be read at the moment. It stays there until this write is taken, or a refused one would have lost it)
+    const waits = unjudged.get(slot.key), had = keep ? await copies.kept(copyKey(slot)).catch(() => undefined) : undefined, blind = keep !== undefined && had === undefined,
+      now = waits ?? (next.stateHash === ABSENT && !keep ? null : keep && base && base.stateHash !== ABSENT && base.stateHash !== OPAQUE && base.stateHash !== next.stateHash ? copyOf(base, keep.state) : undefined);
+    await putCopy(slot, next, value, blind ? undefined : now);
+    try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); if (blind && now) await putCopy(slot, m, value, now); return m; }
     catch (e) { // not accepted: the copy goes back too, else the next page would bring in a value that was never stored
       try { const s = await slot.read(); await putCopy(slot, base ?? { ...next, stateHash: ABSENT, tombstone: true }, s, had); } catch { /* the store does not answer: the write is as open as the caller's error says */ }
       throw e;

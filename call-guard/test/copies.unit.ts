@@ -111,6 +111,20 @@ await check('I84: the store itself refuses a write (a full disk), before the val
   }
   assert.equal(refused, 2, 'the mark before the value, and the value');
 });
+/** The second place does not answer the next `n` questions of this kind (a DOMException, as IndexedDB has them), and then it does. */
+const deaf = (d: Disk, what: 'get' | 'kept', about: (key: string) => boolean = () => true) => { const s = memoryCopies(d.copies), o = { n: 0, store: { ...s, [what]: async (k: string) => { if (o.n > 0 && about(k)) { o.n--; throw new DOMException('connection lost', 'UnknownError'); } return s[what](k); } } as CopyStore }; return o; };
+await check('I84: the value kept beside the last one cannot be read for a moment: a write that is refused then does not lose it, and one that is taken keeps the value it replaced', async () => {
+  const d = new Disk(), o = deaf(d, 'kept'), p = await d.open({ store: o.store }), app = p.v.forApp(), c = app.forContract(A); await app.create(A, ID, at(1)); await c.set(ID, at(2)); assert.deepEqual(await p.v.keptState(A, ID), at(1));
+  const db = p.db as any, puts = db._put; let n = 0; db._put = async function (...x: unknown[]) { if (++n === 2) throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); return puts.apply(this, x); }; // (the mark before the value is taken, the value is not)
+  o.n = 1; await assert.rejects(c.set(ID, at(3))); delete db._put; assert.equal(o.n, 0); assert.deepEqual(await p.v.keptState(A, ID), at(1), 'as it was'); assert.deepEqual(await c.get(ID), at(2));
+  o.n = 1; await c.set(ID, at(3)); assert.equal(o.n, 0); assert.deepEqual(await p.v.keptState(A, ID), at(2)); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await c.get(ID), at(2));
+});
+await check('I304, I81: a value that is gone, or older than its copy, while the second place does not answer: it is not taken for removed, and comes back when it answers', async () => {
+  { const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); await p.save(); d.level = d.level.filter(([k]) => !(k.includes(ID) && !/__cg|meta/i.test(k))); const n = d.level.length;
+    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 1; const first = await q.v.forContract(A).get(ID).then((x) => x, (e: Error) => e.name); assert.ok(o.n === 0, `${n} rows`); assert.equal(first, 'UnknownError', 'nobody says that nothing is there'); assert.deepEqual(await q.v.open(A, ID), at(1)); }
+  { const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); const old = await p.save(); await p.v.forContract(A).set(ID, at(2)); d.level = old;
+    const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 1; assert.deepEqual(await q.v.open(A, ID), at(1)); assert.equal(o.n, 0); assert.deepEqual(await q.v.open(A, ID), at(2), 'asked again'); }
+});
 await check('I82: a first state written while the lost one cannot be judged yet (offline) keeps the lost one', async () => {
   const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); d.level = []; d.genesis = null;
   const q = await d.open(); assert.equal(await q.v.forContract(A).get(ID), null); await q.v.create(A, ID, at(7)); assert.deepEqual(await q.v.keptState(A, ID), at(1)); assert.deepEqual(await q.v.open(A, ID), at(7));
