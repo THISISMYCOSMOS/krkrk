@@ -24,6 +24,8 @@ export async function bundle(entry: string, opts: { pkg?: string } = {}) {
         if (!f) throw new Error('package has no "./browser" export');
         return { path: path.join(opts.pkg, f) };
       });
+      // The start path of the package instead of this checkout's (test/measure/lace.ts): only when a package is given.
+      if (opts.pkg) b.onResolve({ filter: /\/start\/index\.ts$/ }, (a) => (path.resolve(a.resolveDir, a.path) === path.join(root, 'start/index.ts') ? { path: path.join(opts.pkg!, 'dist/start/index.js') } : undefined));
       // @subsquid/scale-codec (via wallet-sdk-address-format) requires Node's "assert".
       b.onResolve({ filter: /^assert$/ }, () => ({ path: 'assert', namespace: 'shim' }));
       b.onLoad({ filter: /.*/, namespace: 'shim' }, () => ({ loader: 'js', contents:
