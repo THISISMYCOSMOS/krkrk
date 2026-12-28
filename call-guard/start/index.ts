@@ -812,18 +812,21 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
   // journal on this device is looked at until that request is out of it (nothing goes over the network for this).
   let ended = false; const others = otherTabs({ told, ended: () => ended, tickMs: Math.min(1_000, (t.pollMs ?? 1_000) * 5), toldMs: t.toldMs ?? 100 }); // I352
+  /** A row that says "not now" (the chain or the disk gave no answer) is no end: the other tab may take that request out before this one asks again, and then nobody tells it here. So it is asked again, now and then. */
+  const pause = () => new Promise<void>((ok) => { const x = setTimeout(ok, Math.min(5_000, (t.pollMs ?? 1_000) * 25)); (x as { unref?: () => void }).unref?.(); });
+  const tells = async (rs: SettleResult[], seen: ReadonlySet<string>): Promise<boolean> => { const its = rs.filter((r) => r.entry && seen.has(r.entry.id)); if (its.length && its.every((r) => r.outcome === 'offline')) { await pause(); throw new Error('no answer about it yet'); } return its.length > 0; };
   const waitForOther = (slot: string, id: string, at: Begun, address: string, psid: string, request: ReturnType<typeof requestOf>) => { let key = slot; const is = (e: JournalEntry) => (e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === psid && !otherScope(e, vault.scope) ? sameRequest(e, request) : false); return others.wait({
     slot: slot || id, id, pressed: at.pressed, same: is, open: async () => { const l = (await listAll(journal)).entries.filter((x) => (slot ? lockKeyOf(x.key) === slot && !guard.toldOf(x) : is(x) !== false)).filter((x) => !isSideKey(x.key)); for (const x of l) key = lockKeyOf(x.key); return l.map((x) => ({ id: x.id, landed: x.landed, its: is(x) !== false })); },
-    look: async (seen) => { const rs = await watch.check(); if (ended) return true; await changed('calls', rs); return rs.some((r) => r.entry && seen.has(r.entry.id)); },
+    look: async (seen) => { const rs = await watch.check(); if (ended) return true; await changed('calls', rs); return tells(rs, seen); },
     tell: (e, same, heard) => tellRows([{ key, circuitId: request.circuitId, ...(e ? { outcome: 'stored', acknowledge: heard } : { outcome: 'busy' }), detail: `the request of another tab ${slot ? 'on this private state ' : ''}is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, advice: otherTabDone(ctx, !!e, same) } as Recovery]),
   }); };
   /** The same for what is no call of a circuit: its own lock says when the other tab is through. */
   const deployId = (spec: DeploySpec) => `deploy ${idOf(spec ?? {} as DeploySpec)}`, awayOf = (r: { ok: boolean; status?: string; error?: unknown }): Parameters<Begun['end']>[0] => (r.ok || r.status === 'already-done' ? 'heard' : isElsewhere(r.error) ? 'away' : undefined);
   const waitForDeploy = (spec: DeploySpec, at: Begun) => { const { held, ...there } = deploys.elsewhere(spec), id = deployId(spec); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
-    look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); return rs.some((r) => r.entry && seen.has(r.entry.id)); },
+    look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); return tells(rs, seen); },
     tell: (e, _same, heard) => tellRows([{ key: e?.key ?? id, detail: `the deployment of another tab is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, ...(e ? { outcome: 'stored', acknowledge: heard, advice: held(e.contractAddress), deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: true } } : { outcome: 'busy', advice: otherTabDone(ctx, false) }) } as Recovery]) }); };
   /** The same for steps and payments, whose own record says how far they are; pressed again, both leave out what is done. */
-  const waitForWork = (id: string, at: Begun, { first, row }: { first: () => Promise<unknown>; row: () => Promise<Recovery | null> }) => others.wait({ slot: id, id, pressed: at.pressed, first, open: async () => [], same: () => undefined, look: async () => { const r = await row(); if (!r) { await new Promise<void>((ok) => { const x = setTimeout(ok, Math.min(5_000, (t.pollMs ?? 1_000) * 25)); (x as { unref?: () => void }).unref?.(); }); throw new Error('a call of it is still checked'); /* (asked again until it is over, or the next press here) */ } if (!ended) tellRows([r]); return true; }, tell: () => {} });
+  const waitForWork = (id: string, at: Begun, { first, row }: { first: () => Promise<unknown>; row: () => Promise<Recovery | null> }) => others.wait({ slot: id, id, pressed: at.pressed, first, open: async () => [], same: () => undefined, look: async () => { const r = await row(); if (!r || r.outcome === 'offline') { await pause(); throw new Error('a call of it is still checked'); /* (asked again until it is over, or the next press here) */ } if (!ended) tellRows([r]); return true; }, tell: () => {} });
   const waitForKey = (address: string, id: string, at: Begun) => { const { row, ...there } = authority.elsewhere(address); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
     look: async () => { const rows = (await authority.settleAll()).filter((r) => r.authority?.contractAddress === address.toLowerCase()); if (rows.length) tellRows(rows); return rows.length > 0; },
     tell: (e, _same, heard) => tellRows([e ? { ...row('replaced'), acknowledge: heard } : { key: `authority:${address.toLowerCase()}`, outcome: 'busy', detail: 'the replacement of another tab is over; what was pressed here was not sent', sendAgain: true, advice: otherTabDone(ctx, false) }]) }); };
@@ -843,6 +846,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const id = `${slot || of.contractAddress.toLowerCase()} ${of.request.circuitId} ${of.request.text ?? ''}`, at = others.begin(id, slot || id);
     try { return await waiting_(slot, press.circuitId, (waits) => guardedNow({ ...at.pressed, waits }, { slot, of, id, at }, fn, press, circuits, own), (error) => ({ ok: false, ...adviceForError(error, ctx), error })); } finally { at.end(undefined); /* (stopped by the person: what is left of it is no press any more) */ }
   };
+  /** Not sent, and the sentence asks for another press: that one is still the same wish. What another tab was told meanwhile about this very request holds it, as if this press had been turned away (I352): it may have failed before it saw that the other tab was at it. */
+  const asksOn = (r: { ok: boolean; status?: string; sendAgain?: boolean; advice?: Advice }): boolean => !r.ok && r.status === 'not-sent' && r.sendAgain === true && r.advice?.code !== 'cancelled';
   const guardedNow = async (pressed: Press, { slot, of, id, at }: { slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
     let how: Parameters<Begun['end']>[0], begun = false; const left = connect.press();
     try {
@@ -850,7 +855,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
       await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
-      const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) return no;
+      const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) { how = 'away'; return no; }
       const result = await backups.during(() => beside_.hold(press, press, () => { begun = true; return fn(pressed); })); telling.add(clears(result));
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
       how = 'heard'; return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
@@ -862,7 +867,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const other = said.advice.code === 'node-refused' ? await keysChanged(ofContract(given, own), press.contractAddress, circuits) : undefined; if (other) { said.advice = joinAdvice(other); said.sendAgain = false; } // I246
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
-      if (said.status === 'already-done') how = 'heard';
+      if (said.status === 'already-done') how = 'heard'; else if (asksOn({ ok: false, ...said })) how = 'away';
       if (error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') {
         how = 'away'; if (at.here && of.request.text !== null) said.advice = { ...said.advice, text: SAY.sameOpen[lang] }; // I352
         if (!at.beside && !at.over) void Promise.resolve().then(() => waitForOther(slot, id, at, press.contractAddress, press.privateStateId ?? '', of.request));
@@ -1070,8 +1075,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const its = `key ${String(given?.contractAddress).toLowerCase()}`, at = others.begin(its, its), spec = specNow(given), left = connect.press(); try {
         return await waiting_(`authority:${String(spec?.contractAddress).toLowerCase()}`, undefined, async (w) => {
           let how: Parameters<Begun['end']>[0]; try {
-            const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
-            const r = await authority.replace(spec, at.pressed, w); how = r.advice.code === 'authority-replaced' ? 'heard' : awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForKey(spec.contractAddress, its, at)); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+            const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) { how = 'away'; return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() }; }
+            const r = await authority.replace(spec, at.pressed, w); how = r.advice.code === 'authority-replaced' ? 'heard' : awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForKey(spec.contractAddress, its, at)); if (asksOn(r)) how = 'away'; return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
           } finally { at.end(how); }
         }, (error) => ({ ok: false, contractAddress: String(spec?.contractAddress).toLowerCase(), ...adviceForError(error, ctx), error }));
       } finally { left(); at.end(undefined); backups.look(); }
@@ -1081,7 +1086,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       try {
         return await waiting_('deploy', undefined, async (w) => {
           let how: Parameters<Begun['end']>[0]; try {
-            const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, at.pressed, w), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); how = awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForDeploy(spec, at)); return r;
+            const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) { how = 'away'; return no; } const d = await deploys.deploy(spec, at.pressed, w), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); how = awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForDeploy(spec, at)); if (asksOn(r)) how = 'away'; return r;
           } finally { at.end(how); }
         }, (error) => ({ ok: false, ...adviceForError(error, ctx), error }));
       } finally { left(); at.end(undefined); backups.look(); }
