@@ -870,9 +870,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const r = await deciding(e.key, async () => {
       if (old?.()) return false;
       const s = await journal.get(e.key);
-      if (s?.id === e.id && s.cancelled) throw new CallCancelledError(s);
+      if (stoppedHere.has(e.id) || (s?.id === e.id && s.cancelled)) throw new CallCancelledError(s ?? e); // (stoppedHere, I325: this guard's own word, where the journal took none)
       if (s?.id !== e.id) throw new NotSentError("call-guard: this call's journal entry is gone (or another call's now) although nothing was handed over yet; not sent");
-      await update(e, { ...patch, ...(await first?.()) }); return true;
+      const more = await first?.(); if (patch.phase === 'submitting') building.delete(e.id); // (from here on it is no more certain that nothing goes)
+      await update(e, { ...patch, ...more }); return true;
     }, cleanup);
     if (r === BUSY) throw new NotSentError(`call-guard: the decision lock of this private state was not free for ${GO_MS / 1000} s; not sent, try again`);
     return r;
@@ -2951,14 +2952,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (typeof key !== 'string' || !key || !seen || typeof seen.id !== 'string' || !seen.id) throw new Error("call-guard: cancel(key, { id }) needs the key and id of the entry that is waiting (the 'stalled' event's entry, or pending()); nothing is changed");
     const no = (reason: NonNullable<CancelResult['reason']>, detail: string): CancelResult => ({ cancelled: false, freed: false, reason, detail });
     const r = await deciding(key, async (): Promise<CancelResult | null> => {
-      const s = await journal.get(key);
+      // I325: a call that this very guard is still building goes a step on only under this lock, and asks this guard as well as the journal (stepOn): what it says holds, also when the disk
+      // takes or gives nothing. A call that waits for a proof that never comes could not be stopped at all then
+      const mine = building.has(seen.id); let s: JournalEntry | null;
+      try { s = await journal.get(key); } catch (err) { if (!mine) throw err; stoppedHere.add(seen.id); return null; }
       if (s?.id !== seen.id || toldOf(s)) return stoppedHere.has(seen.id) ? null : no('gone', 'no such call is waiting to be sent: it has ended, or another one took its place; its own callTx says how it ended');
       if (otherScope(s, scope)) throw new Error(`call-guard: ${notOurs(s)}; cancel() it with a guard for that account. Nothing is changed`);
       if (s.cancelled) return null;
       if (!isPreSubmit(s)) return no('handed-over', 'too late to cancel: the wallet has been handed the transaction, so it may be on its way. Nothing was changed; the chain says what becomes of it');
       if (!s.mayCancel) return no('not-cancellable', 'whoever runs this call would not ask before sending it (open()): close or reload that page to stop it. Nothing was changed');
-      await update(s, { cancelled: iso() });
-      return null;
+      try { await update(s, { cancelled: iso() }); } catch (err) { if (!mine) throw err; }
+      stoppedHere.add(seen.id); return null;
     });
     if (r === BUSY) return no('busy', 'the call is being decided on at this moment; nothing was changed, try again');
     if (r) return r;

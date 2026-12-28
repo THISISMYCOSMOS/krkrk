@@ -103,5 +103,13 @@ for (const [name, ask] of ASKED) for (const n of [1, 3, Infinity]) test(`I324: $
   block(w.io); x.calm(); const rows = await x.p.s.recover(); assert.ok(!rows.some((y) => y.advice.code === 'storage-unavailable')); await x.follow(); w.stop();
 });
 
+// ---------------------------------------------------------------- I325
+const FULL = (x: X) => { x.p.d.life.on = (what) => { if (!/hand over|answered|wallet asked|store put|^key$/.test(what)) throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); }; };
+for (const row of ROWS) for (const [how, bad] of [['takes no writes', FULL], ['cannot be read', (x: X) => { x.w.readFails = Infinity; const j: any = x.p.d.journal, d: any = x.p.d.deploys; for (const y of [j, d, x.p.d.pays as any]) { const get = y.get; y.get = async (...a: any[]) => { if (x.w.readFails) throw new Error('the disk cannot be read'); return get.apply(y, a); }; } }]] as [string, (x: X) => void][]) test(`I325: ${row}: the proof does not come and the disk ${how}: one press of "cancel" stops it, and nothing goes`, async () => {
+  const x = await begin(row), { w } = x; w.stallMs = 20; x.p = await w.again(x.p, { timing: x.a.timing }); await x.a.prep(w, x.p, false); x.f.prove = w.never('no proof'); if (row === 'pay') x.f.window = w.never('no window'); let r: any; const p = x.press().then((y) => { r = y; }); await until('a way to stop', () => x.p.s.rows.some((y) => y.cancel)); await wait(50); bad(x);
+  const n = w.all().length; await x.cancel(); await Promise.race([p, wait(20_000)]); assert.ok(r, `it still waits: ${x.p.s.rows.at(-1)?.advice.text}`); assert.ok(!r.ok); sentence(r.advice); assert.equal(r.status, 'not-sent', codeOf(r)); assert.equal(w.all().length, n);
+  x.calm(); await wait(100); await x.follow(); w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
