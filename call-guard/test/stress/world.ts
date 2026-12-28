@@ -102,7 +102,7 @@ export class Person {
 }
 export class Box {
   n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldApp; version = 0; memory: MemoryJournalStore[] = [];
-  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** The person has joined here once. */ been = false;
+  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number; /** The person has joined here once. */ been = false;
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };

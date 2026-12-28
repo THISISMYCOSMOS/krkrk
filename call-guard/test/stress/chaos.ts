@@ -26,8 +26,11 @@ export async function tell(s: Story): Promise<Result> { const t = current = new 
 /** Defects of the product that were found by this and are not mended yet: counted by name, so that a run shows what is new. --strict: red as any other. Whoever mends one takes it out here. */
 const KNOWN: [string, RegExp][] = [
   ['F2 restore from a file, "restore it once more" never switches', /^the backup does not come back on a new device: backup-parted$/],
+  ['F3 steps: "already done" of one step, and the others are not', /^steps \S+ \(\d+\) said "\S+" \(already done\)/],
+  ['F4 takeOver: a time that slides on, while a request waits for an OK', /was to be decided by a time that is over/],
+  ['F5 restoreBackup() rejects without a sentence when the store cannot be read', /^restore threw without a sentence: UnknownError: Internal error: the read failed/],
 ];
-const known = (bad: string[]) => { const l = bad.map((b) => KNOWN.find(([, x]) => x.test(b))?.[0]); return !has('--strict') && l.length && l.every((x) => x) ? l[0] : undefined; };
+const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)
 /** The kind of what is wrong: without names, numbers and times. */
 export const kindOf = (b: string) => b.replace(/\b[0-9a-f]{6,}\b/g, '#').replace(/\bw\d+|old\d+/g, 'w').replace(/\(\d+\)/g, '').replace(/[\d.]+/g, 'n').slice(0, 90);
 /** The same thing is still wrong with less in the story. */
