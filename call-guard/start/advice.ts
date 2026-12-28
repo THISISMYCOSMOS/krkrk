@@ -1184,14 +1184,14 @@ const PAGE_GONE = /dynamically imported module|importing a module script failed|
 /** The ledger's words for bytes of another version. */
 const OTHER_BYTES = /\bexpected header tag\b|\bunsupported (ledger|transaction|protocol) version\b/i;
 /** I240: what is known of an error, from the outside in. 'again': it passes by itself. undefined: nobody can tell. */
-/** A VaultNetworkError with one name on both sides: no wallet can be switched back to a network that was made anew (I245). */
+/** A VaultNetworkError with one name on both sides: no wallet can be switched back to a network that was made anew (I245). NetworkChangedError (I330): seen while the request was made. */
 const sameName = (e: any): boolean => typeof e.storedNetwork?.networkId === 'string' && e.storedNetwork.networkId === e.currentNetwork?.networkId;
 export function whyOf(err: unknown): Why | 'again' | undefined {
   let weak: Why | undefined;
   for (const x of causesOf(err) as ({ name?: unknown; message?: unknown; code?: unknown; type?: unknown } | null | undefined)[]) { // (I251)
     if (!x || typeof x !== 'object') continue;
     const words = typeof x.message === 'string' ? x.message : '';
-    if (x.name === 'VaultNetworkError' && sameName(x)) return { code: 'store-other-network', say: 'networkMoved' };
+    if ((x.name === 'VaultNetworkError' && sameName(x)) || x.name === 'NetworkChangedError') return { code: 'store-other-network', say: 'networkMoved' };
     if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' }; // I234: not the network is newer, but what wrote this store
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) { const code = BY_NAME[x.name]; if (!WEAK.has(x.name)) return { code }; weak ??= { code }; continue; }
     if (/\bfailed assert\b/i.test(words)) return { code: 'contract-refused' }; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold

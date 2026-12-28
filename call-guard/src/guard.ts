@@ -20,11 +20,13 @@ import { recordResult, takeResult, givenResult, type RecordedResult, type Circui
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
 import { schemaFault } from './chain/schema.ts';
+import { stillThere } from './chain/still.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, checkWaiting, checkRelease, checkTold, checkTaken, normTxId, stuckReason } from './core/invariants.ts';
 export { InvariantError } from './core/invariants.ts';
 export { JournalValueError, assertJournalable } from './core/codec.ts';
 export { NotSentError, wasNotSent, wasRefused } from './core/errors.ts';
 export { TooLateError } from './core/time.ts';
+export { NetworkChangedError } from './chain/still.ts';
 export { PatchStateError, type PatchState } from './patch.ts';
 export type { ContractProviders } from './providers.ts';
 export type { Outcome } from './core/decide.ts';
@@ -891,8 +893,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * I54: a call from its reservation to its hand-over: whatever it waits for goes through or(), which ends when it is
    * cancelled (by this guard at once; by another tab or process once this one sees the mark, asked every pollMs), and says
    * once stallMs passed what it waits for. What the SDK, the prover or the wallet still does after that is not listened to.
+   * here, hereAt: the chain it is made on, and when it said so (I330): another one ends it as well, until last(): from then on still() says it.
    */
-  function untilHandOver(entry: JournalEntry) {
+  function untilHandOver(entry: JournalEntry, here: ChainIdentity, hereAt: number) {
     let fail!: (x: unknown) => void; let over = false, told = false; let stage: CallStage = 'building';
     let done!: () => void; const ended = new Promise<void>((r) => { done = r; });
     const cancelled = new Promise<never>((_, no) => { fail = no; }); cancelled.catch(() => {});
@@ -908,6 +911,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     }, Math.max(pollMs, 50));
     for (const t of [slow, look]) (t as any)?.unref?.();
     building.set(entry.id, { entry, stop }); cancelled.catch(() => done());
+    let last = false; const chainStill = stillThere(() => identify(), here, (e) => { if (last || over) return; halted.add(entry); fail(e); }, clock.mono, hereAt); // (halted: stepOn() lets nothing of it go)
     return {
       or: <T>(p: T | Promise<T>): Promise<T> => Promise.race([Promise.resolve(p), cancelled]),
       at(s: CallStage) { if (s === stage) return; stage = s; if (told && !over) tell(); },
@@ -919,13 +923,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         clearTimeout(slow); stage = on ? 'turn' : 'wallet';
         if (on) { told = true; tell(); } else { told = false; emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); slow = wait(); (slow as any)?.unref?.(); }
       },
-      ended,
-      end() { if (over) return; over = true; done(); clearTimeout(slow); clearInterval(look); built(entry); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
+      ended, still: chainStill.still,
+      /** The hand-over begins: from here on only still() ends it for the chain's sake, or it could end while its bytes go. */
+      last() { last = true; },
+      end() { if (over) return; over = true; chainStill.end(); done(); clearTimeout(slow); clearInterval(look); built(entry); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
       get over() { return over; },
     };
   }
   /** The wallet as the SDK gets it for one call: the same object, only that its balancing is seen (I54: 'wallet'). Its methods run on itself. */
-  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; passed(): void; ended: Promise<void>; readonly over: boolean }, time: Timed, balanced: (tx: unknown) => void, failed: (err: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
+  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; passed(): void; ended: Promise<void>; still(again?: boolean): Promise<void>; readonly over: boolean }, time: Timed, balanced: (tx: unknown) => void, failed: (err: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
     has: (_, k) => k in wallet,
     get: (_, k) => {
       const v = wallet[k];
@@ -941,7 +947,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           }
         };
         try { r = await time.wallet(a[0], ask, opts.walletTurn && ((go, late) => opts.walletTurn!(go, { waits: (on) => before.turn(on), passed: () => before.passed(), over: Promise.race([before.ended, late]) }))); } // I192
-        catch (err) { failed(err); throw err; } // I172: as the wallet threw it: midnight-js passes on a copy without its code
+        catch (x) { // I172: as the wallet threw it: midnight-js passes on a copy without its code
+          let err = x; if (!walletRefused(err)) try { await before.still(true); } catch (moved) { err = moved; } // I330: it could not go on because its chain is gone
+          failed(err); throw err;
+        }
         balanced(r); before.at('checking'); return r;
       };
     },
@@ -2200,7 +2209,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const { requestId, patchState, providers: its, ...forSdk } = options, all = ofContract(providers, its), request = requestOf(circuitId, options.args, requestId), req = fingerprint(request); // I50: neither the arguments nor requestId are ever journaled
     const began = clock.mono();
     const sdk = await sdkNow(); // I46: the loaded SDK reads the era this guard has used since it was created (LEDGER_ERA)
-    const here = await identify(true); // before anything is reserved: no indexer (or one without block 1, I14), no call
+    const hereAt = clock.mono(), here = await identify(true); // before anything is reserved: no indexer (or one without block 1, I14), no call
     const network = here.network;
     // I28: the store and the wallet must be this guard's account before anything is reserved or built.
     const acct = await scopeHere('when the call starts', 'start');
@@ -2243,7 +2252,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       return async () => done({ ...r, found: r.found ?? (seen?.ok ? seen.answer.found : null) ?? { txId: e.txIds![0], status: 'SucceedEntirely' } });
     }
 
-    const before = untilHandOver(entry); // I54
+    const before = untilHandOver(entry, here, hereAt); // I54, I330
     const coins = booked(entry, sent); // I120
     let given: Promise<Answer> | undefined; // I49: the wallet's answer to the hand-over, if it ever comes; never rejects
     let handedOver!: () => void; const handed = new Promise<void>((r) => { handedOver = r; });
@@ -2309,18 +2318,24 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         }
         const goes = { phase: 'submitting' as const, txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) };
         // I161: before the looks below, which stay the last thing before the bytes go
-        if (opts.beforeHandOver) await before.or(opts.beforeHandOver({ ...entry, ...goes }));
+        if (opts.beforeHandOver) {
+          await before.still(); // I330: a backup of data that belongs to a chain that is gone cannot be made, and that is not the backup's fault
+          try { await before.or(opts.beforeHandOver({ ...entry, ...goes })); } catch (err) { await before.still(true); throw err; }
+        }
+        before.last();
         // I199: every look below is made once more when the lock of the last step was not free: another tab had it for a while, and they are old by then
         for (let again = 3; ; again--) {
           // Fable F2 recommendation 3: the cross-process hold was broken and re-taken by another process (this one was
           // frozen past holdStaleMs): it may be settling this key now, so nothing is sent (still pre-submit: entry dropped).
           if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
+          const there = before.still(); there.catch(() => {}); // I330: beside the looks below
           // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
           // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
           // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
           const open = await recheckAside(aside, held, entry, began, request, past);
           await checkUntold(key, entry, request, open);
           if (privateStateId === '') await checkBrought(key, contractAddress, request);
+          await there;
           // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
           const acctNow = await scopeHere('right before submitting', 'hand-over');
           if (!acctNow.ok) throw otherAccount(acctNow, 'not submitted');
@@ -3048,7 +3063,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const next = phase === 'submitting' ? known : null, req = spec.req ?? fingerprint(known);
       const opening = async (held: () => boolean): Promise<OpenRecord | 'wait'> => {
         const began = clock.mono();
-        const here = await identify(true); // I14: no indexer (or one without block 1 below its head), no entry
+        const hereAt = clock.mono(), here = await identify(true); // I14: no indexer (or one without block 1 below its head), no entry
         const network = here.network, origin = originField(here).origin;
         const acct = await scopeHere('when open() starts', phase === 'submitting' ? 'hand-over' : 'store'); // I28 (a new send goes right after this)
         if (!acct.ok) throw new NotSentError(`call-guard: ${acct.detail.replace(/: nothing read or written, journal entry kept.*$/, '')}; nothing journaled, do not submit`);
@@ -3122,7 +3137,10 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
             await checkUntold(key, entry, next, open); // I50, I174
             if (none) await checkBrought(key, contractAddress, next);
             // I199: it waited for an earlier call or a refused one: the account that approved is asked for again, last of all
-            if (clock.mono() - began > LOOK_MS) { const now = await scopeHere('right before the app sends', 'hand-over'); if (!now.ok) throw otherAccount(now, 'do not submit'); }
+            if (clock.mono() - began > LOOK_MS) {
+              const chainStill = stillThere(() => identify(), here, () => {}, clock.mono, hereAt); await chainStill.still().finally(chainStill.end); // I330
+              const now = await scopeHere('right before the app sends', 'hand-over'); if (!now.ok) throw otherAccount(now, 'do not submit');
+            }
           } catch (err) {
             // Also for an InvariantError (e.g. saving the refused call that landed failed, I5): nothing was sent, so as in callTx
             // only this call's own entry goes, or it would be watched to its TTL as if it had been (I20)

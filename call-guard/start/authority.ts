@@ -12,16 +12,18 @@
 //   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain;
 //   I201  what became of a replacement is taken out of the store only after it was said: a page that dies in between, or a store that
 //         takes no writes just then, says it again when it is opened, and never goes silent;
-//   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests).
+//   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests);
+//   I330  a network that was made anew while it was made ends it, as the guarded requests.
 import type { JournalEntry } from '../src/core/types.ts';
 import type { Press, ToldLog } from '../src/told.ts';
 import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
+import { NetworkChangedError, stillThere } from '../src/chain/still.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
 import { adviceForError, adviceForStall, BackupFirstError, codeOfCause, SAY, statusOf, whose, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
 import type { Recovery } from './index.ts';
-import { TurnCancelledError } from './wallet.ts';
+import { TurnCancelledError, walletSaid } from './wallet.ts';
 import { answered } from './soon.ts';
 
 export const NEXT_KEY = '(next signing key) ';
@@ -198,6 +200,9 @@ export function createAuthority(d: AuthorityDeps) {
     const waits = (): Recovery => ({ key: `authority:${address}`, outcome: 'busy', detail: 'nothing handed over yet', sendAgain: false, advice: adviceForStall('proving', ctx), authority: { contractAddress: address }, cancel: async () => {
       if (!given) stop(); else d.onRows([{ key: `authority:${address}`, outcome: 'busy', detail: 'handed over already', sendAgain: false, advice: say('cancel-too-late'), authority: { contractAddress: address } }]);
     } });
+    // I330: the chain it is made on, asked beside the first look at the contract
+    let there: ReturnType<typeof stillThere> | undefined, moved: NetworkChangedError | undefined, through = false; const began = performance.now(), ident = async () => (typeof d.chain.identity === 'function' ? d.chain.identity() : { network: await d.chain.genesis() });
+    void ident().then((x) => { if (!through) there = stillThere(ident, x, (e) => { if (!given) { moved = e; stop(); } }, undefined, began); }).catch(() => {});
     slow = setTimeout(() => { if (!given && !over) end = d.waits(waits()); }, d.timing.stallMs ?? 60_000); (slow as any)?.unref?.();
     try {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? no('authority-checking', false, why('the key of this contract is being replaced in another tab')) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
@@ -224,7 +229,7 @@ export function createAuthority(d: AuthorityDeps) {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
             was = { state: await vault.forContract(address).get(id) ?? null };
             await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
-            await d.hold?.(address); await d.account('hand-over'); cancelled();
+            await there?.still(); await d.hold?.(address); await there?.still(); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)
             if (was) await (was.state === null ? vault.forContract(address).remove(id) : vault.update(address, id, () => was!.state)).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
@@ -238,9 +243,9 @@ export function createAuthority(d: AuthorityDeps) {
         const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
         const privateStateProvider = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
         let ended = false, failed: unknown;
-        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, (error) => { ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
-        await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = new TurnCancelledError();
-        const why_ = [held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError); // (I161, I192, I199)
+        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, async (error) => { if (!given && walletSaid(asked.said()) !== 'no') await there?.still(true).catch(() => {}); /* (then `moved` is why it failed) */ ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
+        await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = moved ?? new TurnCancelledError();
+        const why_ = [moved, held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError || e instanceof NetworkChangedError); // (I161, I192, I199, I330)
         if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };
         if (!given) return notSent(failed); // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
@@ -254,7 +259,7 @@ export function createAuthority(d: AuthorityDeps) {
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }
       })));
-    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { quiet(); out(); }
+    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { through = true; there?.end(); quiet(); out(); }
   }
 
   return { replace, settleAll, said, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
