@@ -109,7 +109,7 @@ async function run(rounds: number, scenes: string[]) {
       if (scenes.includes('adopt')) for (const how of ['plain', 'cut']) {
         const d = `adopt${i}-${how}`, o = await dev(d, '-', 'old'); let cut: any; if (how === 'cut') cut = await dev(d, o.deployed, 'adopt=cut', 'value');
         const b = await dev(d, o.deployed, 'adopt', 'key', 'call', 'value', 'replace'), c = await dev(d, o.deployed, 'adopt', 'value');
-        check((!cut || cut.exit === 'SIGKILL') && b.key === o.key && b.value === 2 && c.value === 2 && c.adopt?.[1] === 0 && b.replace?.[0] === true && await P.round(o.deployed) === 2, `${d}: same signing key ${b.key === o.key}, it replaced the maintenance key ${b.replace?.[0]}, device ${b.value}, chain ${await P.round(o.deployed)}, asked ${b.adopt?.[1]} then ${c.adopt?.[1]}`);
+        check((!cut || cut.exit === 'SIGKILL') && b.key === o.key && b.value === 2 && c.value === 2 && c.adopt?.[0] === true && /* (the old store is looked at again at every opening since I210: nothing of it is taken) */ b.replace?.[0] === true && await P.round(o.deployed) === 2, `${d}: same signing key ${b.key === o.key}, it replaced the maintenance key ${b.replace?.[0]}, device ${b.value}, chain ${await P.round(o.deployed)}, asked ${b.adopt?.[1]} then ${c.adopt?.[1]}`);
       }
     }
   } finally { server.close(); fs.rmSync(root, { recursive: true, force: true }); }
