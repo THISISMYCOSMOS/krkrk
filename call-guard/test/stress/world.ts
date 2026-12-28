@@ -169,7 +169,7 @@ export class World {
     if (tab?.dead) return never(); return { ok: true, status: 200, json: async () => body };
   }
   tx(tab: Tab, x: Partial<Tx> & Pick<Tx, 'kind' | 'labels' | 'at'>, ms = 600_000): Tx {
-    const p = here.getStore()?.press, t: Tx = { id: hex32(), ttl: now() + ms, who: `${tab.box.who.n}`, wish: p?.wish ?? '?', press: p?.n ?? -1, handed: [], relayed: [], ...x }; this.chain.txs.set(t.id, t); p?.txs.push(t); return t;
+    const p = here.getStore()?.press, t: Tx = { id: hex32(), ttl: now() + tab.box.clock + ms /* (midnight-js goes by the clock of the device) */, who: `${tab.box.who.n}`, wish: p?.wish ?? '?', press: p?.n ?? -1, handed: [], relayed: [], ...x }; this.chain.txs.set(t.id, t); p?.txs.push(t); return t;
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {

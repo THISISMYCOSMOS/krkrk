@@ -43,7 +43,7 @@ export function make(seed: number, aim: Aim = {}): Story {
   const fault = (name: string, at: number, dev: number) => {
     const b = chance(0.5) ? -1 : int(0, tabs - 1);
     if (name === 'kill') { const back = chance(0.5) ? int(100, 3 * S) : int(3 * S, 60 * S); events.push({ t: Math.max(0, at - int(0, 200)), d: dev, b: b < 0 ? 0 : b, k: 'kill', back, ...(chance(0.6) ? { what: pick(WHERE), nth: chance(0.7) ? 1 : int(2, 6) } : { in: int(1, 220) }) }); }
-    else if (name === 'power') events.push({ t: at + int(500, 40 * S), d: dev, b: 0, k: 'power', back: int(1, 10) }); else if (name === 'freeze') events.push({ t: at + int(0, 20 * S), d: dev, b: b < 0 ? 0 : b, k: 'freeze', ms: chance(0.5) ? int(1, 60) * S : int(60, 900) * S }); else if (name === 'clock') events.push({ t: at + int(0, 5 * S), d: dev, b: 0, k: 'clock', x: pick([-1, 1]) * (chance(0.5) ? int(1, 60) * S : int(1, 60) * 60 * S) });
+    else if (name === 'power') events.push({ t: at + int(500, 40 * S), d: dev, b: 0, k: 'power', back: int(1, 10) }); else if (name === 'freeze') events.push({ t: at + int(0, 20 * S), d: dev, b: b < 0 ? 0 : b, k: 'freeze', ms: chance(0.5) ? int(1, 60) * S : int(60, 900) * S }); else if (name === 'clock') events.push({ t: at + int(0, 5 * S), d: dev, b: 0, k: 'clock', x: chance(0.5) ? pick([-1, 1]) * int(1, 60) * S : chance(0.6) ? int(1, 60) * 60 * S : -int(1, chance(0.8) ? 7 : 60) * 60 * S });
     else if (name === 'app-wipe') { /* on a press, above */ } else { const x = pick(FAULTS.filter((y) => y.f === name)); events.push({ t: Math.max(0, at + int(-1 * S, chance(0.7) ? 500 : 12 * S)), d: chance(0.6) ? dev : -1, b, k: 'fault', f: x.f, ms: int(...x.ms), n: x.n === 'all' ? 1e9 : int(...x.n), ...(x.p ? { p: pick(x.p) } : {}), ...(x.x ? { x: int(...x.x) } : {}), ...(x.n !== 'all' && x.p && chance(0.6) ? { skip: int(1, 25) } : {}) }); }
   };
   /** What two tabs, two devices, or a tab and what was open before it do to one another shows only when their moments lie close together. */
@@ -54,6 +54,12 @@ export function make(seed: number, aim: Aim = {}): Story {
     }
     if (chance(0.1) && others.length && crowd[here_].place === 'store') { // another device gets a file while the store is not reached, and both go on
       const o = pick(others), t2 = e.t + int(12 * S, 20 * S); events.push({ t: t2, d: o, b: 0, k: 'do', what: 'open' }, { t: t2 + 100, d: o, b: -1, k: 'fault', f: 'shelf-error', ms: int(3, 15) * S, n: 1e9 }, { t: t2 + 200, d: o, b: 0, k: 'do', what: 'byFile' }); for (const y of [o, e.d]) events.push({ t: t2 + int(4 * S, 25 * S), d: y, b: 0, k: 'press', w: `w${++n}`, f: pick(['call', 'fresh', 'batch']), at: e.at }); return;
+    }
+    if (chance(0.12)) { // midnight-js does not come back with the transaction, and the person stops it
+      events.push({ t: Math.max(0, e.t - 5), d: e.d, b: -1, k: 'fault', f: chance(0.6) ? 'build-never' : 'build-late', ms: int(60, 200) * S, n: 1, x: int(20, 120) * S }, { ...e, w: `w${++n}`, f: pick(['deploy', 'deploy', 'call', 'steps', 'key']), twice: undefined } as Ev, { t: e.t + int(10, 90) * S, d: e.d, b: e.b, k: 'do', what: 'cancel' }); return;
+    }
+    if (chance(0.14)) { // a restore is being written in one tab, and another one is pressed
+      const t2 = e.t + int(0, 20 * S); events.push({ t: Math.max(0, t2 - 100), d: e.d, b: -1, k: 'fault', f: 'shelf-slow', ms: int(5, 30) * S, n: 1e9, x: int(300, 5000) }, { t: t2, d: e.d, b: 0, k: 'do', what: pick(['restore', 'byFile', 'restoreOld', 'takeOver']), x: d() }); for (let i = 0; i < 2; i++) events.push({ t: t2 + int(50, 4 * S), d: e.d, b: tabs > 1 ? 1 + int(0, tabs - 2) : 0, k: 'press', w: `w${++n}`, f: pick(['call', 'fresh', 'patch']), at: e.at }); return;
     }
     if (roll < 0.3 && others.length) { events.push({ ...e, t: e.t + int(1 * S, 40 * S), d: pick(others), b: int(0, tabs - 1), twice: undefined } as Ev); if (chance(0.5)) events.push({ t: Math.max(0, e.t - 100), d: -1, b: -1, k: 'fault', f: 'pool-slow', ms: 60 * S, n: 1, x: int(20, 120) * S }); } // the same on another device, perhaps while it is not decided
     else if (roll < 0.55) events.push({ ...e, t: e.t + (chance(0.6) ? int(6 * S, 15 * S) : int(0, 60 * S)), b: tabs > 1 ? (e.b + 1) % tabs : e.b, twice: undefined } as Ev); // the same again, about when the first is over

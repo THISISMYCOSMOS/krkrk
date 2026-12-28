@@ -18,8 +18,8 @@ for (const p of list) {
     for (const { file, from, to } of p.patches) { const at = join(dir, file), text = readFileSync(at, 'utf8'); if (text.split(from).length !== 2) throw new Error(`${p.id}: the text to replace in ${file} is there ${text.split(from).length - 1} times: write the plant anew`); writeFileSync(at, text.replace(from, () => to)); }
     let told = 0, seed = SEED, line = '';
     while (told < MOST && Date.now() - t0 < MINUTES * 60_000) {
-      const left = MINUTES - (Date.now() - t0) / 60_000, out = chaos(dir, '--stories', String(MOST - told), '--minutes', left.toFixed(2), '--seed', String(seed), '--until-red', '--no-shrink'), n = Number(/chaos: (\d+) stories/.exec(out)?.[1] ?? 0); told += n; if (!n) { line = `it does not run: ${out.slice(0, 300)}`; break; }
-      const red = /RED seed (\d+) aim (\{.*?\}): (.*)/.exec(out); if (!red) continue; if (/^ok/m.test(chaos(PKG, '--seed', red[1], '--aim', red[2]))) { line = `${red[3].slice(0, 170)} [seed ${red[1]} ${red[2]}]`; break; } seed = Number(red[1]) + 1; // (red without the plant too)
+      const left = MINUTES - (Date.now() - t0) / 60_000, out = chaos(dir, '--stories', String(MOST - told), '--minutes', left.toFixed(2), '--seed', String(seed), '--until-red', '--no-shrink', '--strict'), n = Number(/chaos: (\d+) stories/.exec(out)?.[1] ?? 0); told += n; if (!n) { line = `it does not run: ${out.slice(0, 300)}`; break; }
+      const red = /RED seed (\d+) aim (\{.*?\}): (.*)/.exec(out); if (!red) continue; if (/^ok/m.test(chaos(PKG, '--strict', '--seed', red[1], '--aim', red[2]))) { line = `${red[3].slice(0, 170)} [seed ${red[1]} ${red[2]}]`; break; } seed = Number(red[1]) + 1; // (red without the plant too)
     }
     if (line) seen++; console.log(`${line ? 'SEEN  ' : 'UNSEEN'} ${p.id} (${p.rule}) after ${told} stories, ${((Date.now() - t0) / 1000).toFixed(0)} s: ${p.name}${line ? `\n        ${line}` : ''}`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
