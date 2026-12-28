@@ -265,12 +265,12 @@ export function createSteps(d: StepsDeps) {
   /**
    * I345: a step makes its one call by the contract it is given: the record of the steps knows no other, so a call that went another way landed, and the next press made it
    * once more. While a step's function has not made its call, no other press of this page goes: at once where that function itself makes it, and where that cannot be told
-   * (another button, at that very moment) after a short wait. null: it can go. Has to be called before anything is waited for.
+   * (another button, at that very moment) after a short wait. null (at once, or after that): it can go. Has to be called before anything is waited for.
    */
   const turns = new Set<Turn>(); let own = 0, inside: Turn | undefined;
-  function mayPress(): Promise<NotSentError | null> {
+  function mayPress(): Promise<NotSentError | null> | null {
     const why = (t: Turn, more: string) => `call-guard/start: steps(): step '${t.step}' has not made its call yet, and ${more}. A step makes one call of the contract it is given (c.callTx, c.callTxWith, c.batch): for two contracts, one steps() for each, one after the other. Not sent`;
-    if (own || !turns.size) return Promise.resolve(null); if (inside) return Promise.resolve(Object.assign(new NotSentError(why(inside, 'its function called something else')), { name: 'StepElsewhereError' }));
+    if (own || !turns.size) return null; if (inside) return Promise.resolve(Object.assign(new NotSentError(why(inside, 'its function called something else')), { name: 'StepElsewhereError' }));
     const open = [...turns]; let t: ReturnType<typeof setTimeout>;
     return Promise.race([Promise.all(open.map((x) => x.ended)), new Promise((r) => { t = setTimeout(r, HOLD_MS); })]).then(() => { clearTimeout(t); const still = open.find((x) => !x.over); return still ? new NotSentError(why(still, 'something else was pressed meanwhile')) : null; });
   }

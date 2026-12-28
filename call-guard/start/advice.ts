@@ -651,8 +651,8 @@ export const SAY = {
   },
   /** Another press of it is at work right now, here or in another tab: it may have sent nothing yet (I343). */
   deployRunning: {
-    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽 화면에 멈추는 버튼이 나오면 멈춘 뒤 다시 눌러 주세요. 그 탭을 닫아도 돼요.',
-    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there if it shows a button for that, and press again. You can also close that tab.',
+    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽에서 멈춘 뒤 다시 눌러 주세요. 그 탭을 닫아도 돼요.',
+    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there, and press again. You can also close that tab.',
   },
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
@@ -884,8 +884,8 @@ export const SAY = {
   },
   /** 'authority-checking', at a press: another press of it is at work, here or in another tab, and may have sent nothing yet (I343). */
   authorityRunning: {
-    ko: '먼저 누른 키 바꾸기가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽 화면에 멈추는 버튼이 나오면 멈춘 뒤 다시 눌러 주세요.',
-    en: 'A key replacement you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there if it shows a button for that, and press again.',
+    ko: '먼저 누른 키 바꾸기가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽에서 멈춘 뒤 다시 눌러 주세요.',
+    en: 'A key replacement you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there, and press again.',
   },
   /** 'authority-elsewhere': nothing of this contract was ever kept here, so it says nothing of another device yet (I347). */
   keyNotOpened: {

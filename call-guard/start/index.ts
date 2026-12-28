@@ -572,7 +572,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     row: (key, circuitId, cancel) => ({ key, ...(circuitId ? { circuitId } : {}), outcome: 'busy', detail: 'nothing handed over yet', sendAgain: false, advice: backups.waitsAtHand() ?? adviceForStall('building', ctx), cancel }) });
   /** run() with a row and a way to stop it. What still goes on in it after that is told by the guard (take()) that it is over; the answer is that nothing was sent. */
   const waiting_ = async <T>(key: string, circuitId: string | undefined, run: (w: Waits) => Promise<T>, no: (error: NotSentError) => T): Promise<T> => {
-    const held = await steps.mayPress(); if (held) return no(held); // I345 (asked before anything else is waited for)
+    const ask = steps.mayPress(), held = ask && await ask; if (held) return no(held); // I345 (asked before anything else is waited for)
     const w = waitsOf(key, circuitId), work = run(w).finally(() => w.end()); work.catch(() => {});
     try { return await w.or(work); } catch (error) { if (error instanceof CallCancelledError && error.entry.id === '') return no(error); throw error; }
   };
