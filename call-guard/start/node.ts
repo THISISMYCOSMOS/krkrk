@@ -24,6 +24,7 @@ import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
 import { olderFolders } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
+import { quietly } from './soon.ts';
 import { terminalScreen } from './terminal.ts';
 
 export * from './index.ts';
@@ -148,6 +149,7 @@ const valueOf = async (g: Given | undefined): Promise<string | undefined> => (ty
  */
 export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnvironment = {}): Promise<StartSession> {
   if (!opts || typeof opts !== 'object') throw new Error('call-guard/start/node: startCallGuardNode({ providers, name, indexerUri, dir, password })');
+  { const app = opts; opts = { ...app, onBackupNeeded: quietly(app.onBackupNeeded, app) } as typeof opts; } // I346
   // I335: whatever step of the start it was, a disk that did not answer is said as that, and nothing about what is on it
   try { return await started(opts, env); } catch (e) {
     if (e instanceof StartError || (e as Error | null)?.message?.startsWith('call-guard/start/node:') || !causesOf(e).some((x) => ofDisk(x))) throw e; const lang = langOf(opts);

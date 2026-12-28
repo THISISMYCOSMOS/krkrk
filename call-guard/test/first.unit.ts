@@ -96,7 +96,7 @@ const whatOf = (a: Advice): string => { if (a.text.startsWith(textOf(a.code, 'en
 }
 
 { // a program has no button: every sentence that names one has another for it, except those only a browser's window for a folder or a share sheet can lead to
-  const WINDOW = new Set(['pressAgain', 'noFolderChosen', 'folderFirstAllow', 'folderLost', 'folderRefused', 'notShared', 'auto-backup-paused', 'auto-backup-lost', /* any same button, or "if there is no button" */ 'steps-left', 'oldAppUsed']);
+  const WINDOW = new Set(['pressAgain', 'noFolderChosen', 'folderFirstAllow', 'folderLost', 'folderRefused', 'notShared', 'auto-backup-paused', 'auto-backup-lost', /* any same button, or "if there is no button" */ 'steps-left', 'oldAppUsed', 'oldAppApart']);
   const all: [string, Record<'ko' | 'en', string>][] = [...Object.entries(SAY), ...Object.entries(NOTE), ...ADVICE_CODES.map((x) => [x, { ko: textOf(x, 'ko'), en: textOf(x, 'en') }] as [string, Record<'ko' | 'en', string>])];
   for (const [k, v] of all) if (/button/i.test(v.en) || /버튼/.test(v.ko)) assert.ok(WINDOW.has(k) !== k in PROGRAM, `${k}: a program is told to press a button: ${v.en}`);
   for (const [k, v] of Object.entries(PROGRAM)) for (const lang of ['ko', 'en'] as const) { assert.doesNotMatch(v![lang], /button|버튼|누르|눌러|this page|페이지/i, `${k} ${lang}`); assert.ok(all.some(([x]) => x === k), `${k}: no such sentence`); }

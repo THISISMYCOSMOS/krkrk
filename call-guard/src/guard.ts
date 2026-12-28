@@ -13,13 +13,14 @@ import { timed, type Timed } from './core/time.ts';
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
 import { sameScope } from './core/account.ts';
-import { toldLog, type Press, type ToldLog } from './told.ts';
+import { toldLog, type Press, type PressWaits, type ToldLog } from './told.ts';
 import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
 import { badProviders, ofContract, type ContractProviders } from './providers.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
+import { CHAIN_MS, limited } from './chain/limit.ts';
 import { schemaFault } from './chain/schema.ts';
 import { stillThere } from './chain/still.ts';
 import { InvariantError, invariant, checkTransition, checkSubmittable, checkDecision, checkStoreScope, checkCleanupClaim, checkSeen, checkLandedDrop, checkForce, checkOpened, checkResend, checkWaiting, checkRelease, checkTold, checkTaken, normTxId, stuckReason } from './core/invariants.ts';
@@ -553,6 +554,8 @@ export interface GuardOptions {
    * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
    */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** @internal ./start (I344): the last look at what this guard's journal does not hold (another journal), right before the account is looked at for the last time. What it throws ends the call: not sent. */
+  lastLook?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
   beforeState?: (at: { contractAddress: string; privateStateId: string }, lock: StateLock) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
@@ -739,7 +742,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   if (scopeNow !== undefined && typeof scopeNow !== 'function') throw new Error('call-guard: scopeNow must be a function returning the current account (as scope)');
   if (scopeNow && scope === undefined) throw new Error('call-guard: scopeNow needs scope (the account this guard works for)');
   if (!opts.chain && !opts.indexerUri) throw new Error('call-guard: give indexerUri (the chain decides when a missing tx can be dropped; a local clock is never used)');
-  const chain: ChainReader = opts.chain ?? indexerChain(opts.indexerUri!, lookupMs);
+  const chain: ChainReader = opts.chain ? limited(opts.chain, Math.max(lookupMs, CHAIN_MS)) : indexerChain(opts.indexerUri!, lookupMs); // I343
   const registry = opts.coinCheck || null;
   /** coinCheck: a call's coins are its own for as long as it can still land: until it is settled, or the wallet or the node refused it (then the wallet has them back). At its TTL they are free by themselves. */
   const freeCoins = async (id: string) => { await registry?.release(id).catch(() => {}); };
@@ -753,7 +756,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   const ERA = typeof opts.sdk?.era === 'string' && opts.sdk.era ? opts.sdk.era : LEDGER_ERA;
   const eraNow = () => ERA;
-  const emit = (e: GuardEvent) => { try { opts.onEvent?.(e); } catch { /* a UI handler must not break the call */ } };
+  const emit = (e: GuardEvent) => { try { const r = opts.onEvent?.(e) as unknown; if (r instanceof Promise) r.catch(() => {}); /* I346 */ } catch { /* a UI handler must not break the call */ } };
   const why = (err: unknown) => said((err as Error)?.message ?? err, 120);
   // I18: the liveness lock (in-process / Web Locks) and, if the journal has one, its cross-process lock (FileJournalStore).
   // fn gets held(): false once the journal saw its cross-process lock taken over (callTx then sends nothing), or fn ended.
@@ -896,15 +899,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * once stallMs passed what it waits for. What the SDK, the prover or the wallet still does after that is not listened to.
    * here, hereAt: the chain it is made on, and when it said so (I330): another one ends it as well, until last(): from then on still() says it.
    */
-  function untilHandOver(entry: JournalEntry, here: ChainIdentity, hereAt: number) {
+  function untilHandOver(entry: JournalEntry, here: ChainIdentity, hereAt: number, waited = 0) {
     let fail!: (x: unknown) => void; let over = false, told = false; let stage: CallStage = 'building';
     let done!: () => void; const ended = new Promise<void>((r) => { done = r; });
     const cancelled = new Promise<never>((_, no) => { fail = no; }); cancelled.catch(() => {});
     let first: { err: unknown } | undefined; const stop = () => fail(first ? first.err : new CallCancelledError(entry));
-    const began = performance.now();
+    const began = performance.now() - waited; // I343: since the press
     const spent = () => Math.round(performance.now() - began);
     const tell = () => emit({ kind: 'stalled', entry: entryInfo(entry), stage, ms: spent() });
-    const wait = () => (stallMs > 0 ? setTimeout(() => { told = true; tell(); }, stallMs) : undefined); let slow = wait();
+    const wait = (ms = stallMs) => (stallMs > 0 ? setTimeout(() => { told = true; tell(); }, ms) : undefined); let slow = wait(Math.max(0, stallMs - waited));
     let asking = false;
     const look = setInterval(() => {
       if (asking) return; asking = true;
@@ -1937,7 +1940,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     /** I206 (tellLater): what this press tells of; their markers stay until told(). */
     told?: { key: string; id: string }[];
     /** I322: when this press began. says: what a press of a guard that is used directly tells of when it ends. */
-    pressed?: Press; says?: string[];
+    pressed?: Press; waits?: PressWaits; says?: string[];
     /** I310: what the wallet answered to this call, on its way into the journal: until then the call lock stays this call's. */
     rest?: Promise<void>;
   };
@@ -2109,7 +2112,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * patchState (I231): (stored) => next, run on the stored private state right before the call is built on it, under its lock.
    * providers (I233): zkConfigProvider and proofProvider of this contract, in the place of the guard's.
    */
-  async function callTx({ pressed = log.press(), ...options }: CallOptions): Promise<CallResult> {
+  async function callTx({ pressed = log.press(), waits = pressed.waits, ...options }: CallOptions): Promise<CallResult> {
     const contractAddress: string = options.contractAddress, psid = idOf(options, 'callTx');
     // midnight-js refuses a privateStateId that is there but undefined: left out for it too
     if (psid === '' && 'privateStateId' in options) { const { privateStateId: _none, ...rest } = options; options = rest; }
@@ -2122,7 +2125,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     } catch (err) { throw notSent(err); }
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
     const sent = { handed: false }; // I35: set right before the node's submitTx is called
-    const past: Past = { pressed, ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}), ...(options.patchState && options.requestId === undefined ? { patch: options.patchState } : {}) };
+    const past: Past = { pressed, ...(waits ? { waits } : {}), ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}), ...(options.patchState && options.requestId === undefined ? { patch: options.patchState } : {}) };
     const owes = <T>(x: T): T => { if (options.untold !== true) for (const id of past.says ?? []) log.told(id); if (past.told?.length && typeof x === 'object' && x !== null) owed.set(x, past.told); return x; };
     /** ACCEPTANCE-RC3-R2 CE1b: an earlier call this one settled away is named on its result, whatever that is (`earlier`). */
     const withEarlier = <T>(x: T): T => {
@@ -2134,6 +2137,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
     let r: CallResult | typeof BUSY;
     try {
+      await sdkNow(); // I343: before anything is held: a chunk of the app that never arrives keeps no other press out
       // I49: the call lock for the whole call; the private state's own lock only up to the hand-over, and again to settle
       let give!: (x: Promise<never>) => void; const early = new Promise<never>((ok) => { give = ok; }); // I310: the error, while the call lock is still held
       r = await Promise.race([early, callLock(key, async (heldCall, end): Promise<CallResult | typeof BUSY> => {
@@ -2224,6 +2228,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here), ...(Number.isSafeInteger(here.height) ? { since: here.height } : {}),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
+    const waited = past.waits?.take() ?? 0, taken = clock.mono(); // I343: from here on every wait has a limit, or the row of untilHandOver()
     if (privateStateId === '') await bringHere(key, contractAddress, request, held);
     await legacyBlocks(contractAddress, privateStateId, request, request);
     // I35 (REPORT §1): calls the wallet refused earlier on this private state are asked about first (and again right
@@ -2256,7 +2261,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       return async () => done({ ...r, found: r.found ?? (seen?.ok ? seen.answer.found : null) ?? { txId: e.txIds![0], status: 'SucceedEntirely' } });
     }
 
-    const before = untilHandOver(entry, here, hereAt); // I54, I330
+    const before = untilHandOver(entry, here, hereAt, waited && waited + clock.mono() - taken); // I54, I330
     const coins = booked(entry, sent); // I120
     let given: Promise<Answer> | undefined; // I49: the wallet's answer to the hand-over, if it ever comes; never rejects
     let handedOver!: () => void; const handed = new Promise<void>((r) => { handedOver = r; });
@@ -2340,6 +2345,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           await checkUntold(key, entry, request, open);
           if (privateStateId === '') await checkBrought(key, contractAddress, request);
           await there;
+          if (opts.lastLook) await before.or(opts.lastLook(entry)); // I344
           // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
           const acctNow = await scopeHere('right before submitting', 'hand-over');
           if (!acctNow.ok) throw otherAccount(acctNow, 'not submitted');
@@ -2762,6 +2768,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * without it: refused, nothing changed.
    */
   async function resolve(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, opts?: ResolveOptions): Promise<ResolveRecord> {
+    if (typeof action === 'object' && action !== null) action = asPressed(action); // I342
     if (typeof action === 'object') assertJournalable(action?.set, 'resolve({ set })'); // I26: before anything is read or written
     const name = typeof action === 'string' ? `'${action}'` : '{ set }';
     if (!seen || typeof seen !== 'object' || typeof seen.id !== 'string' || !seen.id) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen = { id, storedHash } from the reconcile() result or CallNotStoredError that was shown (I32); nothing is changed`);

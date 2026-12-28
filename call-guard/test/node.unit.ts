@@ -152,7 +152,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   await store().forContract(SPEC.contractAddress as any).set('voter', { votes: 5 }); await store().setSigningKey(SPEC.contractAddress as any, key as any); let asked = 0;
   const adopt = async () => { asked++; const old = store(); return { state: await old.forContract(SPEC.contractAddress as any).get('voter'), signingKey: await old.getSigningKey(SPEC.contractAddress as any) as any, journal: null }; };
   for (const n of [6, 7]) { const s = await openNode(w, o), j = await s.join(SPEC, { adopt }); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); assert.equal(said(await j.contract.callTx.vote()), 'ok'); assert.equal(await votes(s), n); assert.deepEqual(await s.vault.getSigningKey(SPEC.contractAddress as any), await store().getSigningKey(SPEC.contractAddress as any)); await s.close(); }
-  assert.equal(asked, 2, 'once to bring it, and once in the next page: did the older version go on meanwhile? (I210)'); assert.deepEqual(await store().forContract(SPEC.contractAddress as any).get('voter'), { votes: 5 }, 'the old store is left as it was');
+  assert.equal(asked, 4, 'once to bring it, once in the next page, and once at each press: did the older version go on meanwhile? (I210, I344)'); assert.deepEqual(await store().forContract(SPEC.contractAddress as any).get('voter'), { votes: 5 }, 'the old store is left as it was');
   ok('I180 data of the official Level store of an older Node app moves in with its signing key, once');
 }
 { // F27: the indexer takes the connection and says nothing: the join of docs/START-NODE.md (cg.join, cg.joinAsNew) ends by itself with a sentence, and leaves nothing behind

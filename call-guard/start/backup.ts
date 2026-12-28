@@ -1017,8 +1017,10 @@ export function createBackups(d: BackupDeps) {
     try {
       const text = await contentOf(file);
       if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) };
-      const code = await readCode(typed);
+      /** I347: a file the app made with the pieces (exportBackup) has a password of its own, which is no recovery code: tried as it was typed, before it is called a typing mistake. This device does not take it as its code. */
+      const drawn = await readCode(typed), own = drawn === null && !opened && typeof typed === 'string' && typed !== '' && await openBox(text, typed).then(() => true, (e) => ((w) => w !== undefined && w !== 'password')((e as { why?: string } | null)?.why)), code = own ? typed : drawn;
       if (code === null) return { ok: false, advice: say({ code: 'backup-code-typo' }) };
+      const under = own ? (await read())?.code ?? (d.code ?? await drawCode()) : code;
       // a request that is over on the chain, and that nobody here has looked at yet, holds nothing up (I271)
       if ((await pendingAll()).entries.length) await settledNow();
       return await locks.request(LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock): Promise<RestoreResult> => {
@@ -1031,7 +1033,7 @@ export function createBackups(d: BackupDeps) {
           const sides = new Map<string, Values>(); // of what parted, for yields() and for what is put aside: nothing of it stays in the report
           const keys = opened ?? await ring(code), context: ImportContext = { password: code, keys, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, knows: (key) => took.has(key), stopped: (id) => !!stopped?.includes(id), networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
-            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code, keys } })); },
+            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code: under, keys } })); },
             verify: async (state, at) => { const slot = `${at.contractAddress} ${at.privateStateId}`; if (at.privateStateId !== undefined) sides.set(slot, { ...sides.get(slot), [at.side]: state }); } };
           let report = await importBackup(text, context);
           /** What an import of this press wrote stays written, whatever the next one says of that key. */
@@ -1070,15 +1072,15 @@ export function createBackups(d: BackupDeps) {
             /** What the store holds now is here already: nothing is unknown any more. */ known_ = !!from && !from.left && !from.gap && s.ok && s.code === 'backup-same';
           // from the store: the code typed is the account's from now on, for it names the place. Else a device that has one of its own keeps it
           const over = from && s.ok ? from : undefined,
-            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(gap ? unheard(c, gap) : c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), code: its,
+            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? (own ? undefined : code); return { ...(s.ok ? without(gap ? unheard(c, gap) : c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), ...(its === undefined ? {} : { code: its }),
             ...(theirs && (c.other || (stock && d.first)) ? { there: isThere(c) && (!c.other || c.other === 'folder') ? true : !!stock && !!d.first && 'maybe' } : {}), ...(by && by.device !== c.device ? { past: after(c.past, by) } : {}),
-            ...(over ? { place: over.at, ...(over.at === 'store' ? { there: true, ...(c.place === 'window' ? { leaves: c.auto ?? {} } : {}) } : {}), ...(over.noted ? { noted: over.noted } : {}), sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: over.device === c.device ? c.past ?? {} : after(c.code === code ? c.past : {}, over) } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(came.length ? { took: [...came, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
+            ...(over ? { place: over.at, ...(over.at === 'store' ? { there: true, ...(c.place === 'window' ? { leaves: c.auto ?? {} } : {}) } : {}), ...(over.noted ? { noted: over.noted } : {}), sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: over.device === c.device ? c.past ?? {} : after(c.code === code ? c.past : {}, over) } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), ...(own ? {} : { holds: !c.holds || holdsAll(holds, now) ? holds : c.holds }), ...(own || over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(came.length ? { took: [...came, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
           if (k.code === code) { const { salt } = JSON.parse(text) as { salt: string }; await setKey(code, { salt, key: await keys(code, salt) }).catch(() => {}); } // I160: what it writes next needs no key drawn
           if (!s.ok) return { ok: false, advice: say(s), report };
           // the file of another app or another contract: brought in, but what this page needs is still not here
           if (s.code === 'restored' && d.missing.size && !report.rows.some((r) => !isKey(r) && d.missing.has(r.target!.contractAddress.toLowerCase()))) s.what = 'restoredOther';
           if (gap) { toldOf.delete(gap); answered.delete(gap); }
-          return { ok: true, advice: say({ ...s, ...(gap ? { when: gap } : {}), notes: [...(gap ? ['madeAt' as const] : []), ...s.notes!, ...(s.code === 'restored' && k.code !== code ? ['ownCode' as const] : [])] }), report };
+          return { ok: true, advice: say({ ...s, ...(gap ? { when: gap } : {}), notes: [...(gap ? ['madeAt' as const] : []), ...s.notes!, ...(s.code === 'restored' && k.code !== undefined && k.code !== code ? ['ownCode' as const] : [])] }), report };
         } finally {
           restoringHere = false;
           if (mark !== 'stays') await keep((k) => (k.restoring ? { ...without(k, 'restoring'), ...(mark === 'before' && before ? { restoring: before } : {}) } : undefined));

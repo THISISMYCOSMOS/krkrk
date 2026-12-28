@@ -12,6 +12,8 @@ import type { StateLock } from '../src/guard.ts';
 import { oddHash } from '../vault/hash.ts';
 import { ABSENT, H, OPAQUE, VaultOutdatedError, type Vault } from '../vault/index.ts';
 import { stepOf } from '../portable/format.ts';
+import { asPressed } from '../src/core/request.ts';
+import { answered } from './soon.ts';
 
 /** (state, from) => the state in this version's shape. from: the version it was stored by, 0 when that gave none. Without calls of the contract or writes of this state. */
 export type Migrate = (state: any, from: number) => unknown;
@@ -62,7 +64,7 @@ export function createVersions(d: { vault: Vault }) {
         await lock.alone();
         const mark = (x: unknown) => { const h = H(x); return h === OPAQUE ? oddHash(x) : h; };
         const stored = await vault.forContract(address).get(id), was = mark(stored); let next: unknown;
-        try { next = await migrate(stored, from); } // (what the store gives is a copy)
+        try { next = asPressed(await answered(Promise.resolve(migrate(stored, from)), 'migrate()', 30_000)); /* I342, I343 */ } // (what the store gives is a copy)
         catch (cause) { throw new MigrateError(`threw ${String((cause as Error | undefined)?.name ?? typeof cause).slice(0, 40)}`, { cause }); }
         if (next === null || next === undefined) throw new MigrateError('gave nothing back: return the whole private state');
         const hash = H(next); if (hash === OPAQUE) throw new MigrateError('gave a value that no journal and no backup can hold');

@@ -141,9 +141,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "b.call.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.s-old]",
+   "says": "waiting previous-call-open > needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "b.call.v-silent": {
    "status": "kept",
@@ -338,9 +339,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "b.plain.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.s-old]",
+   "says": "waiting previous-call-open > ok"
   },
   "b.plain.v-silent": {
    "status": "kept",
@@ -535,9 +537,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "b.batch.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.s-old]",
+   "says": "waiting previous-call-open > needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "b.batch.v-silent": {
    "status": "kept",
@@ -732,8 +735,8 @@
   },
   "b.deploy.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "b.deploy.v-silent": {
    "status": "kept",
@@ -894,10 +897,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-device]",
-   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)",
-   "also": [
-    "(taken over: backup-older)"
-   ]
+   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "b.key.p-account": {
    "status": "kept",
@@ -909,10 +909,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.p-spell]",
-   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)",
-   "also": [
-    "(taken over: backup-older)"
-   ]
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "b.key.p-fresh": {
    "status": "kept",
@@ -933,9 +930,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)"
   },
   "b.key.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.s-old]",
+   "says": "ok > (opened: authority-replaced)"
   },
   "b.key.v-silent": {
    "status": "kept",
@@ -1130,8 +1128,8 @@
   },
   "b.pay.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "b.pay.v-silent": {
    "status": "kept",
@@ -1190,10 +1188,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.cut-before]",
-   "says": "(opened: steps-left) > ok",
-   "also": [
-    "(opened: checking)"
-   ]
+   "says": "(opened: steps-left) > ok"
   },
   "b.steps.cut-after": {
    "status": "kept",
@@ -1329,9 +1324,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > ok"
   },
   "b.steps.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.s-old]",
+   "says": "1: waiting previous-call-open > 1: needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "b.steps.v-silent": {
    "status": "kept",
@@ -1526,9 +1522,10 @@
    "says": "no file state-missing > (place: backup-ready)"
   },
   "b.backup.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.s-old]",
+   "says": "state-missing > (moved: backup-made)"
   },
   "b.backup.v-silent": {
    "status": "kept",
@@ -1723,9 +1720,10 @@
    "says": "restored > already-done saved"
   },
   "b.restore.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.s-old]",
+   "says": "restored > (join: changed-elsewhere) > not-sent backup-gap > ok"
   },
   "b.restore.v-silent": {
    "status": "kept",
@@ -2300,9 +2298,10 @@
    "says": "(nothing)"
   },
   "b.recover.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.s-old]",
+   "says": "(previous-call-open)"
   },
   "b.recover.v-silent": {
    "status": "kept",
@@ -2498,8 +2497,8 @@
   },
   "b.result.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "b.result.v-silent": {
    "status": "kept",
@@ -2687,7 +2686,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.cancel.s-fail]",
-   "says": "(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.s-wiped": {
    "status": "kept",
@@ -2697,8 +2696,8 @@
   },
   "b.cancel.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "b.cancel.v-silent": {
    "status": "kept",
@@ -2737,9 +2736,10 @@
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.a-types": {
-   "status": "never",
-   "why": "그만두기는 앱의 값을 받지도 저장하지도 않아요",
-   "at": "start/index.ts :: cancel"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.a-types]",
+   "says": "ok > (row: not-sent-yet) > (opened: nothing) > not-sent cancelled again > ok"
   },
   "b.cancel.a-over": {
    "status": "kept",
@@ -2756,10 +2756,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.cut-before]",
-   "says": "(opened: checking) > already-done saved",
-   "also": [
-    "(told: saved)"
-   ]
+   "says": "(opened: checking) > already-done saved"
   },
   "b.docs.cut-after": {
    "status": "kept",
@@ -2897,9 +2894,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "b.docs.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.s-old]",
+   "says": "waiting previous-call-open > needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "b.docs.v-silent": {
    "status": "kept",
@@ -3094,9 +3092,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.call.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.s-old]",
+   "says": "waiting previous-call-open > needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "n.call.v-silent": {
    "status": "kept",
@@ -3292,9 +3291,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "n.plain.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.s-old]",
+   "says": "waiting previous-call-open > ok"
   },
   "n.plain.v-silent": {
    "status": "kept",
@@ -3490,9 +3490,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.batch.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.s-old]",
+   "says": "waiting previous-call-open > needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "n.batch.v-silent": {
    "status": "kept",
@@ -3688,8 +3689,8 @@
   },
   "n.deploy.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "n.deploy.v-silent": {
    "status": "kept",
@@ -3851,10 +3852,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-device]",
-   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)",
-   "also": [
-    "(taken over: backup-older)"
-   ]
+   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "n.key.p-account": {
    "status": "kept",
@@ -3866,10 +3864,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-spell]",
-   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)",
-   "also": [
-    "(taken over: backup-older)"
-   ]
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
   },
   "n.key.p-fresh": {
    "status": "kept",
@@ -3890,9 +3885,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)"
   },
   "n.key.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.key.s-old]",
+   "says": "ok > (opened: authority-replaced)"
   },
   "n.key.v-silent": {
    "status": "kept",
@@ -4088,8 +4084,8 @@
   },
   "n.pay.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "n.pay.v-silent": {
    "status": "kept",
@@ -4149,10 +4145,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.cut-before]",
-   "says": "(opened: steps-left) > ok",
-   "also": [
-    "(opened: checking)"
-   ]
+   "says": "(opened: steps-left) > ok"
   },
   "n.steps.cut-after": {
    "status": "kept",
@@ -4288,9 +4281,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > ok"
   },
   "n.steps.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.steps.s-old]",
+   "says": "1: waiting previous-call-open > 1: needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "n.steps.v-silent": {
    "status": "kept",
@@ -4486,9 +4480,10 @@
    "says": "no file state-missing > (place: backup-ready)"
   },
   "n.backup.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.s-old]",
+   "says": "state-missing > (moved: backup-made)"
   },
   "n.backup.v-silent": {
    "status": "kept",
@@ -4684,9 +4679,10 @@
    "says": "restored > already-done saved"
   },
   "n.restore.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.s-old]",
+   "says": "restored > (join: changed-elsewhere) > not-sent backup-gap > ok"
   },
   "n.restore.v-silent": {
    "status": "kept",
@@ -5090,11 +5086,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.t-both]",
-   "says": "ok > joined > (restored: restored)",
-   "also": [
-    "(restored: previous-call-open)",
-    "(again: restored)"
-   ]
+   "says": "ok > joined > (restored: restored)"
   },
   "n.first.t-frozen": {
    "status": "kept",
@@ -5266,9 +5258,10 @@
    "says": "(nothing)"
   },
   "n.recover.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.s-old]",
+   "says": "(previous-call-open)"
   },
   "n.recover.v-silent": {
    "status": "kept",
@@ -5465,8 +5458,8 @@
   },
   "n.result.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "n.result.v-silent": {
    "status": "kept",
@@ -5655,7 +5648,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.s-fail]",
-   "says": "(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "n.cancel.s-wiped": {
    "status": "kept",
@@ -5665,8 +5658,8 @@
   },
   "n.cancel.s-old": {
    "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "why": "앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요",
+   "at": "start/older.ts :: Nothing is made or changed by looking"
   },
   "n.cancel.v-silent": {
    "status": "kept",
@@ -5705,9 +5698,10 @@
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "n.cancel.a-types": {
-   "status": "never",
-   "why": "그만두기는 앱의 값을 받지도 저장하지도 않아요",
-   "at": "start/index.ts :: cancel"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.cancel.a-types]",
+   "says": "ok > (row: not-sent-yet) > (opened: nothing) > not-sent cancelled again > ok"
   },
   "n.cancel.a-over": {
    "status": "kept",
@@ -5725,10 +5719,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.cut-before]",
-   "says": "(opened: checking) > (told: saved)",
-   "also": [
-    "already-done saved"
-   ]
+   "says": "(opened: checking) > (told: saved)"
   },
   "n.docs.cut-after": {
    "status": "kept",
@@ -5866,9 +5857,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.docs.s-old": {
-   "status": "never",
-   "why": "0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, \"옮겨 오기\"와 \"처음 참여\" 줄이 봐요",
-   "at": "vault/vault.ts :: another version of call-guard has written this store"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.s-old]",
+   "says": "waiting previous-call-open > needs-person changed-elsewhere > (opened: nothing) > ok"
   },
   "n.docs.v-silent": {
    "status": "kept",

@@ -14,6 +14,7 @@
 //   - one deployment at a time per private state id, in all tabs, and none while an earlier one is unheard of (I63);
 //   - one the wallet refused, pressed again, goes on as the same contract in a new transaction (start/again.ts, I73).
 import { listAll } from '../src/core/again.ts';
+import type { Waits } from './waits.ts';
 import type { Press, ToldLog } from '../src/told.ts';
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { badProviders, ofContract } from '../src/providers.ts';
@@ -25,6 +26,7 @@ import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
 import { forPerson, type Closing, type ClosingGuard } from './closing.ts';
 import { answered } from './soon.ts';
+import { asPressed } from '../src/core/request.ts';
 import type { AuthorityTools } from './authority.ts';
 import { checkVersion } from './version.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
@@ -305,7 +307,7 @@ export function createDeploys(d: DeployDeps) {
     return { ok: false, ...adviceForError(e, ctx), error };
   };
 
-  async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }, pressed: Press): Promise<DeployOutcome> {
+  async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }, pressed: Press, w?: Waits): Promise<DeployOutcome> {
     const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
     let address = '', on: string | undefined /* the record this press goes on with (I73) */, ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
@@ -316,12 +318,12 @@ export function createDeploys(d: DeployDeps) {
       const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === id); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
       const refused = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
 
-      const tx = await d.build(ofContract(d.providers, spec.providers), {
+      const build = d.build(ofContract(d.providers, spec.providers), {
         compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec.initialPrivateState }), ...(spec.args !== undefined ? { args: spec.args } : {}),
         ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
         ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
-      });
-      let at = tx?.public?.contractAddress; const first = tx?.private?.initialPrivateState; let ours = { v: 1, signingKey: tx?.private?.signingKey, ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
+      }), tx = await (w ? w.or(build) : build); // I343: midnight-js reads the files of the contract here, without a limit
+      let at = tx?.public?.contractAddress; const first = asPressed(tx?.private?.initialPrivateState) /* (a constructor may give the app's own object) */; let ours = { v: 1, signingKey: asPressed(tx?.private?.signingKey), ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
       if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
       if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
       if (plain !== (first === undefined || first === null)) throw named('InvalidArgumentError', plain ? 'the constructor made a private state, but deploy() got no privateStateId to store it under; not sent'
@@ -365,7 +367,7 @@ export function createDeploys(d: DeployDeps) {
         if (typeof finalized === 'object' && finalized !== null) { goesPast.set(finalized, past); if (again) goesOn.set(finalized, again.was); }
       };
       address = at;
-      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : tx.private.unprovenTx, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
+      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : tx.private.unprovenTx, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
     } catch (error) {
       if (on) await d.notGone?.(on).catch(() => {});
       if (error instanceof Stopped) return error.no;
@@ -386,7 +388,7 @@ export function createDeploys(d: DeployDeps) {
   }
 
   return {
-    async deploy(spec: DeploySpec, pressed = d.told.press()): Promise<DeployOutcome> {
+    async deploy(spec: DeploySpec, pressed = d.told.press(), w?: Waits): Promise<DeployOutcome> {
       if (!spec || typeof spec !== 'object' || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId || hasNoState(spec.privateStateId))) || !spec.compiledContract) throw new Error('call-guard/start: deploy({ compiledContract, privateStateId, initialPrivateState, args? })');
       if ((spec.privateStateId === undefined) !== (spec.initialPrivateState === undefined || spec.initialPrivateState === null)) throw new Error('call-guard/start: deploy() needs privateStateId and initialPrivateState together, or neither (a contract without private state)');
       if ((spec.privateStateId === undefined) !== (typeof spec.kind === 'string' && spec.kind !== '')) throw new Error("call-guard/start: deploy() needs kind: a short name of this kind of contract, exactly when it has no privateStateId");
@@ -398,8 +400,8 @@ export function createDeploys(d: DeployDeps) {
       try {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without deployJournal, so a deployment could not be recorded; not sent');
-        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun, pressed)
-          : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
+        return await d.during(() => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? run(spec, journal, begun, pressed, w)
+          : Promise.resolve(no({ advice: deploymentAdvice('previous-call-open', ctx, '', 'deployRunning'), sendAgain: false }, named('DeploymentOpenError', 'another deployment with this private state id is running (this page or another tab); this one was not sent'))))));
       } catch (error) { return notSent(error); } finally { running--; making.delete(begun.slot); seen?.over(begun.slot); }
     },
     settle, view, quiet, look, tag,

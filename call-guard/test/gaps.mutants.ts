@@ -61,7 +61,7 @@ const MUTATIONS: Mutation[] = [
   one('G25', 'I202', '그만두기가 지갑 줄을 안 놓음 (다음 누름이 끝없이 기다림)', cells('b.key.w-silent'), A, " void stopped.then(asked.stop);", ""),
   one('G26', 'I203', '인덱서가 말이 없으면 끝없이 기다림: 참여', ['test/situations.more.unit.ts b.first.t-over'], 'start/soon.ts', "else no(new NoAnswerError(what, ms));", "else void no;"),
   one('G27', 'I203', '인덱서가 말이 없으면 끝없이 기다림: 계약이 있는지', ['test/adopt.unit.ts'], S, "await answered(reads.ask(async () => pdp.queryContractState(address)), 'whether the contract is there', reads.silent() ? 2_000 : t.startMs ?? 10_000);", "await pdp.queryContractState(address);"),
-  one('G28', 'I204', '앱이 안 읽은 서명 키를 덮어씀', cells('b.key.a-over'), V, "{ await put(signingSlot(addrOf(a)), k); }", "{ await change(signingSlot(addrOf(a)), () => k); }"),
+  one('G28', 'I204', '앱이 안 읽은 서명 키를 덮어씀', cells('b.key.a-over'), V, "{ await put(signingSlot(addrOf(a)), asPressed(k)); }", "{ await change(signingSlot(addrOf(a)), () => k); }"),
   one('G29', 'I204', '앱이 안 읽은 서명 키를 지움', COPIES, V, "{ over(signingSlot(addrOf(a)), { meta, state }); return null; }", "{ void state; void meta; return null; }"),
   one('G30', 'I204', '덮어쓰는 가져오기는 안 읽었어도 됨', COPIES, V, "if (o?.conflictStrategy === 'overwrite') over?.(slot, r);", "void r;"),
   one('G31', 'I204', '앱의 비우기가 우리 기록까지 지움', COPIES, V, "&& !own(e.privateStateId)) await change", ") await change"),

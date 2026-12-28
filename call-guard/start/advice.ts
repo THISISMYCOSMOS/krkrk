@@ -649,6 +649,11 @@ export const SAY = {
     ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
     en: 'The deployment you started before is still being checked, so this one was not sent. You are told how the earlier one ended once it is done.',
   },
+  /** Another press of it is at work right now, here or in another tab: it may have sent nothing yet (I343). */
+  deployRunning: {
+    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽에서 멈춘 뒤 다시 눌러 주세요. 그 탭을 닫아도 돼요.',
+    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there, and press again. You can also close that tab.',
+  },
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
     en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
@@ -684,8 +689,8 @@ export const SAY = {
     en: 'An earlier request that was said to be refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
   },
   nothingToBackUp: {
-    ko: '이 기기에는 아직 비공개 데이터가 없어서 백업 파일을 만들지 않았어요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
-    en: 'There is no private data on this device yet, so no backup file was made. If you have a backup file from before, please restore it.',
+    ko: '여기에 보관된 비공개 데이터가 아직 없어서 백업 파일을 만들지 않았어요. 이 앱을 전부터 썼다면 앱에서 데이터를 먼저 열고 다시 눌러 주세요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'No private data is kept here yet, so no backup file was made. If you used this app before, please open your data in it first and press again. If you have a backup file from before, please restore it.',
   },
   partialForGood: {
     ko: '이 기기의 데이터 일부는 백업 파일에 넣지 못했어요. 파일을 저장하고, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
@@ -853,6 +858,16 @@ export const SAY = {
     ko: '이 앱의 예전 버전이 보낸 요청이 아직 정리되지 않아서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 예전 버전이 열린 탭이 있으면 끝날 때까지 기다린 뒤 다시 열어 주세요. 그래도 같으면 앱 운영자에게 알려 주세요.',
     en: 'A request of the older version of this app is not finished yet, so this was stopped; nothing was sent or changed. If the older version is open in another tab, wait until it is done and open this again. If it says the same again, please tell the app\'s team.',
   },
+  /** The same, at a press: the older version is open beside this page (I344). */
+  oldCallsPress: {
+    ko: '이 앱의 예전 버전에서 보낸 요청이 아직 끝나지 않아서 지금 누른 것은 보내지 않았어요. 같은 요청이면 두 번 될 수 있어요. 예전 버전이 열린 탭이 있으면 거기서 끝날 때까지 기다렸다가 다시 눌러 주세요. 그래도 같으면 앱 운영자에게 알려 주세요.',
+    en: 'A request sent from the older version of this app is not finished yet, so what you pressed now was not sent: if it is the same request, it would be done twice. If the older version is open in another tab, wait until it is done there and press again. If it says the same again, please tell the app\'s team.',
+  },
+  /** 'changed-elsewhere', at a press: the older version went on by itself since this page was opened (I344). */
+  oldAppMeanwhile: {
+    ko: '이 페이지를 연 뒤에 이 앱의 예전 버전에서도 요청을 보내서, 지금 누른 것은 보내지 않았어요. 예전 버전이 열린 탭을 닫고 이 페이지를 새로 고치면 어느 쪽 데이터로 이어 갈지 고를 수 있어요.',
+    en: 'The older version of this app was used too after this page was opened, so what you pressed now was not sent. Close the tab of the older version and reload this page: then you can choose which data to go on with.',
+  },
   oldCallsUnread: {
     ko: '이 앱의 예전 버전이 보낸 요청의 기록을 읽지 못해서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 그냥 이어 가면 이미 된 요청을 한 번 더 보낼 수 있어요. 이 페이지를 새로 고치고, 그래도 같으면 앱 운영자에게 알려 주세요.',
     en: 'What the older version of this app had sent could not be read, so this was stopped; nothing was sent or changed. Going on without it could send a request twice. Please reload this page, and if it says the same again, tell the app\'s team.',
@@ -861,6 +876,21 @@ export const SAY = {
   oldAppUsed: {
     ko: '이 앱의 예전 판에서 그 뒤에 한 일이 이 기기에 따로 저장돼 있어요. 둘은 합칠 수 없어서 멈췄고, 아무것도 바꾸지 않았어요. 어느 쪽으로 이어 갈지 골라 주세요. 고르는 버튼이 없으면 앱 운영자에게 알려 주세요.',
     en: 'What was done later in the older version of this app is stored apart on this device. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
+  },
+  /** 'changed-elsewhere', from join({ adopt }): the data here came another way (a backup restored first), and the old store holds something else (I347). */
+  oldAppApart: {
+    ko: '이 기기의 데이터와 이 앱의 예전 판에 남아 있는 데이터가 서로 달라요. 둘은 합칠 수 없어서 멈췄고, 아무것도 바꾸지 않았어요. 어느 쪽으로 이어 갈지 골라 주세요. 고르는 버튼이 없으면 앱 운영자에게 알려 주세요.',
+    en: 'The data on this device and the data left by the older version of this app are not the same. The two cannot be put together, so this was stopped and nothing was changed. Please choose which one to go on with; if there is no button for it, tell the app\'s team.',
+  },
+  /** 'authority-checking', at a press: another press of it is at work, here or in another tab, and may have sent nothing yet (I343). */
+  authorityRunning: {
+    ko: '먼저 누른 키 바꾸기가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽에서 멈춘 뒤 다시 눌러 주세요.',
+    en: 'A key replacement you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there, and press again.',
+  },
+  /** 'authority-elsewhere': nothing of this contract was ever kept here, so it says nothing of another device yet (I347). */
+  keyNotOpened: {
+    ko: '이 기기에는 아직 이 계약의 데이터도, 계약을 관리하는 키도 없어요. 이 앱에서 전에 쓰던 계약이면 그 계약을 먼저 열고 다시 눌러 주세요. 다른 기기에서 쓰던 계약이면 거기서 만든 백업 파일로 복구해 주세요. 지금은 아무것도 보내지 않았어요.',
+    en: 'This device has neither data of this contract yet nor the key that manages it. If you used this contract in this app before, please open it first and press again. If you used it on another device, please restore a backup file made there. Nothing was sent.',
   },
   networkRestarted: {
     ko: '이 백업은 네트워크가 새로 시작되기 전의 것이라 지금 네트워크에서는 쓸 수 없고, 아무것도 바꾸지 않았어요. 버리지는 말고, 지금 네트워크에서는 처음부터 새로 시작해 주세요.',
@@ -1187,7 +1217,7 @@ const BY_NAME: Record<string, AdviceCode> = {
   ExportOfflineError: 'network-down', ImportOfflineError: 'network-down',
   NoAnswerError: 'network-down', TimeoutError: 'network-down',
   TurnCancelledError: 'cancelled', // I171: a key change that was cancelled while it waited for the wallet
-  OnceConfigError: 'app-bug', PatchStateError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
+  OnceConfigError: 'app-bug', StepElsewhereError: 'app-bug', PatchStateError: 'app-bug', BatchError: 'app-bug', VaultUnreadOverwriteError: 'app-bug', JournalValueError: 'app-config',
   QuotaExceededError: 'storage-full', SecurityError: 'storage-unavailable', UnknownError: 'storage-unavailable',
 };
 /** They only say that a read or a write failed: a cause that says why wins (I240). */
@@ -1248,7 +1278,7 @@ const FIRST: Partial<Record<AdviceCode, First>> = {
   'wallet-refused': 'wallet', 'wallet-locked': 'wallet', 'wallet-disconnected': 'wallet', 'wallet-permission': 'wallet', 'not-enough-funds': 'wallet',
 };
 const FIRST_OF: Partial<Record<keyof typeof SAY, First | undefined>> = {
-  notWritten: undefined, otherDevice: 'takeOver', apart: 'takeOver', otherLost: 'takeOver', oldAppUsed: 'person', accountChanged: 'wallet', walletOtherNetwork: 'wallet', walletNetwork: 'wallet',
+  notWritten: undefined, otherDevice: 'takeOver', apart: 'takeOver', otherLost: 'takeOver', oldAppUsed: 'person', oldAppApart: 'person', accountChanged: 'wallet', walletOtherNetwork: 'wallet', walletNetwork: 'wallet',
 };
 const firstOf = (code: AdviceCode, what?: keyof typeof SAY): { first?: First } => { const first = what !== undefined && Object.hasOwn(FIRST_OF, what) ? FIRST_OF[what] : FIRST[code]; return first === undefined ? {} : { first }; };
 const show = (code: AdviceCode, c: AdviceContext): Advice => ({ kind: 'show', code, text: textOf(code, c.lang), ...firstOf(code) });
@@ -1486,10 +1516,12 @@ export function adviceForVersion(error: unknown, c: AdviceContext): Advice | und
 export const versionWaits = (c: AdviceContext): Advice => { const a = saying(show('previous-call-open', c), 'versionWaits', c); return { ...a, text: inMinutes(a.text, c.minutes ?? 12) }; };
 
 /** I180: the old store could not be read (start/adopt.ts). */
-export const oldStoreChanged = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppUsed', c);
+export const oldStoreChanged = (c: AdviceContext, never = false): Advice => saying(show('changed-elsewhere', c), never ? 'oldAppApart' : 'oldAppUsed', c);
 export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-failed', c), 'adoptFailed', c);
 /** I280 (start/adopt.ts). */
-export const oldCalls = (c: AdviceContext, unread: boolean): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), 'oldCallsOpen', c));
+export const oldCalls = (c: AdviceContext, unread: boolean, press = false): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), press ? 'oldCallsPress' : 'oldCallsOpen', c));
+/** I344: at a press: the older version of the app was used after this page had joined, and its data went on without this one's. */
+export const oldAppSent = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppMeanwhile', c);
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { ACTS, HOUR, OTHER, PayDevice, SPEC, api, block, codeOf, doc, edit, expire, joined, noDust, rawVault, otherSchema, rejected, sentence, stateKept, statuses, until, upgraded, wait, type Page, ACCOUNT, FRESH, KINDS, NO_KIND, SPELLED, spelled } from './situations.fixture.ts';
 import { cells, type Cell, type Job } from './situations.run.ts';
 import { SHIPPED, X } from './situations.x.ts';
+import { adopting, oldAppOf, pieces } from './situations.old.ts';
 import { PW } from './deploy.fixture.ts';
 import * as core from '../src/index.ts';
 import { fakeProviders } from './start.fixture.ts';
@@ -20,19 +21,6 @@ const stateOf = (p: Page) => rawVault(p.s.vault).forContract(SPEC.contractAddres
 const fresh = (x: X, o: { store?: boolean } = {}) => x.w.page(new PayDevice(x.w.bank), o);
 const throwing = (x: X, e: () => Error, what: string) => () => { x.w.hit(what); throw e(); };
 
-/** Where the app before the start path kept its journal (test/situations.node.unit.ts: a folder). A function that opens it again. */
-export const OWN = { journal: (): (() => core.JournalStore) => { const j = new core.MemoryJournalStore(); return () => j; } };
-let turn: Promise<unknown> = Promise.resolve(); // (the guard of one process does one request of a private state at a time, whichever journal it has)
-/** s-old (I280): an app that had call-guard's pieces, createCallGuard over a journal and a store of its own. It died with a request in a block and nobody told. finish(): it is opened once more, as the developer is told to do. */
-const pieces = (x: X): ReturnType<typeof piecesOf> => { const p = turn.then(() => piecesOf(x)); turn = p.catch(() => {}); return p; };
-async function piecesOf(x: X) {
-  const { w } = x, f = new Fault(), hooks = w.hooksOf(w.d, f), journal = OWN.journal(), env = w.env(w.d, f, hooks) as any; let state: any = { votes: 0, secret: 's' }, deaf = false;
-  const store = { forContract: () => ({ get: async () => structuredClone(state), set: async (_: string, v: unknown) => { state = structuredClone(v); } }), setContractAddress() {} };
-  const guard = () => core.createCallGuard({ ...fakeProviders(w.io, hooks), privateStateProvider: store } as any, { journal: journal(), scope: f.account, chain: { ...env.chain, observe: async (ids: string[]) => { if (deaf) throw new Error('fetch failed'); return env.chain.observe(ids); } }, sdk: env.sdk, waitMs: 40, pollMs: 2, ttlMarginMs: 1_000, refusedSettleMs: 5 } as any);
-  const g = guard(), call = (circuitId: string, args: unknown[]) => g.callTx({ compiledContract: {}, contractAddress: SPEC.contractAddress, privateStateId: SPEC.privateStateId, circuitId, args } as any);
-  await call('vote', [9n]); f.relayed = () => { deaf = true; w.hit('an open entry of the old journal'); }; await call('reveal', [1n]).then(() => assert.fail('it heard'), () => {}); assert.equal(x.sum(), 1, 'it is in a block');
-  return { give: async () => ({ state: structuredClone(state), signingKey: KEY5, journal: journal() }), finish: async () => { deaf = false; const h = guard(); for (const r of await h.reconcile()) if (r.entry) await h.acknowledge(r.key, { id: r.entry.id }).catch(() => {}); assert.equal((await h.pending()).entries.length, 0); assert.equal(state.votes, 2); } };
-}
 /** Leaves x.p in the situation, with the request reveal(1) as far as it got. A function given back ends what is still running. */
 const STRUCK: Record<string, (x: X) => Promise<void | (() => Promise<unknown>)>> = {
   async 'cut-before'(x) { await x.start(); await x.cut('before'); await x.again(); },
@@ -150,8 +138,8 @@ const JOIN: Record<string, (x: X, r: Join) => Promise<void>> = {
   async 's-wiped'(x, r) { await x.start(); assert.ok((await x.press()).ok); await wait(30); x.p.s.stop(); x.p.closed = true; x.p = await fresh(x); x.w.hit('nothing is left'); const j: any = await x.p.s.join(SPEC); assert.ok(!j.ok); x.say(`(join: ${j.advice.code})`); sentence(j.advice); assert.ok((await go(x, r)).ok); const back = await x.p.s.restoreBackup(null, x.w.code); x.say(`(then restored: ${back.advice.code})`); await comesIn(x, r, x.p, back); },
   /** While the journal of before has an open request nothing goes past it, and nothing is written; once that app has finished it, its data comes in with what the request did. */
   async 's-old'(x, r) {
-    const o = await pieces(x); x.p = await x.w.page(); x.w.code = await x.w.p.ready(x.p.s); for (const k of r === 'first' ? ['adopt', 'first'] as const : ['adopt'] as const) { const no = await go(x, k, x.p, k === 'adopt' ? o.give : { votes: 0, secret: 'of a new person' }); assert.ok(!no.ok, 'the old journal was left behind'); } assert.equal((await rawVault(x.p.s.vault).list()).entries.length, 0, 'something was written'); assert.equal(x.w.all().length, 2);
-    await o.finish(); let j = await go(x, 'adopt', x.p, o.give); assert.ok(j.ok); if (r === 'first') { j = await go(x, 'first', x.p, { votes: 0, secret: 'of a new person' }); assert.ok(j.ok); } assert.equal((await stateOf(x.p)).votes, 2, 'written over'); x.p.c = j.contract; const q = await x.press(x.p, 2); assert.ok(q.ok, codeOf(q)); await x.end(x.p, 1, 2);
+    const o = await pieces(x, KEY5); x.p = await x.w.page(); x.w.code = await x.w.p.ready(x.p.s); for (const k of r === 'first' ? ['adopt', 'first'] as const : ['adopt'] as const) { const no = await go(x, k, x.p, k === 'adopt' ? o.give : { votes: 0, secret: 'of a new person' }); assert.ok(!no.ok, 'the old journal was left behind'); } assert.equal((await rawVault(x.p.s.vault).list()).entries.length, 0, 'something was written'); assert.equal(x.w.all().length, 2);
+    await o.finish(); assert.equal(o.state.votes, 2); let j = await go(x, 'adopt', x.p, o.give); assert.ok(j.ok); if (r === 'first') { j = await go(x, 'first', x.p, { votes: 0, secret: 'of a new person' }); assert.ok(j.ok); } assert.equal((await stateOf(x.p)).votes, 2, 'written over'); x.p.c = j.contract; const q = await x.press(x.p, 2); assert.ok(q.ok, codeOf(q)); await x.end(x.p, 1, 2);
   },
   async 't-late'(x, r) { // the network answers this joining only after a restore has brought the person's data
     await x.start(); assert.ok((await x.press()).ok); await wait(30); let answer!: () => void; const slow = new Promise<void>((y) => { answer = y; }), find = (x.w.env(x.p.d, x.f, {}) as any).find, b = await x.w.page(new PayDevice(x.w.bank), { env: { find: async (...a: any[]) => { x.w.hit('asked, no answer yet'); await slow; return find(...a); } } }), p = go(x, r, b); await until('it is asked', () => x.w.hits > 0); const back = b.s.restoreBackup(null, x.w.code); await wait(20); answer(); await p; const y = await back; x.say(`(restored: ${y.advice.code})`); await comesIn(x, r, b, y);
@@ -165,6 +153,26 @@ const JOIN: Record<string, (x: X, r: Join) => Promise<void>> = {
     const y = new X(CALL, x.cell); y.p = await y.w.page(); x.w.hit('a function'); assert.equal((await go(x, r, y.p, given(NO_KIND))).advice.code, 'app-config'); assert.equal(await stateOf(y.p), null); assert.ok((await go(x, r, y.p)).ok); await isThere(y, r, y.p); y.w.stop();
   },
   async 'a-over'(x, r) { x.p = await x.w.page(); assert.ok((await go(x, r)).ok); await x.again({ attach: false }); let e: any; await x.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress).set(SPEC.privateStateId, { votes: 0, secret: 'fresh' }).catch((y: any) => { e = y; }); x.w.hit('the app writes over it'); assert.ok(e, 'written over'); const j = await go(x, r, x.p, r === 'first' ? { votes: 0, secret: 'once more' } : { state: { votes: 1, secret: 'another' }, signingKey: KEY5, journal: null }) as any; if (r === 'adopt') { assert.ok(!j.ok, 'the old store has something else now (I210)'); assert.ok((await j.choose('here')).ok); } else assert.ok(j.ok); await isThere(x, r); },
+};
+
+/** s-old (I344, I347): what the old app has, met by the rows that are no request and no joining. */
+const OLD_APP: Record<string, (x: X) => Promise<void>> = {
+  /** Before the data came over there is no file, and the sentence says where the data is; afterwards the file has it. */
+  async backup(x) {
+    const o = await pieces(x, KEY5); await o.finish(); x.p = await x.w.page(); const no = await x.p.s.makeBackup(); assert.ok(!no.ok); sentence(no.advice); x.say(no.advice.code); assert.equal(no.advice.code, 'state-missing'); assert.match(no.advice.text, /open your data in it first/);
+    x.w.code = await x.w.p.ready(x.p.s); const last = adopting(x, o); await joined(x.p, false); assert.ok(last.j.ok); const file = await x.p.s.makeBackup(); x.say(`(moved: ${file.advice.code})`); assert.ok(file.ok); await worth(x, file.file, 'the file made after the move');
+  },
+  /** A backup of this device comes back before the first joining here, and the old store has gone on from it: nobody passes it over. */
+  async restore(x) {
+    const o = await oldAppOf(x, KEY5); await o.call('vote', [9n]); x.p = await x.w.page(); x.w.code = await x.w.p.ready(x.p.s); adopting(x, o); await joined(x.p, false); await wait(60); const file = await x.p.s.makeBackup(); assert.ok(file.ok);
+    await o.lose('reveal', [1n]); await o.finish(); assert.equal(o.state.votes, 2); const b = x.p = await fresh(x), r = await b.s.restoreBackup(file.file, x.w.code); x.say(r.advice.code); assert.ok(r.ok, r.advice.text); const last = adopting(x, o, undefined, b);
+    await joined(b, false).then(() => assert.fail('the old store has newer data, and nobody said so'), (e) => { if (!last.j) throw e; }); x.say(`(join: ${last.j.advice.code})`); assert.equal(last.j.advice.code, 'changed-elsewhere'); sentence(last.j.advice); assert.ok((await last.j.choose('old')).ok); await joined(b, false); const asked = await x.press(b, 2); assert.equal(asked.advice?.code, 'backup-gap', 'once, as after every file'); const q = await x.press(b, 2); assert.ok(q.ok, codeOf(q)); await x.end(b, 1, 2);
+  },
+  /** Looking again names what the old app has under way, for as long as it is; and does nothing of its own with it. */
+  async recover(x) {
+    const o = await oldAppOf(x, KEY5); await o.call('vote', [9n]); x.p = await x.w.page(); x.w.code = await x.w.p.ready(x.p.s); adopting(x, o); await joined(x.p, false); await o.lose('reveal', [1n]); const n = x.w.all().length, rows = await x.p.s.recover(); for (const r of rows) sentence(r.advice); x.say(`(${rows.map((r) => r.advice.code).join(', ') || 'nothing'})`);
+    assert.deepEqual(rows.map((r) => r.advice.code), ['previous-call-open']); assert.equal(x.w.all().length, n); await o.finish(); assert.deepEqual(await x.p.s.recover(), [], 'it is over'); assert.equal(o.state.votes, 2);
+  },
 };
 
 /** Stopping a request: it waits in the wallet's window (or for the proof), and the situation comes. */
@@ -197,10 +205,11 @@ const STOP: Record<string, (x: X, s: { p: Promise<any>; answer(): void; refuse(e
   async 't-both'(x, s) { await Promise.all([s.row.cancel(), x.p.s.recover(), x.p.s.makeBackup(), x.p.s.setUpBackup()]); x.w.hit('beside a recovery and a backup'); },
   async 't-frozen'(x, s) { edit(x.w.io, (w) => { w.chainTime += 3 * HOUR; }); x.w.hit('three hours later'); await s.row.cancel(); },
   async 't-over'(x, s) { const waited = timed(); x.w.hit('timed'); await s.row.cancel(); await s.p; assert.ok(waited() < 1_000, `it took ${Math.round(waited())} ms`); },
+  async 'a-types'(x, s) { x.w.hit('a Map, a Set, a Date and others in the state and in what the request makes of it'); await s.row.cancel(); await s.p; const v = await stateOf(x.p); assert.deepStrictEqual(v.extra, x.w.extra); const e = (await rawVault(x.p.s.vault).list()).entries.length; assert.ok(e >= 1); await x.again({ attach: false }); await joined(x.p, false); assert.deepStrictEqual((await stateOf(x.p)).extra, x.w.extra, 'opened again'); }, // (cancel() writes the entry again, with these in it)
   async 'a-over'(x, s) { const app = x.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress); const was = await app.get(SPEC.privateStateId); await app.set(SPEC.privateStateId, { ...was, note: 'of the app' }); x.w.hit('the app changed it, knowing it'); await s.row.cancel(); await s.p; assert.equal((await stateOf(x.p)).note, 'of the app'); },
 };
 const stop = (col: string) => async (x: X) => {
-  x.w.stallMs = 20; if (col === 'p-fresh') x.a = FRESH.call; await x.start(); let answer!: () => void, refuse!: (e: Error) => void; const w = new Promise<void>((ok, no) => { answer = ok; refuse = no; }); w.catch(() => {}); if (col === 'v-silent') x.f.prove = w; else x.f.window = w;
+  x.w.stallMs = 20; if (col === 'p-fresh') x.a = FRESH.call; await x.start(); if (col === 'a-types') { x.w.extra = Object.fromEntries(KINDS); x.f.nextState = (c) => ({ ...c, votes: c.votes + 1, extra: x.w.extra }); assert.ok((await x.press(x.p, 2)).ok); } let answer!: () => void, refuse!: (e: Error) => void; const w = new Promise<void>((ok, no) => { answer = ok; refuse = no; }); w.catch(() => {}); if (col === 'v-silent') x.f.prove = w; else x.f.window = w;
   const p = x.press(x.p, 1, { quiet: true, alone: false }); p.catch(() => {}); let row: any; await until('a way to stop', () => !!(row = x.p.s.rows.findLast((r) => r.cancel))); sentence(row.advice); x.say(`(row: ${row.advice.code})`); const how = await STOP[col](x, { p, answer, refuse, row }); if (how === 'done') return;
   if (how === 'dead') return x.follow(); const r = await p; x.say(codeOf(r)); if (how === 'late') { const late = x.p.s.rows.findLast((y) => y.advice.code === 'cancel-too-late'); if (late) x.say('(cancel-too-late)'); x.calm(); block(x.w.io); return r.ok ? x.end() : x.follow(); }
   assert.ok(!r.ok); assert.equal(r.status, 'not-sent', codeOf(r)); x.calm(); answer(); await wait(10); assert.equal(x.w.landed('reveal(1)').length, 0, 'stopped, and it went'); await x.follow();
@@ -239,6 +248,7 @@ const jobs = [
   ...Object.keys(ROWS).flatMap((row) => COLS.map((col) => ({ row, col, run: async (x: X) => { const own = row === 'restore' ? RESTORE[col] : col === 's-fail' ? (y: X) => FAIL[row](y, col, undefined) : undefined; if (own) return own(x); if (row === 'restore' && col === 's-wiped') await STRUCK['s-wiped'](x).then(() => ROWS.restore(x, col, undefined)); else await ROWS[row](x, col, await STRUCK[col](x)); } }))),
   { row: 'restore', col: 'a-nfc', run: RESTORE['a-nfc'] }, { row: 'adopt', col: 'a-nfc', run: adoptTyped },
   ...(['first', 'adopt'] as const).flatMap((row) => Object.keys(JOIN).map((col) => ({ row, col, run: (x: X) => JOIN[col](x, row) }))),
+  ...Object.keys(OLD_APP).map((row) => ({ row, col: 's-old', run: OLD_APP[row] })),
   ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })),
 ];
 export const MORE: Job[] = jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } }));

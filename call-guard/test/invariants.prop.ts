@@ -2354,3 +2354,4 @@ console.log(`ok P-plain (I56): ${runs(1000)} worlds of requests without private 
 console.log(`   seen: ${[...stats].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 const plainWithout = await plainWorld([{ t: 'press', many: [cutPlain('a')], tab: 0 }, { t: 'advance', sec: 60 }, { t: 'reconcile', tab: 1 }], true, false).then(() => 'held', (e) => String(e.message));
 assert.match(plainWithout, /1 wishes for .*, 2 landed/); console.log('ok P-plain is not vacuous: without holdUntold the same presses land twice');
+process.exit(0); // (a page that died waits for its chain reader still, and asks once more every 20 s: I343. The time in here stands still, so it would for ever)

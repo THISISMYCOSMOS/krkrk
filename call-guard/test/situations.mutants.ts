@@ -22,14 +22,14 @@ const M: [id: string, what: string, file: string, from: string, to: string, more
   ['Q4', 'what is about to be handed over is not written down', G, '    await journal.put(next);\n', "    if (next.phase !== 'submitting') await journal.put(next);\n"],
   ['Q5', 'another network is not noticed', D, 'if (e.network && o.chain.network && e.network !== o.chain.network) {', 'if (Date.now() < 0) {'],
   ['Q6', 'another account is not noticed', D, 'e.scope !== scope && !(', 'Date.now() < 0 && e.scope !== scope && !('],
-  ['Q7', 'nobody is told that the wallet or the prover does not answer', G, 'const wait = () => (stallMs > 0 ?', 'const wait = () => (stallMs < 0 ?'],
+  ['Q7', 'nobody is told that the wallet or the prover does not answer', G, 'const wait = (ms = stallMs) => (stallMs > 0 ?', 'const wait = (ms = stallMs) => (stallMs < 0 ?'],
   ['Q8', 'stopping a request does not stop it', G, 'const stop = () => fail(first ? first.err : new CallCancelledError(entry));', 'const stop = () => { void fail; void first; };'],
   ['Q9', 'a write of the journal that failed is not noticed', G, '    await journal.put(next);\n', '    await journal.put(next).catch(() => {});\n'],
   ['Q10', 'a backup is always taken for the newer one', R, '  return position(d, b);\n}', "  return 'newer';\n}"],
   ['Q11', 'a landed request leaves no mark for the person who was not told', G, 'const mark = d.outcome === \'stored\' && !told && (after || holdUntold);', 'const mark = d.outcome === \'stored\' && !told && after && Date.now() < 0;'],
   ['Q12', 'a landed request is said not to have landed', A, "case 'stored': return { advice: d.plain ? saying(show('saved', c), 'landedPlain', c) : show('saved', c), sendAgain: false };", "case 'stored': return { advice: show('did-not-land', c), sendAgain: true };"],
   ['Q13', 'a device without private state joins with none and says nothing', V, 'if (state === null || state === undefined) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);\n      if (o?.check', 'if (Date.now() < 0) throw new VaultStateMissingError(slot.key, !!meta?.tombstone, meta?.generation ?? null);\n      if (o?.check'],
-  ['Q14', 'a new key the contract took is not noticed', 'start/authority.ts', 'if (!now.keys.includes(await d.tools.nameOf(x.next.signingKey))) continue;', 'if (now) continue;'],
+  ['Q14', 'a new key the contract took is not noticed', 'start/authority.ts', 'if (!now.keys.includes(await nameOf(x.next.signingKey))) continue;', 'if (now) continue;'],
   ['Q15', 'joining for the first time stores nothing', V, '=> (await createIn(contractAddress, privateStateId, initial, o?.shape)).state as PS,', '=> { void createIn; void contractAddress; void privateStateId; void o; return initial; },'],
   ['Q16', 'a password counts in the form it was typed in only', 'src/core/seal.ts', "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", '[password]'],
   ['Q17', 'a backup file holds no private state', 'portable/export.ts', '    contracts, ...(signingKeys ?', '    contracts: [], ...(signingKeys ?'],
@@ -38,6 +38,7 @@ const M: [id: string, what: string, file: string, from: string, to: string, more
   ['Q20', 'joining for the first time writes over what is there', V, 'if (state !== null && state !== undefined) throw new VaultStateExistsError(', 'if (Date.now() < 0) throw new VaultStateExistsError('],
   ['Q21', 'a request another tab is making is taken for a dead one', D, 'return o.ownerAlive\n', 'return o.ownerAlive && Date.now() < 0\n'],
   ['Q22', 'a request another tab is making is said not to have landed', A, "case 'busy': return { advice: auto('checking', c), sendAgain: false };", "case 'busy': return { advice: show('did-not-land', c), sendAgain: true };"],
+  ['Q23', 'an older version of the app in another tab is not looked at', 'start/index.ts', 'const result = await backups.during(() => beside_.hold(press, press, () => { begun = true; return fn(pressed); }));', 'const result = await backups.during(() => { begun = true; return fn(pressed); });', [['lastLook: (e) => beside_.look({', 'lastLook: async (e) => void ({'], ['(await beside_.rows()).map', '([] as { address: string; advice: Advice }[]).map']]],
 ];
 const table: Record<string, any> = JSON.parse(readFileSync(join(PKG, 'docs/status/cells.json'), 'utf8')).cells;
 const left = (log: string) => { const red = new Set([...log.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])), held = Object.entries(table).filter(([id, c]) => c.status === 'kept' && !c.same && /^[bn]\./.test(id)).map(([id]) => id), no = held.filter((id) => !red.has(id)); console.log(`kept cells ${held.length}, reddened ${held.length - no.length}, by nothing ${no.length}${no.length ? `: ${no.join(' ')}` : ''}`); };
