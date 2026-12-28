@@ -27,7 +27,7 @@ import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { timed } from '../src/core/time.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { usual } from './spelling.ts';
-import { requestOf, sameRequest } from '../src/core/request.ts';
+import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
 import { batchArgs } from '../src/batch.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
 import { accountText } from '../src/core/account.ts';
@@ -831,7 +831,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const of = (options: CallTxOptions = {}): Joined['callTx'] => {
       const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own, ...its });
       return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
-        (...args: unknown[]) => guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers)])));
+        async (...given: unknown[]) => { const args = asPressed(given); /* I313: this waits before the guard has them */ return guarded(() => f(...args), { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers); }])));
     };
     try {
       await there;
@@ -842,7 +842,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
     const batch: Joined['batch'] = (calls, options = {}) => {
-      const given = Array.isArray(calls) ? calls.map((c) => ({ circuitId: c?.circuit, ...(c?.args === undefined ? {} : { args: c.args }) })) : calls as any;
+      const given = Array.isArray(calls) ? calls.map((c) => ({ circuitId: c?.circuit, ...(c?.args === undefined ? {} : { args: asPressed(c.args) }) })) : calls as any;
       checkBatch(given);
       for (const c of given) {
         if (!Object.hasOwn(callTx, c.circuitId) || (spec.circuitIds && !spec.circuitIds.includes(c.circuitId))) throw new Error(`call-guard/start: batch: this contract has no circuit "${c.circuitId}"`);
@@ -940,7 +940,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const session: StartSession = {
     async join(spec, options = {}) {
       const { adopt } = options, { version, migrate } = options as Partial<VersionOptions>;
-      checkSpec(spec); checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
+      checkSpec(spec); spec = { ...spec }; /* I313: the app may use its object for the next one */ checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       if (adopt !== undefined && typeof adopt !== 'function') throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey, journal } of the version before; for a spec without a privateStateId only { journal }');
       const open = (adopt ? undefined : untaken.get(whose(spec))) ?? await deploying(spec); if (open) return open;
       const id = spec.privateStateId ?? '', looked = whose(spec), left = (no: NotJoined) => { if (isUntaken(no.error)) untaken.set(looked, no); return no; }, asked: Seen = {}, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(spelled, networkId), waitMs: t.contractWaitMs ?? 30_000 };
@@ -982,8 +982,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return await fitted(spec) ?? attach(spec, there);
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
-      checkSpec(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
-      const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;
+      checkSpec(spec); spec = { ...spec }; checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
+      initialPrivateState = asPressed(initialPrivateState); const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
         return attach(spec);
@@ -998,15 +998,15 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       return await fitted(spec) ?? attach(spec);
     },
-    async replaceAuthority(spec) {
-      const left = connect.press(); try {
+    async replaceAuthority(given) {
+      const spec = { ...given }, left = connect.press(); try {
         const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
         const r = await authority.replace(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { left(); backups.look(); }
     },
-    async deploy(spec) { const left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
-    async transfer(spec) {
-      transfers.check(spec); const left = connect.press();
+    async deploy(given) { const spec = given && { ...given, args: asPressed(given.args), initialPrivateState: asPressed(given.initialPrivateState) }, left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
+    async transfer(given) {
+      transfers.check(given); const spec = { ...given, outputs: asPressed(given.outputs) }, left = connect.press();
       try {
         const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
         const r = await transfers.transfer(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });

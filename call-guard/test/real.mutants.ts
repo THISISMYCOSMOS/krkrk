@@ -166,6 +166,13 @@ const MUTATIONS: Mutation[] = [
   one('K89', 'I313', '앱이 준 인자를 그대로 물고 있음', CORE, G, "args: asPressed(options.args) };", "args: options.args };"),
   one('K90', 'I313', '묶음 안의 인자는 겉만 복사함', CORE, G, "args: asPressed([...(c.args ?? [])]) }));", "args: [...(c.args ?? [])] }));"),
   one('K91', 'I313', 'open()이 받은 다음 상태를 그대로 물고 있음', CORE, G, "none ? undefined : decode(encode(spec.nextPrivateState))", "none ? undefined : spec.nextPrivateState"),
+  one('K104', 'I313', '시작 길이 기다리는 동안 바뀐 인자를 보냄', ['start'], S, "{ const args = asPressed(given); /* I313", "{ const args = given; /* I313"),
+  one('K105', 'I313', '시작 길이 기다리는 동안 바뀐 묶음을 보냄', ['start'], S, "{ args: asPressed(c.args) }", "{ args: c.args }"),
+  one('K106', 'I313', 'join에 준 객체를 앱이 다시 쓰면 다른 계약에 보냄', ['start'], S, "spec = { ...spec }; /* I313", "/* I313"),
+  one('K107', 'I313', '배포가 기다리는 동안 바뀐 인자와 첫 상태로 나감', ['deploy'], S, "{ ...given, args: asPressed(given.args), initialPrivateState: asPressed(given.initialPrivateState) }", "given"),
+  one('K108', 'I313', '결제가 기다리는 동안 바뀐 받는 사람에게 나감', ['transfer'], S, "outputs: asPressed(given.outputs)", "outputs: given.outputs"),
+  one('K109', 'I313', '단계가 기다리는 동안 바뀐 인자를 보냄', ['steps'], 'start/steps.ts', "{ const args = asPressed(given); return one(", "{ const args = given; return one("),
+  one('K110', 'I313', '처음 넣는 비공개 상태를 기다리는 동안 바뀐 것으로 저장함', ['start'], S, "initialPrivateState = asPressed(initialPrivateState); const open", "const open"),
   // I250 / I199 / I192 / I35: the last looks before the bytes go
   one('K92', 'I250', "open()이 'submitting'에 높이를 적지 않음", CORE, G, "...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}),", ""),
   one('K93', 'I199', '자물쇠를 기다린 뒤 다시 보지 않고 보냄', CORE, G, "if (old?.()) return false;", ""),

@@ -59,6 +59,13 @@ const record = async (s: StartSession) => { for (const e of (await s.vault.list(
   ok('I183: who gets what and the transaction are in the vault, not readable, before the bytes go; paid: its txId; pressed again, opened again, 40 days later: already-done with that txId, and nothing is sent; another paymentId is paid');
 }
 
+// ---- 1a. I313: who is paid, and how much, is what was pressed
+{
+  const w = world(), s = await w.open(), one = out(), outputs = [one], p = s.transfer({ paymentId: ORDER, outputs }); (one as any).value = 500n; (one as any).recipient = 'mn_addr_somebody_else'; outputs.push(out(7n)); yes(await p);
+  assert.deepEqual([w.bob(), (await record(s)).outputs], [5n, [out()]]); s.stop();
+  ok('I313: the outputs are the ones of the moment transfer() was called');
+}
+
 // ---- 2. row 1: before there is a transaction
 {
   const w = world(), s = await w.open(); w.ways.window = 'refused';

@@ -99,6 +99,12 @@ const notOk = (r: CallOutcome) => { assert.equal(r.ok, false); return r as Extra
   const bad = (c: any, why: RegExp, o?: any) => assert.throws(() => { void j.contract.batch(c, o); }, why);
   bad([{ circuit: 'vote' }], /at least two/); bad(undefined, /at least two/); bad([{ circuit: 'vote' }, { circuit: 'no' }], /no circuit "no"/); bad([{ circuit: 'vote' }, { circuit: 'reveal' }], /must be a Map/, { additionalCoinEncPublicKeyMappings: {} });
   const o = await s.join({ ...SPEC, once }); assert.ok(o.ok); assert.throws(() => { void o.contract.batch([{ circuit: 'vote' }, { circuit: 'reveal' }]); }, /uses once\(\)/); assert.equal(made.length, 1);
+  // I313: from the press on, also while this file waits before the guard has them
+  const row = [1n], bytes = new Uint8Array([1]), one = j.contract.callTx.vote(row, bytes), wait = [new Promise((r) => void one.then(r))]; row[0] = 2n; bytes[0] = 9; await Promise.all(wait); const calls = [{ circuit: 'vote', args: [row] }, { circuit: 'reveal' }], two = j.contract.batch(calls); row[0] = 3n; calls[0].args![0] = [4n]; assert.ok((await one).ok); assert.ok((await two).ok);
+  assert.deepEqual([made[1].args, made[2].calls[0].args], [[[1n], new Uint8Array([1])], [[2n]]]);
+  { const mine: any = { ...SPEC }, x = await s.join(mine); assert.ok(x.ok); mine.contractAddress = 'ff'.repeat(32); mine.privateStateId = 'other'; made.length = 0; assert.ok((await x.contract.batch([{ circuit: 'vote', args: ['yes'] }, { circuit: 'reveal' }])).ok); assert.ok((await x.contract.callTxWith({}).vote('yes')).ok);
+    assert.deepEqual(made.map((m) => [m.contractAddress, m.privateStateId]), [[SPEC.contractAddress, SPEC.privateStateId], [SPEC.contractAddress, SPEC.privateStateId]], 'one object used for two joins: each contract is the one it was joined as'); }
+  { const first = { votes: 0, secret: 's' }, d2 = device(memoryWorld()), s2 = await d2.start(), going = s2.joinAsNew(SPEC, first); first.votes = 7; first.secret = 'changed'; assert.ok((await going).ok); assert.deepEqual(await s2.vault.open(SPEC.contractAddress, SPEC.privateStateId), { votes: 0, secret: 's' }); s2.stop(); }
   s.stop();
   ok('batch: one request with every circuit and its arguments; fewer than two calls, an unknown circuit or once(): thrown at once');
 }

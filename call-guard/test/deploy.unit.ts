@@ -45,6 +45,14 @@ const kept = async (s: StartSession, m: Made) => assert.deepEqual(await held(s, 
   ok('deploy(): address, signing key, first state, tx ids, TTL and bytes are journaled before the bytes go, the vault holds nothing of it until the chain shows it; then both are stored, the contract is joined and nothing is left open');
 }
 
+// ---- 1a. I313: what is deployed is what was pressed, whatever the app does with its objects while deploy() waits
+{
+  const { d } = world(), s = await d.open(), row = [1n], bytes = new Uint8Array([1]), args: unknown[] = [row, bytes], initialPrivateState = { votes: 0, list: ['a'] }, p = press(s, { args, initialPrivateState });
+  row[0] = 2n; bytes[0] = 9; args.push('more'); initialPrivateState.votes = 7; initialPrivateState.list.push('b'); yes(await p); const { args: got, votes, list } = d.made[0].state as any;
+  assert.deepEqual([got, votes, list], [[[1n], new Uint8Array([1])], 0, ['a']]); s.stop();
+  ok('I313: the constructor gets the arguments and the first private state of the moment deploy() was called');
+}
+
 // ---- 2. cut off: closed while it is on its way; the next start has the answer, and it is usable at once
 for (const lang of ['ko', 'en'] as const) {
   const { io, d } = world(true); const s = await d.open({}, { opts: { lang } }); const r = await press(s), [m] = d.made;
