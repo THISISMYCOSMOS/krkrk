@@ -845,8 +845,8 @@ export const SAY = {
     en: 'The payment is not on the chain yet. Please wait a little or press the same payment again; the same transaction is sent on, so it does not go out twice.',
   },
   payRefused: {
-    ko: '지갑이 잠겨 있거나 보내기를 거절해서 결제가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
-    en: 'The wallet is locked or refused to send it, so the payment is not on the chain yet. To go on, open your wallet and press the same payment again; the same transaction is sent on, so it does not go out twice.',
+    ko: '지갑이 잠겨 있거나 보내기를 거절했거나 보내기 직전에 멈춰서, 결제가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
+    en: 'The wallet is locked or refused to send it, or it was stopped right before it went, so the payment is not on the chain yet. To go on, open your wallet and press the same payment again; the same transaction is sent on, so it does not go out twice.',
   },
   payNodeRefused: {
     ko: '네트워크가 결제를 받지 않았어요. 같은 결제를 다시 누르면 같은 거래를 한 번 더 보내고, 그래도 안 되면 {min}분쯤 뒤({at})에 새로 결제할 수 있어요.',
@@ -1426,9 +1426,11 @@ export const statusOf = (code: AdviceCode): CallStatus =>
           : code === 'unknown' ? 'unknown'
             : 'needs-person';
 
+/** That a step goes could not be written down (I361): it was stopped between its journal entry and the wallet, so the guard keeps it like one that the wallet refused, but the wallet never saw it. */
+export class NotNotedError extends NotSentError { constructor(cause: unknown) { super('call-guard/start: steps(): that this step goes could not be written down; not sent', { cause }); this.name = 'NotNotedError'; } }
 /** I285: connected again at the hand-over, and the wallet is on another account now, or did not say which. The chain is asked before the next one like after any refusal. */
 export const whose = (e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } | undefined => {
-  const x = causesOf(e).find((y) => y instanceof AccountChangedError || y instanceof WalletSilentError); return x === undefined ? undefined : { ...adviceForError(x, c), status: 'refused' };
+  const x = causesOf(e).find((y) => y instanceof AccountChangedError || y instanceof WalletSilentError || y instanceof NotNotedError); return x === undefined ? undefined : { ...adviceForError(x, c), status: 'refused' };
 };
 
 /**
