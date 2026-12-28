@@ -6,8 +6,8 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 451 | 34 | 10 | 0 | 0 | 0 |
-| Node 길 | 458 | 27 | 10 | 0 | 0 | 0 |
+| 브라우저 시작 길 | 442 | 43 | 10 | 0 | 0 | 0 |
+| Node 길 | 455 | 30 | 10 | 0 | 0 | 0 |
 | 문서·도구·API | 18 | 0 | 0 | 0 | 0 | 1 |
 
 ## 빨강: 시험이 보여 준 결함
@@ -27,7 +27,7 @@
 | 끊김: 넘긴 직후에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 끊김: 들어간 뒤 저장 전에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 지갑: 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
+| 지갑: 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 연결 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 거절이라 했는데 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
@@ -43,10 +43,10 @@
 | 사람: 다른 기기 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 계정 바꿈 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 계정 표기가 바뀜 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
+| 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | · | · | · | · | · | · | · | · | · | ✓ | ✓ | · | · | · | · |
 | 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 때: 늦게 온 옛 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -69,7 +69,7 @@
 | 끊김: 넘긴 직후에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 끊김: 들어간 뒤 저장 전에 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 지갑: 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
+| 지갑: 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 연결 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 거절이라 했는데 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
@@ -85,10 +85,10 @@
 | 사람: 다른 기기 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 계정 바꿈 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 사람: 계정 표기가 바뀜 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
+| 사람: 누를 때마다 새 인자 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | ✓ | ✓ | ✓ | · | · | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | · | · | · | · | · | · | · | · | · | ✓ | ✓ | · | · | · | · |
 | 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 때: 늦게 온 옛 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -132,7 +132,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.unit.ts` `[b.call.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.call.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.call.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.call.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.call.t-late]` |
@@ -170,7 +170,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved, saved) > already-done saved` | `situations.unit.ts` `[b.plain.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > not-sent not-sent again` | `situations.unit.ts` `[b.plain.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.plain.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.plain.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.plain.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.plain.t-late]` |
@@ -208,7 +208,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.unit.ts` `[b.batch.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.batch.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > ok` | `situations.unit.ts` `[b.batch.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.batch.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.batch.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.batch.t-late]` |
@@ -246,7 +246,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again` | `situations.unit.ts` `[b.deploy.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed` | `situations.unit.ts` `[b.deploy.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.deploy.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.deploy.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.deploy.t-late]` |
@@ -281,10 +281,10 @@
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.unit.ts` `[b.key.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.unit.ts` `[b.key.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.unit.ts` `[b.key.p-spell]` |
-| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again` | `situations.unit.ts` `[b.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.unit.ts` `[b.key.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > ok` | `situations.unit.ts` `[b.key.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.key.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.unit.ts` `[b.key.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.key.t-late]` |
@@ -322,7 +322,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > not-sent app-bug > already-done saved` | `situations.unit.ts` `[b.pay.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.unit.ts` `[b.pay.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.pay.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > ok` | `situations.unit.ts` `[b.pay.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.pay.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.unit.ts` `[b.pay.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.pay.t-late]` |
@@ -360,7 +360,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.unit.ts` `[b.steps.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > ok > ok` | `situations.unit.ts` `[b.steps.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.unit.ts` `[b.steps.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.steps.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.unit.ts` `[b.steps.t-late]` |
@@ -398,7 +398,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open` | `situations.more.unit.ts` `[b.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.t-late]` |
@@ -436,7 +436,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > restored > restore-unfinished > backup-same` | `situations.more.unit.ts` `[b.restore.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > already-done saved` | `situations.more.unit.ts` `[b.restore.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `restored > (it was said to be saved)` | `situations.more.unit.ts` `[b.restore.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `restored > ok` | `situations.more.unit.ts` `[b.restore.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > restored > ok` | `situations.more.unit.ts` `[b.restore.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > restored > (it was said to be saved)` | `situations.more.unit.ts` `[b.restore.t-late]` |
@@ -452,16 +452,16 @@
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
 | 끊김: 넘기기 전에 끊김 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.cut-before]` |
-| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `joined > (still there)` | `situations.more.unit.ts` `[b.adopt.power]` |
-| 지갑: 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.w-gone]` |
-| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.more.unit.ts` `[b.adopt.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > joined` | `situations.more.unit.ts` `[b.adopt.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `app-outdated > joined` | `situations.more.unit.ts` `[b.adopt.c-new]` |
@@ -475,8 +475,8 @@
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > joined` | `situations.more.unit.ts` `[b.adopt.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: backup-parted)` | `situations.more.unit.ts` `[b.adopt.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `previous-call-open > joined > ok` | `situations.more.unit.ts` `[b.adopt.s-old]` |
-| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: backup-parted)` | `situations.more.unit.ts` `[b.adopt.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: backup-parted)` | `situations.more.unit.ts` `[b.adopt.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.t-frozen]` |
@@ -490,16 +490,16 @@
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
 | 끊김: 넘기기 전에 끊김 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.cut-before]` |
-| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `joined > (still there)` | `situations.more.unit.ts` `[b.first.power]` |
-| 지갑: 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.w-gone]` |
-| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.more.unit.ts` `[b.first.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > joined` | `situations.more.unit.ts` `[b.first.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `app-outdated > joined` | `situations.more.unit.ts` `[b.first.c-new]` |
@@ -513,8 +513,8 @@
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > joined` | `situations.more.unit.ts` `[b.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.more.unit.ts` `[b.first.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `previous-call-open > joined > ok` | `situations.more.unit.ts` `[b.first.s-old]` |
-| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.more.unit.ts` `[b.first.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: restored)` | `situations.more.unit.ts` `[b.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.t-frozen]` |
@@ -550,7 +550,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `saved > already-done saved > storage-full` | `situations.more.unit.ts` `[b.recover.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(nothing)` | `situations.more.unit.ts` `[b.recover.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(saved)` | `situations.more.unit.ts` `[b.recover.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(checking) > ok` | `situations.more.unit.ts` `[b.recover.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > (nothing) > ok` | `situations.more.unit.ts` `[b.recover.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > (nothing)` | `situations.more.unit.ts` `[b.recover.t-late]` |
@@ -588,7 +588,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 |  | `situations.more.unit.ts` `[b.result.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > (the value is there)` | `situations.more.unit.ts` `[b.result.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(the value is there)` | `situations.more.unit.ts` `[b.result.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `ok > (the value is there)` | `situations.more.unit.ts` `[b.result.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.t-late]` |
@@ -626,7 +626,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(row: not-sent-yet) > not-sent backup-first again` | `situations.more.unit.ts` `[b.cancel.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: checking) > waiting previous-call-open` | `situations.more.unit.ts` `[b.cancel.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `(row: not-sent-yet) > not-sent not-enough-funds again > ok` | `situations.more.unit.ts` `[b.cancel.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.t-late]` |
@@ -661,10 +661,10 @@
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.docs.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.unit.ts` `[b.docs.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved` | `situations.unit.ts` `[b.docs.p-spell]` |
-| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | START의 예시가 넘기는 값은 사람의 선택 하나예요. 누를 때마다 새로 만드는 값이 없어요 `docs/START.md :: callTx.vote(choice)` |  |
+| 사람: 누를 때마다 새 인자 | 지킴 | START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요 (`b.call.p-fresh`) `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again` | `situations.unit.ts` `[b.docs.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.unit.ts` `[b.docs.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.docs.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.unit.ts` `[b.docs.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.unit.ts` `[b.docs.t-late]` |
@@ -702,7 +702,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.call.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.call.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.call.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.call.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.call.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.call.t-late]` |
@@ -740,7 +740,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved, saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > not-sent not-sent again` | `situations.node.unit.ts` `[n.plain.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.plain.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.plain.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.plain.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.plain.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.plain.t-late]` |
@@ -778,7 +778,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.batch.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.batch.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `already-done saved` | `situations.node.unit.ts` `[n.batch.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.batch.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.batch.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.batch.t-late]` |
@@ -816,7 +816,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again` | `situations.node.unit.ts` `[n.deploy.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed` | `situations.node.unit.ts` `[n.deploy.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.deploy.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.deploy.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.deploy.t-late]` |
@@ -851,10 +851,10 @@
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.node.unit.ts` `[n.key.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.key.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)` | `situations.node.unit.ts` `[n.key.p-spell]` |
-| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | 키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요 `start/authority.ts :: open[0]?.next.signingKey` |  |
+| 사람: 누를 때마다 새 인자 | 지킴 | `(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again` | `situations.node.unit.ts` `[n.key.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.key.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.key.t-late]` |
@@ -892,7 +892,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > not-sent app-bug > already-done saved` | `situations.node.unit.ts` `[n.pay.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again` | `situations.node.unit.ts` `[n.pay.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.pay.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.pay.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `ok` | `situations.node.unit.ts` `[n.pay.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.pay.t-late]` |
@@ -930,7 +930,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.node.unit.ts` `[n.steps.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again` | `situations.node.unit.ts` `[n.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.node.unit.ts` `[n.steps.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.steps.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.steps.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.steps.t-late]` |
@@ -968,7 +968,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(opened: saved) > file backup-made > no file storage-full > no file backup-failed > no file previous-call-open` | `situations.node.unit.ts` `[n.backup.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `no file state-missing > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `no file previous-call-open > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.t-late]` |
@@ -1006,7 +1006,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > restored > restore-unfinished > backup-same` | `situations.node.unit.ts` `[n.restore.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > already-done saved` | `situations.node.unit.ts` `[n.restore.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `restored > ok` | `situations.node.unit.ts` `[n.restore.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > restored > ok` | `situations.node.unit.ts` `[n.restore.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.t-late]` |
@@ -1022,16 +1022,16 @@
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
 | 끊김: 넘기기 전에 끊김 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.cut-before]` |
-| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `joined > (still there)` | `situations.node.unit.ts` `[n.adopt.power]` |
-| 지갑: 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.w-gone]` |
-| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.node.unit.ts` `[n.adopt.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > joined` | `situations.node.unit.ts` `[n.adopt.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `app-outdated > joined` | `situations.node.unit.ts` `[n.adopt.c-new]` |
@@ -1045,8 +1045,8 @@
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > joined` | `situations.node.unit.ts` `[n.adopt.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `previous-call-open > joined > ok` | `situations.node.unit.ts` `[n.adopt.s-old]` |
-| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: backup-parted)` | `situations.node.unit.ts` `[n.adopt.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: backup-parted)` | `situations.node.unit.ts` `[n.adopt.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.t-frozen]` |
@@ -1060,16 +1060,16 @@
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
 | 끊김: 넘기기 전에 끊김 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.cut-before]` |
-| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 넘긴 직후에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 끊김: 들어간 뒤 저장 전에 끊김 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `joined > (still there)` | `situations.node.unit.ts` `[n.first.power]` |
-| 지갑: 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.w-refuse]` |
 | 지갑: 답 없음 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.w-gone]` |
-| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.node.unit.ts` `[n.first.c-index]` |
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > joined` | `situations.node.unit.ts` `[n.first.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `app-outdated > joined` | `situations.node.unit.ts` `[n.first.c-new]` |
@@ -1083,8 +1083,8 @@
 | 저장: 쓰기·읽기 실패 | 지킴 | `storage-full > joined` | `situations.node.unit.ts` `[n.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.node.unit.ts` `[n.first.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `previous-call-open > joined > ok` | `situations.node.unit.ts` `[n.first.s-old]` |
-| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
-| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 증명: DUST 부족 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.node.unit.ts` `[n.first.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: previous-call-open) > (again: restored)` | `situations.node.unit.ts` `[n.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.t-frozen]` |
@@ -1120,7 +1120,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `saved > already-done saved > storage-full` | `situations.node.unit.ts` `[n.recover.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(nothing)` | `situations.node.unit.ts` `[n.recover.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(saved)` | `situations.node.unit.ts` `[n.recover.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(checking) > ok` | `situations.node.unit.ts` `[n.recover.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > (nothing) > ok` | `situations.node.unit.ts` `[n.recover.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > (nothing)` | `situations.node.unit.ts` `[n.recover.t-late]` |
@@ -1158,7 +1158,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 |  | `situations.node.unit.ts` `[n.result.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `restored > (the value is there)` | `situations.node.unit.ts` `[n.result.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(the value is there)` | `situations.node.unit.ts` `[n.result.s-old]` |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `ok > (the value is there)` | `situations.node.unit.ts` `[n.result.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.t-late]` |
@@ -1196,7 +1196,7 @@
 | 사람: 누를 때마다 새 인자 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `(row: not-sent-yet) > (row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(row: not-sent-yet) > not-sent backup-first again` | `situations.node.unit.ts` `[n.cancel.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `(row: not-sent-yet) > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.cancel.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.t-late]` |
@@ -1231,10 +1231,10 @@
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.docs.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.docs.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved` | `situations.node.unit.ts` `[n.docs.p-spell]` |
-| 사람: 누를 때마다 새 인자 | 일어날 수 없음 | START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요 `docs/START-NODE.md :: callTx.vote(choice)` |  |
+| 사람: 누를 때마다 새 인자 | 지킴 | START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요 (`n.call.p-fresh`) `(opened: saved) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.p-fresh]` |
 | 저장: 쓰기·읽기 실패 | 지킴 | `not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again` | `situations.node.unit.ts` `[n.docs.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved` | `situations.node.unit.ts` `[n.docs.s-wiped]` |
-| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
+| 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 일어날 수 없음 | 0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요 `vault/vault.ts :: another version of call-guard has written this store` |  |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.docs.v-silent]` |
 | 증명: DUST 부족 | 지킴 | `not-sent not-enough-funds again > not-sent not-enough-funds again > ok` | `situations.node.unit.ts` `[n.docs.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.docs.t-late]` |

@@ -150,8 +150,8 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
   },
 };
 
-/** Rows whose press takes nothing of the app that could be new (docs/status/table.ts says where the code shows it). */
-const NO_ARGUMENT = ['key', 'docs'];
+/** The example of START gives the person's choice alone; one that gives a new value at every press is a plain call (docs/status/table.ts, SAME). */
+const NO_ARGUMENT = ['docs'];
 export const jobsOf = (acts: Act[]): Job[] => acts.flatMap((a) => Object.keys(SITUATIONS).filter((col) => col !== 'p-fresh' || !NO_ARGUMENT.includes(a.row)).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } })));
 if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', jobsOf([...ACTS, DOCS]));
 void GENESIS; void held; void sdkOf;

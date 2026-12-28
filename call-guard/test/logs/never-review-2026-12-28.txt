@@ -1,0 +1,117 @@
+# "Cannot happen": each cell of docs/status/table.ts tried by a session that wrote none of the product code. 2026-12-28, on the code of acff09d.
+# How: the code each reason names was read, looking for a way in it does not mention; where a run could show it, it was run.
+# Before the review the table had 61 such cells.
+
+## Broken: these can happen (8), and one kind of error in the table (20)
+
+BROKEN b.first.w-refuse b.adopt.w-refuse n.first.w-refuse n.adopt.w-refuse
+  The reason said the wallet is only asked for the account, which "no answer" and "disconnected" look at. But a person can also refuse THAT question
+  (PermissionRejected). Run as cells now: the joining goes on with the account the page was opened with, and the right data is there.
+BROKEN b.key.p-fresh n.key.p-fresh
+  The reason said replaceAuthority() takes nothing of the app. It takes `signingKey` (start/authority.ts AuthoritySpec), so an app can draw a new key at
+  every press. Run as cells now: cut off and opened again, the key that went is told as replaced and is the one on the device. (A press with another key
+  after that is another request: the key is replaced once more.)
+BROKEN b.docs.p-fresh n.docs.p-fresh
+  True of START alone. START-DETAILS has an example with a new value at every press (`deposit(randomNonce())` with a requestId). The path is that of a plain
+  call: the cells are the same as b/n.call.p-fresh now.
+STALE 20 cells said "kept" with a line of a test that has no such scene any more (removed with the old formats, I283):
+  b. call plain batch deploy key pay steps backup restore recover result cancel docs .s-old, n. call plain batch backup restore recover result .s-old
+  The table's own list says they cannot happen. They are that now, and are tried below. docs/status/make.ts says WRONG from now on when a cell is in both,
+  and drops a cell that the log of a whole test does not have.
+
+The new cells:
+  ok [b.key.p-fresh] hits=4 says=(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)
+  ok [b.first.w-refuse] hits=1 says=joined
+  ok [b.adopt.w-refuse] hits=2 says=joined
+  ok [n.key.p-fresh] hits=4 says=(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)
+  ok [n.first.w-refuse] hits=1 says=joined
+  ok [n.adopt.w-refuse] hits=2 says=joined
+
+## Run 1: first and adopt with every answer about a transaction the worst one (proof server, approval window, node, DUST 0)
+  b.first: joined; then looked again and backed up (backup-made); asked for: nothing; transactions made 0, handed over 0
+     control, a request after it: not-sent not-sent again; asked for: the proof server
+  b.adopt: joined; then looked again and backed up (backup-made); asked for: nothing; transactions made 0, handed over 0
+     control, a request after it: not-sent not-sent again; asked for: the proof server
+  n.first: joined; then looked again and backed up (backup-made); asked for: nothing; transactions made 0, handed over 0
+     control, a request after it: not-sent not-sent again; asked for: the proof server
+  n.adopt: joined; then looked again and backed up (backup-made); asked for: nothing; transactions made 0, handed over 0
+     control, a request after it: not-sent not-sent again; asked for: the proof server
+
+## Upheld (73)
+
+Holds for s-old only when the app names its old store and journal in `adopt`. An app that does not is told `state-missing` and nothing about an old journal; if it then
+sends the person to joinAsNew(), a request still open there is unknown here. That is documented (docs/START.md, what is not kept, 6; START-DETAILS), not kept.
+
+UPHELD b.call.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.call.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.plain.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.plain.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.batch.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.batch.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.deploy.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no deployments, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD b.deploy.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.key.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no key replacements, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD b.key.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.pay.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no payments, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD b.pay.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.steps.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no multi-step requests, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD b.steps.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.backup.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.backup.a-nfc  read: the typed part of the code is compared after NFKC and digits only (start/backup.ts numberOf); the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.restore.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.adopt.cut-after  run 1: there is no hand-over after which it could be cut
+UPHELD b.adopt.cut-landed  run 1: no transaction, so none that lands
+UPHELD b.adopt.w-lied  run 1: the wallet is asked for no approval it could lie about
+UPHELD b.adopt.w-lied-late  run 1: the wallet is asked for no approval it could lie about
+UPHELD b.adopt.c-node  run 1: the node is given nothing to refuse
+UPHELD b.adopt.c-part  run 1: nothing is in a block that could apply in part
+UPHELD b.adopt.v-silent  run 1: the proof server is not asked
+UPHELD b.adopt.v-dust  run 1: no fee: DUST is not asked for
+UPHELD b.first.cut-after  run 1: there is no hand-over after which it could be cut
+UPHELD b.first.cut-landed  run 1: no transaction, so none that lands
+UPHELD b.first.w-lied  run 1: the wallet is asked for no approval it could lie about
+UPHELD b.first.w-lied-late  run 1: the wallet is asked for no approval it could lie about
+UPHELD b.first.c-node  run 1: the node is given nothing to refuse
+UPHELD b.first.c-part  run 1: nothing is in a block that could apply in part
+UPHELD b.first.v-silent  run 1: the proof server is not asked
+UPHELD b.first.v-dust  run 1: no fee: DUST is not asked for
+UPHELD b.first.a-nfc  read: joinAsNew() takes a spec and a state, no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.recover.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.recover.a-nfc  read: recover() takes no text; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.result.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.result.a-nfc  read: result() takes a request, no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.cancel.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.cancel.a-types  read: cancel() takes no argument (start/index.ts `const cancel = async () =>`); given the event of an onclick it ignores it, and nothing of the app is stored by it
+UPHELD b.cancel.a-nfc  read: cancel() takes nothing; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD b.docs.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD b.docs.a-nfc  read: the request takes no password; the store and journal secret is deviceSecret() (start/index.ts), drawn by the device. env.password exists (StartEnvironment) and is what the Node path uses, where the column is tested; a browser app that gave it would be on that path
+UPHELD n.call.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.plain.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.batch.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.deploy.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no deployments, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD n.key.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no key replacements, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD n.pay.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no payments, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD n.steps.s-old  read: the pieces an app could have used before (src/index.ts createCallGuard) have no multi-step requests, so no old journal holds one; an old start path was never published, and a store of an unknown format is refused with nothing written or sent (test/format.unit.ts)
+UPHELD n.backup.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.restore.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.adopt.cut-after  run 1: there is no hand-over after which it could be cut
+UPHELD n.adopt.cut-landed  run 1: no transaction, so none that lands
+UPHELD n.adopt.w-lied  run 1: the wallet is asked for no approval it could lie about
+UPHELD n.adopt.w-lied-late  run 1: the wallet is asked for no approval it could lie about
+UPHELD n.adopt.c-node  run 1: the node is given nothing to refuse
+UPHELD n.adopt.c-part  run 1: nothing is in a block that could apply in part
+UPHELD n.adopt.v-silent  run 1: the proof server is not asked
+UPHELD n.adopt.v-dust  run 1: no fee: DUST is not asked for
+UPHELD n.first.cut-after  run 1: there is no hand-over after which it could be cut
+UPHELD n.first.cut-landed  run 1: no transaction, so none that lands
+UPHELD n.first.w-lied  run 1: the wallet is asked for no approval it could lie about
+UPHELD n.first.w-lied-late  run 1: the wallet is asked for no approval it could lie about
+UPHELD n.first.c-node  run 1: the node is given nothing to refuse
+UPHELD n.first.c-part  run 1: nothing is in a block that could apply in part
+UPHELD n.first.v-silent  run 1: the proof server is not asked
+UPHELD n.first.v-dust  run 1: no fee: DUST is not asked for
+UPHELD n.recover.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.result.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.cancel.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)
+UPHELD n.cancel.a-types  read: cancel() takes no argument (start/index.ts `const cancel = async () =>`); given the event of an onclick it ignores it, and nothing of the app is stored by it
+UPHELD n.docs.s-old  read: before a request of this kind the page has to join, and join() refuses while the old journal has an entry (cells b/n.first.s-old, adopt.s-old, run); an old start path was never published (test/format.unit.ts refuses an unknown format)

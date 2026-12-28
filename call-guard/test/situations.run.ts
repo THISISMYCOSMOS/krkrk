@@ -29,5 +29,5 @@ export async function cells(path: 'b' | 'n', jobs: Job[], lanes = Number(process
     if (MUTANT && wrong.length > before) console.log(`DIFFERS ${j.id}`);
   };
   const queue = [...todo]; await Promise.all(Array.from({ length: lanes }, async () => { for (let j; (j = queue.shift());) await one(j); }));
-  console.log(`situations ${path}: ${out.length} cells, ${ok} ok, ${red} red`); for (const w of wrong) console.log(`NOT AS THE TABLE ${w}`); process.exit(wrong.length ? 1 : 0);
+  console.log(`situations ${path}: ${out.length} cells, ${ok} ok, ${red} red${args.length ? '' : ', all of this test'}`); for (const w of wrong) console.log(`NOT AS THE TABLE ${w}`); process.exit(wrong.length ? 1 : 0);
 }

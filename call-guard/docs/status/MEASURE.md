@@ -91,7 +91,7 @@ node test/done.ts record 9 reader claims=30 tooStrong=0 --log test/logs/measure/
 ```sh
 node test/done.ts record 10 acceptance scenes=12 lost=0 twice=0 exampleDefects=0 deadEnds=0 accepted=1 --with scenesWrittenBefore=<장면 파일의 해시> --log test/logs/measure/10.txt --command "새 세션"
 ```
-**13. 반박.** "일어날 수 없음" 61칸을 하나씩 깨 봐요. 못 깬 칸의 이름을 모두 적어요.
+**13. 반박.** "일어날 수 없음"인 칸([cells.json](cells.json)의 `never`)을 하나씩 깨 봐요. 못 깬 칸의 이름을 모두 적어요. 고정 전에 한 번 해 봤어요(`test/logs/never-review-2026-12-28.txt`: 61칸 가운데 8칸이 일어날 수 있었고, 표를 고쳐 지금은 73칸이에요).
 ```sh
 node test/done.ts record 13 never-review --list upheld=<칸,칸,…> --log test/logs/measure/13-never.txt --command "새 세션"
 ```

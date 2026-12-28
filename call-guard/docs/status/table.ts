@@ -17,24 +17,21 @@ export const COLS: Record<string, [string, string]> = {
 };
 /** Which test prints the line of a cell. */
 export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'adopt', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
-const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-refuse', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
+const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "답 없음"과 "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
+  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
   { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 "옮겨 오기" 줄에서 봐요', at: 'start/index.ts :: deviceSecret' },
-  { path: 'b', rows: ['key'], cols: ['p-fresh'], why: '키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요', at: 'start/authority.ts :: open[0]?.next.signingKey' },
-  { path: 'n', rows: ['key'], cols: ['p-fresh'], why: '키 교체는 앱의 값을 받지 않아요. 새 키는 call-guard가 만들고, 이미 만든 것이 있으면 그것을 써요', at: 'start/authority.ts :: open[0]?.next.signingKey' },
-  { path: 'b', rows: ['docs'], cols: ['p-fresh'], why: 'START의 예시가 넘기는 값은 사람의 선택 하나예요. 누를 때마다 새로 만드는 값이 없어요', at: 'docs/START.md :: callTx.vote(choice)' },
-  { path: 'n', rows: ['docs'], cols: ['p-fresh'], why: 'START-NODE의 예시가 넘기는 값은 고른 것 하나예요. 부를 때마다 새로 만드는 값이 없어요', at: 'docs/START-NODE.md :: callTx.vote(choice)' },
   { path: 'b', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
   { path: 'n', rows: ['cancel'], cols: ['a-types'], why: '그만두기는 앱의 값을 받지도 저장하지도 않아요', at: 'start/index.ts :: cancel' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
-  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
+  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '0.2.0이 처음 공개되는 판이라 옛 판의 시작 길이 남긴 데이터가 없고, 앱이 전에 쓰던 조각(`createCallGuard`)에는 배포·키 교체·이체·여러 단계가 없었어요. 모르는 형식의 저장소·일지·백업은 아무것도 쓰거나 보내지 않고 거절해요(`test/format.unit.ts`). 앱이 시작 길 전에 쓰던 저장소와 일지는 어느 줄이든 참여할 때 만나고, "옮겨 오기"와 "처음 참여" 줄이 봐요', at: 'vault/vault.ts :: another version of call-guard has written this store' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
+  'b.docs.p-fresh': ['b.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'], 'n.docs.p-fresh': ['n.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'],
   'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'],
 };
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */

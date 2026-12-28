@@ -1,6 +1,6 @@
 // Makes the situation table of criterion 13 from what the tests printed, and the pages people read.
 //   for each test: WRITE=1 node test/situations....unit.ts > <log>
-//   node docs/status/make.ts <log>...     puts what the logs say into docs/status/cells.json (cells of other tests stay), then writes the pages
+//   node docs/status/make.ts <log>...     puts what the logs say into docs/status/cells.json (cells of other tests stay; those the log of a whole test does not have any more go), then writes the pages
 //   node docs/status/make.ts              writes docs/SITUATIONS.md and docs/NOT-DONE.md from docs/status/
 //   node docs/status/make.ts --check      nothing is written: exits 1 when a page or the table is not what its sources say
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -42,6 +42,7 @@ export function build(ran: Record<string, CellRow>): Record<string, CellRow> {
 export function wrong(t: Table): string[] {
   const out: string[] = [], { cells } = t;
   for (const n of NEVER) { const [f, what] = n.at.split(' :: '); if (!text(f)?.includes(what)) out.push(`${n.rows[0]}: ${f} has no "${what}"`); }
+  for (const [id, c] of Object.entries(cells)) { const [p, row, col] = id.split('.'); if (c.status !== 'never' && NEVER.some((n) => n.path === p && n.rows.includes(row) && n.cols.includes(col))) out.push(`${id} is ${c.status}, and docs/status/table.ts says it cannot happen`); }
   for (const r of ROOTS) for (const c of r.cells) if (cells[c]?.status !== 'red') out.push(`${r.id} (docs/status/table.ts) names ${c}, which is ${cells[c]?.status}`);
   for (const [id, c] of Object.entries(cells)) { if (c.status === 'red' && !c.root) out.push(`${id} is red and nothing says what it comes from (ROOTS)`); if (c.test && text(c.test) === null) out.push(`${id}: no ${c.test}`); }
   for (const [id, e] of Object.entries(EXTRA)) if (!('blank' in e) && !text(e.test)?.includes(e.line)) out.push(`${id}: ${e.test} has no "${e.line}"`);
@@ -81,6 +82,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice
   const args = process.argv.slice(2), check = args.includes('--check'), logs = args.filter((a) => !a.startsWith('--')), old = load(), ran: Record<string, CellRow> = {};
   for (const [id, c] of Object.entries(old.cells)) if (c.test && !c.same && /^[bn]\./.test(id)) { const { root: _, ...rest } = c; void _; ran[id] = rest; } const now: Record<string, CellRow> = {};
   for (const l of logs) for (const [id, c] of Object.entries(parse(readFileSync(l, 'utf8')))) { const o = now[id]; const more = o?.status === c.status ? [...new Set([...o.also ?? [], ...o.says!.split(' > ')])].filter((s) => !c.says!.split(' > ').includes(s)) : []; now[id] = { ...c, ...(more.length ? { also: more } : {}) }; } // (what is heard first depends on what else is running: `also` was heard in another run)
+  for (const l of logs) { const s = readFileSync(l, 'utf8'); if (!s.includes(', all of this test')) continue; const all = parse(s), of = new Set(Object.keys(all).map(testOf)); for (const [id, c] of Object.entries(ran)) if (of.has(c.test!) && !all[id]) delete ran[id]; } // a cell its test has no scene for any more is not kept by an old line
   Object.assign(ran, now);
   const table: Table = { made: 'node docs/status/make.ts <logs of test/situations*.unit.ts>', cells: build(ran) }, bad = wrong(table), pages: [URL, string][] = [[CELLS, `${JSON.stringify(table, null, 1)}\n`], [new URL('docs/SITUATIONS.md', ROOT), situations(table)]];
   pages.push([new URL('docs/NOT-DONE.md', ROOT), page()]); bad.push(...faults(), ...unanswered(table.cells));
