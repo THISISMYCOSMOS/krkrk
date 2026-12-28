@@ -15,6 +15,7 @@
 //        anything is written, and the old app ends it first. Whose name it stands under makes no difference: the old app gave that name.
 // The old store and the old journal are not written to, and not removed: that is the app's to decide.
 import { answered } from './soon.ts';
+import { asPressed } from '../src/core/request.ts';
 import { assertJournalable, keyOf, type JournalStore } from '../src/browser.ts';
 import { ABSENT, H, OPAQUE, oddHash } from '../vault/hash.ts';
 import { type LockManagerLike, type Vault } from '../vault/index.ts';
@@ -92,9 +93,11 @@ export async function adoptInto(d: AdoptDeps, contractAddress: string, privateSt
   }));
 }
 async function given(d: AdoptDeps, adopt: Adopt, ms: number): Promise<OldData | null | undefined> {
+  /** I342: this waits for the wallet, the old journal and the chain before it is written: as the app gave it now. (The journal is the app's own object.) */
+  const copied = (o: OldData | null | undefined) => { if (typeof o !== 'object' || o === null) return o; const c: Record<string, unknown> = { ...o }; for (const k of ['state', 'signingKey', 'raw', 'journal']) if (k in o) c[k] = k === 'journal' ? o.journal : asPressed((o as unknown as Record<string, unknown>)[k]); return c as unknown as OldData; };
   let timer: ReturnType<typeof setTimeout> | undefined;
   // I232: the wallet may have written the same key in another way when the old store was made: nothing under this one, the app is asked for that one too
-  const ask = async () => { let old: OldData | null | undefined; for (const accountId of d.accountIds) { old = await adopt({ accountId }); if (old !== null && old !== undefined && !(typeof old === 'object' && 'state' in old && (old.state ?? null) === null)) break; } return old; };
+  const ask = async () => { let old: OldData | null | undefined; for (const accountId of d.accountIds) { old = copied(await adopt({ accountId })); if (old !== null && old !== undefined && !(typeof old === 'object' && 'state' in old && (old.state ?? null) === null)) break; } return old; };
   try { return await Promise.race([ask(), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`call-guard/start: adopt gave no answer in ${ms} ms`)), ms); })]); }
   finally { clearTimeout(timer); }
 }

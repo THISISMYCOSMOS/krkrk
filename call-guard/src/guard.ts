@@ -2759,6 +2759,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * without it: refused, nothing changed.
    */
   async function resolve(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, opts?: ResolveOptions): Promise<ResolveRecord> {
+    if (typeof action === 'object' && action !== null) action = asPressed(action); // I342
     if (typeof action === 'object') assertJournalable(action?.set, 'resolve({ set })'); // I26: before anything is read or written
     const name = typeof action === 'string' ? `'${action}'` : '{ set }';
     if (!seen || typeof seen !== 'object' || typeof seen.id !== 'string' || !seen.id) throw new Error(`call-guard: resolve(key, ${name}, seen) needs seen = { id, storedHash } from the reconcile() result or CallNotStoredError that was shown (I32); nothing is changed`);

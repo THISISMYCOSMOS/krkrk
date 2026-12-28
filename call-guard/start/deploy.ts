@@ -24,6 +24,7 @@ import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
 import { forPerson, type Closing, type ClosingGuard } from './closing.ts';
 import { answered } from './soon.ts';
+import { asPressed } from '../src/core/request.ts';
 import type { AuthorityTools } from './authority.ts';
 import { checkVersion } from './version.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
@@ -319,7 +320,7 @@ export function createDeploys(d: DeployDeps) {
         ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
         ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
       });
-      let at = tx?.public?.contractAddress; const first = tx?.private?.initialPrivateState; let ours = { v: 1, signingKey: tx?.private?.signingKey, ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
+      let at = tx?.public?.contractAddress; const first = asPressed(tx?.private?.initialPrivateState) /* (a constructor may give the app's own object) */; let ours = { v: 1, signingKey: asPressed(tx?.private?.signingKey), ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
       if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
       if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
       if (plain !== (first === undefined || first === null)) throw named('InvalidArgumentError', plain ? 'the constructor made a private state, but deploy() got no privateStateId to store it under; not sent'

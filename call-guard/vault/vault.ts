@@ -18,6 +18,7 @@ import { graphqlError, httpError } from '../src/chain/schema.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { seal, deriveKey, newSalt, encode } from '../src/seal.ts';
 import { useBuffer } from '../src/core/codec.ts';
+import { asPressed } from '../src/core/request.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
 import { webLocks } from './locks.ts';
@@ -613,7 +614,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     return {
       contractAddress: addr as any,
       get: async (id) => { const slot = stateSlot(addr, id); return withKey(slot, async () => { const { state } = await settle(slot); return state === undefined ? null : state; }); },
-      set: async (id, state) => { await writeSlot(stateSlot(addr, id), state, state === null || state === undefined ? 'remove' : 'write'); },
+      set: async (id, given) => { const state = asPressed(given); /* I342 */ await writeSlot(stateSlot(addr, id), state, state === null || state === undefined ? 'remove' : 'write'); },
       remove: async (id) => { await writeSlot(stateSlot(addr, id), null, 'remove'); },
       clear: async () => { await beforeWrite(); await allExcl(async () => { await assertNetwork(); await tombstoneAll(contractSlots(await readIndex(), addr), () => lv.clear()); }); },
       exportPrivateStates: async (o?: ExportPrivateStatesOptions): Promise<PrivateStateExport> => allShared(async () => {
@@ -651,7 +652,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     clearSigningKeys: offMember('clearSigningKeys'), exportSigningKeys: offMember('exportSigningKeys'), importSigningKeys: offMember('importSigningKeys'),
   } : {
     getSigningKey: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => (await settle(slot)).state as any); },
-    setSigningKey: async (a, k) => { await writeSlot(signingSlot(addrOf(a)), k, 'write'); },
+    setSigningKey: async (a, k) => { await writeSlot(signingSlot(addrOf(a)), asPressed(k), 'write'); },
     removeSigningKey: async (a) => { await writeSlot(signingSlot(addrOf(a)), null, 'remove'); },
     clearSigningKeys: async () => { await beforeWrite(); await allExcl(async () => { await assertNetwork(); await tombstoneAll(signingSlots(await readIndex()), () => lvl.clearSigningKeys()); }); },
     exportSigningKeys: async (o?: ExportSigningKeysOptions): Promise<SigningKeyExport> => allShared(async () => {
@@ -860,7 +861,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
           const addr = addrOf(a);
           return { ...view(addr, (slot, r) => { fits(slot, r.meta); over(slot, r); }),
             get: (id: string) => look(stateSlot(addr, id)),
-            set: async (id: string, state: unknown) => { await put(at(addr, id), state); },
+            set: async (id: string, state: unknown) => { await put(at(addr, id), asPressed(state)); }, // I342
             remove: async (id: string) => { await change(at(addr, id), () => null); },
             clear: () => clear(addr), // one by one: each can be put back (I84)
           };
@@ -871,7 +872,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         update: { value: async (a: string, id: string, fn: (cur: any, shape: number) => any, o?: UpdateOptions) => change(at(a, id), (cur, meta) => fn(cur, meta?.shape ?? 0), o) },
         ...(signingMode === 'include' ? { // I204
           getSigningKey: { value: (a: string) => look(signingSlot(addrOf(a))) },
-          setSigningKey: { value: async (a: string, k: unknown) => { await put(signingSlot(addrOf(a)), k); } },
+          setSigningKey: { value: async (a: string, k: unknown) => { await put(signingSlot(addrOf(a)), asPressed(k)); } },
           removeSigningKey: { value: async (a: string) => { await change(signingSlot(addrOf(a)), (state, meta) => { over(signingSlot(addrOf(a)), { meta, state }); return null; }); } },
           clearSigningKeys: { value: async () => { for (const a of await vault.listSigningKeys()) await app.removeSigningKey(a as any); } },
           importSigningKeys: { value: async (d: SigningKeyExport, o?: ImportSigningKeysOptions) => { if (o?.conflictStrategy === 'overwrite') for (const a of await vault.listSigningKeys()) { const slot = signingSlot(a); await withKey(slot, async () => over(slot, await settle(slot))); } return vault.importSigningKeys(d, o); } },

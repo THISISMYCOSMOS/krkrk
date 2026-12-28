@@ -36,15 +36,21 @@ function text(x: unknown, seen: Set<object>): string {
 
 /**
  * I313: the arguments as they are at the press. The call is built, proved and journaled later, and an app may go on with its objects meanwhile: what
- * goes has to be what the journal names. Lists, plain objects and bytes are copied (what text() can tell apart); anything else stays what the app gave.
+ * goes has to be what the journal names. Lists, plain objects and bytes are copied, and what a private state may hold beside them (Map, Set, Date, URL: I342); anything else stays what the app gave.
  */
 export function asPressed<T>(x: T, seen = new Map<object, unknown>()): T {
   if (typeof x !== 'object' || x === null) return x;
   const had = seen.get(x); if (had !== undefined) return had as T;
   const keep = <C extends object>(c: C): C => { seen.set(x, c); return c; };
   if (ArrayBuffer.isView(x)) return (x instanceof Uint8Array ? keep(Uint8Array.prototype.slice.call(x)) : 'BYTES_PER_ELEMENT' in x ? keep((x as any).slice()) : x) as T; // (Buffer's own slice() is no copy)
+  if (Reflect.ownKeys(x).length !== (Array.isArray(x) ? x.length + 1 : Object.keys(x).length)) return x; // (a hole, a symbol, a hidden property: what a copy would leave out in silence, and assertJournalable() refuses)
   if (Array.isArray(x)) { const c = keep([] as unknown[]); for (const v of Array.from(x)) c.push(asPressed(v, seen)); return c as T; }
-  const proto = Object.getPrototypeOf(x); if (proto !== null && Object.getPrototypeOf(proto) !== null) return x;
+  const proto = Object.getPrototypeOf(x);
+  if (proto === Map.prototype) { const c = keep(new Map()); for (const [k, v] of x as unknown as Map<unknown, unknown>) c.set(asPressed(k, seen), asPressed(v, seen)); return c as T; }
+  if (proto === Set.prototype) { const c = keep(new Set()); for (const v of x as unknown as Set<unknown>) c.add(asPressed(v, seen)); return c as T; }
+  if (proto === Date.prototype) return keep(new Date((x as unknown as Date).getTime())) as T;
+  if (proto === URL.prototype) return keep(new URL((x as unknown as URL).href)) as T;
+  if (proto !== null && Object.getPrototypeOf(proto) !== null) return x;
   const c = keep(Object.create(proto)); for (const k of Object.keys(x)) c[k] = asPressed((x as Record<string, unknown>)[k], seen); return c;
 }
 

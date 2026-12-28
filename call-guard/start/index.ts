@@ -45,7 +45,7 @@ import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } 
 import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
-import { givenWith, type CallTxOptions } from './given.ts';
+import { givenWith, specNow, type CallTxOptions } from './given.ts';
 import { adoptInto, isUntaken, oldRequests, sinceAdopted, type Adopt, type AdoptCalls, type Seen } from './adopt.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError } from './soon.ts';
@@ -955,7 +955,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const session: StartSession = {
     async join(spec, options = {}) {
       const { adopt } = options, { version, migrate } = options as Partial<VersionOptions>;
-      checkSpec(spec); spec = { ...spec }; /* I313: the app may use its object for the next one */ checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
+      checkSpec(spec); spec = specNow(spec); /* I313, I342: the app may use its object for the next one */ checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       if (adopt !== undefined && typeof adopt !== 'function') throw new Error('call-guard/start: join(spec, { adopt }): adopt is a function that gives { state, signingKey, journal } of the version before; for a spec without a privateStateId only { journal }');
       const open = (adopt ? undefined : untaken.get(whose(spec))) ?? await deploying(spec); if (open) return open;
       const id = spec.privateStateId ?? '', looked = whose(spec), left = (no: NotJoined) => { if (isUntaken(no.error)) untaken.set(looked, no); return no; }, asked: Seen = {}, old = { name, vault, locks: env.locks ?? webLocks()!, ctx, tools: keyTools, during: backups.during, cut: backups.cut, account: () => account('start'), accountIds: usual(spelled, networkId), waitMs: t.contractWaitMs ?? 30_000 };
@@ -997,7 +997,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return await fitted(spec) ?? attach(spec, there);
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
-      checkSpec(spec); spec = { ...spec }; checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
+      checkSpec(spec); spec = specNow(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       initialPrivateState = asPressed(initialPrivateState); const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
@@ -1014,14 +1014,14 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return await fitted(spec) ?? attach(spec);
     },
     async replaceAuthority(given) {
-      const pressed = told.press(), spec = { ...given }, left = connect.press(); try {
+      const pressed = told.press(), spec = specNow(given), left = connect.press(); try {
         const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() };
         const r = await authority.replace(spec, pressed); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { left(); backups.look(); }
     },
-    async deploy(given) { const pressed = told.press(), spec = given && { ...given, args: asPressed(given.args), initialPrivateState: asPressed(given.initialPrivateState) }, left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
+    async deploy(given) { const pressed = told.press(), spec = specNow(given), left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec, pressed), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
     async transfer(given) {
-      transfers.check(given); const spec = { ...given, outputs: asPressed(given.outputs) }, left = connect.press();
+      transfers.check(given); const spec = specNow(given), left = connect.press();
       try {
         const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
         const r = await transfers.transfer(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
@@ -1034,7 +1034,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     restoreBackup, takeOver: async () => (opts.backupStore || auto?.able ? restoreBackup(null, await backups.code()) : { ok: false, advice: show('app-config') }),
     get recovered() { transfers.heard(firstKeys); authority.said(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async undoChange(spec) {
-      checkSpec(spec); if (spec.privateStateId === undefined) return false;
+      checkSpec(spec); spec = specNow(spec); if (spec.privateStateId === undefined) return false;
       const open = await openOn(spec.contractAddress, spec.privateStateId);
       return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
     },

@@ -231,7 +231,7 @@ export function createSteps(d: StepsDeps) {
       return me.out = (async () => { if (other) return stop({ id: other.address, circuitId }, 'other steps of this page are making the very same call right now; not sent'); const no = me.run.privateStateId === undefined ? await d.gate?.(open) : null; if (no) return no; try { await found(me); } catch (error) { return unsent(error); } return (open ? await another(me, args, requestId) : null) ?? go(); })();
     };
     const each = (fs: Joined['callTx'], requestId?: string): Joined['callTx'] => Object.freeze(Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, (...given: unknown[]) => { const args = asPressed(given); return one(c, args, () => f(...args), requestId); }])));
-    return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o), o.requestId), batch: (given, o) => { const calls = asPressed(given), list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o), o?.requestId); } };
+    return { callTx: each(at.callTx), callTxWith: (o) => each(at.callTxWith(o), o.requestId), batch: (given, was) => { const calls = asPressed(given), o = was && { ...was }, list = (calls ?? []).map((c) => ({ circuitId: c?.circuit, args: c?.args })); return one(batchName(list), batchArgs(list), () => at.batch(calls, o), o?.requestId); } };
   }
   /**
    * I188: a step pressed with other arguments would pass its own open call: without private state the guard lets different requests go
@@ -258,6 +258,7 @@ export function createSteps(d: StepsDeps) {
     const names = list && typeof list === 'object' && !Array.isArray(list) ? Object.keys(list) : [];
     if (!names.length || names.some((n) => typeof list[n] !== 'function')) throw new Error('call-guard/start: steps(name, { reveal: (c) => c.callTx.reveal(id), claim: (c) => c.callTx.claim(id) }): the steps in their order, each a function that makes one call, under a name of your own. Not an array: which of them are done is known by name, also in a later version of your app');
     if (names.some((n) => /^\d+$/.test(n))) throw new Error('call-guard/start: steps(name, { ... }): a step is named with a number only (JavaScript puts those first, whatever their order is): give it a word');
+    list = { ...list }; // I342
     const address = placeOf(at, name), beside = new Map<number, Recovery>();
     let run: Run = { v: 1, name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), of: names.length, at: new Date().toISOString(), done: [], going: [], told: 0 };
     const no = (r: { advice: Advice; sendAgain: boolean; status?: CallStatus; earlier?: Recovery; setUp?: () => void; backup?: 'behind'; acknowledge?: () => Promise<void> }, error: unknown): StepsOutcome =>
