@@ -2198,7 +2198,7 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 - 혼자 죽은 `worker_threads` 워커를 macOS·Windows에서 알아보기(I221): 거기서는 `holdStaleMs`까지 기다려요. 시험은 Linux에서만 해요.
 - I43의 실제 v8 핸들, I37·I38의 실제 ledger-v10 SDK: 가짜 SDK·가짜 핸들의 `era` 값으로만 봐요.
 - I36 앱 전제(형식 번호, 시작 순서, 일지 이름 유지): guard 밖의 앱 규칙이라 기계로 못 봐요. 전제를 어긴 틈은 unit "I36 …"이 재현으로 남겨요.
-- S7 I14: 봤어요(2026-12-28, `test/devnet/newchain.ts`, `test/logs/newchain-2026-12-28.txt`). devnet을 버리고 새로 만들면 제네시스는 같고 block 1 해시가 바뀌어요. 증명하는 동안과 지갑이 거래를 쥔 동안에 바꿔도 넘긴 것이 없고, 페이지를 다시 열면 `store-other-network`라고 해요.
+- S7 I14: 봤어요(2026-12-28, `test/devnet/newchain.ts`, `test/logs/newchain-2026-12-28.txt`). devnet을 버리고 새로 만들면 제네시스는 같고 block 1 해시가 바뀌어요. 증명하는 동안에 바꾸면 아무것도 안 넘겨요. 지갑이 거래를 쥔 동안에 바꾸면 다 된 거래는 지갑에 넘어가지만(I48은 짓기 전에만 물어요) 새 체인에 들어간 것은 없고 `other-network`라고 해요. 둘 다 기기의 상태는 그대로이고, 페이지를 다시 열면 `store-other-network`라고 해요.
 - S7 I35: 실제 Lace가 `submitTransaction`에서 `Rejected`·`PermissionRejected`를 던지는지는 확인 안 했어요(적대적 E2E도 미확인). 판정은 `dapp-connector-api` 4.1.0의 `ErrorCodes` 형식에 기대요.
 - S8 I35: 지갑이 넘긴 **뒤** 거절이라고 답하는 것은 Lace 2.5.3에서는 안 나왔어요: 승인하고 0, 0.4, 1.5초 뒤에 거절하려 해도 단추가 안 듣고 9번 모두 들어갔어요(`test/logs/lace-last-2026-12-28.txt`). 다른 지갑은 못 봤어요(REPORT §1은 앱의 재시도 감싸개로 재현). 그 거래가 다음 호출의 마지막 확인 뒤 착지하면 둘 다 착지하고 사람 몫의 `conflict`가 돼요(I35 S8 남은 틈).
 - S8 I47: 같은 바이트를 두 번 넘겼을 때 실제 노드가 두 번째를 거부하는지는 공유 devnet에 닿지 못해 이 갈래에서 다시 보지 않았어요([gate3/ACCEPT-S8.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-S8.md)). 가짜 노드와 원장 규칙(한 번호는 한 번 적용)에 기대요.
