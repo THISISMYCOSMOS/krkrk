@@ -8,6 +8,7 @@ export const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; le
 interface Kind { f: string; ms: [number, number]; n: [number, number] | 'all'; x?: [number, number]; p?: readonly string[]; /** Only where the backups lie there. */ at?: 'store' | 'folder' }
 const S = 1_000, one: [number, number] = [1, 1], few: [number, number] = [1, 3];
 export const FAULTS: Kind[] = [
+  { f: 'build-never', ms: [60 * S, 200 * S], n: one }, { f: 'build-late', ms: [20 * S, 100 * S], n: few, x: [1 * S, 90 * S] }, { f: 'build-error', ms: [20 * S, 60 * S], n: few },
   { f: 'prove-never', ms: [60 * S, 300 * S], n: one }, { f: 'prove-late', ms: [60 * S, 300 * S], n: few, x: [5 * S, 100 * S] }, { f: 'prove-error', ms: [20 * S, 60 * S], n: few },
   { f: 'window-never', ms: [60 * S, 300 * S], n: one }, { f: 'window-late', ms: [60 * S, 300 * S], n: few, x: [5 * S, 100 * S] }, { f: 'window-reject', ms: [60 * S, 90 * S], n: few }, { f: 'window-lost', ms: [5 * S, 40 * S], n: 'all' }, { f: 'window-error', ms: [30 * S, 60 * S], n: few }, { f: 'dust', ms: [10 * S, 40 * S], n: 'all' }, { f: 'account', ms: [3 * S, 40 * S], n: 'all' },
   { f: 'submit-reject', ms: [60 * S, 90 * S], n: few }, { f: 'submit-lost', ms: [30 * S, 60 * S], n: few }, { f: 'relay-reject', ms: [60 * S, 90 * S], n: few }, { f: 'relay-lost', ms: [60 * S, 90 * S], n: few }, { f: 'relay-error', ms: [60 * S, 90 * S], n: few }, { f: 'relay-never', ms: [60 * S, 90 * S], n: few }, { f: 'relay-late', ms: [60 * S, 90 * S], n: few, x: [10 * S, 200 * S] },
@@ -43,13 +44,22 @@ export function make(seed: number, aim: Aim = {}): Story {
     const b = chance(0.5) ? -1 : int(0, tabs - 1);
     if (name === 'kill') { const back = chance(0.5) ? int(100, 3 * S) : int(3 * S, 60 * S); events.push({ t: Math.max(0, at - int(0, 200)), d: dev, b: b < 0 ? 0 : b, k: 'kill', back, ...(chance(0.6) ? { what: pick(WHERE), nth: chance(0.7) ? 1 : int(2, 6) } : { in: int(1, 220) }) }); }
     else if (name === 'power') events.push({ t: at + int(500, 40 * S), d: dev, b: 0, k: 'power', back: int(1, 10) }); else if (name === 'freeze') events.push({ t: at + int(0, 20 * S), d: dev, b: b < 0 ? 0 : b, k: 'freeze', ms: chance(0.5) ? int(1, 60) * S : int(60, 900) * S }); else if (name === 'clock') events.push({ t: at + int(0, 5 * S), d: dev, b: 0, k: 'clock', x: pick([-1, 1]) * (chance(0.5) ? int(1, 60) * S : int(1, 60) * 60 * S) });
-    else if (name === 'app-wipe') { /* on a press, above */ } else { const x = pick(FAULTS.filter((y) => y.f === name)); events.push({ t: Math.max(0, at + int(-1 * S, chance(0.7) ? 500 : 12 * S)), d: chance(0.6) ? dev : -1, b, k: 'fault', f: x.f, ms: int(...x.ms), n: x.n === 'all' ? 1e9 : int(...x.n), ...(x.p ? { p: pick(x.p) } : {}), ...(x.x ? { x: int(...x.x) } : {}) }); }
+    else if (name === 'app-wipe') { /* on a press, above */ } else { const x = pick(FAULTS.filter((y) => y.f === name)); events.push({ t: Math.max(0, at + int(-1 * S, chance(0.7) ? 500 : 12 * S)), d: chance(0.6) ? dev : -1, b, k: 'fault', f: x.f, ms: int(...x.ms), n: x.n === 'all' ? 1e9 : int(...x.n), ...(x.p ? { p: pick(x.p) } : {}), ...(x.x ? { x: int(...x.x) } : {}), ...(x.n !== 'all' && x.p && chance(0.6) ? { skip: int(1, 25) } : {}) }); }
+  };
+  /** What two tabs, two devices, or a tab and what was open before it do to one another shows only when their moments lie close together. */
+  const close = (at: number) => {
+    const l = events.filter((e): e is Extract<Ev, { k: 'press' }> => e.k === 'press' && e.t >= at); if (!l.length) return; const e = pick(l), here_ = whoOf(e.d), others = Array.from({ length: all }, (_, i) => i).filter((i) => i !== e.d && whoOf(i) === here_), roll = d();
+    if (roll < 0.3 && others.length) events.push({ ...e, t: e.t + int(1 * S, 40 * S), d: pick(others), b: int(0, tabs - 1), twice: undefined } as Ev); // the same on another device
+    else if (roll < 0.55) events.push({ ...e, t: e.t + (chance(0.6) ? int(6 * S, 15 * S) : int(0, 60 * S)), b: tabs > 1 ? (e.b + 1) % tabs : e.b, twice: undefined } as Ev); // the same again, about when the first is over
+    else if (roll < 0.75) events.push({ t: Math.max(0, e.t + int(-2 * S, 9 * S)), d: e.d, b: int(0, tabs - 1), k: 'do', what: pick(['restore', 'takeOver', 'byFile', 'undo', 'setup'] as const), x: d() });
+    else if (crowd[here_].old) events.push({ t: Math.max(0, e.t + int(-6 * S, 9 * S)), d: all - 1 >= 0 ? crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0) : 0, b: 0, k: 'do', what: 'oldapp', x: d() });
+    else if (others.length) events.push({ t: e.t + int(0, 25 * S), d: pick(others), b: int(0, tabs - 1), k: 'do', what: pick(['restore', 'byFile', 'takeOver'] as const), x: d() });
   };
   const fits = (f: string) => { const at = FAULTS.find((x) => x.f === f)?.at; return !at || crowd.some((p) => p.place === at); };
   for (let b = 0; b < bunches; b++) {
     const { at, dev } = add(b); if (b === 0 && aim.fault) fault(aim.fault, at, dev); for (let i = int(b === 0 && aim.fault ? 0 : 0, 2); i > 0; i--) { let f = pick(NAMES); while (!fits(f)) f = pick(NAMES); fault(chance(0.2) ? 'kill' : f, at, dev); }
     if (b === 0 && aim.does) events.push({ t: at + int(0, 15 * S), d: dev, b: int(0, tabs - 1), k: 'do', what: aim.does as any, x: d() }); if (chance(0.45)) events.push({ t: at + int(0, 30 * S), d: chance(0.6) ? dev : int(0, all - 1), b: int(0, tabs - 1), k: 'do', what: pick(DOES.filter((x) => (x !== 'without' && x !== 'stopKeeping' && x !== 'forget' && x !== 'restoreOld') || chance(0.3))), x: d() });
-    t += chance(0.5) ? int(1, 20) * S : int(20, 120) * S;
+    if (chance(0.6)) close(at); t += chance(0.5) ? int(1, 20) * S : int(20, 120) * S;
   }
   return { seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
 }

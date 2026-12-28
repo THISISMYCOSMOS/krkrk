@@ -10,10 +10,10 @@ import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldApp, Person, PLAI
 import type { Tx } from './chain.ts';
 
 export const FEATURES = ['call', 'fresh', 'patch', 'batch', 'steps', 'once', 'plain', 'pay', 'deploy', 'key'] as const; export type Feature = (typeof FEATURES)[number];
-/** What a person or the app does besides. */ export const DOES = ['recover', 'backup', 'restore', 'restoreOld', 'takeOver', 'undo', 'over', 'setup', 'without', 'ack', 'oldapp', 'upgrade', 'open', 'cancel', 'stopKeeping', 'forget'] as const;
+/** What a person or the app does besides. */ export const DOES = ['recover', 'backup', 'restore', 'restoreOld', 'takeOver', 'undo', 'over', 'setup', 'without', 'ack', 'oldapp', 'upgrade', 'open', 'cancel', 'stopKeeping', 'forget', 'byFile'] as const;
 export type Ev = { /** ms after the one before it in time began: absolute. */ t: number; d: number; b: number } & (
   | { k: 'press'; w: string; f: Feature; at: number; /** Pressed again so many ms later, impatiently. */ twice?: number; /** The app wipes what it gave as soon as it gave it. */ wipe?: true }
-  | { k: 'fault'; f: string; ms: number; n: number; p?: string; x?: number }
+  | { k: 'fault'; f: string; ms: number; n: number; p?: string; x?: number; skip?: number }
   | { k: 'kill'; in?: number; what?: string; nth?: number; back: number }
   | { k: 'power'; back: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
 export interface Who { place: Place; devices: number; tabs: number; strict?: boolean; old?: true; idb?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
@@ -28,8 +28,8 @@ export interface Result { bad: string[]; allowed: Record<string, number>; hits: 
 export type Allow = 'P2' | 'P5' | 'P6' | 'P8' | 'P9' | 'P26' | 'P35' | 'L20';
 interface Wish { id: string; f: Feature; at: number; who: Person; labels: string[]; told?: string; closed?: string; presses: number; said: string[]; row: number; refused?: boolean; boxes: Set<Box>; /** The code of each device at the time it was pressed there. */ codes: Set<string | undefined> }
 const LEGIT: Record<string, RegExp> = { // a sentence that says why must have that cause in this story
-  'network-down': /^(idx|prove|window-error|relay|submit|shelf|freeze)/, offline: /^(idx|freeze)/, 'wallet-disconnected': /lost/, 'wallet-refused': /reject|^node/, 'node-refused': /^(node|pool|clock|freeze)/, 'not-enough-funds': /^dust/, 'other-account': /^account/, 'storage-full': /^(disk|paper)-full/,
-  'partly-landed': /^(land-part|once|key)/, 'double-landing': /reject|node/, 'refused-landed': /reject|node/, 'refused-gone': /reject|node/, 'did-not-land': /^(io|disk|pool|land-fail|submit|relay|node|kill|freeze|window|prove|power|key|once|deploy)/, 'join-failed': /^(io|idx|disk|kill|freeze|power|account|oldapp)/, 'start-failed': /^(io|idx|disk|kill|power|freeze)/, 'storage-unavailable': /^(io|disk)/,
+  'network-down': /^(idx|build|prove|window-error|relay|submit|shelf|freeze)/, offline: /^(idx|freeze)/, 'wallet-disconnected': /lost/, 'wallet-refused': /reject|^node/, 'node-refused': /^(node|pool|clock|freeze)/, 'not-enough-funds': /^dust/, 'other-account': /^account/, 'storage-full': /^(disk|paper)-full/,
+  'partly-landed': /^(land-part|once|key)/, 'double-landing': /reject|node/, 'refused-landed': /reject|node/, 'refused-gone': /reject|node/, 'did-not-land': /^(io|disk|pool|land-fail|submit|relay|node|kill|freeze|window|build|prove|power|key|once|deploy)/, 'join-failed': /^(io|idx|disk|kill|freeze|power|account|oldapp)/, 'start-failed': /^(io|idx|disk|kill|power|freeze)/, 'storage-unavailable': /^(io|disk)/,
   'wallet-locked': /^(io|window|account|freeze)/, 'app-outdated': /^upgrade/, 'contract-refused': /^(once|restore|takeOver|do|land|key)/, 'landed-but-changed': /^(over|undo|restore|takeOver|power|two|oldapp|io|disk|upgrade)/, 'state-mismatch': /^$/, unreadable: /^$/, stopped: /^$/, 'app-bug': /^$/, 'app-config': /^$/, 'wrong-contract': /^$/, 'signing-keys-off': /^$/, 'device-secret-changed': /^$/, 'store-other-network': /^$/, 'other-network': /^$/, 'recipient-key-missing': /^$/, 'wallet-permission': /^$/, 'backup-other-account': /^$/, 'backup-other-network': /^$/, 'backup-code-typo': /^$/, 'backup-code-other': /^codes/, 'backup-unreadable': /^(io|paper|sync|shelf)/,
 };
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
@@ -243,7 +243,7 @@ export class Teller {
   async event(ev: Ev): Promise<void> {
     const { w } = this, box = this.box(ev.d); if (!box) return; if (box.gone) return; const who = box.who; w.order++;
     switch (ev.k) {
-      case 'fault': w.faults.push({ f: ev.f, d: ev.d, b: ev.b, from: now(), until: now() + ev.ms, left: ev.n, ...(ev.p ? { p: ev.p } : {}), ...(ev.x ? { x: ev.x } : {}) }); w.say(`fault ${ev.f}${ev.p ? ` ${ev.p}` : ''} d${ev.d} ${ev.n > 1e6 ? '' : `${ev.n}x `}${ev.ms / 1000}s${ev.x ? ` x${ev.x}` : ''}`); if (ev.f.startsWith('paper')) { w.hit(ev.f); const p = box.paper; if (ev.f === 'paper-perm') p.permission = 'prompt'; else { p.broken = ({ 'paper-full': 'full', 'paper-loses': 'loses', 'paper-hang': 'hangs', 'paper-write': 'write' } as any)[ev.f]; setTimeout(() => { p.broken = undefined; }, ev.ms); } } return;
+      case 'fault': w.faults.push({ f: ev.f, d: ev.d, b: ev.b, from: now(), until: now() + ev.ms, left: ev.n, ...(ev.p ? { p: ev.p } : {}), ...(ev.x ? { x: ev.x } : {}), ...(ev.skip ? { skip: ev.skip } : {}) }); w.say(`fault ${ev.f}${ev.p ? ` ${ev.p}` : ''} d${ev.d} ${ev.n > 1e6 ? '' : `${ev.n}x `}${ev.ms / 1000}s${ev.x ? ` x${ev.x}` : ''}`); if (ev.f.startsWith('paper')) { w.hit(ev.f); const p = box.paper; if (ev.f === 'paper-perm') p.permission = 'prompt'; else { p.broken = ({ 'paper-full': 'full', 'paper-loses': 'loses', 'paper-hang': 'hangs', 'paper-write': 'write' } as any)[ev.f]; setTimeout(() => { p.broken = undefined; }, ev.ms); } } return;
       case 'kill': { const tab = this.tab(ev.d, ev.b); if (ev.what) tab.killAt = { what: ev.what, nth: ev.nth ?? 1 }; else tab.killIn = ev.in ?? 1; w.say(`${T(tab)} is to die ${ev.what ? `at "${ev.what}" ${ev.nth ?? 1}` : `in ${ev.in} awaits`}`); void tab.died.then(async () => { w.say(`d${ev.d}.${ev.b} died`); await wait(ev.back); if (!this.ended) await this.opened(this.tab(ev.d, ev.b)); }); return; }
       case 'power': w.hit('power'); w.say(`the power of d${ev.d} is cut, ${ev.back} writes are gone`); await box.cut(ev.back); return;
       case 'freeze': { const t = this.tab(ev.d, ev.b); t.frozen = now() + ev.ms; w.seen.add('freeze'); w.say(`${T(t)} stands still for ${ev.ms / 1000}s`); return; }
@@ -265,6 +265,9 @@ export class Teller {
       case 'recover': { const r = await this.ask(tab, 'recover', () => s.recover()); if (r) this.heard(tab, r); return; }
       case 'backup': { const b: any = await this.ask(tab, 'makeBackup', () => s.makeBackup()); if (!b) return; this.said(tab, 'makeBackup', b.advice); if (b.ok) { this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); } return; }
       case 'restore': await this.restore(tab); return;
+      case 'byFile': { // a file made on another device a moment ago, and restored here, although the backups go to a store or a folder
+        const from = who.boxes.filter((b) => b !== box).map((b) => b.tabs.find((t) => t.s && !t.dead)).find((t) => t); if (!from) return; const b: any = await this.ask(from, 'makeBackup', () => from.s!.makeBackup()); if (!b?.ok) return; this.said(from, 'makeBackup', b.advice); const text = await b.file.text(); this.saved(who, text, b.code); if (!who.codes.includes(b.code)) this.coded(from.box, b.code); await wait(500); await this.restore(tab, text); return;
+      }
       case 'restoreOld': { const all = [...who.files.map((f) => f.text), ...who.shelf.past], old = all[Math.floor((ev.x ?? 0) * all.length)]; if (old) await this.restore(tab, old); return; }
       case 'takeOver': if (box.code && who.place !== 'file') await this.takeOver(tab); return;
       case 'setup': await this.ready(tab); return;

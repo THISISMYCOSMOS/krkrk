@@ -38,7 +38,7 @@ const never = () => new Promise<never>(() => {});
 
 // ---------------------------------------------------------------- what goes wrong
 /** One thing that is wrong. d, b: the device and the tab it is for (-1: all). until: the time it is over. left: how often it still happens. p: which place. x: how much. */
-export interface Fault { f: string; d: number; b: number; from: number; until: number; left: number; p?: string; x?: number }
+export interface Fault { f: string; d: number; b: number; from: number; until: number; left: number; p?: string; x?: number; /** So many times it goes well first. */ skip?: number }
 export const PLACES = ['store', 'journal', 'copies', 'keys', 'shelf'] as const;
 export const api = (code: string, reason: string) => Object.assign(new Error(reason), { type: 'DAppConnectorAPIError', code, reason });
 const node = (code: number, text: string) => Object.assign(new Error(`${code}: ${text}`), { name: 'RpcError', code });
@@ -154,7 +154,7 @@ export class World {
   hit(f: string, tab?: Tab) { this.seen.add(f); const p = here.getStore()?.press, k = `${p?.feature ?? '-'}|${f}`; this.hits.set(k, (this.hits.get(k) ?? 0) + 1); void tab; }
   take(f: string, tab?: Tab, place?: string): Fault | undefined {
     if (this.healed || !this.faults.length) return undefined; const t = now(), x = this.faults.find((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (y.b < 0 || !tab || y.b === tab.n) && (y.p === undefined || place === undefined || y.p === place));
-    if (x) { x.left--; this.hit(place ? `${f}:${place}` : f, tab); } return x;
+    if (x && x.skip) { x.skip--; return undefined; } if (x) { x.left--; this.hit(place ? `${f}:${place}` : f, tab); } return x;
   }
   on(f: string, tab?: Tab) { const t = now(); return !this.healed && this.faults.some((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (this.hit(f, tab), true)); }
   /** The wallet has this account now. */
@@ -186,6 +186,8 @@ export class World {
     await tab.step('wallet asked'); if (this.take('window-never', tab)) await never(); const l = this.take('window-late', tab); await wait(500 + (l?.x ?? 0)); if (tab.dead) return never(); if (this.take('window-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('window-lost', tab)) throw api('Disconnected', 'the connection was lost');
     if (this.take('window-error', tab)) throw new Error('Something went wrong in the wallet'); if (this.take('dust', tab)) throw Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });
   }
+  /** midnight-js works out the transaction: it reads the contract from the chain for that. */
+  async build(tab: Tab) { await tab.step('build'); if (this.take('build-never', tab)) await never(); const l = this.take('build-late', tab); if (l) await wait(l.x!); if (tab.dead) return never(); if (this.take('build-error', tab)) throw new TypeError('fetch failed'); }
   private async prove(tab: Tab) { await tab.step('prove'); if (this.take('prove-never', tab)) await never(); const l = this.take('prove-late', tab); await wait(1_500 + (l?.x ?? 0)); if (tab.dead) return never(); if (this.take('prove-error', tab)) throw new TypeError('fetch failed'); }
   providers(tab: Tab) {
     const w = this, me = tab.box.who;
@@ -209,7 +211,7 @@ export class World {
     return {
       era: 'v9', inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }), txBytes: (tx: any) => new TextEncoder().encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)),
       async createUnprovenCallTx(p: any, o: any) {
-        await tab.step('build'); const P = here.getStore()?.press; if (P) P.built++; const calls: [string, unknown[]][] = o.calls ? o.calls.map((c: any) => [c.circuitId ?? c.circuit, c.args ?? []]) : /\+/.test(o.circuitId) ? (o.args ?? []) .map((c: any) => [c[0], c.slice(1)]) : [[o.circuitId, o.args ?? []]], labels = calls.map(([c, a]) => `${c}(${String(a[0])})`), has = 'privateStateId' in o;
+        await w.build(tab); const P = here.getStore()?.press; if (P) P.built++; const calls: [string, unknown[]][] = o.calls ? o.calls.map((c: any) => [c.circuitId ?? c.circuit, c.args ?? []]) : /\+/.test(o.circuitId) ? (o.args ?? []) .map((c: any) => [c[0], c.slice(1)]) : [[o.circuitId, o.args ?? []]], labels = calls.map(([c, a]) => `${c}(${String(a[0])})`), has = 'privateStateId' in o;
         const cur = has ? await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId) : undefined; if (has && !cur) throw Object.assign(new Error('No private state found'), { name: 'PrivateStateNotFoundError' });
         if (has && cur.shape !== tab.version) { w.wrong(`the code of version ${tab.version} was given a state of version ${cur.shape}`); throw new Error('shape'); }
         if (has && calls[0][0] === 'patched' && cur.amount !== String(calls[0][1][0])) w.wrong(`patchState: the request ${labels[0]} was made from a state without its patch (${cur.amount})`);
@@ -233,14 +235,14 @@ export class World {
         return { era: 'v9', compiledContract: o.compiledContract, contractAddress: o.contractAddress, callTx: Object.fromEntries(CIRCUITS.map((c) => [c, no])), deployTxData: { era: 'v9', private: { signingKey, initialPrivateState }, public: { contractAddress: o.contractAddress } } };
       },
       buildDeploy: async (_p: any, o: any) => {
-        await tab.step('build'); const address = hex32(), signingKey = o.signingKey ?? { tag: 'schnorr', value: hex32() }, t = w.tx(tab, { kind: 'deploy', labels: [`deploy ${o.privateStateId}`], at: address, address }); this.chain.keys.set(address, { key: nameOf(signingKey), counter: 0n }); this.deployed.set(t.id, { address, key: signingKey, state: { ...o.initialPrivateState } }); w.say(`${T(tab)} makes deploy ${o.privateStateId} ${t.id.slice(0, 6)}`);
+        await w.build(tab); const address = hex32(), signingKey = o.signingKey ?? { tag: 'schnorr', value: hex32() }, t = w.tx(tab, { kind: 'deploy', labels: [`deploy ${o.privateStateId}`], at: address, address }); this.chain.keys.set(address, { key: nameOf(signingKey), counter: 0n }); this.deployed.set(t.id, { address, key: signingKey, state: { ...o.initialPrivateState } }); w.say(`${T(tab)} makes deploy ${o.privateStateId} ${t.id.slice(0, 6)}`);
         return { era: 'v9', public: { contractAddress: address, initialContractState: 'cs' }, private: { signingKey, initialPrivateState: { ...o.initialPrivateState }, unprovenTx: { id: t.id, ttl: t.ttl } } };
       },
       sameDeploy: async (was: any, address: string) => { const m = this.deployed.get(was.id); if (!m) return null; const t = w.tx(tab, { kind: 'deploy', labels: [...this.chain.txs.get(was.id)!.labels], at: address, address }); this.deployed.set(t.id, m); return { id: t.id, ttl: t.ttl }; },
       authority: {
         now: async (a: string) => { await tab.step('query'); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); if (w.take('idx-never', tab)) await never(); await wait(30); w.chain.go(); const c = w.chain.keys.get(a); if (!c) throw Object.assign(new Error('no contract'), { name: 'ContractNotFoundError' }); return { keys: [c.key], counter: c.counter }; }, nameOf: async (k: any) => nameOf(k), draw: async () => ({ tag: 'schnorr', value: hex32() }),
         replace: async (p: any, _c: unknown, address: string, to: any) => {
-          await tab.step('build'); const by = await p.privateStateProvider.getSigningKey(address), c = (w.chain.go(), w.chain.keys.get(address)!), t = w.tx(tab, { kind: 'key', labels: [`key ${address.slice(0, 2)}`], at: address, by: nameOf(by), to: nameOf(to), counter: c.counter }); w.say(`${T(tab)} makes key ${address.slice(0, 2)} ${t.id.slice(0, 6)}`);
+          await w.build(tab); const by = await p.privateStateProvider.getSigningKey(address), c = (w.chain.go(), w.chain.keys.get(address)!), t = w.tx(tab, { kind: 'key', labels: [`key ${address.slice(0, 2)}`], at: address, by: nameOf(by), to: nameOf(to), counter: c.counter }); w.say(`${T(tab)} makes key ${address.slice(0, 2)} ${t.id.slice(0, 6)}`);
           await w.prove(tab); await p.midnightProvider.submitTx(await p.walletProvider.balanceTx({ id: t.id, ttl: t.ttl })); while (t.height === undefined || w.chain.top - 1 < t.height) { if (tab.dead) await never(); await wait(1_000); w.chain.go(); } if (t.status !== 'SUCCESS') throw Object.assign(new Error('replace-authority failed'), { name: 'TxFailedError' }); await p.privateStateProvider.setSigningKey(address, to);
         },
       },
