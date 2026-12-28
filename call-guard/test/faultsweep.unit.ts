@@ -5,6 +5,7 @@
 // damaged, gone or another one, did every sentence say what was so, and does the person get on by doing what it says.
 //   node test/faultsweep.unit.ts [browser|node] [what is in the name of the case]        a part of it, drawn by SEED
 //   ALL=1 node test/faultsweep.unit.ts browser call                                      every n
+//   ... RESUME=/tmp/x BUDGET=280 SKIP='store read'                                   that in parts of so many seconds, going on where the last one ended; without these rows
 //   CASE='press call | level read once | 7' node test/faultsweep.unit.ts browser         this one, and what was said
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
@@ -84,7 +85,7 @@ const OPS: Op[] = [
     { name: `press-open ${a.row}`, row: a.row, prep: async (x) => { await x.start(); x.w.later(); await x.press(); await wait(20); return keyed(a.row) ? { key: await x.key() } : undefined; }, run: pressed, after: getsOn },
     // the page is closed before anybody was told, and the block comes meanwhile
     { name: `open ${a.row}`, row: a.row, true: ['steps-left'], prep: async (x) => { await x.start(); const key = keyed(a.row) ? await x.key() : undefined; await x.cut('landed'); block(x.w.io); return key === undefined ? undefined : { key }; }, run: (x) => x.again().then(() => ({ ok: true, opened: true })),
-      after: async (x, r, c) => { x.calm(); if (r.threw) await x.again(); await getsOn(x, { ok: false, opened: true, advice: { code: 'checking', text: 'the page was opened again' } }, c); } },
+      after: async (x, r, c) => { x.calm(); if (r.threw) { const was = x.p; await x.again(); (x.p.heard ??= []).push(...was.s.recovered, ...was.s.rows as any); } /* (what the page before this one said was read) */ await getsOn(x, { ok: false, opened: true, advice: { code: 'checking', text: 'the page was opened again' } }, c); } },
   ]),
   { name: 'joinAsNew', prep: async () => {}, run: async (x) => { x.p = await x.w.page(undefined, {}); const j = await x.p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); if (!j.ok) sentence(j.advice); return j; }, after: async (x, r) => {
     x.p ??= await x.w.page(undefined, {}); x.calm(); if (!r.ok) { const j = await x.p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); if (!j.ok) assert.equal(j.advice.code, 'state-exists', `once more: ${j.advice.code}`); }
@@ -128,7 +129,7 @@ async function restored(x: S, r: any, c: any) {
   if (c.closed) c.q = await x.w.again(c.q); x.calm(); const { q } = c as { q: Page }; let p = q; const drawn = await x.key(p); if (drawn !== null) assert.equal(drawn, c.key, 'another signing key is on the device');
   if (!r.ok || r.advice?.code === undefined) { const b = c.over ? await p.s.takeOver() : await p.s.restoreBackup(c.text, c.code); assert.ok(b.ok, `once more: ${b.advice.code} ${b.advice.text}`); }
   p = await x.w.again(p); const j = await p.s.join(SPEC); assert.ok(j.ok, `join after it: ${(j as any).advice?.code}`); if (j.ok) p.c = j.contract; assert.equal((await x.secret(p))?.votes, 1, 'the state of the backup'); assert.equal(await x.key(p), c.key, 'the signing key is another one');
-  x.p = p; for (let k = 0; k < 4; k++) { const n = await x.a.press(x.w, p, 2); if (n.ok) break; sentence(n.advice); if (n.advice.first === 'backup' || n.advice.code === 'backup-first') await x.w.p.ready(p.s); assert.ok(k < 3, `a request after it: ${codeOf(n)}`); } assert.deepEqual(x.a.count(x.w, 2), [1]);
+  x.p = p; for (let k = 0; k < 4; k++) { const n = await x.a.press(x.w, p, 2); if (n.ok) break; if (CASE) console.log(k, codeOf(n), n.advice.text, n.error, p.s.texts); sentence(n.advice); if (n.advice.first === 'backup' || n.advice.code === 'backup-first') await x.w.p.ready(p.s); assert.ok(k < 3, `a request after it: ${codeOf(n)}`); } assert.deepEqual(x.a.count(x.w, 2), [1]);
 }
 
 // ---------------------------------------------------------------- what may be said while a disk does not answer: that, or what is so. Everything else is a verdict from nothing.
@@ -154,17 +155,27 @@ async function one(op: Op, a: Arm, name: string): Promise<boolean> {
 const rand = (s: string) => { let h = 2166136261 ^ SEED; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; h = Math.imul(h, 3266489917); h ^= h >>> 16; return (h >>> 0) / 2 ** 32; };
 const HOWS: [Arm['kind'], How][] = [['read', 'once'], ['read', 'on'], ['write', 'once'], ['write', 'on'], ['write', 'after'], ...(NODE ? [['write', 'short'] as [Arm['kind'], How]] : [])];
 const PLACES = NODE ? ['journal', 'copies', 'locks', 'backups', 'store', 'other'] : ['journal', 'list', 'store', 'copies', 'backups'], began = Date.now();
+// RESUME=<file>: the whole sweep in parts. What was done is written there, and the next run goes on behind it; BUDGET=<seconds> ends a part.
+const RESUME = process.env.RESUME, BUDGET = Number(process.env.BUDGET ?? Infinity), done = new Map<string, number>(); if (RESUME && fs.existsSync(RESUME)) for (const l of fs.readFileSync(RESUME, 'utf8').split('\n')) { const [b, n] = l.split('\t'); if (b) done.set(b, Number(n)); }
+const mark = (b: string, n: number) => { if (RESUME) { done.set(b, n); fs.appendFileSync(RESUME, `${b}\t${n}\n`); } };
 const t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
+let left = false;
 for (const op of OPS) for (const place of PLACES) for (const [kind, how] of HOWS) {
-  const base = `${op.name} | ${place} ${kind} ${how}`; if (CASE ? !CASE.startsWith(`${base} |`) : !base.includes(ONLY)) continue;
+  const base = `${op.name} | ${place} ${kind} ${how}`; if (CASE ? !CASE.startsWith(`${base} |`) : !(ONLY.startsWith('^') ? base.startsWith(ONLY.slice(1)) : base.includes(ONLY))) continue;
+  if (process.env.SKIP && new RegExp(process.env.SKIP).test(base)) continue;
   if (CASE) { await one(op, { place, kind, how, n: Number(CASE.split('|')[2]) }, CASE); continue; }
+  if (done.get(base) === Infinity) continue; if (secs() > BUDGET) { left = true; break; }
   // how many there are: a run in which none fails
   const x = new S(act(op.row ?? 'call')); let many = 0; try { const c = await op.prep(x); await wait(50); i = 0; arm = { place, kind, how: 'once', n: Infinity }; await op.run(x, c); } catch (e) { bad.push(`${base}: without a fault: ${String((e as Error).message).slice(0, 200)}`); } finally { many = i; arm = undefined; x.w.stop(); }
+  if (process.env.COUNT) { counts.set(base, many); continue; }
   const drawn = ALL ? Array.from({ length: many + 40 }, (_, n) => n) : Array.from({ length: Math.min(FEW, many) }, (_, k, of = Math.min(FEW, many)) => Math.floor((k + rand(`${base} ${k}`)) * many / of));
-  let ran = 0; for (const n of drawn) { if (await one(op, { place, kind, how, n }, `${base} | ${n}`)) ran++; else if (ALL) break; }
+  let ran = 0; for (const n of drawn) { if (n <= (done.get(base) ?? -1)) { ran++; continue; } if (secs() > BUDGET) { left = true; break; } mark(base, n); if (await one(op, { place, kind, how, n }, `${base} | ${n}`)) ran++; else if (ALL) break; }
+  if (!left) mark(base, Infinity);
   if (many) counts.set(base, ran); if ((ALL || process.env.TRACE) && many) console.log(`${base}: ${ran} of ${many} (${secs().toFixed(0)} s, ${bad.length} wrong)`);
 }
+if (process.env.COUNT) { for (const [k, v] of counts) console.log(v, k); process.exit(0); }
 void began; void edit; void OTHER; void PLAIN;
+if (left) console.log('to be continued');
 if (!CASE) console.log(`${side}: ${cases} cases in ${counts.size} rows, ${secs().toFixed(0)} s; said: ${[...codes].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`);
 if (bad.length) { console.log(`${bad.length} wrong`); process.exit(1); }
 console.log('ok I332-I338: a read or a write that failed is no verdict'); process.exit(0);
