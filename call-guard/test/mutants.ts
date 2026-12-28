@@ -660,7 +660,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X170', name: '다시 보낸 뒤 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음 (X100의 다른 고리)', inv: 'I7/I47', patches: [
     { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "    holdUntold: true, tellLater: true, beforeState", to: "    holdUntold: false, beforeState" }] },
+    { file: SI, from: "    holdUntold: true, tellLater: true, toldLog: told, beforeState", to: "    holdUntold: false, toldLog: told, beforeState" }] },
   { id: 'X168', name: "CE1b: 시작 길이 onChange로 넘긴 것만으로 알린 것으로 침 (아무도 안 들었어도 다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "try { opts.onChange?.(rows.map((x) => x.r));", to: "try { const v = rows.map((x) => x.r); opts.onChange?.(v); for (const x of v) void x.acknowledge?.();" }],
     // I54: a request that is not sent yet is a row of its own
@@ -780,7 +780,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: " || r.reason === 'carried-unsent']).sort()", to: ']).sort()' }] },
   // X2 (2026-12-24): I54 a call that has handed nothing over yet can be cancelled; X300-X339 are this lane's
   { id: 'X300', name: 'I54: 단계를 넘어가기 직전에 그만둠 표시를 안 봄 (그만뒀다고 한 요청이 나감)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
-    { file: G, from: "      if (s?.id === e.id && s.cancelled) throw new CallCancelledError(s);\n      if (s?.id !== e.id)", to: "      if (s?.id !== e.id)" }, ...NO_CHECK_CANCELLED] },
+    { file: G, from: "      if (halted.has(e) || (s?.id === e.id && s.cancelled)) throw", to: "      if (halted.has({} as JournalEntry)) throw" }, ...NO_CHECK_CANCELLED] },
   { id: 'X301', name: 'I54: 결정 잠금 없이 정함 (그만두기와 넘기기가 둘 다 이김)', inv: 'I54', tests: CANCEL_TESTS, note: 'runtime 검사도 같이 뺌', patches: [
     { file: G, from: "      const r = await withLock(goLockOf(key), fn, cleanup);", to: "      const r = (void goLockOf, void cleanup, await fn()) as T | typeof BUSY;" }, ...NO_CHECK_CANCELLED] },
   { id: 'X302', name: 'I54: 그만둔 뒤 늦게 온 답을 submitTx가 첫 줄에서 거부하지 않음 (끝난 호출이 코인을 다시 잡음)', inv: 'I54', tests: CANCEL_TESTS, patches: [
@@ -800,7 +800,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X309', name: 'I54: 그만둔 항목을 정리하지 않음 (주인이 살아 있으면 남김)', inv: 'I54', tests: CANCEL_TESTS, patches: [
     { file: D, from: "if (e.cancelled) return", to: "if (e.cancelled && false) return" }] },
   { id: 'X310', name: 'I54: 일지가 답하지 않아도 그만뒀다고 함', inv: 'I54', tests: CANCEL_TESTS, patches: [
-    { file: G, from: "      await update(s, { cancelled: iso() });\n      return null;", to: "      await update(s, { cancelled: iso() }).catch(() => {});\n      return null;" }] },
+    { file: G, from: "try { await update(s, { cancelled: iso() }); } catch (err) { if (!mine) throw err; }", to: "await update(s, { cancelled: iso() }).catch(() => {});" }] },
   { id: 'X311', name: 'I54: 답이 없다는 말을 안 함 (stalled 사건 없음)', inv: 'I54', tests: CANCEL_TESTS, patches: [
     { file: G, from: "setTimeout(() => { told = true; tell(); }, stallMs)", to: "setTimeout(() => { told = true; }, stallMs)" }] },
   { id: 'X312', name: '시작 길: 넘긴 뒤에도 그만두기 버튼이 남음', inv: 'I54', tests: START_TESTS, patches: [

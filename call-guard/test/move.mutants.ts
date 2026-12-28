@@ -97,7 +97,7 @@ const MUTATIONS: Mutation[] = [
   one('M32', 'I185', "아직 보낼 수 있는 결제를 안 들어갔다고 말함", T,
     " || e.phase === 'reserved' || e.phase === 'built') continue;", ") continue;"),
   one('M33', 'I183', "백업에 실려 온 결제를 말하지 않음", I,
-    "...await transfers.carried().catch(() => [])", "...await transfers.settleAll().catch(() => [])"),
+    "...await part(() => transfers.carried())", "...await part(() => transfers.settleAll())"),
   one('M34', 'I183', "결제 기록을 평문 메모에만 둠 (백업에 안 실림)", T,
     "going: { id: entry.id, tx: info.hex, ...facts.get(f)! }", "going: { id: entry.id, tx: '', ...facts.get(f)! }"),
   one('M35', 'I187', "부를 단계를 일지보다 먼저 적지 않음", I,

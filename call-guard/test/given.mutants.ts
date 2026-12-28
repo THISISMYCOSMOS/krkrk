@@ -131,7 +131,7 @@ const MUTATIONS: Mutation[] = [
   one('V22', 'I234', 'crossed.unit meanings', "새 판이 쓴 저장소를 '시작하지 못했어요'라고 함", 'start/advice.ts',
     "if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' };", ""),
   one('V23', 'I242', 'crossed.unit record', "옆에 둔 기록이 깨진 것을 시작할 때 안 봄 (\"확인\"이 끝없이 안 먹음)", X,
-    "'fresh', 'closed'];", "'fresh'];"),
+    "'fresh', 'closed', 'told'];", "'fresh', 'told'];"),
   one('A9', 'I233', 'crossed.unit providers', "노드가 거절한 뒤 세션의 회로 키를 봄", X,
     "keysChanged(ofContract(given, own),", "keysChanged(given,"),
   one('W1', 'I235', 'values.unit hand', "Map을 예전처럼 빈 객체로 적음", K,

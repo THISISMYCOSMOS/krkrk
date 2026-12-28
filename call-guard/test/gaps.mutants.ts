@@ -1,4 +1,4 @@
-// Mutants of the rules that closed the red cells of the situation table on the start path (docs/status/table.ts, INVARIANTS I199-I2xx), and of I240-I247. Same harness and
+// Mutants of the rules that closed the red cells of the situation table on the start path (docs/status/table.ts, INVARIANTS I199-I2xx), of I240-I247, and of I320-I325. Same harness and
 // rules as test/more.mutants.ts; each mutation names the tests that are to catch it ("file arguments": only those cells of the table).
 //
 //   node test/gaps.mutants.ts [--ref HEAD] [--log test/logs/gaps-mutants.txt] [--only G1,G3 | --check-sites] [--jobs 1]
@@ -27,6 +27,7 @@ const one = (id: string, rule: string, name: string, tests: string[], file: stri
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'], SAY = ['test/say.unit.ts'], AD = 'start/advice.ts', L = 'start/wallet.ts';
 const SIDES = ['test/sides.unit.ts'], VERDICTS = ['test/portable.verdicts.ts'];
+const RACE = (...c: string[]) => c.map((x) => `test/race.unit.ts ${x}`);
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
@@ -51,9 +52,9 @@ const MUTATIONS: Mutation[] = [
   one('G18', 'I199', '키 교체와 앱이 직접 쓰는 지갑에서 묻기 직전에 계정을 안 봄', ACCOUNT, S, "{ first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time:", "{ time:"),
   one('G19', 'I199', '키 교체를 넘기기 직전에 계정을 안 봄', cells('b.key.p-account'), A, " await d.account('hand-over');", ""),
   // I201-I204: the signing key
-  one('G20', 'I201', '바꾼 키의 기록을 말하기 전에 지움 (지우지 못하면 바뀐 줄 모름)', cells('b.key.s-fail'), A, "last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') leave(address, last);", "last = await settle(address); await drop(address, last.over);"),
-  one('G21', 'I201', '이미 말한 교체를 다음 누름의 답으로 씀', KEY, A, "before.is === 'replaced' && heard.get(address) !== before.hash && (", "before.is === 'replaced' && ("),
-  one('G22', 'I201', '이미 말한 교체를 또 말함', KEY, A, "if (!(s.is === 'replaced' && heard.get(address) === s.hash)) rows.push", "rows.push"),
+  one('G20', 'I201', '바꾼 키의 기록을 말하기 전에 지움 (지우지 못하면 바뀐 줄 모름)', cells('b.key.s-fail'), A, "last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') tells(last);", "last = await settle(address); await drop(address, last.over);"),
+  one('G21', 'I201', '이미 말한 교체를 다음 누름의 답으로 씀', KEY, A, "before.is === 'replaced' && !knows(address, before.hash, pressed) && (", "before.is === 'replaced' && ("),
+  one('G22', 'I201', '이미 말한 교체를 또 말함', KEY, A, "      if (s.is === 'replaced' && knows(address, s.hash)) { leave(address, s); continue; }\n", ""),
   one('G23', 'I202', '증명 서버가 말이 없어도 줄이 없음', cells('b.key.v-silent'), A, "if (!given && !over) end = d.waits(waits());", ""),
   { id: 'G24', rule: 'I202', name: '그만둔 뒤 늦게 온 증명으로 넘김', tests: KEY, patches: [{ file: A, from: "{ cancelled(); quiet(); return", to: "{ quiet(); return" }, { file: A, from: "await d.account('hand-over'); cancelled();", to: "await d.account('hand-over');" }] },
   one('G25', 'I202', '그만두기가 지갑 줄을 안 놓음 (다음 누름이 끝없이 기다림)', cells('b.key.w-silent'), A, " void stopped.then(asked.stop);", ""),
@@ -73,8 +74,8 @@ const MUTATIONS: Mutation[] = [
   // I206: told once the app has it
   one('G38', 'I206', '알렸다는 표시를 결과를 돌려주기 전에 지움', BACK, S, "holdUntold: true, tellLater: true,", "holdUntold: true,"),
   one('G39', 'I206', '멈춘 누름은 돌려주기 전에 지움', BACK, G, "past.told.push({ key: e.key, id: e.id }); return r;", "past.told.push({ key: e.key, id: e.id }); if (call !== e) void journal.remove(e.key, e.id); return r;"),
-  one('G40', 'I206', '이 화면이 말한 것을 이 화면의 다음 누름이 또 말함', BACK, G, "      if (s?.id === l.id && toldOf(s)) { await clearMark(s, held); continue; } // I206\n", ""),
-  one('G41', 'I206', '이미 말한 것이 recover()에 또 나옴', BACK, G, "            if (toldOf(cur)) { await clearMark(cur, held); return null; } // I206: not news here\n", ""),
+  one('G40', 'I206', '이 화면이 말한 것을 이 화면의 다음 누름이 또 말함', BACK, G, "      if (s?.id === l.id && toldOf(s) && (sameRequest(s, next) === false || !holdUntold || log.knew(s.id, past.pressed!))) { await clearMark(s, held); continue; } // I206 (I322: this press began when nobody knew: it is held below, as any other)\n", ""),
+  one('G41', 'I206', '이미 말한 것이 recover()에 또 나옴', BACK, G, "            if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here\n", ""),
   one('G42', 'I206', '배포는 돌려주기 전에 지움', BACK, D, "    if (mark) tell(mark.key, mark.id);", "    if (mark) await acknowledged(mark.key, mark.id);"),
   one('G43', 'I206', '돌려준 뒤에도 표시를 안 지움', BACK, S, "telling.add(clears(result));", ""),
   one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, S, "if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue;", "break;"),
@@ -165,6 +166,28 @@ const MUTATIONS: Mutation[] = [
   one('G315', 'I306', '다른 탭이 끝낸 요청을 60초 뒤에야 앎', ['test/tabs.unit.ts'], G, "const deaf = journal.onRemoved?.(now);", "const deaf = undefined as (() => void) | undefined;"),
   one('G316', 'I306', '다른 탭이 끝낸 배포를 60초 뒤에야 앎', ['test/tabs.unit.ts'], 'start/again.ts', "...(inner.onRemoved ? { onRemoved: (fn: () => void) => inner.onRemoved!(fn) } : {}),", ""),
   one('G317', 'I300', '확인하는 중인 단계를 "세 개 중 하나를 마쳤어요, 다시 누르세요"와 나란히 "다시 보내지 마세요"로 말함', ['test/steps.unit.ts'], 'start/steps.ts', "(outcome === 'pending' || (outcome === 'dropped' && r.sendAgain)) && ids", "outcome === 'dropped' && r.sendAgain && ids"),
+  // I320-I325 (docs/fixes/j-race.md): two situations on top of each other
+  one('G320', 'I320', '다시 누른 배포가 봉투에 있는지를 기록의 이름으로만 봄 (거절된 옛 거래가 실림)', RACE('I320'), B, "(!entry || Object.hasOwn(b.going, entry.id)) /*", "true /*"),
+  one('G321', 'I320', '봉투에 실을 때 지금 가는 거래인지 안 봄', RACE('I320'), B, " && (g.txIds ?? []).every((x) => e.txIds?.includes(x))) { going.delete", ") { going.delete"),
+  one('G322', 'I320', '멈춘 배포를 "가지 않은 것"으로 적어 거절된 거래까지 잊음', RACE('I320'), B, "if (!entry || (at.deploy && await notGone(entry.id))) return;", "if (!entry) return;"),
+  one('G323', 'I320', '다시 가다 멈춘 배포를 봉투가 계속 간다고 함', RACE('I320'), D, "      if (on) await d.notGone?.(on).catch(() => {});\n", ""),
+  one('G324', 'I321', '거절된 요청을 다음 상태로 파일에 있다고 침 (다시 누른 것이 있는 줄 앎)', RACE('I321'), E, "(e.refused ? [refusedOnly(e)] : isDeploymentState", "(isDeploymentState"),
+  one('G325', 'I321', '복구한 기기가 거절된 요청의 다음 상태를 백업에 있다고 셈', RACE('I321'), B, "...(r.carriedHash && !r.refusedOnly ? [r.carriedHash] : [])", "...(r.carriedHash ? [r.carriedHash] : [])"),
+  one('G326', 'I322', '아무도 듣기 전에 시작한 누름을 새 바람으로 봄 (한 화면)', RACE('I322'), G, "log.knew(s.id, past.pressed!))) { await clearMark", "true)) { await clearMark"),
+  one('G327', 'I322', '누르는 사이에 알린 것을 그 누름에 말하지 않음 (표시가 이미 치워짐)', RACE('I322'), G, "    if (holdUntold) { // I322: it was told", "    if (false as boolean) { // I322: it was told"),
+  one('G328', 'I322', '다른 탭이 방금 알린 것을 안 봄', RACE('I322'), 'src/told.ts', "((await store?.read()) ?? [])", "((await store?.read(), null as readonly ToldRow[] | null) ?? [])"),
+  one('G329', 'I322', '키 교체: 누르는 사이에 알린 교체를 안 봄 (두 번 바꿈)', RACE('I322'), A, "if (since.length) return yes();", "void since;"),
+  one('G330', 'I322', '배포: 누르는 사이에 알린 배포를 안 봄 (둘이 생김)', RACE('I322'), D, "if (since) return doneAt(since.contractAddress);", "void since;"),
+  one('G331', 'I322', '누른 때를 누름이 기다린 뒤에 잼', RACE('I322'), S, "{ pressed = at; try { return f(...args); }", "{ pressed = told.press(); void at; try { return f(...args); }"),
+  one('G332', 'I322', '알린 때를 못 적었는데 표시를 치움', RACE('I322'), G, "catch (err) { return { journal: 'kept', note: `; that it was told could not", "catch (err) { if (false as boolean) return { journal: 'kept', note: `; that it was told could not"),
+  one('G333', 'I323', '끝난 키의 표지를 갈라진 상태로 봄 (빈 기기가 백업을 못 받음)', RACE('I323'), B, "&& d.isNote(r.target?.privateStateId ?? '')) out", "&& d.isNote('')) out"),
+  one('G334', 'I323', '앱의 상태를 지운 백업도 묻지 않고 받음', RACE('I323'), S, "    isNote: (id) => id.startsWith(NEXT_KEY),", "    isNote: () => true,"),
+  one('G335', 'I324', 'recover()가 못 읽은 것을 그대로 던짐', RACE('I324'), S, ".catch((error) => { failed(error); return []; }) };", ".catch((error) => { failed(error); throw error; }) };"),
+  one('G336', 'I324', '못 읽은 것을 말하지 않음', RACE('I324'), S, ".catch((error) => { failed(error); return []; }) };", ".catch(() => { void failed; return []; }) };"),
+  one('G337', 'I325', '일지가 안 받으면 제 요청도 못 그만둠 (끝없이 "한 번 더")', RACE('I325'), G, "catch (err) { if (!mine) throw err; }\n      if (mine)", "catch (err) { throw err; }\n      if (mine)"),
+  one('G338', 'I325', '일지를 못 읽으면 제 요청도 못 그만둠', RACE('I325'), G, "catch (err) { if (!mine) throw err; halted.add(mine); return null; }", "catch (err) { void mine; throw err; }"),
+  one('G339', 'I325', '그만둔 것을 일지에만 물음 (일지가 안 받은 그만둠 뒤에 나감)', ['test/cancel.unit.ts', ...RACE('I325')], G, "if (halted.has(e) || (s?.id === e.id && s.cancelled))", "if ((void halted, s?.id === e.id && s.cancelled))"),
+  one('G340', 'I325', '넘긴 뒤에도 일지 없이 그만뒀다고 함', ['test/cancel.unit.ts', ...RACE('I325')], G, "if (patch.phase === 'submitting') built(e);", "void patch;"),
 ];
 
 
