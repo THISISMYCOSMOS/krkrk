@@ -66,8 +66,8 @@ async function part(name: string, fn: () => Promise<void>) {
 
 // ---- I310: what the wallet or the node answered is not lost because another tab has the lock
 for (const [what, no, reason, again] of [['the person refused it', locked, 'hand-over-refused', 1], ['the node refused it', nodeNo, 'node-refused', 0]] as const) await part(`I310 ${what} while another tab stood on the private state for 50 s: nothing sends it again by itself`, async () => {
-  const w = world(), a = w.guard(), b = w.tab(); const p = a.press(); const s = await w.handed();
-  // the other tab: its watch settles this very entry, and stands still for 50 s in the middle of it (a frozen tab)
+  const w = world(), a = w.guard(), b = w.tab({ lookupMs: 60_000 }); const p = a.press(); const s = await w.handed();
+  // the other tab: its watch settles this very entry, and stands still for 50 s in the middle of it (a frozen tab: its chain reader is waited for that long, I343)
   let go!: () => void; w.gate = new Promise((r) => { go = r; }); const other = b.reconcile(); await sleep(10); w.gate = undefined; setTimeout(() => go(), 50_000);
   s.no(no()); const { e, ms } = await p;
   assert.ok(e instanceof CallNotStoredError && e.outcome === 'busy', String(e)); assert.ok(ms < 34_000, `the press is answered in time (${Math.round(ms)} ms)`); assert.match(e.message, /refused/);
