@@ -19,7 +19,7 @@ import { Chain, graphql, hex32, type Tx } from './chain.ts';
 
 export { hex32 };
 // ---------------------------------------------------------------- the time, for each device its own
-export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number }
+export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number; /** When this press gave something to the wallet: its own, or once more what was on its way before. */ handed: number[] }
 export const here = at as AsyncLocalStorage<{ tab?: Tab; press?: Press }>;
 const Real = globalThis.Date, off = () => here.getStore()?.tab?.box.clock ?? 0;
 globalThis.Date = new Proxy(Real, { construct: (D, a, to) => (a.length ? Reflect.construct(D, a, to === globalThis.Date ? D : to) : new Real(Real.now() + off())), apply: () => new Real(Real.now() + off()).toString(), get: (D, k) => (k === 'now' ? () => Real.now() + off() : Reflect.get(D, k)) });
@@ -90,12 +90,12 @@ export class Shelf {
 // ---------------------------------------------------------------- people, devices, tabs
 export type Place = 'store' | 'folder' | 'file';
 export class Person {
-  n: number; account: string; other: string; place: Place; shelf = new Shelf(); files: { text: string; at: number; votes: number }[] = []; code = ''; keyed = new Set<string>(); boxes: Box[] = []; world: World; strict: boolean | undefined;
+  n: number; account: string; other: string; place: Place; shelf = new Shelf(); files: { text: string; at: number; votes: number; code: string }[] = []; /** The recovery codes on this person's paper, the newest first. */ codes: string[] = []; keyed = new Set<string>(); boxes: Box[] = []; world: World; strict: boolean | undefined;
   constructor(world: World, n: number, place: Place, strict?: boolean) { this.world = world; this.n = n; this.place = place; this.strict = strict; this.account = `c${n}`.repeat(32); this.other = `d${n}`.repeat(32); }
 }
 export class Box {
   n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldApp; version = 0; memory: MemoryJournalStore[] = [];
-  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The person has joined here once. */ been = false;
+  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** The person has joined here once. */ been = false;
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };
@@ -149,7 +149,7 @@ export class World {
     if (this.healed || !this.faults.length) return undefined; const t = now(), x = this.faults.find((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (y.b < 0 || !tab || y.b === tab.n) && (y.p === undefined || place === undefined || y.p === place));
     if (x) { x.left--; this.hit(place ? `${f}:${place}` : f, tab); } return x;
   }
-  on(f: string, tab?: Tab) { const t = now(); return !this.healed && this.faults.some((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n)); }
+  on(f: string, tab?: Tab) { const t = now(); return !this.healed && this.faults.some((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (this.hit(f, tab), true)); }
   /** The wallet has this account now. */
   account(tab: Tab) { return this.take('account', tab) ? tab.box.who.other : tab.box.who.account; }
 
@@ -166,7 +166,7 @@ export class World {
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {
-    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x);
+    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) throw NODE[k](); this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';

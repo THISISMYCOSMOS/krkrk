@@ -30,7 +30,10 @@ export class Chain {
     return 'SUCCESS';
   }
   /** A node takes the bytes. */
-  relay(x: Tx, delay: number) { this.go(); x.relayed.push(this.now()); if (x.ready === undefined) x.ready = this.now() + delay; }
+  relay(x: Tx, delay: number) {
+    this.go(); if (x.status === 'FAILURE' && x.kind !== 'deploy') { const b = this.blocks[x.height!]; b.txs[b.txs.indexOf(x)] = { ...x }; x.height = x.time = x.status = x.fate = x.ready = undefined; } // (a transaction that failed as a whole left nothing: the same bytes can land after all)
+    x.relayed.push(this.now()); if (x.ready === undefined) x.ready = this.now() + delay;
+  }
   /** It can still get into a block. */
   live(x: Tx) { this.go(); return x.height === undefined && x.ready !== undefined && !x.dropped && x.ttl >= this.now(); }
   landed(f: (x: Tx) => boolean) { this.go(); return [...this.txs.values()].filter((x) => x.status === 'SUCCESS' && f(x)); }
