@@ -174,7 +174,7 @@ async function contentOf(file: unknown): Promise<string | null> {
   } catch { return null; }
 }
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
-const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash ? [r.carriedHash] : [])]])) });
+const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash && !r.refusedOnly ? [r.carriedHash] : [])]])) });
 
 /**
  * One recommendation for a whole import, the worst row first. The states decide; a signing key that was not replaced is
@@ -480,10 +480,12 @@ export function createBackups(d: BackupDeps) {
   /** I200: a request without private state that is with the wallet or the chain, or landed and nobody was told of it. */
   const waits = (e: JournalEntry) => !otherScope(e, vault.scope) && e.privateStateId === '' && (e.phase === 'submitting' || e.phase === 'submitted');
   const waiting = async () => (await d.journal.list()).entries.some(waits);
+  /** I321: it was refused, and the file has it with the very transactions it went in. */
+  const asRefused = (holds: Held | undefined, e: JournalEntry) => !!e.refused && !!e.txIds?.length && !!holds && Object.hasOwn(holds, requestKey(e.id)) && e.txIds.every((x) => holds[requestKey(e.id)].includes(x));
   /** I91: every request that is with the wallet or the chain now is in the file too (its state after it is among the hashes; I200: one without private state by its own name). */
   const holdsCalls = async (holds: Held, now: Now): Promise<boolean> => (await d.journal.list()).entries.every((e) => (waits(e) ? Object.hasOwn(holds, requestKey(e.id)) : otherScope(e, vault.scope) || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
-    || !e.nextHash || (!!holds[lockKeyOf(e.key)]?.includes(e.nextHash) && covers(holds, lockKeyOf(e.key), (now.get(lockKeyOf(e.key))?.n ?? -1) + 1))))
-    && ((await (await d.deploys.recorded())?.list())?.entries ?? []).every((e) => otherScope(e, vault.scope) || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
+    || !e.nextHash || asRefused(holds, e) || (!!holds[lockKeyOf(e.key)]?.includes(e.nextHash) && covers(holds, lockKeyOf(e.key), (now.get(lockKeyOf(e.key))?.n ?? -1) + 1))))
+    && ((await (await d.deploys.recorded())?.list())?.entries ?? []).every((e) => otherScope(e, vault.scope) || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || asRefused(holds, e) || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
   /** The browser said it did not promise to keep this site's data (navigator.storage.persisted()). Unknown: not said. */
   const cleared = async (): Promise<boolean> => { try { return await (globalThis as any).navigator?.storage?.persisted?.() === false; } catch { return false; } };
 
@@ -535,7 +537,7 @@ export function createBackups(d: BackupDeps) {
     clearTimeout(t); if (there || !d.first) return;
     // it goes now, and its envelope is not there: the result of its press says so, whatever took it out again since hold()
     const k = await read().catch(() => null), now = await stored().catch(() => null);
-    if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (!otherScope(e, vault.scope) && e.phase === 'submitting') { if (e.privateStateId === '') { if (!Object.hasOwn(k.auto ?? {}, requestKey(e.id))) plainBehind.set(e.id, e); } else if (!k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!)) behind.add(lockKeyOf(e.key)); }
+    if (k?.place && now) for (const e of (await d.journal.list().catch(() => null))?.entries ?? []) if (!otherScope(e, vault.scope) && e.phase === 'submitting') { if (e.privateStateId === '') { if (!Object.hasOwn(k.auto ?? {}, requestKey(e.id))) plainBehind.set(e.id, e); } else if (!asRefused(k.auto, e) && !k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!)) behind.add(lockKeyOf(e.key)); }
   }
   type No = { ok: false; advice: Advice; error?: unknown };
   const noFile = (error: unknown): No => ({ ok: false, advice: (error as Error)?.name === 'SecurityError' ? say({ code: 'auto-backup-off', what: 'pressAgain' }) : failed(error), error });

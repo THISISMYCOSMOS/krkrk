@@ -43,5 +43,15 @@ test('I320: stopped because its envelope could not be written: the record that d
   assert.ok((await x.press()).ok); await w.p.allHeld(); await x.end(); w.stop();
 });
 
+// ---------------------------------------------------------------- I321
+/** A page of an app that only reminds of a backup: the person makes files by hand. */
+const reminded = async (row: string) => { const x = new X(act(row), cell()); x.p = await x.w.page(undefined, { store: false, opts: { backup: 'remind' }, timing: x.a.timing }); await x.a.prep(x.w, x.p, true); await wait(10); return x; };
+// (a request without private state leaves nothing here once its person heard of it)
+for (const row of ['call', 'deploy']) for (const [how, set] of REFUSED) test(`I321: ${row} ${how}, a file made then, and pressed again: that file does not hold what went after it, and the notice says so`, async () => {
+  const x = await reminded(row), { w, p } = x; set(x); assert.equal((await x.press()).ok, false); x.calm(); const file: any = await p.s.makeBackup(); assert.ok(file.ok); w.code = file.code; await wait(20); assert.equal(p.s.notices.at(-1) ?? null, null, 'the file holds all there is');
+  await wait(50); const before = new Set(w.all()), r = await x.press(); if (!r.ok) assert.equal(r.status, 'already-done', codeOf(r)); await wait(1_500); const its = w.all().filter((id) => !before.has(id)); assert.equal(its.length, 1);
+  const held = JSON.stringify(await envelope(x, await file.file.text())); assert.ok(!held.includes(its[0])); assert.match(String(p.s.notices.at(-1)), /^backup-(stale|missing)$/, 'nothing is said of a file that knows nothing of it'); w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);

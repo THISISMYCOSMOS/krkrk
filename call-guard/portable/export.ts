@@ -55,16 +55,22 @@ export interface ExportResult {
    * device holds.
    */
   held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more): a value that comes back later has the same hash and is another one. */ generation?: number }>;
-  /** The ids of the requests and deployments that are in the file. In-app only. (A request without private state is in `held` too: requestKey(id).) */
+  /** The ids of the requests and deployments that are in the file. In-app only. (A request without private state is in `held` too: requestKey(id); one that was refused is there by its own transactions, I321.) */
   open: string[];
 }
 
 /** I64: what the vault holds after an open deployment has landed: its first private state and its signing key, by key. */
-export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] }> => (isDeploymentState(e.nextPrivateState)
+export const leadsTo = (e: JournalEntry): Array<{ key: string; hashes: string[] }> => (e.refused ? [refusedOnly(e)] : isDeploymentState(e.nextPrivateState)
   ? [...('state' in e.nextPrivateState ? [{ key: e.key, hashes: [H(e.nextPrivateState.state)] }] : []), { key: `signing-key:${e.contractAddress}`, hashes: [H(e.nextPrivateState.signingKey)] }] : []);
 
 /** I200: how a call without private state is named in `held` and in an import's rows: its key in the journal says nothing outside the device that made it. */
 export const requestKey = (id: string) => `request:${id}`;
+
+/**
+ * I321: how a refused request (or deployment) is in `held`: by its transactions. What it leads to is no word on what the file holds: the same request pressed again
+ * leads to the very same state and key in a transaction that the file knows nothing of.
+ */
+export const refusedOnly = (e: JournalEntry): { key: string; hashes: string[] } => ({ key: requestKey(e.id), hashes: [...(e.txIds ?? [])] });
 
 type Taken = { slot: Slot & { kind: 'state' }; point: PortMeta; state: unknown };
 
@@ -255,13 +261,14 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password, keys); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
-  const nextOf = new Map(journal.filter((e) => e.slot === undefined).map((e) => [e.key, e.nextHash]));
+  const nextOf = new Map(journal.filter((e) => e.slot === undefined && !e.refused).map((e) => [e.key, e.nextHash]));
   const held: ExportResult['held'] = [
     ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])], generation: t.point.generation + (nextOf.get(t.slot.key) ? 1 : 0) })),
     ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash], generation: s.point.generation })),
   ];
   // what a deployment leads to once it lands
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);
-  for (const e of requests) held.push({ key: requestKey(e.id), hashes: [] });
+  for (const e of requests) held.push(e.refused ? refusedOnly(e) : { key: requestKey(e.id), hashes: [] });
+  for (const e of journal) if (e.refused) held.push(refusedOnly(e));
   return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length + requests.length, held, open: [...journal, ...deployments, ...requests].map((e) => e.id) };
 }

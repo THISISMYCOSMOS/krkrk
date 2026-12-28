@@ -19,7 +19,7 @@ import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
 import { isDamaged } from '../src/core/errors.ts';
-import { leadsTo, requestKey } from './export.ts';
+import { leadsTo, refusedOnly, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
 import { relation, oneStep, position, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
@@ -118,7 +118,7 @@ export interface ImportRow {
   /** Journal key keyOf(address, id, scope), or `signing-key:<address>`. Absent on a whole-file row. */
   key?: string;
   target?: { contractAddress: string; privateStateId?: string; signingKey?: true; deployment?: true; request?: true };
-  /** I64, a deployment: what this device holds once it has landed (keys and state hashes, as ExportResult.held). I200, a request without private state: the key of its row. */
+  /** I64, a deployment: what this device holds once it has landed (keys and state hashes, as ExportResult.held). I200, a request without private state: the key of its row. I321: what was refused, by its transactions. */
   leadsTo?: Array<{ key: string; hashes: string[] }>;
   verdict: Verdict;
   /** carried: the relation underneath (same / fresh / newer). */
@@ -287,7 +287,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
     const busy = busyWhy(slot.key, pair, entry, asides);
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
-    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}) };
+    const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }
     if (calls && verdict !== 'carried' && verdict !== 'busy') { row.carriedEntry = 'not-written'; row.detail += '; the carried call is not journaled unless the backup side is taken'; }
     if (verdict === 'older') row.needs = 'allowRollback';
@@ -342,7 +342,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   // I200: a call without private state: journaled here unless this device has that very call, or had it before and knows how it ended
   const asked: Asked[] = [];
   for (const e of c.requests) {
-    const row: ImportRow = { key: requestKey(e.id), target: { contractAddress: e.contractAddress, request: true }, verdict: 'carried', base: 'fresh', changed: false, detail: 'a call without private state of the source device: it is journaled here and settled from the chain', leadsTo: [{ key: requestKey(e.id), hashes: [] }], sourceMayContinue: true, ...(e.refused ? { refusedOnly: true as const } : {}) };
+    const row: ImportRow = { key: requestKey(e.id), target: { contractAddress: e.contractAddress, request: true }, verdict: 'carried', base: 'fresh', changed: false, detail: 'a call without private state of the source device: it is journaled here and settled from the chain', leadsTo: [e.refused ? refusedOnly(e) : { key: requestKey(e.id), hashes: [] }], sourceMayContinue: true, ...(e.refused ? { refusedOnly: true as const } : {}) };
     rows.push(row);
     const no = (verdict: Verdict, detail: string, why?: ImportWhy) => { row.verdict = verdict; row.detail = detail; delete row.base; if (why) { row.why = why; delete row.leadsTo; delete row.sourceMayContinue; } };
     const here = pend.entries.find((x) => x.id === e.id), slot = e.slot ?? e.key, there = open.get(slot);
