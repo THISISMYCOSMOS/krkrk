@@ -2,8 +2,8 @@
 //   DAPP=http://localhost:3100 node test/lace/real/last.cjs <scene> [times]
 //   time       N calls, approved: from the hand-over to "saved", and from Lace's answer to "saved"
 //   midproof   the person approves, and while Lace makes its own proof refuses (the button when it is there, else the window is closed); then presses again
-//   little     (CDP of a browser whose wallet has nothing: node test/measure/lace.ts empty) one small piece of NIGHT, DUST just switched on: pressed at once and again
-//              until it lands, JOIN=<contract of onboard.cjs contract>, which only its maker can use: the wallet is asked for the fee all the same
+//   little     (CDP of a browser whose wallet has nothing: node test/measure/lace.ts empty) one piece of NIGHT, and after GROW ms DUST switched on: a deployment is
+//              pressed at once and again until it lands, then a call on it. PIECE: how much NIGHT; 5 NIGHT (5000000) make too little to pay even for the switch itself
 const { lace, log, sleep, ask } = require('./lace.cjs');
 const ID = process.env.LACE_ID ?? 'gafhhkghbfjjkeiendhlofajokpaflmk', PW = process.env.LACE_PW ?? 'Lace-Test-9431-devnet!', HOME = `chrome-extension://${ID}/expo/index.html`;
 const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)], s = (x) => (x / 1000).toFixed(1);
@@ -17,13 +17,13 @@ const med = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)], s = (
   const p = await L.dapp(true); await p.waitForFunction(() => !!window.T);
   if (scene === 'little') {
     const dust = () => p.evaluate(async () => { const d = await window.A.getDustBalance(); return [String(d.balance), String(d.cap)]; }).catch((e) => [String(e.message).slice(0, 80)]); log('DUST before anything', await dust());
-    const to = await p.evaluate(async () => (await window.A.getUnshieldedAddress()).unshieldedAddress), piece = process.env.PIECE ?? '5000000', f = await ask(`/fund?to=${to}&n=${piece}`); if (!f.id) throw new Error(JSON.stringify(f));
-    for (let i = 0; i < 90; i++) { const b = await p.evaluate(async () => Object.values(await window.A.getUnshieldedBalances()).map(String)); if (b.some((x) => BigInt(x) > 0n)) { log('NIGHT', b); break; } await sleep(1000); }
+    const to = await p.evaluate(async () => (await window.A.getUnshieldedAddress()).unshieldedAddress), piece = process.env.PIECE ?? '2000000000', f = await ask(`/fund?to=${to}&n=${piece}`); if (!f.id) throw new Error(JSON.stringify(f));
+    for (let i = 0; i < 90; i++) { const b = await p.evaluate(async () => Object.values(await window.A.getUnshieldedBalances()).map(String)); if (b.some((x) => BigInt(x) > 0n)) { log('NIGHT', b); break; } await sleep(1000); } await sleep(Number(process.env.GROW ?? 60_000));
     const h = await L.c.newPage(), W = (n) => h.waitForTimeout(n); await h.goto(HOME); await W(3500); await h.getByTestId('account-card-generate-dust-button').first().click(); await W(1800); await h.getByTestId('designate-button').click(); await W(2500); await h.getByTestId('confirm-designation-button').click();
     for (let i = 0, given = false; i < 40 && !given; i++) { await sleep(400); for (const q of L.c.pages()) { const x = q.locator('input[type=password]').first(); if (await x.isVisible().catch(() => false)) { await x.fill(PW); await x.press('Enter'); given = true; break; } } } log('DUST switched on'); await h.close();
-    await T(p, 'start', { check: true }); const j = await T(p, 'join', process.env.JOIN, true); if (!j.ok) throw new Error(JSON.stringify(j)); const seen = {}, t0 = Date.now();
-    for (let i = 0; i < N; i++) { const d = await dust(), r = await T(p, 'press', j.n), k = r.ok ? 'landed' : `${r.status} ${r.code}`; seen[k] = (seen[k] ?? 0) + 1; log(`#${i + 1} ${s(Date.now() - t0)} s after the switch, DUST [balance, cap] ${d}: ${k}, ${s(r.ms)} s, asked the wallet ${at(r, 'asked') ? 'yes' : 'no'}, handed ${at(r, 'handed') ? 'yes' : 'no'} | ${r.text ?? ''}`); if (r.log.some((m) => m.kind === 'handed') && !r.ok && r.status === 'not-sent') fail('says not sent', r); if (r.ok || at(r, 'handed')) break; await sleep(Number(process.env.PAUSE ?? 15_000)); }
-    log(`little: ${JSON.stringify(seen)}`);
+    await T(p, 'start', { check: true }); const seen = {}, t0 = Date.now(); let a;
+    for (let i = 0; i < N; i++) { const d = await dust(), t = Date.now(), r = await T(p, 'deploy'), k = r.ok ? 'landed' : `${r.status} ${r.code}`; seen[k] = (seen[k] ?? 0) + 1; log(`#${i + 1} ${s(t - t0)} s after the switch, DUST [balance, cap] ${d}: ${k}, ${s(Date.now() - t)} s | ${r.text ?? ''}`); if (r.ok || r.status === 'already-done') { a = r.address; break; } await sleep(Number(process.env.PAUSE ?? 3_000)); }
+    log(`little: ${JSON.stringify(seen)}`); if (!a) fail('it never landed'); else { let j; for (let i = 0; i < N; i++) { j = await T(p, 'press'); log(`a call on it, DUST ${await dust()}: ${j.ok ? 'landed' : `${j.status} ${j.code}`}`); if (j.ok || at(j, 'handed')) break; await sleep(Number(process.env.PAUSE ?? 3_000)); } const b = await T(p, 'books', a); log(`chain ${b.chain}, device ${b.device}`); if (!j.ok || b.chain !== 1 || b.device !== 1) fail(j, b); }
   } else {
     await T(p, 'start', {}); let d = await T(p, 'deploy'); if (d.status === 'already-done') d = await T(p, 'deploy'); if (!d.ok) throw new Error(JSON.stringify(d)); const a = d.address; let uses = 0; const all = [], after = [], said = {};
     for (let i = 0; i < N; i++) {

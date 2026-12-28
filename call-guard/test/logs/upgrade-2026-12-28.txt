@@ -1,0 +1,47 @@
+# node test/measure/upgrade.ts, 2026-12-28, tree of 451fe93 with the script of this commit. Fake chain. Then the same with a fault built in on purpose
+# (the first round of each row only): a next version without the migration, and a 0.2.0 that does not look at the number.
+## 
+up: the store: 10 of 10
+up: a request under way: 10 of 10
+up: a backup file, on a new device: 10 of 10
+up: the place of the backups, on a new device: 10 of 10
+down: the store, opened: 10 of 10
+down: a page that is open while the next version opens the store: 10 of 10
+down: a journal entry: 10 of 10
+down: a backup file: 10 of 10
+down: the place of the backups: 10 of 10
+= {"rows":9,"perRow":10,"wrong":0}
+## --without migration
+up: the store: 0 of 10
+   #0 call-guard/start: app-outdated: call-guard vault: another version of call-guard has written this store; this page is of an older version and wrote nothing. Load the page again
+up: a request under way: 0 of 10
+   #0 call-guard/start: app-outdated: call-guard vault: another version of call-guard has written this store; this page is of an older version and wrote nothing. Load the page again
+up: a backup file, on a new device: 0 of 10
+   #0 backup-unreadable
+up: the place of the backups, on a new device: 0 of 10
+   #0 backup-unreadable
+down: the store, opened: 10 of 10
+down: a page that is open while the next version opens the store: 0 of 10
+   #0 call-guard/start: app-outdated: call-guard vault: another version of call-guard has written this store; this page is of an older version and wrote nothing. Load the page again
+down: a journal entry: 0 of 10
+   #0 call-guard/start: app-outdated: call-guard vault: another version of call-guard has written this store; this page is of an older version and wrote nothing. Load the page again
+down: a backup file: 10 of 10
+down: the place of the backups: 0 of 10
+   #0 backup-unreadable
+= {"rows":9,"perRow":10,"wrong":70}
+## --without refusal
+up: the store: 10 of 10
+up: a request under way: 10 of 10
+up: a backup file, on a new device: 10 of 10
+up: the place of the backups, on a new device: 10 of 10
+down: the store, opened: 0 of 10
+   #0 the page of 0.2.0: it started
+down: a page that is open while the next version opens the store: 0 of 10
+   #0 call on the page of 0.2.0: it said ok
+down: a journal entry: 0 of 10
+   #0 the entry was written over
+down: a backup file: 0 of 10
+   #0 the file: it said ok
+down: the place of the backups: 0 of 10
+   #0 what it is told to do then: it said ok
+= {"rows":9,"perRow":10,"wrong":50}

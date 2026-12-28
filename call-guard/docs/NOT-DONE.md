@@ -9,10 +9,10 @@
 | 갈래(제안) | 개수 | 그중 잃거나 모르게 두 번 될 수 있는 것 |
 |--|--|--|
 | 고칠 것 | 0 | 0 |
-| 큰 측정이 잴 것 | 8 | 0 |
+| 큰 측정이 잴 것 | 6 | 0 |
 | 원리로 안 됨 | 29 | 17 |
 | 이번 판에 안 넣음 | 31 | 0 |
-| 모두 | 68 | 17 |
+| 모두 | 66 | 17 |
 
 ## 고칠 것 (0)
 
@@ -21,19 +21,17 @@
 | # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | 어떻게 | 나온 곳 |
 |--|--|--|--|--|--|--|
 
-## 큰 측정이 잴 것 (8)
+## 큰 측정이 잴 것 (6)
 
 줄마다 어느 기준의 측정이 재는지 적었어요. 그 기록이 차면 `npm run done`이 잰 것으로 세요. 재서 틀린 것이 나오면 고칠 것이 돼요.
 
 | # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | 지금까지, 재는 곳 | 나온 곳 |
 |--|--|--|--|--|--|--|
 | M3 | 실제 Lace와 devnet에서 백업 먼저·배포·호출·결제·단계를 많이 되풀이하기, 옮겨 오기와 다른 기기 복구 | 모두 | 모름 | 없음 | 짧게 봤어요(2026-12-26, `test/logs/lace-start-scenes-2026-12-26.txt`): 결제 2/2, 단계 2/5. F32를 고친 뒤 단계 11/11, 배포 뒤 바로 호출 5/5(`test/logs/lace-real-2026-12-27.txt`). 큰 측정은 판을 고정한 뒤에 해요. Preview는 S3. 재는 곳: 5번 feature:wallet-window, 5번 feature:adopt, 5번 feature:transfer, 5번 feature:steps, 6번 lace, 7번 devnet | [한계 2](LIMITS.md), [한계 3](LIMITS.md), [한계 34](LIMITS.md), [한계 35](LIMITS.md), `vault/README.md`, [TOOLS](TOOLS.md) "가짜 체인 + 실제 Chromium이에요…" |
-| M4 | 실제 Lace에서 아직 못 본 것: 새로 등록해 정말 조금뿐인 DUST, 증명 도중의 거절, 겹친 요청 | Lace 사용자 | 모르면 최대 12분을 기다려요 | 될 수 있지만 말해 줌 | 나머지 장면은 3번씩 재서 `test/lace/real/shapes.json`에 적었어요 | [한계 17](LIMITS.md), [한계 24](LIMITS.md), [한계 35](LIMITS.md), [I27](INVARIANTS.md), [I28](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "실제 지갑은 확인하지 않았어요…" |
-| M8 | 증명하는 동안 devnet이 새것으로 바뀌는 것 | 개발 중인 사람 | 모름 | 없음 | 블록 1이 바뀌는 것은 따로 띄운 노드로 봤어요(2번). 증명 도중에 바꾸는 것은 가짜 체인으로만 봤어요 | [I14](INVARIANTS.md), [I48](INVARIANTS.md), [INVARIANTS](INVARIANTS.md) "S7 I14: 실제 devnet…" |
 | M9 | 탭을 정말 죽이는 시험과 lab 격자를 실제 devnet에서 | 모두 | 모름 | 없음 | 이번에는 하지 않았어요. 판을 고정한 뒤에 돌려요. 재는 곳: 4번 t3-time, 6번 lace, 7번 devnet | [TOOLS](TOOLS.md) "devnet·testkit 실행기는 아직…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "우리 장면이 아닌 곳에서도…" |
 | M11 | 시간 숫자가 한 조건에서만 나왔어요: 제출 뒤 저장까지 21.5초(시험 지갑 5회), 느린 기기의 키 유도와 봉인 | 문서를 읽는 개발자, 느린 기기 사용자 | 실제와 다를 수 있는 숫자 | 없음 | 조건마다 재고 조건을 숫자 옆에 적어요. 지갑을 처음 맞추는 동안은 쟀어요: 3번 모두 연결 뒤 약 5초 동안 DUST 0. 재는 곳: 2번 slow-cpu, 2번 key-derivation | [한계 4](LIMITS.md), [한계 32](LIMITS.md) |
 | M10 | T3를 백업 먼저가 들어간 뒤 다시 재지 않았어요. 거절 뒤 30초를 기다리는 칸과 복구가 느린 칸도 그대로예요 | 비교 결과를 읽는 사람 | T3 미통과 기록 | 없음 | 6판 측정 한 번으로 재요. 30초는 일부러 정한 시간이라 줄이려면 근거가 있어야 해요. 재는 곳: 4번 t3-time, 11번 t3 | [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "T3 6판 측정…", [COMPLETION-CRITERIA-V6](COMPLETION-CRITERIA-V6.md) "S3.wallet-reject.reopen…", [I35](INVARIANTS.md) |
-| M12 | 0.2.0에서 다음 판으로 올리기. 아직 다음 판이 없어요 | 다음 판으로 올리는 앱의 사용자 | 모르는 형식이면 `app-outdated`나 읽을 수 없다는 문장. 쓴 것과 보낸 것 없음 | 없음 | 다음 판을 만들 때 0.2.0의 꾸러미로 적은 데이터를 모델 시험의 생성기에 넣어요. 지금 재는 것은 모르는 번호를 거절하는 것뿐이에요(`test/format.unit.ts`). 재는 곳: 12번 upgrade | [LIMITS](LIMITS.md) "다음 판으로 올리는 것은 아직 돌려 볼 수 없어요…", [I283](INVARIANTS.md) |
+| M12 | 0.2.0에서 다음 판으로 올리기. 아직 다음 판이 없어요 | 다음 판으로 올리는 앱의 사용자 | 모르는 형식이면 `app-outdated`나 읽을 수 없다는 문장. 쓴 것과 보낸 것 없음 | 없음 | 형식 번호가 하나 높은 시험 판을 만들어 양쪽으로 재요(`test/measure/upgrade.ts`, 고정 전 90회 중 틀림 0). 진짜 다음 판이 바꿀 것은 그 판에서 같은 장치로 재요. 재는 곳: 12번 upgrade | [LIMITS](LIMITS.md) "진짜 다음 판으로 올리는 것은 그 판이 나올 때…", [I283](INVARIANTS.md) |
 | M14 | 문서가 잰 것보다 크게 말하지 않는지 기계로 보지 않아요. 측정 스크립트가 틀린 값을 기대값으로 굳히지 않았는지도요 | 문서를 읽는 사람 | 없음 | 없음 | 상황표의 빈칸 하나예요. 기준 9의 독자가 이 일을 해요. 모델 시험 여섯은 이제 심은 고장을 알아보는지 봐요(`models.unit.ts`). 재는 곳: 9번 reader | [상황표](SITUATIONS.md) |
 
 ## 원리로 안 됨 (29)
