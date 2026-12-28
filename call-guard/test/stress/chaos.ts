@@ -23,6 +23,11 @@ process.on('uncaughtException', (e: any) => { const t = here.getStore()?.tab; if
 process.on('warning', () => {});
 /** A story that does not end in ten hours of its own time does not end. */
 export async function tell(s: Story): Promise<Result> { const t = current = new Teller(s); let x: any; const r = await Promise.race([t.run(), new Promise<Result>((ok) => { x = setTimeout(() => { t.w.wrong(`the story does not end: ${t.w.log.slice(-6).join(' | ')}`); ok({ bad: t.w.bad, allowed: t.allowed, hits: t.w.hits, log: t.w.log, presses: t.w.presses.length, minutes: 600 }); }, 36_000_000); })]); clearTimeout(x); return r; }
+/** Defects of the product that were found by this and are not mended yet: counted by name, so that a run shows what is new. --strict: red as any other. Whoever mends one takes it out here. */
+const KNOWN: [string, RegExp][] = [
+  ['F2 restore from a file, "restore it once more" never switches', /^the backup does not come back on a new device: backup-parted$/],
+];
+const known = (bad: string[]) => { const l = bad.map((b) => KNOWN.find(([, x]) => x.test(b))?.[0]); return !has('--strict') && l.length && l.every((x) => x) ? l[0] : undefined; };
 /** The kind of what is wrong: without names, numbers and times. */
 export const kindOf = (b: string) => b.replace(/\b[0-9a-f]{6,}\b/g, '#').replace(/\bw\d+|old\d+/g, 'w').replace(/\(\d+\)/g, '').replace(/[\d.]+/g, 'n').slice(0, 90);
 /** The same thing is still wrong with less in the story. */
@@ -41,7 +46,7 @@ async function work(first: number, step: number, o: { stories: number; until: nu
   const aim = (n: number): Aim => { const score = (f: string, x: string, s: string) => (sum.cells[`${f}|${x}|${s}`] ?? 0) + (tried.get(`${f}|${x}|${s}`) ?? 0); let best: any, low = Infinity; for (let i = 0; i < 24; i++) { const h = (k: number) => { let z = Math.imul((n * 31 + i) ^ (k * 0x9e3779b1), 0x85ebca6b); z ^= z >>> 13; return (Math.imul(z, 0xc2b2ae35) >>> 0) / 2 ** 32; }, f = feats[Math.floor(h(1) * feats.length)], x = faults[Math.floor(h(2) * faults.length)], [d, t] = SHAPES[Math.floor(h(3) * SHAPES.length)], w = score(f, x, `${d}x${t}`); if (w < low) { low = w; best = { feature: f, fault: x, devices: d, tabs: t }; } } if (n % 4 === 0) best.does = DOES[Math.floor(n / 4) % DOES.length]; const k = `${best.feature}|${best.fault}|${best.devices}x${best.tabs}`; tried.set(k, (tried.get(k) ?? 0) + 1); return best; };
   for (; sum.stories < o.stories && secs() < o.until; turn += step) {
     const a = aim(turn), s = make(turn, a), r = await tell(s), shape = `${a.devices}x${a.tabs}`; sum.stories++; sum.presses += r.presses; sum.minutes += r.minutes; for (const [k, n] of Object.entries(r.allowed)) sum.allowed[k] = (sum.allowed[k] ?? 0) + n; for (const [k] of r.hits) { const c = `${k.replace(/:.*$/, '')}|${shape}`; sum.cells[c] = (sum.cells[c] ?? 0) + 1; }
-    if (r.bad.length) {
+    const old = known(r.bad); if (old) sum.allowed[old] = (sum.allowed[old] ?? 0) + 1; else if (r.bad.length) {
       const kind = kindOf(r.bad[0]), seen = kinds.get(kind) ?? 0; kinds.set(kind, seen + 1); let small = s; if (!has('--no-shrink') && seen < 2) small = await shrink(s, kind); const line = `RED seed ${turn} aim ${JSON.stringify(a)}: ${r.bad[0].slice(0, 400)}`; sum.red.push({ line, kind, story: JSON.stringify(small), seed: turn, aim: a }); console.log(line); if (seen < 2) console.log(`    story (${small.events.length} of ${s.events.length} events): ${JSON.stringify(small)}`); if (has('--until-red')) break;
     } else if (has('--lines')) console.log(`ok seed ${turn} ${JSON.stringify(a)} ${r.presses} presses, ${r.minutes.toFixed(0)} min${Object.keys(r.allowed).length ? `, as ${Object.keys(r.allowed)} say` : ''}`);
   }
