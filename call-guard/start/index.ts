@@ -629,6 +629,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     deploys: { recorded: async () => { const j = await deploys.recorded(); return j && untold(j, () => deploys.guard); }, journal: () => { const j = deploys.journal(); return j && untold(j, () => deploys.guard); }, reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await looked()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
+    isNote: (id) => id.startsWith(NEXT_KEY),
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },

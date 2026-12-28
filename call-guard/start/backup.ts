@@ -142,6 +142,8 @@ export interface BackupDeps {
   tell: (slots: string[]) => Promise<void>;
   /** This device and the backup each went on with a record the start path keeps (a payment, steps). true: the one here has nothing the other lacks but what never went out: that one is taken. */
   yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
+  /** I323: a private state that is only a note of the start path, removed by it when it is done with (a key on its way). Never one of the app. */
+  isNote: (privateStateId: string) => boolean;
   /** I244, I271 (start/sides.ts). */
   aside: SidesDeps['aside']; counts: SidesDeps['counts']; /** What became of a request that was under way when a backup was made. Throws when the chain cannot be read. */ fate: (e: JournalEntry) => Promise<Fate>;
   /** Contracts (lower-case addresses) this page asked for and found no state of. */
@@ -916,10 +918,14 @@ export function createBackups(d: BackupDeps) {
     for (const r of states) { const was = await vault.forContract(r.target!.contractAddress).get(r.target!.privateStateId!); await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [r.key!]: { ...f!.made[r.key!], was } } })); }
     return Object.fromEntries([...states, ...apart.filter((r) => isKey(r) && at.has(r.target!.contractAddress.toLowerCase()))].map((r) => [r.key!, { take: 'backup' as const, seen: r.seen! }]));
   }
-  /** What parted and is taken from the backup all the same: a first state nobody used, and a record of a payment or of steps in which nothing went out here that the other device does not know of. */
+  /**
+   * What parted and is taken from the backup all the same: a first state nobody used, a note of this path that the other device was done with (a key on its way that is in place
+   * by now, I323: nobody here changed it since, and what it was for comes with the same backup), and a record of a payment or of steps in which nothing went out here that the other device does not know of.
+   */
   async function takeTheirs(report: ImportReport, sides: Map<string, Values>): Promise<Record<string, ImportChoice> | null> {
     const out = { ...await neverUsed(report) };
     for (const r of report.rows) {
+      if (r.needs === 'allowDelete' && r.verdict === 'newer' && r.key && r.seen && d.isNote(r.target?.privateStateId ?? '')) out[r.key] = { allowDelete: true, seen: r.seen };
       const id = r.target?.privateStateId, s = id === undefined ? undefined : sides.get(`${r.target!.contractAddress} ${id}`);
       if (s && r.key && r.seen && r.device && await d.yields({ contractAddress: r.target!.contractAddress, privateStateId: id! }, s.device, s.backup)) out[r.key] = { take: 'backup', seen: r.seen };
     }

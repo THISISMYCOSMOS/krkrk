@@ -4,6 +4,8 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { ACCOUNT, ACTS, KEY, OTHER, PayDevice, SPEC, World, block, codeOf, edit, expire, rejected, sentence, until, wait, type Act, type Fault, type Page } from './situations.fixture.ts';
+import { NEXT_KEY } from '../start/authority.ts';
+import { nameOf } from './authority.fixture.ts';
 import { DEPLOY } from './situations.fixture.ts';
 import { held } from './deploy.fixture.ts';
 import { openBox } from '../portable/index.ts';
@@ -69,6 +71,23 @@ for (const row of ROWS) for (const tabs of [false, true]) {
     const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); /* (nobody reads `recovered`: for a key that is hearing it) */ const l = await other(x), rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); x.w.stop();
   });
 }
+
+// ---------------------------------------------------------------- I323
+/** The key of this contract is the one the chain takes, no key is on its way any more, and a new replacement can be made. */
+const keyIs = async (x: X, p: Page) => { assert.equal(nameOf(await p.s.vault.getSigningKey(SPEC.contractAddress as any)), x.w.keys.now(SPEC.contractAddress).key); for (const e of (await p.s.vault.list()).entries) if (e.privateStateId.startsWith(NEXT_KEY)) assert.equal(await p.s.vault.forContract(e.contractAddress).get(e.privateStateId), null, 'a key is noted as on its way, and it is in place'); };
+test('I323: a key on its way comes to an empty device, and the first device writes that it is in place before the new one has the store: the new device is no other branch of the data', async () => {
+  const x = await begin('key'), { w } = x; w.later(); const r = await x.press(); assert.equal(r.advice.code, 'authority-checking'); await wait(200);
+  const d = new PayDevice(w.bank), p = await w.page(d); let go = () => {}; const n = w.p.shelf.asked; w.p.shelf.hold = new Promise<void>((y) => { go = y; }); const back = p.s.restoreBackup(null, w.code); const own = () => w.p.shelf.asked - n >= 2; await until('it is about to write', own); w.p.shelf.hold = undefined;
+  block(w.io); await x.p.s.recover(); const was = w.p.shelf.puts.length; await until('the first device wrote that', () => w.p.shelf.puts.length > was, 5_000); await wait(100); go(); const b = await back; assert.ok(b.ok, `${b.advice.code}: ${b.advice.text}`); assert.equal(b.advice.code, 'restored'); await x.a.prep(w, p, false); await keyIs(x, p); await x.end(p); w.stop();
+});
+test('I323: a key on its way is on two devices; one sees that it is in place, and the other takes over from it: it is only a note, and goes', async () => {
+  const x = await begin('key'), { w } = x; w.later(); await x.press(); await wait(200); const { p, r } = await there(x); assert.ok(r.ok); const t = await x.p.s.takeOver(); assert.ok(t.ok, t.advice.text);
+  block(w.io); await x.p.s.recover(); await until('it is in the store', async () => (await envelope(x)).contracts.flatMap((c: any) => c.points).some((y: any) => y.privateStateId.startsWith(NEXT_KEY) && y.stateHash === 'absent'), 5_000); const b = await p.s.takeOver(); assert.ok(b.ok, `${b.advice.code}: ${b.advice.text}`); await x.a.prep(w, p, false); await keyIs(x, p); w.later(false); const again = await x.a.press(w, p, 1); assert.ok(again.ok, codeOf(again)); w.stop();
+});
+test('I323: what the app keeps is no note: a state that the other device has no more is a question for the person, as before', async () => {
+  const x = await begin('call'), { w } = x; assert.ok((await x.press()).ok); await wait(200); const { p, r } = await there(x); assert.ok(r.ok); const t = await x.p.s.takeOver(); assert.ok(t.ok); await x.p.s.vault.forContract(SPEC.contractAddress).remove(SPEC.privateStateId!); await x.p.s.vault.create(OTHER, 'other', { a: 1 }); await until('it is in the store', async () => (JSON.stringify(await envelope(x))).includes('"other"'), 5_000);
+  const b = await p.s.takeOver(); assert.equal(b.ok, false, b.advice.code); assert.equal(b.advice.code, 'backup-parted'); w.stop();
+});
 
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
