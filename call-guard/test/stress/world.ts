@@ -25,6 +25,13 @@ const Real = globalThis.Date, off = () => here.getStore()?.tab?.box.clock ?? 0;
 globalThis.Date = new Proxy(Real, { construct: (D, a, to) => (a.length ? Reflect.construct(D, a, to === globalThis.Date ? D : to) : new Real(Real.now() + off())), apply: () => new Real(Real.now() + off()).toString(), get: (D, k) => (k === 'now' ? () => Real.now() + off() : Reflect.get(D, k)) });
 export const now = () => Real.now();
 AbortSignal.timeout = (ms) => { const c = new AbortController(), t: any = setTimeout(() => c.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError')), ms); t.unref?.(); return c.signal; };
+// a tab that stands still runs no timer until it goes on, and a dead one none at all
+const timer = globalThis.setTimeout as any, every = globalThis.setInterval as any, drop = globalThis.clearTimeout as any;
+Object.assign(globalThis, {
+  setTimeout: (fn: any, ms?: number, ...a: unknown[]) => { const tab = here.getStore()?.tab; if (!tab) return timer(fn, ms, ...a); const fire = () => { if (tab.dead) return; if (tab.frozen > now()) t.later = timer(fire, tab.frozen - now()); else fn(...a); }, t = timer(fire, ms); return t; },
+  setInterval: (fn: any, ms?: number, ...a: unknown[]) => { const tab = here.getStore()?.tab; if (!tab) return every(fn, ms, ...a); const t = every(() => { if (tab.dead) return drop(t); if (tab.frozen <= now()) fn(...a); }, ms); return t; },
+  clearTimeout: (t: any) => { if (t?.later) drop(t.later); drop(t); }, clearInterval: (t: any) => drop(t),
+});
 export const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
 export const NEVER = new Promise<never>(() => {});
 const never = () => new Promise<never>(() => {});
@@ -141,7 +148,7 @@ export const URI = 'http://indexer.test/api/v4/graphql';
 export interface Said { at: number; tab: Tab; code: string; text: string; what: string }
 
 export class World {
-  start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; asks = 0; payments = new Map<string, Tx>(); trace = !!process.env.TRACE; /** Every fault that really happened. */ seen = new Set<string>();
+  start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; /** The next state says only what was done, so two devices that do the same come to the same state. */ alike = false; asks = 0; payments = new Map<string, Tx>(); trace = !!process.env.TRACE; /** Every fault that really happened. */ seen = new Set<string>();
   say(s: string) { const x = `${((now() - this.start) / 1000).toFixed(1)}s ${s}`; this.log.push(x); if (this.trace) console.log('   ', x); }
   wrong(s: string) { this.say(`WRONG ${s}`); this.bad.push(s); }
   hit(f: string, tab?: Tab) { this.seen.add(f); const p = here.getStore()?.press, k = `${p?.feature ?? '-'}|${f}`; this.hits.set(k, (this.hits.get(k) ?? 0) + 1); void tab; }
@@ -208,7 +215,7 @@ export class World {
         if (has && calls[0][0] === 'patched' && cur.amount !== String(calls[0][1][0])) w.wrong(`patchState: the request ${labels[0]} was made from a state without its patch (${cur.amount})`);
         const once = calls[0][0] === 'claim' ? Buffer.from(await onceId(o.contractAddress, { secret: SECRET, name: String(calls[0][1][0]) })).toString('hex') : undefined; if (once && w.chain.top && w.chain.once.has(once)) throw new Error('failed assert: some words');
         const t = w.tx(tab, { kind: 'call', labels, at: o.contractAddress, ...(once ? { once } : {}) }); w.say(`${T(tab)} makes ${labels.join('+')} ${t.id.slice(0, 6)}`);
-        return { private: { ...(has ? { nextPrivateState: { ...cur, log: [...cur.log, ...labels] } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
+        return { private: { ...(has ? { nextPrivateState: { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
       },
       async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(await p.proofProvider.proveTx(o.unprovenTx))); },
     };
