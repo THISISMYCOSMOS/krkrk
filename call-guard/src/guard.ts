@@ -899,7 +899,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let fail!: (x: unknown) => void; let over = false, told = false; let stage: CallStage = 'building';
     let done!: () => void; const ended = new Promise<void>((r) => { done = r; });
     const cancelled = new Promise<never>((_, no) => { fail = no; }); cancelled.catch(() => {});
-    const stop = () => fail(new CallCancelledError(entry));
+    let first: { err: unknown } | undefined; const stop = () => fail(first ? first.err : new CallCancelledError(entry));
     const began = performance.now();
     const spent = () => Math.round(performance.now() - began);
     const tell = () => emit({ kind: 'stalled', entry: entryInfo(entry), stage, ms: spent() });
@@ -924,6 +924,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (on) { told = true; tell(); } else { told = false; emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); slow = wait(); (slow as any)?.unref?.(); }
       },
       ended, still: chainStill.still,
+      /** It has failed already, and the chain is asked whether that is why (I330): a cancel meanwhile ends it at once, and what it failed of is what is said. */
+      failing(err: unknown) { first ??= { err }; },
       /** The hand-over begins: from here on only still() ends it for the chain's sake, or it could end while its bytes go. */
       last() { last = true; },
       end() { if (over) return; over = true; chainStill.end(); done(); clearTimeout(slow); clearInterval(look); built(entry); if (told) emit({ kind: 'stall-over', entry: entryInfo(entry), ms: spent() }); },
@@ -931,7 +933,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   }
   /** The wallet as the SDK gets it for one call: the same object, only that its balancing is seen (I54: 'wallet'). Its methods run on itself. */
-  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; passed(): void; ended: Promise<void>; still(again?: boolean): Promise<void>; readonly over: boolean }, time: Timed, balanced: (tx: unknown) => void, failed: (err: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
+  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; passed(): void; ended: Promise<void>; still(again?: boolean): Promise<void>; failing(err: unknown): void; readonly over: boolean }, time: Timed, balanced: (tx: unknown) => void, failed: (err: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
     has: (_, k) => k in wallet,
     get: (_, k) => {
       const v = wallet[k];
@@ -948,7 +950,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         };
         try { r = await time.wallet(a[0], ask, opts.walletTurn && ((go, late) => opts.walletTurn!(go, { waits: (on) => before.turn(on), passed: () => before.passed(), over: Promise.race([before.ended, late]) }))); } // I192
         catch (x) { // I172: as the wallet threw it: midnight-js passes on a copy without its code
-          let err = x; if (!walletRefused(err)) try { await before.still(true); } catch (moved) { err = moved; } // I330: it could not go on because its chain is gone
+          let err = x; before.failing(x); if (!walletRefused(err)) try { await before.still(true); } catch (moved) { err = moved; } // I330: it could not go on because its chain is gone
           failed(err); throw err;
         }
         balanced(r); before.at('checking'); return r;

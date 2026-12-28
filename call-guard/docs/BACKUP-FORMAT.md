@@ -94,7 +94,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 
 ## 6. 호환
 
-- 파일이나 점의 `v`가 2보다 크면 파일 전체를 열지 않고 더 새 판의 것이라고 말해요(`why: 'newer'`, 시작 길은 `app-outdated`). 2보다 작으면 `unreadable`이에요. 어느 쪽이든 바뀐 것은 0이에요(I283). 0.2.0이 처음 나가는 판이라 그보다 앞선 판의 파일은 읽지 않아요.
+- 파일이나 점의 `v`가 2보다 크면 파일 전체를 열지 않고 더 새 판의 것이라고 말해요(`why: 'newer'`, 시작 길은 `app-outdated`). 2보다 작으면 `unreadable`이에요. 어느 쪽이든 바뀐 것은 0이에요(I283). 0.2.0이 처음 나가는 판이라 그보다 앞선 판의 파일은 읽지 않아요. 0.1.x의 파일은 바깥 번호가 똑같이 2이고, 상자 안의 글에 `cg2:`가 없어요. 그 코드로 상자가 열렸으면 `why: 'older'`이고, 시작 길은 예전 판이 만든 백업이라고 말해요(I331).
 
 - 안의 `export`는 공식 형식 그대로라 맨 Level 저장소가 가져와요(`test/portable.export.ts` 상호 시험, `test/logs/portable-export.txt` 6/6).
 - `vault.archive()`가 같은 형식(`kind: 'archive'`)을 써요. portable이 그 파일을 읽어요(`test/portable.realvault.ts`, `test/logs/portable-realvault.txt` 12/12).

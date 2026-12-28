@@ -203,6 +203,7 @@ const MUTATIONS: Mutation[] = [
   one('K123', 'I330', '다른 망이 된 것을 지갑 탓으로 말함', STILL, G, "try { await before.still(true); } catch (moved) { err = moved; }", ""),
   one('K124', 'I330', '다른 망이 되었다는 문장이 없음', STILL, 'start/advice.ts', " || x.name === 'NetworkChangedError')", ")"),
   one('K125', 'I330', '새 키를 넘기기 전에 망을 보지 않음', STILL, 'start/authority.ts', "await there?.still(); await d.hold?.(address); await there?.still(); await d.account", "await d.hold?.(address); await d.account"),
+  one('K137', 'I330', '망을 묻는 사이의 그만두기가 지갑이 한 말을 덮음', STILL, G, "first ? first.err : new CallCancelledError(entry)", "void first ?? new CallCancelledError(entry)"),
   // I331: what a version before 0.2.0 left
   one('K126', 'I331', '예전 판의 저장소가 있어도 처음인 것처럼 시작함', OLDER, S, "if (older && !where) throw", "if (false as boolean) throw"),
   one('K127', 'I331', '정하기 전에 물어보는 것만으로 저장소를 만듦', OLDER, S, "where = older && !older.aside ? null :", "where ="),

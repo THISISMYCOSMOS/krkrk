@@ -242,9 +242,9 @@ export function createAuthority(d: AuthorityDeps) {
         const asked = d.wallet(), cancelled = () => { if (over) throw new TurnCancelledError(); }; void stopped.then(asked.stop);
         const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
         const privateStateProvider = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
-        let ended = false, failed: unknown;
-        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, async (error) => { if (!given && walletSaid(asked.said()) !== 'no') await there?.still(true).catch(() => {}); /* (then `moved` is why it failed) */ ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
-        await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = moved ?? new TurnCancelledError();
+        let ended = false, failed: unknown, /** Why it failed before anybody stopped it. */ first: unknown;
+        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, async (error) => { if (!over) first = asked.said() ?? error; if (!given && walletSaid(asked.said()) !== 'no') await there?.still(true).catch(() => {}); /* (then `moved` is why it failed) */ ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
+        await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = moved ?? first ?? new TurnCancelledError();
         const why_ = [moved, held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError || e instanceof NetworkChangedError); // (I161, I192, I199, I330)
         if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };
         if (!given) return notSent(failed); // (I172)

@@ -7,8 +7,8 @@
 //   proof    the new chain comes while the proof is made            wallet   it comes while the wallet has the transaction (its window is open)
 //
 // Before: one call is done, so the store knows its network. Then a call is held at that point, the chain is replaced, and it goes on. Right: nothing of it is on the new chain, the state on the device is
-// still that of the one call, the press ends with a sentence and not with ok, and the page that is loaded again says that this data is of another network, and changes nothing. In `proof` nothing is handed
-// over either. In `wallet` the finished bytes still go to the wallet: the network is asked before a request is built (I48) and not once more before the hand-over; they spend coins of a chain that is gone.
+// still that of the one call, the press ends with a sentence and not with ok, and the page that is loaded again says that this data is of another network, and changes nothing. Nothing is
+// handed over in either (I330). The log of 2026-12-28 is from before that: there the finished bytes still went to the wallet in `wallet`.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -52,7 +52,7 @@ for (let i = 1; i <= rounds; i++) for (const scene of ['proof', 'wallet']) {
   hold = true; const press = j.contract.callTx.buy(2n) as Promise<any>; await held; const t = performance.now(); await newChain(); const now = await ids(), t1 = performance.now(); go();
   const r = await Promise.race([press, sleep(150_000).then(() => null)]), took = ((performance.now() - t1) / 1000).toFixed(1), state = (await cg.vault.forContract(at).get('me') as any)?.steps; await sleep(3_000); const kept = await rows(), entries = (await cg.guard.pending()).entries.length; cg.stop();
   const again: any = await page().catch((e) => e), said: any = again?.advice ? { advice: again.advice } : await again.join({ contractAddress: at, privateStateId: 'me', compiledContract: contract }); await sleep(1_000); again?.stop?.(); const same = await rows() === kept, handed = hands.length - before;
-  const there = await pdp.queryContractState(at).catch(() => null) !== null; const ok = was[0] === now[0] && was[1] !== now[1] && (scene === 'wallet' || handed === 0) && !there && state === 1 && r !== null && !r.ok && !!r.advice?.text && !said.ok && same; sum.rounds++; sum.handed += handed; if (there) sum.onNewChain++; if (!same || state !== 1) sum.changed++; if (!ok) sum.wrong++;
+  const there = await pdp.queryContractState(at).catch(() => null) !== null; const ok = was[0] === now[0] && was[1] !== now[1] && handed === 0 && !there && state === 1 && r !== null && !r.ok && !!r.advice?.text && !said.ok && same; sum.rounds++; sum.handed += handed; if (there) sum.onNewChain++; if (!same || state !== 1) sum.changed++; if (!ok) sum.wrong++;
   log(`${ok ? 'PASS' : 'FAIL'} ${scene} ${i}: new chain in ${((t1 - t) / 1000).toFixed(0)} s, genesis ${was[0] === now[0] ? 'the same' : 'ANOTHER'}, block 1 ${was[1].slice(0, 8)} -> ${now[1].slice(0, 8)}; handed over ${handed}, on the new chain ${there ? 'IT IS THERE' : 'nothing'}, state on the device ${state}, open entries ${entries}`);
   log(`     the press, ${took} s later: ${r ? (r.ok ? 'ok' : `${r.status} ${r.advice.code} | ${r.advice.text}`) : 'no answer in 150 s'}`); log(`     loaded again: ${said.ok ? 'ok' : `${said.advice.code} | ${said.advice.text}`}; the store ${same ? 'as it was' : 'CHANGED'}`);
   void real.stop?.().catch?.(() => {});

@@ -66,6 +66,10 @@ for (const by of ['backup', 'wallet'] as const) await part(`the ${by} fails beca
     const { e, ms } = await w.press(); assert.equal(e instanceof NetworkChangedError, gone, String(e)); if (!gone) assert.match(`${e?.message} ${e?.cause?.message}`, /it could not be done/); assert.equal(w.sent, 0); assert.ok(ms < 1_100, `${ms}`); assert.deepEqual((await w.g.pending()).entries, []);
   }
 });
+await part('cancelled while the chain is asked why the wallet failed: the wallet\'s own words are what is said, at once', async () => {
+  const w = core({ stallMs: 500 }); w.wallet = sleep(1_000).then(() => { w.mode = 'silent'; throw new Error('it could not be done'); }); w.wallet.catch(() => {}); const p = w.press(); await sleep(1_010); const [entry] = (await w.g.pending()).entries;
+  assert.ok((await w.g.cancel(entry.key, { id: entry.id })).cancelled); const { e, ms } = await p; assert.match(`${e?.message} ${e?.cause?.message}`, /it could not be done/); assert.ok(ms < 1_900, `${ms}`); assert.equal(w.sent, 0); assert.deepEqual((await w.g.pending()).entries, []);
+});
 await part('open(): an app that submits by itself is told not to, after a wait', async () => {
   const w = core(), o = (id: string) => ({ phase: 'submitting', contractAddress: 'cx', privateStateId: 'p', circuitId: 'pay', txIds: [id], ttl: Date.now() + 600_000, nextPrivateState: { n: 1 } }) as any, get = MemoryJournalStore.prototype.create;
   MemoryJournalStore.prototype.create = async function (e: any) { MemoryJournalStore.prototype.create = get; await sleep(12_000); w.remake(); return get.call(this, e); }; await assert.rejects(w.g.open(o('ab01')), NetworkChangedError); assert.deepEqual((await w.g.pending()).entries, []); assert.equal((await w.g.open(o('ab02'))).opened, true);
