@@ -28,6 +28,7 @@ const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = [
 const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'], SAY = ['test/say.unit.ts'], AD = 'start/advice.ts', L = 'start/wallet.ts';
 const TWO2 = ['test/backup-two.unit.ts still one'];
 const SIDES = ['test/sides.unit.ts'], VERDICTS = ['test/portable.verdicts.ts'];
+const SAYS = (...c: string[]) => c.map((x) => `test/says.unit.ts ${x}`), OT = 'start/othertab.ts', RM = 'start/removed.ts';
 const RACE = (...c: string[]) => c.map((x) => `test/race.unit.ts ${x}`);
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
@@ -79,7 +80,7 @@ const MUTATIONS: Mutation[] = [
   one('G41', 'I206', '이미 말한 것이 recover()에 또 나옴', BACK, G, "            if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here\n", ""),
   one('G42', 'I206', '배포는 돌려주기 전에 지움', BACK, D, "    if (mark) tell(mark.key, mark.id);", "    if (mark) await acknowledged(mark.key, mark.id);"),
   one('G43', 'I206', '돌려준 뒤에도 표시를 안 지움', BACK, S, "telling.add(clears(result));", ""),
-  one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, S, "if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue;", "break;"),
+  one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, 'start/othertab.ts', "if (performance.now() - landed > 3 * d.toldMs) break; continue;", "break;"),
   // V-I20: what no backup can hold is refused at the write
   one('G45', 'V-I20', '첫 상태가 백업에 못 담는 값인데 받음', VAULT, V, "    carried(slot, initial, false);\n", ""),
   one('G46', 'V-I20', '앱이 쓰는 값이 백업에 못 담는 것인데 받음', VAULT, V, "      if (made !== state) carried(slot, next, landed);\n", ""),
@@ -206,6 +207,24 @@ const MUTATIONS: Mutation[] = [
   one('G363', 'I163', '다른 기기의 것이던 봉투를 이 기기의 것으로 셈 ("백업이 사라졌어요"로 막힘)', ['test/backup-two.unit.ts 1 taken'], B, "isThere(c) && (!c.other || c.other === 'folder') ? true", "isThere(c) && c.other !== 'gone' ? true"),
   one('G364', 'I322', '키 교체: 앱이 누를 때마다 새 키를 주면, 아무도 못 들은 교체를 다른 요청으로 봄 (두 번 바꿈)', RACE('I322'), A, "if (before.is === 'replaced' && !knows(address, before.hash, pressed)) {", "if (before.is === 'replaced' && !knows(address, before.hash, pressed) && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) {"),
   one('G365', 'I322', '키 교체: 준 키를 안 쓰고도 썼다고 답함', ['test/authority.unit.ts'], A, "hashes.includes(H(spec.signingKey)) ? yes() : other()", "hashes.length ? yes() : other()"),
+  // I352-I360: what is said to a person is so, and the way on it gives does no harm
+  one('G380', 'I352', '다른 탭 때문에 멈춘 누름이 처음 누른 때를 잊음 (다시 누르면 한 번 더 감)', SAYS('I352'), OT, "pressed = wishes.get(id) ?? d.told.press()", "pressed = d.told.press()"),
+  one('G381', 'I352', '다른 탭에서 들어갔는데도 "다시 눌러 주세요"라고 함', SAYS('I352'), OT, "if (!over()) o.tell(e, e && o.same(e),", "if (!over()) o.tell(undefined, undefined,"),
+  one('G382', 'I352', '한 페이지에서 두 번 누르면 다시 누르라고 함', SAYS('I352'), S, "if (at.here && of.request.text !== null) said.advice", "if (false) said.advice"),
+  one('G383', 'I352', '알림을 듣고 "확인"을 눌렀는데 다음 누름을 새 요청으로 안 봄', SAYS('I352'), OT, "async () => { wishes.delete(o.id); }", "async () => {}"),
+  one('G384', 'I354', '첫 데이터를 저장하고 실패한 참여가 저장했다고 말하지 않음', SAYS('I354: joinAsNew'), S, "return j.ok || !made ? j : {", "return true ? j : {"),
+  { id: 'G385', rule: 'I354', name: '참여 실패의 문장이 다시 "비공개 데이터는 바뀌지 않았어요"라고 함', tests: SAYS('I354: joinAsNew'), patches: [{ file: AD, from: "잃은 데이터는 없으니 잠시 뒤 다시 해 주세요.", to: "비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요." }, { file: AD, from: "Could not connect to the contract. No data was lost;", to: "Could not connect to the contract. Your private data did not change;" }] },
+  one('G386', 'I355', '반쯤 복구한 뒤 못 읽은 것을 "아무것도 바꾸지 않았어요"로 끝냄', SAYS('I355'), B, "(newer.ok ? came(newer) : newer.report || newer.error === undefined || !came(r))", "(!newer.ok || came(newer))"),
+  one('G387', 'I356', '앱이 지운 데이터를 되돌리는 "확인"을 안 줌', SAYS('I356'), RM, "&& (await vault.keptState(address, id)) !== null;", "&& false;"),
+  one('G388', 'I356', '"확인"이 계약의 서명 키는 안 되돌림', SAYS('I356'), RM, "  await keyBack(vault, address); return true;", "  return true;"),
+  one('G389', 'I356', '지운 데이터를 백업 복구가 안 되돌림 (이 기기가 더 새것이라고 함)', SAYS('I356'), RM, "if (await vault.putBack(at, id!)) put.add(r.key!); else take(r);", ""),
+  one('G390', 'I356', '지운 뒤에 만든 백업에 데이터가 없다고 말하지 않음', SAYS('I356'), RM, ").length > 0 && (wanted.length ? wanted : its).every(no);", ").length < 0;"),
+  one('G391', 'I357', '지나간 소식을 시계로만 가림', SAYS('I357'), S, "(x.before ? !x.before.includes(r.entry.id) : r.entry.createdAt > x.r.entry!.createdAt)", "(r.entry.createdAt > x.r.entry!.createdAt)"),
+  one('G392', 'I357', '소식의 차례를 시계로만 정함', SAYS('I357'), S, "if (j > i) { out.splice(j + 1, 0, x); out.splice(i, 1); }", ""),
+  one('G393', 'I358', '새로 참여하는 표시를 데이터보다 늦게 남김', SAYS('I358'), S, "await backups.startingAnew(spec.contractAddress, spec.privateStateId, initialPrivateState); ", ""),
+  one('G394', 'I359', '끝까지 못 읽은 파일을 손상됐다고 함', SAYS('I359'), B, "catch (error) { return { unread: error }; }", "catch { return null; }"),
+  one('G395', 'I359', '256 MB가 넘는 제 백업을 백업이 아니라고 함', SAYS('I359'), B, "if (typeof f?.text !== 'function' || typeof f.slice !== 'function') return null;", "if (typeof f?.text !== 'function' || typeof f.slice !== 'function' || (f.size ?? 0) > 256 * 1024 * 1024) return null;"),
+  one('G396', 'I360', '문서의 비밀 레시피가 앞 요청의 비밀을 덮음', ['test/recipes.unit.ts secret-in-a-call'], 'docs/START-DETAILS.md', "bids: { ...s.bids, [String(sealed)]: next }", "bids: { [String(sealed)]: next }"),
 ];
 
 

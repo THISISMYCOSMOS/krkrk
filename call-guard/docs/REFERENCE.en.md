@@ -79,7 +79,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `saved` | an interrupted request was settled and saved just now; also when that request is pressed again and stopped once (`status: 'already-done'`, this one was not sent) | `show` | no |
 | `not-sent` | an error before the hand-over to the node (`wasNotSent`). Also when the proof or a wait took so long that the transaction is nearly past its time limit (I192) | `show` | yes |
 | `contract-refused` | an `assert` of the circuit stopped it (`failed assert`). Nothing was sent, and the same press ends the same way (I142) | `show` | no |
-| `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141) | `show` | yes |
+| `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141). If what went in there is the same request that was pressed here, `saved` comes instead (`sendAgain: false`, I352) | `show` | yes |
 | `did-not-land` | the chain proved it did not land (`dropped`) | `show` | yes |
 | `steps-left` | work done with `contract.steps()` got part of the way (`Recovery.steps`); pressed again it goes on from the next step (I187-I191) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
@@ -106,7 +106,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `refused-landed` | a request the wallet said it refused landed after all and is saved | `show` | no |
 | `refused-gone` | an earlier refused request never landed; the one after it stands | `show` | no |
 | `double-landing` | the refused request and the one after it may both have landed | `show` | no |
-| `state-missing` | `join`: this device holds no state (none is created) | `show` | – |
+| `state-missing` | `join`: this device holds no state (none is created). If the app removed it through `cg.vault`, the result has an `acknowledge()`: call it and `join` again, and the data is back as it was (I356) | `show` | – |
 | `store-other-network` | the store belongs to another network (`VaultNetworkError`): `join` and `joinAsNew` do not open it, and a call stops before proving when the network changed after opening (nothing sent). Also the reason a call already sent could not be saved | `show` | no |
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
@@ -153,7 +153,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes (`person`) |
 | `authority-not-replaced` | `replaceAuthority`: not replaced, and it cannot happen any more; the old key still counts | `show` | yes |
 | `authority-elsewhere` | `replaceAuthority`: this device does not have the key this contract takes; nothing was sent | `show` | – |
-| `backup-unreadable` | `restoreBackup`: not a backup file, or damaged | `show` | – |
+| `backup-unreadable` | `restoreBackup`: not a backup file, or damaged. Also when the browser could not read the file to its end; the sentence then does not call it damaged (I359) | `show` | – |
 | `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
 | `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |
 | `backup-other-account` | `restoreBackup`: a file of another wallet account | `show` | – |

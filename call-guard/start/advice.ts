@@ -70,8 +70,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'An interrupted request reached the chain and is now saved on this device.',
   },
   'not-sent': {
-    ko: '이 요청은 체인에 보내지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요.',
-    en: 'This request was not sent to the chain. Nothing changed, so it is fine to try again.',
+    ko: '이 요청은 체인에 보내지 않았으니 다시 해도 괜찮아요.',
+    en: 'This request was not sent to the chain, so it is fine to try again.',
   },
   'contract-refused': {
     ko: '계약의 규칙에 맞지 않아 이 요청은 보내지 않았어요. 이미 했거나 지금은 할 수 없는 일일 수 있고, 그대로 다시 눌러도 같아요. 이 앱을 다른 기기에서도 썼다면 이 기기의 데이터가 뒤처진 것이니, 그 기기의 최신 백업으로 복구해 주세요.',
@@ -82,8 +82,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The earlier request in another tab is over. What you pressed in this tab was not sent; if you still need it, please press again.',
   },
   'did-not-land': {
-    ko: '이 요청은 체인에 들어가지 않았어요. 아무것도 바뀌지 않았으니 다시 해도 괜찮아요.',
-    en: 'This request did not get onto the chain. Nothing changed, so it is fine to try again.',
+    ko: '이 요청은 체인에 들어가지 않았으니 다시 해도 괜찮아요.',
+    en: 'This request did not get onto the chain, so it is fine to try again.',
   },
   'checking': {
     ko: '요청이 체인에 들어갔는지 확인하고 있어요. 같은 요청을 다시 하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인해요.',
@@ -94,8 +94,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The chain cannot be reached right now, so the check is on hold. Do not send the request again; it goes on by itself once the connection is back.',
   },
   'previous-call-open': {
-    ko: '앞 요청을 아직 확인하고 있어서 이번 요청은 보내지 않았어요. 앞 요청이 끝나면 다시 해 주세요.',
-    en: 'An earlier request is still being checked, so this one was not sent. Please try again once the earlier one is done.',
+    ko: '앞 요청을 아직 확인하고 있어서 이번 요청은 보내지 않았어요. 앞 요청이 끝난 뒤, 이번 것이 그것과 다른 요청이면 다시 해 주세요.',
+    en: 'An earlier request is still being checked, so this one was not sent. Once the earlier one is done, please make this one again if it was a different request.',
   },
   'landed-but-changed': {
     ko: '요청은 체인에 반영됐지만 그사이 이 기기에 저장된 값이 다른 곳에서 바뀌어서, 아무것도 덮어쓰지 않고 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
@@ -122,12 +122,12 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: '{done} of {of} steps are done. Press the same button again to go on from the next one.',
   },
   'app-bug': {
-    ko: '앱 오류로 이 요청을 보내지 않았어요. 아무것도 바뀌지 않았어요. 앱 운영자에게 알려 주세요.',
-    en: 'An app error stopped this request before it was sent. Nothing changed. Please tell the app\'s team.',
+    ko: '앱 오류로 이 요청을 보내지 않았어요. 앱 운영자에게 알려 주세요.',
+    en: 'An app error stopped this request before it was sent. Please tell the app\'s team.',
   },
   'recipient-key-missing': {
-    ko: '받는 사람에게 코인을 보내는 데 필요한 키가 없어서 이 요청을 보내지 않았어요. 아무것도 바뀌지 않았어요. 받는 사람의 주소를 확인하고, 그래도 같으면 앱 운영자에게 알려 주세요.',
-    en: 'A key needed to send the coin to the recipient is missing, so this request was not sent. Nothing changed. Please check the recipient\'s address; if it says the same again, tell the app\'s team.',
+    ko: '받는 사람에게 코인을 보내는 데 필요한 키가 없어서 이 요청을 보내지 않았어요. 받는 사람의 주소를 확인하고, 그래도 같으면 앱 운영자에게 알려 주세요.',
+    en: 'A key needed to send the coin to the recipient is missing, so this request was not sent. Please check the recipient\'s address; if it says the same again, tell the app\'s team.',
   },
   'stopped': {
     ko: '예상 밖의 상태를 보고 멈췄어요. 기록은 지우지 않고 남겨 두었어요. 같은 요청을 다시 하지 말고 앱 운영자에게 알려 주세요.',
@@ -142,8 +142,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device holds no private data for this contract. If you have taken part before, restore your backup first, with the file or the recovery code; join as new only if this is really your first time.',
   },
   'store-other-network': {
-    ko: '이 기기에 저장된 데이터는 다른 네트워크의 것이라, 아무것도 쓰거나 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요.',
-    en: 'The data saved on this device belongs to another network, so nothing was written or removed. Please switch your wallet back to the network you used before and open this page again.',
+    ko: '이 기기에 저장된 데이터는 다른 네트워크의 것이라 열지 않았고, 아무것도 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요.',
+    en: 'The data saved on this device belongs to another network, so it was not opened and nothing was removed. Please switch your wallet back to the network you used before and open this page again.',
   },
   'wallet-refused': {
     ko: '지갑에서 보내기를 승인하지 않았어요. 이 기기에서 다시 누르면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고, 들어갔으면 두 번 보내지 않아요.',
@@ -202,8 +202,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'It was too late to cancel: your wallet already has the request. It may get onto the chain, so please do not send it again and wait for the result.',
   },
   'join-failed': {
-    ko: '계약에 연결하지 못했어요. 비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요.',
-    en: 'Could not connect to the contract. Your private data did not change; please try again in a moment.',
+    ko: '계약에 연결하지 못했어요. 잃은 데이터는 없으니 잠시 뒤 다시 해 주세요.',
+    en: 'Could not connect to the contract. No data was lost; please try again in a moment.',
   },
   'wallet-locked': {
     ko: '지갑이 잠겨 있거나 이 페이지에 연결되지 않아서 시작하지 못했어요. 지갑을 열고 이 페이지를 새로 고쳐 주세요.',
@@ -218,12 +218,12 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This browser window cannot save data, so nothing was started. Please open this page again in a normal window, not a private one.',
   },
   'start-failed': {
-    ko: '이 페이지를 시작하지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고쳐 주세요.',
-    en: 'This page could not start. Your saved data did not change; please reload this page.',
+    ko: '이 페이지를 시작하지 못했어요. 잃은 데이터는 없으니 이 페이지를 새로 고쳐 주세요.',
+    en: 'This page could not start. No data was lost; please reload this page.',
   },
   'network-down': {
-    ko: '네트워크에 연결할 수 없어서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
-    en: 'The network cannot be reached, so this was stopped and nothing was sent or changed. Please check your internet connection and try again.',
+    ko: '네트워크에 연결할 수 없어서 멈췄고, 아무것도 보내지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
+    en: 'The network cannot be reached, so this was stopped and nothing was sent. Please check your internet connection and try again.',
   },
   'state-mismatch': {
     ko: '이 기기에 저장된 비공개 데이터가 체인에 있는 것과 맞지 않아서 쓰지 않았어요. 가장 최근의 백업 파일로 복구해 주세요.',
@@ -234,20 +234,20 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This device\'s data was just changed in another tab or window, so nothing was overwritten. Please reload this page.',
   },
   'app-config': {
-    ko: '앱 설정이 잘못되어 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
-    en: 'A setting of this app is wrong, so this was stopped and nothing changed. Trying again will not help; please tell the app\'s team.',
+    ko: '앱 설정이 잘못되어 멈췄어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
+    en: 'A setting of this app is wrong, so this was stopped. Trying again will not help; please tell the app\'s team.',
   },
   'app-outdated': {
-    ko: '이 앱이 지금 네트워크의 판과 맞지 않아서 멈췄어요. 보낸 것은 없고 이 기기의 데이터도 그대로예요. 이 페이지를 새로 고쳐 보고, 또 같으면 앱이 업데이트돼야 하니 앱 운영자에게 알려 주세요.',
-    en: 'This app does not fit the version the network runs now, so this was stopped. Nothing was sent, and the data on this device is as it was. Please reload this page; if it says the same, the app needs an update, so please tell the app\'s team.',
+    ko: '이 앱이 지금 네트워크의 판과 맞지 않아서 멈췄어요. 보낸 것은 없어요. 이 페이지를 새로 고쳐 보고, 또 같으면 앱이 업데이트돼야 하니 앱 운영자에게 알려 주세요.',
+    en: 'This app does not fit the version the network runs now, so this was stopped. Nothing was sent. Please reload this page; if it says the same, the app needs an update, so please tell the app\'s team.',
   },
   'signing-keys-off': {
-    ko: '이 앱은 계약 관리용 서명 열쇠를 이 기기에 두지 않게 설정되어 있어서 멈췄고, 아무것도 바꾸지 않았어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
-    en: 'This app is set not to keep contract signing keys on this device, so this was stopped and nothing changed. Trying again will not help; please tell the app\'s team.',
+    ko: '이 앱은 계약 관리용 서명 열쇠를 이 기기에 두지 않게 설정되어 있어서 멈췄어요. 다시 해도 같으니 앱 운영자에게 알려 주세요.',
+    en: 'This app is set not to keep contract signing keys on this device, so this was stopped. Trying again will not help; please tell the app\'s team.',
   },
   'wrong-contract': {
-    ko: '앱이 가리키는 계약이 이 네트워크에 없거나 이 앱과 맞지 않아요. 아무것도 바뀌지 않았고 다시 해도 같으니, 앱 운영자에게 알려 주세요.',
-    en: 'The contract this app points to is not on this network or does not fit this app. Nothing changed and trying again will not help; please tell the app\'s team.',
+    ko: '앱이 가리키는 계약이 이 네트워크에 없거나 이 앱과 맞지 않아요. 다시 해도 같으니, 앱 운영자에게 알려 주세요.',
+    en: 'The contract this app points to is not on this network or does not fit this app. Trying again will not help; please tell the app\'s team.',
   },
   // {address}: the contract address, the only part of a deployment that a person needs to see (deploymentAdvice)
   'deployed': {
@@ -272,8 +272,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'An earlier request is still being checked, so the data it belongs to is not in this backup file. Save the file, and make another one once the check is done (about {min} minutes at most, until {at}).',
   },
   'backup-failed': {
-    ko: '백업 파일을 만들지 못했어요. 저장된 데이터는 바뀌지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
-    en: 'No backup file could be made. Your saved data did not change; please reload this page and try again.',
+    ko: '백업 파일을 만들지 못했어요. 이 기기의 데이터는 잃지 않았으니 이 페이지를 새로 고치고 다시 해 주세요.',
+    en: 'No backup file could be made. No data on this device was lost; please reload this page and try again.',
   },
   'auto-backup-off': {
     ko: '자동 백업을 껐어요. 폴더의 파일은 그대로 남아 있지만 더는 새로 저장하지 않으니, 필요할 때 백업 파일을 만들어 주세요.',
@@ -512,23 +512,23 @@ export const SAY = {
   },
   /** 'not-sent' (I240), when nobody can tell why, or whether it passes. {name}: what the error is called. */
   notSentWhy: {
-    ko: '이 요청은 체인에 보내지 않았어요. 아무것도 바뀌지 않았으니 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
-    en: 'This request was not sent to the chain. Nothing changed, so please try once more; if it says the same, tell the app\'s team. (error: {name})',
+    ko: '이 요청은 체인에 보내지 않았어요. 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
+    en: 'This request was not sent to the chain. Please try once more; if it says the same, tell the app\'s team. (error: {name})',
   },
   /** 'app-config' (I240): a file of the app (the proof keys, a part of the page) is not on its server any more. Mostly a page that was open while a new version was put up. */
   filesGone: {
-    ko: '앱에 필요한 파일이 서버에 없어서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 그사이 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 보고, 또 같으면 앱 운영자에게 알려 주세요.',
-    en: 'A file this app needs is not on its server, so this was stopped and nothing was sent or changed. The app may have been updated meanwhile: please reload this page, and if it says the same, tell the app\'s team.',
+    ko: '앱에 필요한 파일이 서버에 없어서 멈췄고, 아무것도 보내지 않았어요. 그사이 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 보고, 또 같으면 앱 운영자에게 알려 주세요.',
+    en: 'A file this app needs is not on its server, so this was stopped and nothing was sent. The app may have been updated meanwhile: please reload this page, and if it says the same, tell the app\'s team.',
   },
   /** 'network-down': the same files, and no answer. */
   filesDown: {
-    ko: '앱에 필요한 파일을 받지 못해서 멈췄고, 아무것도 보내거나 바꾸지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
-    en: 'A file this app needs could not be loaded, so this was stopped and nothing was sent or changed. Please check your internet connection and try again.',
+    ko: '앱에 필요한 파일을 받지 못해서 멈췄고, 아무것도 보내지 않았어요. 인터넷 연결을 확인하고 다시 해 주세요.',
+    en: 'A file this app needs could not be loaded, so this was stopped and nothing was sent. Please check your internet connection and try again.',
   },
   /** 'wrong-contract' (I240, I246): the contract is there and takes other proofs than the ones this page makes. */
   contractUpdated: {
-    ko: '이 계약이 지금 받는 증명과 이 페이지가 만드는 증명이 달라서 멈췄고, 아무것도 바꾸지 않았어요. 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 주세요. 또 같으면 앱 운영자에게 알려 주세요.',
-    en: 'The contract now takes other proofs than the ones this page makes, so this was stopped and nothing changed. The app may have been updated: please reload this page, and if it says the same, tell the app\'s team.',
+    ko: '이 계약이 지금 받는 증명과 이 페이지가 만드는 증명이 달라서 멈췄어요. 앱이 새 판으로 바뀌었을 수 있으니 이 페이지를 새로 고쳐 주세요. 또 같으면 앱 운영자에게 알려 주세요.',
+    en: 'The contract now takes other proofs than the ones this page makes, so this was stopped. The app may have been updated: please reload this page, and if it says the same, tell the app\'s team.',
   },
   /** 'unreadable' for the private data itself (I242): not the key, the data. */
   stateDamaged: {
@@ -542,8 +542,8 @@ export const SAY = {
   },
   /** 'app-config': a browser without what the SDK needs. */
   oldBrowser: {
-    ko: '이 브라우저에는 이 앱에 필요한 기능이 없어서 멈췄고, 아무것도 바꾸지 않았어요. 브라우저를 업데이트하거나 다른 브라우저에서 이 페이지를 열어 주세요.',
-    en: 'This browser lacks something this app needs, so this was stopped and nothing changed. Please update the browser, or open this page in another one.',
+    ko: '이 브라우저에는 이 앱에 필요한 기능이 없어서 멈췄어요. 브라우저를 업데이트하거나 다른 브라우저에서 이 페이지를 열어 주세요.',
+    en: 'This browser lacks something this app needs, so this was stopped. Please update the browser, or open this page in another one.',
   },
   /** 'network-down' for a wallet that is not through with the chain yet. */
   walletSyncs: {
@@ -568,6 +568,31 @@ export const SAY = {
   earlierSaved: {
     ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
     en: 'The request you sent before got onto the chain and is saved on this device.',
+  },
+  /** I356: 'state-missing', from join(): the app removed it here (cg.vault), and the value is still beside it. */
+  removedHere: {
+    ko: '이 앱이 이 기기에서 이 계약의 비공개 데이터를 지웠어요. 되돌리려면 "확인"을 누르고 다시 들어와 주세요. 백업으로 복구해도 돌아와요. 처음부터 새로 하려는 때만 새로 참여해 주세요.',
+    en: 'This app removed the private data of this contract from this device. To bring it back, press "OK" and then come in again. Restoring your backup brings it back too. Join as new only if you want to begin from the start.',
+  },
+  /** I356: 'state-missing', from join(), and 'restored' or 'backup-same': it was removed before this backup was made. */
+  removedThere: {
+    ko: '이 계약의 비공개 데이터는 앱에서 지워져서 이 백업에는 없어요. 지우기 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요. 없으면 새로 참여해야 해요.',
+    en: 'The private data of this contract was removed in the app, so this backup does not hold it. If you have a backup file from before that, restore that one. If not, you have to join as new.',
+  },
+  /** I356: 'restored': nothing but what the app had removed, as it was here last. */
+  broughtBack: {
+    ko: '앱에서 지웠던 데이터를 이 기기에 마지막으로 있던 그대로 되돌렸어요.',
+    en: 'The data that was removed in the app is back on this device, as it was here last.',
+  },
+  /** I352: 'previous-call-open' where the earlier one is this very request: nobody is told to press it again. */
+  sameOpen: {
+    ko: '방금 누른 것과 같은 요청이 이미 진행 중이라 이번에는 보내지 않았어요. 다시 누르지 말고 결과를 기다려 주세요.',
+    en: 'This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.',
+  },
+  /** I352: 'saved': the same request, pressed in this tab too, went in from another one. */
+  sameElsewhere: {
+    ko: '다른 탭에서 보낸 같은 요청이 이미 반영됐어요. 이 탭에서 누른 것은 보내지 않았고, 다시 누르지 않아도 돼요. 한 번 더 하고 싶을 때만 다시 눌러 주세요.',
+    en: 'The same request went in from another tab. What you pressed in this tab was not sent, and there is no need to press again; press only if you want it once more.',
   },
   earlierLandedHeld: {
     ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
@@ -651,8 +676,8 @@ export const SAY = {
   },
   /** Another press of it is at work right now, here or in another tab: it may have sent nothing yet (I343). */
   deployRunning: {
-    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽에서 멈춘 뒤 다시 눌러 주세요. 그 탭을 닫아도 돼요.',
-    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there, and press again. You can also close that tab.',
+    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 다시 누르지 말고 그쪽이 끝나기를 기다려 주세요. 그쪽에서 멈췄거나 그 탭을 닫았을 때만 다시 눌러 주세요.',
+    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Please do not press again and wait for it to end. Press again only if you stopped it there or closed that tab.',
   },
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
@@ -702,8 +727,8 @@ export const SAY = {
   },
   /** restoreBackup(), 'backup-older': the backup also carries a call that was open when it was made, and the chain has not said yet what becomes of it (I272). */
   olderCall: {
-    ko: '백업에는 다른 기기가 보내던 요청이 들어 있고, 그 요청이 어떻게 됐는지 아직 정해지지 않았어요. 그래서 어느 쪽이 새것인지 알 수 없어 아무것도 바꾸지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
-    en: 'The backup holds a request another device was making, and it is not decided yet what became of it. So nobody can say which data is newer, and nothing was changed. It is decided in about {min} minutes at most (until {at}); please press again after that.',
+    ko: '백업에는 다른 기기가 보내던 요청이 들어 있고, 그 요청이 어떻게 됐는지 아직 정해지지 않았어요. 그래서 어느 쪽이 새것인지 알 수 없어 이 기기의 것을 바꾸지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
+    en: 'The backup holds a request another device was making, and it is not decided yet what became of it. So nobody can say which data is newer, and the one on this device was not replaced. It is decided in about {min} minutes at most (until {at}); please press again after that.',
   },
   /** The same two sentences as 'backup-parted' and 'backup-older' where another device goes on, so that this one is stopped: "just use it" is not true there (I271). */
   partedStopped: {
@@ -884,8 +909,8 @@ export const SAY = {
   },
   /** 'authority-checking', at a press: another press of it is at work, here or in another tab, and may have sent nothing yet (I343). */
   authorityRunning: {
-    ko: '먼저 누른 키 바꾸기가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝날 때까지 기다리거나, 그쪽에서 멈춘 뒤 다시 눌러 주세요.',
-    en: 'A key replacement you started earlier is running right now, in this page or in another tab, so this one was not sent. Wait until it is done, or stop it there, and press again.',
+    ko: '먼저 누른 키 바꾸기가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 다시 누르지 말고 그쪽이 끝나기를 기다려 주세요. 그쪽에서 멈췄거나 그 탭을 닫았을 때만 다시 눌러 주세요.',
+    en: 'A key replacement you started earlier is running right now, in this page or in another tab, so this one was not sent. Please do not press again and wait for it to end. Press again only if you stopped it there or closed that tab.',
   },
   /** 'authority-elsewhere': nothing of this contract was ever kept here, so it says nothing of another device yet (I347). */
   keyNotOpened: {
@@ -1036,8 +1061,8 @@ export const SAY = {
   },
   /** 'backup-gap' (I293): a file of this account in the folder cannot be read, and only a person knows whether another device was used. */
   unreadBeside: {
-    ko: '백업 폴더에 지금 읽을 수 없는 백업 파일이 있어서 아무것도 보내거나 바꾸지 않았어요. 폴더가 아직 동기화되는 중이거나, 이 앱의 새 판이 만든 파일일 수 있어요. 다른 기기의 더 새로운 백업일 수도 있으니, 다른 기기에서도 썼다면 동기화가 끝난 뒤에 이 페이지를 새로 고치고 다시 눌러 주세요. 아니라면 지금 다시 눌러 그 파일 없이 계속하세요.',
-    en: 'There is a backup file in the backup folder that cannot be read now, so nothing was sent or changed. The folder may still be syncing, or a newer version of this app made the file. It can be a newer backup of another device: if you used another device as well, wait until the folder is synced, reload this page and press again. If not, press again now to go on without that file.',
+    ko: '백업 폴더에 지금 읽을 수 없는 백업 파일이 있어서 멈췄고, 아무것도 보내지 않았어요. 폴더가 아직 동기화되는 중이거나, 이 앱의 새 판이 만든 파일일 수 있어요. 다른 기기의 더 새로운 백업일 수도 있으니, 다른 기기에서도 썼다면 동기화가 끝난 뒤에 이 페이지를 새로 고치고 다시 눌러 주세요. 아니라면 지금 다시 눌러 그 파일 없이 계속하세요.',
+    en: 'There is a backup file in the backup folder that cannot be read now, so this was stopped and nothing was sent. The folder may still be syncing, or a newer version of this app made the file. It can be a newer backup of another device: if you used another device as well, wait until the folder is synced, reload this page and press again. If not, press again now to go on without that file.',
   },
   /** 'backup-unreadable' and 'backup-not-found', from the folder. */
   folderUnread: {
@@ -1066,6 +1091,11 @@ export const SAY = {
   pageOld: {
     ko: '이 페이지는 이 앱의 예전 판이에요. 이 기기의 데이터는 이미 새 판에 맞게 바뀌었어요. 그래서 보내지도 바꾸지도 않았어요. 이 페이지를 새로 고쳐 주세요.',
     en: 'This page is an older version of this app, and the data on this device already belongs to the newer one. So nothing was sent and nothing changed. Please reload this page.',
+  },
+  /** I359: 'backup-unreadable', of a file picked by hand: not that it is damaged. */
+  fileUnread: {
+    ko: '이 파일을 끝까지 읽지 못해서 아무것도 바꾸지 않았어요. 파일이 깨졌다는 뜻은 아니니 지우지 말고, 다시 골라 보세요. 파일이 아주 크면 메모리가 넉넉한 컴퓨터나 다른 브라우저에서 해 주세요.',
+    en: 'This file could not be read to its end, so nothing was changed. That does not mean it is damaged, so please keep it and pick it once more. If it is very big, use a computer with more memory or another browser.',
   },
   /** I331. */
   olderFile: {
@@ -1114,6 +1144,11 @@ export const SAY = {
 } satisfies Record<string, Record<Lang, string>>;
 /** What else is worth knowing about a backup or a restore that worked, added to its sentence (no second recommendation). */
 export const NOTE = {
+  /** I354: joinAsNew() that stored the first state and then failed. */
+  newKept: {
+    ko: '처음 쓰는 데이터는 이 기기에 저장했으니, 다음에는 그 데이터로 이어서 해요. 전에 참여한 적이 있으면 지금도 백업으로 복구할 수 있어요.',
+    en: 'The data you begin with is saved on this device, and it goes on with that next time. If you have taken part before, you can still restore your backup.',
+  },
   /** onBackup, a file made by hand that is behind (S3). */
   changedSince: {
     ko: '그 파일 뒤로 {n}번 바뀌었어요.',
@@ -1472,6 +1507,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
       const r = adviceForOutcome(s.outcome, s.entry?.scope, c, detailOf(s));
       if (r.advice.kind === 'show') return pick({ ...r, sendAgain: false });
     }
+    if (e.sameRequest || (s?.sameRequest && (s.outcome === 'pending' || s.outcome === 'busy'))) return pick({ advice: saying(auto('previous-call-open', c), 'sameOpen', c), sendAgain: false }); // I352
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
   if (e instanceof CallCancelledError) return pick({ advice: show('cancelled', c), sendAgain: true }); // I54: the person stopped it
@@ -1522,6 +1558,13 @@ export const adoptFailed = (c: AdviceContext): Advice => saying(show('join-faile
 export const oldCalls = (c: AdviceContext, unread: boolean, press = false): Advice => (unread ? saying(show('join-failed', c), 'oldCallsUnread', c) : saying(show('previous-call-open', c), press ? 'oldCallsPress' : 'oldCallsOpen', c));
 /** I344: at a press: the older version of the app was used after this page had joined, and its data went on without this one's. */
 export const oldAppSent = (c: AdviceContext): Advice => saying(show('changed-elsewhere', c), 'oldAppMeanwhile', c);
+
+/** I356: nothing is stored for it because it was removed. here: and it can be put back. */
+export const removedAdvice = (c: AdviceContext, here: boolean): Advice => saying(show('state-missing', c), here ? 'removedHere' : 'removedThere', c);
+/** I354: joinAsNew() that did not get through, with the first state stored by now. */
+export const newStored = (a: Advice, c: AdviceContext): Advice => ({ ...a, text: `${a.text} ${NOTE.newKept[c.lang]}` });
+/** I352: the request of another tab is over; same: it was this very one and went in (undefined: nobody can say whether it was). */
+export const otherTabDone = (c: AdviceContext, landed: boolean, same?: boolean): Advice => (landed ? saying(show('saved', c), same ? 'sameElsewhere' : 'earlierLandedUnknown', c) : show('previous-done', c));
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
 export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);

@@ -145,7 +145,16 @@ if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r
 - **The name.** It names this one piece of work. Give the same name at every press of it, and another name to other work.
 - **The name of each step.** Your app names every step, like `reveal` and `item`. What is done is written down by that name, not by its place. So a new version of your app may add, leave out or reorder steps that are not done yet, and the work goes on. Keep the names and the order of those that are done. A list with another name in the place of a done step is `app-bug` and nothing is called. A list that is shorter than what is done, with the same names in the same order, is all done: `ok`, and nothing is called either. With `app-bug`, `r.error.done` holds the names of what is done. A step that keeps its name and does something else cannot be noticed: give it another name. An array, or a name that is only a number, is refused.
 - **One step is one call.** Call one of `c.callTx`, `c.callTxWith()` or `c.batch()` and return its answer. The function of a step that is done is not called again. What a later step needs from an earlier one it reads from the chain or the private state, not from `r.results`.
-- **One `steps` is the work of one contract (I345).** Calling another contract inside a step, or a deployment, payment or key replacement there, stops with `app-bug` before anything is sent. For work over two contracts, give each its own and run them in order: `const a = await first.steps('pay:7', { … }); if (a.ok) await second.steps('pay:7', { … });`. Pressed again, the one that is done is passed over.
+- **Two contracts: one `steps` on each.** The function of a step calls only through the `c` it is given; a call of another contract inside a step, or a deployment, payment or key replacement there, stops with `app-bug` before anything is sent (I345). Minting on the token contract and then joining on the game contract goes as below. The same button pressed again gives the stored result of the part that is done and does only the rest. When the page closed after the first contract's part was done, nothing says at the next opening that the other part is left: keep the number of what was begun in the private state or on the screen.
+
+```ts
+// recipe: two-contracts
+const play = async (n) => {
+  const m = await token.steps(`play ${n}: mint`, { mint: (c) => c.callTx.mint(n) }); if (!m.ok) return m;
+  return game.steps(`play ${n}: join`, { join: (c) => c.callTx.join(n) });
+};
+```
+
 - **Nothing goes by itself.** Opened again, `steps-left` ("1 of 3 steps are done") comes in `cg.recovered` and `onChange`, with `steps: { name, done, of }`. The same button goes on.
 - **The step it stopped at.** You get that call's own sentence and `sendAgain`. While a call could still land it is not made again, also when its arguments differ at every press (a new salt). A step the wallet refused, pressed again, goes as a new transaction only after the time the first one needs to show up on the chain (30 seconds from the refusal); the proof is made meanwhile. Where there is no room to write it down, it is not made.
 - **Backup.** How far it got travels in the backup, so another device goes on. A file does not know the steps done after it was made. Each piece of work counts as one item in a backup (up to 10,000 in a file).
@@ -324,13 +333,15 @@ const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPriv
 if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // here also after a closed tab, or a restore on another device
 ```
 
-For an argument of a circuit give it with `patchState`. It is stored once the request before it has ended and before anything is proved. It must give the same when it runs twice (hence `??`).
+For an argument of a circuit give it with `patchState`. It is stored once the request before it has ended and before anything is proved. Do not keep one secret only: keep **each one under its own commitment**. When a person refuses in the wallet, or the tab closes, and then presses with another value, the secret from before must stay: a request that was refused can still get onto the chain later, and then the contract holds the commitment from before.
 
 ```ts
 // recipe: secret-in-a-call
-const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
-const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) }, sealed = await commit(next);
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bids: { ...s.bids, [String(sealed)]: next } }) }).vote(sealed);
 ```
+
+To open it, look it up by the commitment that is in the ledger of the contract: `(await cg.vault.open(contractAddress, 'bid')).bids[String(theOneInTheLedger)]`. Remove them once all is opened.
 
 **A contract without witnesses, and a secret for each person.** Give a `privateStateId` all the same and keep the secret in there. A circuit without witnesses hands the private state back as it was, so a call does not change it (checked with the real midnight-js).
 
@@ -395,16 +406,18 @@ await room.callTxWith({ patchState: (s) => ({ ...s, amount }) }).deposit(id);
 
 - For a circuit that reads an amount or a new secret from the private state. An app that stores it first and calls then loses the way to save an earlier request that is still open (`landed-but-changed`).
 - It gets a copy of what is stored now and gives back the whole new state. It runs after the earlier requests are settled; while one is open it does not run (`previous-call-open`).
+- What is needed again later (the amount and the salt that open a commitment) must not be written over: keep [one under each commitment](#not-losing-the-secrets-your-app-makes). When a request that was refused lands late, the value from before has to be there.
 - **What it put in stays when the request is not sent.** Run twice, it must give the same: make a new secret outside of the function. Otherwise it is `app-bug` and nothing is sent.
 - The value is in the backup before the request goes. Together with `requestId`, a request that is sent on goes with the value of the first press.
 
 ### Contracts of more than one kind: `providers`
 
 ```ts
-const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href);
+const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href, { fetchFunc: fetch.bind(globalThis) });
 await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: httpClientProofProvider(PROOF_URL, zk) } });
 ```
 
+- Without `fetchFunc`, midnight-js 6.0.0 cannot get the circuit keys in a browser: `Illegal invocation` (both were run in Chromium 158).
 - Each kind of contract has circuit keys of its own. Give them here instead of opening a second session: then there is **one backup and one recovery code**.
 - `join`, `joinAsNew`, `deploy` and `replaceAuthority` take it, and only these two: the wallet and the store are the session's. A proof provider is bound to the keys it was made with, so give both.
 
@@ -538,7 +551,8 @@ All this path knows is that a file with everything stored now was made on this d
    - (Calls only: for deployments both the mark and refused ones go into the file.) A request that was still being checked goes in with which request it was and when it was pressed: the restored device goes on checking it until it is settled. While it is not on the chain, **pressing the same request again** sends the same transaction on (I152; never by itself). Once it has landed, the device stops only that request, once, and lets another go. Requests the wallet refused go in too, and the restored device watches them in the same way (I151). The mark "nobody heard the result of this request" (I50) is not put in the file. With only such a mark, the data is in the file (not what that request returned) together with a note of which data had such a request (`untold`), and the sentences on the device that made it and on the one that restores it both say so. **The restored device still does not know that request: pressed there, the same request is not stopped and goes once more.** Only while a request is being made on this device (before it is handed to the wallet) can its data not be put in, and that is said (`previous-call-open`, `backup-partial`).
    - The new device does not send a carried request again. It saves it when it shows up on the chain, and drops it once its time is over.
 11. **There is no way to change the recovery code.** If a code leaks, have the files made with it deleted. Whoever finds a lost device can learn its code, but needs that device or a file to see the data. A forgotten code can be seen again on the device where the backup was set up, by pressing the backup button there (`showCode` is called again; an app without that screen finds it in the result's `code`). A file without its code cannot be opened by anyone.
-12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`, and neither is a file over 256 MB.
+12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`. A file too big for the memory of the browser is said to be one that could not be read to its end, not a damaged one.
+13. **What your app calls on the wallet's connector itself is not guarded**: `makeTransfer`, `makeIntent` (swaps), `balanceSealedTransaction`, `submitTransaction`. Pay with [`cg.transfer`](#paying-out-of-the-wallet-once-transfer). Nothing wraps a swap: when its answer did not come, let the person look at the wallet's history before pressing again.
 
 ## Tests
 

@@ -145,7 +145,16 @@ if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r
 - **이름.** 이 일 하나의 이름이에요. 같은 일이면 누를 때마다 같은 이름을, 다른 일이면 다른 이름을 주세요. 
 - **단계의 이름.** `reveal`, `item`처럼 단계마다 앱이 이름을 붙여요. 무엇이 끝났는지를 자리가 아니라 이 이름으로 적어요. 그래서 앱의 새 판이 아직 안 한 단계를 더하거나 빼거나 순서를 바꿔도 이어서 해요. 끝난 단계는 이름과 순서를 그대로 두세요. 끝난 단계의 자리에 다른 이름이 오면 `app-bug`이고 아무것도 부르지 않아요. 목록이 끝난 단계보다 짧고 이름이 차례대로 같으면 다 끝난 것이라 `ok`이고 역시 아무것도 부르지 않아요. `r.error.done`에 끝난 단계의 이름이 있어요. 이름은 같은데 하는 일이 달라진 것은 알 수 없으니, 하는 일이 바뀌면 이름도 바꾸세요. 숫자만으로 된 이름과 배열은 받지 않아요.
 - **단계 하나는 호출 하나예요.** `c.callTx`, `c.callTxWith()`, `c.batch()` 가운데 하나를 부르고 그 답을 돌려주세요. 끝난 단계의 함수는 다시 부르지 않아요. 앞 단계의 결과가 필요하면 `r.results`가 아니라 체인이나 비공개 데이터에서 읽으세요.
-- **한 `steps`는 한 계약의 일이에요(I345).** 단계 안에서 다른 계약을 부르거나 배포·이체·키 교체를 하면 보내기 전에 `app-bug`로 멈춰요. 두 계약에 걸친 일은 계약마다 `steps`를 하나씩 두고 차례로 부르세요: `const a = await first.steps('pay:7', { … }); if (a.ok) await second.steps('pay:7', { … });`. 다시 누르면 끝난 쪽은 건너뛰어요.
+- **계약이 둘이면 계약마다 `steps` 하나씩이에요.** 단계의 함수는 받은 `c`로만 부르세요. 단계 안에서 다른 계약을 부르거나 배포·이체·키 교체를 하면 보내기 전에 `app-bug`로 멈춰요(I345). 토큰 계약에서 발행하고 게임 계약에 들어가는 일은 아래처럼 해요. 같은 버튼을 다시 누르면 끝난 쪽은 저장된 결과를 주고, 남은 쪽만 해요. 앞 계약의 일만 끝나고 닫혔으면 다시 열 때 남은 쪽을 말해 주지 않으니, 시작한 일의 번호를 앱이 비공개 상태나 화면에 남겨 두세요.
+
+```ts
+// recipe: two-contracts
+const play = async (n) => {
+  const m = await token.steps(`play ${n}: mint`, { mint: (c) => c.callTx.mint(n) }); if (!m.ok) return m;
+  return game.steps(`play ${n}: join`, { join: (c) => c.callTx.join(n) });
+};
+```
+
 - **저절로 가지 않아요.** 다시 열면 `steps-left`("3단계 가운데 1단계까지 됐어요")가 `cg.recovered`와 `onChange`에 `steps: { name, done, of }`와 함께 와요. 같은 버튼을 누르면 이어 해요.
 - **멈춘 단계.** 그 호출의 문장과 `sendAgain`을 그대로 줘요. 아직 들어갈 수 있는 호출이 있으면 다시 부르지 않고 기다려요. 누를 때마다 인자가 달라져도(새 솔트) 그래요. 지갑이 거절한 단계를 다시 누르면, 그 거래가 체인에 나타날 시간(거절된 때부터 30초)이 지난 뒤에 새로 보내요. 그사이에 증명은 해 두어요. 기록할 공간이 없으면 부르지 않아요.
 - **백업.** 어디까지 했는지가 백업에 실려서 다른 기기에서도 이어 해요. 파일을 만든 뒤에 한 단계는 그 파일이 몰라요. 일 하나가 백업의 데이터 하나로 세어져요(파일 하나에 만 개까지).
@@ -324,13 +333,15 @@ const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPriv
 if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // 탭이 닫혔어도, 다른 기기에서 복구했어도 여기 있어요
 ```
 
-회로의 인자라면 `patchState`로 넣어요. 앞 요청이 끝난 뒤에, 증명하기 전에 저장돼요. 두 번 돌아도 같은 값이어야 해요(그래서 `??`).
+회로의 인자라면 `patchState`로 넣어요. 앞 요청이 끝난 뒤에, 증명하기 전에 저장돼요. 비밀은 하나만 두지 말고 **그 약속의 이름 아래에 하나씩** 남겨요. 지갑에서 거절했거나 탭이 닫힌 뒤 값을 바꿔 다시 눌러도 앞의 비밀이 지워지지 않아야 해요. 거절한 요청이 늦게 체인에 들어갈 수 있고, 그때 계약에는 앞의 약속이 있어요.
 
 ```ts
 // recipe: secret-in-a-call
-const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
-const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) }, sealed = await commit(next);
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bids: { ...s.bids, [String(sealed)]: next } }) }).vote(sealed);
 ```
+
+열 때는 계약의 원장에 있는 약속으로 찾아요: `(await cg.vault.open(contractAddress, 'bid')).bids[String(원장의 약속)]`. 다 연 뒤에 지우세요.
 
 **witness가 없는 계약인데 사람마다 비밀이 있을 때.** 그래도 `privateStateId`를 주고 비밀을 그 안에 넣어요. witness가 없는 회로는 비공개 상태를 그대로 돌려주니, 호출해도 비밀은 그대로예요(진짜 midnight-js로 확인했어요).
 
@@ -395,16 +406,18 @@ await room.callTxWith({ patchState: (s) => ({ ...s, amount }) }).deposit(id);
 
 - 회로가 비공개 상태에서 금액이나 새 비밀을 읽으면 이것으로 넣으세요. 앱이 먼저 저장하고 부르면, 앞 요청이 열려 있을 때 그 결과를 저장하지 못해요(`landed-but-changed`).
 - 지금 저장된 값의 사본을 받아 새 상태 전체를 돌려줘요. 앞 요청이 끝난 뒤에 돌고, 앞 요청이 열려 있으면 돌지 않고 `previous-call-open`이에요.
+- 나중에 다시 필요한 값(약속을 여는 금액이나 솔트)은 앞의 것을 덮지 마세요. [약속마다 하나씩](#앱이-만드는-비밀을-잃지-않기) 남겨요. 거절한 요청이 늦게 들어가면 앞의 값이 있어야 해요.
 - **보내지 못해도 넣은 값은 남아요.** 두 번 돌려도 같은 결과여야 해요. 새 비밀은 함수 밖에서 만드세요. 다르면 `app-bug`이고 보내지 않아요.
 - 넣은 값도 요청보다 먼저 백업에 담겨요. `requestId`와 함께 쓰면 이어 보내는 요청은 첫 누름의 값으로 가요.
 
 ### 종류가 다른 계약 여럿: `providers`
 
 ```ts
-const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href);
+const zk = new FetchZkConfigProvider(new URL('/escrow', location.href).href, { fetchFunc: fetch.bind(globalThis) });
 await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: httpClientProofProvider(PROOF_URL, zk) } });
 ```
 
+- `fetchFunc`를 빼면 midnight-js 6.0.0은 브라우저에서 `Illegal invocation`으로 회로 키를 못 받아요(Chromium 158에서 둘 다 돌려 봤어요).
 - 회로 키는 계약 종류마다 달라요. 세션을 하나 더 열지 말고 이렇게 주세요. 그래야 **백업과 복구 코드가 하나**예요.
 - `join`, `joinAsNew`, `deploy`, `replaceAuthority`에서 받아요. 이 둘만 받아요. 지갑과 저장소는 세션의 것이에요. 증명기는 자기를 만든 회로 키에 묶여 있으니 둘을 함께 주세요.
 
@@ -538,7 +551,8 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
    - (호출만의 이야기예요. 배포는 표시도 거절한 것도 파일에 들어가요.) 아직 확인 중이던 요청은 어느 요청인지와 누른 시각까지 실려요. 복구한 기기는 그 요청이 끝날 때까지 이어서 확인해요. 체인에 아직 없으면 **같은 요청을 다시 눌러** 같은 거래를 이어서 보낼 수 있어요(I152. 스스로는 안 보내요). 들어간 뒤에는 그 요청만 한 번 멈추고 다른 요청은 보내요. 지갑이 거절한 요청도 실려서, 복구한 기기가 똑같이 지켜봐요(I151). "결과를 아무도 못 들은 요청"이라는 표시(I50)는 파일에 싣지 않아요. 표시만 있으면 데이터는 싣고(그 요청이 돌려준 값은 안 실려요), 어느 데이터에 그런 요청이 있었는지만 적어서(`untold`) 만든 기기와 복구한 기기의 문장이 둘 다 말해요. **그래도 복구한 기기는 그 요청을 모르니, 같은 요청을 누르면 멈추지 않고 한 번 더 가요.** 데이터를 싣지 못하는 것은 이 기기에서 요청을 만들고 있는 동안(지갑에 넘기기 전)뿐이고, 그렇게 말해요(`previous-call-open`·`backup-partial`).
    - 실린 요청은 새 기기가 다시 보내지 않아요. 체인에 보이면 저장하고, 기한이 지나면 버려요.
 11. **복구 코드를 바꾸는 길이 없어요.** 코드가 새면 그 코드로 만든 파일을 지우게 하세요. 잃은 기기를 주운 사람은 그 기기의 코드를 알 수 있지만, 데이터를 보려면 그 기기나 파일이 있어야 해요. 코드를 잊었어도 백업을 준비한 기기가 있으면 거기서 백업 버튼을 눌러 다시 볼 수 있어요(`showCode`가 다시 불려요. 앱이 화면을 주지 않았으면 결과의 `code`에 있어요). 파일만 남고 코드가 없으면 아무도 못 열어요.
-12. 백업과 복구는 네트워크가 있어야 해요(파일이 어느 망의 것인지 인덱서에 물어요). `@proof-kit/call-guard/portable`로 앱이 정한 비밀번호를 써서 만든 파일은 `restoreBackup()`이 열지 않아요. 256MB가 넘는 파일도 열지 않아요.
+12. 백업과 복구는 네트워크가 있어야 해요(파일이 어느 망의 것인지 인덱서에 물어요). `@proof-kit/call-guard/portable`로 앱이 정한 비밀번호를 써서 만든 파일은 `restoreBackup()`이 열지 않아요. 파일이 아주 커서 브라우저의 메모리가 모자라면 끝까지 읽지 못했다고 말해요. 깨졌다고는 하지 않아요.
+13. **앱이 지갑 커넥터를 직접 부르는 것은 지키지 않아요**: `makeTransfer`, `makeIntent`(교환), `balanceSealedTransaction`, `submitTransaction`. 보내기는 [`cg.transfer`](#지갑에서-보내기-한-번만-transfer)로 하세요. 교환은 감싸는 것이 없어요. 답을 못 들었으면 다시 누르기 전에 지갑의 기록을 보게 하세요.
 
 ## 시험
 

@@ -122,7 +122,7 @@ const MUTATIONS: Mutation[] = [
   one('L85', 'I316', '제 파일을 못 읽을 때마다 새 이름을 만듦', ['folder'], P, "if (d.store.apart && x.text === UNREAD) throw", "if (false as boolean) throw"),
   one('L86', 'I316', '바뀌는 사이에 읽던 파일을 다시 읽지 않음', ['folder'], F, "if (i < 5 && (gone(e)", "if (i < 1 && (gone(e)"),
   // I317: "it did not land" and a later one that did
-  one('L87', 'I317', "상태 없는 계약을 다시 배포한 뒤에도 안 들어갔다고 함", ['accept', 'deploy'], S, "x.entry!.privateStateId === idOf(spec)); return r;", "x.entry!.privateStateId === (spec.privateStateId ?? '')); return r;"),
+  one('L87', 'I317', "상태 없는 계약을 다시 배포한 뒤에도 안 들어갔다고 함", ['accept', 'deploy'], S, "x.entry!.privateStateId === idOf(spec)); how = awayOf(r);", "x.entry!.privateStateId === (spec.privateStateId ?? '')); how = awayOf(r);"),
   one('L88', 'I317', "시작할 때 찾은 뒤의 요청이 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "...more].filter((x) => !overtaken(x, rs))", "...more].filter((x) => !!x || !overtaken(x, rs))"),
   one('L89', 'I317', "누름이 찾아낸 요청이 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "if (past?.outcome === 'stored') await keepNews([past]);", ""),
   one('L90', 'I317', "누름이 찾아낸 배포가 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "if (r.ok || r.advice.code === 'deployed')", "if (r.ok)"),

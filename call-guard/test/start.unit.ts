@@ -395,7 +395,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   // e) two tabs: the one that settled it says nothing about the other's person; whichever is pressed first is held, the next one goes
   { const x = await setup(); await x.cut('yes'); const a = await x.open(), b = await x.open(); x.block(); await a.s.recover(); await b.s.recover();
     const both = await Promise.all([a.c.vote('yes'), b.c.vote('yes')]); assert.deepEqual([both.filter((r) => r.ok).length, await x.books()], [0, [1, 1]], 'pressed in both at once: neither is sent');
-    assert.equal(both.filter((r) => !r.ok && r.status === 'already-done').length, 1); await new Promise((r) => setTimeout(r, 200)); /* (I206: the tab that said it writes that down a moment later) */ assert.equal((await b.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [2, 2]); a.s.stop(); b.s.stop(); }
+    assert.equal(both.filter((r) => !r.ok && r.status === 'already-done').length, 1); await new Promise((r) => setTimeout(r, 200)); /* (I206: the tab that said it writes that down a moment later) */ assert.equal(both[0].ok || both[0].status, 'already-done'); held(await b.c.vote('yes')); /* (I352: it was turned away and nobody told it there) */ assert.equal((await b.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [2, 2]); a.s.stop(); b.s.stop(); }
   // f) it never landed: nothing to hold, the same press goes at once
   { const x = await setup(); await x.cut('yes'); edit(x.io, (w) => { w.mempool = {}; w.landOnSubmit = true; w.chainTime += 3_600_000; }); const p = await x.open(); assert.deepEqual(p.s.recovered.map((y) => y.advice.code), ['did-not-land']);
     assert.equal((await p.c.vote('yes')).ok, true); assert.deepEqual(await x.books(), [1, 1]); p.s.stop(); }

@@ -18,13 +18,14 @@
 // other: the file name carries four characters that go with the code (labelOf), which say nothing about the account. It is never derived from the device secret (a file must open without this device), and never in an error,
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
-import { lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { bringBack, onlyRemoved } from './removed.ts';
+import { keyOf, lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
 import { unreadStore } from './unread.ts';
 import { again as reads, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { sameRequest, type Request } from '../src/core/request.ts';
-import { OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { H, OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { adviceForFailure, backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
 import { folderStore, type AutoFolder, type AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
@@ -170,15 +171,11 @@ export interface BackupDeps {
 type Fresh = { v: 1; made: Record<string, { address: string; hash: string; was?: unknown }> };
 
 const HEAD = '"call-guard-backup"';
-const MAX_BYTES = 256 * 1024 * 1024;
-/** The file as text; null: not a backup file (told from its first bytes, so a film picked by mistake is not read), or it cannot be read. */
-async function contentOf(file: unknown): Promise<string | null> {
-  try {
-    if (typeof file === 'string') return file.slice(0, 300).includes(HEAD) ? file.replace(/^\uFEFF/, '') : null;
-    const f = file as Blob;
-    if (typeof f?.text !== 'function' || f.size > MAX_BYTES || !(await f.slice(0, 300).text()).includes(HEAD)) return null;
-    return await f.text();
-  } catch { return null; }
+/** The file as text; null: not a backup file (told from its first bytes, so a film picked by mistake is not read); unread: it is one, or nobody can say, and it cannot be read to its end (too big for this browser, or gone meanwhile: I359). */
+async function contentOf(file: unknown): Promise<string | null | { unread: unknown }> {
+  if (typeof file === 'string') return file.slice(0, 300).includes(HEAD) ? file.replace(/^\uFEFF/, '') : null;
+  const f = file as Blob | null | undefined; if (typeof f?.text !== 'function' || typeof f.slice !== 'function') return null;
+  try { return (await f.slice(0, 300).text()).includes(HEAD) ? await f.text() : null; } catch (error) { return { unread: error }; }
 }
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash && !r.refusedOnly ? [r.carriedHash] : [])]])) });
@@ -915,6 +912,10 @@ export function createBackups(d: BackupDeps) {
       const notes = open.some((e) => e.landed !== undefined && b.held.includes(lockKeyOf(e.key))) ? ['untold' as const] : [];
       return { ok: true, file, b, notes, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), notes }) };
   }
+  /** joinAsNew() is about to make this first state where nothing is stored: noted before it is there, for the page can die between the two (I358). */
+  async function startingAnew(address: string, id: string, state: unknown): Promise<void> {
+    try { if (!await vault.meta(address, id)) await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [keyOf(address.toLowerCase(), id, vault.scope)]: { address: address.toLowerCase(), hash: H(state) } } })); } catch { /* not noted: asked, as for any state of its own */ }
+  }
   /** joinAsNew() made this first state just now. */
   async function startedAnew(address: string, id: string): Promise<void> {
     try { const m = await vault.meta(address, id); if (m) await vault.record<Fresh>('fresh', (f) => ({ v: 1, made: { ...f?.made, [m.key]: { address: address.toLowerCase(), hash: m.stateHash } } })); } catch { /* not noted: a restore then leaves it alone */ }
@@ -1008,7 +1009,7 @@ export function createBackups(d: BackupDeps) {
     await noteBeside(); fileAt(at)!.again(); await written(at); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended), or there is one more in the folder: what it wrote is taken as well, and the answer the person gave of the two stands
     const came = (x: RestoreResult) => !!x.report?.rows.some((y) => y.changed && !isKey(y));
-    if ((await read())?.other === its && turn < (folder_ ? 9 : 3)) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; earlier ||= came(r); await settledNow(); /* a request the first one brought is looked at now: what the other device wrote since is on top of it */ const newer = await restoreFrom(at, code, side, turn + 1); if (newer.advice.code !== 'previous-call-open' && (!newer.ok || came(newer))) return newer; /* (still open: this much is restored, and the next press hears of the rest) */ }
+    if ((await read())?.other === its && turn < (folder_ ? 9 : 3)) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; earlier ||= came(r); await settledNow(); /* a request the first one brought is looked at now: what the other device wrote since is on top of it */ const newer = await restoreFrom(at, code, side, turn + 1); if (newer.advice.code !== 'previous-call-open' && (newer.ok ? came(newer) : newer.report || newer.error === undefined || !came(r))) return newer; /* (still open, or not read (I355: "nothing was changed" would be untrue by now): this much is restored, and the next press hears of the rest) */ }
     return r;
   }
   const settledNow = () => within(Promise.resolve(d.guard.reconcile()).catch(() => null), () => null, LATER_MS);
@@ -1016,7 +1017,7 @@ export function createBackups(d: BackupDeps) {
     let writes = false;
     try {
       const text = await contentOf(file);
-      if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) };
+      if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) }; if (typeof text !== 'string') return { ok: false, advice: say({ code: 'backup-unreadable', what: 'fileUnread' }), error: text.unread };
       /** I347: a file the app made with the pieces (exportBackup) has a password of its own, which is no recovery code: tried as it was typed, before it is called a typing mistake. This device does not take it as its code. */
       const drawn = await readCode(typed), own = drawn === null && !opened && typeof typed === 'string' && typed !== '' && await openBox(text, typed).then(() => true, (e) => ((w) => w !== undefined && w !== 'password')((e as { why?: string } | null)?.why)), code = own ? typed : drawn;
       if (code === null) return { ok: false, advice: say({ code: 'backup-code-typo' }) };
@@ -1039,6 +1040,8 @@ export function createBackups(d: BackupDeps) {
           /** What an import of this press wrote stays written, whatever the next one says of that key. */
           const again = async (choices: Record<string, ImportChoice>) => { const was = report.rows.filter((r) => r.changed); report = await importBackup(text, context, choices); report.rows = report.rows.map((r) => (r.changed ? r : was.find((x) => x.key === r.key) ?? r)); };
           const anew = await takeTheirs(report, sides) ?? {}; if (Object.keys(anew).length) await again(anew);
+          // I356: what the app removed here comes back
+          const back = await bringBack(vault, report, { byHand: !from, missing: d.missing }); if (Object.keys(back.choices).length) await again(back.choices); report.rows = report.rows.map((r) => (r.key && back.put.has(r.key) ? { ...r, changed: true } : r));
           // I272: what became of the requests in the backup that this device knows nothing of
           const settled = (hash: string) => took.has(hash), fates = new Map<string, Fate>(), missing = new Set(report.rows.flatMap((r) => lacksOf(report, r, settled)));
           const inside = missing.size || report.rows.some((r) => r.needs) ? (await openBox(text, code, keys)).payload : undefined;
@@ -1054,9 +1057,9 @@ export function createBackups(d: BackupDeps) {
           }
           for (const r of report.rows) delete r.verify;
           // what took the place of a first state nothing was ever done with came in as onto an empty device; and what the person chose is no question any more
-          const over_ = new Set([...Object.keys(anew), ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
+          const over_ = new Set([...Object.keys(anew), ...Object.keys(back.choices), ...back.put, ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
           const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate);
-          const more = report.rows.some((r) => r.changed && !isKey(r)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
+          const more = report.rows.some((r) => r.changed && !isKey(r) && !back.put.has(r.key!)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
           if (from && earlier && s.code === 'backup-parted' && !s.notes?.includes('restRestored')) s.notes = ['restRestored', ...(s.notes ?? [])];
           mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null;
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
@@ -1079,6 +1082,7 @@ export function createBackups(d: BackupDeps) {
           if (!s.ok) return { ok: false, advice: say(s), report };
           // the file of another app or another contract: brought in, but what this page needs is still not here
           if (s.code === 'restored' && d.missing.size && !report.rows.some((r) => !isKey(r) && d.missing.has(r.target!.contractAddress.toLowerCase()))) s.what = 'restoredOther';
+          if (s.code === 'restored' && back.put.size && !more) s.what = 'broughtBack'; else if ((s.code === 'restored' || s.code === 'backup-same' || s.code === 'backup-older') && !back.put.size && onlyRemoved(report, d.missing)) s.what = 'removedThere';
           if (gap) { toldOf.delete(gap); answered.delete(gap); }
           return { ok: true, advice: say({ ...s, ...(gap ? { when: gap } : {}), notes: [...(gap ? ['madeAt' as const] : []), ...s.notes!, ...(s.code === 'restored' && k.code !== undefined && k.code !== code ? ['ownCode' as const] : [])] }), report };
         } finally {
@@ -1100,7 +1104,7 @@ export function createBackups(d: BackupDeps) {
 
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
-    makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
+    makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
 /** For takeOver(): '' when there is none. */
     /** null: this device has no code. Thrown (I335): it cannot be read now. */

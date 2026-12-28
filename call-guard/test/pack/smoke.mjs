@@ -22,6 +22,8 @@ const out = execFileSync(npm, ['pack', '--json', '--pack-destination', packDir],
 const tgz = join(packDir, JSON.parse(out.slice(out.indexOf('[')))[0].filename);
 assert.ok(existsSync(tgz), `no tarball at ${tgz}`);
 console.log(`packed ${tgz}`);
+// what an app has no use for: the subjects and the results of our own evaluation (docs/gate3, lab/t0, lab/t3)
+const shipped = JSON.parse(out.slice(out.indexOf('[')))[0].files.map((f) => f.path), ours = shipped.filter((f) => /^dist\/(docs|lab\/t0|lab\/t3|lab\/subjects\/t3)\//.test(f)); assert.deepEqual(ours, [], 'evaluation files in the package');
 
 // 2) install into a fresh folder (npm installs the peer dependencies too)
 writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'smoke-app', private: true, type: 'module' }));

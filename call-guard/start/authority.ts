@@ -14,6 +14,7 @@
 //         takes no writes just then, says it again when it is opened, and never goes silent;
 //   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests);
 //   I330  a network that was made anew while it was made ends it, as the guarded requests.
+import { elsewhereError } from './othertab.ts';
 import type { Waits } from './waits.ts';
 import type { JournalEntry } from '../src/core/types.ts';
 import type { Press, ToldLog } from '../src/told.ts';
@@ -208,7 +209,7 @@ export function createAuthority(d: AuthorityDeps) {
     void ident().then((x) => { if (!through) there = stillThere(ident, x, (e) => { if (!given) { moved = e; stop(); } }, undefined, began); }).catch(() => {});
     slow = setTimeout(() => { if (!given && !over) end = d.waits(waits()); }, Math.max(0, (d.timing.stallMs ?? 60_000) - waited)); (slow as any)?.unref?.();
     try {
-      return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? ({ ...no('authority-checking', false, why('the key of this contract is being replaced in another tab')), advice: { ...say('authority-checking'), text: SAY.authorityRunning[ctx.lang] } } as AuthorityOutcome) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
+      return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? ({ ...no('authority-checking', false, elsewhereError('the key of this contract is being replaced in another tab')), advice: { ...say('authority-checking'), text: SAY.authorityRunning[ctx.lang] } } as AuthorityOutcome) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
         const before = await settle(address);
         if (before.is === 'offline') return before.outdated ? { ...no('app-outdated', false, why('the chain cannot be read by this version'), 'needs-person'), advice: unread() } as AuthorityOutcome : no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
@@ -268,5 +269,10 @@ export function createAuthority(d: AuthorityDeps) {
     } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { through = true; there?.end(); quiet(); out(); }
   }
 
-  return { replace, settleAll, said, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
+  /** I352: as in start/deploy.ts. */
+  const elsewhere = (given: string) => { const address = given.toLowerCase(); return {
+    first: () => d.locks.request(`${lockOf(address)}:press`, { mode: 'shared' }, () => {}), open: async () => (await nexts(address)).map((x) => ({ id: x.id })),
+    same: (e: JournalEntry) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope, row: (is: 'replaced') => row(address, is),
+  }; };
+  return { replace, settleAll, said, elsewhere, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
 }

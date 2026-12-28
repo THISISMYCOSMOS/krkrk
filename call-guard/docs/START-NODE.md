@@ -61,6 +61,21 @@ async function vote(choice: number) {
 
 문장의 "다시 눌러 주세요"는 요청을 다시 부르라는 말이고, "페이지를 새로 고쳐 주세요"는 앱을 다시 켜라는 말이에요.
 
+### 같은 일이 다시 배달될 때
+
+큐에서 일을 받는 서버라면 일의 번호로 `steps`를 쓰세요. 단계가 하나여도 돼요. 결과를 받은 뒤 "끝"이라고 적기 전에 프로세스가 죽으면 큐는 같은 일을 다시 줘요. 그때 `steps`는 보내지 않고 저장된 결과를 줘요. `callTxWith({ requestId: job.id })`는 이 경우에 한 번 더 보내요: `requestId`는 결과를 들을 때까지만 같은 요청이에요.
+
+```ts
+// recipe: job-again
+async function pay(job) {                                  // 큐가 부르는 함수. 같은 job이 여러 번 올 수 있어요
+  const r = await contract.steps(job.id, { pay: (c) => c.callTx.vote(job.choice) });
+  if (r.ok) await jobDone(job.id, r.results[0].result);    // 앱의 데이터베이스에 "끝"이라고 적어요
+  return r;                                                // ok가 아니면 위 규칙대로 다시 불러요
+}
+```
+
+끝난 일의 이름은 지워지지 않으니 일마다 다른 번호를 쓰세요.
+
 ## 알아 둘 것
 
 - **새 기계.** `dir`이 비어 있고 같은 `RECOVERY_CODE`와 `BACKUP_DIR`이면 가장 새로운 백업에서 스스로 이어 가요. 이미 쓰던 `dir`은 스스로 넘겨받지 않아요. 다른 기계가 이어 갔다면 요청이 `changed-elsewhere`로 멈추고, 여기서 하려면 `cg.takeOver()`를 불러요. `makeBackup()`으로 받은 파일을 `restoreBackup(파일, 코드)`로 넣었거나 다른 곳으로 떠난 기기의 백업에서 시작했으면 첫 요청이 한 번 `backup-gap`으로 멈춰요. 백업 뒤에 같은 요청을 한 적이 없는지 확인하고 다시 부르세요(I273). `BACKUP_DIR`을 복사해서 옮길 때는 묻지 않아요. 복사본은 원본과 글자까지 같아서 언제 복사했는지 알 수 없어요. 예전 기계를 멈춘 뒤에 복사하세요. 먼저 복사해 두었으면, 그 뒤에 한 요청을 새 기계가 몰라서 같은 요청이 두 번 들어갈 수 있어요.
