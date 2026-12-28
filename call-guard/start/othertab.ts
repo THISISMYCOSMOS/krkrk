@@ -14,12 +14,12 @@ export interface OtherTab {
   /** The records of what is under way there, by id; landed: over, and only its marker is left. */ open: () => Promise<{ id: string; landed?: unknown; its?: boolean }[]>; // its: false: known to be another request
   /** Ends when the other tab has let go, where a lock says so. */ first?: () => Promise<unknown>;
   /** Is it this very request? undefined: nobody can say. */ same: (e: JournalEntry) => boolean | undefined;
-  /** This page looks for itself and tells what it finds; true: that was about one of these. */ look: (seen: ReadonlySet<string>) => Promise<boolean>;
+  /** This page looks for itself and tells what it finds; true: that was about one of these; 'open': so far only that it is being checked. */ look: (seen: ReadonlySet<string>) => Promise<boolean | 'open'>;
   /** e: what landed and was told in the other tab; undefined: nothing of this request did. heard(): the person says so. */ tell: (e: JournalEntry | undefined, same: boolean | undefined, heard: () => Promise<void>) => void;
 }
 const KEPT = 64;
 
-export function otherTabs(d: { told: ToldLog; ended: () => boolean; tickMs: number; toldMs: number }) {
+export function otherTabs(d: { told: ToldLog; ended: () => boolean; /** This page has said how the request of this record ended. */ spoken: (entry: string) => boolean; tickMs: number; toldMs: number }) {
   const wishes = new Map<string, Press>(), under = new Map<string, number>(), waiting = new Map<string, object>(), of = new Map<string, string>();
   return {
     /** The person said OK to a row about this record: with that they know of it here too. */
@@ -47,7 +47,11 @@ export function otherTabs(d: { told: ToldLog; ended: () => boolean; tickMs: numb
           if (open.some((x) => x.landed !== undefined)) { landed ||= performance.now(); if (performance.now() - landed > 3 * d.toldMs) break; continue; } // the other tab is gone and it landed: the watch tells it, with its own sentence. (Not at once: a tab that has told it takes it out a moment later, I206)
           free = open.length ? 0 : free + 1;
         }
-        const said = await reads(() => o.look(seen)); if (said || over()) return;
+        for (;;) {
+          const said = await reads(() => o.look(seen)); if (said === true || said === undefined || over()) return; if (!said) break;
+          // its record is on its way: whichever page takes it out, this one says how it ended (this page's own watch does, or what follows here)
+          for (;;) { await tick(); if (over() || [...seen].some(d.spoken)) return; const open = await reads(o.open); if (!open) return; if (!open.some((x) => seen.has(x.id))) break; }
+        }
         const done = await reads(() => d.told.since(o.pressed, (e) => o.same(e) !== false)); if (!done) return; const e = done.find((x) => o.same(x) === true) ?? done[0];
         if (!over()) o.tell(e, e && o.same(e), async () => { wishes.delete(o.id); });
       } catch { /* the watch goes on as it does without this */ } finally { if (waiting.get(o.slot) === me) waiting.delete(o.slot); }

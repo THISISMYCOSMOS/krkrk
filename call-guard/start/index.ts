@@ -775,17 +775,17 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const all = await stage('start-failed', async () => withNews(await settleEvery({ wait: false }))), { odd, part } = looks(), far = await part(() => steps.settleAll()), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; firstKeys.unshift(...odd); backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
-  const heard = new Set<string>(), read = new Set<string>(); let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
+  const heard = new Set<string>(), read = new Set<string>(), ends = new Set<string>(); /* ends: the entry ids of which onChange said something to act on */ let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
   const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; later.push(...extra); return; } // the restore speaks first; told right after it
     extra = [...later.splice(0), ...extra]; during = null; last = rs; if (rs.some((r) => isNews(r) || r.outcome === 'stored')) void keepNews(rs); if (early) { early.push(extra); return; }
-    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
+    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x), id: x.entry?.id }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
     // I328: a sentence to show comes once, also of a payment that is not over yet; what keeps a button off comes every time
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying, ...extra.filter((x) => !paying.includes(x))].filter((x) => x.advice.kind === 'auto' || !read.has(alike(x)))]); for (const x of rows) heard.add(x.name); for (const x of paying) read.add(alike(x)); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying, ...extra.filter((x) => !paying.includes(x))].filter((x) => x.advice.kind === 'auto' || !read.has(alike(x)))]); for (const x of rows) { heard.add(x.name); if (x.r.advice.kind === 'show' && x.id !== undefined) ends.add(x.id); } for (const x of paying) read.add(alike(x)); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -811,10 +811,10 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
   // journal on this device is looked at until that request is out of it (nothing goes over the network for this).
-  let ended = false; const others = otherTabs({ told, ended: () => ended, tickMs: Math.min(1_000, (t.pollMs ?? 1_000) * 5), toldMs: t.toldMs ?? 100 }); // I352
-  /** A row that says "not now" (the chain or the disk gave no answer) is no end: the other tab may take that request out before this one asks again, and then nobody tells it here. So it is asked again, now and then. */
+  let ended = false; const others = otherTabs({ told, ended: () => ended, spoken: (id) => ends.has(id), tickMs: Math.min(1_000, (t.pollMs ?? 1_000) * 5), toldMs: t.toldMs ?? 100 }); // I352
   const pause = () => new Promise<void>((ok) => { const x = setTimeout(ok, Math.min(5_000, (t.pollMs ?? 1_000) * 25)); (x as { unref?: () => void }).unref?.(); });
-  const tells = async (rs: SettleResult[], seen: ReadonlySet<string>): Promise<boolean> => { const its = rs.filter((r) => r.entry && seen.has(r.entry.id)); if (its.length && its.every((r) => r.outcome === 'offline')) { await pause(); throw new Error('no answer about it yet'); } return its.length > 0; };
+  /** 'open': all that can be said now is "it is being checked" (no answer of the chain or the disk, or not in a block yet). That is no end: the other tab may take that request out before this one asks again. */
+  const tells = (rs: SettleResult[], seen: ReadonlySet<string>): boolean | 'open' => { const its = rs.filter((r) => r.entry && seen.has(r.entry.id)); return its.length > 0 && (its.some((r) => view(r).advice.kind === 'show') || 'open'); };
   const waitForOther = (slot: string, id: string, at: Begun, address: string, psid: string, request: ReturnType<typeof requestOf>) => { let key = slot; const is = (e: JournalEntry) => (e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === psid && !otherScope(e, vault.scope) ? sameRequest(e, request) : false); return others.wait({
     slot: slot || id, id, pressed: at.pressed, same: is, open: async () => { const l = (await listAll(journal)).entries.filter((x) => (slot ? lockKeyOf(x.key) === slot && !guard.toldOf(x) : is(x) !== false)).filter((x) => !isSideKey(x.key)); for (const x of l) key = lockKeyOf(x.key); return l.map((x) => ({ id: x.id, landed: x.landed, its: is(x) !== false })); },
     look: async (seen) => { const rs = await watch.check(); if (ended) return true; await changed('calls', rs); return tells(rs, seen); },

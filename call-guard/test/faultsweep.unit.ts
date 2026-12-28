@@ -16,7 +16,7 @@ import { MemoryLevel } from 'memory-level';
 import { MemoryJournalStore } from '../src/browser.ts';
 import { rawVault } from './start.fixture.ts';
 import { Paper } from './backup-first.fixture.ts';
-import { ACTS, KEY, OTHER, PLAIN, PayDevice, SPEC, block, codeOf, edit, sentence, textCode, until, wait, type Act, type Page } from './situations.fixture.ts';
+import { ACTS, KEY, OTHER, PLAIN, PayDevice, SPEC, block, codeOf, edit, expire, sentence, textCode, until, wait, type Act, type Page } from './situations.fixture.ts';
 import { X } from './situations.x.ts';
 import { adopting, oldAppOf } from './situations.old.ts';
 import { bare, fakeFind } from './start.fixture.ts';
@@ -139,7 +139,7 @@ const OPS: Op[] = [
   ...['call', 'plain', 'batch', 'deploy', 'key', 'steps', 'pay'].map((row): Op => ({ name: `two tabs ${row}`, row, prep: async (x) => { await x.start(); const b = await x.w.page(x.p.d, {}); await x.a.prep(x.w, b, false); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.a.press(x.w, x.p, 1); await wait(20); return { b, go, first, n: b.s.rows.length }; },
     run: async (x, c) => { const r = await x.a.press(x.w, c.b, 1); c.go(); x.f.prove = undefined; const f = await c.first; if (f.advice) sentence(f.advice); await wait(400); return r; }, true: row === 'pay' ? ['previous-done', 'did-not-land' /* nothing of it went: after() counts */, 'wallet-refused' /* payRefused: "… or it was stopped right before it went" */] : ['previous-done'],
     after: async (x, r, { b, n }) => {if (CASE) console.log({ sum: x.sum(), a: x.p.s.rows.slice(-3), b: b.s.rows.slice(n), journal: (await (x.p.s.guard as any).pending()) });
-      x.calm(); block(x.w.io); const its = () => b.s.rows.slice(n).filter((y: any) => y.advice.kind === 'show' && !y.cancel); if (r.status === 'waiting') await until('the second tab hears how it ended', () => its().length > 0, 90_000);
+      x.calm(); block(x.w.io); const its = () => b.s.rows.slice(n).filter((y: any) => y.advice.kind === 'show' && !y.cancel); if (r.status === 'waiting') { await until('', () => its().length > 0, 60_000).catch(() => expire(x.w.io)); /* (handed over or not, nobody knows, and it is not there: until its time is over) */ await until('the second tab hears how it ended', () => its().length > 0, 600_000); }
       let again = its().at(-1)?.sendAgain ?? r.sendAgain; for (let k = 0; k < 4 && again; k++) { const q = await x.a.press(x.w, b, 1); assert.ok(x.a.count(x.w, 1).every((c) => c <= 1), `in effect ${x.a.count(x.w, 1)} times`); if (q.ok) break; block(x.w.io); again = q.sendAgain; } assert.ok(x.a.count(x.w, 1).every((c) => c <= 1), `in effect ${x.a.count(x.w, 1)} times`);
     } })),
   // I343: stopped by its row while it waits for the wallet, and pressed once more
@@ -191,7 +191,8 @@ const RESUME = process.env.RESUME, BUDGET = Number(process.env.BUDGET ?? Infinit
 const mark = (b: string, n: number) => { if (RESUME) { done.set(b, n); fs.appendFileSync(RESUME, `${b}\t${n}\n`); } };
 const t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
 /** Each of these went wrong on the code before the rule it stands for (docs/fixes/k-io.md), and they are always run. The others are drawn. */
-const PINNED = NODE ? ['press call | journal write short | 7', 'open plain | journal write short | 1', 'joinAsNew | journal write once | 10', 'setUpBackup | journal read on | 0', 'press plain | locks write on | 57', 'press plain | locks write after | 159', 'press deploy | locks write on | 814', 'open batch | locks write on | 613']
+const PINNED = NODE ? ['press call | journal write short | 7', 'open plain | journal write short | 1', 'joinAsNew | journal write once | 10', 'setUpBackup | journal read on | 0', 'press plain | locks write on | 57', 'press plain | locks write after | 159', 'press deploy | locks write on | 814', 'open batch | locks write on | 613',
+    'two tabs call | store read while | 1', 'two tabs call | locks write on | 1125', 'two tabs deploy | journal write on | 4', 'two tabs pay | locks write on | 495']
   : ['open call | journal read on | 1', 'open batch | journal read once | 5', 'exportBackup | list read on | 1', 'join after a restore that was cut off | store read once | 96', 'join after a restore that was cut off | store read once | 100', 'join after a restore that was cut off | store read while | 97', 'open after a power cut call | copies read on | 1', 'open after a power cut key | copies read once | 2',
     'restore from the store | store read on | 147', 'takeOver | store read once | 7', 'undoChange | store read on | 10', 'forgetBackup | store read once | 1', 'forgetBackup | store write after | 0', 'setUpBackup | store read once | 75', 'setUpBackup | store write on | 14', 'restoreBackup | store write after | 13',
     // found through the merge (docs/fixes/merge3.md)
