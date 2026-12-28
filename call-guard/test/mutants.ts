@@ -666,7 +666,9 @@ const MUTATIONS: Mutation[] = [
     // I54: a request that is not sent yet is a row of its own
     alt: [[{ file: SI, from: "try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...extra]);", to: "try { const v = rows.map((x) => x.r); opts.onChange?.([...v, ...stalled.values(), ...extra]); for (const x of v) void x.acknowledge?.();" }],
       // I183: and the payments that are under way
-      [{ file: SI, from: "try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying,", to: "try { for (const x of rows) void x.r.acknowledge?.(); opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying," }]] },
+      [{ file: SI, from: "try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying,", to: "try { for (const x of rows) void x.r.acknowledge?.(); opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying," }],
+      // I328: a sentence of a payment comes once as well
+      [{ file: SI, from: "try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying,", to: "try { for (const x of rows) void x.r.acknowledge?.(); opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying," }]] },
   // R7 (2026-12-23): I50 the same request twice after a reload; I47 a refusal is not for good; the review's small ones
   { id: 'X171', name: 'I50: 인자를 비교하지 않음 (같은 회로면 다른 요청도 멈춤)', inv: 'I50', patches: [
     { file: RQ, from: 'undefined : mac(m[1], r.text) === m[2];', to: 'undefined : undefined;' }] },

@@ -23,7 +23,7 @@ const M: [id: string, what: string, file: string, from: string, to: string, more
   ['Q5', 'another network is not noticed', D, 'if (e.network && o.chain.network && e.network !== o.chain.network) {', 'if (Date.now() < 0) {'],
   ['Q6', 'another account is not noticed', D, 'e.scope !== scope && !(', 'Date.now() < 0 && e.scope !== scope && !('],
   ['Q7', 'nobody is told that the wallet or the prover does not answer', G, 'const wait = () => (stallMs > 0 ?', 'const wait = () => (stallMs < 0 ?'],
-  ['Q8', 'stopping a request does not stop it', G, 'const stop = () => fail(new CallCancelledError(entry));', 'const stop = () => { void fail; };'],
+  ['Q8', 'stopping a request does not stop it', G, 'const stop = () => fail(first ? first.err : new CallCancelledError(entry));', 'const stop = () => { void fail; void first; };'],
   ['Q9', 'a write of the journal that failed is not noticed', G, '    await journal.put(next);\n', '    await journal.put(next).catch(() => {});\n'],
   ['Q10', 'a backup is always taken for the newer one', R, '  return position(d, b);\n}', "  return 'newer';\n}"],
   ['Q11', 'a landed request leaves no mark for the person who was not told', G, 'const mark = d.outcome === \'stored\' && !told && (after || holdUntold);', 'const mark = d.outcome === \'stored\' && !told && after && Date.now() < 0;'],

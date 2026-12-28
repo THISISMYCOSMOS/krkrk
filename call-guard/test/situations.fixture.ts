@@ -5,6 +5,7 @@ import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
+import { setMaxListeners } from 'node:events';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { EraMismatchError } from '@midnightntwrk/midnight-js-contracts';
@@ -32,7 +33,7 @@ export const api = (code: string, reason: string) => Object.assign(new Error(rea
 export const noDust = () => Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });
 
 /** The browser says that this page is online or in front again: the watch looks at once (else it looks every 15 seconds or later). */
-const windowOf = new EventTarget(); Object.assign(globalThis, { addEventListener: windowOf.addEventListener.bind(windowOf), removeEventListener: windowOf.removeEventListener.bind(windowOf) });
+const windowOf = new EventTarget(); setMaxListeners(0, windowOf); /* (many pages of one world have this one window; that a page takes its listeners back: test/race.unit.ts) */ Object.assign(globalThis, { addEventListener: windowOf.addEventListener.bind(windowOf), removeEventListener: windowOf.removeEventListener.bind(windowOf) });
 export const online = () => windowOf.dispatchEvent(new Event('online'));
 
 /** What the wallet, the proof and the app do to the requests of one page. */

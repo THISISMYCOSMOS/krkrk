@@ -170,5 +170,15 @@ test('I325: the decision about a request is held by somebody else for longer tha
   free(); await other; await row()!.cancel!(); await Promise.race([p, wait(20_000)]); assert.equal(r?.status, 'not-sent'); assert.equal(w.all().length, 0); x.calm(); await x.follow(); w.stop();
 });
 
+// ---------------------------------------------------------------- what a page leaves on its window
+for (const row of ROWS) test(`a page listens to its window as often as when it was opened, however long ${row} is used in it, and stop() takes all of it back`, async () => {
+  const now = new Set<string>(), g = globalThis as any, { addEventListener: add, removeEventListener: rem } = g, ids = new Map<unknown, number>(), name = (t: string, f: unknown) => `${t} ${ids.get(f) ?? ids.set(f, ids.size).get(f)}`;
+  g.addEventListener = (t: string, f: any, o: any) => { now.add(name(t, f)); return add(t, f, o); }; g.removeEventListener = (t: string, f: any, o: any) => { now.delete(name(t, f)); return rem(t, f, o); };
+  try {
+    const x = await begin(row), one = now.size; assert.ok(one > 0); for (let i = 1; i <= 3; i++) { await x.a.press(x.w, x.p, i); await x.p.s.recover(); await x.a.prep(x.w, x.p, false); await x.p.s.makeBackup(); } assert.equal(now.size, one, [...now].join(', '));
+    const q = await x.w.page(x.p.d); assert.equal(now.size, 2 * one); q.s.stop(); assert.equal(now.size, one); x.w.stop(); assert.equal(now.size, 0, [...now].join(', '));
+  } finally { Object.assign(g, { addEventListener: add, removeEventListener: rem }); }
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);

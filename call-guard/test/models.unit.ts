@@ -18,7 +18,10 @@ const MODELS: Model[] = [
   { file: 'vault.prop.ts', env: { FC_RUNS: '60', FC_SEED: '7' }, what: 'a write of the app does not count as a step of its history', patches: [['vault/vault.ts', '=> (m ? bump(m, h, false, by) : fresh(h));', '=> (m ? { ...bump(m, h, false, by), generation: m.generation } : fresh(h));']], finds: /V-I2|generation/ },
   { file: 'deploy.prop.ts', env: { FC_RUNS: '60', FC_SEED: '7' }, what: 'the first private state of a deployment is not stored, and it is said to be done', patches: [['start/deploy.ts', "      if ('state' in next) await first(", "      if (false as boolean) await first("]], finds: /AssertionError.*the end, device/ },
   { file: 'start.backup.prop.ts', env: { FC_RUNS: '80', FC_SEED: '7' }, what: 'an older file is said to be the same as what is here', patches: [["start/backup.ts", "(r) => r.verdict === 'older') ? 'backup-older' : 'backup-same';", "(r) => r.verdict === 'older') ? 'backup-same' : 'backup-same';"]], finds: /"(older|same)"/ },
-  { file: 'backup-two.prop.ts', env: { FC_RUNS: '60', FC_SEED: '7' }, what: 'a request goes before the envelope that has it is written', patches: [['start/backup.ts', 'must = (byItself ? d.strict !== false : !!d.strict) || fresh', 'must = fresh']], finds: /\b[acg]: / },
+  { file: 'backup-two.prop.ts', env: { FC_RUNS: '60', FC_SEED: '7' }, what: 'a request goes before the envelope that has it is written', patches: [
+    // (written, and not waited for: neither before the wallet's bytes go nor right at the hand-over, and nothing says so)
+    ['start/backup.ts', 'if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }\n', 'if (entry) { going.set(entry.id, entry); unheld.add(entry.id); } if (!fresh) { void writeAuto(); return; }\n'],
+    ['start/backup.ts', 'if ((!folder && !stock) || cutNow) return;', 'if ((!folder && !stock) || cutNow || d.first) return;']], finds: /\b[cg]: it went (without|before) its envelope/ },
 ];
 /** This package in a folder of its own; what is heavy and not needed (logs, builds) stays out. */
 function copy(name: string, patches: Patch[]): string {

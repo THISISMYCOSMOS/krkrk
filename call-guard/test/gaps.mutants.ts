@@ -194,6 +194,11 @@ const MUTATIONS: Mutation[] = [
   one('G353', 'I327', '보지도 않은 망을 끊겼다고 함', ['test/first-read.unit.ts'], 'start/advice.ts', "d.reason !== 'not-looked-at' && (d.fault === undefined ||", "((d.fault as unknown) !== 0 ||"),
   one('G354', 'I328', '이어받은 것을 "아무것도 바뀌지 않았어요"라고 함', ['test/backup-two.unit.ts'], 'start/backup.ts', "s.what = from.device === (await read())?.device ? 'sameKept' : 'sameTaken';", ";"),
   one('G355', 'I329', '맞지 않는 인자를 "다시 눌러 보세요"로 말함', ['test/sdk-errors.unit.ts'], 'start/sdk-errors.ts', "/^type error: |: expected \\d+ arguments? /", "/^never$/"),
+  // two lanes put together (docs/fixes/l-merge.md)
+  one('G356', 'I162', '봉투에 담고 나간 요청을 "아직 백업에 없어요"라고 함', ['test/slow.unit.ts'], B, "=> has(k.auto, e);", "=> (e.privateStateId === '' ? has(k.auto, e) : asRefused(k.auto, e) && !k.auto?.[lockKeyOf(e.key)]?.includes(e.nextHash!));"),
+  one('G357', 'I322', '"확인"한 때를 다 적은 때로 셈 (바로 뒤의 새 누름을 "이미 됐어요"라고 함)', RACE('I322'), G, "log.told(e.id, said);", "log.told(e.id); void said;"),
+  one('G358', 'I322', '제 페이지가 적는 중인 "확인"을 배포가 안 기다림', RACE('I322'), D, "await Promise.all(oks); const before", "const before"),
+  one('G359', 'B1', '멈춘 페이지가 창의 알림을 계속 들음', ['test/race.unit.ts listens'], B, "clearTimeout(later); page.removeEventListener?.('online', again_);", "clearTimeout(later);"),
 ];
 
 
