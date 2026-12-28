@@ -14,7 +14,7 @@ const arg = (n: string, d: number) => { const i = process.argv.indexOf(n); retur
 if (NODE) { await import('../situations.node.fixture.ts'); await import('../fast-kdf.ts'); }
 /** mulberry32: a story is its number and the seed, so one can be told alone. */
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-interface Story { x: X; d: () => number; /** The window or the proof does not answer: the person stops it. */ stuck: boolean; /** The requests that said they are done: whoever presses one of those again asks for a new one. */ done: Set<number>; tried: Set<number>; pages: X['p'][]; /** How the wallet writes the account now. */ account: string; /** A refused request may get into a block after its 30 seconds (LIMITS 24). */ late: boolean }
+interface Story { x: X; d: () => number; /** The window or the proof does not answer: the person stops it. */ stuck: boolean; /** The requests that said they are done: whoever presses one of those again asks for a new one. */ done: Set<number>; tried: Set<number>; pages: X['p'][]; /** How the wallet writes the account now. */ account: string; /** A refused request may get into a block after its 30 seconds (LIMITS 24). */ late: boolean; /** It was relayed and said to be refused; another press may take its 30 seconds by itself (a deployment with other arguments). */ lied: boolean }
 type Said = (x: X, what: string, e: () => Error) => () => void; const boom: Said = (x, what, e) => () => { x.w.hit(what); throw e(); };
 const failing = (x: X, e: () => Error, what: string) => ({ then: (a: any, b: any) => { x.w.hit(what); return Promise.reject(e()).then(a, b); } }) as PromiseLike<unknown>;
 
@@ -23,8 +23,8 @@ const DURING: Record<string, { at: string; set(s: Story): void }> = {
   'w-refuse': { at: 'submit', set: ({ x }) => { x.f.submit = boom(x, 'refused', rejected); } },
   'w-silent': { at: 'answer', set: ({ x }) => { x.f.answer = x.w.never('no answer to the hand-over'); x.w.later(); } },
   'w-gone': { at: 'relayed', set: ({ x }) => { x.w.later(); x.f.relayed = boom(x, 'lost after it relayed', () => api('Disconnected', 'the connection was lost')); } },
-  'w-lied': { at: 'relayed', set: ({ x }) => { x.w.later(); x.f.relayed = boom(x, 'relayed, and said refused', rejected); } },
-  'w-lied-late': { at: 'relayed', set: (s) => { const { x } = s; s.late = true; x.w.later(); x.f.relayed = boom(x, 'relayed, said refused, and in a block after its time', rejected); } },
+  'w-lied': { at: 'relayed', set: (s) => { const { x } = s; s.lied = true; x.w.later(); x.f.relayed = boom(x, 'relayed, and said refused', rejected); } },
+  'w-lied-late': { at: 'relayed', set: (s) => { const { x } = s; s.late = s.lied = true; x.w.later(); x.f.relayed = boom(x, 'relayed, said refused, and in a block after its time', rejected); } },
   'c-node': { at: 'submit', set: ({ x }) => { x.f.submit = boom(x, 'refused by the node', node196); } },
   'c-part': { at: 'submit', set: ({ x }) => { let id = ''; x.f.submit = (tx) => { if (!id) { id = tx; statuses.set(tx, 'FailEntirely'); x.w.hit('in a block, failed'); } }; } },
   'c-index': { at: 'lies', set: ({ x, d }) => { if (d() < 0.5) x.f.relayed ??= () => { edit(x.w.io, (w) => { w.offline = true; }); x.w.hit('the indexer is gone'); }; let n = 0; const since = x.w.io.read().chainTime; x.w.lies = async (_i, real) => { x.w.hit('a wrong answer'); if (n++ % 2) return { nonsense: true }; const a = await real(); return { ...a, found: null, time: new Date(Math.min(+a.time, since)) }; }; /* (one that is behind does not know a later time either) */ } },
@@ -58,13 +58,13 @@ const press = async (s: Story): Promise<void> => {
 };
 /** What the page has shown the person (a new key: nobody presses again). */
 const read = (s: Story) => { for (const n of s.tried) if (s.x.a.told?.(s.x.w, s.x.p, n)) s.done.add(n); };
-const opened = async (s: Story, o: Parameters<X['again']>[0] = {}) => { s.x.f.calm(); s.x.p.d.life.on = undefined; s.x.f.account = s.account; edit(s.x.w.io, (w) => { w.offline = false; }); s.x.w.lies = undefined; s.x.w.readFails = 0; await s.x.again(o); read(s); };
+const opened = async (s: Story, o: Parameters<X['again']>[0] = {}) => { read(s); s.x.f.calm(); s.x.p.d.life.on = undefined; s.x.f.account = s.account; edit(s.x.w.io, (w) => { w.offline = false; }); s.x.w.lies = undefined; s.x.w.readFails = 0; await s.x.again(o); read(s); };
 /** Another device goes on with the code, or this one after everything on it was deleted. */
 const moved = async (s: Story, f?: Fault, wiped = false) => {
   const { x } = s, old = x.p; if (wiped || s.d() < 0.5) { old.s.stop(); old.closed = true; } x.w.lies = undefined; x.w.readFails = 0; edit(x.w.io, (w) => { w.offline = false; }); const dev = new PayDevice(x.w.bank); if (wiped) x.w.d = dev;
-  const b = await x.w.page(dev, { timing: x.a.timing, ...(f ? { f } : {}) }); x.w.disks.set(b.d, new Map()); x.w.hit(wiped ? 'nothing is left on this device' : 'another device');
+  const b = await x.w.page(dev, { timing: x.a.timing, ...(f ? { f } : {}) }); x.w.hit(wiped ? 'nothing is left on this device' : 'another device');
   if (wiped && s.d() < 0.5) { x.p = b; x.say(`(opened: ${b.s.recovered.map((r) => r.advice.code).join() || 'nothing'})`); let there = true; await x.a.prep(x.w, b, false).catch((e: any) => { if (!e.said) throw e; there = false; x.say(`(join: ${e.said})`); }); if (there) await one(s, b, next(s)); }
-  const back = await b.s.restoreBackup(null, x.w.code); x.say(`(there: ${back.advice.code})`); if (x.a.holds && x.w.all().length) assert.ok(back.ok, back.advice.text); x.p = b; if (!back.ok) x.w.code = await x.w.p.ready(b.s); await x.a.prep(x.w, b, false);
+  const back = await b.s.restoreBackup(null, x.w.code); x.say(`(there: ${back.advice.code})`); if (x.a.holds && x.w.all().length) assert.ok(back.ok, back.advice.text); x.p = b; if (!back.ok) x.w.code = await x.w.p.ready(b.s); await x.a.prep(x.w, b, false); read(s);
 };
 /** The app writes its state over the one that is there, and has not read it. */
 const writeOver = async (x: X, p: Page) => { let e: any; try { await p.s.providers.privateStateProvider.forContract(SPEC.contractAddress).set(x.a.id, { votes: 0, secret: 'fresh' }); } catch (y) { e = y; } return e; };
@@ -95,12 +95,12 @@ const COMES: Record<string, (s: Story) => Promise<void>> = {
 const LATE = 31_000, NAMES = [...Object.keys(DURING), ...Object.keys(COMES)], pairs = new Map<string, number>(), rows = new Map<string, number>(); let hits = 0, now = '', failed = 0, told = 0, limits = 0;
 
 async function story(i: number): Promise<void> {
-  const d = dice((SEED * 1_000_003 + i * 7919) | 0), pick = <T>(l: T[]) => l[Math.floor(d() * l.length)], row = pick(ACTS), seen: string[] = [], fits = (n: string) => !APP[n] || !!APP[n](row, () => 0, () => {}); let first = pick(NAMES); while (!fits(first)) first = pick(NAMES); let two = pick(NAMES); while (two === first || (COMES[first] && COMES[two]) || !fits(two)) two = pick(NAMES); // (one of them at least is something that holds)
+  const d = dice((SEED * 1_000_003 + i * 7919) | 0), pick = <T>(l: T[]) => l[Math.floor(d() * l.length)], row = pick(ACTS), seen: string[] = [], fits = (n: string) => !APP[n] || !!APP[n](row, () => 0, () => {}); let first = pick(NAMES); while (!fits(first)) first = pick(NAMES); let two = pick(NAMES); while (two === first || !fits(two)) two = pick(NAMES);
   const a = [...new Set(['p-fresh', first, two])].reduce((y, n) => ((n === first || n === two) && APP[n] ? APP[n](y, d, (w) => { seen.push(w); })! : y), row);
-  const cell = { say() {}, also() {}, hits: 0, limit() {} } as any, whole = { yes: false }, x = new X({ ...a, kept: async (w, p) => { if (whole.yes) await a.kept(w, p); } }, cell), s: Story = { x, d, stuck: false, done: new Set(), tried: new Set(), pages: [], account: ACCOUNT, late: false }; for (const w of seen) x.w.hit(w); x.w.settleMs = 30_000; x.w.waitMs = 400; x.w.stallMs = 20;
-  const [had, then] = DURING[first] ? [first, two] : [two, first], same = COMES[then] ? d() < 0.7 : DURING[had].at !== DURING[then].at && d() < 0.6, name = `${a.row}: ${had} ${same ? 'with' : 'then'} ${then}`; now = name;
+  const cell = { say() {}, also() {}, hits: 0, limit() {} } as any, whole = { yes: false }, x = new X({ ...a, kept: async (w, p) => { if (whole.yes) await a.kept(w, p); } }, cell), s: Story = { x, d, stuck: false, done: new Set(), tried: new Set(), pages: [], account: ACCOUNT, late: false, lied: false }; for (const w of seen) x.w.hit(w); x.w.settleMs = 30_000; x.w.waitMs = 400; x.w.stallMs = 20;
+  const [had, then] = DURING[first] || !DURING[two] ? [first, two] : [two, first], same = COMES[had] ? false : COMES[then] ? d() < 0.7 : DURING[had].at !== DURING[then].at && d() < 0.6, name = `${a.row}: ${had} ${same ? 'with' : 'then'} ${then}`; now = name;
   try {
-    await x.start(); x.w.stallMs = 20; DURING[had].set(s); if (!same) { await press(s); if (s.late) await wait(LATE); x.calm(); x.f.account = s.account; x.w.later(false); }
+    await x.start(); x.w.stallMs = 20; if (COMES[had]) await COMES[had](s); else DURING[had].set(s); if (!same) { if (!COMES[had]) await press(s); if (s.late) await wait(LATE); x.calm(); x.f.account = s.account; x.w.later(false); }
     if (COMES[then]) await COMES[then](s); else { DURING[then].set(s); await press(s); }
     x.calm(); for (const p of s.pages) x.calm(p); x.f.account = s.account; if (s.late && Object.keys(x.w.io.read().mempool).length) { await wait(LATE); for (const n of s.tried) if (!s.done.has(n)) await one(s, x.p, n); } if (d() < 0.25 && (had === 't-over' || then === 't-over') && !Object.keys(x.w.io.read().landed).length) { expire(x.w.io, 2 * HOUR); await x.p.s.recover(); } else block(x.w.io); await wait(5);
     if (d() < 0.3 && !x.p.closed) await opened(s);
@@ -110,7 +110,7 @@ async function story(i: number): Promise<void> {
     (x.p.heard ??= []).push(...await x.p.s.recover()); await wait(5); whole.yes = true; await x.end(x.p, ...s.tried);
     if (a.row !== 'key') for (const y of x.w.p.went) assert.ok(await y.held, `transaction ${y.tx.slice(0, 8)} (${x.w.made.get(y.tx)}) went to the wallet before its envelope was there`); /* (of a new key the envelope has a note of its own: kept() shows it where a device was restored) */ if (!x.w.hits) told++; hits += x.w.hits; const k = [had, then].sort().join('+'); if (x.w.hits) pairs.set(k, (pairs.get(k) ?? 0) + 1); rows.set(a.row, (rows.get(a.row) ?? 0) + 1); if (ONE >= 0) console.log(`ok ${name}: ${x.told.join(' > ')}`);
   } catch (e: any) {
-    if (s.late && /in effect [\d,]*[2-9]/.test(e.message)) { block(x.w.io); const heard = [...x.p.heard ?? [], ...await x.p.s.recover().catch(() => [])]; await wait(10); if ([...heard, ...x.p.s.recovered, ...x.p.s.rows].some((r) => r.advice.code === 'double-landing' || r.advice.code === 'refused-landed' || r.reason === 'refused-landed')) { limits++; hits += x.w.hits; return; } }
+    if (s.lied && /in effect [\d,]*[2-9]/.test(e.message)) { block(x.w.io); const heard = [...x.p.heard ?? [], ...await x.p.s.recover().catch(() => [])]; await wait(10); if ([...heard, ...x.p.s.recovered, ...x.p.s.rows].some((r) => r.advice.code === 'double-landing' || r.advice.code === 'refused-landed' || r.reason === 'refused-landed')) { limits++; hits += x.w.hits; return; } }
     if (x.told.some((t) => t.includes('double-landing'))) { limits++; hits += x.w.hits; return; } // LIMITS 24: a request that was said to be refused may be in a block later than 30 seconds; the person was told so
     failed++; console.log(`RED story ${i} seed ${SEED} ${name}: ${String(e.message ?? e).split('\n')[0].slice(0, 260)} | ${x.told.join(' > ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); } finally { x.w.stop(); }
 }
