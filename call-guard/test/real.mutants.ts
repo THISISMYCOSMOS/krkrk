@@ -80,7 +80,7 @@ const MUTATIONS: Mutation[] = [
   one('L43', 'I280', '다른 이름(scope)으로 적힌 옛 요청을 말없이 지나감', OLDJ, AD, "l.entries.filter((e) => e.contractAddress.toLowerCase() === address)", "l.entries.filter((e) => e.contractAddress.toLowerCase() === address && (e.scope === undefined || d.accountIds.includes(e.scope)))"),
   one('L44', 'I280', '데이터를 옮긴 다음에야 옛 요청을 봄', OLDJ, AD, "const no = none && !old.journal ? null : await inTheWay(d, address, old, d.waitMs); if (no) return no;", ""),
   one('L45', 'I280', '옛 일지를 못 읽었는데 비었다고 봄', OLDJ, AD, "return gone ? null : no(true, 'the old journal cannot be read', error);", "void gone; void error; return null;"),
-  one('L46', 'I280', '옛 요청이 남았는데 "처음 참여"로 지나감', OLDJ, S, "      const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {", "      const open = await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {"),
+  one('L46', 'I280', '옛 요청이 남았는데 "처음 참여"로 지나감', OLDJ, S, "      initialPrivateState = asPressed(initialPrivateState); const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {", "      const open = await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {"),
   one('L47', 'I280', '비공개 상태 없는 계약의 옛 요청을 안 봄', OLDJ, S, "if (spec.privateStateId === undefined) { const no = await inOld(); if (no) return no;", "if (spec.privateStateId === undefined) {"),
   one('L48', 'I280', '다음에 열 때는 옛 일지를 안 봄 (그사이 예전 앱을 썼어도)', OLDJ, S, "      { const no = await inOld(); if (no) return no; }\n", ""),
   // I262, I263, I264: the pieces, and a folder that computers share

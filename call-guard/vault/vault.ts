@@ -524,8 +524,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * I242: the value, or its row, cannot be opened although the key is right: it is damaged. The copy takes its place when it is the value of that very point, or of a
    * later one (it is written first, I80); with a damaged row, when there is no readable value that says otherwise. Else the error: nothing is guessed.
    */
+  const unasked = new WeakMap<object, unknown>(); // the damage -> what the second place threw instead of an answer: it can have the value
   const mended = async (slot: Slot, e: unknown): Promise<{ meta: KeyMeta | null; state: unknown }> => {
-    const c = copies ? await copies.get(copyKey(slot)).catch(() => null) : null, net = whose();
+    const c = copies ? await copies.get(copyKey(slot)).catch((x) => { if (silent(x)) unasked.set(e as object, x); return null; }) : null, net = whose();
     if (!c || c.meta.stateHash === OPAQUE || (c.meta.stateHash !== ABSENT && H(c.value) !== c.meta.stateHash) || (c.network && (!net || !sameNet(c.network, net)))) throw e;
     const points = await pointsOf(slot), h = points === undefined ? await slot.read().then(H, (x) => { if (isDamaged(x)) return undefined; throw x; }) : undefined;
     if (points === undefined ? h !== undefined && h !== c.meta.stateHash : points.length > 0 && !points.some((m) => (m.lineage === c.meta.lineage && m.generation === c.meta.generation && m.stateHash === c.meta.stateHash) || behind(m, c.meta))) throw e;
@@ -537,7 +538,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const dropDamaged = async (slot: Slot): Promise<boolean> => {
     await beforeWrite();
     return withKey(slot, async () => {
-      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; }
+      await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; if (unasked.has(e as object)) throw unasked.get(e as object); }
       await slot.del(); await delRow(slot.metaRow); looked.add(slot.key); if (copies) await putCopy(slot, fresh(ABSENT), null, null);
       emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'a value that could not be opened (damaged) was removed, because a backup of it is being brought in' }); return true;
     });
