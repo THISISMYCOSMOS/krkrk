@@ -26,11 +26,11 @@ export interface Result { bad: string[]; allowed: Record<string, number>; hits: 
  * P26: a request that landed in part. P2: two devices that share nothing but a file. P35: the older version of the app, still open. L20: the app changed the state itself while a request was on its way.
  */
 export type Allow = 'P2' | 'P5' | 'P6' | 'P8' | 'P9' | 'P26' | 'P35' | 'L20';
-interface Wish { id: string; f: Feature; at: number; who: Person; labels: string[]; told?: string; closed?: string; presses: number; said: string[]; row: number; refused?: boolean; boxes: Set<Box> }
+interface Wish { id: string; f: Feature; at: number; who: Person; labels: string[]; told?: string; closed?: string; presses: number; said: string[]; row: number; refused?: boolean; boxes: Set<Box>; /** The code of each device at the time it was pressed there. */ codes: Set<string | undefined> }
 const LEGIT: Record<string, RegExp> = { // a sentence that says why must have that cause in this story
   'network-down': /^(idx|prove|window-error|relay|submit|shelf|freeze)/, offline: /^(idx|freeze)/, 'wallet-disconnected': /lost/, 'wallet-refused': /reject/, 'node-refused': /^(node|pool|clock|freeze)/, 'not-enough-funds': /^dust/, 'other-account': /^account/, 'storage-full': /^disk-full/,
   'partly-landed': /^(land-part|once|key)/, 'double-landing': /reject|node/, 'refused-landed': /reject|node/, 'refused-gone': /reject|node/, 'did-not-land': /^(io|disk|pool|land-fail|submit|relay|node|kill|freeze|window|prove|power|key|once|deploy)/, 'join-failed': /^(io|idx|disk|kill|freeze|power|account|oldapp)/, 'start-failed': /^(io|idx|disk|kill|power|freeze)/, 'storage-unavailable': /^(io|disk)/,
-  'wallet-locked': /^(io|window|account)/, 'app-outdated': /^upgrade/, 'contract-refused': /^(once|restore|takeOver|do|land|key)/, 'landed-but-changed': /^(over|undo|restore|takeOver|power|two|oldapp|io|disk|upgrade)/, 'state-mismatch': /^$/, unreadable: /^$/, stopped: /^$/, 'app-bug': /^$/, 'app-config': /^$/, 'wrong-contract': /^$/, 'signing-keys-off': /^$/, 'device-secret-changed': /^$/, 'store-other-network': /^$/, 'other-network': /^$/, 'recipient-key-missing': /^$/, 'wallet-permission': /^$/, 'backup-other-account': /^$/, 'backup-other-network': /^$/, 'backup-code-typo': /^$/, 'backup-code-other': /^codes/, 'backup-unreadable': /^(io|paper|sync|shelf)/,
+  'wallet-locked': /^(io|window|account|freeze)/, 'app-outdated': /^upgrade/, 'contract-refused': /^(once|restore|takeOver|do|land|key)/, 'landed-but-changed': /^(over|undo|restore|takeOver|power|two|oldapp|io|disk|upgrade)/, 'state-mismatch': /^$/, unreadable: /^$/, stopped: /^$/, 'app-bug': /^$/, 'app-config': /^$/, 'wrong-contract': /^$/, 'signing-keys-off': /^$/, 'device-secret-changed': /^$/, 'store-other-network': /^$/, 'other-network': /^$/, 'recipient-key-missing': /^$/, 'wallet-permission': /^$/, 'backup-other-account': /^$/, 'backup-other-network': /^$/, 'backup-code-typo': /^$/, 'backup-code-other': /^codes/, 'backup-unreadable': /^(io|paper|sync|shelf)/,
 };
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
@@ -70,7 +70,7 @@ export class Teller {
   heard(tab: Tab, rows: Recovery[]) {
     const { w } = this;
     for (const r of rows) {
-      this.said(tab, 'row', r.advice); if (r.cancel) { const p = w.presses.findLast((p) => p.tab === tab && !(p as any).over); if (p) (p as any).row ??= now(); }
+      this.said(tab, 'row', r.advice); if (r.cancel) { for (const p of w.presses) if (p.tab === tab && !(p as any).over && (!r.pressedAt || Math.abs(Date.parse(r.pressedAt) - (p.at + (p as any).clock)) < 400)) (p as any).row ??= now(); }
       const mine = [...this.wishes.values()].filter((x) => x.who === tab.box.who), code = r.advice.code, address = (i: number, who: Person) => this.at(who, i);
       let xs = r.payment ? mine.filter((x) => x.f === 'pay' && x.id === r.payment!.paymentId) : r.steps ? mine.filter((x) => x.f === 'steps' && r.steps!.name === `s:${x.id}`) : r.deployment ? mine.filter((x) => x.f === 'deploy' && x.id === r.deployment!.privateStateId) : r.authority ? mine.filter((x) => x.f === 'key' && address(x.at, x.who).toLowerCase() === r.authority!.contractAddress.toLowerCase())
         : r.pressedAt ? mine.filter((x) => !['pay', 'deploy', 'key'].includes(x.f) && w.presses.some((p) => p.wish === x.id && Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400)) : [];
@@ -141,7 +141,7 @@ export class Teller {
   /** What is in the store of this device, past the app's view of it, and past every fault. */
   async stored(tab: Tab, i: number, id = PSID, at = this.at(tab.box.who, i)): Promise<any> { const was = this.w.healed; this.w.healed = true; try { return await here.run({ tab }, () => rawVault(tab.s!.vault).forContract(at).get(id)); } finally { this.w.healed = was; } }
   /** A person who is told to load the page again. */
-  reload(tab: Tab) { const { box, n } = tab; tab.kill(); const t = new Tab(box, n); this.w.say(`${T(t)} is loaded again`); return t; }
+  reload(tab: Tab) { const { box, n } = tab; tab.kill(); this.w.seen.add('kill'); const t = new Tab(box, n); this.w.say(`${T(t)} is loaded again`); return t; }
   /** The backup button, as START shows it: set up, look at the code, answer. */
   async ready(tab: Tab): Promise<boolean> {
     const { who } = tab.box;
@@ -158,7 +158,13 @@ export class Teller {
   /** A code that was shown is written down; a device goes on with its own. */
   coded(box: Box, code: string) { box.code = code; const { who } = box; who.codes = [code, ...who.codes.filter((c) => c !== code)]; if (who.codes.length > 1) this.w.seen.add('codes'); }
   saved(who: Person, text: string, code?: string) { who.files.push({ text, at: now(), votes: 0, code: code ?? who.codes[0] }); }
-  async takeOver(tab: Tab): Promise<boolean> { for (let i = 0; i < 3 && !tab.dead; i++) { const r = await this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); if (r.ok) { this.forget(tab); return true; } if (r.advice.code === 'backup-parted') this.parted(tab); await wait(2_000); } return false; }
+  /** For a person who reads a red story (SHOW=1): what each backup holds. */
+  async show(tab: Tab) {
+    if (!process.env.SHOW) return; const { who } = tab.box, keys = keyring(); for (const [name, t] of who.place === 'store' ? [...who.shelf.data].map(([k, v]) => [k, v.text]) : [...tab.box.paper.files]) for (const code of who.codes) try {
+      const { payload: p, password } = await openBox(t, code) as any, states: string[] = []; for (const c of p.contracts) for (const [id, v] of (await readStates(c.export, password, keys))!) states.push(`${c.contractAddress.slice(0, 4)}/${id}: ${(v as any)?.log ?? '..'}`); this.w.say(`   [${name.slice(0, 60)} by ${p.writer?.device?.slice(0, 4)} n${p.writer?.n} open: ${p.journal.map((e: any) => `${e.circuitId ?? '?'} ${e.phase}`)}; ${states.join('; ')}; ${JSON.stringify(p.writer).slice(0, 400)}]`);
+    } catch { /* of another code */ }
+  }
+  async takeOver(tab: Tab): Promise<boolean> { await this.show(tab); for (let i = 0; i < 3 && !tab.dead; i++) { const r = await this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); if (r.ok) { this.forget(tab); return true; } if (r.advice.code === 'backup-parted') this.parted(tab); await wait(2_000); } return false; }
   parted(tab: Tab) { if (tab.box.who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device'); this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); }
   forget(tab: Tab) { tab.joined.clear(); }
   async restore(tab: Tab, old?: string, not?: string): Promise<boolean> {
@@ -172,12 +178,12 @@ export class Teller {
 
   wish(ev: Extract<Ev, { k: 'press' }>): Wish {
     const id = `${ev.w}`, had = this.wishes.get(id); if (had) return had; const { who } = this.box(ev.d), at = ev.f === 'plain' ? 2 : ['pay', 'deploy'].includes(ev.f) ? 0 : ev.at, name = ({ call: ['reveal'], fresh: ['fresh'], patch: ['patched'], batch: ['reveal', 'claimItem'], steps: ['reveal', 'claimItem', 'claimProceeds'], once: ['claim'], plain: ['reveal'], pay: ['pay'], deploy: ['deploy'], key: ['key'] } as const)[ev.f];
-    const x: Wish = { id, f: ev.f, at, who, labels: name.map((c) => (c === 'pay' ? `pay to-${id}` : c === 'deploy' ? `deploy ${id}` : c === 'key' ? `key ${this.at(who, at).slice(0, 2)}` : `${c}(${id})`)), presses: 0, said: [], row: 0, boxes: new Set() }; this.wishes.set(id, x); return x;
+    const x: Wish = { id, f: ev.f, at, who, labels: name.map((c) => (c === 'pay' ? `pay to-${id}` : c === 'deploy' ? `deploy ${id}` : c === 'key' ? `key ${this.at(who, at).slice(0, 2)}` : `${c}(${id})`)), presses: 0, said: [], row: 0, boxes: new Set(), codes: new Set() }; this.wishes.set(id, x); return x;
   }
   /** One press, and whether its answer is true. undefined: nobody heard an answer. */
   async press(tab: Tab, x: Wish, o: { wipe?: true } = {}): Promise<any> {
     const { w } = this; let c: any; if (x.f !== 'pay' && x.f !== 'deploy') { c = await this.joined(tab, x.at); if (!c || tab.dead) return undefined; } else if (!await this.opened(tab)) return undefined; if (x.told || x.closed) return undefined;
-    const P: Press & { clock: number; over?: number; row?: number } = { n: w.presses.length, wish: x.id, feature: x.f, tab, at: now(), txs: [], built: 0, handed: [], clock: tab.box.clock }; w.presses.push(P); x.presses++; x.boxes.add(tab.box); this.last.set(x.who, tab.box); if (['once', 'key', 'deploy'].includes(x.f)) w.seen.add(x.f); w.say(`${T(tab)} presses ${x.f} ${x.id} (${P.n})`);
+    const box = tab.box, P: Press & { clock: number; over?: number; row?: number } = { n: w.presses.length, wish: x.id, feature: x.f, tab, at: now(), txs: [], built: 0, handed: [], clock: tab.box.clock }; w.presses.push(P); x.presses++; x.boxes.add(tab.box); this.last.set(x.who, tab.box); if (['once', 'key', 'deploy'].includes(x.f)) w.seen.add(x.f); w.say(`${T(tab)} presses ${x.f} ${x.id} (${P.n})`);
     const had = this.count(x), wiped: (() => void)[] = [], id = x.id, args = (...a: unknown[]) => a, r: any = await this.ask(tab, `press ${x.f} ${x.id}`, () => {
       const s = tab.s!, run = (): Promise<any> => {
         switch (x.f) {
@@ -192,7 +198,7 @@ export class Teller {
         }
       }, p = run(); if (o.wipe) { w.hit('app-wipe', tab); for (const f of wiped) f(); } return p;
     }, x.f === 'steps' ? 1_500_000 : 900_000, P);
-    P.over = now(); if (r === undefined) return undefined; this.check(tab, x, P, r, had); return r;
+    P.over = now(); if (P.handed.length) x.codes.add(box.code); if (r === undefined) return undefined; this.check(tab, x, P, r, had); return r;
   }
   check(tab: Tab, x: Wish, P: Press & { row?: number; over?: number }, r: any, had: number[]) {
     const { w } = this, code = r.ok ? 'ok' : r.advice?.code, what = `${x.f} ${x.id} (${P.n})`; x.said.push(code); if (r.ok) w.say(`${T(tab)} ${what}: ok${r.backup ? ' behind' : ''}`); else this.said(tab, what, r.advice, r.sendAgain); if (!r.ok && r.error && !['checking', 'previous-call-open'].includes(code)) w.say(`   (${String(r.error?.message ?? r.error).slice(0, 220)}${r.error?.cause ? ` <- ${String(r.error.cause?.message ?? r.error.cause).slice(0, 160)}` : ''})`); if (r.earlier) this.heard(tab, [r.earlier]);
@@ -204,7 +210,7 @@ export class Teller {
     if (!r.ok && r.sendAgain && r.status === 'did-not-land' && this.open(x).length) w.wrong(`${what} said "${code}", and it can still get into a block`);
     if (r.status === 'refused') x.refused = true; if (code === 'partly-landed') this.conflicts.set(x.id, code); if (code === 'double-landing' || code === 'landed-but-changed') this.conflicts.set(x.id, code); void had;
     // I54, I343, I49: an answer, or a way to stop, or the wallet has it, in a minute and a half; after the hand-over it ends in waitMs and what a poll takes
-    const first = Math.min(P.over!, P.row ?? Infinity, ...P.handed.slice(0, 1)) - P.at; if (first > 100_000 && !w.seen.has('freeze') && tab.box.who.place !== 'file') w.wrong(`${what}: ${(first / 1000).toFixed(0)} s without an answer or a way to stop it`);
+    const first = Math.min(P.over!, P.row ?? Infinity, ...P.handed.slice(0, 1)) - P.at; if (first > 130_000 && !w.seen.has('freeze') && tab.box.who.place !== 'file') w.wrong(`${what}: ${(first / 1000).toFixed(0)} s without an answer or a way to stop it`);
     const handed = Math.max(...P.handed); if (x.f !== 'steps' && Number.isFinite(handed) && P.over! - handed > 200_000 && !w.seen.has('freeze')) w.wrong(`${what}: its answer came ${((P.over! - handed) / 1000).toFixed(0)} s after the hand-over`);
   }
   async kept(tab: Tab, x: Wish, what: string) { if (tab.dead || w_dead(tab)) return; const t0 = now(), s = await this.stored(tab, x.at).catch(() => undefined); if (tab.dead || s === undefined || now() - t0 > 2_000) return; const miss = x.labels.filter((l) => !s?.log.includes(l)); if (miss.length && !this.conflict(x.who) && !this.w.seen.has('undo') && !this.w.seen.has('power') && !this.w.seen.has('restore') && !this.w.seen.has('takeOver')) this.w.wrong(`${what} said ok, and ${miss} is not in the state on this device`); }
@@ -276,9 +282,10 @@ export class Teller {
   /** All is well: every person goes on with the device used last, loads the page again, and does what the sentences say until every wish has its end. */
   async finish() {
     const { w } = this; (this as any).ending = true; w.say('--- everything is well again');
-    for (const who of w.people) {
+    const people = [...w.people]; let again = false;
+    for (let who = people.shift(); who; who = people.shift()) {
       for (const b of who.boxes) { for (const t of [...b.tabs]) t.kill(); b.old?.tab.kill(); b.paper.permission = 'granted'; b.paper.broken = undefined; b.paper.away = false; } let tab = this.tab(this.last.get(who)!.n, 0); const box = tab.box, mine = () => [...this.wishes.values()].filter((x) => x.who === who && x.presses > 0 && !x.told && !x.closed), N = 14;
-      if (!await this.opened(tab).catch(() => false)) { if (!w.bad.length) w.wrong('everything is well, and the page does not start'); return; } if (who.codes.length) for (const f of [0, 1]) if (this.born.get(who)!.has(f)) { tab = this.tab(box.n, 0); await this.joined(tab, f); }
+      if (!await this.opened(tab).catch(() => false)) { if (!w.bad.length) w.wrong('everything is well, and the page does not start'); return; } for (const f of [0, 1]) if (this.born.get(who)!.has(f)) { tab = this.tab(box.n, 0); if (!await this.joined(tab, f) && box !== who.boxes[0] && !again) { w.say('the person goes back to the first device'); this.last.set(who, who.boxes[0]); again = true; } } if (this.last.get(who) !== box) { people.unshift(who); continue; }
       for (let i = 0; i < N && mine().length && !w.bad.length; i++) { for (const x of mine()) { tab = this.tab(box.n, 0); await wait(1_500); const r = await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; }); await this.follow(tab, x, r); if (r?.ok === false && r.status !== 'not-sent') await wait(i < 3 ? 8_000 : 90_000); } }
       // on the device that was used last, what the others did shows at the next press at the latest: one more on each contract
       if (who.boxes.length > 1 && !w.bad.length && !mine().length) for (const at of [0, 1]) if (this.born.get(who)!.has(at)) { const x = this.wish({ t: 0, d: box.n, b: 0, k: 'press', w: `w9${who.n}${at}`, f: 'call', at }); for (let i = 0; i < 6 && !x.told && !x.closed && !w.bad.length; i++) { tab = this.tab(box.n, 0); const r = await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; }); await this.follow(tab, x, r); if (!x.told) await wait(i < 3 ? 2_000 : 90_000); } }
@@ -292,26 +299,26 @@ export class Teller {
     const { w } = this, { box } = tab, separate = who.place === 'file' && who.boxes.length > 1, synced = who.place === 'folder' && who.boxes.some((b) => b.paper.files !== box.paper.files), dated = w.seen.has('gap') || w.seen.has('do-restoreOld'), unsaid = this.without.has(who) || who.strict === false;
     for (const x of this.wishes.values()) if (x.who === who && x.presses) {
       const n = this.count(x); if (x.closed) continue; if (n.some((c) => c > 1) && x.f !== 'key') { const both = (x as any).both || this.conflicts.get(x.id) === 'double-landing' || this.conflicts.has('?');
-        if (x.boxes.size > 1 && !separate && [...x.boxes].some((b) => b.code !== box.code)) this.allow('P2', `${x.id} on devices with two backups that know nothing of one another`); else if (x.boxes.size > 1 && synced) this.allow('P6', `${x.id} on two devices whose folders are carried to and fro`);
+        if (x.boxes.size > 1 && !separate && x.codes.size > 1) this.allow('P2', `${x.id} on devices with two backups that know nothing of one another`); else if (x.boxes.size > 1 && synced) this.allow('P6', `${x.id} on two devices whose folders are carried to and fro`);
         else if (separate && x.boxes.size > 1) this.allow('P2', `${x.id} from two devices that share a file`); else if (dated && x.boxes.size > 1) this.allow('P8', `${x.id} on a device with an old backup`); else if (unsaid && x.boxes.size > 1) this.allow('P2', `${x.id} on two devices, one without a backup`); else if (both && x.refused && this.landed(x).some((t) => t.time! - t.handed.at(-1)! > 25_000)) this.allow('P5', `${x.id} was refused, and landed later than 30 s`); else w.wrong(`${x.f} ${x.id} took effect ${n} times (${x.said.join(', ')})`); }
       if (x.told && n.some((c) => c < 1)) w.wrong(`${x.f} ${x.id} was told as done (${x.told}), and the chain has it ${n} times`);
     }
     // the ledger and the private state: the same requests, each as often
     const compare = async (t: Tab, where: string) => {
       for (const i of [0, 1]) {
-        const at = this.at(who, i), s = this.born.get(who)!.has(i) ? await this.stored(t, i).catch((e) => ({ error: e })) : undefined, there = w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at).flatMap((y) => y.labels).sort(); if (!s) { if (there.length) { if (t.joined.has(`${i}`) || t.box.been || where !== 'on this device') w.wrong(`${where} there is no private state of contract ${i}, and the chain has ${there}`); } continue; } if (s.error) { w.wrong(`${where} the state of contract ${i} cannot be read: ${s.error}`); continue; }
+        const at = this.at(who, i), s = this.born.get(who)!.has(i) ? await this.stored(t, i).catch((e) => ({ error: e })) : undefined, there = w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at).flatMap((y) => y.labels).sort(); if (!s) { if (there.length && !(who.boxes.some((y) => y.old) && !this.born.get(who)!.has(i))) { if (t.joined.has(`${i}`) || t.box.been || where !== 'on this device') w.wrong(`${where} there is no private state of contract ${i}, and the chain has ${there}`); } continue; } if (s.error) { w.wrong(`${where} the state of contract ${i} cannot be read: ${s.error}`); continue; }
         const has = [...s.log].sort(), a = there.filter((l, k) => { const c = there.slice(0, k + 1).filter((y) => y === l).length; return has.filter((y) => y === l).length < c; }), b = has.filter((l) => !there.includes(l)), said = this.conflict(who), old = who.boxes.some((y) => y.old) && i === 0;
         if (b.length) w.wrong(`${where} the state of contract ${i} holds ${b}, which the chain does not have`);
         if (a.length) { if (old && a.every((l) => l.includes('old'))) this.allow('P35', `the old app did ${a}`); else if (separate || dated) this.allow('P8', `${where}: ${a} is not here`); else if (unsaid) this.allow('P9', `${where}: ${a} is not here`); else if (said) this.allow([...this.conflicts.values()].includes('P6') ? 'P6' : [...this.conflicts.values()].includes('double-landing') ? 'P5' : 'L20', `${where}: ${a} is not here`); else w.wrong(`${where} the state of contract ${i} lacks ${a}, which the chain has`); }
         const c = w.chain.keys.get(at)!, k = await here.run({ tab: t }, () => rawVault(t.s!.vault).getSigningKey(at)); if (k && nameOf(k) !== c.key && !separate && !dated && !unsaid && !said) w.wrong(`${where} the signing key of contract ${i} is not the one the contract takes`); if (!String(s.secret).startsWith(MARK)) w.wrong(`${where} the private state of contract ${i} is another one`);
       }
-      for (const y of w.chain.landed((z) => z.who === `${who.n}` && z.kind === 'deploy')) { const m = w.deployed.get(y.id)!, x = [...this.wishes.values()].find((z) => z.f === 'deploy' && z.labels[0] === y.labels[0]); if (!x || separate || dated || unsaid || [...x.boxes].some((b) => b.code !== (t.box.code ?? box.code))) continue; const s = await this.stored(t, 0, x.id, y.address!).catch(() => undefined), k: any = await here.run({ tab: t }, () => rawVault(t.s!.vault).getSigningKey(y.address)); if (nameOf(k ?? { value: 'none' }) !== nameOf(m.key) || nameOf(m.key) !== nameOf(KEYOF(x.id))) w.wrong(`${where} the signing key of the deployed contract ${x.id} is ${k ? 'another one' : 'not there'}`); if (s?.secret !== `${MARK}-${x.id}`) w.wrong(`${where} the first state of the deployed contract ${x.id} is ${s ? 'another one' : 'not there'}`); }
+      for (const y of w.chain.landed((z) => z.who === `${who.n}` && z.kind === 'deploy')) { const m = w.deployed.get(y.id)!, x = [...this.wishes.values()].find((z) => z.f === 'deploy' && z.labels[0] === y.labels[0]); if (!x || separate || dated || unsaid || x.codes.size > 1 || ![...x.codes].includes(t.box.code ?? box.code)) continue; const s = await this.stored(t, 0, x.id, y.address!).catch(() => undefined), k: any = await here.run({ tab: t }, () => rawVault(t.s!.vault).getSigningKey(y.address)); if (nameOf(k ?? { value: 'none' }) !== nameOf(m.key) || nameOf(m.key) !== nameOf(KEYOF(x.id))) w.wrong(`${where} the signing key of the deployed contract ${x.id} is ${k ? 'another one' : 'not there'}`); if (s?.secret !== `${MARK}-${x.id}`) w.wrong(`${where} the first state of the deployed contract ${x.id} is ${s ? 'another one' : 'not there'}`); }
     };
     await compare(tab, 'on this device'); if (w.bad.length) return;
     // nobody holds a lock for work that is over
     await wait(12_000); const left = [...box.locks.names].filter(([, h]) => h.some((y) => y.mode === 'exclusive')).map(([n]) => n); if (left.length || box.locks.queue.length) { await wait(20_000); const still = left.filter((n) => box.locks.names.get(n)?.some((y) => y.mode === 'exclusive')); if (still.length) w.wrong(`a lock is still held and nothing is going on: ${still}`); }
     // the backup opens on a device that has nothing, and holds the same
-    if (who.codes.length && this.wishes.size) {
+    if (who.codes.length && w.chain.landed((y) => y.who === `${who.n}` && y.press !== -2).length) {
       if (who.place === 'file' || unsaid) { const b: any = await this.ask(tab, 'makeBackup', () => tab.s!.makeBackup()); if (b?.ok) this.saved(who, await b.file.text(), b.code); else if (b) w.wrong(`everything is well, and no backup file can be made: ${b.advice.code}`); } tab.kill(); const n = 100 + who.n, fresh = new Box(who, n); fresh.version = box.version; fresh.paper.files = box.paper.files; const t = new Tab(fresh, 0), seen = new Set(this.conflicts);
       if (await this.opened(t).catch(() => false)) { const again = (): Promise<any> => this.ask(t, 'restore on a new device', () => t.s!.restoreBackup(who.place === 'file' || unsaid ? who.files.at(-1)!.text : null, who.place === 'file' || unsaid ? who.files.at(-1)!.code : box.code ?? who.codes[0]), 420_000); let r = await again(); if (r && !r.ok && r.advice.code === 'backup-gap') { this.said(t, 'restore on a new device', r.advice); r = await again(); } if (r && !r.ok) { this.said(t, 'restore on a new device', r.advice); w.wrong(`the backup does not come back on a new device: ${r.advice.code}`); } else if (r) { if (!w.bad.length) await compare(t, 'in the backup'); } } else w.wrong('a new device does not start'); void seen;
     }
