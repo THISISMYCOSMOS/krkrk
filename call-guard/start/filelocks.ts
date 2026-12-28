@@ -121,7 +121,8 @@ export function locksIn(dir: string, presence: Presence): LockManagerLike {
     paying = setInterval(pay, 250); (paying as any).unref?.();
   };
   const over = new Set<string>(); // the runs known to have ended
-  const all = (): Ticket[] => readdirSync(q).map(ticketOf).filter((t): t is Ticket => t !== null);
+  /** Who is in line. Not one of this thread that is done and could not be taken away yet (owed): it would wait for itself. */
+  const all = (): Ticket[] => readdirSync(q).filter((f) => !owed.has(owes(path.join(q, f)))).map(ticketOf).filter((t): t is Ticket => t !== null);
   const isGone = async (run: string) => { if (over.has(run)) return true; if (!(await presence.isGone(run))) return false; over.add(run); return true; };
   const DARK_MS = 2_000;
   const token = (run: string) => JSON.stringify({ run, n: any() });
