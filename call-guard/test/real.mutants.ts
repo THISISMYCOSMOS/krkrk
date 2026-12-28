@@ -142,7 +142,7 @@ const MUTATIONS: Mutation[] = [
   one('L104', 'I298', '프로그램이 들은 말을 다음 프로세스가 모름', ['node'], B, "if (ctx.program) await keep", "if (false) await keep"),
   one('L105', 'I298', '다시 비워진 저장소를 알리지 않고 이어 감', ['node'], B, "{ ...unheard(k, 'gone'), other: 'gone' }", "{ ...k, other: 'gone' }"),
   one('L106', 'I273', '새로 뜬 페이지가 묻지 않고 보냄', ['gap'], B, "if (ctx.program) await keep", "await keep"),
-  one('L107', 'I273', '프로세스마다 같은 것을 다시 물음', ['node'], B, "[...toldOf, ...heard]", "toldOf"),
+  one('L107', 'I273', '프로세스마다 같은 것을 다시 물음', ['node'], B, " && (toldOf.has(what) || !(await read())?.heard?.includes(what))", ""),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),

@@ -30,7 +30,7 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 
 const MUTATIONS: Mutation[] = [
   one('F1', 'I160', "계정의 열쇠를 두지 않고 쓸 때마다 새로 만듦", B, "if (sealing?.id === id) return sealing;\n    if (drawing?.id !== id) { const key = d.keys.get().catch(() => null).then(async (k) => (k?.id === id ?", "if (drawing?.id !== id) { const key = d.keys.get().catch(() => null).then(async (k) => (false ?"),
-  one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    const heard = (await read())?.heard ?? [], why = await notReady(at.address, !!at.deploy || !!at.plain);\n", "    return;\n    const heard = (await read())?.heard ?? [], why = await notReady(at.address, !!at.deploy || !!at.plain);\n"),
+  one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    const why = await notReady(at.address, !!at.deploy || !!at.plain);\n", "    return;\n    const why = await notReady(at.address, !!at.deploy || !!at.plain);\n"),
   one('F3', 'I161', "코드를 확인하지 않아도 준비됐다고 봄", B, "if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };", ""),
   one('F4', 'I161', "열린 요청을 이어 가는 누름까지 막음", B, "if (!open) throw stop(why, why.what !== 'notWritten');", "throw stop(why, why.what !== 'notWritten');"),
   one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "(byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address))", "d.strict !== false"),

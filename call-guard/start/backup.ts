@@ -372,7 +372,7 @@ export function createBackups(d: BackupDeps) {
   let warned: Kept['other'];
   /** I273, I293: what a person is asked once: what this page has told of, and what a press answered: it began after the person was told, so it was not one of two at once. */
   const toldOf = new Set<string>(), answered = new Set<string>();
-  const askOnce = async (what: string | undefined, s: () => Say, done: (k: Kept) => Kept | undefined) => { if (!what) return; if (!answered.has(what)) { toldOf.add(what); await hear(what); throw stop(s(), false); } await keep(done); };
+  const askOnce = async (what: string | undefined, s: () => Say, done: (k: Kept) => Kept | undefined) => { if (!what) return; if (!answered.has(what) && (toldOf.has(what) || !(await read())?.heard?.includes(what)) /* (heard in a process before this one: answered) */) { toldOf.add(what); await hear(what); throw stop(s(), false); } await keep(done); };
   const UNREAD: Say = { code: 'backup-gap', what: 'unreadBeside' };
   /** For such a press: the first one only says what it means. null: go on. lost: the backup of the other device is not in the store any more. */
   const warn = async (k: Kept | null | undefined, lost = false): Promise<Say | null> => {
@@ -576,8 +576,8 @@ export function createBackups(d: BackupDeps) {
    */
   async function gate(at: { address?: string; slot?: string; circuit?: string; deploy?: true; /** As for sure(). */ plain?: true; /** Whether it is open, for what is in neither journal (a payment). */ open?: () => Promise<boolean>; /** The same press came by before: it is not asked for the permission twice. */ again?: true }): Promise<void> {
     if (!d.first) return;
-    const heard = (await read())?.heard ?? [], why = await notReady(at.address, !!at.deploy || !!at.plain);
-    if (!at.again) for (const x of [...toldOf, ...heard]) answered.add(x); // I273
+    const why = await notReady(at.address, !!at.deploy || !!at.plain);
+    if (!at.again) for (const x of toldOf) answered.add(x); // I273
     // the permission of the folder ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && !at.again && d.auto && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000);
     if (!why) { if (asks(await read()).length) askNow(); return; }
