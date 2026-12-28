@@ -1,7 +1,8 @@
 // Everything of docs/status/MEASURE.md that a machine can measure, in lanes that do not get into each other's way.
 //   node test/measure/all.ts [--smoke] [--list] [lane ...]        lanes: quiet, then wallet1 wallet2 wallet3 lace cpu1 cpu2 cpu3 at once, then last. Resumable: what is counted is not run again.
 //   quiet     alone on the machine: criterion 2 is times                    wallet1-3 one test wallet each on the devnet of our own (19944), which they share
-//   lace      one Lace, one after the other                                 cpu1-3    no devnet: a third of the steps each            last      what reads what the others wrote
+//   lace      criterion 6 (Lace's rows of 5 go last in wallet1: the test wallet that hands Lace its transactions is seed 1)
+//   cpu1-3    no devnet: a third of the steps each                          last      what reads what the others wrote
 // Each lane writes MEASURE_WORK/all-<lane>.log. A red step stops nothing. node test/measure/lace.ts down is yours to say, afterwards.
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -12,8 +13,8 @@ const m = (n: string, ...a: string[]) => [`test/measure/c${n}.ts`, ...a, ...(smo
 const wallet = (k: number, more: string[][]) => [m('04', ...part(k)), m('05', 'feature:transfer', 'feature:steps', 'feature:adopt', ...part(k)), ...more], cpu = (k: number, more: string[][]) => [...more, m('11', 'npm-test', ...part(k)), m('13', ...part(k)), m('16', ...part(k)), m('11', 't3', ...part(k)), m('11', 'long-properties', ...part(k)), m('05', 'mutants', ...part(k)), m('11', 'mutants', ...part(k))];
 const LANES: Record<string, { seed?: string; steps: string[][] }> = {
   quiet: { steps: [m('02')] },
-  wallet1: { seed: '1', steps: wallet(1, [m('12', 'install')]) }, wallet2: { seed: '2', steps: wallet(2, [m('07', 'app:bboard')]) }, wallet3: { seed: '3', steps: wallet(3, [m('07', 'app:battleship'), m('07', 'devnet')]) },
-  lace: { steps: [m('06'), ['test/measure/lace.ts', 'empty'], m('05', 'feature:wallet-window', 'feature:precheck')] },
+  wallet1: { seed: '1', steps: wallet(1, [m('12', 'install'), ['test/measure/lace.ts', 'empty'], m('05', 'feature:wallet-window', 'feature:precheck')]) }, wallet2: { seed: '2', steps: wallet(2, [m('07', 'app:bboard')]) }, wallet3: { seed: '3', steps: wallet(3, [m('07', 'app:battleship'), m('07', 'devnet')]) },
+  lace: { steps: [m('06')] },
   cpu1: { steps: cpu(1, [m('01')]) }, cpu2: { steps: cpu(2, [m('03')]) }, cpu3: { steps: cpu(3, []) },
   last: { steps: [m('11', 't3'), m('09'), ['test/done.ts']] },
 };
