@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { Person, Device, SPEC, SPEC2, edit, join, state, type Page } from './backup-first.fixture.ts';
 import { block } from './deploy.fixture.ts';
-import { ADDR, memoryWorld, type Hooks } from './start.fixture.ts';
+import { rejected } from './transfer.fixture.ts';
+import { ADDR, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
 
 const only = process.argv[2], Fn = Object.getPrototypeOf(async () => {}).constructor, read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); let passed = 0;
 const pages = ['docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'], found = (f: string) => new Map([...read(f).matchAll(/```ts\n\/\/ recipe: ([a-z-]+)\n([\s\S]*?)```/g)].map((m) => [m[1], m[2]]));
@@ -18,11 +19,36 @@ const NAMES = ['secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secr
 
 const compiledContract = SPEC.compiledContract, commit = async (x: unknown) => JSON.stringify(x, (_k, v) => (typeof v === 'bigint' ? `${v}` : v instanceof Uint8Array ? [...v] : v)); let n = 0; const newSecret = () => `secret-${++n}`;
 /** The recipe with these names, and what it left in the variables of `out`. */
-const run = (page: string, name: string, out: string[], names: Record<string, unknown>) => new Fn(...Object.keys(names), `let opened;\n${ts.transpile(found(page).get(name)!, { target: ts.ScriptTarget.ES2022 })}\nreturn { ${out.join(', ')} };`)(...Object.values(names));
+const run = (page: string, name: string, out: string[], names: Record<string, unknown>, change = (code: string) => code) => new Fn(...Object.keys(names), `let opened;\n${ts.transpile(change(found(page).get(name)!), { target: ts.ScriptTarget.ES2022 })}\nreturn { ${out.join(', ')} };`)(...Object.values(names));
 const recipe = async (name: string, what: string, f: (page: string) => Promise<void | 'not run'>) => { if (only && only !== name) return; for (const p of pages) if (await f(p) === 'not run') return; passed++; console.log(`ok ${name}: ${what}`); };
 const world = async (hooks: Hooks = {}) => { const io = memoryWorld(), me = new Person(io), d = new Device(io), s = await me.open(d, { hooks }), code = await me.ready(s); return { io, me, d, s, code, hooks }; };
 /** Another device of the same person, with what the store and the code give it. */
 const another = async (w: { io: any; me: Person; code: string }): Promise<Page> => { const t = await w.me.open(new Device(w.io)), r = await t.restoreBackup(null, w.code); assert.ok(r.ok, `${r.advice.code}`); return t; };
+
+// What a person does to every one of them (I360): refuses and presses with another value, closes the tab while it is proved, and a request that was refused lands all the same.
+const PRESSED = ['refused in the window, then another value', 'the tab closed while it was proved, then pressed again', 'refused, then another value, and the refused one lands'] as const;
+/** Presses twice under it. press: the recipe with its n-th value. Every one of them that is on the chain is given to `opens`, on this device and on another one that has nothing but the code. */
+async function pressed(how: typeof PRESSED[number], o: { hooks?: Hooks; before?: (w: Awaited<ReturnType<typeof world>>) => Promise<void>; at: (s: Page) => Promise<any>; press: (at: any, s: Page, n: 1 | 2) => Promise<{ r: any; id: string }>; opens: (s: Page, id: string) => Promise<boolean> }) {
+  const hooks: any = { nextState: (x: any) => ({ ...x, votes: (x.votes ?? 0) + 1 }), ...o.hooks }, w = await world(hooks); let s = w.s; await o.before?.(w); const base = Object.keys(w.io.read().landed).length, landed = () => Object.keys(w.io.read().landed).length - base; let at = await o.at(s), a: { r: any; id: string } | undefined;
+  if (how.startsWith('refused in')) { const no = Promise.reject(rejected()); no.catch(() => {}); hooks.balance = no; a = await o.press(at, s, 1); assert.equal(a.r.ok, false); hooks.balance = undefined; }
+  else if (how.startsWith('the tab')) { hooks.prove = new Promise(() => {}); void o.press(at, s, 1).catch(() => {}); await new Promise((y) => setTimeout(y, 200)); hooks.prove = undefined; s = await w.me.open(await w.d.died(), { hooks }); await s.recover(); at = await o.at(s); }
+  else { hooks.refuse = 'after-relay'; edit(w.io, (x) => { x.landOnSubmit = false; }); a = await o.press(at, s, 1); assert.equal(a.r.ok, false); hooks.refuse = undefined; hooks.proved = () => { hooks.proved = undefined; block(w.io); edit(w.io, (x) => { x.landOnSubmit = true; }); }; }
+  const b = await o.press(at, s, 2); if (!landed()) block(w.io); /* (the same request again is the same transaction, sent on) */ await s.recover(); const n = landed(), on = n === 2 ? [a!.id, b.id] : n === 1 ? [b.r.ok ? b.id : a!.id] : []; assert.ok(on.length, `${how}: nothing landed (${b.r.advice?.code})`);
+  for (const id of on) assert.ok(await o.opens(s, id), `${how}: what the contract holds cannot be opened: ${id}`); await s.makeBackup(); await new Promise((y) => setTimeout(y, 1_700)); const t = await another(w); await t.recover(); for (const id of on) assert.ok(await o.opens(t, id), `${how}, on another device: ${id}`); t.stop(); s.stop();
+}
+const each = async (name: string, f: (page: string, how: typeof PRESSED[number]) => Promise<void>) => recipe(name, `pressed under refusals, a closed tab and a late landing: what is on the chain can be opened`, async (page) => { for (const how of PRESSED) await f(page, how); });
+const seal = (x: any) => commit({ amount: x.amount, salt: x.salt }), amountOf = (n: number) => (code: string) => code.replace(/\b[79]00n/, `${n}00n`);
+await each('secret-argument', (page, how) => pressed(how, { at: async () => null, opens: async (s, id) => { for (const e of (await rawVault(s.vault).list()).entries) if (e.privateStateId === 'bid' && await seal(await rawVault(s.vault).forContract(e.contractAddress).get('bid')) === id) return true; return false; },
+  press: async (_at, s, n) => { let id = ''; const { r } = await run(page, 'secret-argument', ['r'], { cg: s, compiledContract, crypto, commit: async (x: any) => (id = await seal(x)) }, amountOf(n + 2)); return { r, id }; } }));
+await each('secret-in-a-call', (page, how) => pressed(how, { at: async (s) => { const j = (await s.join(SPEC)); const k = j.ok ? j : await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(k.ok); return k.contract; }, opens: async (s, id) => { const x: any = await state(s); return !!x?.bids?.[id] && await seal(x.bids[id]) === id; },
+  press: async (contract, _s, n) => { let id = ''; const { q } = await run(page, 'secret-in-a-call', ['q'], { contract, crypto, commit: async (x: any) => (id = await seal(x)) }, amountOf(n + 2)); return { r: q, id }; } }));
+// the others make their secret once; what is on the chain is made from it
+const once = (at: string, id: string, field = 'secret') => async (s: Page, x: string) => (await rawVault(s.vault).forContract(at).get(id))?.[field] === x, vote = async (c: any, x: string) => ({ r: await c.callTx.vote(x), id: x });
+await each('no-witness', (page, how) => { let first = true; return pressed(how, { at: async (s) => { if (first) { first = false; return null; } return (await s.join({ contractAddress: ADDR, privateStateId: 'me', compiledContract } as any) as any).contract; }, opens: once(ADDR, 'me'),
+  press: async (c, s, _n) => { if (c) return vote(c, (await s.vault.open(ADDR as any, 'me') as any).secret); let r: any, id = ''; const cg = { joinAsNew: async (...x: any[]) => { const j: any = await (s.joinAsNew as any)(...x); return j.ok ? { ...j, contract: { callTx: { vote: async (y: string) => (r = await j.contract.callTx.vote(y)) } } } : j; }, vault: s.vault }; await run(page, 'no-witness', ['j', 'me'], { cg, contractAddress: ADDR, compiledContract, newSecret, commit: async (x: any) => (id = x.secret) }); return { r, id }; } }); });
+await each('shared-secret', (page, how) => { const HOME = 'ab'.repeat(32), of = (s: Page) => run(page, 'shared-secret', ['mine', 'iAmNew'], { cg: s, newSecret }); return pressed(how, { before: async (w) => { await (await of(w.s)).iAmNew(); const j = await w.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); }, at: async (s) => { const j = await s.join(SPEC); assert.ok(j.ok); return j.contract; }, opens: once(HOME, 'identity'), press: async (c, s) => vote(c, await (await of(s)).mine()) }); });
+await each('rooms', (page, how) => pressed(how, { at: async (s) => { const { enter } = await run(page, 'rooms', ['enter'], { cg: s, compiledContract, newSecret, askNewOrBefore: async () => 'new', askCode: async () => '' }), j = await enter(ADDR); assert.ok(j.ok); return j.contract; }, opens: once(ADDR, 'player'), press: async (c, s) => vote(c, (await s.vault.open(ADDR as any, 'player') as any).secret) }));
+await each('redeployed', (page, how) => pressed(how, { before: async (w) => { const j = await w.s.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); assert.ok(j.ok); assert.ok((await (j.contract.callTx as any).vote(1n)).ok); }, at: async (s) => { const { moved } = await run(page, 'redeployed', ['moved'], { cg: s, OLD: SPEC.contractAddress, NEW: SPEC2.contractAddress, compiledContract }); assert.ok(moved.ok, moved.advice?.text); return moved.contract; }, opens: once(SPEC2.contractAddress, SPEC2.privateStateId!), press: async (c, s) => vote(c, (await rawVault(s.vault).forContract(SPEC2.contractAddress).get(SPEC2.privateStateId!)).secret) }));
 
 await recipe('secret-argument', 'the secret of a deployment is in the store and the backup before the wallet is asked: a tab that closed, and another device, have it', async (page) => {
   { const w = await world(), { r, opened } = await run(page, 'secret-argument', ['r', 'opened'], { cg: w.s, compiledContract, commit, crypto }); assert.ok(r.ok, r.advice?.text); assert.equal(opened.amount, 700n); assert.equal(opened.salt.length, 32); assert.equal(w.d.made[0].state.args[0], await commit({ amount: 700n, salt: opened.salt })); w.s.stop(); }
@@ -35,7 +61,7 @@ await recipe('secret-in-a-call', 'the secret of a call is stored before anything
   if (!existsSync(new URL('../start/given.ts', import.meta.url))) { console.log('-- secret-in-a-call: callTxWith({ patchState }) (I231) is not in this tree: not run'); return 'not run'; }
   const w = await world({ nextState: (x) => ({ ...x, votes: x.votes + 1 }) }), j = await w.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); edit(w.io, (x) => { x.landOnSubmit = false; });
   const { q } = await run(page, 'secret-in-a-call', ['q'], { contract: j.contract, commit, crypto }); assert.ok(!q.ok); assert.equal(await w.me.allHeld(), 1); w.d.life.dead = true;
-  const t = await another(w); assert.equal((await state(t)).bid.amount, 900n); block(w.io); await t.recover(); await join(t); const s = await state(t); assert.deepEqual([s.bid.amount, s.votes], [900n, 1]); t.stop();
+  const t = await another(w); const only_ = (x: any) => { const v: any[] = Object.values(x.bids); assert.equal(v.length, 1); return v[0]; }; assert.equal(only_(await state(t)).amount, 900n); block(w.io); await t.recover(); await join(t); const s = await state(t); assert.deepEqual([only_(s).amount, s.votes], [900n, 1]); t.stop();
 });
 
 await recipe('no-witness', 'a contract without witnesses keeps the secret of its person across calls, a restart and a restore', async (page) => {

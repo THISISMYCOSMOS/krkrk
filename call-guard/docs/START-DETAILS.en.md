@@ -323,13 +323,15 @@ const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPriv
 if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // here also after a closed tab, or a restore on another device
 ```
 
-For an argument of a circuit give it with `patchState`. It is stored once the request before it has ended and before anything is proved. It must give the same when it runs twice (hence `??`).
+For an argument of a circuit give it with `patchState`. It is stored once the request before it has ended and before anything is proved. Do not keep one secret only: keep **each one under its own commitment**. When a person refuses in the wallet, or the tab closes, and then presses with another value, the secret from before must stay: a request that was refused can still get onto the chain later, and then the contract holds the commitment from before.
 
 ```ts
 // recipe: secret-in-a-call
-const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
-const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) }, sealed = await commit(next);
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bids: { ...s.bids, [String(sealed)]: next } }) }).vote(sealed);
 ```
+
+To open it, look it up by the commitment that is in the ledger of the contract: `(await cg.vault.open(contractAddress, 'bid')).bids[String(theOneInTheLedger)]`. Remove them once all is opened.
 
 **A contract without witnesses, and a secret for each person.** Give a `privateStateId` all the same and keep the secret in there. A circuit without witnesses hands the private state back as it was, so a call does not change it (checked with the real midnight-js).
 
@@ -537,7 +539,7 @@ All this path knows is that a file with everything stored now was made on this d
    - (Calls only: for deployments both the mark and refused ones go into the file.) A request that was still being checked goes in with which request it was and when it was pressed: the restored device goes on checking it until it is settled. While it is not on the chain, **pressing the same request again** sends the same transaction on (I152; never by itself). Once it has landed, the device stops only that request, once, and lets another go. Requests the wallet refused go in too, and the restored device watches them in the same way (I151). The mark "nobody heard the result of this request" (I50) is not put in the file. With only such a mark, the data is in the file (not what that request returned) together with a note of which data had such a request (`untold`), and the sentences on the device that made it and on the one that restores it both say so. **The restored device still does not know that request: pressed there, the same request is not stopped and goes once more.** Only while a request is being made on this device (before it is handed to the wallet) can its data not be put in, and that is said (`previous-call-open`, `backup-partial`).
    - The new device does not send a carried request again. It saves it when it shows up on the chain, and drops it once its time is over.
 11. **There is no way to change the recovery code.** If a code leaks, have the files made with it deleted. Whoever finds a lost device can learn its code, but needs that device or a file to see the data. A forgotten code can be seen again on the device where the backup was set up, by pressing the backup button there (`showCode` is called again; an app without that screen finds it in the result's `code`). A file without its code cannot be opened by anyone.
-12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`, and neither is a file over 256 MB.
+12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`. A file too big for the memory of the browser is said to be one that could not be read to its end, not a damaged one.
 
 ## Tests
 

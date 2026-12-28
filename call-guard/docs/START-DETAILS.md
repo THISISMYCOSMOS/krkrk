@@ -323,13 +323,15 @@ const r = await cg.deploy({ compiledContract, privateStateId: 'bid', initialPriv
 if (r.ok) opened = await cg.vault.open(r.contractAddress, 'bid'); // 탭이 닫혔어도, 다른 기기에서 복구했어도 여기 있어요
 ```
 
-회로의 인자라면 `patchState`로 넣어요. 앞 요청이 끝난 뒤에, 증명하기 전에 저장돼요. 두 번 돌아도 같은 값이어야 해요(그래서 `??`).
+회로의 인자라면 `patchState`로 넣어요. 앞 요청이 끝난 뒤에, 증명하기 전에 저장돼요. 비밀은 하나만 두지 말고 **그 약속의 이름 아래에 하나씩** 남겨요. 지갑에서 거절했거나 탭이 닫힌 뒤 값을 바꿔 다시 눌러도 앞의 비밀이 지워지지 않아야 해요. 거절한 요청이 늦게 체인에 들어갈 수 있고, 그때 계약에는 앞의 약속이 있어요.
 
 ```ts
 // recipe: secret-in-a-call
-const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) };
-const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bid: s.bid ?? next }) }).vote(await commit(next));
+const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) }, sealed = await commit(next);
+const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bids: { ...s.bids, [String(sealed)]: next } }) }).vote(sealed);
 ```
+
+열 때는 계약의 원장에 있는 약속으로 찾아요: `(await cg.vault.open(contractAddress, 'bid')).bids[String(원장의 약속)]`. 다 연 뒤에 지우세요.
 
 **witness가 없는 계약인데 사람마다 비밀이 있을 때.** 그래도 `privateStateId`를 주고 비밀을 그 안에 넣어요. witness가 없는 회로는 비공개 상태를 그대로 돌려주니, 호출해도 비밀은 그대로예요(진짜 midnight-js로 확인했어요).
 
@@ -537,7 +539,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
    - (호출만의 이야기예요. 배포는 표시도 거절한 것도 파일에 들어가요.) 아직 확인 중이던 요청은 어느 요청인지와 누른 시각까지 실려요. 복구한 기기는 그 요청이 끝날 때까지 이어서 확인해요. 체인에 아직 없으면 **같은 요청을 다시 눌러** 같은 거래를 이어서 보낼 수 있어요(I152. 스스로는 안 보내요). 들어간 뒤에는 그 요청만 한 번 멈추고 다른 요청은 보내요. 지갑이 거절한 요청도 실려서, 복구한 기기가 똑같이 지켜봐요(I151). "결과를 아무도 못 들은 요청"이라는 표시(I50)는 파일에 싣지 않아요. 표시만 있으면 데이터는 싣고(그 요청이 돌려준 값은 안 실려요), 어느 데이터에 그런 요청이 있었는지만 적어서(`untold`) 만든 기기와 복구한 기기의 문장이 둘 다 말해요. **그래도 복구한 기기는 그 요청을 모르니, 같은 요청을 누르면 멈추지 않고 한 번 더 가요.** 데이터를 싣지 못하는 것은 이 기기에서 요청을 만들고 있는 동안(지갑에 넘기기 전)뿐이고, 그렇게 말해요(`previous-call-open`·`backup-partial`).
    - 실린 요청은 새 기기가 다시 보내지 않아요. 체인에 보이면 저장하고, 기한이 지나면 버려요.
 11. **복구 코드를 바꾸는 길이 없어요.** 코드가 새면 그 코드로 만든 파일을 지우게 하세요. 잃은 기기를 주운 사람은 그 기기의 코드를 알 수 있지만, 데이터를 보려면 그 기기나 파일이 있어야 해요. 코드를 잊었어도 백업을 준비한 기기가 있으면 거기서 백업 버튼을 눌러 다시 볼 수 있어요(`showCode`가 다시 불려요. 앱이 화면을 주지 않았으면 결과의 `code`에 있어요). 파일만 남고 코드가 없으면 아무도 못 열어요.
-12. 백업과 복구는 네트워크가 있어야 해요(파일이 어느 망의 것인지 인덱서에 물어요). `@proof-kit/call-guard/portable`로 앱이 정한 비밀번호를 써서 만든 파일은 `restoreBackup()`이 열지 않아요. 256MB가 넘는 파일도 열지 않아요.
+12. 백업과 복구는 네트워크가 있어야 해요(파일이 어느 망의 것인지 인덱서에 물어요). `@proof-kit/call-guard/portable`로 앱이 정한 비밀번호를 써서 만든 파일은 `restoreBackup()`이 열지 않아요. 파일이 아주 커서 브라우저의 메모리가 모자라면 끝까지 읽지 못했다고 말해요. 깨졌다고는 하지 않아요.
 
 ## 시험
 
