@@ -4,6 +4,7 @@
 // cancelled never goes, however late the proof or the wallet answers and whichever tab cancelled it; what was handed over
 // cannot be cancelled. Exactly one of the two, decided in the journal under one lock.
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -212,6 +213,19 @@ console.log('5. what cannot be cancelled, and what is left behind');
     assert.equal((await a.cancel(K, { id: e.id })).cancelled, true); assert.ok((await p).e instanceof CallCancelledError); (w.j as any)[broken] = was; w.let('prove'); await sleep(20); assert.deepEqual(w.books(), [0, 0], 'a late proof sends nothing'); await a.reconcile(); assert.ok((await a.press()).v);
   }
   ok('a journal that takes or gives nothing, and the guard that runs the call: cancelled, the late proof sends nothing, and the next press goes');
+}
+{ // I325: the call goes a step on at the very moment its cancel cannot be written: it asks this guard as well, and does not go
+  const w = world({ hang: ['prove'] }); const a = w.guard(); const p = a.press(); await w.at('prove'); const e = (await w.entry())!, put = w.j.put.bind(w.j); let fail!: () => void; const failing = new Promise<void>((r) => { fail = r; });
+  (w.j as any).put = async (x: JournalEntry) => { if (x.cancelled) { await failing; throw new Error('EIO'); } return put(x); }; const remove = w.j.remove.bind(w.j); (w.j as any).remove = async () => { throw new Error('EIO'); }; const c = a.cancel(K, { id: e.id }); await sleep(5); w.let('prove'); await sleep(20); /* (it waits for the decision) */ fail();
+  assert.equal((await c).cancelled, true); assert.ok((await p).e instanceof CallCancelledError); await sleep(20); assert.deepEqual(w.books(), [0, 0], 'it was said to be stopped, and it went'); Object.assign(w.j, { put, remove }); await a.reconcile(); assert.ok((await a.press()).v);
+  ok('a cancel that cannot be written while the call goes a step on: it is not sent');
+}
+{ // I325: once it is written that it goes, this guard's word alone is not enough: the journal cannot be read, so nothing is claimed, and it goes
+  const w = world(); const a = w.guard(), reads = new AsyncLocalStorage<boolean>(), put = w.j.put.bind(w.j), get = w.j.get.bind(w.j); let c: Promise<any> | undefined;
+  (w.j as any).get = async (k: string) => { if (reads.getStore()) throw new Error('EIO'); if (c) await sleep(30); return get(k); };
+  (w.j as any).put = async (x: JournalEntry) => { await put(x); if (x.phase === 'submitting' && !c) { c = reads.run(true, () => a.cancel(K, { id: x.id })); c.catch(() => {}); } };
+  assert.ok((await a.press()).v); await assert.rejects(c!, /EIO/, 'said to be stopped, and it went'); assert.deepEqual(w.books(), [1, 1]);
+  ok('a cancel right after the write that it goes, and the journal cannot be read: nothing is claimed, and it goes');
 }
 { // its entry vanished while it was proved (site data cleared): not sent, and not written anew
   const w = world({ hang: ['prove'] }); const a = w.guard(); const p = a.press(); await w.at('prove'); (w.j as MemoryJournalStore).m.clear(); w.let('prove');

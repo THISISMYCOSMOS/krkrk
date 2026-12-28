@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import { ACCOUNT, ACTS, KEY, OTHER, PayDevice, SPEC, World, block, codeOf, edit, expire, rejected, sentence, until, wait, type Act, type Fault, type Page } from './situations.fixture.ts';
 import { NEXT_KEY } from '../start/authority.ts';
 import { SAY } from '../start/advice.ts';
+import { MemoryJournalStore } from '../src/journal/memory.ts';
+import { createGuardCore } from '../src/guard.ts';
+import { nodeLiveness } from '../src/lock/owner.ts';
+import { toldLog, type ToldRow, type ToldStore } from '../src/told.ts';
 import { goLockOf } from '../src/journal.ts';
 import { nameOf } from './authority.fixture.ts';
 import { DEPLOY } from './situations.fixture.ts';
@@ -43,8 +47,13 @@ test('I320: pressed again and stopped before it goes: the envelope says again wh
 });
 test('I320: stopped because its envelope could not be written: the record that did go is never taken for one that was stopped', async () => {
   const x = await begin('deploy'), { w } = x; x.f.submit = () => { throw rejected(); }; await x.press(); x.calm(); const { id } = (await x.p.d.deploys.list()).entries[0];
-  w.p.shelf.mode = 'error'; const r = await x.press(); assert.equal(r.status, 'not-sent', codeOf(r)); w.p.shelf.mode = 'up'; const k: any = await x.p.s.vault.record('backup'); assert.ok(!k.stopped?.includes(id), 'a restore here would leave it out');
+  let struck = false; x.f.prove = { then: (a: any, b: any) => { struck = true; w.p.shelf.mode = 'error'; /* (it was well when the press looked) */ return Promise.resolve().then(a, b); } } as any; const r = await x.press(); assert.ok(struck); assert.equal(r.status, 'not-sent', codeOf(r)); assert.equal(r.advice.code, 'backup-first'); x.f.prove = undefined; w.p.shelf.mode = 'up'; const k: any = await x.p.s.vault.record('backup'); assert.ok(!k.stopped?.includes(id), 'a restore here would leave it out');
   assert.ok((await x.press()).ok); await w.p.allHeld(); await x.end(); w.stop();
+});
+test('I320: files saved by hand: the file of a payment, saved while the deployment is pressed again, is not taken for one that holds it', async () => {
+  const x = new X(act('deploy'), cell()), { w } = x; w.settleMs = 30_000; x.p = await w.page(undefined, { store: false }); const { s } = x.p; w.code = await w.p.ready(s); x.f.submit = () => { throw rejected(); }; assert.equal((await x.press()).status, 'refused'); x.calm(); // (its file was saved, and holds the refused one)
+  const save = async (during?: () => Promise<void>) => { const r = await s.setUpBackup({ saveFile: async (f) => { w.p.files.push(await f.text()); await during?.(); } }); assert.ok(r.ok); }; w.p.saves = false; s.needs.length = 0; const paid = act('pay').press(w, x.p, 1); await until('the payment waits', () => s.needs.length === 1);
+  let again!: Promise<any>; await save(async () => { again = x.press(); await until('the deployment waits', () => s.needs.length === 2); }); assert.ok((await paid).ok); await until('asked once more', () => s.needs.length === 3); await save(); assert.ok((await again).ok); await w.p.allHeld(); w.stop();
 });
 
 // ---------------------------------------------------------------- I321
@@ -55,6 +64,11 @@ for (const row of ['call', 'deploy']) for (const [how, set] of REFUSED) test(`I3
   const x = await reminded(row), { w, p } = x; set(x); assert.equal((await x.press()).ok, false); x.calm(); const file: any = await p.s.makeBackup(); assert.ok(file.ok); w.code = file.code; await wait(20); assert.equal(p.s.notices.at(-1) ?? null, null, 'the file holds all there is');
   await wait(50); const before = new Set(w.all()), r = await x.press(); if (!r.ok) assert.equal(r.status, 'already-done', codeOf(r)); await wait(1_500); const its = w.all().filter((id) => !before.has(id)); assert.equal(its.length, 1);
   const held = JSON.stringify(await envelope(x, await file.file.text())); assert.ok(!held.includes(its[0])); assert.match(String(p.s.notices.at(-1)), /^backup-(stale|missing)$/, 'nothing is said of a file that knows nothing of it'); w.stop();
+});
+for (const row of ['call', 'deploy']) test(`I321: ${row} refused and in the file, another device goes on with that file and presses it again: the file does not hold what went there`, async () => {
+  const x = await reminded(row), { w, p } = x; x.f.submit = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.calm(); const file: any = await p.s.makeBackup(); assert.ok(file.ok); w.code = file.code; const text = await file.file.text(); p.s.stop(); p.closed = true;
+  const q = await w.page(new PayDevice(w.bank), { store: false, opts: { backup: 'remind' }, timing: x.a.timing }); w.disks.set(q.d, new Map()); const back = await q.s.restoreBackup(text, w.code); assert.ok(back.ok, back.advice.text); x.p = q; await x.a.prep(w, q, false); await wait(50); assert.equal(q.s.notices.at(-1) ?? null, null, 'the file holds all there is');
+  const before = new Set(w.all()), r = await x.press(); assert.ok(r.ok, codeOf(r)); await wait(1_500); assert.equal(w.all().filter((id) => !before.has(id)).length, 1); assert.match(String(q.s.notices.at(-1)), /^backup-(stale|missing)$/, 'nothing is said of a file that knows nothing of it'); w.stop();
 });
 
 // ---------------------------------------------------------------- I322
@@ -73,6 +87,26 @@ for (const row of ROWS) for (const tabs of [false, true]) {
     const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); /* (nobody reads `recovered`: for a key that is hearing it) */ const l = await other(x), rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); x.w.stop();
   });
 }
+/** The guard alone, as ./start makes it: pages over one journal, and what they tell each other of what was told. */
+function bare(store?: ToldStore) {
+  const j = new MemoryJournalStore(), landed = new Set<string>(), w = { j, landed, votes: 0n, sent: 0, lands: false, press: (g: any, pressed?: any) => g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], ...(pressed ? { pressed } : {}) }).then((v: any) => ({ v }), (e: any) => ({ e })), left: async () => (await j.list()).entries.length,
+    page(log = toldLog(store)) { return Object.assign(createGuardCore({ privateStateProvider: { get: async () => ({ votes: w.votes }), set: async (_: string, x: any) => { w.votes = x.votes; } }, midnightProvider: { submitTx: async (f: any) => { w.sent++; if (!w.lands) throw new Error('Remote API shut down'); landed.add(f.id); return f.id; } } } as any, {
+      journal: j, liveness: nodeLiveness(), waitMs: 60, pollMs: 2, refusedSettleMs: 0, holdUntold: true, tellLater: true, toldLog: log, chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => landed.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } },
+      sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { votes: w.votes + 1n }, unprovenTx: { id: `ab${w.sent}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, y: any) => p.midnightProvider.submitTx(y.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) },
+    } as any), { log }); },
+    /** One that landed while nobody looked. */ async cut() { const { e } = await w.press(w.page()); assert.ok(e); w.lands = true; landed.add('ab0'); } };
+  return w;
+}
+const heldBack = (r: any) => assert.equal(r.e?.settled?.reason, 'landed-untold', String(r.e ?? 'sent'));
+test('I322: the marker of a landed request stays until the app has the answer that tells of it: another press before that does not clear it, and a page that dies then loses nothing', async () => {
+  const w = bare(); await w.cut(); const a = w.page(); heldBack(await w.press(a)); heldBack(await w.press(a)); /* (both answers are here, and the app has not seen them) */ assert.equal(await w.left(), 1, 'the marker stays');
+  const b = w.page(), three = await w.press(b); heldBack(three); assert.equal(w.sent, 1); await b.told(three.e)!(); assert.equal(await w.left(), 0); assert.ok((await w.press(b)).v); assert.equal(w.sent, 2);
+});
+test('I322: that it was told cannot be written down: its marker stays, and a press of another tab that is on its way finds it', async () => {
+  const rows: ToldRow[] = []; let full = true; const w = bare({ read: async () => rows, add: async (r) => { if (full) throw new Error('the disk is full'); rows.unshift(r); } }); await w.cut(); const a = w.page(), b = w.page(), before = b.log.press(); await wait(2);
+  const one = await w.press(a); heldBack(one); await a.told(one.e)!(); assert.equal(await w.left(), 1, 'the marker stays'); heldBack(await w.press(b, before)); assert.equal(w.sent, 1);
+  full = false; const c = w.page(), two = await w.press(c); heldBack(two); await c.told(two.e)!(); assert.equal(await w.left(), 0); assert.equal(rows.length, 1); heldBack(await w.press(b, before)); await wait(2); assert.ok((await w.press(b)).v);
+});
 
 // ---------------------------------------------------------------- I323
 /** The key of this contract is the one the chain takes, no key is on its way any more, and a new replacement can be made. */
