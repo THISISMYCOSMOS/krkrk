@@ -1062,6 +1062,11 @@ export const SAY = {
     ko: '이 페이지는 이 앱의 예전 판이에요. 이 기기의 데이터는 이미 새 판에 맞게 바뀌었어요. 그래서 보내지도 바꾸지도 않았어요. 이 페이지를 새로 고쳐 주세요.',
     en: 'This page is an older version of this app, and the data on this device already belongs to the newer one. So nothing was sent and nothing changed. Please reload this page.',
   },
+  /** I359: 'backup-unreadable', of a file picked by hand: not that it is damaged. */
+  fileUnread: {
+    ko: '이 파일을 끝까지 읽지 못해서 아무것도 바꾸지 않았어요. 파일이 깨졌다는 뜻은 아니니 지우지 말고, 다시 골라 보세요. 파일이 아주 크면 메모리가 넉넉한 컴퓨터나 다른 브라우저에서 해 주세요.',
+    en: 'This file could not be read to its end, so nothing was changed. That does not mean it is damaged, so please keep it and pick it once more. If it is very big, use a computer with more memory or another browser.',
+  },
   /** I331. */
   olderFile: {
     ko: '이 백업은 이 앱의 예전 판에서 만든 것이라 지금 판은 읽을 수 없어요. 파일은 깨지지 않았고, 아무것도 바꾸지 않았어요. 지금 판에서 만든 백업이 있으면 그것으로 복구하고, 없으면 이 백업을 지우지 말고 앱 운영자에게 알려 주세요.',

@@ -154,7 +154,7 @@ let fileMid: File; const B = device(io, 'B');
 // ---- 5. what a person can get wrong; nothing changes, one recommendation each
 {
   const D = device(io), d = await D.open(); await newcomer(d, SPEC, 'other'); const before = JSON.stringify([await state(d), (await D.db.keys().all()).filter((k) => !k.includes('cg~r~'))]);
-  const text = await fileA!.text(), foreign = await drawCode(), film = { size: 3e9, read: 0, slice() { this.read++; return { text: async () => '' }; }, async text() { this.read++; return ''; } }, rows: [string, unknown, unknown, AdviceCode][] = [
+  const text = await fileA!.text(), foreign = await drawCode(), film = { size: 3e9, read: 0, slice() { return { text: async () => '' }; }, async text() { this.read++; return ''; } }, rows: [string, unknown, unknown, AdviceCode][] = [
     ['a typing mistake', fileA!, codeA.replace(/^./, (c) => (c === '7' ? '8' : '7')), 'backup-code-typo'], ['no code', fileA!, '', 'backup-code-typo'], ['no code at all', fileA!, undefined, 'backup-code-typo'],
     ["another file's code", fileA!, foreign, 'backup-code-other'], ['a damaged file', new File([text.replace(/("data\\":\\")(.{40})/, (_m, p, q) => p + [...q].reverse().join(''))], 'x.cgbackup'), codeA, 'backup-code-other'],
     ['a cut-off file', new File([text.slice(0, -200)], 'x.cgbackup'), codeA, 'backup-unreadable'], ['a picture', new File([new Uint8Array(4000)], 'x.png'), codeA, 'backup-unreadable'], ['an empty file', new File([], 'x'), codeA, 'backup-unreadable'],

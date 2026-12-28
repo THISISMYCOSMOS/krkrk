@@ -169,15 +169,11 @@ export interface BackupDeps {
 type Fresh = { v: 1; made: Record<string, { address: string; hash: string; was?: unknown }> };
 
 const HEAD = '"call-guard-backup"';
-const MAX_BYTES = 256 * 1024 * 1024;
-/** The file as text; null: not a backup file (told from its first bytes, so a film picked by mistake is not read), or it cannot be read. */
-async function contentOf(file: unknown): Promise<string | null> {
-  try {
-    if (typeof file === 'string') return file.slice(0, 300).includes(HEAD) ? file.replace(/^\uFEFF/, '') : null;
-    const f = file as Blob;
-    if (typeof f?.text !== 'function' || f.size > MAX_BYTES || !(await f.slice(0, 300).text()).includes(HEAD)) return null;
-    return await f.text();
-  } catch { return null; }
+/** The file as text; null: not a backup file (told from its first bytes, so a film picked by mistake is not read); unread: it is one, or nobody can say, and it cannot be read to its end (too big for this browser, or gone meanwhile: I359). */
+async function contentOf(file: unknown): Promise<string | null | { unread: unknown }> {
+  if (typeof file === 'string') return file.slice(0, 300).includes(HEAD) ? file.replace(/^\uFEFF/, '') : null;
+  const f = file as Blob | null | undefined; if (typeof f?.text !== 'function' || typeof f.slice !== 'function') return null;
+  try { return (await f.slice(0, 300).text()).includes(HEAD) ? await f.text() : null; } catch (error) { return { unread: error }; }
 }
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash && !r.refusedOnly ? [r.carriedHash] : [])]])) });
@@ -1016,7 +1012,7 @@ export function createBackups(d: BackupDeps) {
     let writes = false;
     try {
       const text = await contentOf(file);
-      if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) };
+      if (text === null) return { ok: false, advice: say({ code: 'backup-unreadable' }) }; if (typeof text !== 'string') return { ok: false, advice: say({ code: 'backup-unreadable', what: 'fileUnread' }), error: text.unread };
       const code = await readCode(typed);
       if (code === null) return { ok: false, advice: say({ code: 'backup-code-typo' }) };
       // a request that is over on the chain, and that nobody here has looked at yet, holds nothing up (I271)

@@ -206,5 +206,13 @@ test('I358: a first state that a request was made on is not taken for one nobody
   const r = await q.s.restoreBackup(null, x.w.code); assert.equal(r.advice.code, 'backup-parted'); assert.equal((await stateOf(q)).secret, 'new'); x.w.stop();
 });
 
+// ---------------------------------------------------------------- I359: a backup file that is too big, or that cannot be read to its end
+test('I359: a file of more than 256 MB that is a whole backup is opened; one this browser cannot read to its end is not called damaged', async () => {
+  const x = await begin('call'); assert.ok((await x.press()).ok); await wait(100); const made = await x.p.s.makeBackup(); assert.ok(made.ok); const text = await made.file.text(), blob = (more: object) => ({ size: 300 * 1024 * 1024, slice: (a: number, b: number) => ({ text: async () => text.slice(a, b) }), text: async () => text, ...more }) as unknown as Blob;
+  const at = async (f: Blob) => { const q = await x.w.page(new PayDevice(x.w.bank, x.w.deploys)); return q.s.restoreBackup(f, x.w.code); }, own = [SAY.fileUnread?.ko, SAY.fileUnread?.en];
+  assert.equal((await at(blob({}))).advice.code, 'restored'); for (const f of [blob({ text: async () => { throw new RangeError('Invalid string length'); } }), blob({ slice: () => ({ text: async () => { throw new Error('the file is gone'); } }) })]) { const r = await at(f); assert.equal(r.advice.code, 'backup-unreadable'); assert.ok(own.includes(r.advice.text), r.advice.text); }
+  const film = { size: 3e9, read: 0, slice: () => ({ text: async () => 'RIFF' }), async text() { this.read++; return ''; } }; assert.ok(!own.includes((await at(film as unknown as Blob)).advice.text)); assert.equal(film.read, 0, 'a film is not read'); x.w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`says: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
