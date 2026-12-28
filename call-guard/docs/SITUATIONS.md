@@ -1368,6 +1368,128 @@
 | 89 | `b.key.t-both` 지킴 |
 | 90 | `b.deploy.t-both` 지킴 |
 | 91 | `b.first.p-device` 지킴, `b.call.s-wiped` 지킴 |
+| 92 | `n.call.p-tab` 지킴, `x.node.procs` 지킴 |
+| 93 | `n.call.p-tab` 지킴, `x.node.procs` 지킴 |
+| 94 | `n.first.p-tab` 지킴 |
+| 95 | `n.call.p-device` 지킴 |
+| 96 | `x.node.procs` 지킴, `n.restore.p-tab` 지킴 |
+| 97 | `x.node.procs` 지킴, `n.restore.cut-before` 지킴 |
+| 98 | `n.call.t-frozen` 지킴, `x.node.procs` 지킴 |
+| 99 | `x.node.procs` 지킴 |
+| 100 | `n.call.p-tab` 지킴 |
+| 101 | `b.call.p-account` 지킴, `n.call.p-account` 지킴 |
+| 102 | `b.plain.p-device` 지킴, `n.plain.p-device` 지킴 |
+| 103 | `b.key.s-fail` 지킴, `n.key.s-fail` 지킴 |
+| 104 | `b.key.v-silent` 지킴, `b.key.w-silent` 지킴 |
+| 105 | `b.key.a-over` 지킴, `n.key.a-over` 지킴 |
+| 106 | `b.first.t-over` 지킴, `b.first.c-index` 지킴 |
+| 107 | `b.deploy.p-device` 지킴, `b.pay.p-device` 지킴, `b.steps.p-device` 지킴 |
+| 108 | `b.call.cut-landed` 지킴, `b.result.cut-landed` 지킴 |
+| 109 | `b.call.a-types` 지킴, `b.backup.a-types` 지킴 |
+| 110 | `b.call.power` 지킴, `b.recover.power` 지킴 |
+| 111 | `b.call.s-fail` 지킴 |
+| 112 | `b.first.c-other` 지킴, `n.first.c-other` 지킴 |
+| 113 | `b.steps.w-lied-late` 안 지킴, `b.steps.w-lied` 지킴 |
+| 114 | `b.restore.p-device` 지킴 |
+| 115 | `x.api.open` 지킴 |
+| 116 | `b.call.a-types` 지킴 |
+| 117 | `n.call.a-nfc` 지킴, `b.adopt.a-nfc` 지킴 |
+| 118 | `b.call.c-index` 지킴 |
+| 119 | `x.docs.claims` 지킴 |
+| 120 | `b.backup.p-device` 지킴, `b.backup.t-both` 지킴 |
+| 121 | `b.adopt.a-over` 지킴, `b.adopt.p-same` 지킴 |
+| 122 | `b.call.p-fresh` 지킴, `n.call.p-fresh` 지킴 |
+| 123 | `b.call.a-over` 지킴 |
+| 124 | `b.first.p-spell` 지킴, `b.call.p-spell` 지킴 |
+| 125 | `b.call.p-diff` 지킴, `b.first.p-diff` 지킴 |
+| 126 | `b.first.c-new` 지킴, `b.call.t-frozen` 지킴 |
+| 127 | `b.call.a-types` 지킴, `n.call.a-types` 지킴 |
+| 128 | `b.call.t-frozen` 지킴, `b.recover.s-fail` 지킴, `b.first.c-new` 지킴 |
+| 129 | `b.call.c-new` 지킴, `n.call.c-new` 지킴 |
+| 130 | `b.restore.s-fail` 지킴, `b.call.s-fail` 지킴 |
+| 131 | `b.call.c-part` 지킴, `b.recover.c-part` 지킴 |
+| 132 | `b.first.c-other` 지킴, `b.recover.s-fail` 지킴 |
+| 133 | `b.call.c-node` 지킴, `b.call.c-new` 지킴 |
+| 134 | `b.backup.s-fail` 지킴, `b.backup.t-over` 지킴 |
+| 135 | `b.call.c-index` 지킴, `b.recover.c-index` 지킴 |
+| 136 | `b.call.w-gone` 지킴 |
+| 137 | `b.call.v-dust` 지킴 |
+| 138 | `b.call.c-node` 지킴 |
+| 139 | `b.steps.t-both` 지킴, `b.steps.p-same` 지킴 |
+| 140 | `b.first.s-fail` 지킴 |
+| 141 | `b.backup.s-fail` 지킴 |
+| 142 | `x.docs.claims` 지킴 |
+| 143 | `n.first.t-over` 지킴, `x.docs.node` 지킴 |
+| 144 | `b.call.p-device` 지킴, `b.backup.p-device` 지킴 |
+| 145 | `b.backup.p-device` 지킴 |
+| 146 | `b.backup.p-tab` 지킴 |
+| 147 | `b.backup.c-index` 지킴, `b.backup.s-fail` 지킴 |
+| 148 | `b.backup.p-device` 지킴 |
+| 149 | `b.backup.s-fail` 지킴 |
+| 150 | `b.backup.t-both` 지킴 |
+| 151 | `b.backup.t-late` 지킴 |
+| 152 | `b.backup.t-over` 지킴 |
+| 153 | `b.recover.w-lied` 지킴, `x.harness.models` 지킴 |
+| 154 | `b.adopt.s-old` 지킴, `n.adopt.s-old` 지킴 |
+| 155 | `b.first.s-old` 지킴 |
+| 156 | `n.call.t-frozen` 지킴, `n.call.p-account` 지킴 |
+| 157 | `b.backup.p-device` 지킴, `n.backup.p-device` 지킴 |
+| 158 | `b.recover.s-fail` 지킴 |
+| 159 | `x.harness.models` 지킴 |
+| 160 | `b.restore.p-device` 지킴, `b.recover.p-device` 지킴 |
+| 161 | `b.backup.t-over` 지킴 |
+| 162 | `b.restore.p-device` 지킴 |
+| 163 | `b.first.t-over` 지킴, `b.recover.t-over` 지킴 |
+| 164 | `b.adopt.t-both` 지킴 |
+| 165 | `b.steps.t-late` 지킴, `b.steps.p-tab` 지킴 |
+| 166 | `b.steps.p-diff` 지킴 |
+| 167 | `b.steps.w-lied` 지킴 |
+| 168 | `b.cancel.t-late` 지킴, `x.api.release` 지킴 |
+| 169 | `b.call.t-over` 지킴, `x.api.window` 지킴 |
+| 170 | `x.api.window` 지킴 |
+| 171 | `b.call.v-dust` 지킴 |
+| 172 | `b.deploy.w-lied` 지킴, `b.deploy.p-tab` 지킴 |
+| 173 | `b.steps.c-part` 지킴, `b.steps.c-index` 지킴 |
+| 174 | `b.adopt.s-old` 지킴, `x.api.scope` 지킴 |
+| 175 | `b.first.c-other` 지킴, `b.backup.c-other` 지킴 |
+| 176 | `n.call.t-frozen` 지킴 |
+| 177 | `b.first.c-new` 지킴 |
+| 178 | `b.recover.c-index` 지킴 |
+| 179 | `b.call.p-account` 지킴, `b.call.w-gone` 지킴 |
+| 180 | `b.restore.s-fail` 지킴, `x.harness.models` 지킴 |
+| 181 | `x.harness.models` 지킴 |
+| 182 | `b.backup.p-device` 지킴, `n.backup.p-device` 지킴 |
+| 183 | `b.restore.p-device` 지킴, `b.backup.p-device` 지킴 |
+| 184 | `b.restore.t-both` 지킴 |
+| 185 | `b.call.t-over` 지킴, `b.backup.t-over` 지킴 |
+| 186 | `b.backup.t-over` 지킴 |
+| 187 | `b.backup.s-wiped` 지킴, `n.backup.s-wiped` 지킴 |
+| 188 | `b.backup.p-same` 지킴 |
+| 189 | `n.backup.s-fail` 지킴 |
+| 190 | `x.docs.node` 지킴, `x.docs.run` 지킴 |
+| 191 | `x.node.procs` 지킴 |
+| 192 | `b.recover.cut-after` 지킴, `b.recover.t-over` 지킴 |
+| 193 | `b.first.t-over` 지킴 |
+| 194 | `b.recover.s-fail` 지킴, `n.recover.s-fail` 지킴 |
+| 195 | `b.recover.p-tab` 지킴 |
+| 196 | `n.recover.cut-landed` 지킴, `b.result.p-device` 지킴 |
+| 197 | `b.pay.cut-after` 지킴 |
+| 198 | `b.call.w-refuse` 지킴, `b.call.p-tab` 지킴 |
+| 199 | `b.recover.c-part` 지킴, `b.recover.s-fail` 지킴 |
+| 200 | `n.call.t-frozen` 지킴 |
+| 201 | `x.api.open` 지킴 |
+| 202 | `b.call.p-account` 지킴, `b.call.t-over` 지킴 |
+| 203 | `b.call.a-over` 지킴 |
+| 204 | `x.api.release` 지킴 |
+| 205 | `b.call.s-fail` 지킴 |
+| 206 | `b.backup.s-fail` 지킴 |
+| 207 | `b.plain.t-late` 지킴, `b.result.t-late` 지킴 |
+| 208 | `b.restore.s-fail` 지킴 |
+| 209 | `b.recover.w-lied` 지킴 |
+| 210 | `n.call.s-fail` 지킴 |
+| 211 | `b.pay.cut-before` 지킴 |
+| 212 | `b.backup.s-wiped` 지킴, `b.restore.p-device` 지킴 |
+| 213 | `b.backup.t-both` 지킴 |
 
 ## 권고 코드의 문장
 
