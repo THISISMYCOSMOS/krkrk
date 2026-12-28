@@ -1,0 +1,13 @@
+// Criterion 13: every test file that docs/status/cells.json names, run with its lines kept (ok [cell] hits=n), and the faults of the situation table (REDDENS <fault> <cell>).
+//   node test/measure/c13.ts [test/... | mutants] [--part 1/3] [--smoke]       no devnet; beside anything. The run `never-review` is another session's (docs/status/MEASURE.md).
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { PKG, measure, type RunDef } from './lib.ts';
+const cells = Object.values(JSON.parse(readFileSync(path.join(PKG, 'docs/status/cells.json'), 'utf8')).cells as Record<string, { status: string; test?: string }>), files = [...new Set(cells.map((c) => c.test).filter((t): t is string => !!t))].sort(), smoke0 = process.argv.includes('--smoke');
+/** The commands of `npm test` that run the file (a big one is split there), without those that slow the machine down on purpose. */
+const TESTS = (JSON.parse(readFileSync(path.join(PKG, 'package.json'), 'utf8')).scripts.test as string).split('&&').map((s) => s.trim().split(/\s+/));
+const own = (f: string) => { const c = TESTS.filter((w) => w[0] === 'node' && w[1] === f); return c.length ? c : [['node', f]]; };
+const runs: RunDef[] = files.map((f) => ({ run: f, scripts: [], zero: 'failed', steps: (smoke) => own(f).slice(0, smoke ? 1 : undefined).map((cmd) => ({ id: cmd.slice(1).join(' '), cmd, minutes: 30, read: (out, exit) => ({ counts: { failed: exit ? 1 : 0, lines: [...out.matchAll(/^(?:ok|RED|LIMIT .+?) \[[\w.-]+\] hits=\d+/gm)].length }, ...(exit ? { red: `exit ${exit}: ${out.trim().split('\n').slice(-2).join(' / ').slice(0, 300)}` } : {}) }) })) }));
+runs.push({ run: 'mutants', scripts: ['test/situations.mutants.ts'], zero: 'failed', steps: (smoke) => { const ids = [...spawnSync(process.execPath, ['test/situations.mutants.ts', '--check-sites'], { cwd: PKG, encoding: 'utf8' }).stdout.matchAll(/^(Q\d+): ok$/gm)].map((m) => m[1]); return (smoke ? ids.slice(1, 2) : ids).map((id) => ({ id, cmd: ['node', 'test/situations.mutants.ts', '--only', id], minutes: 40, read: (out, exit) => { const n = new Set([...out.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])).size; return { counts: { planted: 1, reddened: n, failed: id !== 'Q0' && !n ? 1 : 0 }, ...(id !== 'Q0' && !n ? { red: `no cell went red (exit ${exit})` } : {}) }; } })); } });
+const some = process.argv.slice(2).some((a) => !a.startsWith('--')); await measure(13, 'test/measure/c13.ts', smoke0 && !some ? runs.filter((r) => ['test/settle.unit.ts', 'test/told.unit.ts', 'mutants'].includes(r.run)) : runs);

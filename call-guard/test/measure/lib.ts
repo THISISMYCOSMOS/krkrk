@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { CRITERIA, Where, record, unmet } from '../done.ts';
+import { CRITERIA, Where, depsOf, record, unmet } from '../done.ts';
 
 export const PKG = path.resolve(import.meta.dirname, '..', '..'), WORK = process.env.MEASURE_WORK ?? '/home/user/measure-work';
 export type Counts = Record<string, number>;
@@ -67,7 +67,7 @@ export async function measure(criterion: number, file: string, runs: RunDef[], a
   for (const n of names) if (!runs.some((r) => r.run === n)) throw new Error(`${n}: one of ${runs.map((r) => r.run).join(', ')}`);
   for (const def of runs.filter((r) => !names.length || names.includes(r.run))) {
     const steps = await def.steps(smoke); if (args.includes('--list')) { for (const s of steps) console.log(`${criterion} ${def.run} ${s.id}: ${s.cmd.join(' ')}`); continue; }
-    const need = c.needs.find((x) => (x.run.endsWith(':') ? def.run.startsWith(x.run) : x.run === def.run)), command = `node ${file} ${def.run}${def.scripts.length ? `, which runs ${def.scripts.join(' ')}` : ''}`, covers = w.covers(need?.deps ?? c.deps, command).hash;
+    const need = c.needs.find((x) => (x.run.endsWith(':') ? def.run.startsWith(x.run) : x.run === def.run)), command = `node ${file} ${def.run}${def.scripts.length ? `, which runs ${def.scripts.join(' ')}` : ''}`, covers = w.covers(depsOf(c, def.run), command).hash;
     mkdirSync(dir, { recursive: true }); const name = `${String(criterion).padStart(2, '0')}-${def.run.replace(/[^\w.-]+/g, '-')}`, jsonl = path.join(dir, `${String(criterion).padStart(2, '0')}-${(def.share ?? def.run).replace(/[^\w.-]+/g, '-')}.jsonl`);
     const rows = (): Row[] => (existsSync(jsonl) ? readFileSync(jsonl, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as Row).filter((r) => r.covers === covers) : []);
     for (const [at, s] of steps.entries()) {
