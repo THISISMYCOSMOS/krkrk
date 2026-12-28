@@ -208,14 +208,27 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
 
 // ---- 12. killed before every one of its writes and hand-overs
 {
-  let cuts = 0; const at: string[] = [];
+  let cuts = 0, never = 0; const at: string[] = [];
   for (const when of ['now', 'later', 'never'] as const) for (let cut = 0; ; cut++) {
     const w = world(when !== 'now'), s = await w.open(), life = w.d.life; life.at = life.steps.length + cut; const p = pay(s); if (when === 'later') await until(() => life.dead || (Object.keys(w.io.read().mempool).length > 0 && (block(w.io), true)));
-    await p; const dead = life.dead; if (dead && when === 'now') at.push(life.steps.at(-1)!); s.stop(); const t = await w.again(); assert.ok(t.recovered.every((r) => r.payment && r.outcome !== 'dropped'), `${when}, cut ${cut}: a payment that can still be sent on is not said to be over`); edit(w.io, (x) => { x.landOnSubmit = true; });
+    await p; const dead = life.dead; if (dead && when === 'now') at.push(life.steps.at(-1)!); s.stop(); const t = await w.again(), rows = t.recovered.map((r) => r.advice.code); assert.ok(t.recovered.every((r) => r.payment));
+    // I319: what the wallet never had is said to be not made; what it may have had is not said to be over
+    if (w.d.handed.length || life.steps.slice(-2).join() === 'pays put submitting,store' /* written down that it goes now, and it did not: nobody can tell */) assert.ok(!rows.includes('did-not-land'), `${when}, cut ${cut}: ${rows}`); else { assert.ok(rows.every((x) => x === 'did-not-land'), `${when}, cut ${cut}, at ${life.steps.at(-1)}: ${rows}`); never += rows.length; }
+    edit(w.io, (x) => { x.landOnSubmit = true; });
     const r = await pay(t); assert.ok(r.ok || r.status === 'already-done', `${when}, cut ${cut}: one press after it is enough: ${why(r)}`); assert.equal(w.bob(), 5n, `${when}, cut ${cut}`); assert.ok(new Set(w.d.handed).size <= 1, `${when}, cut ${cut}: one transaction`);
     assert.equal(said(await pay(t))[0], 'already-done'); assert.equal(sent(w.io).length, 1); t.stop(); if (!dead) break; cuts++;
   }
-  assert.ok(cuts > 20 && at.includes('hand over'), `${cuts} ${at}`); ok(`killed before each of its writes and hand-overs (${cuts} cuts), landed or not: one press more, and the recipient got it exactly once`);
+  { // that it goes now could not be written down: then it does not go, and the next press takes the same transaction up
+    const w = world(), s = await w.open(), life = w.d.life; let next = false; life.on = (x) => { if (x === 'pays put submitting') next = true; else if (next && x === 'store') { next = false; throw new Error('the disk is full'); } };
+    assert.deepEqual(said(await pay(s)), ['not-sent', 'not-sent', true]); assert.deepEqual([w.d.handed.length, w.bob(), w.d.pays.m.size], [0, 0n, 0]); await rest(); assert.deepEqual(line(w.rows), [], 'its press said it'); life.on = undefined; yes(await pay(s)); assert.deepEqual([w.d.asked, w.d.handed.length, w.bob()], [1, 1, 5n]); s.stop();
+  }
+  { // the backup folder is slow at that very moment: the press has not ended and no other tab says that it was not made, until the wallet has it; and it stays journaled
+    const folder = new Paper(), w = world(true), s = await w.open({ autoFile: folder.file(), timing: { waitMs: 30, backupMs: 400 } }); assert.ok((await s.setUpBackup({ with: 'window' })).ok); const t = await w.open({}, w.ways, w.d);
+    w.d.life.on = (x) => { if (x === 'pays put submitting') folder.broken = 'hangs'; };
+    let over = false; const p = pay(s).then((r) => { over = true; return r; }); await until(() => folder.broken === 'hangs'); await rest(150); assert.deepEqual([over, w.d.handed.length], [false, 0]); assert.ok(line(await t.recover()).every((x) => x[1] !== 'did-not-land'), 'the other tab');
+    assert.equal(w.d.handed.length, 0); assert.deepEqual(said(await p), ['waiting', 'checking', true]); assert.deepEqual([w.d.handed.length, w.d.pays.m.size], [1, 1]); block(w.io); assert.equal(said(await pay(t))[0], 'already-done'); assert.equal(w.bob(), 5n); s.stop(); t.stop();
+  }
+  assert.ok(cuts > 20 && at.includes('hand over') && never === 3, `${cuts} ${never} ${at}`); ok(`killed before each of its writes and hand-overs (${cuts} cuts), landed or not: one press more, and the recipient got it exactly once; once in each round it was written down as going and the wallet never had it: the next start said so (I319)`);
 }
 
 // ---- 13. what is read of the wallet's transaction and of the account

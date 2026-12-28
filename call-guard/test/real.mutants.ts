@@ -22,7 +22,7 @@ const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; tests: string[]; note?: string }
 
-const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts', M = 'portable/import.ts';
+const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts', M = 'portable/import.ts', T = 'start/transfer.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t.includes('.') ? t : `${t}.unit`}.ts`), patches: [{ file, from, to }] });
 const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
 
@@ -130,6 +130,12 @@ const MUTATIONS: Mutation[] = [
   one('L93', 'I318', '끝난 요청을 기다리라고 함', ['portable.requests', 'requests'], M, "else if (there && !untold(there) && there.landed !== undefined) {", "else if (there && !untold(there) && !there) {"),
   one('L94', 'I318', '알려야 할 요청을 못 찾아 알렸다고 적지 않음 (막다른 길)', ['requests'], B, "map((r) => r.here ?? r.key!)", "map((r) => r.key!)"),
   one('L95', 'I84', '디스크가 옛 파일을 안 줄 때 간직한 값을 말없이 잃음', ['node.files.unit'], 'start/files.ts', "if (typeof e?.code === 'string') throw e;", ""),
+  // I319: a payment the wallet never had
+  one('L96', 'I319', '지갑에 준 적 없는 결제를 확인 중이라고 함', ['transfer'], T, "adviceForPayment(never ? { outcome: 'dropped' } : {", "adviceForPayment({"),
+  one('L97', 'I319', '지갑에 준 결제를 준 적 없다고 함', ['transfer'], T, "await d.beforeHandOver(); await unsent(address); }", "await d.beforeHandOver(); }"),
+  one('L98', 'I319', '간다고 적지 못했는데 보냄', ['transfer'], T, "catch (e) { throw ended = new NotSentError('call-guard/start: that this", "catch (e) { if (e) return; throw ended = new NotSentError('call-guard/start: that this"),
+  one('L99', 'I319', '다른 탭이 지금 보내는 결제를 안 보냈다고 함', ['transfer'], T, "&& await alone(r.key, async (lock) => !!lock);", ";"),
+  one('L100', 'I319', '지갑에 닿기 전의 누름이 끝난 것으로 봄', ['transfer'], T, "over = true; await going?.catch(() => {});", "over = true;"),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
