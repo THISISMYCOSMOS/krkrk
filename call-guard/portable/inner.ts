@@ -1,6 +1,7 @@
 // Sealing and opening the box (CONTRACTS 2.1, call-guard/seal: no new crypto, 0.6) and the inner checks of 2.2.2,
 // shared by the export's self-check and the import.
 import { seal, unseal, encode, decode } from '../src/seal.ts';
+import { formOf } from '../src/core/codec.ts';
 import { keyOf, sideKey, type JournalEntry } from '../src/browser.ts';
 import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, deploymentFault, entryFault, requestFault, type BackupPayload, type BackupFile, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 import { withStaging } from './staging.ts';
@@ -30,7 +31,8 @@ export async function openBox(text: unknown, password: string, keys: Keys = keyr
   }
   if (plain === undefined) throw Object.assign(new Unreadable('wrong password or damaged file'), { why: 'password' as const });
   let inner: unknown;
-  try { inner = decode(plain); } catch { throw new Unreadable('the box does not hold a payload'); }
+  // I331: the key opened it, so it is a backup of ours, whole, and of another version
+  try { inner = decode(plain); } catch { const form = formOf(plain); throw Object.assign(new Unreadable(form === 'older' ? 'it was made by a version before 0.2.0, which this one does not read' : 'the box does not hold a payload'), form === 'older' || form === 'newer' ? { why: form } : {}); }
   return { payload: checkPayloadShape(inner, outer.v), password: used, salt: outer.salt };
 }
 

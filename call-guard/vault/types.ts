@@ -17,6 +17,8 @@ export interface Point { lineage: string; generation: number; to?: string }
 export interface VaultHeader {
   /** I283: the number of this format. A store of another number is refused before anything is written (VaultOutdatedError). */
   v: 2; vaultId: string; scope: string; network?: NetworkIdentity;
+  /** I331: a header of 0.1.x has the number 2 as well, and not this. Its store is not opened (VaultOlderError). */
+  form: 'cg2';
   /** The networkId the store was first opened with, written even when the chain could not be read then (ACCEPTANCE-RC3 #9). Absent: nothing is kept in it yet (V-I21). */
   networkId?: string;
   networkSince?: 'created' | 'adopted';

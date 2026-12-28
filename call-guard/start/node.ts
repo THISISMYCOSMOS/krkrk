@@ -6,7 +6,7 @@
 //   <dir>/<name>-call-guard@<network>/journal, deploys, payments   the open requests   level    the official private state store
 //                                    /copies   the second place of every value         locks    see filelocks.ts
 //   <dir>/<name>-call-guard@<network>-aside.json   only after setAside() (aside.ts): which of these folders counts now (<name>-call-guard@<network>@1, ...)
-import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { linkNew } from '../src/lock/lockfile.ts';
@@ -21,6 +21,7 @@ import { drawCode, readCode } from './code.ts';
 import { freshSalt, hasCopies, levelLock, putBeside, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
+import { olderFolders } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { terminalScreen } from './terminal.ts';
 
@@ -117,6 +118,11 @@ const SAYS = {
     ko: '먼저 indexerUri가 맞는지 봐 주세요. 네트워크가 정말 새로 만들어졌으면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요(또는 dir을 새 폴더로 바꾸세요). 이 폴더는 그대로 두고 새로 시작해요.',
     en: 'First check indexerUri. If the network really was made anew, call setAside() of this error once and start the app again (or give a new folder as dir). This folder stays as it is, and the app starts afresh.',
   },
+  /** I331: with the folder it was found in, and how to go on. */
+  older: {
+    ko: '이 앱의 예전 판(0.2.0보다 앞선 call-guard)이 저장한 데이터가 있는데, 이 판은 그 데이터를 읽을 수 없어요. 보낸 것도 바꾸거나 지운 것도 없어요. 그 데이터의 일은 예전 판으로 끝내세요. 새로 시작해도 되면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요. 그 폴더는 그대로 둬요:',
+    en: 'There is data here that an older version of this app saved (call-guard before 0.2.0), and this version cannot read it. Nothing was sent, changed or removed. Finish what is in it with the older version. If the app can start afresh, call setAside() of this error once and start it again. The folder stays as it is:',
+  },
   asideBack: {
     ko: '그 데이터로 돌아가려면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요. 지우는 것은 없어요.',
     en: 'To go back to it call setAside() of this error once and start the app again. Nothing is removed.',
@@ -158,6 +164,11 @@ export async function startCallGuardNode(opts: NodeStartOptions, env: NodeEnviro
 
   const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? no('cannotWrite', `${dir}: ${e.message}`, 'app-config', e) : no('whichFolder', e.message, 'unreadable', e); });
   const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
+  if (!was && !existsSync(root)) { // I331
+    const top = path.resolve(dir), inside = (() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })();
+    const old = olderFolders(opts.name, [top, ...inside, process.cwd()], path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
+    if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), leave(aside, null).go);
+  }
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw no(e?.syscall === 'link' ? 'noLinks' : 'cannotWrite', `${root}: ${e?.message}`, 'app-config', e); }
   let store: BackupStore | undefined = opts.backupStore;

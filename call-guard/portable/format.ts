@@ -87,7 +87,7 @@ const isGen = (x: unknown): x is number => Number.isSafeInteger(x) && (x as numb
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** A file the import cannot use at all (verdict 1, CONTRACTS 2.1.2 / 2.2.2). Carries no plaintext. */
-export class Unreadable extends Error { readonly name = 'Unreadable'; why: 'file' | 'password' | 'contents' | 'newer' = 'contents'; }
+export class Unreadable extends Error { readonly name = 'Unreadable'; why: 'file' | 'password' | 'contents' | 'newer' | 'older' = 'contents'; }
 const bad = (why: string): never => { throw new Unreadable(why); };
 /** The outer file itself: not a backup file, or damaged. Told apart from a box that did not open and from bad contents (ImportRow.why). */
 const notFile = (why: string): never => { throw Object.assign(new Unreadable(why), { why: 'file' as const }); };

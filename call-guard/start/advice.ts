@@ -765,6 +765,11 @@ export const SAY = {
     ko: '이 기기에 적어 둔 지난 요청의 기록이 깨져서 읽을 수 없어요. 아무것도 지우지 않았어요. 백업이 있으면 이 앱의 다른 탭을 닫고 "확인"을 누른 다음 백업으로 복구해 주세요. 예전 데이터는 그대로 두고 새로 시작해요. 백업이 없으면 누르지 말고 앱 운영자에게 알려 주세요.',
     en: 'This device\'s record of an earlier request is damaged and cannot be read. Nothing was removed. If you have a backup, close the other tabs of this app, press "OK" and then restore the backup: the old data stays where it is and the app starts afresh. Without a backup do not press it, and tell the app\'s team.',
   },
+  /** I331: a version before 0.2.0 left its data here. Nothing of it was opened. Then NOTE.asideOlder. */
+  olderStore: {
+    ko: '이 기기에는 이 앱의 예전 판이 저장한 데이터가 있는데, 지금 판은 그 데이터를 읽을 수 없어요. 보낸 것도 바꾸거나 지운 것도 없어요.',
+    en: 'This device holds data that an older version of this app saved, and the version you have now cannot read it. Nothing was sent, changed or removed.',
+  },
   networkReset: {
     ko: '앱이 연결된 네트워크가 새로 만들어졌거나 바뀌었어요. 이 기기의 데이터는 예전 네트워크의 것이라 새 네트워크에서 쓸 수 없고, 아무것도 지우지 않았어요.',
     en: 'The network this app is connected to was made anew or is another one. The data on this device belongs to the network before, so it cannot be used on the new one. Nothing was removed.',
@@ -1032,6 +1037,11 @@ export const SAY = {
     ko: '이 페이지는 이 앱의 예전 판이에요. 이 기기의 데이터는 이미 새 판에 맞게 바뀌었어요. 그래서 보내지도 바꾸지도 않았어요. 이 페이지를 새로 고쳐 주세요.',
     en: 'This page is an older version of this app, and the data on this device already belongs to the newer one. So nothing was sent and nothing changed. Please reload this page.',
   },
+  /** I331. */
+  olderFile: {
+    ko: '이 백업은 이 앱의 예전 판에서 만든 것이라 지금 판은 읽을 수 없어요. 파일은 깨지지 않았고, 아무것도 바꾸지 않았어요. 지금 판에서 만든 백업이 있으면 그것으로 복구하고, 없으면 이 백업을 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This backup was made by an older version of this app, and the version you have now cannot read it. It is not damaged, and nothing changed. If you have a backup made by this version, restore that one; if not, keep this one and tell the app\'s team.',
+  },
   newerFile: {
     ko: '이 백업은 이 앱의 새 판에서 만들었어요. 이 페이지는 예전 판이라 열지 못했고, 아무것도 바꾸지 않았어요. 이 페이지를 새로 고친 뒤 같은 백업으로 다시 복구해 주세요.',
     en: 'This backup was made by a newer version of this app. This page is an older one and could not open it, and nothing changed. Please reload this page, then restore the same backup again.',
@@ -1135,6 +1145,11 @@ export const NOTE = {
     ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 예전 데이터는 그대로 두고 새로 시작해요. 네트워크가 바뀐다는 말을 못 들었으면 누르지 말고 나중에 다시 열어 보세요.',
     en: 'Close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh. If you were not told of a new network, do not press it and open this page again later.',
   },
+  /** Beside olderStore (I331). */
+  asideOlder: {
+    ko: '그 데이터가 필요하면 누르지 말고 앱 운영자에게 알려 주세요. 없어도 되면 이 앱의 다른 탭을 닫고 "확인"을 누르세요. 예전 데이터는 그대로 두고 새로 시작해요.',
+    en: 'If you need that data, do not press anything and tell the app\'s team. If you can do without it, close the other tabs of this app and press "OK": the old data stays where it is, and the app starts afresh.',
+  },
   asideBack: {
     ko: '이 앱의 다른 탭을 닫고 "확인"을 누르면 그 데이터로 돌아가요. 지우는 것은 없어요.',
     en: 'Close the other tabs of this app and press "OK" to go back to it. Nothing is removed.',
@@ -1192,6 +1207,7 @@ export function whyOf(err: unknown): Why | 'again' | undefined {
     if (!x || typeof x !== 'object') continue;
     const words = typeof x.message === 'string' ? x.message : '';
     if ((x.name === 'VaultNetworkError' && sameName(x)) || x.name === 'NetworkChangedError') return { code: 'store-other-network', say: 'networkMoved' };
+    if (x.name === 'VaultOlderError') return { code: 'unreadable', say: 'olderStore' }; // I331
     if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' }; // I234: not the network is newer, but what wrote this store
     if (typeof x.name === 'string' && Object.hasOwn(BY_NAME, x.name)) { const code = BY_NAME[x.name]; if (!WEAK.has(x.name)) return { code }; weak ??= { code }; continue; }
     if (/\bfailed assert\b/i.test(words)) return { code: 'contract-refused' }; // compact-runtime's words for an assert of the circuit; before the words below, which the contract's own text may hold

@@ -14,6 +14,8 @@ export interface BackupStore {
   put(id: string, text: string, opts?: { ifVersion?: string | null } & By): Promise<{ ok: true; version?: string } | { ok: false; conflict: true }>;
   /** ifVersion: only while that version is there; a store that finds another one answers { ok: false, conflict: true } and deletes nothing. */
   delete?(id: string, opts?: { ifVersion?: string } & By): Promise<void | { ok: true } | { ok: false; conflict: true }>;
+  /** Only folderStore(): the other .cgbackup files whose name has `part` in it (I331: 0.1.x called its files after the four characters of the code alone). */
+  named?(part: string, but: string): Promise<string[]>;
   /** Only folderStore(): each device has a file of its own there. An app's store has one place for an id, and is never told which device asks. */
   apart?: true;
 }

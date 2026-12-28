@@ -34,7 +34,7 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
  * busy: 'other-network' (this vault holds another network's states), 'entry-unreadable', 'tell-first' (I35), 'open-call', 'era', 'no-point', 'no-deploys' (I64: the file carries a deployment, and this
  * import was given no journal of deployments).
  */
-export type ImportWhy = 'file' | 'password' | 'contents' | 'newer' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point' | 'no-deploys';
+export type ImportWhy = 'file' | 'password' | 'contents' | 'newer' | 'older' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point' | 'no-deploys';
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */

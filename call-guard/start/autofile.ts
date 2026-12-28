@@ -38,6 +38,7 @@ export function folderStore(f: FolderLike): BackupStore {
   };
   return {
     apart: true,
+    async named(part, but) { const out: string[] = []; for (const n of (await f.names()).filter((x) => x.includes(part) && !x.includes(but) && x.endsWith('.cgbackup') && !x.startsWith('.'))) { const t = await f.read(n).catch(() => null); if (t !== null) out.push(t); } return out; },
     async get(id, { by } = {}) { const { version, ...x } = await look(id, by); return version === null ? null : { ...x, version }; },
     async put(id, text, { ifVersion, by } = {}) {
       const { version, beside } = await look(id, by); if (ifVersion !== undefined && ifVersion !== version) return { ok: false, conflict: true };

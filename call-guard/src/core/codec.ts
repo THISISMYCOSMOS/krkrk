@@ -78,6 +78,8 @@ function untagged(x: unknown): unknown {
   }
   throw new Error('codec: written by a later version'); // (a tag this one does not know)
 }
+/** I331: a text that decode() refuses, and which version wrote it: before 0.2.0 they had no number in front. undefined: none of ours. */
+export const formOf = (text: string): 'ours' | 'older' | 'newer' | undefined => { const n = /^cg(\d+):/.exec(text)?.[1], mine = Number(/\d+/.exec(FORM)![0]); return n === undefined ? (/^\s*[{["]/.test(text) ? 'older' : undefined) : Number(n) === mine ? 'ours' : Number(n) < mine ? 'older' : 'newer'; };
 export function decode<T = unknown>(text: string): T {
   if (!text.startsWith(FORM)) throw new Error('codec: written in another form than this version reads');
   return untagged(JSON.parse(text.slice(FORM.length))) as T;

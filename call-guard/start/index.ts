@@ -38,6 +38,7 @@ import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
+import { olderStores } from './older.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
@@ -491,7 +492,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const accountId = accountText(spelled); // I281: the account is the bytes of the key, not the way this wallet writes them
 
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
-  asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${baseOf(name, networkId)}-aside`, accountId)); where = await stage('storage-unavailable', async () => await asides?.get() ?? null);
+  asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${baseOf(name, networkId)}-aside`, accountId)); const older = env.journal ? null : await stage('storage-unavailable', () => olderStores(name, networkId, (globalThis as any).indexedDB));
+  where = older && !older.aside ? null : await stage('storage-unavailable', async () => await asides?.get() ?? null); // (not asked where it would be made by asking: nothing is written before the person has decided)
+  if (older && !where) throw new StartError({ ...show('unreadable'), text: `${SAY.olderStore[lang]} ${(asides ? NOTE.asideOlder : NOTE.asideTeam)[lang]}` }, new Error('a version before 0.2.0 has left its stores on this device'), asides && leave(asides, null).go); // I331
   const base = baseOf(name, networkId, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
   const password = env.password ?? deviceSecret(base);
   const journalPassword = await stage('storage-unavailable', () => password());

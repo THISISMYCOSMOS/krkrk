@@ -90,6 +90,11 @@ export class VaultOutdatedError extends Error {
   readonly code = 'CALL_GUARD_VAULT_OUTDATED';
   constructor(what: string) { super(`call-guard vault: ${what}; this page is of an older version and wrote nothing. Load the page again`); this.name = 'VaultOutdatedError'; }
 }
+/** I331: a version before 0.2.0 wrote this store. Nothing is read on and nothing was written. */
+export class VaultOlderError extends Error {
+  readonly code = 'CALL_GUARD_VAULT_OLDER';
+  constructor() { super('call-guard vault: a version before 0.2.0 wrote this store, and this one does not read it; nothing was written. Use another name for a new store and leave this one as it is'); this.name = 'VaultOlderError'; }
+}
 /** N1: open({ check }) — the app's own comparison with what the chain shows returned false. Nothing was written or deleted. */
 export class VaultStateMismatchError extends Error {
   readonly code = 'CALL_GUARD_VAULT_STATE_MISMATCH';

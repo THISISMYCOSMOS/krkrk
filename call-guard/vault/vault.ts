@@ -25,7 +25,7 @@ import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
 import { entryFault, stepOf, stepHere } from '../portable/format.ts';
-import { type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError, VaultOutdatedError } from './errors.ts';
+import { VaultOlderError, type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError, VaultOutdatedError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry, StateCopy } from './types.ts';
 
 // I235: the Buffer this store gives back (its own copy in a browser). What it is told to restore is registered with superjson: another copy of that knows nothing of it.
@@ -236,7 +236,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const delRow = (r: string) => metaView.remove(r);
   /** I283: a header of another number than ours was written by a version that knows more: nothing is read on, and nothing written. */
   const readHeader = async (): Promise<VaultHeader | null> => {
-    const h = await readRow<VaultHeader>(ROW.header).catch((e) => ofCopy<VaultHeader>(ROW.header, e, null).then((is) => { torn = true; return is; })); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); ours = h ? lies : undefined; return h;
+    const h = await readRow<VaultHeader>(ROW.header).catch((e) => ofCopy<VaultHeader>(ROW.header, e, null).then((is) => { torn = true; return is; })); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); if (h && h.form !== 'cg2') throw new VaultOlderError(); ours = h ? lies : undefined; return h;
   };
   /** What a visit gave, once the header it found is known to be ours: one that is there anew is opened first. */
   const ofOurs = async <T>(visit: () => Promise<T>): Promise<T> => { try { return await visit(); } finally { if (ours === undefined || lies !== ours) await readHeader(); } };
@@ -315,7 +315,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (signingMode === 'include') await anew(() => whole(lvl.getSigningKey(META))); // the signing-key sub-store's salt (read is enough)
     let h = await readHeader();
     if (!h) {
-      h = { v: 2, vaultId: globalThis.crypto.randomUUID(), scope }; // no network yet: opened is not used (V-I21)
+      h = { v: 2, vaultId: globalThis.crypto.randomUUID(), scope, form: 'cg2' }; // no network yet: opened is not used (V-I21)
       await writeHeader(h);
     } else {
       if (h.scope !== scope) throw new VaultConfigError('this store was made for another account (scope differs)');
