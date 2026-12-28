@@ -1,0 +1,179 @@
+// Mutants of the rule that one read or write that failed, or did less than it was asked, never becomes a verdict (I332-I338).
+// Same harness as test/node.mutants.ts: each one is applied to a TEMPORARY COPY and is caught when a test of its own fails there.
+//
+//   node test/io.mutants.ts                          # copy the working tree
+//   node test/io.mutants.ts --ref HEAD --log test/logs/io-mutants.txt
+//   node test/io.mutants.ts --only W1,K2 | --check-sites | --jobs 1
+import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn, execFileSync } from 'node:child_process';
+
+const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
+const REF = opt('--ref');
+const LOG = opt('--log');
+const SITES_ONLY = args.includes('--check-sites');
+const ONLY = opt('--only')?.split(',').map((s) => s.trim());
+const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
+const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
+
+interface Patch { file: string; from: string; to: string }
+/** tests: a file of test/, and the part of it that is asked (its first argument). Any of them that fails has caught it. */
+interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
+
+const L = 'src/lock/lockfile.ts', V = 'vault/vault.ts', B = 'start/backup.ts', K = 'start/filelocks.ts';
+const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
+
+const MUTATIONS: Mutation[] = [
+  one('W1', 'I332', 'io.unit', "디스크가 일부만 받았는데 다 적은 것으로 침", L, "'write' }); i += n; }", "'write' }); break; }"),
+  one('W2', 'I332', 'io.unit', "디스크가 하나도 안 받았는데 적은 것으로 침", L, "if (!(n > 0)) throw", "if (!(n > 0)) return; if (0) throw"),
+  one('W3', 'I332', 'io.unit', "동전 목록을 못 읽으면 빈 목록으로 봄", 'src/inflight.ts', "const raw = readOrNull(this.file); if (raw === null) return [];", "let raw: string | null = null; try { raw = readOrNull(this.file); } catch { /* */ } if (raw === null) return [];"),
+  one('W4', 'I332', 'io.unit', "못 읽은 것을 한 번만 물음", 'src/core/again.ts', "if (i === 2 || no(err)) throw err;", "throw err;"),
+  one('J1', 'I334', 'io.unit', "지금 못 읽은 기록을 손상이라고 함", 'src/core/types.ts', "err instanceof JournalUnreadableError ? {} : { retry: true as const }", "{}"),
+  one('J2', 'I334', 'io.unit', "못 읽은 기록이 있는 목록을 다 읽은 것으로 봄", 'src/core/again.ts', "if (u) throw new JournalNotReadError", "if (0) throw new JournalNotReadError"),
+  one('J3', 'I334', 'faultsweep.unit browser open call | journal read', "다시 볼 때 못 읽은 기록을 손상이라고 알림", 'src/guard.ts', "const x = u.retry ? {", "const x = 0 ? {"),
+  one('V1', 'I333', 'io.unit', "둘째 자리가 답하지 않으면 옛 기록을 줌", V, "const c = await askCopy(asideKey(ROW.r(name)))", "const c = await askCopy(asideKey(ROW.r(name))).catch(() => null)"),
+  one('V2', 'I333', 'io.unit', "둘째 자리가 답하지 않으면 옛 값 위에 씀", V, "const c = await askCopy(copyKey(slot));\n    if (!c)", "const c = await askCopy(copyKey(slot)).catch(() => null);\n    if (!c)"),
+  one('V3', 'I333', 'faultsweep.unit browser undoChange | store', "거절한 쓰기의 사본을 되돌리지 못하면 그대로 둠", V, "if (undo) { await undo(was);", "if (undo) {"),
+  one('V4', 'I337', 'io.unit', "vault에 준 값을 앱의 객체 그대로 씀", V, "): T => (v === null || v === undefined || uncarried(v) ? asPressed(v) : decode<T>(encode(v)));", "): T => v;"),
+  one('B1', 'I335', 'faultsweep.unit browser join after a restore that was cut off | store read while', "끊긴 복구의 표시를 못 읽으면 없다고 봄", B, "const mark = (await read())?.restoring; cutNow", "const mark = (await read().catch(() => null))?.restoring; cutNow"),
+  one('B2', 'I335', 'faultsweep.unit browser restore from the store | store read while, faultsweep.unit browser takeOver | store read while', "이 기기의 저장소를 못 읽었는데 앱의 저장소가 답하지 않는다고 함", B, "if (!(error instanceof StoreError)) throw error; /* (I335", "/* (I335"),
+  one('B3', 'I335', 'faultsweep.unit browser setUpBackup | store', "백업을 준비하다 이 기기에 못 적은 것을 앱의 저장소 탓으로 말함", B, "if (e instanceof StoreError) return not(); throw e;", "return not();"),
+  one('B4', 'I335', 'faultsweep.unit browser forgetBackup | store', "백업을 지운 뒤 이 기기에 못 적었는데 못 지웠다고 함", B, "error instanceof StoreError ? say({ code: 'backup-store-unreachable', what: 'notForgotten' }) : unreadStore(error, ctx.lang)", "say({ code: 'backup-store-unreachable', what: 'notForgotten' })"),
+  one('B5', 'I335', 'faultsweep.unit browser forgetBackup | store read while', "백업 기록을 못 읽으면 백업이 없었다고 함", B, "try { k = await read(); } catch (error) { return unreadStore(error, ctx.lang); } const drop", "k = await read().catch(() => null); const drop"),
+  one('P1', 'I336', 'io.unit', "못 적은 결제 소식을 버림", 'start/transfer.ts', "return k?.gone ?? []; } catch { return all([]); }", "return k?.gone ?? []; } catch { owed = []; return []; }"),
+  one('K1', 'I338', 'io.unit', "못 치운 잠금 파일을 다시 치우지 않음", K, "owed.set(owes(f, holds), [f, holds]);", "if (0) owed.set(owes(f, holds), [f, holds]);"),
+  one('K2', 'I338', 'io.unit', "제가 못 치운 줄 뒤에 섬", K, ".filter((f) => !owed.has(owes(path.join(q, f))))", ""),
+  one('K3', 'I338', 'io.unit', "제가 못 치운 문 앞에서 끝없이 기다림", K, "dark = undefined; else stuck(owing); }", "dark = undefined; }"),
+  one('K4', 'I338', 'io.unit', "다른 실패가 치울 파일을 잊게 함", K, "`${f}\\n${holds}`", "f"),
+  one('K5', 'I338', 'io.unit', "만들어졌는데 오류만 온 잠금을 모르는 채 둠", L, "if (data !== '' && readFileSync(final, 'utf8') === data) return true;", ""),
+  one('N1', 'I335', 'faultsweep.unit node joinAsNew | store write, faultsweep.unit node open call | other', "디스크 오류를 권한 문제라고 말함", 'start/node.ts', "NOT_OURS.has(e?.code) ? no(", "true ? no("),
+];
+
+// ---------------------------------------------------------------------------------------------------------------
+
+const out: string[] = [];
+const say = (s = '') => { out.push(s); console.log(s); };
+function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
+
+const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/status', 'examples'];
+function makeCopy(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'call-guard-io-mutants-'));
+  if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
+  else { for (const d of [...COPIED, 'test', 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true, filter: (f) => !/[\\/]test[\\/]logs/.test(f) }); }
+  symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+interface Run { file: string; ok: boolean; timeout: boolean; ms: number; first: string }
+function runOne(dir: string, file: string): Promise<Run> {
+  return new Promise((res) => {
+    const t = performance.now();
+    const p = spawn(process.execPath, file.split(' '), { cwd: dir, env: { ...process.env, FORCE_COLOR: '0', ONLY: '', MUTANT: '1', FC_RUNS: process.env.FC_RUNS ?? '60' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let buf = '';
+    p.stdout.on('data', (d) => { buf += d; }); p.stderr.on('data', (d) => { buf += d; });
+    let timeout = false;
+    const timer = setTimeout(() => { timeout = true; p.kill('SIGKILL'); }, TIMEOUT_MS);
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      const ok = code === 0 && !timeout;
+      const lines = buf.split('\n').map((l) => l.trim()).filter(Boolean);
+      const failAt = lines.findIndex((l) => /^FAIL\b/.test(l));
+      const first = ok ? '' : failAt >= 0 ? `${lines[failAt]} :: ${(lines.slice(failAt + 1).find((l) => /Error|assert|expected|!==|deepEqual/i.test(l)) ?? lines[failAt + 1] ?? '').slice(0, 220)}` : (lines.filter((l) => /Error\b/.test(l)).at(0) ?? lines.at(-1) ?? `exit ${code}`).slice(0, 260);
+      res({ file, ok, timeout, ms: performance.now() - t, first: timeout ? `timeout after ${TIMEOUT_MS} ms` : first });
+    });
+  });
+}
+async function runSuite(dir: string, tests: string[]): Promise<Run[]> {
+  const r: Run[] = [];
+  for (const f of tests) { const x = await runOne(dir, f); r.push(x); if (!x.ok) break; }
+  return r;
+}
+
+function apply(dir: string, m: Mutation): { restore: () => void; error?: string } {
+  const orig = new Map<string, string>();
+  const restore = () => { for (const [f, s] of orig) writeFileSync(join(dir, f), s); };
+  for (const p of m.patches) {
+    const path = join(dir, p.file);
+    if (!orig.has(p.file)) orig.set(p.file, readFileSync(path, 'utf8'));
+    const cur = readFileSync(path, 'utf8');
+    const n = cur.split(p.from).length - 1;
+    if (n !== 1) { restore(); return { restore, error: `patch site found ${n} times in ${p.file}: ${JSON.stringify(p.from.slice(0, 90))}` }; }
+    writeFileSync(path, cur.replace(p.from, () => p.to));
+  }
+  return { restore };
+}
+
+async function pool<T, U>(items: T[], n: number, fn: (x: T, worker: number) => Promise<U>): Promise<U[]> {
+  const res: U[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async (_, w) => { while (next < items.length) { const i = next++; res[i] = await fn(items[i], w); } }));
+  return res;
+}
+
+async function main() {
+  const head = git('rev-parse', '--short', 'HEAD');
+  const dirty = git('status', '--porcelain', '--', ...COPIED, 'test').length > 0;
+  const src = REF ? `git ${REF} (${git('rev-parse', '--short', REF)})` : `working tree at ${head}${dirty ? ' (uncommitted changes)' : ' (clean)'}`;
+  const chosen = MUTATIONS.filter((m) => !ONLY || ONLY.includes(m.id));
+  const TESTS = [...new Set(chosen.flatMap((m) => m.tests))];
+  say(`call-guard mutation check: one read or write that failed (I332-I338), ${new Date().toISOString()}`);
+  say(`source: ${src}; node ${process.version}; copies: ${JOBS}`);
+  say(`tests (each mutant: those named with it): ${TESTS.map((t) => t.replace('test/', '')).join(', ')}`);
+  const dirs = Array.from({ length: SITES_ONLY ? 1 : Math.min(JOBS, Math.max(1, chosen.length)) }, makeCopy);
+  say(`copies: ${dirs.join(', ')} (the real sources untouched)`);
+  say();
+  let exitCode = 0;
+  try {
+    if (SITES_ONLY) {
+      let bad = 0;
+      for (const m of chosen) { const a = apply(dirs[0], m); a.restore(); if (a.error) bad++; say(`${m.id}: ${a.error ? `ERROR ${a.error}` : 'ok'}`); }
+      say(`patch sites: ${bad ? `${bad} not found` : `all ${chosen.length} found`}`); exitCode = bad ? 1 : 0; return;
+    }
+    const base = await pool(TESTS, JOBS, (f) => runOne(dirs[0], f));
+    say(`baseline (unmutated copy): ${base.map((r) => `${r.file.replace('test/', '')} ${r.ok ? 'ok' : 'FAIL'} ${(r.ms / 1000).toFixed(0)}s`).join(', ')}`);
+    if (base.some((r) => !r.ok)) {
+      for (const r of base.filter((r) => !r.ok)) say(`  baseline failure ${r.file}: ${r.first}`);
+      say('ERROR: the unmutated copy does not pass; no mutation result would mean anything.');
+      exitCode = 2; return;
+    }
+    say();
+    type Res = { m: Mutation; status: 'caught' | 'SURVIVED' | 'ERROR'; runs?: Run[]; error?: string };
+    const res = await pool(chosen, dirs.length, async (m, w): Promise<Res> => {
+      const a = apply(dirs[w], m);
+      let r: Res;
+      if (a.error) r = { m, status: 'ERROR', error: a.error };
+      else {
+        let runs: Run[];
+        try { runs = await runSuite(dirs[w], m.tests); } finally { a.restore(); }
+        r = { m, status: runs.some((x) => !x.ok) ? 'caught' : 'SURVIVED', runs };
+      }
+      const failed = (r.runs ?? []).filter((x) => !x.ok);
+      console.log(`  … ${m.id} ${r.status}${failed.length ? ` by ${failed.map((x) => x.file.replace('test/', '')).join(', ')}` : ''}`);
+      return r;
+    });
+    for (const r of res) {
+      const failed = (r.runs ?? []).filter((x) => !x.ok);
+      say(`${r.m.id} [${r.m.rule}] ${r.m.name}: ${r.status === 'ERROR' ? `ERROR ${r.error}` : r.status}${failed.length ? ` by ${failed.map((x) => x.file.replace('test/', '') + (x.timeout ? '(timeout)' : '')).join(', ')}` : ''}${r.status === 'SURVIVED' ? ` (ran ${r.runs!.map((x) => x.file.replace('test/', '')).join(', ')})` : ''}${r.m.note ? `  (${r.m.note})` : ''}`);
+      for (const x of failed) say(`    ${x.file.replace('test/', '')} (${(x.ms / 1000).toFixed(0)}s): ${x.first}`);
+    }
+    // every copy is back to the source, byte for byte
+    const touched = [...new Set(MUTATIONS.flatMap((m) => m.patches.map((p) => p.file)))];
+    const srcOf = (f: string) => REF ? execFileSync('git', ['show', `${REF}:./${f}`], { cwd: PKG, encoding: 'utf8' }) : readFileSync(join(PKG, f), 'utf8');
+    const drift = dirs.flatMap((d) => touched.filter((f) => readFileSync(join(d, f), 'utf8') !== srcOf(f)).map((f) => `${d}/${f}`));
+    say();
+    say(`after restoring the copies: ${drift.length ? `DIFFERENT ${drift.join(', ')}` : `${touched.length} patched files equal the source in every copy`}`);
+    const left = res.filter((r) => r.status !== 'caught');
+    say(`RESULT io mutants: ${res.length - left.length}/${res.length} caught${left.length ? ` (not caught: ${left.map((r) => `${r.m.id} ${r.status}`).join(', ')})` : ''}`);
+    if (res.some((r) => r.status !== 'caught') || drift.length) exitCode = 1;
+  } finally {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+    if (LOG) { mkdirSync(dirname(resolve(PKG, LOG)), { recursive: true }); writeFileSync(resolve(PKG, LOG), out.join('\n') + '\n'); }
+    process.exitCode = exitCode;
+  }
+}
+
+await main();

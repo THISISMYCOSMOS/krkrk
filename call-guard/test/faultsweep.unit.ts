@@ -1,5 +1,5 @@
 // I332-I338: ONE read or write that failed, or that did less than it was asked, never becomes a verdict. Every thing a person can press on the start path, with the n-th read of
-// each place that is read, and the n-th write of each place that is written, failing: once, and from then on; for every n until the press does not get that far. A write fails
+// each place that is read, and the n-th write of each place that is written, failing: once, one row or file for a moment (a little longer than it is asked again), and from then on; for every n until the press does not get that far. A write fails
 // before it is done, or after it (it is there, and an error is what comes back: a folder that could not be synced, a connection that was lost); in Node a write also writes only a part of what it was given.
 // Then the disk is well again, and it is asked: is the state there, is the request in effect once, is the signing key the one it was, was anything healthy called
 // damaged, gone or another one, did every sentence say what was so, and does the person get on by doing what it says.
@@ -20,27 +20,28 @@ import { ACTS, KEY, OTHER, PLAIN, PayDevice, SPEC, block, codeOf, edit, sentence
 import { X } from './situations.x.ts';
 import { bare, fakeFind } from './start.fixture.ts';
 
-const [side = 'browser', ONLY = ''] = process.argv.slice(2), NODE = side === 'node', ALL = !!process.env.ALL, CASE = process.env.CASE, SEED = Number(process.env.SEED ?? 1), FEW = Number(process.env.FEW ?? (ONLY ? 2 : 1));
+const [side = 'browser', ...words] = process.argv.slice(2), asked = words.join(' '), CASE = process.env.CASE ?? (/ \| \d+$/.test(asked) ? asked : undefined), ONLY = CASE ? '' : asked, NODE = side === 'node', ALL = !!process.env.ALL, SEED = Number(process.env.SEED ?? 1), FEW = Number(process.env.FEW ?? (!ONLY ? 1 : process.env.MUTANT ? 1e6 : 2));
 if (NODE) await import('./situations.node.fixture.ts');
 
 // ---------------------------------------------------------------- the one read or write that fails
-type How = 'once' | 'on' | 'after' | 'short'; interface Arm { place: string; kind: 'read' | 'write'; how: How; n: number }
-let arm: Arm | undefined, i = 0, hits = 0, /** How often each place is asked, while they are counted. */ tally: Map<string, number> | undefined;
+/** while: this one thing (a row, a file) for a little longer than it is asked again (src/core/again.ts): the one who asked has had no answer, and everybody else has. */
+type How = 'once' | 'while' | 'on' | 'after' | 'short'; interface Arm { place: string; kind: 'read' | 'write'; how: How; n: number }
+const WHILE_MS = 130; let since = 0, which = '', arm: Arm | undefined, i = 0, hits = 0, /** How often each place is asked, while they are counted. */ tally: Map<string, number> | undefined;
 const EIO = (kind: string) => (NODE ? Object.assign(new Error(`EIO: i/o error, ${kind}`), { code: 'EIO', errno: -5, syscall: kind }) : new DOMException(`Internal error: the ${kind} failed`, 'UnknownError'));
 /** One of these happens now: does it fail? */
-const now = (place: string, kind: 'read' | 'write'): How | undefined => {
-  if (!arm) return; tally?.set(`${place} ${kind}`, (tally.get(`${place} ${kind}`) ?? 0) + 1); if (arm.place !== place || arm.kind !== kind) return; const k = i++; if (k !== arm.n && !(arm.how === 'on' && k > arm.n)) return; hits++; return arm.how;
+const now = (place: string, kind: 'read' | 'write', what = ''): How | undefined => {
+  if (!arm) return; tally?.set(`${place} ${kind}`, (tally.get(`${place} ${kind}`) ?? 0) + 1); if (arm.place !== place || arm.kind !== kind) return; const k = i++; if (k !== arm.n && !(k > arm.n && (arm.how === 'on' || (arm.how === 'while' && what === which && performance.now() - since < WHILE_MS)))) return; if (k === arm.n) { since = performance.now(); which = what; } hits++; return arm.how;
 };
-const read = async <T>(place: string, fn: () => Promise<T>): Promise<T> => { if (now(place, 'read')) throw EIO('read'); return fn(); };
+const read = async <T>(place: string, fn: () => Promise<T>, what: string): Promise<T> => { if (now(place, 'read', what)) throw EIO('read'); return fn(); };
 const write = async <T>(place: string, fn: () => Promise<T>): Promise<T> => { const how = now(place, 'write'); if (how && how !== 'after') throw EIO('write'); const r = await fn(); if (how) throw EIO('write'); return r; };
-const patch = (o: any, place: string, reads: string[], writes: string[]) => { for (const [names, by] of [[reads, read], [writes, write]] as const) for (const k of names) { const f = o[k]; if (typeof f === 'function') o[k] = function (this: any, ...a: unknown[]) { return by(place, () => f.apply(this, a)); }; } return o; };
+const patch = (o: any, place: string, reads: string[], writes: string[]) => { for (const [names, by] of [[reads, read], [writes, write]] as const) for (const k of names) { const f = o[k]; if (typeof f === 'function') o[k] = function (this: any, ...a: unknown[]) { return by(place, () => f.apply(this, a), String(a[0])); }; } return o; };
 patch(MemoryLevel.prototype, 'store', ['_get', '_getMany'], ['_put', '_del', '_batch']);
 if (!NODE) { patch(MemoryJournalStore.prototype, 'journal', ['get'], ['create', 'put', 'remove']); patch(MemoryJournalStore.prototype, 'list', ['list'], []); }
 else {
   const placeOf = (f: unknown): string | undefined => { const at = typeof f === 'number' ? fds.get(f) : String(f); return at === undefined || !at.includes('cg-situations-') ? undefined : /\/(journal|deploys|payments)\//.test(`${at}/`) ? (at.endsWith('/salt') ? 'salt' : 'journal') : /\/(copies|locks)\b/.exec(at)?.[1] ?? (/backups?\b/.test(at) ? 'backups' : 'other'); };
   const fds = new Map<number, string>(), real: any = { ...fs }, F = fs as any;
   const sync = (name: string, kind: 'read' | 'write' | ((a: any[]) => 'read' | 'write'), which = 0) => { F[name] = (...a: any[]) => {
-    const place = arm && placeOf(a[which]), k = typeof kind === 'function' ? kind(a) : kind, how = place ? now(place, k) : undefined; if (how && how !== 'after' && how !== 'short') throw EIO(name);
+    const place = arm && placeOf(a[which]), k = typeof kind === 'function' ? kind(a) : kind, how = place ? now(place, k, String(a[which])) : undefined; if (how && how !== 'after' && how !== 'short') throw EIO(name);
     const r = real[name](...a); if (name === 'openSync') fds.set(r, String(a[0])); if (how === 'after') throw EIO(name); return r;
   }; };
   for (const x of ['readFileSync', 'readdirSync', 'statSync']) sync(x, 'read'); for (const x of ['renameSync', 'linkSync']) sync(x, 'write', 1); for (const x of ['unlinkSync', 'fsyncSync']) sync(x, 'write'); sync('openSync', (a) => (a[1] === 'r' || a[1] === undefined ? 'read' : 'write'));
@@ -162,7 +163,7 @@ async function one(op: Op, a: Arm, name: string): Promise<boolean> {
 }
 /** Of the many n so few are drawn, by the seed: one from each of that many equal parts. */
 const rand = (s: string) => { let h = 2166136261 ^ SEED; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; h = Math.imul(h, 3266489917); h ^= h >>> 16; return (h >>> 0) / 2 ** 32; };
-const HOWS: [Arm['kind'], How][] = [['read', 'once'], ['read', 'on'], ['write', 'once'], ['write', 'on'], ['write', 'after'], ...(NODE ? [['write', 'short'] as [Arm['kind'], How]] : [])];
+const HOWS: [Arm['kind'], How][] = [['read', 'once'], ['read', 'while'], ['read', 'on'], ['write', 'once'], ['write', 'on'], ['write', 'after'], ...(NODE ? [['write', 'short'] as [Arm['kind'], How]] : [])];
 const PLACES = NODE ? ['journal', 'copies', 'locks', 'backups', 'store', 'other'] : ['journal', 'list', 'store', 'copies', 'backups'], began = Date.now();
 // RESUME=<file>: the whole sweep in parts. What was done is written there, and the next run goes on behind it; BUDGET=<seconds> ends a part.
 const RESUME = process.env.RESUME, BUDGET = Number(process.env.BUDGET ?? Infinity), done = new Map<string, number>(); if (RESUME && fs.existsSync(RESUME)) for (const l of fs.readFileSync(RESUME, 'utf8').split('\n')) { const [b, n] = l.split('\t'); if (b) done.set(b, Number(n)); }
@@ -170,7 +171,7 @@ const mark = (b: string, n: number) => { if (RESUME) { done.set(b, n); fs.append
 const t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
 /** Each of these went wrong on the code before the rule it stands for (docs/fixes/k-io.md), and they are always run. The others are drawn. */
 const PINNED = NODE ? ['press call | journal write short | 7', 'open plain | journal write short | 1', 'joinAsNew | journal write once | 10', 'setUpBackup | journal read on | 0', 'press plain | locks write on | 57', 'press plain | locks write after | 159', 'press deploy | locks write on | 814', 'open batch | locks write on | 613']
-  : ['open call | journal read on | 1', 'open batch | journal read once | 5', 'exportBackup | list read on | 1', 'join after a restore that was cut off | store read once | 96', 'join after a restore that was cut off | store read once | 100', 'open after a power cut call | copies read on | 1', 'open after a power cut key | copies read once | 2',
+  : ['open call | journal read on | 1', 'open batch | journal read once | 5', 'exportBackup | list read on | 1', 'join after a restore that was cut off | store read once | 96', 'join after a restore that was cut off | store read once | 100', 'join after a restore that was cut off | store read while | 97', 'open after a power cut call | copies read on | 1', 'open after a power cut key | copies read once | 2',
     'restore from the store | store read on | 147', 'takeOver | store read once | 7', 'undoChange | store read on | 10', 'forgetBackup | store read once | 1', 'forgetBackup | store write after | 0', 'setUpBackup | store read once | 75', 'setUpBackup | store write on | 14', 'restoreBackup | store write after | 13'];
 /** Without a word about it: so many rows, one n of each. */
 const DRAWN = !ALL && !CASE && !ONLY && process.env.FEW === undefined && !process.env.COUNT ? Number(process.env.DRAWN ?? (NODE ? 150 : 700)) : 0;

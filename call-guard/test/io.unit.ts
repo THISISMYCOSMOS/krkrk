@@ -8,6 +8,7 @@ import path from 'node:path';
 import { MemoryLevel } from 'memory-level';
 import { FileJournalStore, InflightRegistry, keyOf } from '../src/index.ts';
 import { memoryCopies } from '../start/copies.ts';
+import { listAll } from '../src/core/again.ts';
 import { locksIn } from '../start/filelocks.ts';
 import { createVault, memoryLocks, type CopyStore } from '../vault/index.ts';
 import { ACTS, expire, wait } from './situations.fixture.ts';
@@ -37,6 +38,14 @@ await check('I334: a file of the journal that cannot be read now is marked so, o
   const dir = tempDir('io-'), s = new FileJournalStore(dir, 'correct horse battery'); await s.create(entry(1));
   for (const code of ['EIO', 'EACCES', 'EMFILE']) { const l = await with_('readFileSync', (real) => (f: any, ...a: any[]) => { if (String(f).endsWith('.entry')) throw Object.assign(EIO(), { code }); return real(f, ...a); }, () => s.list()); assert.deepEqual([l.entries.length, l.unreadable.length, l.unreadable[0].retry], [0, 1, true], code); }
   assert.equal((await s.list()).entries.length, 1); fs.writeFileSync(path.join(dir, fs.readdirSync(dir).find((f) => f.endsWith('.entry'))!), 'half'); const l = await s.list(); assert.deepEqual([l.unreadable.length, !!l.unreadable[0].retry], [1, false]);
+});
+await check('I334: whoever concludes something from an entry that is not there gets the whole list or an error, and one failed read is asked again', async () => {
+  const dir = tempDir('io-'), s = new FileJournalStore(dir, 'correct horse battery'); await s.create(entry(1));
+  const failing = (times: number) => with_('readFileSync', (real) => (f: any, ...a: any[]) => { if (String(f).endsWith('.entry') && times-- > 0) throw EIO(); return real(f, ...a); }, () => listAll(s).then((l) => l.entries.length, (e) => e.name));
+  assert.equal(await failing(1), 1); assert.equal(await failing(99), 'JournalNotReadError');
+});
+await check('I338: an entry was made and an error came back all the same (a folder on another machine): it is made, and not an entry that nobody knows of', async () => {
+  const s = new FileJournalStore(tempDir('io-'), 'correct horse battery'); assert.equal(await with_('linkSync', (real) => (...a: any[]) => { real(...a); throw EIO('link'); }, () => s.create(entry(1))), true); assert.equal((await s.list()).entries.length, 1);
 });
 await check('I332: the list of coins in use cannot be read: nobody is told that a coin is free, and the claims of the others stay in it', async () => {
   const file = path.join(tempDir('io-'), 'coins.json'), reg = new InflightRegistry(file), rec = (label: string) => ({ label, pid: 1, at: Date.now(), ttl: Date.now() + 1e6, zswap: ['one coin'], dust: [] }); await reg.claim(rec('a'));
@@ -90,14 +99,25 @@ await check('I338: files cannot be taken away for a while: this thread does not 
   await wait(600); assert.deepEqual(files(dir), []); assert.equal(await l.request('a', { mode: 'exclusive' }, async () => 'had it'), 'had it');
 });
 
+await check('I338: only its place in line cannot be taken away: the next request of this thread does not wait behind it', async () => {
+  const dir = path.join(tempDir('io-'), 'locks'), l = locksIn(dir, { me: async () => '1'.repeat(32), isGone: async () => false });
+  await with_('unlinkSync', (real) => (f: any) => { if (/\.exclusive\./.test(String(f))) throw EIO('unlink'); return real(f); }, async () => { for (let i = 0; i < 2; i++) assert.equal(await Promise.race([l.request('a', { mode: 'exclusive' }, async () => 'had it'), wait(10_000).then(() => 'no answer')]), 'had it'); });
+});
+await check('I338: the short lock cannot be taken away, and the next try cannot even be made: the first one is still taken away afterwards', async () => {
+  const dir = path.join(tempDir('io-'), 'locks'), l = locksIn(dir, { me: async () => '1'.repeat(32), isGone: async () => false }), no = () => () => { throw EIO('unlink'); };
+  await with_('unlinkSync', (real) => (f: any) => { if (String(f).endsWith('.gate')) throw EIO('unlink'); return real(f); }, () => l.request('a', { mode: 'exclusive' }, async () => {}));
+  await with_('existsSync', (real) => (f: any) => (String(f).endsWith('.gate') ? false : real(f)), () => with_('unlinkSync', no, () => with_('linkSync', no, async () => { await assert.rejects(l.request('a', { mode: 'exclusive' }, async () => {}), /EIO/); })));
+  await wait(600); assert.deepEqual(files(dir), []);
+});
+
 // ---------------------------------------------------------------- the news of a payment
 await check('I336: a payment never got onto the chain, and the store cannot be read as that is looked at: it is told when it can be', async () => {
-  for (let n = 0; n < 40; n++) {
+  for (const kept of [true, false]) for (let n = 0; n < 60; n++) { // kept: the news is there already, and is looked at; else it is made as the store fails
     const x = new X(ACTS.find((a) => a.row === 'pay')!, { say() {}, also() {}, limit() {}, hits: 0 } as any), { w } = x, news = (rs: any[]) => rs.some((r) => r.payment && r.outcome === 'dropped');
-    await x.start(); w.later(); await x.press(); await wait(10); expire(w.io, 3_600_000 + 5_000); x.p = await w.again(x.p, { timing: x.a.timing }); await x.p.s.recover();
-    const l = x.p.d.level as any, g = l._get; let i = 0, hit = false; l._get = async (...a: any[]) => { const k = i++; if (k >= n && k < n + 3) { hit = true; throw EIO(); } return g.apply(l, a); };
-    let heard = news(await x.p.s.recover()); l._get = g; for (let j = 0; j < 2; j++) { await wait(5); heard ||= news(await x.p.s.recover()); } const q = await w.again(x.p, { timing: x.a.timing }); heard ||= news([...q.s.recovered, ...await q.s.recover()]); w.stop();
-    if (!hit) break; assert.ok(heard, `reads ${n} to ${n + 2} failed, and nobody heard of it`);
+    await x.start(); w.later(); await x.press(); await wait(10); const late = () => expire(w.io, 3_600_000 + 5_000); if (kept) late(); x.p = await w.again(x.p, { timing: x.a.timing }); await x.p.s.recover(); if (!kept) late();
+    const l = x.p.d.level as any, g = l._get; let i = 0, hit = false, row = '', since = 0; l._get = async (...a: any[]) => { if (i++ === n) { hit = true; row = String(a[0]); since = performance.now(); } if (hit && String(a[0]) === row && performance.now() - since < 130) throw EIO(); return g.apply(l, a); };
+    await x.p.s.recover(); let heard = false; /* (what was said while it failed may not have been seen: nobody has acknowledged it) */ l._get = g; for (let j = 0; j < 2; j++) { await wait(5); heard ||= news(await x.p.s.recover()); } const q = await w.again(x.p, { timing: x.a.timing }); heard ||= news([...q.s.recovered, ...await q.s.recover()]); w.stop();
+    if (!hit) break; assert.ok(heard, `the row of read ${n} (${row}) did not answer for a moment, and nobody heard of it`);
   }
 });
 summary('one read or write that failed'); process.exit(process.exitCode ?? 0);
