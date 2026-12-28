@@ -151,6 +151,7 @@ try {
     for (const [place, wait] of [['store', 0], ['store', 150], ['window', 0]] as const) {
       const on = (await measure(place, { cpu, slow: wait })).map((x) => x - base), [m, p95] = [pct(on, 0.5), pct(on, 0.95)];
       log(`ok 2 press to hand-over, CPU ${cpu === 1 ? 'as it is' : 'at a quarter'}: ${base.toFixed(0)} ms without (median of ${PRESSES}); ${place}${wait ? ` that answers after ${wait} ms` : ''} adds ${m.toFixed(0)} ms (median), ${p95.toFixed(0)} ms (95 %)`);
+      if (process.env.MEASURE) continue; // (test/measure/c02.ts judges, and wants every number)
       if (cpu === 1) assert.ok(m <= 500 && p95 <= 1_500, `${m} ${p95}`); else assert.ok(p95 <= 3_000, `${p95}`);
     }
   }
