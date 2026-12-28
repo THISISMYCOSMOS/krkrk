@@ -50,7 +50,7 @@ const APP: Record<string, (a: Act, d: () => number, hit: (w: string) => void) =>
   'a-over': (a) => (['call', 'batch', 'steps'].includes(a.row) ? a : undefined),
 };
 /** The request that is pressed next: the first one, and when that is done another one. 0: both are. */
-const next = (s: Story) => [1, 2].find((n) => !s.done.has(n)) ?? 0;
+const next = (s: Story) => (read(s), [1, 2]).find((n) => !s.done.has(n)) ?? 0;
 const one = async (s: Story, p: X['p'], n: number) => { if (!n) return undefined; s.tried.add(n); const r = await s.x.press(p, n, { alone: false }); if (r.ok || (r.status === 'already-done' && !r.sendAgain)) s.done.add(n); return r; };
 const press = async (s: Story): Promise<void> => {
   const { x } = s; if (!s.stuck) { await one(s, x.p, next(s)); return; }
@@ -102,9 +102,9 @@ async function story(i: number): Promise<void> {
   try {
     await x.start(); x.w.stallMs = 20; if (COMES[had]) await COMES[had](s); else DURING[had].set(s); if (!same) { if (!COMES[had]) await press(s); if (s.late) await wait(LATE); x.calm(); x.f.account = s.account; x.w.later(false); }
     if (COMES[then]) await COMES[then](s); else { DURING[then].set(s); await press(s); }
-    x.calm(); for (const p of s.pages) x.calm(p); x.f.account = s.account; if (s.late && Object.keys(x.w.io.read().mempool).length) { await wait(LATE); for (const n of s.tried) if (!s.done.has(n)) await one(s, x.p, n); } if (d() < 0.25 && (had === 't-over' || then === 't-over') && !Object.keys(x.w.io.read().landed).length) { expire(x.w.io, 2 * HOUR); await x.p.s.recover(); } else block(x.w.io); await wait(5);
+    x.calm(); for (const p of s.pages) x.calm(p); x.f.account = s.account; if (s.late && Object.keys(x.w.io.read().mempool).length) { await wait(LATE); read(s); for (const n of s.tried) if (!s.done.has(n)) await one(s, x.p, n); } if (d() < 0.25 && (had === 't-over' || then === 't-over') && !Object.keys(x.w.io.read().landed).length) { expire(x.w.io, 2 * HOUR); await x.p.s.recover(); } else block(x.w.io); await wait(5);
     if (d() < 0.3 && !x.p.closed) await opened(s);
-    if (!s.tried.size) await one(s, x.p, 1);
+    if (!s.tried.size) await one(s, x.p, 1); read(s);
     for (const n of s.tried) if (!s.done.has(n)) await x.follow(x.p, n).catch(async (e) => { // what a block refused is over when its time is (situation c-part)
       if (!/^eight presses/.test(e.message)) throw e; expire(x.w.io, 2 * HOUR); await x.p.s.recover(); x.say('(its time is over)'); await x.follow(x.p, n); });
     (x.p.heard ??= []).push(...await x.p.s.recover()); await wait(5); whole.yes = true; await x.end(x.p, ...s.tried);
