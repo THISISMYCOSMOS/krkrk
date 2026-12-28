@@ -132,7 +132,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking"
   },
   "b.call.s-wiped": {
    "status": "kept",
@@ -528,7 +528,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking"
   },
   "b.batch.s-wiped": {
    "status": "kept",
@@ -725,7 +725,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.deploy.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again > waiting checking"
   },
   "b.deploy.s-wiped": {
    "status": "kept",
@@ -927,7 +927,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.s-fail]",
-   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
+   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again > waiting authority-checking"
   },
   "b.key.s-wiped": {
    "status": "kept",
@@ -1124,7 +1124,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.pay.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking"
   },
   "b.pay.s-wiped": {
    "status": "kept",
@@ -1195,7 +1195,10 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.cut-before]",
-   "says": "(opened: checking) > ok"
+   "says": "(opened: steps-left) > ok",
+   "also": [
+    "(opened: checking)"
+   ]
   },
   "b.steps.cut-after": {
    "status": "kept",
@@ -1322,7 +1325,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: waiting checking > 3: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1358,10 +1361,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.t-both]",
-   "says": "ok > (file: backup-made)",
-   "also": [
-    "(file: backup-made)"
-   ]
+   "says": "ok > (file: backup-made)"
   },
   "b.steps.t-frozen": {
    "status": "kept",
@@ -1721,7 +1721,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.s-fail]",
-   "says": "storage-full > restored > restore-unfinished > backup-same"
+   "says": "restored > storage-full > restore-unfinished > backup-same"
   },
   "b.restore.s-wiped": {
    "status": "kept",
@@ -1912,7 +1912,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.adopt.s-fail]",
-   "says": "storage-full > joined"
+   "says": "joined > storage-full"
   },
   "b.adopt.s-wiped": {
    "status": "kept",
@@ -2101,7 +2101,7 @@
    "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.first.s-fail]",
-   "says": "storage-full > joined"
+   "says": "joined > storage-full"
   },
   "b.first.s-wiped": {
    "status": "kept",
@@ -2765,7 +2765,10 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.cut-before]",
-   "says": "(opened: checking) > (told: saved)"
+   "says": "(opened: checking) > already-done saved",
+   "also": [
+    "(told: saved)"
+   ]
   },
   "b.docs.cut-after": {
    "status": "kept",
@@ -2891,7 +2894,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again > waiting checking"
   },
   "b.docs.s-wiped": {
    "status": "kept",
@@ -2927,10 +2930,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.t-both]",
-   "says": "ok > (file: previous-call-open)",
-   "also": [
-    "(file: previous-call-open)"
-   ]
+   "says": "ok > (file: previous-call-open)"
   },
   "b.docs.t-frozen": {
    "status": "kept",
@@ -3092,7 +3092,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking"
   },
   "n.call.s-wiped": {
    "status": "kept",
@@ -3490,7 +3490,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking"
   },
   "n.batch.s-wiped": {
    "status": "kept",
@@ -3688,7 +3688,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.deploy.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again > waiting checking"
   },
   "n.deploy.s-wiped": {
    "status": "kept",
@@ -3890,7 +3890,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.s-fail]",
-   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again"
+   "says": "ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again > waiting authority-checking"
   },
   "n.key.s-wiped": {
    "status": "kept",
@@ -4087,7 +4087,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.pay.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking"
   },
   "n.pay.s-wiped": {
    "status": "kept",
@@ -4158,7 +4158,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.cut-before]",
-   "says": "(opened: checking) > ok"
+   "says": "(opened: steps-left) > ok",
+   "also": [
+    "(opened: checking)"
+   ]
   },
   "n.steps.cut-after": {
    "status": "kept",
@@ -4285,7 +4288,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 1: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: waiting checking > 3: not-sent not-sent again"
   },
   "n.steps.s-wiped": {
    "status": "kept",
@@ -4682,7 +4685,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.s-fail]",
-   "says": "storage-full > restored > restore-unfinished > backup-same"
+   "says": "restored > storage-full > restore-unfinished > backup-same"
   },
   "n.restore.s-wiped": {
    "status": "kept",
@@ -4873,7 +4876,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.adopt.s-fail]",
-   "says": "storage-full > joined"
+   "says": "joined > storage-full"
   },
   "n.adopt.s-wiped": {
    "status": "kept",
@@ -5062,7 +5065,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.s-fail]",
-   "says": "storage-full > joined"
+   "says": "joined > storage-full"
   },
   "n.first.s-wiped": {
    "status": "kept",
@@ -5096,9 +5099,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.first.t-both]",
-   "says": "ok > joined > (restored: previous-call-open) > (again: restored)",
+   "says": "ok > joined > (restored: restored)",
    "also": [
-    "(restored: restored)"
+    "(restored: previous-call-open)",
+    "(again: restored)"
    ]
   },
   "n.first.t-frozen": {
@@ -5732,7 +5736,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.cut-before]",
-   "says": "(opened: checking) > already-done saved"
+   "says": "(opened: checking) > (told: saved)",
+   "also": [
+    "already-done saved"
+   ]
   },
   "n.docs.cut-after": {
    "status": "kept",
@@ -5858,7 +5865,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.s-fail]",
-   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again"
+   "says": "not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again > waiting checking"
   },
   "n.docs.s-wiped": {
    "status": "kept",
