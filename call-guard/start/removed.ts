@@ -10,12 +10,13 @@ const gone = (r: ImportRow): boolean => r.device?.stateHash === ABSENT;
 
 /** Is the last thing that happened to it here a removal, and is the value from before it still beside it? */
 export async function canPutBack(vault: Vault, address: string, id: string): Promise<boolean> {
-  try { return (await vault.meta(address, id))?.stateHash === ABSENT && (await vault.keptState(address, id)) !== null; } catch { return false; }
+  return (await vault.meta(address, id))?.stateHash === ABSENT && (await vault.keptState(address, id)) !== null; // (thrown, I335: not known now)
 }
 /** The state as it was right before it was removed, and the contract's signing key where that was removed too. false: nothing here to put back. */
 export async function putBack(vault: Vault, address: string, id: string): Promise<boolean> {
-  if ((await vault.meta(address, id))?.stateHash !== ABSENT || !await vault.putBack(address, id)) return false;
-  await keyBack(vault, address); return true;
+  // (the key first: once the state is there join() goes on, and midnight-js draws another key where there is none)
+  if ((await vault.meta(address, id))?.stateHash !== ABSENT || (await vault.keptState(address, id)) === null) return false;
+  await keyBack(vault, address); return vault.putBack(address, id);
 }
 async function keyBack(vault: Vault, address: string): Promise<boolean> {
   if ((await vault.signingKeyMeta(address))?.stateHash !== ABSENT) return false;
@@ -29,12 +30,11 @@ async function keyBack(vault: Vault, address: string): Promise<boolean> {
  */
 export async function bringBack(vault: Vault, report: ImportReport, o: { byHand: boolean; missing: ReadonlySet<string> }): Promise<{ put: Set<string>; choices: Record<string, ImportChoice> }> {
   const put = new Set<string>(), choices: Record<string, ImportChoice> = {}, back = new Set<string>(), take = (r: ImportRow) => { if (r.verdict === 'older' && r.seen && !r.carriedHash && r.backup?.stateHash !== ABSENT) choices[r.key!] = { allowRollback: true, reason: 'the app removed it on this device, and the person asked for it back', seen: r.seen }; };
-  for (const r of report.rows) {
-    if (!ofApp(r) || !gone(r) || (r.verdict !== 'older' && r.verdict !== 'same')) continue; const { contractAddress: at, privateStateId: id } = r.target!, wanted = o.missing.has(at.toLowerCase());
-    if (!wanted && !(o.byHand && r.verdict === 'older' && r.backup?.stateHash !== ABSENT)) continue;
-    back.add(at.toLowerCase()); if (await vault.putBack(at, id!)) put.add(r.key!); else take(r);
-  }
+  const its = report.rows.filter((r) => { if (!ofApp(r) || !gone(r) || (r.verdict !== 'older' && r.verdict !== 'same')) return false; return o.missing.has(r.target!.contractAddress.toLowerCase()) || (o.byHand && r.verdict === 'older' && r.backup?.stateHash !== ABSENT); });
+  for (const r of its) back.add(r.target!.contractAddress.toLowerCase());
+  // (the keys first, as in putBack())
   for (const r of report.rows) if (r.target?.signingKey && r.key && gone(r) && back.has(r.target.contractAddress.toLowerCase())) { if (await keyBack(vault, r.target.contractAddress)) put.add(r.key); else take(r); }
+  for (const r of its) if (await vault.putBack(r.target!.contractAddress, r.target!.privateStateId!)) put.add(r.key!); else take(r);
   return { put, choices };
 }
 /** The backup knows of private data that was removed, and holds none of what is asked for here: none at all, or none for a contract this page wants. */

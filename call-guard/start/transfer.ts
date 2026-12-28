@@ -14,12 +14,13 @@
 // Checked before it was built (test/devnet/transfer-check.ts): makeTransfer sends nothing by itself, every id read from its transaction
 // is found on the indexer, and its ttl can be read (an hour, in Lace 2.5.3).
 import type { Waits } from './waits.ts';
+import { elsewhereError } from './othertab.ts';
 import { CallNotStoredError, createCallGuard, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { adviceForPayment, adviceForPaymentError, detailOf, minutesOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { otherTabDone, adviceForPayment, adviceForPaymentError, detailOf, minutesOf, paymentAdvice, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
-import { again as reads } from '../src/core/again.ts';
+import { again as reads, listAll } from '../src/core/again.ts';
 import { forPerson, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -328,7 +329,7 @@ export function createTransfers(d: TransferDeps) {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without transferJournal, so a payment could not be recorded; not sent');
         return await d.during(() => alone(key, async (lock) => {
-          if (!lock) return stop({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'this payment is being made right now (this page or another tab); this press sent nothing'));
+          if (!lock) return stop({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, elsewhereError('this payment is being made right now (this page or another tab); this press sent nothing', 'PaymentOpenError'));
           making.add(key); waiting = waiting.filter((r) => r.key !== key);
           return run({ paymentId, outputs }, journal, address, w);
         }));
@@ -338,6 +339,15 @@ export function createTransfers(d: TransferDeps) {
       }
     },
     settleAll, look,
+    /** I352: as in start/steps.ts. */
+    elsewhere: (paymentId: string) => { const address = placeOf(paymentId), key = keyAt(address); return {
+      first: () => d.locks.request(`call-guard-start:${d.name}:payment:${key}`, { mode: 'shared' }, () => {}),
+      row: async (): Promise<Recovery | null> => {
+        const j = d.journal(); if (j) await listAll(j); /* (I334: thrown when it cannot be read now, and asked again) */ const rows = await settleAll(), its = rows.find((r) => r.key === key); if (its) return its; const p = await read(address);
+        if (p?.done !== undefined) return row(key, p, { outcome: 'stored', detail: 'another tab made this payment' }, { advice: paymentAdvice('saved', ctx, 'payAlready'), sendAgain: false });
+        return { ...row(key, p, { outcome: 'busy', detail: 'the other tab is through with this payment, and it did not go; what was pressed here did nothing' }, { advice: otherTabDone(ctx, false), sendAgain: true }), payment: { paymentId } };
+      },
+    }; },
     /** After a restore: the payments that were under way on the device the file was made on are looked at here from now on. */
     async carried(): Promise<Recovery[]> {
       const ps: { address: string; p: Payment }[] = [];

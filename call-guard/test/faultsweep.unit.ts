@@ -18,6 +18,7 @@ import { rawVault } from './start.fixture.ts';
 import { Paper } from './backup-first.fixture.ts';
 import { ACTS, KEY, OTHER, PLAIN, PayDevice, SPEC, block, codeOf, edit, sentence, textCode, until, wait, type Act, type Page } from './situations.fixture.ts';
 import { X } from './situations.x.ts';
+import { adopting, oldAppOf } from './situations.old.ts';
 import { bare, fakeFind } from './start.fixture.ts';
 
 const [side = 'browser', ...words] = process.argv.slice(2), asked = words.join(' '), CASE = process.env.CASE ?? (/ \| \d+$/.test(asked) ? asked : undefined), ONLY = CASE ? '' : asked, NODE = side === 'node', ALL = !!process.env.ALL, SEED = Number(process.env.SEED ?? 1), FEW = Number(process.env.FEW ?? (!ONLY ? 1 : process.env.MUTANT ? 1e6 : 2));
@@ -129,6 +130,26 @@ const OPS: Op[] = [
     await x.end();
   } },
   { name: 'setUpBackup', prep: async (x) => { x.p = await x.w.page(undefined, {}); await x.a.prep(x.w, x.p, true); }, run: (x) => x.p.s.setUpBackup(), after: async (x, r) => { x.calm(); if (r.ok) assert.ok(x.w.p.shelf.text, 'said to be ready, and nothing is there'); x.w.code = await x.w.p.ready(x.p.s); await getsOn(x, { ok: false, opened: true }); } },
+  // ---- what two of the rules have to do with each other (docs/fixes/merge3.md)
+  // I344: the app as it was before is open beside this page and has sent this very request: under way, or done and gone from its journal
+  ...(['under way', 'done'] as const).map((is): Op => ({ name: `press beside the old app, ${is}`, row: 'call', prep: async (x) => {
+    x.p = await x.w.page(undefined, {}); x.w.code = await x.w.p.ready(x.p.s); const o = await oldAppOf(x, KEY); await o.call('vote', [9n]); adopting(x, o); await x.a.prep(x.w, x.p, false); if (is === 'done') await o.call('reveal', [1n]); else await o.lose('reveal', [1n]);
+  }, run: pressed, true: ['changed-elsewhere'], after: async (x, r) => { assert.equal(r.ok, false, 'it went a second time'); await wait(50); assert.equal(x.sum(), 1); x.calm(); const again = await pressed(x); assert.equal(again.ok, false); assert.equal(x.sum(), 1, 'at the next press'); } })),
+  // I352: the same request in two tabs; the second one is told how the first one ended, also when the disk did not answer meanwhile, and gets on by what it hears
+  ...['call', 'plain', 'batch', 'deploy', 'key', 'steps', 'pay'].map((row): Op => ({ name: `two tabs ${row}`, row, prep: async (x) => { await x.start(); const b = await x.w.page(x.p.d, {}); await x.a.prep(x.w, b, false); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.a.press(x.w, x.p, 1); await wait(20); return { b, go, first, n: b.s.rows.length }; },
+    run: async (x, c) => { const r = await x.a.press(x.w, c.b, 1); c.go(); x.f.prove = undefined; const f = await c.first; if (f.advice) sentence(f.advice); await wait(400); return r; }, true: ['previous-done', 'wallet-refused'],
+    after: async (x, r, { b, n }) => {if (CASE) console.log({ sum: x.sum(), a: x.p.s.rows.slice(-3), b: b.s.rows.slice(n), journal: (await (x.p.s.guard as any).pending()) });
+      x.calm(); block(x.w.io); const its = () => b.s.rows.slice(n).filter((y: any) => y.advice.kind === 'show' && !y.cancel); if (r.status === 'waiting') await until('the second tab hears how it ended', () => its().length > 0, 90_000);
+      let again = its().at(-1)?.sendAgain ?? r.sendAgain; for (let k = 0; k < 4 && again; k++) { const q = await x.a.press(x.w, b, 1); assert.ok(x.a.count(x.w, 1).every((c) => c <= 1), `in effect ${x.a.count(x.w, 1)} times`); if (q.ok) break; block(x.w.io); again = q.sendAgain; } assert.ok(x.a.count(x.w, 1).every((c) => c <= 1), `in effect ${x.a.count(x.w, 1)} times`);
+    } })),
+  // I343: stopped by its row while it waits for the wallet, and pressed once more
+  ...['call', 'key', 'deploy'].map((row): Op => ({ name: `cancel ${row}`, row, prep: async (x) => { x.a = { ...x.a, timing: { ...x.a.timing, stallMs: 30 } }; await x.start(); x.f.window = new Promise(() => {}); }, run: async (x) => { const r = pressed(x); r.catch(() => {}); await Promise.race([r, x.cancel().catch(() => {})]); return r; }, true: ['cancelled', 'cancel-too-late'],
+    after: async (x, r) => { x.calm(); await wait(50); if (r.status === 'cancelled') assert.equal(x.sum(), 0, 'cancelled, and it went'); await getsOn(x, r); } })),
+  // I356: the app removed the state and the key; the button of join(), and the file
+  ...(['the button', 'the file'] as const).map((by): Op => ({ name: `bring back by ${by}`, row: 'call', prep: async (x) => {
+    await x.start(); assert.ok((await x.press()).ok); await wait(120); const m = await x.p.s.makeBackup(); assert.ok(m.ok); const key = await x.key(), text = await (m as any).file.text(); await x.p.s.vault.getSigningKey(SPEC.contractAddress as any); await x.p.s.vault.clearAll(); await x.p.s.vault.removeSigningKey(SPEC.contractAddress as any); await wait(20); await x.again({ attach: false }); return { key, text, code: (m as any).code };
+  }, run: async (x, c) => { const j: any = by === 'the button' ? await x.p.s.join(SPEC) : await x.p.s.restoreBackup(c.text, c.code); if (j.advice) sentence(j.advice); if (by === 'the button' && j.acknowledge) await j.acknowledge(); return j; }, true: ['state-missing'],
+    after: async (x, _r, c) => { x.calm(); let j: any = await x.p.s.join(SPEC); if (!j.ok && j.acknowledge) { await j.acknowledge(); j = await x.p.s.join(SPEC); } if (!j.ok) { const b = await x.p.s.restoreBackup(c.text, c.code); assert.ok(b.ok, b.advice.code); j = await x.p.s.join(SPEC); } assert.ok(j.ok, j.advice?.code); x.p.c = j.contract; assert.equal((await x.secret()).votes, 1); assert.equal(await x.key(), c.key, 'the signing key is another one'); await x.follow(x.p, 2); await x.end(x.p, 1, 2); } })),
   { name: 'press with a folder', prep: async (x) => { x.w.paper = new Paper(); await x.start(); }, run: pressed, after: getsOn },
 ];
 const CUT = Number(process.env.CUT ?? 9);

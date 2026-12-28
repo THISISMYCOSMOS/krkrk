@@ -820,6 +820,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const waitForDeploy = (spec: DeploySpec, at: Begun) => { const { held, ...there } = deploys.elsewhere(spec), id = deployId(spec); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
     look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); return rs.some((r) => r.entry && seen.has(r.entry.id)); },
     tell: (e, _same, heard) => tellRows([{ key: e?.key ?? id, detail: `the deployment of another tab is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, ...(e ? { outcome: 'stored', acknowledge: heard, advice: held(e.contractAddress), deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: true } } : { outcome: 'busy', advice: otherTabDone(ctx, false) }) } as Recovery]) }); };
+  /** The same for steps and payments, whose own record says how far they are; pressed again, both leave out what is done. */
+  const waitForWork = (id: string, at: Begun, { first, row }: { first: () => Promise<unknown>; row: () => Promise<Recovery | null> }) => others.wait({ slot: id, id, pressed: at.pressed, first, open: async () => [], same: () => undefined, look: async () => { const r = await row(); if (!r) { await new Promise<void>((ok) => { const x = setTimeout(ok, Math.min(5_000, (t.pollMs ?? 1_000) * 25)); (x as { unref?: () => void }).unref?.(); }); throw new Error('a call of it is still checked'); /* (asked again until it is over, or the next press here) */ } if (!ended) tellRows([r]); return true; }, tell: () => {} });
   const waitForKey = (address: string, id: string, at: Begun) => { const { row, ...there } = authority.elsewhere(address); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
     look: async () => { const rows = (await authority.settleAll()).filter((r) => r.authority?.contractAddress === address.toLowerCase()); if (rows.length) tellRows(rows); return rows.length > 0; },
     tell: (e, _same, heard) => tellRows([e ? { ...row('replaced'), acknowledge: heard } : { key: `authority:${address.toLowerCase()}`, outcome: 'busy', detail: 'the replacement of another tab is over; what was pressed here was not sent', sendAgain: true, advice: otherTabDone(ctx, false) }]) }); };
@@ -902,7 +904,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     backups.look(); // findDeployedContract may have stored a signing key
     const joined: Joined = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, steps: async (name, list) => {
       let last: CallOutcome | undefined; const heardOf = <A extends unknown[]>(f: (...a: A) => Promise<CallOutcome>) => async (...a: A) => (last = await f(...a)), each = (fs: Joined['callTx']): Joined['callTx'] => Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, heardOf(f)]));
-      const r = await steps.steps({ ...joined, callTx: each(callTx), callTxWith: (o) => each(of(o)), batch: heardOf(batch) }, name, list); return r.ok && last?.backup ? { ...r, backup: last.backup } : r;
+      const its = `steps ${spec.contractAddress.toLowerCase()} ${spec.privateStateId ?? ''} ${name}`, at = others.begin(its, its);
+      try {
+        const r = await steps.steps({ ...joined, callTx: each(callTx), callTxWith: (o) => each(of(o)), batch: heardOf(batch) }, name, list); if (!r.ok && isElsewhere(r.error) && !at.here) void Promise.resolve().then(() => waitForWork(its, at, steps.elsewhere(joined, name)));
+        return r.ok && last?.backup ? { ...r, backup: last.backup } : r;
+      } finally { at.end(undefined); }
     }, deployed };
     return { ok: true, contract: joined };
   }
@@ -915,7 +921,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** I356: the app removed it itself: there is an "OK" that brings it back, or the person hears that a backup from after that has not got it either. */
   const removedOne = async (at: string, id: string, error: unknown): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
     if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const here = await canPutBack(vault, at, id);
-    return { advice: removedAdvice(ctx, here), ...(here ? { acknowledge: async () => { if (await putBack(vault, at, id)) backups.look(); } } : {}) };
+    return { advice: removedAdvice(ctx, here), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
   };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
@@ -1029,7 +1035,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           open: () => pendingAll().then((p) => p.entries.some((e) => e.contractAddress.toLowerCase() === spec.contractAddress.toLowerCase() && e.privateStateId === id && e.landed === undefined)),
           put: (state: unknown, was: string) => vault.update(spec.contractAddress, id, (cur) => { if (H(cur) !== was) throw new Error('call-guard/start: the data changed meanwhile: choose once more'); return state; }, { keep: true, shape: 0 }), // (as at the first move: of no version)
         };
-        if (adopt) beside_.watch(spec, async () => { const r = await sinceAdopted({ ...lookedAt, waitMs: 2_000 }, spec.contractAddress, id, adopt as Adopt); if (r) sinceSeen.delete(looked); return r; }); // I344: at every press; a join() after that asks the person
+        if (adopt) beside_.watch(spec, async () => { const r = await sinceAdopted({ ...lookedAt, waitMs: 2_000, strict: true }, spec.contractAddress, id, adopt as Adopt); if (r) sinceSeen.delete(looked); return r; }); // I344: at every press; a join() after that asks the person
         if (adopt && !fresh && !sinceSeen.has(looked)) { // I210
           const choose = await sinceAdopted(lookedAt, spec.contractAddress, id, adopt as Adopt, asked);
           if (choose) return { ok: false, advice: oldStoreChanged(ctx, choose.never), error: new Error(`call-guard/start: ${choose.never ? 'the old store holds other data than this device, which got its own another way (a backup)' : 'the old store changed since its data was moved (the older version of the app was used)'}: choose('here') or choose('old')`),
@@ -1079,13 +1085,13 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       } finally { left(); at.end(undefined); backups.look(); }
     },
     async transfer(given) {
-      transfers.check(given); const spec = specNow(given), left = connect.press();
+      transfers.check(given); const spec = specNow(given), its = `payment ${spec.paymentId}`, at = others.begin(its, its), left = connect.press();
       try {
         return await waiting_('payment', undefined, async (w) => {
           const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is
-          const r = await transfers.transfer(spec, w); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+          const r = await transfers.transfer(spec, w); if (!r.ok && isElsewhere(r.error) && !at.here && !at.over) void Promise.resolve().then(() => waitForWork(its, at, transfers.elsewhere(spec.paymentId))); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
         }, (error) => ({ ok: false, paymentId: spec.paymentId, ...adviceForError(error, ctx), error }));
-      } finally { left(); backups.look(); }
+      } finally { left(); at.end(undefined); backups.look(); }
     },
     recover,
     makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,

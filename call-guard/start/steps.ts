@@ -17,7 +17,7 @@ import { asPressed, requestOf, sameRequest, type Request } from '../src/core/req
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { adviceForError, adviceForOutcome, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { otherTabDone, adviceForError, adviceForOutcome, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import type { CallOutcome, Joined, Recovery } from './index.ts';
 import type { Waits } from './waits.ts';
 
@@ -300,7 +300,7 @@ export function createSteps(d: StepsDeps) {
     return d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? d.locks.request(lockOf(address), { mode: 'exclusive' }, () => press(true)) : press(false)));
     async function press(lock: boolean): Promise<StepsOutcome> {
       try { run = await read(address) ?? run; } catch (error) { return no(unsent(error), error); }
-      if (!lock) { const error = new PendingCallError({ id: address, circuitId: name }, 'these steps are being done right now (this page or another tab); nothing was sent'); return no(adviceForError(error, ctx), error); }
+      if (!lock) { const error = new PendingCallError({ id: address, circuitId: name }, 'these steps are being done right now (this page or another tab); nothing was sent'); Object.assign(error, { elsewhere: true }); /* (isElsewhere() of start/othertab.ts) */ return no(adviceForError(error, ctx), error); }
       /** I191: what is done is not what this list begins with. (A record from before the names: only a list as long as it was goes on.) */
       const other = (): StepsOutcome | null => {
         const old = [...run.done, ...run.going].some((x) => x.step === undefined) && run.of !== names.length; if (!old && !run.done.some((x, i) => i < names.length && x.step !== undefined && x.step !== names[i])) return null;
@@ -365,6 +365,15 @@ export function createSteps(d: StepsDeps) {
   let looking: Promise<unknown> = Promise.resolve();
   return {
     steps, mayPress, begun, handing, ahead, clear,
+    /** I352: for a press that was turned away because another tab is at these steps: when that one is through, and how far they are then. null: a call of it is still checked. */
+    elsewhere: (at: Pick<Joined, 'contractAddress' | 'privateStateId'>, name: string) => { const address = placeOf(at as At, name); return {
+      first: () => d.locks.request(`${lockOf(address)}:press`, { mode: 'shared' }, () => {}),
+      row: (): Promise<Recovery | null> => d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => {
+        const left = await look(address), run = await read(address), n = run?.done.length ?? 0, row = { key: address, steps: { name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), done: n, of: run?.of ?? 0 } }; if (left) return left;
+        if (run && n >= run.of) return { ...row, outcome: 'stored', detail: 'another tab did these steps', sendAgain: false, advice: stepsAdvice(ctx, 'done', n, run.of), pressedAt: run.at };
+        return run?.going.some((g) => g.txIds) ? null : { ...row, outcome: 'busy', detail: 'the other tab is through with these steps; what was pressed here did nothing', sendAgain: true, advice: otherTabDone(ctx, false) };
+      }),
+    }; },
     /** I244: the person has ended this call, which landed in part: the step is not done by it, and the next press makes it anew. (One that landed whole is done: the chain says so.) */
     forget: async (id: string): Promise<void> => { for (const address of await recorded()) await forget(address, id); },
     /** Is this journal entry a call of steps of this page? */

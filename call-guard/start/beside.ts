@@ -9,6 +9,7 @@
 // guess here has another lock: then only the looks are left. docs/LIMITS.md says what remains.
 import { NotSentError, keyOf, type JournalStore } from '../src/browser.ts';
 import { callLockOf } from '../src/core/types.ts';
+import { again as reads, JournalNotReadError, listAll } from '../src/core/again.ts';
 import { requestOf, slotText } from '../src/core/request.ts';
 import type { LockManagerLike } from '../vault/index.ts';
 import { oldAppSent, oldCalls, type Advice, type AdviceContext } from './advice.ts';
@@ -26,11 +27,11 @@ const FREE_MS = 1_500, READ_MS = 5_000;
 
 export function createBeside(d: { locks: LockManagerLike; scope: string; accountIds: readonly string[]; ctx: AdviceContext }) {
   const known = new Map<string, Old>(), whose = (at: At) => `${at.contractAddress.toLowerCase()} ${at.privateStateId ?? ''}`;
-  /** The entries of this contract in the old journal; one that cannot be read tells nothing, and that it was readable at the join. */
+  /** The entries of this contract in the old journal; one that cannot be read tells nothing, and that it was readable at the join. One read that failed is asked again (I332); a journal that answers, with an entry in it that cannot be read, may hold this very request, as at the join (I280): counted. */
   const open = async (at: At, old: Old): Promise<number> => {
-    const list = (j: JournalStore) => answered(j.list(), 'the old journal', READ_MS);
-    let l; try { l = old.journal && await list(old.journal); } catch { try { old.journal = await old.again() ?? old.journal; l = old.journal && await list(old.journal); } catch { l = null; } } // (the app may have closed what it gave at the join)
-    return l?.entries.filter((e) => e.contractAddress.toLowerCase() === at.contractAddress.toLowerCase()).length ?? 0;
+    const list = (j: JournalStore) => answered(listAll(j), 'the old journal', READ_MS); let part = false; const none = (e: unknown) => { part = e instanceof JournalNotReadError; return null; };
+    let l; try { l = old.journal && await list(old.journal); } catch (e) { none(e); try { old.journal = await reads(old.again) ?? old.journal; l = old.journal && await list(old.journal); part = false; } catch (e) { l = part ? null : none(e); } } // (the app may have closed what it gave at the join)
+    return l ? l.entries.filter((e) => e.contractAddress.toLowerCase() === at.contractAddress.toLowerCase()).length || l.unreadable.length : part ? 1 : 0;
   };
   const inTheWay = (n: number) => new OldAppError(`call-guard/start: the older version of this app (its journal, given by adopt) has ${n ? `${n} request${n > 1 ? 's' : ''} of this contract` : 'a request of this contract under way'}: it is open in another tab, or was used since this page joined. Not sent`, oldCalls(d.ctx, false, true));
   const look = async (at: At): Promise<void> => { const old = known.get(whose(at)); if (!old) return; const n = await open(at, old); if (n) throw inTheWay(n); };
@@ -43,7 +44,7 @@ export function createBeside(d: { locks: LockManagerLike; scope: string; account
   };
   async function hold<T>(at: At, press: { circuitId: string; args?: unknown; requestId?: string }, fn: () => Promise<T>): Promise<T> {
     const old = known.get(whose(at)); if (!old) return fn();
-    if (await old.since?.().catch(() => null)) throw new OldAppError('call-guard/start: the older version of this app was used since this page joined, and its data went on from there: join(spec, { adopt }) again lets the person choose. Not sent', oldAppSent(d.ctx));
+    if (await old.since?.()) throw new OldAppError('call-guard/start: the older version of this app was used since this page joined, and its data went on from there: join(spec, { adopt }) again lets the person choose. Not sent', oldAppSent(d.ctx));
     await look(at); const j = old.journal; if (!j) return fn();
     const all = await answered(names(at, press.circuitId, press.args, press.requestId, j), 'the names of the old locks', READ_MS).catch(() => []), end = performance.now() + FREE_MS;
     /** false: whoever has it is a call of the old app, or (files, which know no shared lock) another process of this version. */
@@ -51,7 +52,7 @@ export function createBeside(d: { locks: LockManagerLike; scope: string; account
       if (i === all.length) { await look(at); return fn(); }
       for (;;) {
         let r: { v: T } | null; const inside = async (): Promise<{ v: T }> => ({ v: await next(i + 1) });
-        if (typeof j.hold === 'function') { const free = await j.hold(all[i]).catch(() => undefined); if (free === undefined) return next(i + 1); try { r = free && await inside(); } finally { await free?.().catch(() => {}); } }
+        if (typeof j.hold === 'function') { const free = await reads(() => j.hold!(all[i])).catch(() => undefined); if (free === undefined) return next(i + 1); try { r = free && await inside(); } finally { await free?.().catch(() => {}); } }
         else r = await d.locks.request(`call-guard:${all[i]}`, { mode: 'shared', ifAvailable: true }, async (lock) => (lock ? inside() : null));
         if (r) return r.v;
         await look(at); if (performance.now() >= end) { if (typeof j.hold === 'function') return next(i + 1); throw inTheWay(0); }

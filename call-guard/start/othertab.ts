@@ -35,18 +35,20 @@ export function otherTabs(d: { told: ToldLog; ended: () => boolean; tickMs: numb
     },
     async wait(o: OtherTab): Promise<void> {
       const me = {}, over = () => d.ended() || waiting.get(o.slot) !== me; waiting.set(o.slot, me);
+      const tick = () => new Promise<void>((r) => { const x = setTimeout(r, d.tickMs); (x as { unref?: () => void }).unref?.(); });
+      /** This device did not answer (I332): asked again until it does. The person was told that this tab says how it ended, and nothing else does. */
+      const reads = async <T>(ask: () => Promise<T>): Promise<T | undefined> => { for (;;) { try { return await ask(); } catch { await tick(); if (over()) return undefined; } } };
       try {
-        const seen = new Set<string>(); await o.first?.();
+        const seen = new Set<string>(); if (o.first) await reads(o.first);
         for (let free = 0, landed = 0, n = 0; free < 2;) { // (twice: its entry may not be written yet)
-          await new Promise((r) => { const x = setTimeout(r, d.tickMs); (x as { unref?: () => void }).unref?.(); });
-          if (over()) return;
-          const open = await o.open(); for (const x of open) { seen.add(x.id); if (x.its !== false) { of.set(x.id, o.id); if (of.size > KEPT) of.delete(of.keys().next().value!); } }
+          await tick(); if (over()) return;
+          const open = await reads(o.open); if (!open) return; for (const x of open) { seen.add(x.id); if (x.its !== false) { of.set(x.id, o.id); if (of.size > KEPT) of.delete(of.keys().next().value!); } }
           if (o.first && open.length && ++n > 5) break; // the other tab let go and left it open: this one looks for itself
           if (open.some((x) => x.landed !== undefined)) { landed ||= performance.now(); if (performance.now() - landed > 3 * d.toldMs) break; continue; } // the other tab is gone and it landed: the watch tells it, with its own sentence. (Not at once: a tab that has told it takes it out a moment later, I206)
           free = open.length ? 0 : free + 1;
         }
-        const said = await o.look(seen); if (said || over()) return;
-        const done = await d.told.since(o.pressed, (e) => o.same(e) !== false), e = done.find((x) => o.same(x) === true) ?? done[0];
+        const said = await reads(() => o.look(seen)); if (said || over()) return;
+        const done = await reads(() => d.told.since(o.pressed, (e) => o.same(e) !== false)); if (!done) return; const e = done.find((x) => o.same(x) === true) ?? done[0];
         if (!over()) o.tell(e, e && o.same(e), async () => { wishes.delete(o.id); });
       } catch { /* the watch goes on as it does without this */ } finally { if (waiting.get(o.slot) === me) waiting.delete(o.slot); }
     },
