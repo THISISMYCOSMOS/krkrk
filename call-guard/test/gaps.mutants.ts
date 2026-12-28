@@ -26,6 +26,7 @@ const B = 'start/backup.ts', S = 'start/index.ts', E = 'portable/export.ts', M =
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests, patches: [{ file, from, to }] });
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const OLD = ['test/adopt.unit.ts'], D2 = 'start/adopt.ts', P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'], SAY = ['test/say.unit.ts'], AD = 'start/advice.ts', L = 'start/wallet.ts';
+const TWO2 = ['test/backup-two.unit.ts still one'];
 const SIDES = ['test/sides.unit.ts'], VERDICTS = ['test/portable.verdicts.ts'];
 const RACE = (...c: string[]) => c.map((x) => `test/race.unit.ts ${x}`);
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
@@ -199,6 +200,10 @@ const MUTATIONS: Mutation[] = [
   one('G357', 'I322', '"확인"한 때를 다 적은 때로 셈 (바로 뒤의 새 누름을 "이미 됐어요"라고 함)', RACE('I322'), G, "log.told(e.id, said);", "log.told(e.id); void said;"),
   one('G358', 'I322', '제 페이지가 적는 중인 "확인"을 배포가 안 기다림', RACE('I322'), D, "await Promise.all(oks); const before", "const before"),
   one('G359', 'B1', '멈춘 페이지가 창의 알림을 계속 들음', ['test/race.unit.ts listens'], B, "clearTimeout(later); page.removeEventListener?.('online', again_);", "clearTimeout(later);"),
+  one('G360', 'I163', '손으로 복구한 뒤 저장소에 다른 기기가 있을 수 있다는 것을 잊음 (두 기기가 한 상태에서 보냄)', TWO2, B, "!!stock && !!d.first && 'maybe' } : {})", "false } : {})"),
+  one('G361', 'I163', '다른 기기가 있을 수 있는 저장소를 묻지 않음', TWO2, B, "(k.place === 'store' || near(k)) ? ['store' as const]", "(k.place === 'store' || isThere(k)) ? ['store' as const]"),
+  one('G362', 'I198', '파일로 온 기기가 원래 기기에게 이어 간다고 알리지 않음', TWO2, B, "if (!stock || !k?.code || !near(k) ||", "if (!stock || !k?.code || !isThere(k) ||"),
+  one('G363', 'I163', '다른 기기의 것이던 봉투를 이 기기의 것으로 셈 ("백업이 사라졌어요"로 막힘)', ['test/backup-two.unit.ts 1 taken'], B, "isThere(c) && (!c.other || c.other === 'folder') ? true", "isThere(c) && c.other !== 'gone' ? true"),
 ];
 
 

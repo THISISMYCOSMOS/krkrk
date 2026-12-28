@@ -63,8 +63,11 @@ interface Kept {
   beside?: { code: string; net: string };
   /** I163: this device's name inside the envelopes (and in the name of its file in a folder, I290), the number of the last one it made, and what it put into the store or the folder or took over from there, the last one first: "<hash> <its own number, 0 for one it took over>". */
   device?: string; n?: number; sent?: string[]; /** Which of them `auto` tells about. */ of?: string;
-  /** Something of this device is in the store: another device could go on from it. Not said of a first write whose answer never came (docs/LIMITS.md). */
-  there?: boolean;
+  /**
+   * Something of this device is in the store: another device could go on from it. Not said of a first write whose answer never came (docs/LIMITS.md). 'maybe': what is here came
+   * with a file of another device, and that one can have its backups there: it is asked for as well, and hears that this one goes on (I163, I198).
+   */
+  there?: boolean | 'maybe';
   /** This device's backups go somewhere else since, and what is in the store says so (Writer.left). */
   left?: true;
   /** The same of the folder: its file there does not say so yet. What it holds (as `auto` before). */
@@ -268,7 +271,7 @@ export function createBackups(d: BackupDeps) {
   const OTHER = { code: 'changed-elsewhere', what: 'otherDevice' } as const, SAYS = { device: OTHER, folder: OTHER, gone: { code: 'backup-first', what: 'storeLost' } } as const;
   /** Why nothing is sent from here since another device goes on, or may. */
   const elsewhere = (k: Kept): Say | null => (k.other ? SAYS[k.other] : null);
-  const isThere = (k: Kept | null | undefined) => k?.there === true;
+  const isThere = (k: Kept | null | undefined) => k?.there === true, /** Or a device that this one came from is. */ near = (k: Kept | null | undefined) => isThere(k) || k?.there === 'maybe';
   type Where = 'store' | 'window';
   /**
    * I296: a place that says nothing for FILE_MS is given up on; a device that is slow is not. With many contracts it needs longer than that to make an envelope, each time, and no request would ever
@@ -334,7 +337,7 @@ export function createBackups(d: BackupDeps) {
     await verdict(s, at); return s;
   }
   /** Which places there is a reason to ask: another device can have gone on with what this one put into the store, also when its backups go somewhere else since. */
-  const asks = (k: Kept | null | undefined): Where[] => (!k?.code ? [] : [...(stock && (k.place === 'store' || isThere(k)) ? ['store' as const] : []), ...(folder && d.first && k.place === 'window' ? ['window' as const] : [])]);
+  const asks = (k: Kept | null | undefined): Where[] => (!k?.code ? [] : [...(stock && (k.place === 'store' || near(k)) ? ['store' as const] : []), ...(folder && d.first && k.place === 'window' ? ['window' as const] : [])]);
   const askAll = async (k: Kept | null | undefined) => Promise.all(asks(k).map(askStore));
   const stateOf = async (f: StoreFile): Promise<AutoState> => {
     const k = await read(); if (k?.other === 'device' || k?.other === 'folder') return 'other';
@@ -346,7 +349,7 @@ export function createBackups(d: BackupDeps) {
   /** An answer came for a write that was given up, or may come: it can stand in the place of a later envelope, or of one that was deleted. */
   async function recheck(at: Where): Promise<void> {
     if (stopped) return; if (at === 'window') return look();
-    const over = (k: Kept | null) => k?.place !== 'store' && !isThere(k); // deleted, or the person went on without the store
+    const over = (k: Kept | null) => k?.place !== 'store' && !near(k); // deleted, or the person went on without the store
     if (stock!.drop && over(await read().catch(() => null))) { await alone(async () => { if (over(await read()) && await stock!.drop!() === true) await keep((k) => ({ ...k, there: false })); }).catch(() => {}); return; }
     stock!.again(); look();
   }
@@ -355,7 +358,8 @@ export function createBackups(d: BackupDeps) {
    * Not reached: tried again at the next look.
    */
   const leave = async (): Promise<void> => { await Promise.all([alone(async () => {
-    const k = await read(); if (!stock || !k?.code || !isThere(k) || k.place === 'store' || k.left || k.other) return;
+    const k = await read(); if (!stock || !k?.code || !near(k) || k.place === 'store' || k.left || k.other) return;
+    if (!isThere(k) && (!k.place || !await asked(stores.store!, FILE_MS, by).get(await nameIn('store', k.code)))) return; // (nobody is there who has to be told)
     const b = await build(true, 'store'); if (!b.ok) return;
     const put = await stock.write(b.text, b.n); if (put === true) await keep((c) => (c.place === 'store' || !isThere(c) ? undefined : { ...c, left: true })); else if (put) await verdict(put);
   }).catch(() => {}), alone(async () => { // the folder is let go after that: only its own page could look into it
@@ -431,7 +435,7 @@ export function createBackups(d: BackupDeps) {
           const auto: AutoState | 'stuck' = isCut ? 'off' : k?.other && (k.other !== 'gone' || !store) ? 'other' : !f ? 'off' : await within(stateOf(f), () => 'stuck' as const).catch(() => 'stuck' as const).then((s) => (s !== 'stuck' ? s : k?.other ? 'other' : !k?.auto && !store ? 'off' : s));
           k = await read(); // (with what the store has just said)
           // switched on: that file is the one that counts, also when another one was made by hand since
-          if (!isCut && !k?.other && (k?.leaves || (isThere(k) && !store && !k!.left))) void leave();
+          if (!isCut && !k?.other && (k?.leaves || (near(k) && !store && !k!.left))) void leave();
           const holds = auto === 'off' ? k?.holds : auto === 'empty' ? undefined : k?.auto;
           const any = now.size > 0 || (auto !== 'off' && await waiting()); // (a request without private state is all there may be: I200)
           let code: AdviceCode | null = isCut ? 'restore-unfinished' : !any ? null : !holds ? 'backup-missing' : holdsAll(holds, now) && (auto === 'off' || await holdsCalls(holds, now)) ? null : 'backup-stale';
@@ -1062,7 +1066,7 @@ export function createBackups(d: BackupDeps) {
           // from the store: the code typed is the account's from now on, for it names the place. Else a device that has one of its own keeps it
           const over = from && s.ok ? from : undefined,
             /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(gap ? unheard(c, gap) : c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), code: its,
-            ...(theirs && c.other ? { there: false } : {}), ...(by && by.device !== c.device ? { past: after(c.past, by) } : {}),
+            ...(theirs && (c.other || (stock && d.first)) ? { there: isThere(c) && (!c.other || c.other === 'folder') ? true : !!stock && !!d.first && 'maybe' } : {}), ...(by && by.device !== c.device ? { past: after(c.past, by) } : {}),
             ...(over ? { place: over.at, ...(over.at === 'store' ? { there: true, ...(c.place === 'window' ? { leaves: c.auto ?? {} } : {}) } : {}), ...(over.noted ? { noted: over.noted } : {}), sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: over.device === c.device ? c.past ?? {} : after(c.code === code ? c.past : {}, over) } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(came.length ? { took: [...came, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
           if (k.code === code) { const { salt } = JSON.parse(text) as { salt: string }; await setKey(code, { salt, key: await keys(code, salt) }).catch(() => {}); } // I160: what it writes next needs no key drawn
           if (!s.ok) return { ok: false, advice: say(s), report };

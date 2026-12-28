@@ -81,7 +81,7 @@ const MUTATIONS: Mutation[] = [
   one('F53', 'I195', "폴더를 고르면 말없이 다른 기기 곁에서 이어 감", B, "const first = here?.other === 'folder' ? null : await warn(await known(1_000)), not", "const first = null, not"),
   one('F54', 'I195', "파일로 백업하면 말없이 다른 기기 곁에서 이어 감", B, "if (first) return no(first); // another place", "// another place"),
   one('F55', 'I195', "'백업 없이 계속'이 말없이 다른 기기 곁에서 이어 감", B, "if (first) return say(first); // I163", "// I163"),
-  one('F56', 'I195', "백업을 옮긴 기기는 저장소에 다시 묻지 않음", B, "(stock && (k.place === 'store' || isThere(k)) ?", "(stock && k.place === 'store' ?"),
+  one('F56', 'I195', "백업을 옮긴 기기는 저장소에 다시 묻지 않음", B, "(stock && (k.place === 'store' || near(k)) ?", "(stock && k.place === 'store' ?"),
   one('F57', 'I195', "돌아온 제 봉투를 보고도 없어졌다고 함", B, "return k.other === 'gone' && isThere(k) ? without(k, 'other') : undefined;", "return undefined;"),
   one('F58', 'I195', "거절된 쓰기가 본 것을 적어 두지 않음", B, "if (put !== true) { if (put) await verdict(put, at); return null; }", "if (put !== true) return null;"),
   one('F59', 'I195', "다른 탭이 쓰는 사이의 빈자리를 없어진 백업으로 봄", B, "if (s === 'gone') return alone(async () => { const now = await ask(); await verdict(now, at); return now; }, at);", ""),

@@ -1242,7 +1242,8 @@
 ### I163. 다른 기기가 이어 쓰면 덮어쓰지도 보내지도 않아요 (새로, 0.2.0)
 
 - **형식:** 봉인 안 `writer = { device, n, place }`. `writer.device ≠ 나 ∨ 뒤 판의 봉투 ⇒ 'other'`: 쓰지 않고 `changed-elsewhere`. 쓰기와 지우기는 본 `version`이 그대로일 때만. 제 옛 봉투, 이어받을 때(`past`)보다 앞선 그 기기의 봉투, 이 코드로 안 열리는 글은 덮어씀. `n`은 한 기기 안에서만 비교해요. 이름이 같아도 여기서 보낸 적 없는 봉투면 복사된 브라우저 프로필의 것으로 보고 다른 기기로 쳐요.
-- **지키는 곳:** `start/place.ts` `storeFile`, `start/backup.ts` `whose`·`takeOver`. **검사:** `backup-first.unit.ts` M6, `backup-store.unit.ts`, `backup-two.unit.ts` 3·6번; 변이 F11–F15, F27, F33, F34, F38, F39.
+- **다른 기기의 파일을 손으로 복구한 기기:** 그 기기가 저장소에 있을 수 있으므로(`Kept.there = 'maybe'`) 백업을 파일이나 폴더로 하더라도 보내기 전에 저장소에 물어요. 저장소가 닿지 않던 때에 복구했으면 닿은 뒤 첫 누름에 물어요.
+- **지키는 곳:** `start/place.ts` `storeFile`, `start/backup.ts` `whose`·`takeOver`·`asks`·`near`. **검사:** `backup-first.unit.ts` M6, `backup-store.unit.ts`, `backup-two.unit.ts` 3·6번과 "still one of the two"; 변이 F11–F15, F27, F33, F34, F38, F39, G360, G361, G363.
 - **남은 틈:** 저장소에 닿지 못하는 옛 기기는 모르지만 보내지 않아요(I248. `strict: false`면 모르고 보낼 수 있음). `version`이 없는 저장소는 두 기기가 같은 순간에 쓰면 하나를 잃어요. 그런 저장소에서 포기한 쓰기가 늦게 도착하면 다시 읽어서 고쳐요(페이지를 닫았으면 다음에 열 때).
 
 ### I164. 그 자리에 쓰인 백업만 복구해요 (새로, 0.2.0)
@@ -1497,9 +1498,9 @@
 
 ### I198. 저장소를 떠난 기기는 남은 봉투에 옛것이라고 적어요 (새로, 0.2.0)
 
-- **형식:** 백업할 곳이 저장소에서 다른 곳으로 바뀌면 저장소의 제 봉투를 `writer.left = true`로 한 번 더 씀. 폴더를 떠날 때도 같아요(I295). 다른 기기가 그런 봉투로 복구하거나 이어받으려 하면 첫 누름은 `backup-older`로 말하고, 한 번 더 누르면 가져와요.
+- **형식:** 백업할 곳이 저장소에서 다른 곳으로 바뀌면 저장소의 제 봉투를 `writer.left = true`로 한 번 더 씀. 폴더를 떠날 때도 같아요(I295). 다른 기기의 파일로 온 기기가 저장소가 아닌 곳에 백업하면, 저장소에 그 기기의 봉투가 있을 때 거기에도 적어요(I163). 다른 기기가 그런 봉투로 복구하거나 이어받으려 하면 첫 누름은 `backup-older`로 말하고, 한 번 더 누르면 가져와요.
 - **왜:** 옮긴 기기는 계속 쓰는데 저장소에는 옛 봉투가 남아, 다른 기기가 그것을 가장 새것으로 알고 이어 썼어요(무작위 시험이 찾음).
-- **지키는 곳:** `start/backup.ts` `leave`·`restoreBackup`. **검사:** `backup-two.unit.ts` "move out of the store", `backup-two.prop.ts` f; 변이 F49, F50.
+- **지키는 곳:** `start/backup.ts` `leave`·`restoreBackup`. **검사:** `backup-two.unit.ts` "move out of the store", `backup-two.prop.ts` f; 변이 F49, F50, G362.
 - **남은 틈:** 저장소에 닿지 못하면 적지 못하고, 볼 때마다 다시 해요.
 
 ### I199. 요청은 페이지를 연 계정으로만 나가요 (새로, 0.2.0)
