@@ -25,6 +25,7 @@ process.on('warning', () => {});
 export async function tell(s: Story): Promise<Result> { const t = current = new Teller(s); let x: any; const r = await Promise.race([t.run(), new Promise<Result>((ok) => { x = setTimeout(() => { t.w.wrong(`the story does not end: ${t.w.log.slice(-6).join(' | ')}`); ok({ bad: t.w.bad, allowed: t.allowed, hits: t.w.hits, log: t.w.log, presses: t.w.presses.length, minutes: 600 }); }, 36_000_000); })]); clearTimeout(x); return r; }
 /** Defects of the product that were found by this and are not mended yet: counted by name, so that a run shows what is new. --strict: red as any other. Whoever mends one takes it out here. */
 const KNOWN: [string, RegExp][] = [
+  ['F1 takeOver() without a readable code: "the recovery code has a typing mistake"', /^takeOver: "backup-code-typo"/],
   ['F2 restore from a file, "restore it once more" never switches', /^the backup does not come back on a new device: backup-parted$/],
   ['F3 steps: "already done" of one step, and the others are not', /^steps \S+ \(\d+\) said "\S+" \(already done\)/],
   ['F4 takeOver: a time that slides on, while a request waits for an OK', /was to be decided by a time that is over/],

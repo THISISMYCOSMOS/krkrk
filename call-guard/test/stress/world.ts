@@ -102,7 +102,7 @@ export class Person {
 }
 export class Box {
   n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldApp; version = 0; memory: MemoryJournalStore[] = [];
-  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number; /** The person has joined here once. */ been = false;
+  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** It was brought here with a file, and no folder was picked: its backups are saved by hand. */ byHand?: boolean; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number; /** The person has joined here once. */ been = false;
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };
@@ -173,7 +173,7 @@ export class World {
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {
-    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x);
+    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x); this.beside(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) throw NODE[k](); this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
@@ -182,6 +182,7 @@ export class World {
     if (this.take('relay-never', tab)) await never(); const late = this.take('relay-late', tab); await wait(300 + (late?.x ?? 0)); if (tab.dead) return never(); return id;
   }
   /** Told by chaos.ts: at a hand-over, what the backup holds is looked at. */ envelope: (tab: Tab, x: Tx) => void = () => {};
+  /** Told by chaos.ts: the app of before, and this one, over one store. */ beside: (tab: Tab, x: Tx) => void = () => {};
   private async window(tab: Tab) {
     await tab.step('wallet asked'); if (this.take('window-never', tab)) await never(); const l = this.take('window-late', tab); await wait(500 + (l?.x ?? 0)); if (tab.dead) return never(); if (this.take('window-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('window-lost', tab)) throw api('Disconnected', 'the connection was lost');
     if (this.take('window-error', tab)) throw new Error('Something went wrong in the wallet'); if (this.take('dust', tab)) throw Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });

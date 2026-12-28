@@ -49,7 +49,13 @@ export function make(seed: number, aim: Aim = {}): Story {
   /** What two tabs, two devices, or a tab and what was open before it do to one another shows only when their moments lie close together. */
   const close = (at: number) => {
     const l = events.filter((e): e is Extract<Ev, { k: 'press' }> => e.k === 'press' && e.t >= at); if (!l.length) return; const e = pick(l), here_ = whoOf(e.d), others = Array.from({ length: all }, (_, i) => i).filter((i) => i !== e.d && whoOf(i) === here_), roll = d();
-    if (roll < 0.3 && others.length) events.push({ ...e, t: e.t + int(1 * S, 40 * S), d: pick(others), b: int(0, tabs - 1), twice: undefined } as Ev); // the same on another device
+    if (chance(0.2)) { // its page dies as it goes, and when it is over, or nearly, it is pressed in all the others at once
+      events.push({ t: Math.max(0, e.t - 10), d: e.d, b: e.b, k: 'kill', what: pick(['answered', 'hand over', 'put submitted', 'put landed']), nth: 1, back: int(1, 40) * S }); const t2 = e.t + int(7 * S, 20 * S); for (let i = 1; i < Math.max(3, Math.min(tabs, 4)); i++) events.push({ ...e, t: t2 + int(0, 60), b: (e.b + i) % Math.max(tabs, 2), twice: undefined } as Ev); return;
+    }
+    if (chance(0.1) && others.length && crowd[here_].place === 'store') { // another device gets a file while the store is not reached, and both go on
+      const o = pick(others), t2 = e.t + int(12 * S, 20 * S); events.push({ t: t2, d: o, b: 0, k: 'do', what: 'open' }, { t: t2 + 100, d: o, b: -1, k: 'fault', f: 'shelf-error', ms: int(3, 15) * S, n: 1e9 }, { t: t2 + 200, d: o, b: 0, k: 'do', what: 'byFile' }); for (const y of [o, e.d]) events.push({ t: t2 + int(4 * S, 25 * S), d: y, b: 0, k: 'press', w: `w${++n}`, f: pick(['call', 'fresh', 'batch']), at: e.at }); return;
+    }
+    if (roll < 0.3 && others.length) { events.push({ ...e, t: e.t + int(1 * S, 40 * S), d: pick(others), b: int(0, tabs - 1), twice: undefined } as Ev); if (chance(0.5)) events.push({ t: Math.max(0, e.t - 100), d: -1, b: -1, k: 'fault', f: 'pool-slow', ms: 60 * S, n: 1, x: int(20, 120) * S }); } // the same on another device, perhaps while it is not decided
     else if (roll < 0.55) events.push({ ...e, t: e.t + (chance(0.6) ? int(6 * S, 15 * S) : int(0, 60 * S)), b: tabs > 1 ? (e.b + 1) % tabs : e.b, twice: undefined } as Ev); // the same again, about when the first is over
     else if (roll < 0.75) events.push({ t: Math.max(0, e.t + int(-2 * S, 9 * S)), d: e.d, b: int(0, tabs - 1), k: 'do', what: pick(['restore', 'takeOver', 'byFile', 'undo', 'setup'] as const), x: d() });
     else if (crowd[here_].old) events.push({ t: Math.max(0, e.t + int(-6 * S, 9 * S)), d: all - 1 >= 0 ? crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0) : 0, b: 0, k: 'do', what: 'oldapp', x: d() });
