@@ -704,6 +704,15 @@ export const SAY = {
     ko: '이 기기의 데이터가 백업 파일보다 새것이라 아무것도 바꾸지 않았어요. 다만 다른 기기가 이 데이터로 이어 쓰고 있어요. 이 기기에서 쓰려면 백업 버튼을 눌러 주세요.',
     en: 'This device\'s data is newer than the backup file, so nothing was changed. But another device goes on with this data. To use this device, press the backup button.',
   },
+  /** 'backup-same' and 'backup-older' where no file was given: what was read lay in the store or in the folder of the backups. sameTaken: another device had written it, and this one goes on now. */
+  sameTaken: {
+    ko: '백업에 든 것이 이 기기에 모두 있고, 이제부터 이 기기에서 이어 써요. 예전 기기에서는 더 쓰지 마세요.',
+    en: 'This device has everything that is in the backup and goes on with it. From now on use this device only.',
+  },
+  sameKept: {
+    ko: '백업에 든 것이 이 기기에 이미 모두 있어요. 이 기기에서 그대로 쓰면 돼요.',
+    en: 'This device already has everything that is in its backup. Just go on using this device.',
+  },
   /** setUpBackup() with `ask`: the question, with a field for one line of text (I271). */
   whichSide: {
     ko: '이 기기의 데이터와 백업의 데이터가 서로 다르게 이어졌어요. 어느 쪽으로 계속할지 1이나 2를 적어 주세요. 1: 이 기기의 것. 2: 백업의 것(다른 기기에서 쓴 것). 보통은 마지막에 쓴 쪽이 맞아요. 고르지 않은 쪽의 데이터도 이 기기에 따로 남겨 둬요. 지금 정하지 않으려면 그냥 닫아 주세요.',

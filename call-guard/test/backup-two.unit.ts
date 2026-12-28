@@ -84,6 +84,13 @@ test('2 F30 "without a backup" was said, the store took nothing since, and anoth
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await after(async () => (await join(b)).vote('b'))), 'ok'); const n = sent(io).length;
   const a2 = await p.open(d); assert.equal(said(await (await join(a2)).vote('3')), STOP.other); a2.stop(); const a3 = await p.open(d, { store: false }); assert.equal(said(await (await join(a3)).vote('3')), STOP.other); assert.equal(sent(io).length, n); a3.stop(); b.stop();
 });
+for (const way of ['store', 'window'] as const) test(`2 taking over with the same data here already (${way}): no file is spoken of, and who goes on has changed`, async () => {
+  const { io, p, d } = world(), paper = way === 'window' ? { paper: new Paper() } : {}, says = (r: any) => { assert.ok(r.ok, r.advice.text); assert.doesNotMatch(r.advice.text, /file|changed/); return `${r.advice.code} ${/use this device only/.test(r.advice.text) ? 'taken' : 'kept'}`; };
+  const a = await p.open(d, paper), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(80); assert.equal(says(await a.takeOver()), 'backup-same kept', 'its own');
+  const b = await p.open(new Device(io), paper); assert.ok((await b.restoreBackup(null, code)).ok); const cb = await join(b); assert.equal(said(await ca.vote('2')), STOP.other); // the same on both, and b goes on
+  assert.equal(says(await a.takeOver()), 'backup-same taken'); assert.equal(said(await cb.vote('2')), STOP.other, 'which stops the other one'); assert.equal(says(await b.setUpBackup()), 'backup-same taken', 'and the backup button says the same'); assert.equal(said(await ca.vote('2')), STOP.other);
+  assert.equal(said(await cb.vote('2')), 'ok'); await wait(80); a.stop(); b.stop();
+});
 test('2 another place for the backups of a device that was taken over from: told first as well', async () => {
   for (const way of ['file', 'window'] as const) {
     const paper = new Paper(), { io, a, ca, b } = await two({ a: { more: { autoFile: paper.file() } } }), n = sent(io).length; const one = await a.setUpBackup({ with: way }); assert.ok(!one.ok); assert.equal(one.advice.code, 'changed-elsewhere'); assert.match(plain(one.advice.text), /once more/); assert.equal(paper.picked, 0);
