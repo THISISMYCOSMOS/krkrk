@@ -2462,12 +2462,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   const shownHash = (r: Settled) => (r.storedHash !== undefined ? { storedHash: r.storedHash } : {});
   const reasonOf = (r: { reason?: SettleReason; fault?: string }) => ({ ...(r.reason !== undefined ? { reason: r.reason } : {}), ...(r.fault !== undefined ? { fault: r.fault } : {}) });
-  /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error); a name only (V-I16). "(malformed)" behind it: a stored value that is damaged (I242). */
-  const faultOf = (err: unknown): { fault?: string } => {
+  /** SettleResult.fault: the class name of what threw (of its cause, when it is a plain Error; I326: 'Error' when nothing has a name of its own: that it threw still counts); a name only (V-I16). "(malformed)" behind it: a stored value that is damaged (I242). */
+  const faultOf = (err: unknown): { fault: string } => {
     for (const x of causesOf(err) as ({ name?: unknown } | null | undefined)[]) {
       if (typeof x?.name === 'string' && x.name !== 'Error' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x.name)) return { fault: isDamaged(x) ? `${x.name}(malformed)` : x.name };
     }
-    return {};
+    return { fault: 'Error' };
   };
   async function settleOrKeep(e: JournalEntry, run: () => Promise<Settled>): Promise<Settled> {
     try { return await run(); }

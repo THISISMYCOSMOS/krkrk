@@ -580,11 +580,20 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /**
    * I197: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. A step without private state is one
    * too; the gate of the steps asks for it, unless an earlier call of that step was open (openStep): what comes here then is a new one all the same.
+   * The store's answer is waited for right before the proof: until then the call is only worked out on this device.
    */
-  const askedFirst = (sdk: Sdk): Sdk => (!backupFirst ? sdk : { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
-    if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if (!await isStep(o)) await backups.sure({ plain: true }); else if (openStep) await backups.sure({ deploy: true });
-    return sdk.createUnprovenCallTx(p, o);
-  } });
+  const askedFirst = (sdk: Sdk): Sdk => {
+    if (!backupFirst) return sdk;
+    const waits = new WeakMap<object, () => Promise<void>>();
+    return { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
+      const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress }) : !await isStep(o) ? await backups.nearly({ plain: true }) : openStep ? await backups.nearly({ deploy: true }) : undefined;
+      const made = await sdk.createUnprovenCallTx(p, o); if (heard) waits.set(made.private.unprovenTx, heard); return made;
+    }, submitTxAsync: async (p: any, o: any) => {
+      const heard = waits.get(o.unprovenTx); if (!heard) return sdk.submitTxAsync(p, o);
+      let no: { e: unknown } | undefined; const first = (of: any, name: string) => of && new Proxy(of, { get: (t, k) => (typeof t[k] !== 'function' ? t[k] : k !== name ? t[k].bind(t) : async (...a: unknown[]) => { await heard().catch((e) => { no = { e }; throw e; }); return t[name](...a); }) });
+      return sdk.submitTxAsync({ ...p, proofProvider: first(p.proofProvider, 'proveTx'), walletProvider: first(p.walletProvider, 'balanceTx') }, o).catch((e) => { throw no ? no.e : e; }); // (as it was thrown, however midnight-js puts it)
+    } };
+  };
   let openStep = false;
   const isStep = async (o: any) => { for (const e of (await journal.list()).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {

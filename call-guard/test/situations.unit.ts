@@ -91,11 +91,11 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     x.a = FRESH[x.a.row]; await x.start(); await x.cut('after'); x.w.hit('another argument at every press'); await x.again(); await x.follow(); await x.cut('landed', 2); x.w.hit('once more'); await x.again(); await x.follow(x.p, 2); await x.end(x.p, 1, 2);
   },
   async 's-fail'(x) { // each write of a press fails, once or from there on; and each read
-    const c = x.cell; for (const mode of ['once', 'from', 'read'] as const) for (let k = 1; k < 60; k++) {
+    const c = x.cell; for (const mode of ['once', 'from', 'read'] as const) for (let k = 1; k < 400; k++) {
       const y = new X(x.a, c); await y.start(); let i = 0; const { life } = y.p.d; let struck = 0;
-      if (mode === 'read') { const level: any = y.p.d.level, get = level._get; let j = 0; level._get = async (...a: unknown[]) => { if (++j === k) { struck++; throw new Error('the disk cannot be read'); } return get(...a); }; }
+      if (mode === 'read') { const level: any = y.p.d.level, get = level._get; let j = 0; level._get = async (...a: unknown[]) => { if (++j === k) { struck++; throw new Error('the disk cannot be read'); } return get(...a); }; const { check } = y; y.check = (...a) => { delete level._get; check.apply(y, a); }; /* (what the test reads afterwards is not the press) */ }
       else life.on = (what) => { if (/hand over|answered|wallet asked|store put|^key$/.test(what)) return; if (++i === k || (mode === 'from' && i > k)) { struck++; throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); } };
-      const r = await y.press(y.p, 1, { quiet: true }).catch((e) => { throw new Error(`${mode} ${k}: ${e.message}`, { cause: e }); }); if (!struck) { y.w.stop(); break; } x.w.hits += struck; x.w.why[mode] = (x.w.why[mode] ?? 0) + struck; c.also(codeOf(r)); y.calm(); if (mode === 'read') delete (y.p.d.level as any)._get;
+      const r = await y.press(y.p, 1, { quiet: true }).catch((e) => { throw new Error(`${mode} ${k}: ${e.message}`, { cause: e }); }); if (!struck) { y.w.stop(); break; } x.w.hits += struck; x.w.why[mode] = (x.w.why[mode] ?? 0) + struck; c.also(codeOf(r)); y.calm();
       try { let left = r; if (left.sendAgain) { left = await y.press(y.p, 1, { quiet: true }); c.also(codeOf(left)); } if (!left.ok && left.status !== 'already-done') { y.p = await y.w.again(y.p); await y.a.prep(y.w, y.p, false); y.say = c.also; await y.follow(); } await y.end(); } catch (e: any) { throw new Error(`${mode} ${k} (first said: ${codeOf(r)}): ${e.message}`, { cause: e }); } finally { y.w.stop(); }
     }
   },

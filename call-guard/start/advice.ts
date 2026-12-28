@@ -1309,7 +1309,8 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     // I49: the wallet was handed the request and has not answered (it may never): the chain is asked instead
     case 'pending': if (d.reason === 'no-wallet-answer') return { advice: saying(auto('checking', c), 'walletSilent', c), sendAgain: false };
     case 'busy': return { advice: auto('checking', c), sendAgain: false };
-    case 'offline': return { advice: auto('offline', c), sendAgain: false };
+    // I326: something here threw, not the network: "the chain cannot be reached" would be untrue, and the check goes on all the same
+    case 'offline': return { advice: auto(d.fault === undefined || (fault !== 'again' && fault?.code === 'network-down') ? 'offline' : 'checking', c), sendAgain: false };
     case 'conflict': return { advice: show('landed-but-changed', c), sendAgain: false };
     case 'undecidable': return d.reason === 'cross-era' ? { advice: saying(show('partly-landed', c), 'beforeUpgrade', c), sendAgain: false } : { advice: d.plain ? saying(show('partly-landed', c), 'partlyPlain', c) : show('partly-landed', c), sendAgain: false };
     case 'foreign': return { advice: show(entryScope !== undefined && entryScope !== c.scope ? 'other-account' : 'other-network', c), sendAgain: false };

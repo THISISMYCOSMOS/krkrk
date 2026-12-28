@@ -81,13 +81,14 @@ export function asked(store: BackupStore, ms: number, by: () => Promise<string |
 export type StoreState = AutoState | 'gone';
 export interface StoreFileDeps {
   store: BackupStore; ms: number;
-  id: () => Promise<string | null>; /** I290: whose file it is, where each device has its own. */ by?: () => Promise<string | undefined>;
-  /** The hashes of what this device put there or took over from there, the last one first; and one more with its number, written down before it is put. */
-  sent: () => Promise<readonly string[]>; sending: (hash: string, n: number) => Promise<void>;
-  /** The hash of the one this device knows the contents of. */
-  known: () => Promise<string | undefined>;
-  /** Something of this device was seen there, or the store said that it has it. now: that has changed. */
-  there: (now?: boolean) => Promise<boolean>;
+  /**
+   * What this device has noted, read once. id: the place. there: something of this device was seen there, or the store said that it has it. sent: the hashes of what this device put
+   * there or took over from there, the last one first. known: the hash of the one it knows the contents of.
+   */
+  noted: () => Promise<{ id: string | null; there: boolean; sent: readonly string[]; known?: string }>;
+  /** I290: whose file it is, where each device has its own. */ by?: () => Promise<string | undefined>;
+  /** One more that was sent, with its number, written down before it is put; and that something of this device is there. */
+  sending: (hash: string, n: number) => Promise<void>; there: () => Promise<unknown>;
   /**
    * Text this device has no hash of. 'old': its own, one from before it took over, or, in an app's store, nothing this account's code opens: it may be written over. 'moved': id() or by()
    * name another place now. 'unread': beside this device's file, and nobody can say what is in it (I293). name: only of what lies beside it.
@@ -98,6 +99,8 @@ export interface StoreFileDeps {
 }
 export type StoreFile = {
   state(): Promise<StoreState>;
+  /** The same, and the store is asked whatever this page knows. A write that goes meanwhile goes by what was known (the store compares), and what it learns is the later word. */
+  ask(): Promise<StoreState>;
   /** true: it is there now. other, gone: what was found in its place; nothing was written. n: the number of this envelope. */
   write(text: string, n: number): Promise<boolean | 'other' | 'gone'>;
   /** Forget what this page knows of it: the next look asks the store. */
@@ -122,7 +125,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
   /** The store was asked whether it compares versions. */
   let heeds = false;
   type Seen = { version: string | null | undefined; state: 'on' | 'empty' };
-  let seen: Seen | null = null, other: string | undefined, unread = '', unfit: StoreUnfitError | undefined;
+  let seen: Seen | null = null, other: string | undefined, unread = '', unfit: StoreUnfitError | undefined, /** Counts the writes, as they begin and end. */ turn = 0;
   const refuse = (why: string, so?: string) => (unfit = new StoreUnfitError(why, so)), NO_VERSION = 'get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)';
   /** I209, I256: right after the first write at a place, with what is not true any more: a store that compares says no, and what it has is what it was given. is: the version it said. */
   const holds = async (id: string, text: string, is: string | undefined): Promise<string> => {
@@ -133,29 +136,30 @@ export function storeFile(d: StoreFileDeps): StoreFile {
   };
   const look = async (): Promise<Seen | 'off' | 'other' | 'gone'> => {
     if (unfit) throw unfit; // (for as long as the page is open)
-    const id = await d.id(); if (id === null) return 'off';
-    const there = await d.there(); // before the store is asked: what another tab puts there meanwhile was not lost
-    const x = await at.get(id); if (!x) { unread = ''; if (there && !d.store.apart) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); } // (nobody else takes away a file of this device's own)
+    const began = turn, learn = <T extends Seen | null>(x: T): T => { if (began === turn) seen = x; return x; };
+    const { id, there } = await d.noted(); if (id === null) return 'off'; // (there: before the store is asked: what another tab puts there meanwhile was not lost)
+    const x = await at.get(id).catch((e) => { learn(null); throw e; }); if (!x) { unread = ''; if (there && !d.store.apart) { learn(null); return 'gone'; } return learn({ version: null, state: 'empty' }); } // (nobody else takes away a file of this device's own)
     if (x.version === undefined) throw refuse(NO_VERSION);
-    const sent = await d.sent(), odd: string[] = []; let mine = '';
+    const { sent, known } = await d.noted(), odd: string[] = []; let mine = '';
     if (d.store.apart && x.text === UNREAD) throw new StoreError('the file of this device cannot be read now'); // (I316: not taken for another's, or each try would leave one more file)
     for (const b of [{ text: x.text, name: undefined }, ...x.beside]) {
       const h = await hashOf(b.text); if (b.name === undefined) { if (!b.text && d.store.apart) continue; mine = h; } if (sent.includes(h)) continue;
-      const w = await d.whose(b.text, h, b.name); if (w === 'moved') return look(); if (w === 'unread') odd.push(await hashOf(`${b.name} ${h}`)); if (w === 'other') { seen = null; other = h; return 'other'; }
+      const w = await d.whose(b.text, h, b.name); if (w === 'moved') return look(); if (w === 'unread') odd.push(await hashOf(`${b.name} ${h}`)); if (w === 'other') { learn(null); other = h; return 'other'; }
     }
-    unread = odd.join(' '); if (!there && sent.includes(mine)) await d.there(true);
-    return (seen = { version: x.version, state: mine && await d.known() === mine ? 'on' : 'empty' });
+    unread = odd.join(' '); if (!there && sent.includes(mine)) await d.there();
+    return learn({ version: x.version, state: mine && known === mine ? 'on' : 'empty' });
   };
-  const del = at.delete;
+  const del = at.delete, ask = async () => { const s = await look(); return typeof s === 'string' ? s : s.state; };
   return {
+    ask,
     again: () => { seen = null; }, found: () => other, unread: () => unread, unfit: () => unfit,
-    async state() { if (await d.id() === null) return 'off'; const s = seen ?? await look(); return typeof s === 'string' ? s : s.state; },
+    async state() { return !seen ? ask() : (await d.noted()).id === null ? 'off' : seen?.state ?? ask(); },
     async write(text, n) {
-      const id = await d.id(); if (id === null) return false; if (unfit) throw unfit;
+      const { id } = await d.noted(); if (id === null) return false; if (unfit) throw unfit;
       const h = await hashOf(text);
       for (let i = 0; i < 3; i++) {
         const now = seen && seen.version !== undefined ? seen : await look(); if (typeof now === 'string') return now === 'off' ? false : now;
-        const { version } = now; seen = null; // whatever happens now, only an answer says what is there
+        const { version } = now; seen = null; turn++; // whatever happens now, only an answer says what is there
         await d.sending(h, n);
         try {
           const r = await at.put(id, text, version, () => d.late());
@@ -164,13 +168,13 @@ export function storeFile(d: StoreFileDeps): StoreFile {
           // I209: the same text once more, with what is not true any more. Once here for "nothing is there", and once in each page for the version just replaced (nobody waits for that one)
           if (version === null) await holds(id, text, is);
           else if (!heeds && version !== is) { heeds = true; void at.put(id, text, version).then((x) => { if (x.ok) refuse('put() wrote although ifVersion was an older one'); }, () => { heeds = false; }); }
-          seen = { version: is, state: 'on' }; if (!(await d.there())) await d.there(true); return true;
+          seen = { version: is, state: 'on' }; turn++; await d.there(); return true;
         } catch (e) { seen = null; throw e; }
       }
       return false;
     },
     async tries() {
-      const of = await d.id(); if (of === null) return; if (unfit) throw unfit; const id = letters(await sha(`call-guard store try 1:${of}`)), text = tryText();
+      const { id: of } = await d.noted(); if (of === null) return; if (unfit) throw unfit; const id = letters(await sha(`call-guard store try 1:${of}`)), text = tryText();
       for (let i = 0, over: string | null = null; i < 3; i++) {
         const r = await at.put(id, text, over); if (r.ok) { const is = await holds(id, text, r.version); if (del) await del(id, is).catch(() => {}); return; }
         const was = await at.get(id); if (was && was.version === undefined) throw refuse(NO_VERSION); over = was?.version ?? null; // (one from an earlier try, in a store that deletes nothing)
@@ -178,7 +182,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
       throw new StoreError('put() said three times that something else is there');
     },
     ...(del ? { async drop() {
-      const id = (await d.id())!;
+      const id = (await d.noted()).id!;
       for (let i = 0; i < 3; i++) {
         const now = await look(); if (typeof now === 'string') return now === 'off' ? true : now;
         seen = null; if (now.version === null || await del(id, now.version)) return true;
