@@ -1,0 +1,56 @@
+call-guard mutation check: one read or write that failed (I332-I338), 2026-12-28T17:27:16.297Z
+source: git HEAD (a9a4302); node v22.23.5; copies: 2
+tests (each mutant: those named with it): io.unit.ts, faultsweep.unit.ts browser open call | journal read, faultsweep.unit.ts browser undoChange | store, faultsweep.unit.ts browser join after a restore that was cut off | store read while, faultsweep.unit.ts browser restore from the store | store read while, faultsweep.unit.ts browser takeOver | store read while, faultsweep.unit.ts browser setUpBackup | store, faultsweep.unit.ts browser forgetBackup | store, faultsweep.unit.ts browser forgetBackup | store read while, faultsweep.unit.ts node joinAsNew | store write, faultsweep.unit.ts node open call | other
+copies: /tmp/call-guard-io-mutants-hCkLiF, /tmp/call-guard-io-mutants-jJDxxX (the real sources untouched)
+
+baseline (unmutated copy): io.unit.ts ok 6s, faultsweep.unit.ts browser open call | journal read ok 9s, faultsweep.unit.ts browser undoChange | store ok 4s, faultsweep.unit.ts browser join after a restore that was cut off | store read while ok 19s, faultsweep.unit.ts browser restore from the store | store read while ok 31s, faultsweep.unit.ts browser takeOver | store read while ok 35s, faultsweep.unit.ts browser setUpBackup | store ok 54s, faultsweep.unit.ts browser forgetBackup | store ok 5s, faultsweep.unit.ts browser forgetBackup | store read while ok 3s, faultsweep.unit.ts node joinAsNew | store write ok 18s, faultsweep.unit.ts node open call | other ok 11s
+
+W1 [I332] 디스크가 일부만 받았는데 다 적은 것으로 침: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I332: a disk that takes a part of what it is given: the journal, the list of coins in use and a lock are written whole: Error: codec: bad hex :: PASS I334: whoever concludes something from an entry that is not there gets the whole list or an error, and one failed read is asked again
+W2 [I332] 디스크가 하나도 안 받았는데 적은 것으로 침: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I332: a disk that takes a part and then nothing more: the write fails, and what was there is there: AssertionError [ERR_ASSERTION]: Missing expected rejection. :: PASS I334: whoever concludes something from an entry that is not there gets the whole list or an error, and one failed read is asked again
+W3 [I332] 동전 목록을 못 읽으면 빈 목록으로 봄: caught by io.unit.ts
+    io.unit.ts (6s): FAIL I332: the list of coins in use cannot be read: nobody is told that a coin is free, and the claims of the others stay in it: AssertionError [ERR_ASSERTION]: Missing expected rejection. :: at async file:///tmp/call-guard-io-mutants-jJDxxX/test/io.unit.ts:52:144
+W4 [I332] 못 읽은 것을 한 번만 물음: caught by io.unit.ts
+    io.unit.ts (6s): FAIL I334: whoever concludes something from an entry that is not there gets the whole list or an error, and one failed read is asked again: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: :: + actual - expected
+J1 [I334] 지금 못 읽은 기록을 손상이라고 함: caught by io.unit.ts
+    io.unit.ts (6s): FAIL I334: a file of the journal that cannot be read now is marked so, one that is damaged is not: AssertionError [ERR_ASSERTION]: EIO :: + actual - expected
+J2 [I334] 못 읽은 기록이 있는 목록을 다 읽은 것으로 봄: caught by io.unit.ts
+    io.unit.ts (6s): FAIL I334: whoever concludes something from an entry that is not there gets the whole list or an error, and one failed read is asked again: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: :: 0 !== 1
+J3 [I334] 다시 볼 때 못 읽은 기록을 손상이라고 알림: caught by faultsweep.unit.ts browser open call | journal read
+    faultsweep.unit.ts browser open call | journal read (8s): 14 wrong
+V1 [I333] 둘째 자리가 답하지 않으면 옛 기록을 줌: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I333: after a power cut the second place gives no answer: a record is not the older one, and no write goes on top of the older one: AssertionError [ERR_ASSERTION]: Missing expected rejection. :: at async file:///tmp/call-guard-io-mutants-jJDxxX/test/io.unit.ts:68:76
+V2 [I333] 둘째 자리가 답하지 않으면 옛 값 위에 씀: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I333: and an update that is the first to ask does not write on top of the older value: AssertionError [ERR_ASSERTION]: Missing expected rejection. :: at async file:///tmp/call-guard-io-mutants-jJDxxX/test/io.unit.ts:73:165
+V3 [I333] 거절한 쓰기의 사본을 되돌리지 못하면 그대로 둠: caught by faultsweep.unit.ts browser undoChange | store
+    faultsweep.unit.ts browser undoChange | store (4s): 4 wrong
+V4 [I337] vault에 준 값을 앱의 객체 그대로 씀: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I337: what the app gave to set() and setSigningKey() is kept as it was then, whatever it does with the object meanwhile: AssertionError [ERR_ASSERTION]: changed at step 0 :: + actual - expected
+B1 [I335] 끊긴 복구의 표시를 못 읽으면 없다고 봄: caught by faultsweep.unit.ts browser join after a restore that was cut off | store read while
+    faultsweep.unit.ts browser join after a restore that was cut off | store read while (18s): 1 wrong
+B2 [I335] 이 기기의 저장소를 못 읽었는데 앱의 저장소가 답하지 않는다고 함: caught by faultsweep.unit.ts browser restore from the store | store read while
+    faultsweep.unit.ts browser restore from the store | store read while (30s): 4 wrong
+B3 [I335] 백업을 준비하다 이 기기에 못 적은 것을 앱의 저장소 탓으로 말함: caught by faultsweep.unit.ts browser setUpBackup | store
+    faultsweep.unit.ts browser setUpBackup | store (54s): 14 wrong
+B4 [I335] 백업을 지운 뒤 이 기기에 못 적었는데 못 지웠다고 함: caught by faultsweep.unit.ts browser forgetBackup | store
+    faultsweep.unit.ts browser forgetBackup | store (5s): 23 wrong
+B5 [I335] 백업 기록을 못 읽으면 백업이 없었다고 함: caught by faultsweep.unit.ts browser forgetBackup | store read while
+    faultsweep.unit.ts browser forgetBackup | store read while (2s): 2 wrong
+P1 [I336] 못 적은 결제 소식을 버림: caught by io.unit.ts
+    io.unit.ts (4s): FAIL I336: a payment never got onto the chain, and the store cannot be read as that is looked at: it is told when it can be: AssertionError [ERR_ASSERTION]: the row of read 19 (!private-states:cb8620ef43fe2ad198bf1ef6b12ea4b7!0000000000000000000000000000000000000000000000000000000000000000:cg~r~payments) did not answer for a moment, and nobody heard of it :: at file:///tmp/call-guard-io-mutants-jJDxxX/test/io.unit.ts:120:29
+K1 [I338] 못 치운 잠금 파일을 다시 치우지 않음: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I338: the folder of the locks is away while one is let go: its file is taken away when the folder is back, and the next one gets the lock: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+K2 [I338] 제가 못 치운 줄 뒤에 섬: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I338: only its place in line cannot be taken away: the next request of this thread does not wait behind it: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal: :: + actual - expected
+K3 [I338] 제가 못 치운 문 앞에서 끝없이 기다림: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I338: files cannot be taken away for a while: this thread does not wait for its own, whoever asks hears of it in a moment, and afterwards nothing is left: AssertionError [ERR_ASSERTION]: had it,no answer,no answer :: at file:///tmp/call-guard-io-mutants-jJDxxX/test/io.unit.ts:97:218
+K4 [I338] 다른 실패가 치울 파일을 잊게 함: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I338: the short lock cannot be taken away, and the next try cannot even be made: the first one is still taken away afterwards: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal: :: + actual - expected
+K5 [I338] 만들어졌는데 오류만 온 잠금을 모르는 채 둠: caught by io.unit.ts
+    io.unit.ts (5s): FAIL I338: an entry was made and an error came back all the same (a folder on another machine): it is made, and not an entry that nobody knows of: Error: EIO: i/o error, link :: at EIO (file:///tmp/call-guard-io-mutants-jJDxxX/test/io.unit.ts:19:46)
+N1 [I335] 디스크 오류를 권한 문제라고 말함: caught by faultsweep.unit.ts node open call | other
+    faultsweep.unit.ts node open call | other (8s): 13 wrong
+
+after restoring the copies: 10 patched files equal the source in every copy
+RESULT io mutants: 23/23 caught
