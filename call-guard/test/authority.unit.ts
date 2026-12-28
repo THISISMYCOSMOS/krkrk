@@ -36,7 +36,7 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
 {
   const w = await world(), before = sent(w.io).length; let there: any[] = [];
   w.hooks.beforeSubmit = () => { void live(w.s, w.a).then((x) => { there = x; }); };
-  assert.equal(code(await w.press(w.s)), 'true authority-replaced'); const k = await key(w.s, w.a);
+  const yes = await w.press(w.s); assert.equal(code(yes), 'true authority-replaced'); assert.doesNotMatch(yes.advice.text, /make a new backup/, 'a backup that is written by itself has the new key already (I162, I328)'); const k = await key(w.s, w.a);
   assert.equal(there.length, 1); assert.deepEqual(there[0].signingKey, k); assert.notDeepEqual(k, w.first); assert.equal(w.chain.now(w.a).key, nameOf(k)); await until(async () => !(await live(w.s, w.a)).length); assert.equal(sent(w.io).length, before + 1);
   const mine = drawKey(); assert.equal(code(await w.press(w.s, mine)), 'true authority-replaced'); assert.deepEqual(await key(w.s, w.a), mine); assert.equal(w.chain.now(w.a).counter, 2n);
   assert.equal(code(await w.press(w.s, mine)), 'true authority-replaced'); assert.equal(w.chain.now(w.a).counter, 2n, 'the key it has already');

@@ -170,8 +170,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'This request is already done, so it was not done a second time. If you did it on another device, the data here may be behind: please restore a backup made there.',
   },
   'authority-replaced': {
-    ko: '계약을 관리하는 키를 새 키로 바꿨고, 이 기기에 저장했어요. 예전에 만든 백업 파일에는 새 키가 없으니 백업을 다시 만들어 주세요.',
-    en: 'The key that manages the contract was replaced, and the new one is saved on this device. Earlier backup files do not hold it, so please make a new backup.',
+    ko: '계약을 관리하는 키를 새 키로 바꿨고, 이 기기에 저장했어요. 그 전에 받아 둔 백업 파일에는 새 키가 없어요.',
+    en: 'The key that manages the contract was replaced, and the new one is saved on this device. Backup files that were saved before do not hold it.',
   },
   'authority-checking': {
     ko: '계약을 관리하는 키가 바뀌었는지 확인하고 있어요. 새 키는 이 기기에 저장해 두었으니, 화면을 닫아도 다음에 열 때 이어서 확인해요.',
@@ -563,6 +563,11 @@ export const SAY = {
   earlierLanded: {
     ko: '앞서 보낸 요청도 체인에 들어가 이 기기에 저장했어요. 이번 요청과 따로 반영됐어요.',
     en: 'The request you sent before this one got onto the chain too and is saved on this device. It counts separately from this one.',
+  },
+  /** The same beside a result that is not ok: this one was not sent, or is not over (I328). */
+  earlierSaved: {
+    ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
+    en: 'The request you sent before got onto the chain and is saved on this device.',
   },
   earlierLandedHeld: {
     ko: '앞서 누른 요청이 이미 반영됐어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 하나 더 하려면 다시 눌러 주세요.',
@@ -1260,11 +1265,11 @@ export class BackupFirstError extends NotSentError {
   constructor(advice: Advice, needs: boolean, cause?: unknown) { super(`call-guard/start: ${advice.code}: stopped for the backup; not sent${cause ? ` (${String((cause as Error).message ?? cause)})` : ''}`, cause === undefined ? undefined : { cause }); this.name = 'BackupFirstError'; this.advice = advice; this.needs = needs; }
 }
 /**
- * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one.
+ * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one, where this one is done as well (ok).
  * givenUp (I47): the wallet had refused it, and this different request went past it: pressing it again asks the chain about it first (S8).
  */
-export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false) => (
-  r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, 'earlierLanded', c) }
+export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false, ok = true) => (
+  r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, ok ? 'earlierLanded' : 'earlierSaved', c) }
   : givenUp ? { ...r, advice: saying(show('wallet-refused', c), 'earlierGivenUp', c), sendAgain: true }
   : r);
 

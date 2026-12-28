@@ -2,7 +2,7 @@
 //   node test/node.unit.ts
 import './virtual-level.ts';
 import assert from 'node:assert/strict';
-import fs, { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, cpSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -64,7 +64,9 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
     const { backupDir, ...w } = place(); let s = await openNode(w, { backupDir, recoveryCode }); assert.ok((await (await first(s)).callTx.vote()).ok); const f = await s.makeBackup(); assert.ok(f.ok); await s.close();
     const other = { world: w.world, dir: `${w.dir}-3` }, run = async <R>(g: (y: StartSession) => Promise<R>): Promise<R> => { s = await openNode(other, { backupDir: `${backupDir}-3`, recoveryCode }); try { return await g(s); } finally { await s.close(); } };
     const press = () => run(async (y) => said(await (await again(y)).callTx.vote())); assert.ok((await run((y) => y.restoreBackup((f as { file: string }).file, recoveryCode))).ok);
-    assert.deepEqual([await press(), await press(), await press()], ['not-sent backup-gap', 'ok', 'ok']); }
+    assert.deepEqual([await press(), await press(), await press()], ['not-sent backup-gap', 'ok', 'ok']);
+    // the folder itself, copied to another machine: its file is byte for byte what the machine wrote, so nobody asks (docs/START-NODE.md, "새 기계"; LIMITS 32)
+    cpSync(`${backupDir}-3`, `${backupDir}-4`, { recursive: true }); s = await openNode({ world: w.world, dir: `${w.dir}-4` }, { backupDir: `${backupDir}-4`, recoveryCode }); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close(); }
   { // the place was away when the app started for the first time: got ready by itself, or by the one function, which is enough in Node
     for (const by of ['itself', 'setUpBackup']) { const { backupDir: _, ...w } = place(), { at, store } = shelf(); at.up = false; const s = await openNode(w, { backupStore: store, recoveryCode }), vote = (await first(s)).callTx.vote, no = await vote();
       assert.ok(!no.ok); if (!no.ok) { assert.deepEqual([said(no), no.advice.first], ['not-sent backup-first again', undefined]); assert.match(no.advice.text, /in a little while.*cg\.setUpBackup\(\)/); } assert.equal((await s.setUpBackup()).advice.code, 'backup-store-unreachable'); at.up = true;

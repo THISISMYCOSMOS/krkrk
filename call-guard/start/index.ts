@@ -734,7 +734,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
-    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...paying, ...extra.filter((x) => !paying.includes(x) && (x.advice.kind === 'auto' || !read.has(alike(x))))]); for (const x of rows) heard.add(x.name); } catch { /* an app handler must not stop the watch */ }
+    // I328: a sentence to show comes once, also of a payment that is not over yet; what keeps a button off comes every time
+    try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying, ...extra.filter((x) => !paying.includes(x))].filter((x) => x.advice.kind === 'auto' || !read.has(alike(x)))]); for (const x of rows) heard.add(x.name); for (const x of paying) read.add(alike(x)); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
@@ -756,7 +757,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const beside = (x: SettleResult | undefined, ok = false) => {
     if (!x) return {};
     const r = view(x, true); if (ok) heard.add(nameOf(view(x), x)); // said with this result: onChange does not say it again
-    return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key)) }, x) };
+    return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key), ok) }, x) };
   };
   // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
   // journal on this device is looked at until that request is out of it (nothing goes over the network for this).

@@ -339,7 +339,7 @@ const setup = async (extra: { onChange?: (rs: any[]) => void; watchMinMs?: numbe
   return { io, d, hooks, open, s, c, books, block, cut, handed: () => handed };
 };
 /** Held: not sent, said in one sentence, and not "send again". */
-const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.status, h.advice.kind, h.advice.code, bare(h.advice.text), h.sendAgain, h.earlier?.outcome], ['already-done', 'show', 'saved', SAY.earlierLandedHeld.ko, false, 'stored'], JSON.stringify(h)); oneSentence(h.advice); assert.ok(h.error instanceof PendingCallError); return h; };
+const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.status, h.advice.kind, h.advice.code, bare(h.advice.text), h.sendAgain, h.earlier?.outcome], ['already-done', 'show', 'saved', SAY.earlierLandedHeld.ko, false, 'stored'], JSON.stringify(h)); oneSentence(h.advice); assert.doesNotMatch(h.earlier!.advice.text, /이번 요청과 따로|요청도/, 'this one was not sent (I328)'); assert.ok(h.error instanceof PendingCallError); return h; };
 {
   // a) it landed: ok, saved, although the wallet never answers; nothing left open
   { const x = await setup(); x.hooks.answer = new Promise(() => {}); const r = await x.c.vote('yes'); assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(await x.books(), [1, 1]); assert.equal((await x.s.guard.pending()).entries.length, 0); x.s.stop(); }
