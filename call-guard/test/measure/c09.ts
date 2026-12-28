@@ -1,0 +1,5 @@
+// Criterion 9, `numbers`: what the documents say was measured is in the logs they name.   node test/measure/c09.ts [--smoke]       A minute, beside anything, after the last change of a document. `reader` is another session's.
+import { measure } from './lib.ts';
+await measure(9, 'test/measure/c09.ts', [{ run: 'numbers', scripts: ['test/measure/claims.ts', 'test/docs.check.ts'], zero: 'mismatch', steps: () => [
+  { id: 'claims', cmd: ['node', 'test/measure/claims.ts', '--list'], minutes: 2, read: (out) => { const m = /^claims (\d+) mismatch (\d+) withoutLog (\d+) t3Missing (\d+) limitsWithoutTag (\d+)$/m.exec(out)!, [claims, mismatch, withoutLog, t3Missing, limitsWithoutTag] = m.slice(1).map(Number); return { counts: { claims, mismatch, withoutLog, t3Missing, limitsWithoutTag }, ...(mismatch + withoutLog + t3Missing + limitsWithoutTag ? { red: m[0] } : {}) }; } },
+  { id: 'docs.check', cmd: ['node', 'test/docs.check.ts'], minutes: 3, read: (out, exit) => ({ counts: { mismatch: exit ? 1 : 0 }, ...(exit ? { red: out.slice(-300) } : {}) }) }] }]);
