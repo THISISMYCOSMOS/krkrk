@@ -105,7 +105,7 @@ const MUTATIONS: Mutation[] = [
   one("T19", "I145", "다른 계약의 요청이 들어가도 안 들어갔다는 소식을 지움", S, "x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && ", ""),
   one("T20", "I145", "다시 배포하는 동안 앞 거절 문장이 다시 옴", D, "(running > 0 && givenUp(r))", "false"),
   one("T21", "I146", "복구하면서 끝난 요청의 안 들어갔다는 소식을 남기지 않음", S, "const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs;", "const rs = await settleAll();"),
-  one("T22", "I144", "손상된 관리 키 하나가 서명 키 목록 전체를 막음", W, "} catch { /* it cannot be read: named all the same, signingKeyMeta() says why */ }", "} catch (e) { throw e; }"),
+  one("T22", "I144", "손상된 관리 키 하나가 서명 키 목록 전체를 막음", W, "} catch (x) { if (!isDamaged(x)) throw x; /* named all the same, signingKeyMeta() says why */ }", "} catch (e) { throw e; }"),
   one("Y1", "I170", "결과를 못 들어도 그대로 두는 guard(holdUntold 끔)가 같은 바이트를 다시 보냄", G,
     "past.began === undefined || !holdUntold || !other.tx || was.reason", "past.began === undefined || !other.tx || was.reason"),
   one("Y2", "I170", "같은 요청인지 알 수 없어도 같은 바이트를 다시 보냄", G,

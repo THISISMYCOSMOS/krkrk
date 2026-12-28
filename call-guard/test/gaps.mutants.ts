@@ -82,9 +82,9 @@ const MUTATIONS: Mutation[] = [
   one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, S, "if (performance.now() - landed > 3 * (t.toldMs ?? 100)) break; continue;", "break;"),
   // V-I20: what no backup can hold is refused at the write
   one('G45', 'V-I20', '첫 상태가 백업에 못 담는 값인데 받음', VAULT, V, "    carried(slot, initial, false);\n", ""),
-  one('G46', 'V-I20', '앱이 쓰는 값이 백업에 못 담는 것인데 받음', VAULT, V, "      if (next !== state) carried(slot, next, landed);\n", ""),
+  one('G46', 'V-I20', '앱이 쓰는 값이 백업에 못 담는 것인데 받음', VAULT, V, "      if (made !== state) carried(slot, next, landed);\n", ""),
   one('G47', 'V-I20', '들어간 호출의 결과일 수 있는데 거절함', VAULT, V, "if (!landed) throw bad;", "throw bad;"),
-  one('G48', 'V-I20', '백업에 못 담는 값을 저장하고 말하지 않음', VAULT, V, "    carried(slot, value, true); // (set()", "    // (set()"),
+  one('G48', 'V-I20', '백업에 못 담는 값을 저장하고 말하지 않음', VAULT, V, "value = asGiven(value); carried(slot, value, true); // (set()", "value = asGiven(value); // (set()"),
   one('G49', 'V-I20', '백업에 못 담는 값을 가져옴', VAULT, V, "      carried(slot, state, false);\n", ""),
   // I207: the vault's own rows in the second place; I208: a value without its copy is said
   one('G50', 'I207', '백업 기록을 둘째 자리에 안 적음 (전원이 끊기면 다른 기기가 있다고 함)', [...COPIES, ...cells('b.call.power')], V, "        await copyRecord(name, n + 1, next);\n", ""),

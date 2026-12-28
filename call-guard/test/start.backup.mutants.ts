@@ -156,7 +156,7 @@ const MUTATIONS: Mutation[] = [
     "if (s.what === 'refusedLandedFirst') await d.tell(",
     "if (false) await d.tell("),
   one('B40', 'I53', "끊긴 복구 뒤의 join이 \"처음이면 새로 참여\"를 권함", X,
-    "if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };",
+    "if (cut) return { ok: false, advice: show('restore-unfinished'), error };",
     ""),
   one('B41', 'I53', "끊긴 복구가 남긴 요청을 \"값이 바뀌었다\"로 말함", X,
     "backups.unfinished(r.key) ?",

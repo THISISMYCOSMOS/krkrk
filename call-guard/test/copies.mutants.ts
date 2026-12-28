@@ -96,11 +96,11 @@ const MUTATIONS: Mutation[] = [
   one('C34', 'I84', "간직한 값을 못 읽은 채 쓰고 앞 값을 남기지 않음", V,
     "if (blind && now) await putCopy(slot, m, value, now); return m;", "return m;"),
   one('C35', 'I304', "둘째 자리가 잠깐 답하지 않으면 값이 없다고 함", V,
-    "if (silent(x)) throw x; return null; });", "return null; });"),
+    "if (none(e)) return null; throw e; });", "return null; });"),
   one('C36', 'I81', "둘째 자리가 잠깐 답하지 않으면 옛 값을 다시 보지 않음", V,
-    "if (!silent(x)) looked.add(slot.key); return was;", "looked.add(slot.key); return was;"),
+    "return again(() => opts.copies!.get(key), none).catch(", "return opts.copies!.get(key).catch("),
   one('C37', 'I242', "답하지 않는 둘째 자리에 있을 값을 백업으로 덮음", V,
-    "if (unasked.has(e as object)) throw unasked.get(e as object); ", ""),
+    "const c = copies ? await askCopy(copyKey(slot)) : null, net", "const c = copies ? await askCopy(copyKey(slot)).catch(() => null) : null, net"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------

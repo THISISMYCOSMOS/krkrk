@@ -70,7 +70,7 @@ const MUTATIONS: Mutation[] = [
   one('L29', 'I256', '폴더에 쓴 것을 되읽지 않음', READY, F, "if (await f.read(own(id, by)) !== text) throw", "if (false as boolean) throw"),
   one('L30', 'I256', '못 쓴 폴더를 놓지 않음 (다른 폴더를 고를 수 없음)', READY, B, "if (was === at) broke = true; else await d.auto!.off();", "void was;"),
   one('L31', 'I256', '적어 둔 코드만으로 "준비됐어요"', READY, B, "      if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet\n", ""),
-  one('L32', 'I256', '저장소가 왜 안 되는지 앱에 안 말함', READY, B, "if (!now?.other && !b && !f.unfit() && (at === 'window' || no instanceof StoreError)) throw no;", "void no;"),
+  one('L32', 'I256', '저장소가 왜 안 되는지 앱에 안 말함', READY, B, "if (!now?.other && !b && !f.unfit()) throw no;", "void no;"),
   // I203 in Node (F27)
   one('L33', 'I203', 'Node에서 인덱서가 말이 없으면 참여가 끝없이 기다림', ['node'], 'start/soon.ts', "else no(new NoAnswerError(what, ms));", "else void no;"),
   // I260: one press tells of one landing
@@ -131,7 +131,7 @@ const MUTATIONS: Mutation[] = [
   one('L92', 'I318', '깨진 값을 다른 키를 다시 보기 전에 치움', ['portable.verdicts'], M, "const m = await ctx.vault.meta(x.slot).catch(", "if (x.damaged) await ctx.vault.dropDamaged!(x.slot); const m = await ctx.vault.meta(x.slot).catch("),
   one('L93', 'I318', '끝난 요청을 기다리라고 함', ['portable.requests', 'requests'], M, "else if (there && !untold(there) && there.landed !== undefined) {", "else if (there && !untold(there) && !there) {"),
   one('L94', 'I318', '알려야 할 요청을 못 찾아 알렸다고 적지 않음 (막다른 길)', ['requests'], B, "map((r) => r.here ?? r.key!)", "map((r) => r.key!)"),
-  one('L95', 'I84', '디스크가 옛 파일을 안 줄 때 간직한 값을 말없이 잃음', ['node.files.unit'], 'start/files.ts', "if (typeof e?.code === 'string') throw e;", ""),
+  one('L95', 'I84', '디스크가 옛 파일을 안 줄 때 간직한 값을 말없이 잃음', ['node.files.unit'], 'start/files.ts', "if (e?.name !== 'CopyDamagedError') throw e;", ""),
   // I319: a payment the wallet never had
   one('L96', 'I319', '지갑에 준 적 없는 결제를 확인 중이라고 함', ['transfer'], T, "adviceForPayment(never ? { outcome: 'dropped' } : {", "adviceForPayment({"),
   one('L97', 'I319', '지갑에 준 결제를 준 적 없다고 함', ['transfer'], T, "await d.beforeHandOver(); await unsent(address); }", "await d.beforeHandOver(); }"),
@@ -147,7 +147,7 @@ const MUTATIONS: Mutation[] = [
   one('L107', 'I273', '프로세스마다 같은 것을 다시 물음', ['node'], B, " && (toldOf.has(what) || !(await read())?.heard?.includes(what))", ""),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
-  one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
+  one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "await askCopy(asideKey(row)) : null", "await askCopy(asideKey(row)).catch(() => null) : null"),
   one('L59', 'I266', '단계의 기록이 깨진 것도 말없이 지나감', ['aside'], S, "const NOTES = ['backup',", "const NOTES = ['steps', 'backup',"),
   // I310: what the wallet or the node answered while another tab had the lock
   one('K80', 'I310', '거절을 일지에 한 번만 적어 봄 (자물쇠가 바쁘면 잊음)', CORE, G, "more = () => r === BUSY && clock.wall() < until;", "more = () => false && clock.wall() < until;"),
