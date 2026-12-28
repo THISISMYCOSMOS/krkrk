@@ -12,7 +12,7 @@ const sdk = {
 const events: string[] = [];
 // test/autofile.browser.ts: the window a person would see answers with a folder of the origin's own file system: a real FileSystemDirectoryHandle
 const mine = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('backups', { create: true });
-const files = async () => { const out: [string, string, number][] = []; for await (const h of (await mine() as any).values()) { if (!h.name.endsWith('.cgbackup')) continue; /* (the browser's own, while it writes) */ const f = await h.getFile(); out.push([h.name, await f.text(), f.lastModified]); } return out.sort((a, b) => a[2] - b[2]); };
+const files = async () => { const out: [string, string, number][] = []; for await (const h of (await mine() as any).values()) { if (!h.name.endsWith('.cgbackup')) continue; /* (the browser's own, while it writes) */ for (let i = 1; ; i++) try { const f = await h.getFile(); out.push([h.name, await f.text(), f.lastModified]); break; } catch (e) { if (i === 5) throw e; } } return out.sort((a, b) => a[2] - b[2]); };
 const inFile = async () => (await files()).at(-1)?.[1] ?? '';
 if (new URLSearchParams(location.search).has('folder')) (window as any).showDirectoryPicker = mine;
 const notices: (string | null)[] = [], seen: { ms: number; file: number }[] = []; let pressed = 0;

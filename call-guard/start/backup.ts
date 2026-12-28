@@ -747,7 +747,11 @@ export function createBackups(d: BackupDeps) {
       await keep((k) => placed(decided(k), 'hand')); handedOut(f.b.code, f.b.holds, f.b.was);
       await within(leave(), () => null, LATER_MS);
       return yes(sent === 'shared' ? 'share' : 'file', !(await read())?.confirmed ? undefined : f.advice.code === 'backup-made' ? say({ code: 'backup-made', what: 'madeAgain', notes: f.notes }) : f.advice, f.file);
-    } catch (error) { return error instanceof StoreError && how === 'store' ? { ok: false, advice: say({ code: 'backup-store-unreachable' }), error } : noFile(error); }
+    } catch (error) {
+      // (I315: a reload helps no folder: the next press opens the window for one, see broke)
+      const place = error instanceof StoreError ? how : undefined, s: Say | null = place === 'store' ? { code: 'backup-store-unreachable' } : place === 'window' && codeOfCause(error) !== 'storage-full' ? { code: 'backup-failed', what: 'folderRefused' } : null;
+      return s ? { ok: false, advice: say(s), error } : noFile(error);
+    }
   }
   /** The store, or the folder that was picked, takes this device's envelopes from now on; null. Else why not, and the place is what it was. */
   async function into(at: Where): Promise<Say | null> {
@@ -942,12 +946,13 @@ export function createBackups(d: BackupDeps) {
   async function restoreFrom(at: Where, code: string, side: Side | null, turn = 1, hadFile = false): Promise<RestoreResult> {
     const no = (s: Say, error?: unknown): RestoreResult => ({ ok: false, advice: say(s), ...(error === undefined ? {} : { error }) }), folder_ = at === 'window'; if (turn === 1) earlier = false;
     const had = await read(), mine = had?.code === code ? had : null, its = folder_ ? 'folder' : 'device', keys = await ring(code); let there: Lies | null;
+    /** A folder that gave nothing is let go again (not the one of this device's backups): the next press asks for one (I315). */ const letGo = async () => { if (folder_ && had?.place !== at) await d.auto!.off(); };
     try { there = await lies(at, code, keys); } catch (error) { return no(folder_ ? { code: 'backup-unreadable', what: 'folderUnread' } : { code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); }
     const fresh = there?.all.filter((x) => !mine || !knows(mine, x.writer, x.hash)) ?? [];
     // another device went on, and what is there now is not of it: nothing there makes this device the one that goes on
     if (mine?.other === its && !fresh.length && !there?.unread) { warned = its; return no({ code: 'changed-elsewhere', what: 'otherLost' }); }
-    if (!there) { const k = mine && isThere(mine) && !folder_ ? await known() : null; if (folder_ && had?.place !== at) await d.auto!.off(); return no(k?.other ? elsewhere(k)! : { code: 'backup-not-found', ...(folder_ ? { what: 'notInFolder' as const } : {}) }); }
-    if (!there.all.length) return no((there.error as { why?: string })?.why === 'newer' ? { code: 'app-outdated', what: 'newerFile' } : { code: 'backup-unreadable', what: folder_ ? 'folderUnread' : 'storeDamaged' }, there.error);
+    if (!there) { const k = mine && isThere(mine) && !folder_ ? await known() : null; await letGo(); return no(k?.other ? elsewhere(k)! : { code: 'backup-not-found', ...(folder_ ? { what: 'notInFolder' as const } : {}) }); }
+    if (!there.all.length) { await letGo(); return no((there.error as { why?: string })?.why === 'newer' ? { code: 'app-outdated', what: 'newerFile' } : { code: 'backup-unreadable', what: folder_ ? 'folderUnread' : 'storeDamaged' }, there.error); }
     if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread)) { toldOf.add(there.unread); return no(UNREAD); }
     const { text, hash, writer: w } = newest(fresh.length ? fresh : there.all);
     if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile) { toldLeft = text; return no({ code: 'backup-older', what: 'leftBehind' }); }

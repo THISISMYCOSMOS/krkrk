@@ -39,19 +39,21 @@ export class Shelf {
 /** A folder as the browser gives it: what is written to a file appears at close(), all of it or nothing. Devices that have the same one here share it. */
 export class Paper {
   files = new Map<string, string>(); /** The file that was written last. */ last = 'none.cgbackup'; permission = 'granted'; onAsk = 'granted'; asked = 0; picked = 0; closed = false; delay = 0; /** What is wrong with the disk it is on: no write, or one that leaves the file as it was; no space; the page dies as the file is put in its place; no answer. */ broken: 'write' | 'loses' | 'full' | 'dies' | 'hangs' | undefined; /** Every text that was put in its place. */ writes: string[] = []; /** Deleted or moved away. */ away = false; /** Runs right after a file took its place. */ during: ((name: string) => void) | undefined; /** Files that cannot be read. */ locked = new Set<string>();
+  /** What the browser says at one step of it: to the folders picked up to then (upTo: how many windows were opened), so many times (else always). never: it does not say how it ended. */ odd: { at: 'values' | 'getFileHandle' | 'getFile' | 'text' | 'createWritable' | 'write' | 'close'; name: string; upTo?: number; times?: number; /** This file only. */ of?: string } | undefined;
   /** Instead of onAsk: a person who takes their time. */ ask: (() => Promise<string>) | undefined; /** Which folder each device was given. */ records = new Map<object, AutoRecord | null>(); /** The page that has the handle now. */ life: Life | undefined;
   get text(): string { return this.files.get(this.last) ?? ''; } set text(t: string) { this.files.set(this.last, t); }
   handle(): DirHandleLike {
     const p = this, no = (name: string) => Object.assign(new Error(name), { name }), here = () => { if (p.permission !== 'granted') throw no('NotAllowedError'); if (p.away) throw no('NotFoundError'); };
+    const nth = p.picked, odd = (at: NonNullable<Paper['odd']>['at'], of?: string) => { const x = p.odd; if (x?.at === at && (x.of === undefined || x.of === of) && nth <= (x.upTo ?? Infinity) && (x.times ??= Infinity) > 0) { x.times--; throw no(x.name); } };
     return {
-      async *values() { here(); yield { kind: 'directory', name: 'holiday' }; for (const name of [...p.files.keys()]) yield { kind: 'file', name }; },
+      async *values() { here(); if (p.odd?.name === 'never' && nth <= p.odd.upTo!) await new Promise(() => {}); odd('values'); yield { kind: 'directory', name: 'holiday' }; for (const name of [...p.files.keys()]) yield { kind: 'file', name }; },
       async getFileHandle(name, o) {
-        here(); if (!p.files.has(name)) { if (!o?.create) throw no('NotFoundError'); if (p.broken === 'write') throw no('NoModificationAllowedError'); p.files.set(name, ''); }
+        here(); odd('getFileHandle'); if (!p.files.has(name)) { if (!o?.create) throw no('NotFoundError'); if (p.broken === 'write') throw no('NoModificationAllowedError'); p.files.set(name, ''); }
         return {
-          async getFile() { here(); if (p.locked.has(name)) throw no('NotReadableError'); const t = p.files.get(name); if (t === undefined) throw no('NotFoundError'); return { text: async () => t }; },
+          async getFile() { here(); odd('getFile'); if (p.locked.has(name)) throw no('NotReadableError'); const t = p.files.get(name); if (t === undefined) throw no('NotFoundError'); return { text: async () => { odd('text', name); return t; } }; },
           async createWritable() {
-            here(); if (p.broken === 'write') throw no('NoModificationAllowedError'); if (p.broken === 'hangs') await new Promise(() => {}); let next = '';
-            return { async write(x) { if (p.broken === 'full') throw no('QuotaExceededError'); next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); here(); if (p.broken === 'dies') throw new Error('the page died'); if (p.broken === 'loses') return; p.files.set(name, next); p.last = name; p.writes.push(next); p.during?.(name); } };
+            here(); odd('createWritable'); if (p.broken === 'write') throw no('NoModificationAllowedError'); if (p.broken === 'hangs') await new Promise(() => {}); let next = '';
+            return { async write(x) { odd('write'); if (p.broken === 'full') throw no('QuotaExceededError'); next += String(x); }, async close() { if (p.delay) await new Promise((r) => setTimeout(r, p.delay)); p.life?.step('file close'); here(); odd('close'); if (p.broken === 'dies') throw new Error('the page died'); if (p.broken === 'loses') return; p.files.set(name, next); p.last = name; p.writes.push(next); p.during?.(name); } };
           },
         };
       },

@@ -70,7 +70,7 @@ export function wire(cg: any, f: { vote(n: number): Promise<unknown>; onBackupBu
   on('vote', () => f.vote(1)); on('new', () => f.onNewParticipantButton()); on('backup', () => f.onBackupButton());
   on('restore', () => f.onRestoreButton($<HTMLInputElement>('file').files![0] ?? null, $<HTMLInputElement>('typed').value));
   (window as any).t = {
-    said, notices, last: undefined, inFile: async () => { let all = ''; for await (const h of (await mine() as any).values()) if (h.name.endsWith('.cgbackup')) all += await (await h.getFile()).text(); return all; }, // (one device: one file)
+    said, notices, last: undefined, inFile: async () => { let all = ''; for await (const h of (await mine() as any).values()) if (h.name.endsWith('.cgbackup')) for (let i = 1; ; i++) try { all += await (await h.getFile()).text(); break; } catch (e) { if (i === 5) throw e; } /* (it was replaced after getFile(): I316) */ return all; }, // (one device: one file)
     votes: async () => { const s: any = await cg.vault.forContract(contractAddress).get('voter'); return s ? String(s.votes) : 'none'; },
     pending: async () => (await cg.guard.pending()).entries.length,
   };

@@ -8,7 +8,7 @@ const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => 
 const post = async (p: string, b: unknown) => (await fetch(p, { method: 'POST', body: JSON.stringify(b) })).json();
 const asked = new URLSearchParams(location.search), place = asked.get('place') ?? 'store', MAIN = 'a1'.repeat(32);
 const mine = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('backups', { create: true });
-const files = async () => { const out: { name: string; text: string; at: number }[] = []; for await (const h of (await mine() as any).values()) { if (!h.name.endsWith('.cgbackup')) continue; /* (the browser's own, while it writes) */ const f = await h.getFile(); out.push({ name: h.name, text: await f.text(), at: f.lastModified }); } return out.sort((a, b) => a.at - b.at); };
+const files = async () => { const out: { name: string; text: string; at: number }[] = []; for await (const h of (await mine() as any).values()) { if (!h.name.endsWith('.cgbackup')) continue; /* (the browser's own, while it writes) */ for (let i = 1; ; i++) try { const f = await h.getFile(); out.push({ name: h.name, text: await f.text(), at: f.lastModified }); break; } catch (e) { if (i === 5) throw e; } } return out.sort((a, b) => a.at - b.at); };
 const inFile = async () => (await files()).at(-1) ?? { name: '', text: '', at: 0 };
 /** What the program that brings files from one device to the other does. */
 const put = async (name: string, text: string) => { const w = await (await (await mine()).getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); };

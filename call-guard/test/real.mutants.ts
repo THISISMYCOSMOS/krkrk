@@ -100,16 +100,25 @@ const MUTATIONS: Mutation[] = [
   one('L64', 'I291', '여럿 가운데 가장 뒤의 것을 고르지 않음', ['folder'], B, "all.filter((x) => !all.some((y) => y !== x", "all.filter((x) => all.some((y) => y !== x"),
   one('L65', 'I291', '다른 기기가 이어 쓴 것을 적어 두지 않음', ['folder'], B, "{ ...k, other: at === 'store' ? 'device' : 'folder' }", "(at === 'store' ? { ...k, other: 'device' } : undefined)"),
   // I292: a new device and the folder
-  one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "if (folder_ && had?.place !== at) await d.auto!.off(); return no(", "return no("),
+  one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "await letGo(); return no(k?.other", "return no(k?.other"),
   // I293: a file nobody can read
   one('L68', 'I293', '읽을 수 없는 파일을 옛것으로 봄', ['folder'], B, "return name === undefined ? anew() : 'unread';", "return name === undefined ? anew() : 'old';"),
   one('L69', 'I293', '읽을 수 없는 파일을 누를 때마다 물음', ['folder'], B, "() => UNREAD, (c) => ({ ...c, noted: odd })", "() => UNREAD, (c) => (answered.clear(), toldOf.clear(), c)"),
   one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread))", "if (false as boolean)"),
   // I294: the permission and the folder
   one('L71', 'I294', '허락이나 폴더가 없어도 지갑까지 감', ['folder', 'autofile'], B, "if (!shut && (!now.size", "if (shut || (!now.size"),
-  one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await state() === 'on') return 'on'; // else", "return 'on'; // else"),
+  one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on') return 'on'; // else", "return 'on'; // else"),
   // I295: leaving the folder
   one('L73', 'I295', '떠난 기기의 파일이 옛것이라고 적지 않음', ['folder'], B, "const b = await build(true, 'window'); if (b.ok && !await folder.write(b.text, b.n)) return;", ""),
+  // I315: a folder that does not work, whatever the browser calls it
+  one('L80', 'I315', '열 수 없는 폴더를 허락 문제로 봄', ['folder'], F, "return 'on'; } catch { return 'lost'; }", "return 'on'; } catch (e) { return gone(e) ? 'lost' : 'paused'; }"),
+  one('L81', 'I315', '브라우저가 더 묻지 않는 허락을 또 청함', ['folder'], F, "if (h && may !== 'denied') {", "if (h && !another) {"),
+  one('L82', 'I315', '저장이 안 되는 폴더인데 새로 고치라고 함', ['folder'], B, "place === 'window' && codeOfCause(error) !== 'storage-full'", "place === 'window' && !error"),
+  one('L83', 'I315', '새 기기가 읽을 수 없는 폴더를 놓지 않음', ['folder'], B, "{ await letGo(); return no((there.error", "{ return no((there.error"),
+  one('L84', 'I315', '답이 없는 폴더를 끝없이 기다림', ['folder'], F, "await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on'", "await state() === 'on'"),
+  // I316: a file that cannot be read just now
+  one('L85', 'I316', '제 파일을 못 읽을 때마다 새 이름을 만듦', ['folder'], P, "if (d.store.apart && x.text === UNREAD) throw", "if (false as boolean) throw"),
+  one('L86', 'I316', '바뀌는 사이에 읽던 파일을 다시 읽지 않음', ['folder'], F, "if (i < 5 && (gone(e)", "if (i < 1 && (gone(e)"),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),

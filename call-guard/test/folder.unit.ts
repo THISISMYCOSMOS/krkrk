@@ -114,8 +114,47 @@ test('I293: the unread file turns out to be newer: heard at the next request', a
 });
 test('I294: the folder is gone: said at the start and at a press, before the wallet; the button asks for a folder, and everything is in it', async () => {
   const io = memoryWorld(), p = new Person(io), A = new Device(io), f = new Paper(); let asked = 0, s = await p.open(A, { paper: f }); await p.ready(s); let c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); await quiet(p, f); s.stop(); f.away = true;
-  s = await p.open(A, { paper: f, hooks: { asked: () => { asked++; } } }); await until('said', () => s.notices.at(-1) === 'auto-backup-lost'); plain(s.texts.at(-1)!); assert.equal(await s.autoBackup(), 'lost'); c = await join(s); const r = await c.vote('x'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /is not there any more.*choose a folder/s); assert.ok(r.setUp); assert.equal(asked, 0);
+  s = await p.open(A, { paper: f, hooks: { asked: () => { asked++; } } }); await until('said', () => s.notices.at(-1) === 'auto-backup-lost'); plain(s.texts.at(-1)!); assert.equal(await s.autoBackup(), 'lost'); c = await join(s); const r = await c.vote('x'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /cannot be opened.*choose a folder/s); assert.ok(r.setUp); assert.equal(asked, 0);
   const n = f.picked; f.closed = true; assert.equal((await s.setUpBackup()).advice.code, 'backup-first'); f.closed = false; f.away = false; f.files.clear(); const g = await s.setUpBackup(); assert.ok(g.ok, g.advice.text); assert.equal(f.picked, n + 1, 'the folder is there again: no window'); assert.equal(f.files.size, 1); assert.equal(said(await c.vote('2')), 'ok'); await p.allHeld(); s.stop();
+});
+/** One device whose backups are in a folder, with one request in it. */
+async function alone() { const io = memoryWorld(), p = new Person(io), A = new Device(io), f = new Paper(), s = await p.open(A, { paper: f }); await p.ready(s); const c = await fresh(s); assert.equal(said(await c.vote('1')), 'ok'); await quiet(p, f); return { io, p, A, f, s, c }; }
+const ODD = ['NotReadableError', 'NoModificationAllowedError', 'InvalidStateError', 'SecurityError', 'AbortError', 'QuotaExceededError', 'TypeMismatchError', 'UnknownError', 'NotAllowedError'];
+test('I315: a folder that cannot be opened, whatever the browser calls it, is not a permission: the press says so, and the button asks for a folder in the same press', async () => {
+  for (const name of ODD) {
+    const { io, p, f, s, c } = await alone(), n = sent(io).length; f.odd = { at: 'values', name, upTo: f.picked }; const from = f.picked;
+    const r = await c.vote('2'); assert.equal(said(r), STOP.gone, name); assert.match(plain(r.advice.text), /cannot be opened.*choose a folder/s, name); assert.equal(await s.autoBackup(), 'lost', name); assert.equal(sent(io).length, n);
+    const b = await s.setUpBackup(); assert.ok(b.ok, `${name}: ${b.advice.text}`); assert.equal(f.picked, from + 1, `${name}: a window`); assert.equal(said(await c.vote('2')), 'ok', name); await p.allHeld(); s.stop();
+  }
+});
+test('I315: a file there that cannot be written or read back: the button says that the next press asks for another folder, also after a reload, and it does', async () => {
+  for (const at of ['createWritable', 'close', 'getFile'] as const) for (const name of ODD) {
+    const w = await alone(); let { s, c } = w; const { p, A, f } = w; f.odd = { at, name, upTo: f.picked }; const from = f.picked, what = `${at} ${name}`; assert.match(said(await c.vote('2')), /^not-sent backup-first/, what);
+    for (const again of [false, true]) { if (again) { s.stop(); s = await p.open(A, { paper: f }); c = await join(s); }
+      const b = await s.setUpBackup(); const full = name === 'QuotaExceededError' && at !== 'getFile'; assert.equal(show(b), full ? 'false storage-full' : 'false backup-failed', what); if (!full) assert.match(plain(b.advice.text), /press the same button once more and choose another folder/, what); assert.equal(f.picked, from, what); }
+    const b = await s.setUpBackup(); assert.ok(b.ok, `${what}: ${b.advice.text}`); assert.equal(f.picked, from + 1, what); assert.equal(said(await c.vote('2')), 'ok', what); await p.allHeld(); s.stop();
+  }
+});
+test('I315: a permission the browser does not ask for any more: the button after that opens the window for a folder', async () => {
+  const { p, f, s, c } = await alone(), pick = f.handle.bind(f); f.handle = () => { f.permission = 'granted'; return pick(); }; f.permission = 'prompt'; f.onAsk = 'denied'; const from = f.picked;
+  const r = await c.vote('2'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /does not allow/); const b = await s.setUpBackup(); assert.ok(b.ok, b.advice.text); assert.equal(f.picked, from + 1); assert.equal(said(await c.vote('2')), 'ok'); await p.allHeld(); s.stop();
+});
+test('I315: a folder that does not answer (a share that is gone): the button opens the window for another one all the same', async () => {
+  const { p, f, s, c } = await alone(); f.odd = { at: 'values', name: 'never', upTo: f.picked }; const from = f.picked; assert.match(said(await c.vote('2')), /^not-sent backup-first/);
+  const b = await Promise.race([s.setUpBackup(), wait(20_000)]); assert.ok(b?.ok, b ? b.advice.text : 'the button never says how it ended'); assert.equal(f.picked, from + 1); assert.equal(said(await c.vote('2')), 'ok'); await p.allHeld(); s.stop();
+});
+test('I315: a new device whose folder cannot be read lets go of it: the next press asks for a folder', async () => {
+  const { io, p, a, b, code, pa } = await two(); a.stop(); b.stop(); const s = await p.open(new Device(io), { paper: pa }); for (const n of pa.files.keys()) pa.locked.add(n); const from = pa.picked;
+  for (const i of [1, 2]) { assert.equal(show(await s.restoreBackup(null, code)), 'false backup-unreadable'); assert.equal(pa.picked, from + i); assert.equal(await s.autoBackup(), 'off'); } pa.locked.clear(); assert.equal(show(await s.restoreBackup(null, code)), 'true restored'); s.stop();
+});
+test('I316: the own file of a device cannot be read for a while: nothing of it is taken for another device\'s, no second file is made, and then it goes on in the same one', async () => {
+  const { io, p, f, s, c } = await alone(), n = sent(io).length, name = f.last; f.locked.add(name);
+  for (let i = 0; i < 4; i++) { const r = await c.vote('2'); assert.equal(said(r), STOP.gone); assert.match(plain(r.advice.text), /could not be saved first/); } await wait(3_000); assert.deepEqual([...f.files.keys()], [name]); assert.equal(sent(io).length, n);
+  f.locked.clear(); assert.equal(said(await c.vote('2')), 'ok'); await quiet(p, f); assert.deepEqual([...f.files.keys()], [name]); await p.allHeld(); s.stop();
+});
+for (const name of ['NotReadableError', 'NotFoundError']) test(`I316: a file is replaced while it is read (Chromium: ${name}): it is read again, and what is in it counts`, async () => {
+  const { io, a, b, ca, cb, pa } = await two(), n = sent(io).length; pa.odd = { at: 'text', name, times: 2, of: pa.last }; assert.equal(said(await ca.vote('x')), STOP.other, 'the other device went on'); assert.equal(pa.odd.times, 0); assert.equal(sent(io).length, n);
+  pa.odd = { at: 'text', name, times: 2 }; assert.equal(said(await cb.vote('3')), 'ok'); assert.equal(pa.files.size, 2); a.stop(); b.stop();
 });
 test('I292: a new device: the folder picked with the code, one file picked with it, the window closed, a folder without a backup of it', async () => {
   const { io, p, a, b, code, pa } = await two(); a.stop(); b.stop();
