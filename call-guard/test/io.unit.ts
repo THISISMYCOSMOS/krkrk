@@ -73,13 +73,13 @@ await check('I333: and an update that is the first to ask does not write on top 
     on = false; const q = await open(old, deaf(m, times)); on = true; const add = () => q.v.update<any>(A, ID, (s) => ({ log: [...s.log, 'c'] })); if (times === 3) await assert.rejects(add()); await add(); assert.deepEqual(await q.v.forContract(A).get(ID), { log: ['a', 'b', 'c'] }, `${times}`);
   }
 });
-await check('I337: what the app gave to set() and setSigningKey() is kept as it was then, whatever it does with the object meanwhile', async () => {
-  for (const what of ['state', 'key'] as const) for (let at = 0, steps = 1; at < steps; at++) {
-    const m = disk(), p = await open([], memoryCopies(m)); if (what === 'state') { await p.v.create(A, ID, { n: 0 }); await p.v.forContract(A).get(ID); }
-    const given: any = what === 'state' ? { n: 1 } : { tag: 'schnorr', value: '11'.repeat(32) }; let i = 0; const hit = () => { if (i++ === at) { if (what === 'state') given.n = 2; else given.value = '22'.repeat(32); } };
+await check('I337: what the app gave to set(), create(), update() and setSigningKey() is kept as it was then, whatever it does with the object meanwhile', async () => {
+  for (const what of ['state', 'key', 'create', 'update'] as const) for (let at = 0, steps = 1; at < steps; at++) {
+    const m = disk(), p = await open([], memoryCopies(m)); if (what === 'state' || what === 'update') { await p.v.create(A, ID, { n: 0 }); await p.v.forContract(A).get(ID); }
+    const given: any = what !== 'key' ? { n: 1 } : { tag: 'schnorr', value: '11'.repeat(32) }; let i = 0; const hit = () => { if (i++ === at) { if (what !== 'key') given.n = 2; else given.value = '22'.repeat(32); } };
     const real = { _get: p.db._get, _put: p.db._put, _batch: p.db._batch } as any; for (const k of Object.keys(real)) p.db[k] = async (...a: any[]) => { hit(); return real[k].apply(p.db, a); };
-    await (what === 'state' ? p.v.forContract(A).set(ID, given) : p.v.setSigningKey(A as any, given)); Object.assign(p.db, real); steps = i;
-    const q = await open(await p.save(), memoryCopies(m)); if (what === 'state') assert.deepEqual(await q.v.open(A, ID), { n: 1 }, `changed at step ${at}`); else assert.equal((await q.v.getSigningKey(A as any) as any)?.value, '11'.repeat(32), `changed at step ${at}`);
+    await (what === 'state' ? p.v.forContract(A).set(ID, given) : what === 'create' ? p.v.create(A, ID, given) : what === 'update' ? p.v.update(A, ID, () => { given.n = 1; return given; }) : p.v.setSigningKey(A as any, given)); Object.assign(p.db, real); steps = i;
+    const q = await open(await p.save(), memoryCopies(m)); if (what !== 'key') assert.deepEqual(await q.v.open(A, ID), { n: 1 }, `changed at step ${at}`); else assert.equal((await q.v.getSigningKey(A as any) as any)?.value, '11'.repeat(32), `changed at step ${at}`);
   }
 });
 

@@ -601,11 +601,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return () => { if (stalled.delete(id)) tellRows(); };
   }, { first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
   const holding = (deploy?: true) => (backupFirst || !deploy ? { beforeHandOver: async (e: JournalEntry) => { // I162
-    // which transaction a step is, in its own record, before anything goes: the journal lets go of it once this page heard the answer, and where the step could not be written down
-    // as done then, the next page or another tab would find nothing of it and make it once more (I187, I332)
-    const own = !deploy && backupFirst && e.privateStateId === ''; const run = deploy ? undefined : await steps.ahead(e, !own);
+    const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined;
     if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
-    if (!deploy) await steps.clear(e); if (own) await run?.goes(); // I190: the chain last
+    if (!deploy) await steps.clear(e); await run?.goes(); // I190: the chain last
   } } : {});
   /**
    * I197: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. A step without private state is one

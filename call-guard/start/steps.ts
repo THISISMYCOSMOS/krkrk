@@ -60,7 +60,7 @@ interface Run { v: 1; name: string; contractAddress: string; privateStateId?: st
 /** Vault record 'steps', this device's own (no backup has it): by place, the call that is in the record and with nobody yet (as `unsent` of start/transfer.ts). */
 interface Ahead { v: 1; at: Record<string, string> }
 /** The steps this page is at. step: the name of the one under way; call: what it asked for, and since: when it did (monotonic). */
-interface Press { address: string; run: Run; step?: string; call?: Request; since: number; out?: Promise<CallOutcome>; /** What of it the guard of this device does not know. */ lost?: Sent[]; /** ahead(): said of its call that it goes, right before it does. */ goes?: () => Promise<unknown>; /** The step whose function runs now. */ turn?: Turn }
+interface Press { address: string; run: Run; step?: string; call?: Request; since: number; out?: Promise<CallOutcome>; /** What of it the guard of this device does not know. */ lost?: Sent[]; /** The step whose function runs now. */ turn?: Turn }
 /** I345: from the moment a step's function is called until it has made its call. */
 interface Turn { step: string; over: boolean; end: () => void; ended: Promise<void>; w?: Waits; /** What its call answered, or is going to. */ call?: Promise<unknown> }
 /** HOLD: a press that comes while a step has not made its call waits this long to see whether it is that step's own; AFTER: how long a step's function may go on once its call was answered. */
@@ -123,14 +123,14 @@ export function createSteps(d: StepsDeps) {
       me.run = await save(me.address, { ...me.run, going: [...me.run.going, callOf(me, e.id)] });
   }
   /**
-   * Before a call goes, and before its envelope is written (I162): the record says which transaction it is. (No backup carries the journal entry of one without private state, I56;
-   * and any entry is gone from the journal once the answer was heard, whether or not the step could be written down as done: I332.) next: the entry as it is journaled next. Gives back where the record is, and what to call once the envelope is
-   * there: from then on it may have gone. later: handing() does that, when the journal has it as well. undefined: no step. Not written: it throws, and nothing goes.
+   * Before the envelope of a call without private state is written (I162): no backup carries its journal entry (I56), so the record says which
+   * transaction it is before that. next: the entry as it is journaled next. Gives back where the record is, and what to call once the envelope is
+   * there: from then on it may have gone. undefined: no step. Not written: it throws, and nothing goes.
    */
-  async function ahead(next: JournalEntry, later = false): Promise<{ address: string; goes: () => Promise<unknown> } | undefined> {
+  async function ahead(next: JournalEntry): Promise<{ address: string; goes: () => Promise<unknown> } | undefined> {
     for (const me of active) if (me.call && me.run.going.some((g) => g.id === next.id)) {
       const call = me.call; await mark(me.address, next.id); me.run = await save(me.address, await filled(me.run, next));
-      const goes = async () => { me.goes = undefined; if (me.call === call) await mark(me.address); }; if (later) me.goes = goes; return { address: me.address, goes }; // (cancelled meanwhile: it stays with nobody)
+      return { address: me.address, goes: async () => { if (me.call === call) await mark(me.address); } }; // (cancelled meanwhile: it stays with nobody)
     }
     return undefined;
   }
@@ -138,7 +138,7 @@ export function createSteps(d: StepsDeps) {
   /** Without the call that never went from here: the page died, or it was stopped, while its envelope was being written. */
   async function went(address: string, run: Run): Promise<Run> {
     const id = run.going.length ? (await vault.record<Ahead>('steps'))?.at[address] : undefined;
-    if (id === undefined || !run.going.some((g) => g.id === id)) return run; if ((await d.entries()).some((e) => e.id === id && e.txIds?.length)) { if (![...active].some((me) => me.goes && me.address === address)) await mark(address); return run; } // (the journal has it: from now on that says how it stands, and it can be sent from there)
+    if (id === undefined || !run.going.some((g) => g.id === id) || (await d.entries()).some((e) => e.id === id && e.txIds?.length)) return run;
     over.add(id); return { ...run, going: run.going.filter((g) => g.id !== id) };
   }
   /**
@@ -163,11 +163,15 @@ export function createSteps(d: StepsDeps) {
       if (me.call !== call) throw new NotSentError('call-guard/start: this step ended while it waited for the earlier call that the wallet refused; not sent');
     }
   }
-  /** Called for every call of this page when its journal entry is 'submitting' and nothing has gone out: writes down that it goes (throws where it cannot: ahead()), and which transactions those are. That never throws: the journal has them, and the next look at the record takes them from there. */
-  async function handing(only?: Press): Promise<void> {
-    if (!only) for (const me of active) if (me.goes) try { await me.goes(); } catch (cause) { throw new NotNotedError(cause); }
-    for (const me of only ? [only] : active) if (me.call) try { const run = await filled(me.run); if (run !== me.run) me.run = await save(me.address, run); } catch { /* as above */ }
+  /**
+   * Called for every call of this page when its journal entry is 'submitting' and nothing has gone out: writes down which transactions those are. Not written: it throws, and nothing goes (I361):
+   * the journal lets go of an entry once its answer was heard, and where the step could not be written down as done then, the next page or another tab would find nothing of it and make it once more.
+   * Not before the envelope: that has the journal entry, and the record of a transaction without its entry would say that it may have gone (on another device: until its TTL).
+   */
+  async function handing(): Promise<void> {
+    for (const me of active) if (me.call) try { await fill(me); } catch (cause) { if (me.run.going.some((g) => !g.txIds)) throw new NotNotedError(cause); /* else the record names it already, and the next look takes the rest from the journal */ }
   }
+  const fill = async (me: Press) => { const run = await filled(me.run); if (run !== me.run) me.run = await save(me.address, run); };
   /**
    * This very request, in the journal already (another button of the app made it, and nobody was told of it): it is this step.
    * Written down first, because the guard tells of it only once. A call of other steps is not this one.
@@ -324,7 +328,7 @@ export function createSteps(d: StepsDeps) {
           let threw: { e: unknown } | undefined;
           try { await runStep(at, me, list[step], step, s.is !== 'none'); } catch (e) { if (e instanceof CallCancelledError && !me.out) return no(adviceForError(e, ctx), e); threw = { e }; }
           const r = await (me.out as Promise<CallOutcome> | undefined)?.catch(() => undefined), x = r && landed(me.run, r);
-          if (r && !x && run.privateStateId === undefined) await handing(me); // how it stands now (the wallet refused it): a backup brings that too
+          if (r && !x && run.privateStateId === undefined) await fill(me).catch(() => {}); // how it stands now (the wallet refused it): a backup brings that too
           run = me.run; me.call = undefined;
           if (x) { if (r.earlier && r.ok) beside.set(i, r.earlier); me.run = run = await finish(address, run, { step, ...x }, !r.ok && r.error instanceof PendingCallError ? r.error.settled : undefined); }
           if (threw) throw threw.e; // the app's own function: what is done is written down

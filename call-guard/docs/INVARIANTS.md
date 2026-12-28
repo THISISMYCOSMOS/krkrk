@@ -2332,9 +2332,9 @@
 
 ### I361. 단계가 보내는 거래는 나가기 전에 단계의 기록에 있어요 (새로, 0.2.0, 시작 길)
 
-- **형식:** `steps()`의 단계가 만든 거래 `t`가 지갑에 넘어감 ⇒ 그 전에 `t`의 식별자가 그 `steps()`의 기록에 있음. 못 적으면 넘기지 않고(`NotNotedError`), 지갑이 거절했다고 하지 않아요. 적혔지만 아직 안 넘긴 것은 "안 나감" 표시가 있고, 표시는 넘기기 바로 전에 지워요.
+- **형식:** `steps()`의 단계가 만든 거래 `t`가 지갑에 넘어감 ⇒ 그 전에 `t`의 식별자가 그 `steps()`의 기록에 있음. 못 적으면 넘기지 않고(`NotNotedError`), 지갑이 거절했다고 하지 않아요. 일지의 항목보다 먼저 적지는 않아요: 기록에만 있으면 봉투를 받은 다른 기기가 나갔을지도 모른다고 보고 TTL까지 기다려요.
 - **왜:** 나간 뒤에 적으면, 그 쓰기가 실패하고 일지가 그 요청을 놓은 뒤에 다른 탭이나 다음 페이지가 그 단계를 한 번 더 했어요.
-- **지키는 곳:** `start/steps.ts`(`ahead`, `handing`), `start/index.ts`. **검사:** `steps.unit.ts`, `faultsweep.unit.ts` "two tabs steps", "press steps"; 변이 Y6, Y7.
+- **지키는 곳:** `start/steps.ts`(`handing`). **검사:** `steps.unit.ts`, `together.unit.ts`, `faultsweep.unit.ts` "two tabs steps", "press steps"; 변이 Y6, Y7.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

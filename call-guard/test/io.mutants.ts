@@ -57,7 +57,7 @@ const MUTATIONS: Mutation[] = [
   one('Y3', 'I352', 'faultsweep.unit node two tabs pay | locks write on | 495', "\"지금은 모름\"을 다른 탭이 끝난 것으로 봄 (결제·단계)", I, "if (!r || r.outcome === 'offline') {", "if (!r) {"),
   one('Y4', 'I352', 'faultsweep.unit node two tabs call | locks write on | 1125', "\"확인 중\"을 다른 탭이 끝난 것으로 봄 (호출)", I, "(its.some((r) => view(r).advice.kind === 'show') || 'open')", "true"),
   one('Y5', 'I352', 'faultsweep.unit node two tabs call | store read while | 1', "안 보내고 \"다시 눌러 주세요\"라고 한 누름 뒤의 누름을 새 바람으로 봄", I, "else if (asksOn({ ok: false, ...said })) how = 'away';", ""),
-  one('Y6', 'I361', 'steps.unit, faultsweep.unit browser two tabs steps | store read while | 491', "단계가 나간다는 것을 적지 않고 보냄", I, "await steps.ahead(e, !own)", "own ? await steps.ahead(e, !own) : undefined"),
+  one('Y6', 'I361', 'steps.unit', "단계의 거래를 못 적었는데 보냄", 'start/steps.ts', "if (me.run.going.some((g) => !g.txIds)) throw new NotNotedError(cause);", ""),
   one('Y7', 'I361', 'faultsweep.unit browser press steps | store write on | 50', "적지 못해 멈춘 단계를 지갑이 거절했다고 말함", 'start/advice.ts', " || y instanceof NotNotedError); return x", "); return x"),
   one('Y8', 'I356', 'faultsweep.unit browser bring back by the button | store write', "지운 데이터를 서명 키보다 먼저 되돌림", 'start/removed.ts', "await keyBack(vault, address); return vault.putBack(address, id);", "const r = await vault.putBack(address, id); await keyBack(vault, address); return r;"),
 ];
