@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, StartError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
+import { answered } from '../start/soon.ts';
 import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, SAY, NOTE, type Advice, type AdviceCode } from '../start/advice.ts';
 import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
@@ -654,6 +655,12 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   assert.equal(codeOf(await x.joinAsNew(SPEC, { votes: 0, secret: 'new' })), 'wrong-contract'); assert.equal(await x.vault.forContract(ADDR).get(PSID), null, 'no first state is stored for it');
   state = () => { throw new TypeError('Failed to fetch'); }; assert.equal(codeOf(await x.join(SPEC)), 'state-missing', 'no connection: what this device knows'); state = () => ({}); assert.equal(codeOf(await x.join(SPEC)), 'state-missing'); x.stop();
   ok(`ACCEPTANCE-RC3: join() failures: ${rows.length} kinds (by class name, also as a cause) -> their own advice, join-failed only for the rest; an address nobody deployed at -> wrong-contract, find not called, joinAsNew stores nothing; nothing stored + no such contract -> wrong-contract, not state-missing`);
+}
+{ // I327: a tab that stood still for longer than a limit: the answer that comes as it wakes counts, and one that does not come still ends it
+  const stands = (ms: number) => { for (const end = performance.now() + ms; performance.now() < end;); };
+  const woke = answered(new Promise<string>((r) => { setTimeout(() => r('there'), 40); }), 'x', 20); stands(1_100); assert.equal(await woke, 'there');
+  const t = performance.now(), never = answered(new Promise(() => {}), 'x', 20); stands(1_100); await assert.rejects(never, { name: 'NoAnswerError' }); assert.ok(performance.now() - t < 1_500); await assert.rejects(answered(new Promise(() => {}), 'x', 20), { name: 'NoAnswerError' });
+  ok('I327: a limit that was over while the tab stood still gives the answer a moment more, once');
 }
 
 // ---- 5d. ACCEPTANCE-RC3 #9: a call that landed while the store refuses to save it: not "offline, goes on by itself"

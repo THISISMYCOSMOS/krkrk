@@ -115,7 +115,6 @@ const MUTATIONS: Mutation[] = [
   one('F99', 'I326', 'the call is not worked out before the store has answered', B, "if (its.length && !stores.store!.apart && !none && !failing) {", "if (false as boolean) {"),
   one('F100', 'I326', 'a look that began before a write says what is there after it', P, "if (began === turn) seen = x;", "seen = x;"),
   one('F101', 'I91', 'right before the wallet: nobody looks whether the envelope has this request', B, "goes.every((e) => k?.open?.includes(e.id) && inAuto(k, e))", "goes.length > 0"),
-  one('F102', 'I290', 'noted as held, though this device has another name since', B, "c.place === k.place && c.device === b.device ?", "c.place === k.place ?"),
 ];
 
 

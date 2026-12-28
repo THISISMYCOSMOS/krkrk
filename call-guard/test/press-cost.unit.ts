@@ -3,6 +3,7 @@
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
 import type { BackupStore } from '../start/index.ts';
+import { storeFile } from '../start/place.ts';
 import { memoryWorld, sdkOf, sent } from './deploy.fixture.ts';
 import { Device, Person, fresh, join, said, state, until, wait, type Call } from './backup-first.fixture.ts';
 
@@ -30,5 +31,14 @@ async function page() {
   const b = await x.p.open(new Device(x.io)); assert.ok((await b.restoreBackup(null, [...x.p.codes][0])).ok); assert.equal(said(await (await join(b) as Call).vote('3')), 'ok'); const n = sent(x.io).length;
   x.zero(); x.hold(); const q = c.vote('4'); await until('the call is worked out', () => seen.built === 1, 3_000); await wait(40); x.let(); assert.equal(said(await q), 'not-sent changed-elsewhere again'); assert.deepEqual([seen.proofs, seen.wallet, sent(x.io).length], [0, 0, n], 'nobody was asked for anything (I197)'); assert.equal((await state(x.s)).votes, 2);
   ok('the place is asked while the call is worked out; nothing is proved, and the wallet is not asked, before it answered; "another device" ends it there');
+}
+{ // an answer that was on its way while this device wrote there says what was there before: it does not make the next write go twice
+  let there: { text: string; version: string } | null = null, n = 0, hold: Promise<void> | undefined; const sent: string[] = [], puts: boolean[] = [], id = 'a'.repeat(52); let known: string | undefined;
+  const f = storeFile({ store: { get: async () => { const x = there; await hold; return x; }, put: async (_id, text, o) => { const ok = (there?.version ?? null) === o?.ifVersion; puts.push(ok); if (!ok) return { ok: false, conflict: true }; there = { text, version: `v${++n}` }; return { ok: true, version: there.version }; } },
+    ms: 5_000, noted: async () => ({ id, there: n > 0, sent, known }), sending: async (h) => { sent.unshift(h); }, there: async () => {}, whose: async () => 'other', late: () => {} });
+  const write = async (text: string) => { const r = await f.write(text, n); known = sent[0]; return r; };
+  assert.equal(await write('one'), true); assert.equal(await f.ask(), 'on'); let go!: () => void; hold = new Promise((r) => { go = r; }); const asked = f.ask(); await wait(5); hold = undefined; assert.equal(await write('two'), true); go(); await asked; puts.length = 0;
+  assert.equal(await f.state(), 'on'); assert.equal(await write('three'), true); assert.deepEqual(puts, [true], 'written once'); assert.equal(there!.text, 'three');
+  ok('a question that was open during a write does not undo what the write learned');
 }
 process.exit(0);
