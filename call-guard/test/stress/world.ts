@@ -224,11 +224,11 @@ export class World {
     };
   }
   async open(tab: Tab): Promise<StartSession> {
-    const w = this, { box } = tab, who = box.who, person = who; tab.level ??= new TabLevel(tab); const mine = (r: any) => { if (tab.dead) return; const t = now(); tab.open = r; for (const x of r) tab.rows.push(Object.assign(Object.create(x), { heard: t })); this.heard(tab, r); };
+    const w = this, { box } = tab, who = box.who, person = who; const mine = (r: any) => { if (tab.dead) return; const t = now(); tab.open = r; for (const x of r) tab.rows.push(Object.assign(Object.create(x), { heard: t })); this.heard(tab, r); };
     const folder = who.place === 'folder' ? box.paper.file({ live() {}, step() {} } as any, box) : undefined, env: any = {
       journal: journalOf(tab, box.journals.calls()), deployJournal: journalOf(tab, box.journals.deploys()), transferJournal: journalOf(tab, box.journals.pays()), transferTools: { paidIn: async () => [1], sameAccount },
       copies: ((c) => ({ get: (k: string) => tab.do_('copies', 'read', () => c.get(k)), kept: (k: string) => tab.do_('copies', 'read', () => c.kept(k)), put: (...a: any[]) => tab.do_('copies', 'write', () => (c.put as any)(...a)) }))(box.copies()),
-      liveness: pageLiveness(box.locks.for(tab)), locks: box.locks.for(tab), levelFactory: () => tab.level, password: () => PW, sdk: this.sdk(tab),
+      liveness: pageLiveness(box.locks.for(tab)), locks: box.locks.for(tab), levelFactory: () => new TabLevel(tab) /* as the default does: each errand opens its own */, password: () => PW, sdk: this.sdk(tab),
       find: async (p: any, o: any) => {
         await tab.step('find'); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); await wait(100); const ps = p.privateStateProvider; let signingKey = await ps.getSigningKey(o.contractAddress); if (!signingKey) { signingKey = who.keyed.has(o.contractAddress) ? { tag: 'schnorr', value: hex32() } : KEY0(who.n); await ps.setSigningKey(o.contractAddress, signingKey); }
         who.keyed.add(o.contractAddress); if ('initialPrivateState' in o) await ps.forContract(o.contractAddress).set(o.privateStateId, o.initialPrivateState); const no = async () => { throw new Error('the unguarded handle was called'); }, initialPrivateState = 'privateStateId' in o ? await ps.forContract(o.contractAddress).get(o.privateStateId) : undefined;

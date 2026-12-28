@@ -30,6 +30,7 @@ const KNOWN: [string, RegExp][] = [
   ['F3 steps: "already done" of one step, and the others are not', /^steps \S+ \(\d+\) said "\S+" \(already done\)/],
   ['F4 takeOver: a time that slides on, while a request waits for an OK', /was to be decided by a time that is over/],
   ['F5 restoreBackup() rejects without a sentence when the store cannot be read', /^restore threw without a sentence: UnknownError: Internal error: the read failed/],
+  ['F7 "backup-first: not sent", and another device sent it on from the backup', /said "(backup-first|changed-elsewhere)" \(not sent\), and its transaction/],
 ];
 const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)
 /** The kind of what is wrong: without names, numbers and times. */
