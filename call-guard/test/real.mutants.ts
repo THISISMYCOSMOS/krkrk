@@ -136,6 +136,13 @@ const MUTATIONS: Mutation[] = [
   one('L98', 'I319', '간다고 적지 못했는데 보냄', ['transfer'], T, "catch (e) { throw ended = new NotSentError('call-guard/start: that this", "catch (e) { if (e) return; throw ended = new NotSentError('call-guard/start: that this"),
   one('L99', 'I319', '다른 탭이 지금 보내는 결제를 안 보냈다고 함', ['transfer'], T, "&& await alone(r.key, async (lock) => !!lock);", ";"),
   one('L100', 'I319', '지갑에 닿기 전의 누름이 끝난 것으로 봄', ['transfer'], T, "over = true; await going?.catch(() => {});", "over = true;"),
+  one('L101', 'I273', '백업을 만든 때를 다른 기기의 시계로 말함', ['gap'], B, "report.anchor?.chainTime ?? report.createdAt", "report.createdAt"),
+  one('L102', 'I291', '둘 중 나중 것을 기기의 시계로 고름', ['folder'], B, "Date.parse(b.anchor.chainTime) - Date.parse(a.anchor.chainTime) || ", ""),
+  one('L103', 'I206', '백업을 못 만드는데 끝낼 때 계속 다시 해 봄', ['slow'], B, "if (unmade || (!failing", "if ((!failing"),
+  one('L104', 'I298', '프로그램이 들은 말을 다음 프로세스가 모름', ['node'], B, "if (ctx.program) await keep", "if (false) await keep"),
+  one('L105', 'I298', '다시 비워진 저장소를 알리지 않고 이어 감', ['node'], B, "{ ...unheard(k, 'gone'), other: 'gone' }", "{ ...k, other: 'gone' }"),
+  one('L106', 'I273', '새로 뜬 페이지가 묻지 않고 보냄', ['gap'], B, "if (ctx.program) await keep", "await keep"),
+  one('L107', 'I273', '프로세스마다 같은 것을 다시 물음', ['node'], B, "[...toldOf, ...heard]", "toldOf"),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),

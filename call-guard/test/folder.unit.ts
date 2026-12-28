@@ -7,6 +7,7 @@ import { openBox } from '../portable/index.ts';
 import { ADVICE_CODES } from '../start/advice.ts';
 import type { Hooks } from './start.fixture.ts';
 import { memoryWorld, sent, type Device as Any } from './deploy.fixture.ts';
+import { forge } from './portable.fixture.ts';
 import { Device, Paper, Person, SPEC, SPEC2, after, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
@@ -37,6 +38,12 @@ async function copyOf(p: Person, d: Device): Promise<Device> {
   await c.level.batch(rows); p.keys.set(c, p.keys.get(d) ?? null); return c;
 }
 
+test('I291: of two that both went on, the later one is told by the clock of the chain, not by that of a device', async () => {
+  const { io, p, pa, pb, a, b, ca, cb, code } = await two({ apart: true, b: false }); assert.equal(said(await ca.vote('2')), 'ok'); await quiet(p, pa); a.stop();
+  io.write({ ...io.read(), chainTime: io.read().chainTime + 3_600_000 }); assert.equal(said(await after(() => cb.vote('2'))), 'ok'); await quiet(p, pb); b.stop();
+  pa.files.set(pa.last, await forge(pa.text, (x) => { x.createdAt = '2031-01-01T00:00:00.000Z'; }, code)); sync(pb, pa, [pb.last]);
+  const c = await p.open(new Device(io), { paper: pa }); const r = await c.restoreBackup(null, code); assert.equal(show(r), 'false backup-parted', r.advice.text); assert.deepEqual(await log(c), ['a', 'b'], 'it has the later one, and the person is asked about the other: the device whose clock is years ahead went on earlier'); c.stop();
+});
 for (const apart of [false, true]) test(`I290: two devices, ${apart ? 'a program that brings the files from one folder to the other' : 'one folder'}: each has its own file, the one that went on is heard, and taking over goes back and forth`, async () => {
   const { io, p, A, pa, pb, a, b, ca, cb, code } = await two({ apart }); assert.deepEqual([pa.files.size, pb.files.size], [2, 2]); assert.equal(new Set((await lies(pa, code)).map((x) => x.by)).size, 2);
   for (const name of pa.files.keys()) { assert.match(name, /^unit-dapp-[0-9A-HJKMNP-TV-Z]{4}-[0-9a-z]{12}-[0-9a-f]{8}\.cgbackup$/); assert.ok(!code.replaceAll('-', '').toLowerCase().includes(name.split('-').at(-2)!)); }

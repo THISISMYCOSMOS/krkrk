@@ -80,6 +80,8 @@ interface Kept {
   other?: 'device' | 'folder' | 'gone';
   /** I273: what is here came from a backup that need not hold everything its device did: when that one was made. The first new request is held once with that sentence; the press after it is the person's word. */
   gap?: string;
+  /** What the person was told of once and has to answer with another press (askOnce(), 'gone'): kept, for a program can be a new process at each request. */
+  heard?: string[];
   /** I169: the ids of the requests that are open in the envelope there. */
   open?: string[];
   /** Requests that are in the envelope there as they will stand in the journal in a moment (hold()), by entry id: another tab's envelope has them as well. How they will stand is in a record of its own (Going): the bytes of a transaction are in it, and this one is read all the time. */
@@ -284,8 +286,8 @@ export function createBackups(d: BackupDeps) {
   /** And, in a folder, which device. */
   const by = async () => (await read())?.device?.slice(0, 8);
   /** The text of an envelope never changes: opened once in a page. */
-  const boxes = new Map<string, Pick<BackupPayload, 'writer' | 'network' | 'createdAt'>>();
-  const inBox = async (text: string, hash: string, code: string, keys?: Keys) => { let x = boxes.get(hash); if (!x) { const { payload } = await openBox(text, code, keys ?? await ring(code)); x = { writer: payload.writer, network: payload.network, createdAt: payload.createdAt }; boxes.set(hash, x); if (boxes.size > 64) boxes.delete(boxes.keys().next().value!); } return x; };
+  const boxes = new Map<string, Pick<BackupPayload, 'writer' | 'network' | 'createdAt' | 'anchor'>>();
+  const inBox = async (text: string, hash: string, code: string, keys?: Keys) => { let x = boxes.get(hash); if (!x) { const { payload } = await openBox(text, code, keys ?? await ring(code)); x = { writer: payload.writer, network: payload.network, createdAt: payload.createdAt, anchor: payload.anchor }; boxes.set(hash, x); if (boxes.size > 64) boxes.delete(boxes.keys().next().value!); } return x; };
   const make = (at: Where, store: BackupStore): StoreFile => storeFile({
     store, ms: FILE_MS, by,
     id: async () => { const code = (await read())?.code; return code ? nameIn(at, code) : null; },
@@ -317,7 +319,7 @@ export function createBackups(d: BackupDeps) {
   const verdict = (s: StoreState, at: Where = 'store') => keep((k) => {
     if (s === 'other') return (k.other && k.other !== 'gone') || (k.sent ?? []).some((x) => hashIn(x) === fileAt(at)!.found()) ? undefined : { ...k, other: at === 'store' ? 'device' : 'folder' };
     if (at !== 'store') return undefined;
-    if (s === 'gone') return k.other || !isThere(k) ? undefined : { ...k, other: 'gone' };
+    if (s === 'gone') return k.other || !isThere(k) ? undefined : { ...unheard(k, 'gone'), other: 'gone' };
     return k.other === 'gone' && isThere(k) ? without(k, 'other') : undefined; // its own envelope is there after all
   });
   /**
@@ -362,16 +364,20 @@ export function createBackups(d: BackupDeps) {
   }, 'window').catch(() => {})]); };
   /** Which envelope in the store this page has told of that its device does not write it any more. */
   let toldLeft = '';
+  const unheard = (k: Kept, what: string): Kept => (k.heard?.includes(what) ? { ...k, heard: k.heard.filter((x) => x !== what) } : k);
+  /** Only of a program: a person who comes back to a page is asked anew (I273). */
+  const hear = async (what: string) => { if (ctx.program) await keep((k) => (k.heard?.includes(what) ? undefined : { ...k, heard: [what, ...(k.heard ?? [])].slice(0, 8) })).catch(() => { /* asked once more, then */ }); };
+  const heardGone = async () => { warned = 'gone'; await hear('gone'); };
   /** What this page has told: only after it does a press go on from this device's data although another device may have gone on with it. */
   let warned: Kept['other'];
   /** I273, I293: what a person is asked once: what this page has told of, and what a press answered: it began after the person was told, so it was not one of two at once. */
   const toldOf = new Set<string>(), answered = new Set<string>();
-  const askOnce = async (what: string | undefined, s: () => Say, done: (k: Kept) => Kept | undefined) => { if (!what) return; if (!answered.has(what)) { toldOf.add(what); throw stop(s(), false); } await keep(done); };
+  const askOnce = async (what: string | undefined, s: () => Say, done: (k: Kept) => Kept | undefined) => { if (!what) return; if (!answered.has(what)) { toldOf.add(what); await hear(what); throw stop(s(), false); } await keep(done); };
   const UNREAD: Say = { code: 'backup-gap', what: 'unreadBeside' };
   /** For such a press: the first one only says what it means. null: go on. lost: the backup of the other device is not in the store any more. */
-  const warn = (k: Kept | null | undefined, lost = false): Say | null => {
-    const is = k?.other; if (!is || warned === is) return null;
-    warned = is; return is === 'gone' ? SAYS.gone : { code: 'changed-elsewhere', what: lost ? 'otherLost' : 'apart' };
+  const warn = async (k: Kept | null | undefined, lost = false): Promise<Say | null> => {
+    const is = k?.other; if (!is || warned === is || (is === 'gone' && k.heard?.includes(is))) return null;
+    warned = is; if (is === 'gone') await hear(is); return is === 'gone' ? SAYS.gone : { code: 'changed-elsewhere', what: lost ? 'otherLost' : 'apart' };
   };
   /** The person knows, and goes on from what this device has. */
   const decided = (k: Kept): Kept => { if (!k.other) return k; warned = undefined; return { ...without(k, 'other', 'auto'), there: false }; };
@@ -447,7 +453,7 @@ export function createBackups(d: BackupDeps) {
           const mayGo = code === 'backup-missing' || code === 'backup-stale' ? await cleared() : false, bare = await vault.uncopied(), s = notice(code, k, holds, now, auto !== 'off', bare?.error);
           if (bare && !wait && !(tidy && soon > 0) && !stopped) { clearTimeout(later); later = setTimeout(look, first); (later as any)?.unref?.(); } // I208: until every value has its second copy
           const sig = s === null ? '' : `${s.code} ${s.what ?? ''} ${[...now].map(([key, x]) => `${key} ${x.hash}`).join(' ')}`;
-          if (sig !== told && !stopped) { told = sig; try { if (d.onBackup && s?.what === 'storeLost') warned = 'gone'; d.onBackup?.(s === null ? null : say(mayGo ? { ...s, notes: [...(s.notes ?? []), 'mayBeCleared'] } : s)); } catch { /* an app handler must not stop this */ } }
+          if (sig !== told && !stopped) { told = sig; try { if (d.onBackup && s?.what === 'storeLost') await heardGone(); d.onBackup?.(s === null ? null : say(mayGo ? { ...s, notes: [...(s.notes ?? []), 'mayBeCleared'] } : s)); } catch { /* an app handler must not stop this */ } }
         } catch { /* the store cannot be read now: looked at again after the next call */ }
       } while (again && !stopped);
       looking = false;
@@ -493,7 +499,7 @@ export function createBackups(d: BackupDeps) {
         let at = to; const once = async (): Promise<Built | null | 'moved'> => {
           const now = await read(), is = now?.other; if (is && is !== 'gone') return null; // I163
           if (whereOf(now) !== at) { at = whereOf(now); return 'moved'; } // the backups of this device go somewhere else since
-          const is_ = await stored(), b = await build(true, undefined, !!now?.auto && !unheld.size && holdsAll(now.auto, is_) && await holdsCalls(now.auto, is_)); if (!b.ok) return b;
+          const is_ = await stored(), nothing = !!now?.auto && !unheld.size && holdsAll(now.auto, is_) && await holdsCalls(now.auto, is_); unmade = true; const b = await build(true, undefined, nothing); unmade = !b.ok; if (!b.ok) return b;
           // never less than the file holds now
           const k = await read(), f = target(k); if (!f || (b.left && Object.keys(k?.auto ?? {}).some((x) => !x.startsWith(requestKey('')) && !Object.hasOwn(b.holds, x)))) return null;
           const hash = await hashOf(b.text), put = await f.write(b.text, b.n);
@@ -556,7 +562,7 @@ export function createBackups(d: BackupDeps) {
   /** Why no request may go now; null: nothing. deploy: its state is made in the press (or it has none), so a file by hand cannot hold it before: hold() waits for one (I205). */
   async function notReady(address: string | undefined, deploy: boolean): Promise<Say | null> {
     let k = await read(); if (k?.other === 'gone') k = await known(Math.min(LATER_MS, 500)); // (another device's may be there by now, or its own again)
-    if (k?.other) { if (k.other === 'gone') warned = 'gone'; return elsewhere(k); } // before all else: nothing the person said about this device makes the other one stop
+    if (k?.other) { if (k.other === 'gone') await heardGone(); return elsewhere(k); } // before all else: nothing the person said about this device makes the other one stop
     if (k?.without) return null;
     if (!k?.code || !k.place || (k.place === 'store' && !stock) || (k.place === 'window' && (!d.auto || await within(d.auto.state(), () => 'paused' as const).catch(() => 'paused' as const) === 'off'))) return { code: 'backup-first', ...(k?.place || k?.confirmed || k?.holds ? {} : { notes: ['usedElsewhere' as const] }) };
     if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };
@@ -570,8 +576,8 @@ export function createBackups(d: BackupDeps) {
    */
   async function gate(at: { address?: string; slot?: string; circuit?: string; deploy?: true; /** As for sure(). */ plain?: true; /** Whether it is open, for what is in neither journal (a payment). */ open?: () => Promise<boolean>; /** The same press came by before: it is not asked for the permission twice. */ again?: true }): Promise<void> {
     if (!d.first) return;
-    const why = await notReady(at.address, !!at.deploy || !!at.plain);
-    if (!at.again) for (const x of toldOf) answered.add(x); // I273
+    const heard = (await read())?.heard ?? [], why = await notReady(at.address, !!at.deploy || !!at.plain);
+    if (!at.again) for (const x of [...toldOf, ...heard]) answered.add(x); // I273
     // the permission of the folder ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && !at.again && d.auto && (await read())?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000);
     if (!why) { if (asks(await read()).length) askNow(); return; }
@@ -586,14 +592,14 @@ export function createBackups(d: BackupDeps) {
   };
   /** The store and the folder are asked whether another device went on, for ms at most (at: without the time this device needs to open what lies there); false: no answer. Throws when one did. asking: it was asked already, for this press. */
   async function askWhose(ms: number, asking: Promise<unknown> = read().then(askAll), ...at: Where[]): Promise<boolean> {
-    const s = await within(asking.then(() => true), () => null, ms, ...at).catch(() => null), k = await read(), why = k && elsewhere(k); if (why) { if (k.other === 'gone') warned = 'gone'; throw stop(why); }
+    const s = await within(asking.then(() => true), () => null, ms, ...at).catch(() => null), k = await read(), why = k && elsewhere(k); if (why) { if (k.other === 'gone') await heardGone(); throw stop(why); }
     return s !== null;
   }
   /** What gate() asked the store for the press it let through: sure() waits for that answer, so that a slow store costs a press as little as it can. */
   let asking: { s: Promise<unknown>; at: number } | undefined;
   const askNow = () => { asking = { s: read().then(askAll), at: Date.now() }; asking.s.catch(() => {}); };
   /** A write that failed, and none that worked since. */
-  let failing = false, /** What it threw. */ whyNot: unknown;
+  let failing = false, /** What it threw. */ whyNot: unknown, /** No envelope could be made at all: trying the place again helps nothing. */ unmade = false;
   /**
    * I161: right before something new is made and the person is asked for it (a state change, a deployment, a payment, a signing key): what would stop it for certain at its
    * hand-over stops it here, so that nobody proves and confirms for nothing. Throws BackupFirstError.
@@ -657,7 +663,7 @@ export function createBackups(d: BackupDeps) {
       if (said?.other || !b?.ok || round === 4 || left() <= 0) break; // (it was written, and lacks what came in the meantime, say the new key of a key change pressed at the same moment: once more, I249)
     }
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
-    if (said?.other || must) { await off(); if (said?.other === 'gone') warned = 'gone'; throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
+    if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
   }
   /**
@@ -729,7 +735,7 @@ export function createBackups(d: BackupDeps) {
       const here = await read(); how ??= (here?.other === 'folder' ? 'window' : stock ? 'store' : d.auto?.able ? 'window' : d.share?.phone ? 'share' : 'file');
       if (how === 'store' && !stock) return no({ code: 'app-config' });
       if (how === 'store' || how === 'window') {
-        if (how === 'window') { const first = here?.other === 'folder' ? null : warn(await known(1_000)), not = first ?? await pick(); if (not) return no(not); } // (not longer: the browser opens the window only right after the press)
+        if (how === 'window') { const first = here?.other === 'folder' ? null : await warn(await known(1_000)), not = first ?? await pick(); if (not) return no(not); } // (not longer: the browser opens the window only right after the press)
         const code = await ownCode(), why = await into(how); if (!why) return yes(how);
         if (why !== OTHER) return no(why);
         const r = await restoreFrom(how, code, side); // another device wrote there last: this press makes this one the device that goes on
@@ -739,7 +745,7 @@ export function createBackups(d: BackupDeps) {
         const { file, b: { code } } = atHand, sent = how === 'share' ? await shared(file) : 'no'; if (sent === 'closed') return no({ code: 'backup-first', what: 'notShared' });
         return { ok: true, how: sent === 'shared' ? 'share' : 'file', code, confirmed: true, file, advice: say({ code: 'backup-made', what: 'fileGoes' }) };
       }
-      const first = warn(await known()); if (first) return no(first); // another place for this device's backups does not make another device stop
+      const first = await warn(await known()); if (first) return no(first); // another place for this device's backups does not make another device stop
       await ownCode();
       if (!(await stored()).size) { await keep((k) => placed(decided(k), 'hand')); return yes('file'); }
       const f = await fileNow(); if (!f.ok) return f;
@@ -760,7 +766,7 @@ export function createBackups(d: BackupDeps) {
     const letGo = async (was: Kept['place']) => { if (at !== 'window') return; if (was === at) broke = true; else await d.auto!.off(); };
     let s: StoreState; try { s = await askStore(at); } catch (e) { if (at === 'store') return not(); await letGo((await read())?.place); throw e; }
     if (s === 'other') return OTHER;
-    const k = await read(), was = k?.place, first = warn(k, k?.other === (at === 'store' ? 'device' : 'folder')); if (first) return first;
+    const k = await read(), was = k?.place, first = await warn(k, k?.other === (at === 'store' ? 'device' : 'folder')); if (first) return first;
     if (was !== at || k?.other || (s === 'empty' && at === 'store')) await keep((c) => placed(decided(c), at)); // nothing of this device is known to be there
     // I256: ready is what took a write and gave it back. Nothing is stored here yet: tried beside the place of the backup, so that no device ever finds an empty one
     const any = (await stored()).size > 0; if (!any && at === 'store' && isThere(await read())) return null;
@@ -792,7 +798,7 @@ export function createBackups(d: BackupDeps) {
   /** The way out for a person who can save nothing anywhere: written down, and the notice says so from then on. */
   async function continueWithout(): Promise<Advice> {
     try {
-      const first = warn(await known()); if (first) return say(first); // I163: another device goes on, or may: this press goes on beside it only when the person has read that
+      const first = await warn(await known()); if (first) return say(first); // I163: another device goes on, or may: this press goes on beside it only when the person has read that
       await keep((k) => ({ ...(k.other ? without(decided(k), 'place') : k), without: new Date().toISOString() }));
     } catch (error) { return failed(error); }
     told = '\0'; look(); return say({ code: 'backup-without' });
@@ -929,7 +935,7 @@ export function createBackups(d: BackupDeps) {
     return restoreFrom(at, code, 'backup');
   }
   /** The envelopes of a place, and which of the files there nobody could read (I293). before: of the network before (I245), and there is none of this one beside it. */
-  type Lies = { all: { text: string; hash: string; writer: Writer; createdAt: string; network: BackupPayload['network'] }[]; unread: string; error?: unknown; before?: true };
+  type Lies = { all: { text: string; hash: string; writer: Writer; createdAt: string; anchor: BackupPayload['anchor']; network: BackupPayload['network'] }[]; unread: string; error?: unknown; before?: true };
   async function lies(at: Where, code: string, keys: Keys): Promise<Lies | null> {
     const x = await asked(stores[at]!, FILE_MS, by).get(await nameIn(at, code)); if (!x) return null; const out: Lies = { all: [], unread: '' }, odd: string[] = [], id = await placeOf(code);
     for (const b of [{ text: x.text, name: '' }, ...x.beside]) if (b.text || b.name) {
@@ -938,8 +944,8 @@ export function createBackups(d: BackupDeps) {
     for (const o of out.all) if (await movedFrom(code, o.network)) return await lies(at, code, keys) ?? { all: [o], unread: '', before: true };
     return { ...out, unread: odd.join(' ') };
   }
-  /** I291: of several, the one that nobody went on from; of two that both went on, the later one first (the other one is found as this device writes). */
-  const newest = (all: Lies['all']) => all.filter((x) => !all.some((y) => y !== x && knows(y.writer, x.writer, x.hash))).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? all[0];
+  /** I291: of several, the one that nobody went on from; of two that both went on, the later one first, by the clock of the chain (the other one is found as this device writes). */
+  const newest = (all: Lies['all']) => all.filter((x) => !all.some((y) => y !== x && knows(y.writer, x.writer, x.hash))).sort((a, b) => Date.parse(b.anchor.chainTime) - Date.parse(a.anchor.chainTime) || Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? all[0];
   /** Something came in from another file of the folder, earlier in this press: what is said of the next one says so too. */
   let earlier = false;
   /** hadFile: a file was restored a moment ago: nobody has to be told to look for one (I198). */
@@ -1017,11 +1023,11 @@ export function createBackups(d: BackupDeps) {
           // also when only a part of the file could be brought in: that part goes on under this code
           const holds = holdsOf(report.rows), now = await stored(), came = report.rows.filter((r) => r.carriedEntry === 'written').flatMap((r) => (r.target?.request ? [r.key!] : hashesOf(r)));
           // I273: something came from a backup that need not hold all its device did (from the store: only one its device has left; every request there went after its envelope, or said that it did not)
-          const brings = s.ok && s.code === 'restored' && more, writer = brings && !from ? (await openBox(text, code, keys)).payload.writer : undefined, gap = brings ? (from ?? writer)?.gap ?? ((from ? from.left : !writer?.all) ? report.createdAt : undefined) : undefined,
+          const brings = s.ok && s.code === 'restored' && more, writer = brings && !from ? (await openBox(text, code, keys)).payload.writer : undefined, gap = brings ? (from ?? writer)?.gap ?? ((from ? from.left : !writer?.all) ? report.anchor?.chainTime ?? report.createdAt : undefined) : undefined,
             /** What the store holds now is here already: nothing is unknown any more. */ known_ = !!from && !from.left && !from.gap && s.ok && s.code === 'backup-same';
           // from the store: the code typed is the account's from now on, for it names the place. Else a device that has one of its own keeps it
           const over = from && s.ok ? from : undefined,
-            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), code: its,
+            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? code; return { ...(s.ok ? without(gap ? unheard(c, gap) : c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), code: its,
             ...(theirs && c.other ? { there: false } : {}), ...(by && by.device !== c.device ? { past: after(c.past, by) } : {}),
             ...(over ? { place: over.at, ...(over.at === 'store' ? { there: true, ...(c.place === 'window' ? { leaves: c.auto ?? {} } : {}) } : {}), ...(over.noted ? { noted: over.noted } : {}), sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: over.device === c.device ? c.past ?? {} : after(c.code === code ? c.past : {}, over) } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), holds: !c.holds || holdsAll(holds, now) ? holds : c.holds, ...(over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(came.length ? { took: [...came, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
           if (k.code === code) { const { salt } = JSON.parse(text) as { salt: string }; await setKey(code, { salt, key: await keys(code, salt) }).catch(() => {}); } // I160: what it writes next needs no key drawn
@@ -1075,7 +1081,7 @@ export function createBackups(d: BackupDeps) {
       for (let last = false, looked = false; !last && left() > 0 && !stopped; looked = true) {
         const k = await read().catch(() => null); if (!target(k) || (k?.other && (looked || k.other !== 'gone'))) return; last = performance.now() >= end;
         due = 1; look(); while (looking && left() > 0) await new Promise((r) => setTimeout(r, 5));
-        if (!failing && !(await leftover(await read().catch(() => null)).catch(() => false))) return; await new Promise((r) => setTimeout(r, 200));
+        if (unmade || (!failing && !(await leftover(await read().catch(() => null)).catch(() => false)))) return; await new Promise((r) => setTimeout(r, 200));
       }
     },
     stop: () => { stopped = true; clearTimeout(later); page.removeEventListener?.('online', again_); page.document?.removeEventListener?.('visibilitychange', seen); },

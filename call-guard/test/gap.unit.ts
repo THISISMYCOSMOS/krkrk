@@ -7,6 +7,7 @@ import { memoryWorld, type Hooks } from './start.fixture.ts';
 import { Together, NAME, THREE, pay, room, said as told } from './together.fixture.ts';
 import { Device, Paper, Person, SPEC2, edit, fresh, join, plain, said, state, until, wait, type Page } from './backup-first.fixture.ts';
 import { sent } from './deploy.fixture.ts';
+import { forge, openPayload } from './portable.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -28,6 +29,11 @@ test('how often it changed since the file is told only where it is known: a rest
   const w = await lost(4), s = await w.p.open(new Device(w.io), hand);
   assert.ok((await s.restoreBackup(w.file, w.code)).ok); const c = await join(s); assert.equal(said(await c.vote('n')), HELD); assert.equal(said(await c.vote('n')), 'ok');
   await until('stale', () => s.notices.at(-1) === 'backup-stale'); assert.doesNotMatch(s.texts.at(-1)!, /Changes since that file/, 'one change, and it said two'); s.stop();
+});
+test('the time that is said is the one of the chain, whatever the clock of the other device says', async () => {
+  const w = await lost(2), at = await openPayload(w.file, w.code), far = new Date(Date.parse(at.createdAt) + 400 * 86_400_000).toISOString(); assert.ok(at.anchor.chainTime);
+  const wrong = await forge(w.file, (p) => { p.createdAt = far; }, w.code), s = await w.p.open(new Device(w.io), hand), r = await s.restoreBackup(wrong, w.code); assert.ok(r.ok, r.advice.text);
+  const no = await (await join(s)).vote('x'); assert.equal(said(no), HELD); const day = (iso: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(iso)); assert.notEqual(day(far), day(at.anchor.chainTime)); assert.ok(no.advice.text.includes(day(at.anchor.chainTime)), no.advice.text); s.stop();
 });
 test('a page that is loaded again before the answer asks again; another contract is no other question', async () => {
   const w = await lost(1), d = new Device(w.io), s = await w.p.open(d, hand); assert.ok((await s.restoreBackup(w.file, w.code)).ok); assert.equal(said(await (await join(s)).vote('x')), HELD); s.stop();
