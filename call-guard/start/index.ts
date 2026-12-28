@@ -51,7 +51,7 @@ import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './step
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { fateOf } from './sides.ts';
 import { createClosing, forPerson, type ClosingGuard } from './closing.ts';
-import { createDeploys, type DeployOutcome, type DeploySpec } from './deploy.ts';
+import { createDeploys, idOf, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
@@ -695,10 +695,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
    */
   type News = { v: 1; gone: { r: SettleResult; deploy?: true }[] };
   const isNews = (r: SettleResult) => r.outcome === 'dropped' && r.entry !== undefined && view(r).advice.code === 'did-not-land'; // (a refused one was told at its press)
+  /** I317: a later one came through, whichever page finds that: a request on the same private state, or a deployment of the same contract (each has an address of its own). */
+  const overtaken = (x: News['gone'][number], rs: SettleResult[]) => rs.some((r) => r.outcome === 'stored' && r.entry !== undefined && r.entry.createdAt > x.r.entry!.createdAt && (x.deploy ? deploys.mine(r) && r.entry.privateStateId === x.r.entry!.privateStateId : r.key === x.r.key));
   const keepNews = async (rs: SettleResult[]): Promise<News['gone']> => {
     const what = ({ id, key, contractAddress, privateStateId, circuitId, createdAt, scope }: NonNullable<SettleResult['entry']>) => ({ id, key, contractAddress, privateStateId, circuitId, createdAt, ...(scope !== undefined ? { scope } : {}) });
     const add = rs.filter(isNews).map((r) => ({ r: { key: r.key, entry: what(r.entry!), outcome: r.outcome, detail: r.detail, ms: 0, journal: 'removed', ...(r.reason !== undefined ? { reason: r.reason } : {}) } as SettleResult, ...(deploys.mine(r) ? { deploy: true as const } : {}) }));
-    const kept = await vault.record<News>('news', (n) => { const more = add.filter((x) => !n?.gone.some((y) => y.r.entry!.id === x.r.entry!.id)); return more.length ? { v: 1, gone: [...(n?.gone ?? []), ...more].slice(-20) } : undefined; }).catch(() => null);
+    const kept = await vault.record<News>('news', (n) => { const more = add.filter((x) => !n?.gone.some((y) => y.r.entry!.id === x.r.entry!.id)), gone = [...(n?.gone ?? []), ...more].filter((x) => !overtaken(x, rs)); return more.length || gone.length !== (n?.gone.length ?? 0) ? { v: 1, gone: gone.slice(-20) } : undefined; }).catch(() => null);
     return kept?.gone ?? add;
   };
   const dropNews = (which: (r: SettleResult) => boolean) => vault.record<News>('news', (n) => (n?.gone.some((x) => which(x.r)) ? { v: 1, gone: n.gone.filter((x) => !which(x.r)) } : undefined)).then(() => {}, () => { /* told once more */ });
@@ -719,7 +721,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; return; } // the restore speaks first; told right after it
-    during = null; last = rs; if (rs.some(isNews)) void keepNews(rs); if (early) { early.push(extra); return; }
+    during = null; last = rs; if (rs.some((r) => isNews(r) || r.outcome === 'stored')) void keepNews(rs); if (early) { early.push(extra); return; }
     const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x) }; })
       .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
@@ -795,13 +797,13 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       telling.add(clears(thrown));
       const error = begun ? thrown : unsent(thrown);
       if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
-      const said = adviceForError(error, ctx);
+      const said = adviceForError(error, ctx), past = settledOf(error); if (past?.outcome === 'stored') await keepNews([past]); // I317
       const other = said.advice.code === 'node-refused' ? await keysChanged(ofContract(given, own), press.contractAddress, circuits) : undefined; if (other) { said.advice = joinAdvice(other); said.sendAgain = false; } // I246
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       if (slot && !others && error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') void Promise.resolve().then(() => waitForOther(slot, error, press.circuitId));
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
-      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : ending(settledOf(error))), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
+      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
     } finally { left(); mine.set(slot, (mine.get(slot) ?? 1) - 1); backups.look(); }
   };
 
@@ -987,7 +989,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         const r = await authority.replace(spec); return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
       } finally { left(); backups.look(); }
     },
-    async deploy(spec) { const left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok) await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === (spec.privateStateId ?? '')); return r; } finally { left(); backups.look(); } },
+    async deploy(spec) { const left = connect.press(); try { const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) return no; const d = await deploys.deploy(spec), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); return r; } finally { left(); backups.look(); } },
     async transfer(spec) {
       transfers.check(spec); const left = connect.press();
       try {
@@ -1008,7 +1010,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(midnight ? { midnightProvider: midnight } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
-    stop, close: async () => { await telling.now(); if (!(await journal.list().catch(() => null))?.unreadable.length) await backups.finish(); /* I304: with a request nobody can read no backup can be made, however long it is tried */ await stop(); },
+    stop, close: async () => { await telling.now(); await backups.finish(); await stop(); },
   };
   return session;
 }

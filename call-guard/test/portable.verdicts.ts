@@ -716,6 +716,25 @@ test('N3 (나) H8: the device changes after the verdict -> found before the firs
   }
 });
 
+test('I318: a damaged value here makes room for the one of the backup only as that is written: "nothing written" is said only when it is still there', async () => {
+  const run = async (what: string, on: { again?: (b: Device) => Promise<unknown>; write?: (b: Device, id: string) => Promise<unknown>; mends?: true }) => {
+    const { a, b } = await pair(), { file } = await backupOf(a); let damaged = true, looks = 0;
+    const its = (slot: any) => slot.privateStateId === 's1', bad = () => Object.assign(new Error('cannot be opened'), { name: 'PrivateStateDecryptionError', reason: 'malformed' });
+    const port = { ...b.port,
+      meta: async (slot: any) => { if (!its(slot) && ++looks === 2) await on.again?.(b); if (its(slot) && damaged && !(on.mends && looks)) throw bad(); return b.port.meta(slot); },
+      dropDamaged: async (slot: any) => { assert.ok(its(slot)); const was = damaged; damaged = false; return was; },
+      importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { const [slot] = args as any; assert.ok(!its(slot) || !damaged, 'written over a damaged value'); await on.write?.(b, slot.privateStateId); return b.port.importRecord(...args); } };
+    if (on.mends) await b.vault.forContract(A1).set('s1', v(7, 'here'));
+    const rep = await doImport(b, file, {}, { vault: port as any }); return { b, damaged, applied: (rep as any).applied, out: [rowOf(rep, sk(b, A1, 's1')).outcome, rowOf(rep, sk(b, A1, 's2')).outcome], what };
+  };
+  const race = (b: Device) => b.vault.forContract(A1).set('s2', v(99, 'racer'));
+  { const r = await run('all goes well', {}); assert.deepEqual([r.applied, r.out, r.damaged], ['all', ['written', 'written'], false]); assert.deepEqual(await r.b.vault.forContract(A1).get('s1'), v(1)); }
+  { const r = await run('another key changed after the verdict', { again: race }); assert.deepEqual([r.applied, r.out, r.damaged], ['none', ['not-written', 'race'], true], r.what); }
+  { const r = await run('another key changed after this one was written', { write: async (b, id) => { if (id === 's1') await race(b); } }); assert.deepEqual([r.applied, r.out, r.damaged], ['partial', ['undone', 'race'], false], r.what); }
+  { const r = await run('the write failed', { write: async (_, id) => { if (id === 's1') throw new Error('no space'); } }); assert.deepEqual([r.applied, r.out, r.damaged], ['partial', ['error', 'not-written'], false], r.what); }
+  { const r = await run('it can be read after all', { mends: true }); assert.deepEqual([r.applied, r.out, r.damaged], ['none', ['race', 'not-written'], true], r.what); assert.deepEqual(await r.b.vault.forContract(A1).get('s1'), v(7, 'here')); }
+});
+
 test('N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind', async () => {
   const { a, b } = await pair();
   await doImport(b, (await backupOf(a, { keys: [S2] })).file);   // B holds s2 only

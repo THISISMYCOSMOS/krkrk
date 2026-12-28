@@ -153,6 +153,8 @@ const MUTATIONS: Mutation[] = [
     "(mine ? merge(x, mine) : x as Run)", "(mine ?? x as Run)"),
   one('M60', 'I191', "이름 없는 옛 기록을 길이가 다른 목록으로 이어 함", S,
     "x.step === undefined) && run.of !== names.length;", "x.step === undefined) && false;"),
+  one('M69', 'I191', "끝난 단계보다 짧은 목록을 앱의 잘못으로 봄", S,
+    "some((x, i) => i < names.length && x.step", "some((x, i) => x.step"),
   one('M61', 'I191', "다른 단계로 보낸 호출이 가는 중인데 이 단계를 보냄", S,
     " || (s.is !== 'none' && before)) return", ") return"),
   one('M62', 'I190', "거절된 단계를 다른 인자로 곧바로 지나감", I,

@@ -145,6 +145,8 @@ export interface ImportRow {
   untold?: true;
   /** I151: all that is carried on this key are calls the wallet (or the node) refused: nothing waits for them, they are watched. */
   refusedOnly?: true;
+  /** I318: 'tell-first' for a request without private state: the key of the call of this device that is to be told (its row has another name). */
+  here?: string;
   /** Why the verdict is unreadable, foreign or busy, for code that tells a person what to do (`detail` is for a log). */
   why?: ImportWhy;
   sourceMayContinue?: true;
@@ -349,6 +351,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     else if (eraOf(e) !== era) no('busy', `the request was built for ledger era ${eraOf(e)}, this guard reads ${era} (I37)`, 'era');
     else if (here || head.ownFile || ctx.knows?.(row.key!)) no('same', here ? 'this device already has this request: nothing to write' : 'this device had this request before, and it is over: nothing to write');
     else if (open.has(sideKey(slot, e.id)) || there === null) no('busy', 'this device has an unreadable journal entry in the place of this request: fix or discard it first', 'entry-unreadable');
+    else if (there && !untold(there) && there.landed !== undefined) { no('busy', TELL_FIRST, 'tell-first'); row.here = there.key; } // I318
     else if (there && !untold(there)) no('busy', 'this device has another call without private state in the place of this one: reconcile() first', 'open-call');
     else asked.push({ row, entry: e });
   }
@@ -421,8 +424,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   for (const t of todo) {
     const x = t.x;
     try {
-      if (x.damaged) await ctx.vault.dropDamaged!(x.slot); // (from here it is the backup's value, or none)
-      const m = await ctx.vault.meta(x.slot);
+      const m = await ctx.vault.meta(x.slot).catch((err) => { if (x.damaged && isDamaged(err)) return null; throw err; });
       let same = m === null ? x.d === null : x.d !== null && m.generation === x.d.generation && m.lineage === x.d.lineage && m.stateHash === x.d.stateHash;
       if (same && x.d && !x.d.tombstone && x.d.stateHash !== 'absent') {
         const st = await ctx.vault.read(x.slot);
@@ -442,9 +444,12 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
 
   const carried: Plan[] = [];
   const done: Plan[] = [];
+  let stays = false;
   const write = async (x: Plan, expect: Expect | null, mode: 'copy' | 'rollback') => {
-    try { await ctx.vault.importRecord(x.slot, x.state, x.b, expect, mode); x.row.changed = true; x.row.outcome ??= 'written'; return true; }
-    catch (err) {
+    try {
+      if (x.damaged) { stays = true; await ctx.vault.dropDamaged!(x.slot); } // (I318: not before all else is known to be as it was, and from here on nobody can say that nothing was written)
+      await ctx.vault.importRecord(x.slot, x.state, x.b, expect, mode); x.row.changed = true; x.row.outcome ??= 'written'; return true;
+    } catch (err) {
       x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error';
       x.row.detail += x.row.outcome === 'race' ? '; the device changed meanwhile: nothing written, inspect again' : `; the write failed (${nameOf(err)}): nothing written for this key`;
       failed ??= x;
@@ -515,7 +520,6 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   }
   await place(deployed.filter((x) => x.entry.landed !== undefined));
   // N3 (나): put back what this import wrote, newest first, each only while it still holds the backup's value
-  let stays = false;
   if (failed || lost) for (const x of written) {
     try { await x.journal.remove(x.entry.key, x.entry.id); x.row.outcome = 'undone'; x.row.changed = false; x.row.carriedEntry = 'not-written'; x.row.detail += '; taken back (all or nothing: another key failed)'; }
     catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be taken back (${nameOf(err)}): it stays journaled here`; stays = true; }

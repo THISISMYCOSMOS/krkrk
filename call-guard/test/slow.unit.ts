@@ -51,5 +51,9 @@ for (const how of ['gone', 'other', 'down'] as const) { // the end of a program:
   if (how === 'gone') p.shelf.data.clear(); else if (how === 'down') p.shelf.mode = 'error'; else { const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); b.stop(); }
   const [, t] = await took(() => Promise.race([s.close(), new Promise((_, no) => setTimeout(() => no(new Error(`${how}: close() has not ended after ten times fileMs`)), 10 * FILE_MS))])); assert.ok(t < (how === 'down' ? 1.5 : 0.5) * FILE_MS, `${how}: close() took ${t} ms`);
 }
-ok('I206: close() ends within fileMs also where nothing can be written any more, and at once where another device goes on');
+{ // no envelope can be made at all (the network is away, and the last thing said is not in the store yet): trying the place again and again helps nothing
+  const io = memoryWorld(), p = new Person(io), s = await p.open(new Device(io)); await p.ready(s); const call = await fresh(s); assert.equal(said(await call.vote('a')), 'ok'); io.write({ ...io.read(), offline: true });
+  const [, t] = await took(() => s.close()); assert.ok(t < 0.5 * FILE_MS, `no envelope can be made: close() took ${t} ms`);
+}
+ok('I206: close() ends within fileMs also where nothing can be written any more, and at once where another device goes on or no envelope can be made');
 ok('I296: a store or a folder that says nothing is still given up on after fileMs beside the work of this device, and the next press goes; a step of the device that never ends holds nobody forever');

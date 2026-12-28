@@ -128,7 +128,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
 | `backup-made` | `makeBackup`: 파일을 만듦(저장했는지는 모름) | `show` | – |
 | `backup-partial` | `makeBackup`: 파일을 만들었지만 일부는 못 담음 | `show` | – |
-| `backup-failed` | `makeBackup`: 파일을 만들지 못함 | `show` | – |
+| `backup-failed` | `makeBackup`: 파일을 만들지 못함. `setUpBackup`: 고른 폴더에 저장하지 못함(한 번 더 누르면 폴더를 다시 고름) | `show` | – |
 | `restored` | `restoreBackup`: 백업을 이 기기에 넣음 | `show` | – |
 | `backup-same` | `restoreBackup`: 파일에 든 것이 이미 다 있음(파일과 코드가 맞음) | `show` | – |
 | `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음. 또는 저장소나 폴더의 백업이 예전 것(그 기기가 다른 곳에 백업함): 한 번 더 누르면 가져옴 | `show` | – |
@@ -137,7 +137,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
 | `auto-backup-off` | `stopKeepingBackup`: 꺼짐. `setUpBackup`: 브라우저가 한 번 더 누르라고 함 | `show` | – |
 | `auto-backup-paused` | `setUpBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
-| `auto-backup-lost` | `onBackup`: 백업 폴더가 없어짐(지우거나 옮김). 버튼을 눌러 다시 고름 | `show` | – |
+| `auto-backup-lost` | `onBackup`: 백업 폴더가 없어졌거나(지우거나 옮김) 열 수 없음. 버튼을 눌러 다시 고름 | `show` | – |
 | `auto-backup-unavailable` | `setUpBackup`: 이 브라우저에는 폴더를 고르는 창이 없음 | `show` | – |
 | `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음. 지금 쓰지 못한 것이면 `first`가 없어요: 조금 뒤에 다시 하면 돼요 | `show` | 예 (`backup`) |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |

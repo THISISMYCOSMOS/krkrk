@@ -284,8 +284,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'Automatic backup is paused, because the browser needs your permission to write to the backup folder again. Please press the backup button and allow it.',
   },
   'auto-backup-lost': {
-    ko: '백업을 두던 폴더를 찾을 수 없어서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
-    en: 'Automatic backup is paused, because the folder of your backups is not there any more. Please press the backup button and choose a folder for your backups again.',
+    ko: '백업을 두던 폴더를 열 수 없어서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
+    en: 'Automatic backup is paused, because the folder of your backups cannot be opened. Please press the backup button and choose a folder for your backups again.',
   },
   'auto-backup-unavailable': {
     ko: '이 브라우저에서는 자동 백업을 할 수 없어요. 데이터가 바뀌면 백업 버튼으로 파일을 만들어 주세요.',
@@ -893,8 +893,13 @@ export const SAY = {
     en: 'This request was not sent, because the browser does not allow writing to the backup folder. Please press the backup button and allow it.',
   },
   folderLost: {
-    ko: '백업을 두던 폴더를 찾을 수 없어서 이 요청은 보내지 않았어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
-    en: 'This request was not sent, because the folder of your backups is not there any more. Please press the backup button and choose a folder for your backups again.',
+    ko: '백업을 두던 폴더를 열 수 없어서 이 요청은 보내지 않았어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
+    en: 'This request was not sent, because the folder of your backups cannot be opened. Please press the backup button and choose a folder for your backups again.',
+  },
+  /** 'backup-failed' (I315): the folder took nothing, or cannot be read; the next press opens the window. */
+  folderRefused: {
+    ko: '이 폴더에 백업을 저장하지 못했어요. 저장된 데이터는 바뀌지 않았어요. 같은 버튼을 한 번 더 누르고 백업을 둘 다른 폴더를 골라 주세요.',
+    en: 'The backup could not be saved in this folder. Your saved data did not change. Please press the same button once more and choose another folder for your backups.',
   },
   noFolderChosen: {
     ko: '폴더를 고르지 않아서 아무것도 바꾸지 않았어요. 같은 버튼을 다시 누르고 백업을 둘 폴더를 골라 주세요.',

@@ -73,6 +73,11 @@ const begun = async (plain = false, list = THREE as Record<string, Step>) => { c
     else { assert.deepEqual(called, []); assert.equal(r.advice.text, SAY.stepsChanged.en); assert.deepEqual([(r.error as any).name, (r.error as any).done], ['StepsChangedError', ['reveal']]); assert.match((r.error as Error).message, /done already: reveal; called with claimItem/); const back = await c.steps(NAME, THREE); assert.ok(back.ok, 'the list as it was goes on'); oneTwoThree(w, names); }
     s.stop();
   }
+  { // a list shorter than what is done: all of it is done, so there is nothing to call and nothing to stop; in another order it is another list
+    const { w, s, c } = await begun(); assert.ok((await c.steps(NAME, THREE)).ok); called = [];
+    for (const names of ['reveal claimItem', 'reveal']) { const r = await c.steps(NAME, of(names)); assert.ok(r.ok, why(r)); assert.equal(r.results.length, names.split(' ').length); }
+    assert.equal(code(await c.steps(NAME, of('claimItem'))), '3/3 app-bug false'); assert.deepEqual(called, []); oneTwoThree(w, 'a shorter list'); s.stop();
+  }
   // one step more, at the end and in the middle; and one more after all were done
   for (const at of ['end', 'middle'] as const) {
     const { w, s, c } = await begun(); const more = at === 'end' ? { ...THREE, thanks: say('reveal') } : { reveal: THREE.reveal, check: say('claimProceeds'), claimItem: THREE.claimItem, claimProceeds: THREE.claimProceeds };

@@ -128,7 +128,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
 | `backup-made` | `makeBackup`: a file was made (whether it was saved is not known) | `show` | – |
 | `backup-partial` | `makeBackup`: a file was made, but some of the data could not be put in | `show` | – |
-| `backup-failed` | `makeBackup`: no file could be made | `show` | – |
+| `backup-failed` | `makeBackup`: no file could be made. `setUpBackup`: the folder took nothing (one more press asks for a folder again) | `show` | – |
 | `restored` | `restoreBackup`: the backup is on this device now | `show` | – |
 | `backup-same` | `restoreBackup`: everything in the file is already here (file and code work together) | `show` | – |
 | `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed. Or the backup in the store or folder is an old one (its device backs up elsewhere now): one more press brings it | `show` | – |
@@ -137,7 +137,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
 | `auto-backup-off` | `stopKeepingBackup`: off. `setUpBackup`: the browser wants one more press | `show` | – |
 | `auto-backup-paused` | `setUpBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
-| `auto-backup-lost` | `onBackup`: the backup folder is not there (deleted or moved); press the button and choose one again | `show` | – |
+| `auto-backup-lost` | `onBackup`: the backup folder is not there (deleted or moved) or cannot be opened; press the button and choose one again | `show` | – |
 | `auto-backup-unavailable` | `setUpBackup`: this browser has no window for a folder | `show` | – |
 | `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent. When it only could not be written now there is no `first`: make it again a little later | `show` | yes (`backup`) |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |

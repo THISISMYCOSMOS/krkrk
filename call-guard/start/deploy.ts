@@ -103,7 +103,7 @@ class LandedAfterAll extends Error { readonly at: string; constructor(at: string
 class Stopped extends Error { readonly no: No; constructor(no: No) { super('call-guard/start: deploy() stopped before anything was sent'); this.name = 'Stopped'; this.no = no; } }
 const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
 /** What tells one kind of contract from another in the deployment record. */
-const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind;
+export const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind;
 /** Stands for "something else is stored there": never equal to what a deployment stores, never written. */
 const OTHER = { v: 1, other: true };
 

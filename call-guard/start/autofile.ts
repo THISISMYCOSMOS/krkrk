@@ -9,8 +9,10 @@
 import type { BackupStore } from './place.ts';
 import { answered } from './soon.ts';
 
-/** empty: switched on, and there is nothing of this device there (not written yet, or taken away). lost: the folder is not there. */
+/** empty: switched on, and there is nothing of this device there (not written yet, or taken away). lost: the folder is not there, or cannot be opened. */
 export type AutoState = 'off' | 'on' | 'empty' | 'paused' | 'other' | 'lost';
+/** For the text of a file that is there and cannot be read (I293, I316). */
+export const UNREAD = '?';
 /** The files right in one folder. */
 export interface FolderLike {
   names(): Promise<string[]>;
@@ -29,7 +31,7 @@ export function folderStore(f: FolderLike): BackupStore {
   const look = async (id: string, by?: string) => {
     let text = ''; const beside: { name: string; text: string }[] = [];
     for (const name of (await f.names()).filter((n) => n.includes(id) && n.endsWith('.cgbackup') && !n.startsWith('.')).sort()) {
-      const t = await f.read(name).catch(() => '?'); // (one that cannot be read is there all the same: I293)
+      const t = await f.read(name).catch(() => UNREAD); // (it is there all the same: I293)
       if (t === null) continue; if (name === own(id, by)) text = t; else beside.push({ name, text: t });
     }
     return { text, beside, version: text || beside.length ? await digest(JSON.stringify([text, beside])) : null };
@@ -77,20 +79,21 @@ const MODE = { mode: 'readwrite' } as const, gone = (e: unknown) => (e as Error)
 export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<DirHandleLike>) | undefined = (globalThis as any).showDirectoryPicker?.bind(globalThis)): AutoFolder {
   let known: AutoRecord | null | undefined;
   void store.get().then((r) => { if (known === undefined) known = r; }, () => {}); // a press then need not wait for it
-  const allowed = async (h: DirHandleLike) => { try { return (await h.queryPermission?.(MODE) ?? 'granted') === 'granted'; } catch { return false; } };
+  const permission = async (h: DirHandleLike) => { try { return await h.queryPermission?.(MODE) ?? 'granted'; } catch { return 'denied'; } }, allowed = async (h: DirHandleLike) => await permission(h) === 'granted';
   /** Another tab may have chosen meanwhile: asked once for each look at the folder, which begins with its names. */
   const at = async (anew = false) => { if (anew || !known) known = await store.get(); if (!known) throw new Error('call-guard/start: no folder is chosen'); return known.handle; };
   const state = async () => {
     const h = (known = await store.get())?.handle; if (!h) return 'off'; if (!(await allowed(h))) return 'paused';
-    try { for await (const _ of h.values()) break; return 'on'; } catch (e) { if (gone(e)) return 'lost'; throw e; }
+    try { for await (const _ of h.values()) break; return 'on'; } catch { return 'lost'; } // (I315: whatever it is called, the way on is a folder that opens)
   };
   return {
     get able() { return typeof picker === 'function'; }, state,
     async choose(another = false) {
       const h = (known ??= await store.get())?.handle;
-      if (h && !another) {
-        if (!(await allowed(h)) && await answered(Promise.resolve(h.requestPermission?.(MODE)), 'the permission of the folder', 300_000).catch(() => 'denied') !== 'granted') return 'paused'; // (I255)
-        if (await state() === 'on') return 'on'; // else it is gone, or switched off in another tab
+      const may = h && !another ? await permission(h) : 'denied'; // (I315: 'denied' is not asked for any more, only the window helps)
+      if (h && may !== 'denied') {
+        if (may !== 'granted' && await answered(Promise.resolve(h.requestPermission?.(MODE)), 'the permission of the folder', 300_000).catch(() => 'denied') !== 'granted') return 'paused'; // (I255)
+        if (await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on') return 'on'; // else it is gone, or switched off in another tab (two seconds: the browser opens the window only soon after the press)
       }
       let handle: DirHandleLike; try { handle = await picker!({ id: 'call-guard-backup', ...MODE }); } catch (e) { if ((e as Error)?.name === 'AbortError') return null; throw e; }
       await store.set(known = { id: globalThis.crypto.randomUUID(), handle }); return await allowed(handle) ? 'on' : 'paused';
@@ -98,7 +101,12 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
     async ask() { const h = (known ??= await store.get())?.handle; if (h && !(await allowed(h))) await h.requestPermission?.(MODE).catch(() => {}); },
     async off() { await store.set(null); known = null; },
     async names() { const out: string[] = []; for await (const e of (await at(true)).values()) if (e.kind === 'file') out.push(e.name); return out; },
-    async read(name) { const h = await at(); try { return await (await (await h.getFileHandle(name)).getFile()).text(); } catch (e) { if (gone(e)) return null; throw e; } },
+    async read(name) {
+      const h = await at(); for (let i = 1; ; i++) try { return await (await (await h.getFileHandle(name)).getFile()).text(); } catch (e) {
+        if (i < 5 && (gone(e) || (e as Error)?.name === 'NotReadableError')) continue; // (I316: it was replaced after getFile(), by another tab or program: Chromium says one or the other)
+        if (gone(e)) return null; throw e;
+      }
+    },
     async write(name, text) {
       const w = await (await (await at()).getFileHandle(name, { create: true })).createWritable();
       try { await w.write(text); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; } // (beside the file: only close() puts it in its place)

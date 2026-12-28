@@ -26,7 +26,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 `advice.code`로 갈라도 돼요. 요청·붙기·시작: `saved`, `deployed`(끊겼던 배포가 끝남. 주소는 문장과 `contractAddress`에 있음), `done-elsewhere`([`once()`](#once-어느-기기에서든-한-번)를 쓴 요청이 이미 끝나 있음. 이 기기에서 했을 수도, 다른 기기에서 했을 수도 있음), `not-sent`, `contract-refused`(회로의 `assert`가 막음: 보내지 않았고, 그대로 다시 눌러도 같아서 `sendAgain`이 거짓), `previous-done`(먼저 눌러 둔 다른 탭의 요청이 끝남: 이제 눌러도 됨), `did-not-land`, `steps-left`([`steps()`](#이어지는-여러-단계-steps)로 하던 일이 도중까지 됨. 다시 누르면 이어 함), `checking`, `offline`, `previous-call-open`, `not-sent-yet`(아직 아무것도 보내지 않았고 오래 걸림. `onChange`로 와요)·`cancelled`(사람이 그만둬서 보내지 않음)·`cancel-too-late`(그만두기 전에 이미 지갑에 넘김), `landed-but-changed`, `partly-landed`, `other-account`, `other-network`, `unreadable`, `app-bug`, `app-outdated`(네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜: 앱을 올려야 하고, 사람은 새로 고쳐 봐요. 보내기 전이면 보내지 않은 것이에요. 또는 이 페이지가 옛 판이에요: [번호가 더 높은 판](#상태의-모양이-바뀐-새-판-version-migrate)이 이 기기의 데이터를 바꿨거나 백업을 만들었어요. 보내지 않았고, 새로 고치면 돼요), `recipient-key-missing`([받는 사람의 키](#다른-사람에게-비공개-코인-보내기)가 없어서 보내지 않음), `stopped`, `unknown`, `state-missing`, `state-mismatch`(저장된 상태가 체인과 안 맞음), `store-other-network`(저장된 것이 다른 네트워크의 것: 전에 쓰던 네트워크로 바꿈), `wrong-contract`(그 주소에 계약이 없거나 앱과 안 맞음), `app-config`, `signing-keys-off`, `changed-elsewhere`(다른 탭이 방금 바꿈), `network-down`, `wallet-locked`(지갑이 잠김), `wallet-disconnected`(지갑 연결이 끊겨 보내지 않음), `wallet-permission`(지갑이 이 사이트를 허용하지 않음: 허용하기 전에는 다시 눌러도 같아서 `sendAgain`이 거짓), `device-secret-changed`, `storage-unavailable`, `start-failed`, `join-failed`(그 밖의 연결 실패), 그리고 거절 다섯: `wallet-refused`(지갑이 승인하지 않음. `status`가 `not-sent`면 보내지 않은 것이 확실하고, `refused`면 늦게 들어갈 수 있음. 앞서 누른 요청을 이어 보내다 지갑이 잠겨 있던 때도 이것이고, 지갑을 열고 **같은 요청**을 다시 누르면 **같은 거래**를 이어 보내요), `node-refused`(네트워크가 받지 않음. 그사이 다른 사람이 같은 계약의 값을 먼저 바꾼 때가 보통이에요. 다시 누르면 앞 요청이 들어갔는지 먼저 묻고 새 거래로 보내요), `refused-landed`(거절됐다던 요청이 결국 들어가 저장함, 다시 보내지 않음), `refused-gone`(옆으로 옮긴 거절된 요청이 끝내 안 들어감), `double-landing`(거절된 요청과 그 뒤 요청이 둘 다 들어갔을 수 있음, 사람 몫).
 
-자동 백업: `auto-backup-off`는 `stopKeepingBackup()`의 결과이고(`setUpBackup({ with: 'window' })`에서 창이 다시 누르라고 한 때도), `auto-backup-unavailable`은 이 브라우저에 폴더를 고르는 창이 없다는 말이에요. `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-lost`(폴더가 없어짐)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
+자동 백업: `auto-backup-off`는 `stopKeepingBackup()`의 결과이고(`setUpBackup({ with: 'window' })`에서 창이 다시 누르라고 한 때도), `auto-backup-unavailable`은 이 브라우저에 폴더를 고르는 창이 없다는 말이에요. `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-lost`(폴더가 없어졌거나 열 수 없음)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
 
 관리 서명 키 바꾸기([`replaceAuthority()`](#관리-서명-키-바꾸기)): `authority-replaced`(바뀜), `authority-checking`(보냈고 아직 모름), `authority-refused`(거절됨), `authority-not-replaced`(안 바뀜), `authority-elsewhere`(계약이 받는 키가 이 기기에 없음).
 
@@ -143,7 +143,7 @@ if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r
 ```
 
 - **이름.** 이 일 하나의 이름이에요. 같은 일이면 누를 때마다 같은 이름을, 다른 일이면 다른 이름을 주세요. 
-- **단계의 이름.** `reveal`, `item`처럼 단계마다 앱이 이름을 붙여요. 무엇이 끝났는지를 자리가 아니라 이 이름으로 적어요. 그래서 앱의 새 판이 아직 안 한 단계를 더하거나 빼거나 순서를 바꿔도 이어서 해요. 끝난 단계는 이름과 순서를 그대로 두세요. 목록이 끝난 단계로 시작하지 않으면 `app-bug`이고 아무것도 부르지 않아요. `r.error.done`에 끝난 단계의 이름이 있어요. 이름은 같은데 하는 일이 달라진 것은 알 수 없으니, 하는 일이 바뀌면 이름도 바꾸세요. 숫자만으로 된 이름과 배열은 받지 않아요.
+- **단계의 이름.** `reveal`, `item`처럼 단계마다 앱이 이름을 붙여요. 무엇이 끝났는지를 자리가 아니라 이 이름으로 적어요. 그래서 앱의 새 판이 아직 안 한 단계를 더하거나 빼거나 순서를 바꿔도 이어서 해요. 끝난 단계는 이름과 순서를 그대로 두세요. 끝난 단계의 자리에 다른 이름이 오면 `app-bug`이고 아무것도 부르지 않아요. 목록이 끝난 단계보다 짧고 이름이 차례대로 같으면 다 끝난 것이라 `ok`이고 역시 아무것도 부르지 않아요. `r.error.done`에 끝난 단계의 이름이 있어요. 이름은 같은데 하는 일이 달라진 것은 알 수 없으니, 하는 일이 바뀌면 이름도 바꾸세요. 숫자만으로 된 이름과 배열은 받지 않아요.
 - **단계 하나는 호출 하나예요.** `c.callTx`, `c.callTxWith()`, `c.batch()` 가운데 하나를 부르고 그 답을 돌려주세요. 끝난 단계의 함수는 다시 부르지 않아요. 앞 단계의 결과가 필요하면 `r.results`가 아니라 체인이나 비공개 데이터에서 읽으세요.
 - **저절로 가지 않아요.** 다시 열면 `steps-left`("3단계 가운데 1단계까지 됐어요")가 `cg.recovered`와 `onChange`에 `steps: { name, done, of }`와 함께 와요. 같은 버튼을 누르면 이어 해요.
 - **멈춘 단계.** 그 호출의 문장과 `sendAgain`을 그대로 줘요. 아직 들어갈 수 있는 호출이 있으면 다시 부르지 않고 기다려요. 누를 때마다 인자가 달라져도(새 솔트) 그래요. 지갑이 거절한 단계를 다시 누르면, 그 거래가 체인에 나타날 시간(거절된 때부터 30초)이 지난 뒤에 새로 보내요. 그사이에 증명은 해 두어요. 기록할 공간이 없으면 부르지 않아요.
@@ -457,7 +457,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 - **읽을 수 없는 파일이 있으면**(동기화되는 중이거나 손상됨) 한 번 멈추고 `backup-gap`으로 물어요. 다시 누르면 그 파일 없이 나가요. 예전 것이라고 하지 않아요.
 - **새 기기에서 되찾기:** 앱에 `backupStore`가 없으면 버튼에서 부른 `cg.restoreBackup(null, 코드)`이 폴더를 고르는 창을 열고, 그 안에서 가장 나중까지 이어 쓴 백업을 가져와요. 파일 하나를 골라 `cg.restoreBackup(file, 코드)`로 해도 돼요.
 - **안 쓰는 기기의 파일은 남아요.** 다른 데 없는 것이 들어 있을 수 있어서 스스로 지우지 않아요. 새 기기에서 다 되찾은 것을 본 뒤에 사람이 지우면 돼요.
-- **허락:** "이번만 허용"이면 이 사이트의 탭을 다 닫을 때 풀려요. 그러면 `auto-backup-paused`가 오고, 버튼을 누르면 같은 폴더로 이어 가요. 폴더를 지우거나 옮겼으면 `auto-backup-lost`가 오고, 버튼을 누르면 폴더를 다시 골라요.
+- **허락:** "이번만 허용"이면 이 사이트의 탭을 다 닫을 때 풀려요. 그러면 `auto-backup-paused`가 오고, 버튼을 누르면 같은 폴더로 이어 가요. 폴더를 지우거나 옮겼거나 브라우저가 폴더를 열지 못하면 `auto-backup-lost`가 오고, 버튼을 누르면 폴더를 다시 골라요.
 - **되는 곳:** 페이지에서 폴더 창을 여는 브라우저(컴퓨터의 Chrome·Edge 86부터)예요. Firefox와 Safari는 안 돼서 파일을 손으로 받아요. 실제 폴더 창과 허락 창, 실제 동기화 프로그램은 아직 시험하지 않았어요([LIMITS](LIMITS.md) 32).
 - 브라우저가 저장소를 지킨다고 약속하지 않았으면(`navigator.storage.persisted()`가 `false`) `backup-missing`·`backup-stale` 문장이 "스스로 지울 수 있어요"를 덧붙여요.
 

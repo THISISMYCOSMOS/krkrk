@@ -48,7 +48,7 @@ export function fileCopies(dir: string, password: string): CopyStore & { ready()
     get: async (key) => (await read(key))?.copy ?? null,
     kept: async (key) => (await read(key))?.kept ?? null,
     async put(key, copy, kept) { // (one at a time per key: under the vault's lock of that key)
-      const { seals, name, f } = await at(key), was = kept === undefined ? (await read(key).catch(() => null))?.kept : kept ?? undefined;
+      const { seals, name, f } = await at(key), was = kept === undefined ? (await read(key).catch((e) => { if (typeof e?.code === 'string') throw e; /* the disk: tried again later (copy-failed), with what is kept still there (I84) */ return null; }))?.kept : kept ?? undefined;
       const tmp = beside(f, await seal(seals, encode({ name, copy, ...(was ? { kept: was } : {}) })));
       try { renameSync(tmp, f); } catch (e) { drop(tmp); throw e; }
       syncDir(dir);

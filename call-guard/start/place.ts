@@ -2,7 +2,7 @@
 // same sealed file as everywhere else, put where the recovery code alone finds it. What this device did not write last is not written over. An app's store
 // is not trusted with anything but keeping: it sees sealed text and an id made from the code, never the code, the wallet account or the device.
 import type { Writer } from '../portable/index.ts';
-import type { AutoState } from './autofile.ts';
+import { UNREAD, type AutoState } from './autofile.ts';
 
 /**
  * What an app gives: two functions over its own server (docs/START.md has one of 20 lines). version: anything that changes with every write (an ETag). With it a write that comes
@@ -138,6 +138,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
     const x = await at.get(id); if (!x) { unread = ''; if (there && !d.store.apart) { seen = null; return 'gone'; } return (seen = { version: null, state: 'empty' }); } // (nobody else takes away a file of this device's own)
     if (x.version === undefined) throw refuse(NO_VERSION);
     const sent = await d.sent(), odd: string[] = []; let mine = '';
+    if (d.store.apart && x.text === UNREAD) throw new StoreError('the file of this device cannot be read now'); // (I316: not taken for another's, or each try would leave one more file)
     for (const b of [{ text: x.text, name: undefined }, ...x.beside]) {
       const h = await hashOf(b.text); if (b.name === undefined) { if (!b.text && d.store.apart) continue; mine = h; } if (sent.includes(h)) continue;
       const w = await d.whose(b.text, h, b.name); if (w === 'moved') return look(); if (w === 'unread') odd.push(await hashOf(`${b.name} ${h}`)); if (w === 'other') { seen = null; other = h; return 'other'; }

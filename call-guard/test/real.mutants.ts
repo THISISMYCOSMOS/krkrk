@@ -22,8 +22,8 @@ const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; tests: string[]; note?: string }
 
-const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts';
-const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t}.unit.ts`), patches: [{ file, from, to }] });
+const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts', M = 'portable/import.ts', T = 'start/transfer.ts';
+const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t.includes('.') ? t : `${t}.unit`}.ts`), patches: [{ file, from, to }] });
 const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
 const CORE = ['core'], IDB = 'src/journal/indexeddb.ts';
 
@@ -101,16 +101,49 @@ const MUTATIONS: Mutation[] = [
   one('L64', 'I291', '여럿 가운데 가장 뒤의 것을 고르지 않음', ['folder'], B, "all.filter((x) => !all.some((y) => y !== x", "all.filter((x) => all.some((y) => y !== x"),
   one('L65', 'I291', '다른 기기가 이어 쓴 것을 적어 두지 않음', ['folder'], B, "{ ...k, other: at === 'store' ? 'device' : 'folder' }", "(at === 'store' ? { ...k, other: 'device' } : undefined)"),
   // I292: a new device and the folder
-  one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "if (folder_ && had?.place !== at) await d.auto!.off(); return no(", "return no("),
+  one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "await letGo(); return no(k?.other", "return no(k?.other"),
   // I293: a file nobody can read
   one('L68', 'I293', '읽을 수 없는 파일을 옛것으로 봄', ['folder'], B, "return name === undefined ? anew() : 'unread';", "return name === undefined ? anew() : 'old';"),
   one('L69', 'I293', '읽을 수 없는 파일을 누를 때마다 물음', ['folder'], B, "() => UNREAD, (c) => ({ ...c, noted: odd })", "() => UNREAD, (c) => (answered.clear(), toldOf.clear(), c)"),
   one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread))", "if (false as boolean)"),
   // I294: the permission and the folder
   one('L71', 'I294', '허락이나 폴더가 없어도 지갑까지 감', ['folder', 'autofile'], B, "if (!shut && (!now.size", "if (shut || (!now.size"),
-  one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await state() === 'on') return 'on'; // else", "return 'on'; // else"),
+  one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on') return 'on'; // else", "return 'on'; // else"),
   // I295: leaving the folder
   one('L73', 'I295', '떠난 기기의 파일이 옛것이라고 적지 않음', ['folder'], B, "const b = await build(true, 'window'); if (b.ok && !await folder.write(b.text, b.n)) return;", ""),
+  // I315: a folder that does not work, whatever the browser calls it
+  one('L80', 'I315', '열 수 없는 폴더를 허락 문제로 봄', ['folder'], F, "return 'on'; } catch { return 'lost'; }", "return 'on'; } catch (e) { return gone(e) ? 'lost' : 'paused'; }"),
+  one('L81', 'I315', '브라우저가 더 묻지 않는 허락을 또 청함', ['folder'], F, "if (h && may !== 'denied') {", "if (h && !another) {"),
+  one('L82', 'I315', '저장이 안 되는 폴더인데 새로 고치라고 함', ['folder'], B, "place === 'window' && codeOfCause(error) !== 'storage-full'", "place === 'window' && !error"),
+  one('L83', 'I315', '새 기기가 읽을 수 없는 폴더를 놓지 않음', ['folder'], B, "{ await letGo(); return no((there.error", "{ return no((there.error"),
+  one('L84', 'I315', '답이 없는 폴더를 끝없이 기다림', ['folder'], F, "await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on'", "await state() === 'on'"),
+  // I316: a file that cannot be read just now
+  one('L85', 'I316', '제 파일을 못 읽을 때마다 새 이름을 만듦', ['folder'], P, "if (d.store.apart && x.text === UNREAD) throw", "if (false as boolean) throw"),
+  one('L86', 'I316', '바뀌는 사이에 읽던 파일을 다시 읽지 않음', ['folder'], F, "if (i < 5 && (gone(e)", "if (i < 1 && (gone(e)"),
+  // I317: "it did not land" and a later one that did
+  one('L87', 'I317', "상태 없는 계약을 다시 배포한 뒤에도 안 들어갔다고 함", ['accept', 'deploy'], S, "x.entry!.privateStateId === idOf(spec)); return r;", "x.entry!.privateStateId === (spec.privateStateId ?? '')); return r;"),
+  one('L88', 'I317', "시작할 때 찾은 뒤의 요청이 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, ".filter((x) => !overtaken(x, rs))", ".filter((x) => !!x || !overtaken(x, rs))"),
+  one('L89', 'I317', "누름이 찾아낸 요청이 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "if (past?.outcome === 'stored') await keepNews([past]);", ""),
+  one('L90', 'I317', "누름이 찾아낸 배포가 앞 소식을 끝내지 않음", ['accept', 'deploy'], S, "if (r.ok || r.advice.code === 'deployed')", "if (r.ok)"),
+  // I318: what an import says and does in the place of what is there
+  one('L91', 'I318', '깨진 값을 치우고도 아무것도 안 썼다고 함', ['portable.verdicts'], M, "if (x.damaged) { stays = true;", "if (x.damaged) {"),
+  one('L92', 'I318', '깨진 값을 다른 키를 다시 보기 전에 치움', ['portable.verdicts'], M, "const m = await ctx.vault.meta(x.slot).catch(", "if (x.damaged) await ctx.vault.dropDamaged!(x.slot); const m = await ctx.vault.meta(x.slot).catch("),
+  one('L93', 'I318', '끝난 요청을 기다리라고 함', ['portable.requests', 'requests'], M, "else if (there && !untold(there) && there.landed !== undefined) {", "else if (there && !untold(there) && !there) {"),
+  one('L94', 'I318', '알려야 할 요청을 못 찾아 알렸다고 적지 않음 (막다른 길)', ['requests'], B, "map((r) => r.here ?? r.key!)", "map((r) => r.key!)"),
+  one('L95', 'I84', '디스크가 옛 파일을 안 줄 때 간직한 값을 말없이 잃음', ['node.files.unit'], 'start/files.ts', "if (typeof e?.code === 'string') throw e;", ""),
+  // I319: a payment the wallet never had
+  one('L96', 'I319', '지갑에 준 적 없는 결제를 확인 중이라고 함', ['transfer'], T, "adviceForPayment(never ? { outcome: 'dropped' } : {", "adviceForPayment({"),
+  one('L97', 'I319', '지갑에 준 결제를 준 적 없다고 함', ['transfer'], T, "await d.beforeHandOver(); await unsent(address); }", "await d.beforeHandOver(); }"),
+  one('L98', 'I319', '간다고 적지 못했는데 보냄', ['transfer'], T, "catch (e) { throw ended = new NotSentError('call-guard/start: that this", "catch (e) { if (e) return; throw ended = new NotSentError('call-guard/start: that this"),
+  one('L99', 'I319', '다른 탭이 지금 보내는 결제를 안 보냈다고 함', ['transfer'], T, "&& await alone(r.key, async (lock) => !!lock);", ";"),
+  one('L100', 'I319', '지갑에 닿기 전의 누름이 끝난 것으로 봄', ['transfer'], T, "over = true; await going?.catch(() => {});", "over = true;"),
+  one('L101', 'I273', '백업을 만든 때를 다른 기기의 시계로 말함', ['gap'], B, "report.anchor?.chainTime ?? report.createdAt", "report.createdAt"),
+  one('L102', 'I291', '둘 중 나중 것을 기기의 시계로 고름', ['folder'], B, "Date.parse(b.anchor.chainTime) - Date.parse(a.anchor.chainTime) || ", ""),
+  one('L103', 'I206', '백업을 못 만드는데 끝낼 때 계속 다시 해 봄', ['slow'], B, "if (unmade || (!failing", "if ((!failing"),
+  one('L104', 'I298', '프로그램이 들은 말을 다음 프로세스가 모름', ['node'], B, "if (ctx.program) await keep", "if (false) await keep"),
+  one('L105', 'I298', '다시 비워진 저장소를 알리지 않고 이어 감', ['node'], B, "{ ...unheard(k, 'gone'), other: 'gone' }", "{ ...k, other: 'gone' }"),
+  one('L106', 'I273', '새로 뜬 페이지가 묻지 않고 보냄', ['gap'], B, "if (ctx.program) await keep", "await keep"),
+  one('L107', 'I273', '프로세스마다 같은 것을 다시 물음', ['node'], B, " && (toldOf.has(what) || !(await read())?.heard?.includes(what))", ""),
   // I266: a damaged record that is only bookkeeping
   one('L57', 'I266', '깨진 백업 기록 때문에 성한 데이터를 치우라고 함', ['aside'], S, "{ anew: NOTES.includes(r) }", "{ anew: false }"),
   one('L58', 'I266', '두 번째 자리가 답하지 않을 뿐인데 새로 시작함', ['copies'], 'vault/vault.ts', "if (silent(y)) throw y;", "void y; void silent;"),
