@@ -81,6 +81,8 @@ export interface DeployDeps {
   same: SameDeploy;
   /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** I320: a press that goes on with the record of a refused deployment (its id) ended; when it did not go, the backup must not say that it does. */
+  notGone?: (id: string) => Promise<unknown>;
   timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
   /** Runs beside other calls, never beside a restore (start/backup.ts). */
   during: <T>(fn: () => Promise<T>) => Promise<T>;
@@ -298,7 +300,7 @@ export function createDeploys(d: DeployDeps) {
 
   async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }): Promise<DeployOutcome> {
     const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
-    let address = '', ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
+    let address = '', on: string | undefined /* the record this press goes on with (I73) */, ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
@@ -318,7 +320,7 @@ export function createDeploys(d: DeployDeps) {
         : 'the constructor returned no private state: leave out privateStateId and initialPrivateState for a contract without one; not sent');
       if (!isDeploymentState(ours)) throw named('InvalidArgumentError', 'midnight-js gave no signing key for the new contract; not sent');
       const again = refused.length ? await sameAgain(refused, journal, spec, ours, tx.private.unprovenTx) : null;
-      if (again) { ours = again.ours; at = again.was.contractAddress; seen!.goOn(again.was); }
+      if (again) { ours = again.ours; at = again.was.contractAddress; on = again.was.id; seen!.goOn(again.was); }
       const past = new Set(refused.map((r) => r.entry!.id).filter((x) => x !== again?.was.id));
       making.set(begun.slot = scoped(at, id), ours);
 
@@ -357,6 +359,7 @@ export function createDeploys(d: DeployDeps) {
       address = at;
       await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : tx.private.unprovenTx, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
     } catch (error) {
+      if (on) await d.notGone?.(on).catch(() => {});
       if (error instanceof Stopped) return error.no;
       if (ended instanceof Stopped) return ended.no;
       if (ended instanceof LandedAfterAll) return await settle().then((rs) => inTheWay(rs, id)).catch(() => null) ?? doneAt(ended.at); // (null: another tab stored and told it)

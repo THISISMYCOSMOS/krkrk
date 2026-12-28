@@ -87,8 +87,8 @@ interface Kept {
   /** Requests that are in the envelope there as they will stand in the journal in a moment (hold()), by entry id: another tab's envelope has them as well. How they will stand is in a record of its own (Going): the bytes of a transaction are in it, and this one is read all the time. */
   going?: string[];
 }
-/** vault.record('going'): of the requests in Kept.going, by entry id, what differs from the journal. */
-type Going = Record<string, Partial<JournalEntry>>;
+/** vault.record('going'): of the requests in Kept.going, by entry id, what differs from the journal. without: what the entry there has and this has not (I320: the refusal of the transaction before). */
+type Going = Record<string, Partial<JournalEntry> & { without?: string[] }>;
 /** What is stored here: by key, the hash, the generation and the contract (lower case). */
 type Now = Map<string, { hash: string; n: number; at: string }>;
 type Held = Record<string, string[]>;
@@ -230,7 +230,7 @@ export function createBackups(d: BackupDeps) {
   const LOCK = `call-guard-start:${d.name}:backup`;
   const read = () => vault.record<Kept>('backup');
   const keep = (fn: (k: Kept) => Kept | undefined) => vault.record<Kept>('backup', (k) => fn(k ?? { v: 1 }));
-  const without = <K extends keyof Kept>(k: Kept, ...names: K[]): Kept => { const x = { ...k }; for (const n of names) delete x[n]; return x; };
+  const without = <T extends object>(k: T, ...names: (keyof T)[]): T => { const x = { ...k }; for (const n of names) delete x[n]; return x; };
   const say = (s: Say) => backupAdvice(s.code, ctx, s.what, s.notes, s);
   const failed = (error: unknown, otherwise: AdviceCode = 'backup-failed') => adviceForFailure(error, otherwise, ctx.lang);
   const FILE_MS = d.fileMs ?? 10_000, LATER_MS = d.laterMs ?? 3_000, RETRY_MS = d.retryMs ?? 30_000;
@@ -418,7 +418,8 @@ export function createBackups(d: BackupDeps) {
    */
   const leftover = async (k: Kept | null | undefined): Promise<boolean> => {
     if (!d.first || !k?.open?.length) return false;
-    const deploys = await d.deploys.recorded(), going: Going = Object.fromEntries((k.going ?? []).map((id) => [id, { phase: 'submitting' }])), now = new Set((await Promise.all([ahead(d.journal, going).list(), ...(deploys ? [ahead(deploys, going).list()] : [])])).flatMap((l) => l.entries).filter((e) => e.phase === 'submitting' || e.phase === 'submitted').map((e) => e.id));
+    if (k.going?.length) { const g = await vault.record<Going>('going'); if (k.going.some((id) => !going.has(id) && !g?.[id])) return true; } // (I320: it was stopped, and the record it goes on with is still here)
+    const deploys = await d.deploys.recorded(), said: Going = Object.fromEntries((k.going ?? []).map((id) => [id, { phase: 'submitting' }])), now = new Set((await Promise.all([ahead(d.journal, said).list(), ...(deploys ? [ahead(deploys, said).list()] : [])])).flatMap((l) => l.entries).filter((e) => e.phase === 'submitting' || e.phase === 'submitted').map((e) => e.id));
     return k.open.some((id) => !now.has(id));
   };
   function look(): void {
@@ -626,9 +627,11 @@ export function createBackups(d: BackupDeps) {
   const ahead = (j: JournalStore, shared: Going = {}, used: Going = {}): JournalStore => {
     const as = <E extends JournalEntry | null>(e: E): E => {
       if (!e || (!going.has(e.id) && !shared[e.id])) return e;
-      if (e.phase !== 'reserved' && e.phase !== 'built') { going.delete(e.id); return e; }
-      const g = going.get(e.id) ?? { ...e, ...shared[e.id] };
-      used[e.id] = Object.fromEntries(Object.entries(g).filter(([k, v]) => { const was = (e as any)[k]; return v !== was && encode(v) !== encode(was); })); // (what a journal holds has bigints and bytes in it)
+      const { without: gone = [], ...its } = shared[e.id] ?? {}, g = going.get(e.id) ?? { ...without(e as JournalEntry, ...gone as (keyof JournalEntry)[]), ...its } as JournalEntry;
+      // I320: written there is the transaction, not the phase: a deployment pressed again after a refusal keeps its record (start/again.ts), and until this one is in it, it is the refused one
+      if (e.phase !== 'reserved' && e.phase !== 'built' && (g.txIds ?? []).every((x) => e.txIds?.includes(x))) { going.delete(e.id); return e; }
+      const less = Object.keys(e).filter((k) => (e as any)[k] !== undefined && (g as any)[k] === undefined);
+      used[e.id] = { ...Object.fromEntries(Object.entries(g).filter(([k, v]) => { const was = (e as any)[k]; return v !== was && encode(v) !== encode(was); })), ...(less.length ? { without: less } : {}) }; // (what a journal holds has bigints and bytes in it)
       return g as E;
     };
     return { get: async (key: string) => as(await j.get(key)), list: async () => { const l = await j.list(); return { ...l, entries: l.entries.map(as) }; } } as unknown as JournalStore;
@@ -648,8 +651,8 @@ export function createBackups(d: BackupDeps) {
     const byItself = k.place !== 'hand', must = (byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address)), leads = at.steps || plain ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
     if (!byItself && !must) return;
     if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }
-    const off = async () => { if (!entry) return; going.delete(entry.id); unheld.delete(entry.id); await keep((c) => ({ ...c, stopped: [entry.id, ...(c.stopped ?? [])].slice(0, 16) })); };
-    const inIt = async (b: Extract<Built, { ok: true }>) => !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
+    const off = async () => { if (!entry || (at.deploy && await notGone(entry.id))) return; going.delete(entry.id); unheld.delete(entry.id); await keep((c) => ({ ...c, stopped: [entry.id, ...(c.stopped ?? [])].slice(0, 16) })); };
+    const inIt = async (b: Extract<Built, { ok: true }>) => (!entry || Object.hasOwn(b.going, entry.id)) /* (as it goes: its place, its key and what it leads to can be there from an earlier transaction, I320) */ && !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
     if (!byItself) for (;;) {
       let how: Given; try { how = await byHand(); } catch (error) { await off(); throw error; }
       if (how === 'moved') return hold(entry, at);
@@ -665,6 +668,14 @@ export function createBackups(d: BackupDeps) {
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
     if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
+  }
+  /**
+   * I320: a deployment that goes on with the record of a refused one was stopped before it went. That record stays what it was: its transaction did go, so a restore must not
+   * leave it out (Kept.stopped), and no envelope says from here on that this one goes. false: there is no such record, or this one went.
+   */
+  async function notGone(id: string): Promise<boolean> {
+    const e = going.get(id), was = e && await (await d.deploys.recorded())?.get(e.key).catch(() => null); if (!e || was?.id !== id || !was.txIds?.length || e.txIds?.every((x) => was.txIds!.includes(x))) return false;
+    going.delete(id); unheld.delete(id); await vault.record<Going>('going', (g) => (g?.[id] ? without(g, id) : undefined)); look(); return true;
   }
   /**
    * I205: a place that the page cannot write to by itself. What nothing else could bring back (a new contract and its key, a payment, how far steps are) goes only once its person has
@@ -1055,7 +1066,7 @@ export function createBackups(d: BackupDeps) {
 
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
-    makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, stopKeeping,
+    makeBackup, restoreBackup, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, hold, beside,
 /** For takeOver(): '' when there is none. */
     code: async (): Promise<string> => (await read().catch(() => null))?.code ?? '',

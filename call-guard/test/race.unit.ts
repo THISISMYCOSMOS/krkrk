@@ -1,0 +1,47 @@
+// What the machine eye found when two situations met (test/measure/pairs.ts, docs/fixes/j-race.md): a deployment pressed again after a refusal and the device lost right after (I320), a file
+// that holds only a refused request (I321), several presses at once of a request whose end nobody had heard (I322), the note of a key on its way that another device cleared (I323), and a disk
+// that cannot be read while somebody asks how things stand (I324).      node test/race.unit.ts [part of a name]
+import './virtual-clock.ts';
+import assert from 'node:assert/strict';
+import { ACCOUNT, ACTS, KEY, OTHER, PayDevice, SPEC, World, block, codeOf, edit, expire, rejected, sentence, until, wait, type Act, type Fault, type Page } from './situations.fixture.ts';
+import { DEPLOY } from './situations.fixture.ts';
+import { held } from './deploy.fixture.ts';
+import { openBox } from '../portable/index.ts';
+import { X } from './situations.x.ts';
+import { node196 } from './transfer.fixture.ts';
+
+const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
+const act = (row: string): Act => ACTS.find((a) => a.row === row)!, cell = () => ({ say() {}, also() {}, limit() {}, hits: 0 }) as any;
+const begin = async (row: string, o: { settleMs?: number } = {}) => { const x = new X(act(row), cell()); if (o.settleMs) x.w.settleMs = o.settleMs; await x.start(); return x; };
+/** Another device of this person: it has the code and nothing else. */
+const there = async (x: X) => { const d = new PayDevice(x.w.bank), p = await x.w.page(d); x.w.disks.set(d, new Map()); const r = await p.s.restoreBackup(null, x.w.code); return { p, r }; };
+const envelope = async (x: X, text = x.w.p.shelf.text): Promise<any> => (await openBox(text, x.w.code)).payload;
+
+// ---------------------------------------------------------------- I320
+const REFUSED: [string, (x: X) => void][] = [
+  ['refused', (x) => { x.f.submit = () => { throw rejected(); }; }],
+  ['refused by the node', (x) => { x.f.submit = () => { throw node196(); }; }],
+  ['relayed, and said refused', (x) => { x.w.later(); x.f.relayed = () => { throw rejected(); }; }],
+];
+for (const [how, set] of REFUSED) test(`I320: a deployment ${how} and pressed again: what goes is in the envelope that is there, and the device can be lost at once`, async () => {
+  const x = await begin('deploy', { settleMs: 30_000 }), { w } = x; set(x); assert.equal((await x.press()).ok, false); x.calm();
+  const r = await x.press(); if (!r.ok) assert.equal(r.status, 'already-done', codeOf(r)); assert.equal(await w.p.allHeld(), w.p.went.length);
+  // before the page wrote anything about its end: the envelope of the hand-over is all that another device gets
+  const { p, r: back } = await there(x); assert.ok(back.ok, back.advice.text); block(w.io); await p.s.recover(); await x.end(p, 1);
+  const again = await x.a.press(w, p, 1); assert.ok(again.ok || again.advice.code === 'deployed', `pressed there: ${codeOf(again)}`); w.stop();
+});
+test('I320: pressed again and stopped before it goes: the envelope says again what is true, and the next press goes', async () => {
+  const x = await begin('deploy'), { w } = x; x.f.submit = () => { throw rejected(); }; await x.press(); x.calm(); const [first] = w.deploys, d1 = (await envelope(x)).deployments; assert.deepEqual(d1.map((e: any) => e.txIds), [[first.tx]]);
+  // the wallet takes the other account between the envelope and the hand-over: nothing goes, and an envelope that says so is there already
+  let puts = 0; w.p.shelf.during = () => { if (++puts === 1) x.f.account = 'c1'.repeat(32); }; const r = await x.press(); assert.equal(r.advice.code, 'other-account', codeOf(r)); assert.ok(puts >= 1); w.p.shelf.during = undefined; x.f.account = ACCOUNT;
+  await until('the envelope is right again', async () => { const [e, ...more] = (await envelope(x)).deployments ?? []; return !more.length && !!e?.refused && String(e.txIds) === first.tx; }, 5_000);
+  assert.ok((await x.press()).ok); await w.p.allHeld(); const { p, r: back } = await there(x); assert.ok(back.ok); await p.s.recover(); await x.end(p, 1); w.stop();
+});
+test('I320: stopped because its envelope could not be written: the record that did go is never taken for one that was stopped', async () => {
+  const x = await begin('deploy'), { w } = x; x.f.submit = () => { throw rejected(); }; await x.press(); x.calm(); const { id } = (await x.p.d.deploys.list()).entries[0];
+  w.p.shelf.mode = 'error'; const r = await x.press(); assert.equal(r.status, 'not-sent', codeOf(r)); w.p.shelf.mode = 'up'; const k: any = await x.p.s.vault.record('backup'); assert.ok(!k.stopped?.includes(id), 'a restore here would leave it out');
+  assert.ok((await x.press()).ok); await w.p.allHeld(); await x.end(); w.stop();
+});
+
+let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
+console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
