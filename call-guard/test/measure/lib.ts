@@ -34,9 +34,12 @@ export interface RunDef {
 }
 export interface Row { step: string; covers: string; commit: string; at: string; seconds: number; exit: number | string; counts: Counts; red?: string; void?: string; with?: Record<string, string>; cmd: string; out: string }
 
+/** The devnet that the steps talk to: test/measure/lace.ts's own (its proof server writes no log; node test/measure/lace.ts devnet), or with MEASURE_DEVNET=shared the one on 9944. */
+export const DEVNET_ENV: Record<string, string> = process.env.MEASURE_DEVNET === 'shared' ? {} : { INDEXER: 'http://127.0.0.1:18088/api/v4/graphql', NODE_URL: 'http://127.0.0.1:19944', PROOF: 'http://127.0.0.1:16300', PORT_MAP: '9944:19944,8088:18088,6300:16300', NODE_OPTIONS: `--import=${path.join(import.meta.dirname, 'ports.mjs')}` };
+
 /** Things of the machine and not of the product: the round says nothing. */
 const MACHINE: [RegExp, string][] = [
-  [/Custom error: 196/, 'the DUST of the test wallet was in use (Custom error: 196)'], [/ECONNREFUSED 127\.0\.0\.1:(9944|8088|6300|7799|3100|9335)/, 'a server of the devnet or of the test did not answer'],
+  [/Custom error: 196/, 'the DUST of the test wallet was in use (Custom error: 196)'], [/ECONNREFUSED 127\.0\.0\.1:(9944|8088|6300|19944|18088|16300|7799|3100|9335)/, 'a server of the devnet or of the test did not answer'],
   [/no devnet: /, 'no devnet'], [/ENOSPC/, 'no space on the disk'], [/browserType\.(launch|connectOverCDP)/, 'the browser did not start'],
 ];
 export const voidOf = (out: string) => MACHINE.find(([re]) => re.test(out))?.[1];
