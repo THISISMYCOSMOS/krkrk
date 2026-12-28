@@ -1,0 +1,20 @@
+  341.4s time: 10 calls saved, chain = device = 10; hand-over to saved: median 19.0 s, 18.0 to 20.7 s; Lace's answer to saved: median 1.1 s, most 1.1 s (10)
+  341.6s all right
+-- AFTER=0 ms after the password
+   68.1s #1 window: locator.waitFor: Target page, context or browser has been closed
+Call log:
+[2m : landed in 36.7 s; the wallet said null | 
+  133.5s #2 window: locator.waitFor: Target page, context or browser has been closed
+Call log:
+[2m : landed in 36.0 s; the wallet said null | 
+  200.2s #3 window closed (the button did not take it): landed in 30.7 s; the wallet said null | 
+  226.6s midproof: {"landed":3}
+  226.6s midproof: 3 calls saved, chain = device = 6; hand-over to saved: median 16.4 s, 15.8 to 17.8 s; Lace's answer to saved: median 1.1 s, most 1.1 s (3)
+  226.9s all right
+-- AFTER=400 ms after the password
+   62.2s #1 window: locator.waitFor: Target page, context or browser has been closed
+Call log:
+[2m : landed in 29.2 s; the wallet said null | 
+  122.3s #2 window: locator.waitFor: Target page, context or browser has been closed
+Call log:
+[2m : landed in 29.4 s; the wallet said null | 

@@ -16,7 +16,7 @@ const LANES: Record<string, { seed?: string; steps: string[][] }> = {
   wallet1: { seed: '1', steps: wallet(1, [m('12', 'install'), ['test/measure/lace.ts', 'empty'], m('05', 'feature:wallet-window', 'feature:precheck')]) }, wallet2: { seed: '2', steps: wallet(2, [m('07', 'app:bboard')]) }, wallet3: { seed: '3', steps: wallet(3, [m('07', 'app:battleship'), m('07', 'devnet')]) },
   lace: { steps: [m('06')] },
   cpu1: { steps: cpu(1, [m('01')]) }, cpu2: { steps: cpu(2, [m('03')]) }, cpu3: { steps: cpu(3, []) },
-  last: { steps: [m('11', 't3'), m('09'), ['test/done.ts']] },
+  last: { steps: [m('11', 't3'), m('09'), ['test/measure/results.ts'], ['test/done.ts']] },
 };
 const say = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 async function lane(name: string): Promise<void> {

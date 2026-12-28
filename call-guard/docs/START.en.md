@@ -9,7 +9,7 @@ For a Midnight browser DApp built by following the official guide (a server, a s
 - A device that holds no private data does not quietly start over.
 - It has people set up **a backup first**, before their first request is sent. When the device is lost, another one brings the data back.
 
-The aim is the **same** protection as a well-written hand-made implementation, without writing it. Not "better", and "the same" is not shown yet. On the fake chain 0.1.1-rc3 **failed** it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md), Korean): 3 of 165 cells. Two are fixed in rc4; one (state that was only on a lost device, no backup) cannot be fixed. rc4 was not yet measured when this package was made. The other evidence is [our own tests](START-DETAILS.en.md#tests).
+The aim is the **same** protection as a well-written hand-made implementation, without writing it. Not "better", and "the same" is not shown yet. Every version measured so far **failed** it (the last one was 0.1.1-rc5, [result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2.md), Korean). 0.2.0 has not been measured yet. State that was only on a lost device, with no backup, cannot be brought back. The other evidence is [our own tests](START-DETAILS.en.md#tests).
 
 ## The code (30 lines)
 

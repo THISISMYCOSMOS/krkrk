@@ -1,0 +1,66 @@
+# node test/backup-steps.ts, 2026-12-28, 4 cores shared with other jobs. base = f60e0d3 (rc5's backup code), call-guard = 0.2.0 at acff09d
+f60e0d3 (rc5) remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                      1018 (1104)  11
+  2 B start                            770 (790)  9
+  3 B restoreBackup                    766 (784)  13
+  4 B join                               8 (11)  0
+  5 B recover                            3 (3)  0
+  6 B press to hand-over                11 (13)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over     2542 (2665)  
+0.2.0 remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                       110 (177)  1
+  2 B start                            793 (958)  9
+  3 B restoreBackup                    141 (191)  1
+  4 B join                              14 (28)  0
+  5 B recover                           11 (59)  0
+  6 B press to hand-over                19 (41)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over     1076 (1314)  
+0.2.0 first, 8 runs: median ms (max), derivations
+  2 B start                            199 (253)  3
+  3 B restoreBackup                    164 (227)  1
+  4 B join                              10 (13)  0
+  5 B recover                            6 (14)  0
+  6 B press to hand-over                84 (111)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      466 (612)  
+# GAP=2500: the old device has ended before the new one starts
+f60e0d3 (rc5) remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                       999 (1082)  11
+  2 B start                            207 (238)  3
+  3 B restoreBackup                    506 (596)  5
+  4 B join                               9 (18)  0
+  5 B recover                            4 (14)  0
+  6 B press to hand-over                12 (20)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over     1733 (1805)  
+0.2.0 remind, 8 runs: median ms (max), derivations
+  1 A makeBackup                       108 (162)  1
+  2 B start                            199 (253)  3
+  3 B restoreBackup                    131 (214)  1
+  4 B join                              11 (15)  0
+  5 B recover                            8 (16)  0
+  6 B press to hand-over                19 (28)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      463 (619)  
+0.2.0 first, 8 runs: median ms (max), derivations
+  2 B start                            220 (336)  3
+  3 B restoreBackup                    171 (188)  1
+  4 B join                              12 (32)  0
+  5 B recover                            6 (30)  0
+  6 B press to hand-over               102 (135)  0
+    presses needed                       1 (1)  
+  all, end of outage to hand-over      523 (705)
+
+# The lab cell itself on the fake chain: node lab/cli.ts --bench --bench-cells S5.offline.backup-import,S3.wallet-reject.reopen --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020,cg-start-020-first --runs 5
+# 20 runs, none wrong, none stuck. Wall-clock ms of each run:
+  cg-start-020         S3.wallet-reject.reopen    [600, 581, 651, 589, 689]
+  cg-start-020         S5.offline.backup-import   [2173, 2098, 1898, 2036, 2083]
+  cg-start-020-first   S3.wallet-reject.reopen    [1359, 1303, 967, 770, 944]
+  cg-start-020-first   S5.offline.backup-import   [12082, 14829, 12497, 13597, 11643]
+# Why `first` takes so long there: device A and device B are one process. A was stopped but still finished its request, and the official
+# level store keeps ONE derived key per process, so the two devices push each other's key out. The same cell, 1 run each, key derivations counted:
+#   no pause after A is closed:   B opens in 7279 ms (83 derivations), importBackup 2723 ms (21); the run 12.4 s
+#   4 s pause after A is closed:  B opens in 225 ms (3 derivations), importBackup 233 ms (1)
+# Two real devices are two processes, so a person does not meet this.

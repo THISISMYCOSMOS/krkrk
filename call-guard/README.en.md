@@ -11,7 +11,7 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. When someone is about to send the same request again without knowing, it stops once and says so.
 
-**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". On the fake chain 0.1.1-rc3 **failed** it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2-LAB.md), Korean): 3 of 165 cells. Two are fixed in rc4; one (state that was only on a lost device, no backup) cannot be fixed. rc4 was not yet measured when this package was made. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
+**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". Every version measured so far **failed** it (the last one was 0.1.1-rc5, [result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2.md), Korean). 0.2.0 has not been measured yet. State that was only on a lost device, with no backup, cannot be brought back. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
@@ -128,8 +128,8 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 | Question | Result |
 |---|---|
 | Does the problem really happen? (without call-guard, 4 public apps, local chain) | 126 of 240 cut runs of the apps as they are went wrong. In 102 of them something landed twice. The test plays a person who presses again soon when no result shows |
-| Start path, local chain, Node | 5 of 5 cut calls saved, in the same acceptance round |
-| The same request after a reload, a locked wallet (local chain, Node, test wallet) | 0 unwanted double landings in 35 runs. Run by the people who wrote the fix |
+| Start path, local chain, Node (rc3 candidate) | 5 of 5 cut calls saved, in the same acceptance round |
+| The same request after a reload, a locked wallet (rc3 candidate, local chain, Node, test wallet) | 0 unwanted double landings in 35 runs. Run by the people who wrote the fix |
 | Public test network Preview (0.1.0-rc4, before the start path) | Of 12 cut runs, 10 saved and 2 dropped (their transactions never landed). 0 wrong saves |
 
 **Not done yet**
