@@ -34,6 +34,20 @@ function text(x: unknown, seen: Set<object>): string {
   } finally { seen.delete(x); }
 }
 
+/**
+ * I313: the arguments as they are at the press. The call is built, proved and journaled later, and an app may go on with its objects meanwhile: what
+ * goes has to be what the journal names. Lists, plain objects and bytes are copied (what text() can tell apart); anything else stays what the app gave.
+ */
+export function asPressed<T>(x: T, seen = new Map<object, unknown>()): T {
+  if (typeof x !== 'object' || x === null) return x;
+  const had = seen.get(x); if (had !== undefined) return had as T;
+  const keep = <C extends object>(c: C): C => { seen.set(x, c); return c; };
+  if (ArrayBuffer.isView(x)) return (x instanceof Uint8Array ? keep(Uint8Array.prototype.slice.call(x)) : 'BYTES_PER_ELEMENT' in x ? keep((x as any).slice()) : x) as T; // (Buffer's own slice() is no copy)
+  if (Array.isArray(x)) { const c = keep([] as unknown[]); for (const v of Array.from(x)) c.push(asPressed(v, seen)); return c as T; }
+  const proto = Object.getPrototypeOf(x); if (proto !== null && Object.getPrototypeOf(proto) !== null) return x;
+  const c = keep(Object.create(proto)); for (const k of Object.keys(x)) c[k] = asPressed((x as Record<string, unknown>)[k], seen); return c;
+}
+
 /** One request on a private state: its circuit, and the text of circuit and arguments (null: they cannot be told apart, or are not known). */
 export interface Request { circuitId: string; text: string | null }
 /**

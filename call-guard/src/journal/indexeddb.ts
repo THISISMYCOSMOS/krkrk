@@ -17,6 +17,9 @@ const abort = (t: IDBTransaction) => { try { t.abort(); } catch { /* finished */
 const idOf = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const noId = (key: string) => new JournalUnreadableError(key, new Error('its record has no #id field (written with every entry), so whose call it is cannot be checked'));
 
+/** I314: another page that deletes the database or brings it to a new version does not wait for this connection. (The next use of it opens it again, or says why not.) */
+const yields = (db: IDBDatabase) => { db.onversionchange = () => db.close(); return db; };
+
 /** reopenable(): how long opening the database again may take. A deletion waiting for this connection holds it back. */
 const REOPEN_MS = 2_000;
 
@@ -36,7 +39,7 @@ export class IndexedDbJournalStore implements JournalStore {
     this.db = new Promise((ok, bad) => {
       const r = idb.open(dbName, 1);
       r.onupgradeneeded = () => { r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };
-      r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+      r.onsuccess = () => ok(yields(r.result)); r.onerror = () => bad(r.error);
     });
     this.k = this.db.then(async (db) => {
       // Salt: created once, inside one transaction (add fails if another tab created it first).
@@ -83,9 +86,29 @@ export class IndexedDbJournalStore implements JournalStore {
     } finally { clearTimeout(timer); open?.close(); }
   }
   private async tx(mode: IDBTransactionMode) {
-    const db = await this.db;
-    const t = db.transaction(ENTRIES, mode, { durability: 'strict' } as any);
+    const start = (db: IDBDatabase) => db.transaction(ENTRIES, mode, { durability: 'strict' } as any);
+    let t: IDBTransaction;
+    try { t = start(await this.db); }
+    catch (err) { if ((err as Error)?.name !== 'InvalidStateError') throw err; t = start(await (this.opening ??= this.again().finally(() => { this.opening = undefined; }))); }
     return { t, s: t.objectStore(ENTRIES) };
+  }
+  private opening: Promise<IDBDatabase> | undefined;
+  /**
+   * I314: the browser may close a connection at any time (storage under pressure, a page that slept: Safari), and until a reload every use of it
+   * failed. It is opened again, only as the one it was: a page whose site data was cleared goes on after a reload, or an empty journal would let
+   * a request go twice, and its entries would be sealed with a key no reload can make again (I31).
+   */
+  private async again(): Promise<IDBDatabase> {
+    const no = (why: string, cause?: unknown) => new Error(`call-guard: ${why}; reload this page`, { cause }); let made = false;
+    const db = await new Promise<IDBDatabase>((ok, bad) => {
+      const r = this.idb.open(this.name, 1);
+      r.onupgradeneeded = () => { made = true; r.transaction!.abort(); }; // nothing is made here
+      r.onsuccess = () => ok(yields(r.result));
+      r.onerror = (ev) => { (ev as any).preventDefault?.(); bad(made ? no('the journal database is gone (site data cleared?)') : r.error?.name === 'VersionError' ? no('the journal database was opened by a newer version of this app', r.error) : r.error); };
+    });
+    await this.k; const salt = await req(db.transaction(META).objectStore(META).get('salt'));
+    if (salt !== this.salt) { db.close(); throw no('the journal database was cleared and made again by another page'); }
+    this.db = Promise.resolve(db); return db;
   }
   /** Decrypt a box read under key, with the #id record read beside it. Unreadable unless it decrypts to an entry for
    *  this key whose id the #id record holds (the id put/remove check). */

@@ -96,9 +96,10 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   // reopenable() itself: it never makes the database, never hangs behind a deletion, looks at the entry it is asked about
   const s7 = new IndexedDbJournalStore('f7-r', PW); await s7.create({ ...e, id: 'r1' });
   assert.deepEqual([await s7.reopenable(), await s7.reopenable(key, 'r1')], [null, null]); assert.match((await s7.reopenable(key, 'other'))!, /does not hold this entry/); assert.match((await s7.reopenable('00', 'r1'))!, /does not hold this entry/);
-  const del = indexedDB.deleteDatabase('f7-r'); await new Promise<void>((ok) => { del.onblocked = () => ok(); }); // waits for s7's connection
+  const own = await new Promise<IDBDatabase>((ok, bad) => { const r = indexedDB.open('f7-r'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); // a page of an older version: it does not let go (I314)
+  const del = indexedDB.deleteDatabase('f7-r'); await new Promise<void>((ok) => { del.onblocked = () => ok(); }); // waits for that page's connection
   const t0 = performance.now(); assert.match((await s7.reopenable(key, 'r1'))!, /could not be opened again within 2 s/); assert.ok(performance.now() - t0 < 4_000);
-  const own: IDBDatabase = await (s7 as any).db; own.close(); await new Promise<void>((ok) => { del.onsuccess = () => ok(); }); await new Promise((r) => setTimeout(r, 20));
+  own.close(); await new Promise<void>((ok) => { del.onsuccess = () => ok(); }); await new Promise((r) => setTimeout(r, 20));
   assert.match((await s7.reopenable(key, 'r1'))!, /is gone/); assert.ok(!(await indexedDB.databases()).some((d) => d.name === 'f7-r'), 'looking made the database again');
   console.log('ok ACCEPTANCE-RC3 #7 reopenable(): null / another entry / a deletion in progress (2 s at most) / the database gone (and not made again by looking)');
 }

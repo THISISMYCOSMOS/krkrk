@@ -327,7 +327,7 @@ export class FileJournalStore implements JournalStore {
     // it may be anywhere between its check and its write: only its end frees this one. One that stood still for hours too, where it is sure that it is there (I263)
     if (who === 'alive' && (!frozen || surelyAlive(r))) return false;
     if (now - r.at > staleMs) return true;
-    return r.at < now - uptime() * 1000; // taken before the last boot
+    return r.host === this.me.host && r.at < now - uptime() * 1000; // taken before the last boot, which says nothing about a lock of another machine (I312)
   }
 
   /** What a process that ended in the middle left in the folder: claims on a lock (changeLock), files that were never given their name. */
