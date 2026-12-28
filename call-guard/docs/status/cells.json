@@ -987,7 +987,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.a-over]",
-   "says": "ok > (opened: nothing) > (the write is refused)"
+   "says": "ok > (opened: authority-replaced) > (the write is refused)"
   },
   "b.key.a-nfc": {
    "status": "never",
@@ -3949,7 +3949,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.a-over]",
-   "says": "ok > (opened: nothing) > (the write is refused)"
+   "says": "ok > (opened: authority-replaced) > (the write is refused)"
   },
   "n.key.a-nfc": {
    "status": "kept",

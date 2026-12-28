@@ -292,7 +292,7 @@
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.unit.ts` `[b.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
-| 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: nothing) > (the write is refused)` | `situations.unit.ts` `[b.key.a-over]` |
+| 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: authority-replaced) > (the write is refused)` | `situations.unit.ts` `[b.key.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 "옮겨 오기" 줄에서 봐요 `start/index.ts :: deviceSecret` |  |
 
 ### 브라우저 시작 길: 이체
@@ -862,7 +862,7 @@
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.node.unit.ts` `[n.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.node.unit.ts` `[n.key.a-types]` |
-| 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: nothing) > (the write is refused)` | `situations.node.unit.ts` `[n.key.a-over]` |
+| 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: authority-replaced) > (the write is refused)` | `situations.node.unit.ts` `[n.key.a-over]` |
 | 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: authority-replaced) > (told: authority-replaced)` | `situations.node.unit.ts` `[n.key.a-nfc]` |
 
 ### Node 길: 이체
