@@ -3,19 +3,19 @@
 // a read that was answered is not made again while it starts, and somebody hears when it takes long. Once it has started, every read goes straight through.
 import type { ChainReader } from '../src/browser.ts';
 
-/** ms: for all reads of the start together. sayMs: after that long wait() is told, once. */
+/** ms: for all reads of the start together, sayMs: after that long wait() is told, once; both of the time an answer was waited for (I327: what this device works itself in between is not the network's silence). */
 export function firstReads(chain: ChainReader, o: { ms: number; sayMs: number; wait: () => void }) {
-  let till = Infinity, over = false, silent = false, said: ReturnType<typeof setTimeout> | undefined; const kept = new Map<string, unknown>();
+  let used = 0, open = 0, from = 0, told = false, over = false, silent = false, said: ReturnType<typeof setTimeout> | undefined; const kept = new Map<string, unknown>();
   const read = async <T>(what: string | null, ask: () => Promise<T>): Promise<T> => {
     if (over) { const x = await ask(); silent = false; return x; }
     if (what !== null && kept.has(what)) return kept.get(what) as T;
-    if (till === Infinity) { till = performance.now() + o.ms; said = setTimeout(() => { if (!over) o.wait(); }, o.sayMs); }
     let t: ReturnType<typeof setTimeout> | undefined; const late = () => { silent = true; return new Error('call-guard/start: no answer in time', { cause: new TypeError('fetch failed') }); };
-    const left = till - performance.now(); if (left <= 0) throw late();
+    const left = o.ms - used - (open ? performance.now() - from : 0); if (left <= 0) throw late();
+    if (!open++) { from = performance.now(); if (!told) said = setTimeout(() => { told = true; if (!over) o.wait(); }, Math.max(0, o.sayMs - used)); }
     try {
       const x = await Promise.race([ask(), new Promise<never>((_, no) => { t = setTimeout(() => no(late()), left); })]);
       if (what !== null) kept.set(what, x); return x;
-    } finally { clearTimeout(t); }
+    } finally { clearTimeout(t); if (!--open) { used += performance.now() - from; clearTimeout(said); } }
   };
   return {
     // (looked up at each call, and only there when the app's reader has it: a reader without identity() is another kind of reader)

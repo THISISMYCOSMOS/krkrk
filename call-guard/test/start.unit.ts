@@ -717,7 +717,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   const pdl = new PendingCallError({ id: 'p1', circuitId: 'vote', scope: COIN }, 'x', { key: 'k', outcome: 'conflict', reason: 'double-landing', detail: 'both', ms: 1, journal: 'kept' } as any);
   assert.deepEqual([e(pdl).advice.code, e(pdl).sendAgain], ['double-landing', false]);
   // ACCEPTANCE-RC3: a settle that threw (fault), and why nothing was sent
-  assert.deepEqual(['VaultNetworkError', 'VaultConfigError', 'PrivateStateDecryptionError', 'VaultOfflineError', 'TypeError'].map((fault) => o('offline', { fault })[0]), ['store-other-network', 'app-config', 'device-secret-changed', 'offline', 'offline']);
+  assert.deepEqual(['VaultNetworkError', 'VaultConfigError', 'PrivateStateDecryptionError', 'VaultOfflineError', 'TypeError'].map((fault) => o('offline', { fault })[0]), ['store-other-network', 'app-config', 'device-secret-changed', 'offline', 'checking'] /* (I327: whatever threw, it was not the chain's silence) */);
   assert.deepEqual(o('pending', { fault: 'VaultNetworkError' }), ['checking', false], 'only for a settle that did not run to its end'); assert.deepEqual(o('offline', { reason: 'invariant' }), ['stopped', false]);
   const nse = (cause: unknown) => { const r = e(new NotSentError('x', { cause })); return [r.status, r.advice.code, r.sendAgain]; };
   assert.deepEqual(nse(new V.VaultOfflineError('get')), ['not-sent', 'network-down', true]); assert.deepEqual(nse(new V.VaultConfigError('x')), ['not-sent', 'app-config', false]); assert.deepEqual(nse(new V.VaultStateMissingError('k', false, null)), ['not-sent', 'state-missing', false]);

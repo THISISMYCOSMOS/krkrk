@@ -43,7 +43,7 @@ const MUTATIONS: Mutation[] = [
   one('G10', 'I200', '비공개 데이터가 없는 요청이 첫 백업을 안 기다림', FIRST, B, "(plain ? !(byItself ? k.auto : k.holds) : byItself", "(plain ? false : byItself"),
   one('G11', 'I200', '백업 준비를 묻지 않고 비공개 데이터가 없는 요청을 보냄', FIRST, S, "await backups.gate(slot ? {", "if (slot) await backups.gate(slot ? {"),
   { id: 'G12', rule: 'I200', name: '봉투에 그 요청이 없는데, 있는지 안 봄', tests: FIRST, patches: [{ file: B, from: "if (entry) { going.set(", to: "if (entry && !plain) { going.set(" }, { file: B, from: "(!plain || b.open.includes(entry!.id))", to: "true" }] },
-  { id: 'G13', rule: 'I200', name: "봉투 없이 간 요청의 결과에 'behind'가 없음", tests: FIRST, patches: [{ file: B, from: "if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);", to: "if (!plain) behind.add(slot!);" }, { file: B, from: "plainBehind.set(e.id, e); }", to: "; }" }] },
+  { id: 'G13', rule: 'I200', name: "봉투 없이 간 요청의 결과에 'behind'가 없음", tests: FIRST, patches: [{ file: B, from: "if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);", to: "if (!plain) behind.add(slot!);" }, { file: B, from: "if (e.privateStateId === '') plainBehind.set(e.id, e); else behind.add", to: "if (e.privateStateId === '') ; else behind.add" }] },
   one('G14', 'I169, I200', '알린 뒤에도 봉투에 남겨 둠', FIRST, B, "(r.held.length || (itself && k?.open?.length) ? null", "(r.held.length ? null"),
   one('G15', 'I161', '보내기 전에 기록을 못 읽었는데 "보냈는지 모름"이라 함', ['test/situations.unit.ts b.plain.s-fail'], S, "const error = begun ? thrown : unsent(thrown);", "const error = thrown;"),
   // I199: the account is asked again

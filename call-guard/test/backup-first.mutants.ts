@@ -20,7 +20,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 
 // fastest first
-const TESTS = ['test/strict.unit.ts', 'test/slow.unit.ts', 'test/backup-two.unit.ts', 'test/backup-first.unit.ts'];
+const TESTS = ['test/press-cost.unit.ts', 'test/strict.unit.ts', 'test/slow.unit.ts', 'test/backup-two.unit.ts', 'test/backup-first.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
@@ -30,7 +30,7 @@ const one = (id: string, rule: string, name: string, file: string, from: string,
 
 const MUTATIONS: Mutation[] = [
   one('F1', 'I160', "계정의 열쇠를 두지 않고 쓸 때마다 새로 만듦", B, "if (sealing?.id === id) return sealing;\n    if (drawing?.id !== id) { const key = d.keys.get().catch(() => null).then(async (k) => (k?.id === id ?", "if (drawing?.id !== id) { const key = d.keys.get().catch(() => null).then(async (k) => (false ?"),
-  one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    const why = await notReady(at.address, !!at.deploy || !!at.plain);\n", "    return;\n    const why = await notReady(at.address, !!at.deploy || !!at.plain);\n"),
+  one('F2', 'I161', "백업이 준비되지 않아도 요청을 보냄", B, "    if (!d.first) return;\n    const k = await read(), why = await notReady(at.address, !!at.deploy || !!at.plain, k);\n", "    return;\n    const k = await read(), why = await notReady(at.address, !!at.deploy || !!at.plain, k);\n"),
   one('F3', 'I161', "코드를 확인하지 않아도 준비됐다고 봄", B, "if (!k.confirmed) return { code: 'backup-first', what: 'confirmFirst' };", ""),
   one('F4', 'I161', "열린 요청을 이어 가는 누름까지 막음", B, "if (!open) throw stop(why, why.what !== 'notWritten');", "throw stop(why, why.what !== 'notWritten');"),
   one('F5', 'I162', "첫 봉투가 안 쓰였는데도 보냄", B, "(byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address))", "d.strict !== false"),
@@ -43,7 +43,7 @@ const MUTATIONS: Mutation[] = [
   one('F12', 'I163', "버전을 비교하지 않고 씀", P, "await at.put(id, text, version, ", "await at.put(id, text, undefined, "),
   one('F13', 'I163', "다른 기기가 이어 하는 것을 알고도 보냄", B, "if (k?.other) { if (k.other === 'gone') await heardGone(); return elsewhere(k); }", ""),
   one('F14', 'I163', "뒤 판이 만든 봉투를 덮어씀", B, "if (o?.format === 'call-guard-backup' && o.v !== 2) return 'other';", ""),
-  one('F15', 'I163', "돌아온 옛 봉투를 지금 것으로 봄", P, "state: mine && await d.known() === mine ? 'on' : 'empty'", "state: 'on'"),
+  one('F15', 'I163', "돌아온 옛 봉투를 지금 것으로 봄", P, "state: mine && known === mine ? 'on' : 'empty'", "state: 'on'"),
   one('F16', 'I164', "그 자리에 쓴 것이 아닌 봉투를 복구함", B, "if (o.writer?.place !== id) throw new StoreError(", "if (false as boolean) throw new StoreError("),
   one('F17', 'I164', "저장소에서 복구한 뒤 제 봉투를 두지 않음", B, "await written(at); told = '\\0'; look();\n    // the other", "told = '\\0'; look();\n    // the other"),
   one('F18', 'I165', "일곱째 묶음도 물음 (검사용 글자)", B, "[0] % 6; while", "[0] % 7; while"),
@@ -67,7 +67,7 @@ const MUTATIONS: Mutation[] = [
   one('F37', 'I162', "조용한 쓰기가 닿지 않는 저장소에 쉬지 않고 물음", B, "if (tidy && !wrote && soon > 0) later = setTimeout(look, soon);", "if (tidy) later = setTimeout(() => { stock?.again(); look(); }, Math.max(0, soon));"),
   one('F38', 'I195', "그사이 다른 기기가 쓴 봉투를 지움", P, "await del(id, now.version)", "await del(id, undefined)"),
   { id: 'F39', rule: 'I195', name: "누구의 봉투인지 보지 않고 지움", patches: [{ file: P, from: "return now === 'off' ? true : now;\n        seen = null; if", to: "{ await del(id, undefined); return true; }\n        seen = null; if" }, { file: B, from: "if (k.other === 'device') return say({ code: 'changed-elsewhere', what: 'notYours' });", to: "" }] },
-  one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "if (o?.privateStateId !== undefined) await backups.sure({ address: o.contractAddress }); else if", "if (o?.privateStateId !== undefined) {} else if"),
+  one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress }) : ", "const heard = o?.privateStateId !== undefined ? undefined : "),
   one('F41', 'I197', "배포가 증명과 지갑 창 뒤에야 멈춤", S, "if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy", "return (env.buildDeploy"),
   one('F42', 'I197', "서명 키 바꾸기가 지갑 창 뒤에야 멈춤", S, ", ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),", ","),
   one('F43', 'I197', "이체가 지갑 창 뒤에야 멈춤", S, "await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true });", "await backups.gate({ deploy: true, again: true });"),
@@ -87,7 +87,7 @@ const MUTATIONS: Mutation[] = [
   one('F59', 'I195', "다른 탭이 쓰는 사이의 빈자리를 없어진 백업으로 봄", B, "if (s === 'gone') return alone(async () => { const now = await ask(); await verdict(now, at); return now; }, at);", ""),
   one('F60', 'I51', "지운 백업에 다 들어 있다고 봄", B, "'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) }", "'left', 'place') }"),
   one('F61', 'I162', "비공개 데이터가 없는 단계가 백업보다 먼저 감", B, "!!d.strict) || fresh || !!at.steps || (plain", "!!d.strict) || fresh || (plain"),
-  one('F62', 'I197', "다시 누른 단계의 새 거래가 지갑 창 뒤에야 멈춤", S, "else if (openStep) await backups.sure({ deploy: true });", ""),
+  one('F62', 'I197', "다시 누른 단계의 새 거래가 지갑 창 뒤에야 멈춤", S, " : openStep ? await backups.nearly({ deploy: true }) : undefined;", " : undefined;"),
   one('F63', 'I162', "단계의 결과가 백업이 밀렸다고 말하지 않음", S, "return r.ok && last?.backup ? { ...r, backup: last.backup } : r;", "return r;"),
   // a request waits for its envelope unless the app says strict: false (I248, I249)
   one('F65', 'I248', "저장소가 없어도 지갑에 먼저 물음", B, "must = itself && (d.strict !== false || !!at.deploy || none);", "must = itself && (!!d.strict || !!at.deploy || none);"),
@@ -109,6 +109,13 @@ const MUTATIONS: Mutation[] = [
   one('F94', 'I296', 'the silence of the old store counts as the folder\'s', B, "{ store: meter(), window: meter() }", "((one) => ({ store: one, window: one }))(meter())"),
   one('F95', 'I206', 'close() goes round for ever while a place answers and takes nothing', B, "last = performance.now() >= end;", "last = end < 0;"),
   one('F96', 'I165', 'the backup button does not show the code again', B, "if (b.confirmed && !w && !other) await o.showCode?.", "if (b.confirmed && !b) await o.showCode?."),
+  // what a press costs (I326)
+  one('F97', 'I326', 'the record of the store is read in a visit of its own at every look', V, "if (ours === undefined || lies !== ours) await readHeader(); } };", "await readHeader(); } };"),
+  one('F98', 'I197', 'the proof does not wait for what the store says', S, "await heard().catch((e) => { no = { e }; throw e; }); return", "return"),
+  one('F99', 'I326', 'the call is not worked out before the store has answered', B, "if (its.length && !stores.store!.apart && !none && !failing) {", "if (false as boolean) {"),
+  one('F100', 'I326', 'a look that began before a write says what is there after it', P, "if (began === turn) seen = x;", "seen = x;"),
+  one('F101', 'I91', 'right before the wallet: nobody looks whether the envelope has this request', B, "goes.every((e) => k?.open?.includes(e.id) && inAuto(k, e))", "goes.length > 0"),
+  one('F102', 'I290', 'noted as held, though this device has another name since', B, "c.place === k.place && c.device === b.device ?", "c.place === k.place ?"),
 ];
 
 

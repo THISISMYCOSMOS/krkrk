@@ -891,7 +891,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const named = (why: string, cause?: unknown) => Object.assign(new Error(`call-guard/start: ${why}`, cause === undefined ? undefined : { cause }), { name: 'ContractNotFoundError' });
     for (const end = performance.now() + (t.contractWaitMs ?? 30_000); ;) {
       let state: unknown;
-      try { state = await answered(reads.ask(async () => pdp.queryContractState(address)), 'whether the contract is there', Math.max(1, Math.min(end - performance.now(), reads.silent() ? 2_000 : t.startMs ?? 10_000))); }
+      try { state = await answered(reads.ask(async () => pdp.queryContractState(address)), 'whether the contract is there', reads.silent() ? 2_000 : t.startMs ?? 10_000); } // (I327: each ask has its own time, also the last one)
       catch (error) { if ((error as Error | undefined)?.name === 'InvalidArgumentError') throw named(`contractAddress is not a contract address (${String((error as Error).message).slice(0, 80)})`, error); throw error; }
       if (state !== null && state !== undefined) return;
       const left = end - performance.now(); if (left <= 0) throw named('no contract is deployed at contractAddress on this network');

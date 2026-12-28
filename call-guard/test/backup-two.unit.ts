@@ -76,7 +76,8 @@ test('2 without a backup since before the other device took over: stopped all th
   assert.equal((await a.continueWithout()).code, 'backup-without'); assert.equal(said(await ca.vote('2')), 'ok'); await wait(50);
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await (await join(b)).vote('b')), 'ok'); const n = sent(io).length;
   assert.equal(said(await ca.vote('3')), STOP.other); assert.equal(sent(io).length, n);
-  p.shelf.mode = 'error'; assert.equal(said(await ca.vote('3')), STOP.other, 'kept, with the store down'); a.stop(); const a2 = await p.open(d); assert.equal(said(await (await join(a2)).vote('3')), STOP.other, 'and in a new page'); assert.equal(sent(io).length, n); a2.stop(); b.stop();
+  p.shelf.mode = 'error'; assert.equal(said(await ca.vote('3')), STOP.other, 'kept, with the store down'); a.stop(); const a2 = await p.open(d); assert.equal(said(await (await join(a2)).vote('3')), STOP.other, 'and in a new page'); a2.stop();
+  const a3 = await p.open(d, { store: false }); assert.equal(said(await (await join(a3)).vote('3')), STOP.other, 'and in a page that was given no store to ask (F30)'); assert.equal(sent(io).length, n); a3.stop(); b.stop();
 });
 test('2 another place for the backups of a device that was taken over from: told first as well', async () => {
   for (const way of ['file', 'window'] as const) {
