@@ -10,7 +10,7 @@ import { COLS, EXTRA, LATE, NEVER, PATHS, ROOTS, ROWS, SAME, testOf } from './ta
 const HERE = new URL('./', import.meta.url), ROOT = new URL('../../', HERE), CELLS = new URL('cells.json', HERE);
 const text = (f: string) => { const u = new URL(f, ROOT); return existsSync(u) ? readFileSync(u, 'utf8') : null; };
 export type Status = 'kept' | 'never' | 'limit' | 'red' | 'blank' | 'unmeasured';
-export interface CellRow { status: Status; test?: string; line?: string; says?: string; also?: string[]; why?: string; at?: string; limit?: string; silent?: 'loss' | 'double'; root?: string; same?: string }
+export interface CellRow { status: Status; test?: string; line?: string; says?: string; also?: string[]; why?: string; at?: string; limit?: string; silent?: 'loss' | 'double'; root?: string; same?: string; /** A blank that a session's run fills (test/done.ts measured()). */ by?: string[] }
 export interface Table { made: string; cells: Record<string, CellRow> }
 
 /** The lines the tests print. */
@@ -35,7 +35,7 @@ export function build(ran: Record<string, CellRow>): Record<string, CellRow> {
     else cells[id] = { status: 'blank', why: '시험이 없어요' };
   }
   for (const [id, c] of Object.entries(cells)) if (c.same) { const o = cells[c.same]; cells[id] = { ...o, same: c.same, why: c.why }; }
-  for (const [id, e] of Object.entries(EXTRA)) cells[id] = 'blank' in e ? { status: 'blank', why: e.blank } : { status: 'kept', test: e.test, line: e.line };
+  for (const [id, e] of Object.entries(EXTRA)) cells[id] = 'blank' in e ? { status: 'blank', why: e.blank, by: e.by } : { status: 'kept', test: e.test, line: e.line };
   return cells;
 }
 /** What in the table does not hold together. */

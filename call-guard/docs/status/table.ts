@@ -38,13 +38,13 @@ export const SAME: Record<string, [string, string]> = {
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [
 ];
 /** Things late defects were found in that are no action of a person or an app: the claims, the measuring tools, the tools beside the library. `line`: a text of the check's own ok line. */
-export const EXTRA: Record<string, { what: string; test: string; line: string } | { what: string; blank: string }> = {
+export const EXTRA: Record<string, { what: string; test: string; line: string } | { what: string; blank: string; by: string[] }> = {
   'x.docs.claims': { what: '문서의 숫자·링크·설치 줄이 코드와 기록에 맞음', test: 'test/docs.check.ts', line: 'console.log(' },
   'x.docs.run': { what: '문서의 START 예시가 그대로 돌아감', test: 'test/docs.run.unit.ts', line: 'console.log(' },
   'x.docs.node': { what: '문서의 Node 예시(START-NODE, REFERENCE의 조각)가 그대로 돌아감', test: 'test/docs.node.unit.ts', line: 'run as it stands: done, refused, not sent' },
   'x.node.procs': { what: 'Node: 프로세스를 요청의 쓰기마다 kill -9로 죽이고, 셋이 함께 쓰고, 멈췄다 깨움', test: 'test/node.procs.unit.ts', line: 'killed with SIGKILL before a write of a request' },
   'x.node.power': { what: 'Node: 요청 도중에 전원이 끊김(디스크 그림)', test: 'test/powercut.node.ts', line: 'power cuts (' },
-  'x.docs.brag': { what: '문서가 잰 것보다 크게 말하지 않음', blank: '사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요' },
+  'x.docs.brag': { what: '문서가 잰 것보다 크게 말하지 않음', blank: '기준 9의 독자가 봐요. 그 기록이 차면 찬 칸으로 세요. 문장이 크게 말하는지 보는 기계 검사는 없어요', by: ['9:reader'] },
   'x.tool.audit': { what: 'audit: 놓침과 잘못 짚음', test: 'test/audit.unit.ts', line: 'C-call-no-journal' },
   'x.tool.flow': { what: 'flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음', test: 'test/flow.run.ts', line: 'console.log(' },
   'x.tool.lab': { what: 'lab: 끊은 칸이 정말 끊겼는지 스스로 봄', test: 'test/lab/injection.unit.ts', line: 'console.log(' },

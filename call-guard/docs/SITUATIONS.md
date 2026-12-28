@@ -1256,7 +1256,7 @@
 | `x.docs.node` | 문서의 Node 예시(START-NODE, REFERENCE의 조각)가 그대로 돌아감 | 지킴 | `test/docs.node.unit.ts` "run as it stands: done, refused, not sent" |
 | `x.node.procs` | Node: 프로세스를 요청의 쓰기마다 kill -9로 죽이고, 셋이 함께 쓰고, 멈췄다 깨움 | 지킴 | `test/node.procs.unit.ts` "killed with SIGKILL before a write of a request" |
 | `x.node.power` | Node: 요청 도중에 전원이 끊김(디스크 그림) | 지킴 | `test/powercut.node.ts` "power cuts (" |
-| `x.docs.brag` | 문서가 잰 것보다 크게 말하지 않음 | 빈칸. 사람이 읽어서 봐요(기준 12와 16). 문장이 크게 말하는지 보는 기계 검사는 없어요 |  |
+| `x.docs.brag` | 문서가 잰 것보다 크게 말하지 않음 | 빈칸. 기준 9의 독자가 봐요. 그 기록이 차면 찬 칸으로 세요. 문장이 크게 말하는지 보는 기계 검사는 없어요 |  |
 | `x.tool.audit` | audit: 놓침과 잘못 짚음 | 지킴 | `test/audit.unit.ts` "C-call-no-journal" |
 | `x.tool.flow` | flow: 들어간 호출을 다시 보내지 않음, 거짓 "완료"가 없음 | 지킴 | `test/flow.run.ts` "console.log(" |
 | `x.tool.lab` | lab: 끊은 칸이 정말 끊겼는지 스스로 봄 | 지킴 | `test/lab/injection.unit.ts` "console.log(" |
