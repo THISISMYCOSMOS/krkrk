@@ -158,7 +158,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 { // F27: the indexer takes the connection and says nothing: the join of docs/START-NODE.md (cg.join, cg.joinAsNew) ends by itself with a sentence, and leaves nothing behind
   const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, never = new Promise<never>(() => {}), io = dirWorld(w.world);
   for (const [what, env, more] of [['whether the contract is there', {}, { providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: () => never } } as any }], ['its state', { find: () => never }, {}]] as const) {
-    const s = await openNode({ ...w, env: { ...env, timing: { contractWaitMs: 60 } } as any }, { ...o, ...more }), t = performance.now();
+    const s = await openNode({ ...w, env: { ...env, timing: { contractWaitMs: 60, startMs: 400 } } as any }, { ...o, ...more }), t = performance.now();
     for (const j of [await s.joinAsNew(SPEC, { votes: 0 }), await s.join(SPEC)]) { assert.ok(!j.ok, what); if (!j.ok) assert.ok(['network-down', 'state-missing'].includes(j.advice.code), `${what}: ${j.advice.code}`); }
     assert.ok(performance.now() - t < 3_000, what); await s.close();
   }
@@ -173,7 +173,7 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
 { // I302: news of a request that was cut off comes once, and `recovered` has all of it, whatever this start still had to do
   for (const how of ['landed', 'open'] as const) for (const reads of [true, false]) {
     const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }; let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); writeFileSync(path.join(w.world, 'hold'), '');
-    assert.equal(said(await (await again(s)).callTx.vote()), 'waiting checking'); await s.close(); rmSync(path.join(w.world, 'hold')); if (how === 'landed') block(dirWorld(w.world));
+    assert.equal(said(await (await again(s)).callTx.vote()), 'waiting checking'); await s.close(); if (how === 'landed') { rmSync(path.join(w.world, 'hold')); block(dirWorld(w.world)); } // (open: what is sent again does not land either)
     const heard: string[] = [], log = (rs: readonly any[]) => { for (const r of rs) if (r.advice.kind === 'show') heard.push(r.advice.code); }; let back = false, soon = 0;
     s = await openNode({ ...w, env: { timing: { watchMinMs: 20 } } }, { ...o, onChange: (rs) => { if (!back) soon++; log(rs); } }); back = true; assert.equal(soon, 0, 'nothing before the app has the session');
     if (reads) { assert.deepEqual(s.recovered.map((r) => r.advice.code), [how === 'landed' ? 'saved' : 'checking']); log(s.recovered); } await new Promise((r) => setTimeout(r, 150));

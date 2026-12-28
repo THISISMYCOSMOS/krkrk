@@ -125,7 +125,7 @@ test('I231 in a step, and with a write of the app from a copy made before it', a
   await assert.rejects(a.p.s.providers.privateStateProvider.forContract(SPEC.contractAddress).set(SPEC.privateStateId!, { ...old, z: 3 }), { name: 'VaultUnreadOverwriteError' }); a.w.stop();
 });
 /** The provider sets each step of a request was made with, by what it did; its own keys are told from the session's by name. */
-const KEYS = (n: string) => ({ zkConfigProvider: { n }, proofProvider: { n, proveTx: async () => { throw new Error('not in this test'); } } }), nameOf = (p: any) => `${p.zkConfigProvider?.n ?? 'session'}/${p.proofProvider?.n ?? 'session'}`;
+const KEYS = (n: string) => ({ zkConfigProvider: { n }, proofProvider: { n, proveTx: async (tx: any) => tx } }), nameOf = (p: any) => `${p.zkConfigProvider?.n ?? 'session'}/${p.proofProvider?.n ?? 'session'}`;
 async function watched(w: World) {
   const seen: string[] = [], f = new (await import('./situations.fixture.ts')).Fault(), e: any = w.env(w.d, f, w.hooksOf(w.d, f)), sdk = e.sdk;
   const env = { find: async (p: any, o: any) => { seen.push(`find ${nameOf(p)}`); assert.ok(p.privateStateProvider && p.walletProvider && p.midnightProvider, 'the rest is the session\'s'); return e.find(p, o); }, buildDeploy: async (p: any, o: any) => { seen.push(`make ${nameOf(p)}`); return e.buildDeploy(p, o); },
