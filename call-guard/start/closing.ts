@@ -8,6 +8,7 @@
 //    on with it instead, and back again (other()). undoChange() is the app's; this is the person's.
 import { keyOf, type EntryInfo, type SettleResult } from '../src/browser.ts';
 import type { JournalEntry, JournalStore } from '../src/core/types.ts';
+import { isDamaged } from '../src/core/errors.ts';
 import { ABSENT, H, OPAQUE } from '../vault/hash.ts';
 import type { Vault } from '../vault/index.ts';
 
@@ -50,7 +51,8 @@ export const forPerson = (r: Pick<SettleResult, 'outcome' | 'reason'> | undefine
 export function createClosing(d: ClosingDeps) {
   const change = (key: string, fn: (l: Aside[]) => Aside[]) => d.vault.record<Closed>('closed', (c) => ({ v: 1, by: { ...c?.by, [key]: fn(c?.by[key] ?? []) } }));
   const as = (value: unknown, shape: number, id?: string): Aside => ({ hash: H(value), value, ...(id === undefined ? {} : { id }), ...(shape ? { shape } : {}), at: new Date().toISOString() });
-  const shapeOf = async (address: string, id: string) => (await d.vault.meta(address, id))?.shape ?? 0;
+  /** (I311: a value that is damaged still has its number in its row, else it is taken for one of this page: the request is ended all the same, and a backup brings the value back) */
+  const shapeOf = async (address: string, id: string) => (await d.vault.meta(address, id).catch(async (e) => { if (!isDamaged(e)) throw e; return { shape: await d.vault.shapeLeft(address, id).catch(() => undefined) ?? d.shape(address, id) }; }))?.shape ?? 0;
   const put = (key: string, x: Aside) => change(key, (l) => [x, ...l.filter((y) => y.hash !== x.hash)].slice(0, KEPT));
 
   /** Recovery.acknowledge of such a request. The rows are asked for again: "what this device has" is what it has when the person says so. */

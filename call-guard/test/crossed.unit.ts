@@ -54,6 +54,13 @@ test('a new version is opened while a request waits for the person: join() says 
     await j.acknowledge(); const r = await w.page(p.d); await okay(r, 2); assert.equal((await fits(r)).n, 2); assert.ok((await press(r, 8n)).ok); w.stop();
   }
 });
+test('a request landed in part and the data here is damaged, with no second place (I311): "OK" ends the request, and then the backup brings the data back', async () => {
+  const { w, p } = await used(2, 1, new World(), { env: { copies: undefined }, opts: { backup: 'remind' } }), file: any = await p.s.makeBackup(); assert.ok(file.ok); w.later(); assert.ok(!(await press(p, 7n)).ok); statuses.set(w.all().at(-1)!, 'FailFallible');
+  const level: any = p.d.level; if (level.status !== 'open') await level.open(); let hit = 0; for await (const [k] of level.iterator()) if (k.endsWith(ID) && k.includes(A)) { hit++; await level.put(k, 'garbage'); } assert.equal(hit, 1); block(w.io); w.later(false);
+  const row = (await p.s.recover()).find((x) => x.advice.code === 'partly-landed'); assert.ok(row?.acknowledge); await row.acknowledge(); assert.deepEqual(await p.s.recover(), [], 'it is said again and again');
+  const made = ((await rawVault(p.s.vault).record('closed')) as any).by; assert.deepEqual(Object.values(made).flat().map((x: any) => [x.value.votes, x.shape]), [[2, 2]], 'what the request made is put aside, with its number');
+  const r = await press(p, 8n); assert.deepEqual([r.ok, r.advice.code], [false, 'unreadable'], codeOf(r)); const back = await p.s.restoreBackup(file.file, w.code); assert.ok(back.ok, back.advice.text); await okay(p, 2); assert.equal((await fits(p)).votes, 1); assert.ok((await press(p, 9n)).ok); w.stop();
+});
 test('every record of the start path is looked at when a page starts (I242): one that is damaged is said then, with a way on, and not at a press that can do nothing', async () => {
   const dir = new URL('../start/', import.meta.url), text = readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(new URL(f, dir), 'utf8')).join('\n'), kept = new Set([...text.matchAll(/\.record(?:<[^(]*>)?\('([a-z]+)'/g)].map((m) => m[1])), looked = JSON.parse(/const RECORDS = (\[[^\]]*\])/.exec(text)![1].replaceAll("'", '"')) as string[];
   assert.ok(kept.size >= 9, [...kept].join()); assert.deepEqual([...kept].filter((x) => !looked.includes(x)), []);

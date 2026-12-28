@@ -109,6 +109,8 @@ export interface Vault extends SigningKeyMembers {
   adopt(keys: KeyRef[]): Promise<void>;
   /** I242: removes a value that cannot be opened (damaged) and has no copy, so that a backup of it can come in. Without privateStateId: the contract's signing key. False: it can be read, nothing was done. */
   dropDamaged(ref: KeyRef | { contractAddress: string }): Promise<boolean>;
+  /** @internal ./start (I311): the shape a stored value has by its row, also when the value itself is damaged. undefined: the row cannot be read either. */
+  shapeLeft(contractAddress: string, privateStateId: string): Promise<number | undefined>;
   importRecord(ref: KeyRef, state: unknown | null, point: Omit<KeyMeta, 'next' | 'updatedAt'>, expect: { generation: number; stateHash: string } | null, mode: 'copy' | 'rollback'): Promise<void>;
   // Signing keys with points (1.4.2 'include', portable only): the same 1.2 meta, 1.2.4 write order, 1.2.6 locks and
   // 1.3.2 expect check as the state members above, on the slot `cg~s~<address>`. signingKeys: 'off' -> VaultSigningKeysOffError.
@@ -881,6 +883,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     adopt: async (keys) => {
       for (const k of keys) { const slot = stateSlot(addrOf(k.contractAddress), k.privateStateId); await withKey(slot, () => settle(slot)); }
     },
+    shapeLeft: async (address, id) => { const m = await pointsOf(stateSlot(addrOf(address), id)); return m && (m[0]?.shape ?? 0); },
     dropDamaged: (ref) => dropDamaged('privateStateId' in ref ? stateSlot(addrOf(ref.contractAddress), ref.privateStateId) : signingSlot(addrOf(ref.contractAddress))),
     importRecord: (ref, state, point, expect, mode) => importInto(stateSlot(addrOf(ref.contractAddress), ref.privateStateId), state, point, expect, mode, 'importRecord'),
     ...signingRecords,

@@ -10,7 +10,7 @@ import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { IndexedDbJournalStore } from '../src/journal/indexeddb.ts';
 import { InflightRegistry } from '../src/inflight.ts';
-import { createGuardCore, CallNotStoredError, CoinConflictError, NotSentError, PendingCallError, StaleDecisionError, WalletRefusedError, wasNotSent, type GuardEvent } from '../src/guard.ts';
+import { createGuardCore, CallNotStoredError, CoinConflictError, NotSentError, PendingCallError, RefusedCallLandedError, StaleDecisionError, WalletRefusedError, wasNotSent, type GuardEvent } from '../src/guard.ts';
 import { TooLateError } from '../src/core/time.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf, stateHash } from '../src/core/hash.ts';
@@ -151,6 +151,13 @@ await part('I199 the account is changed while the hand-over waits for a lock: no
 });
 await part('I199 held up for as long, with the same account: it goes, and the wallet was asked again', async () => {
   const w = world(); let asked = 0; const { r } = await heldUp(w, { scope: 'me', scopeNow: (when: string) => { if (when === 'hand-over') asked++; return 'me'; } }, 5_000, () => {}); const s = await w.handed(); assert.equal(asked, 2); w.chain.set(s.f.id, 'SucceedEntirely'); s.ok(); assert.ok((await r).v);
+});
+await part('I35 a refused call lands while the hand-over of the next one waits for the lock: not sent beside it', async () => {
+  const w = world(), a = w.guard(), p = a.press({ args: ['first'] }); const s = await w.handed(); s.no(locked()); assert.ok((await p).e instanceof WalletRefusedError);
+  const g = w.guard({ beforeHandOver: async () => { const let_ = await w.stand(goLockOf(w.K)); void sleep(5_000).then(() => { w.chain.set(s.f.id, 'SucceedEntirely'); return let_(); }); } }); const { e } = await g.press({ args: ['second'] }); assert.ok(e instanceof RefusedCallLandedError, String(e)); assert.equal(w.sent.length, 1, 'both land');
+});
+await part('I199 the lock is not free at any try: it ends, and nothing was sent', async () => {
+  const w = world(); let asked = 0; const g = w.guard({ scope: 'me', scopeNow: async (when: string) => { if (when === 'hand-over') { asked++; const let_ = await w.stand(goLockOf(keyOf(w.C, 'p', 'me'))); void sleep(5_000).then(let_); } return 'me'; } }); const { e, ms } = await g.press(); assert.ok(wasNotSent(e), String(e)); assert.equal(asked, 4); assert.ok(ms < 25_000); assert.equal(w.sent.length, 0); assert.equal((await w.j.list()).entries.length, 0);
 });
 await part('I192 the time of the transaction runs out while the hand-over waits for the lock: not sent', async () => {
   const w = world(); const inspect = (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }), sdk = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: 1n }, unprovenTx: { id: 'ab01', ttl: Date.now() + 10_100 } } }), submitTxAsync: async (p: any, x: any) => { await p.walletProvider.balanceTx(x.unprovenTx); return p.midnightProvider.submitTx(x.unprovenTx); }, inspect, txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async () => null };

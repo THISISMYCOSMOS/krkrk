@@ -2288,16 +2288,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const goes = { phase: 'submitting' as const, txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) };
         // I161: before the looks below, which stay the last thing before the bytes go
         if (opts.beforeHandOver) await before.or(opts.beforeHandOver({ ...entry, ...goes }));
-        // Fable F2 recommendation 3: the cross-process hold was broken and re-taken by another process (this one was
-        // frozen past holdStaleMs): it may be settling this key now, so nothing is sent (still pre-submit: entry dropped).
-        if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
-        // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
-        // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
-        // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
-        const open = await recheckAside(aside, held, entry, began, request, past);
-        await checkUntold(key, entry, request, open);
-        if (privateStateId === '') await checkBrought(key, contractAddress, request);
+        // I199: every look below is made once more when the lock of the last step was not free: another tab had it for a while, and they are old by then
         for (let again = 3; ; again--) {
+          // Fable F2 recommendation 3: the cross-process hold was broken and re-taken by another process (this one was
+          // frozen past holdStaleMs): it may be settling this key now, so nothing is sent (still pre-submit: entry dropped).
+          if (!held()) throw new PendingCallError(entry, 'the cross-process lock of this private state was taken over by another process while this call was building; not submitted');
+          // I35 (REPORT §1): a refused call moved aside that landed meanwhile stops this one (not sent). Before the account is
+          // looked at for the last time (I28-1b: nothing that waits on the chain between that look and the send)
+          // and, while one may still be on its way to a block, waits out the rest of its settling window (RC3 #2)
+          const open = await recheckAside(aside, held, entry, began, request, past);
+          await checkUntold(key, entry, request, open);
+          if (privateStateId === '') await checkBrought(key, contractAddress, request);
           // I28: the account changed while building / proving (a store that follows the wallet): not sent (still pre-submit).
           const acctNow = await scopeHere('right before submitting', 'hand-over');
           if (!acctNow.ok) throw otherAccount(acctNow, 'not submitted');
@@ -2305,7 +2306,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           const looked = clock.mono();
           // I54: from this write on the call counts as handed over: a cancel() before it wins (nothing is sent), one after it is refused.
           // I35 (S8): in that same moment the refused calls still open are marked as passed by this call, and it journals them
-          // I199: another tab had the lock for a while: the wallet is asked once more (never under this lock: cancel() waits for it)
+          // (the wallet is never asked under this lock: cancel() waits for it)
           if (await stepOn(entry, goes, cleanup, async () => {
             const past = open.length ? await markPassed(open, entry, held) : [];
             return past.length ? { passedRefused: past } : {};
