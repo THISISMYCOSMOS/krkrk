@@ -8,7 +8,7 @@ import { ACTS, OTHER, PayDevice, SPEC, World, api, block, expire, textCode, code
 import { find } from './steps.fixture.ts';
 import { node196 } from './transfer.fixture.ts';
 import { bare as bareText } from './start.fixture.ts';
-import { ADVICE_CODES, SAY, textOf } from '../start/advice.ts';
+import { ADVICE_CODES, SAY, NOTE, textOf } from '../start/advice.ts';
 import { X } from './situations.x.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
@@ -43,8 +43,8 @@ for (const row of ['call', 'batch']) test(`I352: ${row}: another request in the 
   const x = await begin(row), b = await tab(x); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.press(x.p, 2, { alone: false }); await wait(50); const n = b.s.rows.length; await x.press(b, 1, { alone: false }); go(); x.f.prove = undefined; assert.ok((await first).ok);
   await until('told', () => its(b, n).length > 0, 8_000); assert.equal(its(b, n)[0].advice.code, 'previous-done'); assert.ok((await x.press(b, 1, { alone: false })).ok); await x.end(b, 1, 2); x.w.stop();
 });
-for (const row of ['call', 'plain', 'batch', 'deploy']) test(`I352: ${row}: pressed twice on one page: the second press is not told to press again, and a press after the first one's result is a wish of its own`, async () => {
-  const x = await begin(row); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.press(x.p, 1, { alone: false }); await wait(50); const r = await x.press(x.p, 1, { alone: false }); assert.equal(r.status, 'waiting');
+for (const row of ['call', 'plain', 'batch', 'deploy']) for (const gap of [0, 50]) test(`I352: ${row}: pressed twice on one page${gap ? '' : ' at once'}: the second press is not told to press again, and a press after the first one's result is a wish of its own`, async () => {
+  const x = await begin(row); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.press(x.p, 1, { alone: false }); if (gap) await wait(gap); const r = await x.press(x.p, 1, { alone: false }); assert.equal(r.status, 'waiting');
   assert.ok(row === 'deploy' || [SAY.sameOpen.ko, SAY.sameOpen.en].includes(r.advice.text), r.advice.text); go(); x.f.prove = undefined; assert.ok((await first).ok); await wait(500); await x.end(); assert.ok((await x.a.press(x.w, x.p, 1)).ok); assert.equal(x.sum(), 2 * x.a.labels(1).length); x.w.stop();
 });
 
@@ -76,6 +76,7 @@ const OPS: Record<string, Op> = {
 };
 /** They are said where nothing can have been written yet, or by a test of their own. */
 const KNOWN: Record<string, string> = {
+  fileUnread: 'the file is read whole before anything of the restore starts (I359)',
   ...Object.fromEntries(['backup-other-account', 'backup-other-network', 'networkRestarted', 'olderFile', 'newerFile', 'storeDamaged', 'folderUnread', 'restoreUnreachable'].map((k) => [k, 'said before importBackup() has judged a single row; of a second envelope in the same press only while the first one brought nothing (I355, start/backup.ts restoreFrom)'])),
   ...Object.fromEntries(['oldCallsOpen', 'oldCallsUnread', 'oldAppUsed', 'adoptFailed'].map((k) => [k, 'the old store is read before anything is moved (test/adopt.unit.ts)'])), ...Object.fromEntries(['versionWaits', 'versionPerson', 'choosePerson', 'migrateFailed', 'pageOld', 'olderStore'].map((k) => [k, 'asked before the value is written anew (test/version.unit.ts, test/older.unit.ts)'])),
   'authority-refused': 'of the key on the chain (test/authority.unit.ts)', 'authority-not-replaced': 'of the key on the chain (test/authority.unit.ts)', 'double-landing': 'of the value of this device, which a request of unknown outcome leaves alone (test/refused.unit.ts)', codeShown: 'of the code', olderStopped: 'backup-older, and another device goes on (test/sides.unit.ts)',
@@ -90,6 +91,7 @@ async function claims(op: Op, where: 'find' | 'proof' | 'wallet' | `disk ${numbe
   const r = await op.go(p).catch((e: any) => ({ ok: false, thrown: e })); life.on = undefined; p.f.calm(); if (r.ok || !r.advice) { w.stop(); return bad; }
   const { text } = r.advice, now = await has(p), more = w.all().filter((id) => !sent.has(id)); w.stop();
   if (UNSENT.test(text) || UNCHANGED.test(text)) heard.add(textCode(text) ?? r.advice.code);
+  if (op === OPS['joinAsNew()'] && now !== had && !text.includes(NOTE.newKept.ko) && !text.includes(NOTE.newKept.en)) bad.push(`"${text}" (${r.advice.code}): the first data is stored, and nobody says so`);
   if (UNCHANGED.test(text) && now !== had) bad.push(`"${text}" (${r.advice.code}), and the device holds other data than before:\n${had}\n→\n${now}`);
   if (UNSENT.test(text) && more.length) bad.push(`"${text}" (${r.advice.code}), and it was sent`); return bad;
 }
@@ -108,6 +110,11 @@ for (const here of ['nothing', 'the first', 'the first, and went on']) for (cons
   const two = await file(); if (there === 'from before') await goOn(); const had = await has(q); let n = 0; if (cut) q.d.life.on = () => { if (++n >= cut) throw named('QuotaExceededError'); }; const r = await q.s.restoreBackup(two, w.code); q.d.life.on = undefined; const now = await has(q); w.stop(); heard.add(textCode(r.advice.text) ?? r.advice.code);
   if (UNCHANGED.test(r.advice.text)) assert.equal(now, had, `"${r.advice.text}"`);
 });
+for (const reads of [0, 1, 2, 3, 4]) test(`I355: the other device writes in the middle of a restore from the store, and ${reads} reads later the store is gone: what was restored is not denied`, async () => {
+  const w = new World(), p = await w.page(); w.code = await w.p.ready(p.s); await act('call').prep(w, p, true); await wait(120);
+  const d = new PayDevice(w.bank, w.deploys), its = w.p.shelf.for(), q = await w.page(d, { opts: { backupStore: { ...its, get: async (id: string) => { if (raced && n++ >= reads) throw new Error('the store is gone'); return its.get(id); }, put: async (...a: [any, any, any]) => { if (!raced) { const r = await p.c!.callTx.reveal(1n); assert.ok(r.ok, codeOf(r)); await wait(60); raced = true; } return its.put(...a); } } } }); let raced = false, n = 0;
+  const had = await has(q), r = await q.s.restoreBackup(null, w.code), now = await has(q); w.stop(); assert.ok(raced); assert.notEqual(now, had); assert.equal(UNCHANGED.test(r.advice.text), false, r.advice.text); assert.equal(r.ok, true, r.advice.text);
+});
 test('I355: every sentence that says that nothing was changed is one the scenes above heard, or is listed here with why it is so', async () => {
   const said = [...ADVICE_CODES.map((c) => [c, textOf(c, 'ko'), textOf(c, 'en')]), ...Object.entries(SAY).map(([k, v]) => [k, v.ko, v.en])].filter(([, ko, en]) => UNCHANGED.test(ko) || UNCHANGED.test(en)).map(([k]) => k), open = said.filter((k) => !heard.has(k) && !(k in KNOWN)), old = Object.keys(KNOWN).filter((k) => !said.includes(k));
   if (!only || only === 'I35') assert.equal(open.join(' '), ''); assert.deepEqual(old, [], 'listed, and they say it no more');
@@ -121,6 +128,7 @@ const NOT_NOW = /\bdo not\b|\bdoes not\b|\bcannot\b|no need|not help|ends the sa
 const asks = (text: string) => text.split(/(?<=[.;?!])\s/).some((s) => AGAIN.test(s) && !NOT_NOW.test(s));
 const heardAgain = new Set<string>(), all = (why: string, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, why]));
 const NO_HARM: Record<string, string> = {
+  ...all('of the data the app removed: the button is a restore, not a request (I356)', 'removedHere'),
   ...all('of the backup, a restore, or opening the page: no request goes by it, and a second time does what the first one was to do', 'join-failed', 'storage-unavailable', 'store-other-network', 'backup-failed', 'auto-backup-paused', 'auto-backup-lost', 'backup-code-wrong', 'backup-store-unreachable', 'backup-forgotten', 'backup-parted', 'restore-unfinished', 'backup-unreadable',
     'backup-code-typo', 'backup-other-account', 'backup-other-network', 'pressAgain', 'stillOn', 'backupHeld', 'restoreWaits', 'restoreHeld', 'refusedLandedFirst', 'olderCall', 'partedStopped', 'networkReset', 'networkMoved', 'oldCallsOpen', 'oldCallsUnread', 'storeWays', 'storeWait', 'folderLost', 'folderRefused', 'noFolderChosen', 'notShared', 'codeShown', 'codeAgain',
     'apart', 'leftBehind', 'folderUnread', 'notInFolder', 'restoreUnreachable', 'notForgotten', 'newerFile', 'choosePerson', 'storeOff'),

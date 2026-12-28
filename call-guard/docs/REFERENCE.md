@@ -79,7 +79,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `saved` | 앞서 끊긴 요청을 지금 정리해 저장함. 그 요청을 다시 눌러 한 번 멈춘 때도 이것이에요(`status: 'already-done'`: 이번 것은 안 보냄) | `show` | 아니요 |
 | `not-sent` | 노드에 넘기기 전에 멈춘 오류(`wasNotSent`). 증명이나 기다림이 길어 유효 시간이 거의 끝난 것도 여기예요(I192) | `show` | 예 |
 | `contract-refused` | 회로의 `assert`가 막음(`failed assert`). 보내지 않았고, 그대로 다시 눌러도 같음(I142) | `show` | 아니요 |
-| `previous-done` | 먼저 눌러 둔 다른 탭의 요청이 끝남. 이 탭의 누름은 보내지 않았음(`onChange`로만, I141) | `show` | 예 |
+| `previous-done` | 먼저 눌러 둔 다른 탭의 요청이 끝남. 이 탭의 누름은 보내지 않았음(`onChange`로만, I141). 그 탭에서 들어간 것이 이 탭에서 누른 것과 같은 요청이면 이것 대신 `saved`가 와요(`sendAgain: false`, I352) | `show` | 예 |
 | `did-not-land` | 체인이 못 들어갔음을 증명함(`dropped`) | `show` | 예 |
 | `steps-left` | `contract.steps()`로 하던 일이 도중까지 됨(`Recovery.steps`). 다시 누르면 다음 단계부터(I187–I191) | `show` | 예 |
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
@@ -106,7 +106,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함 | `show` | 아니요 |
 | `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
 | `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |
-| `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음) | `show` | – |
+| `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음). 앱이 `cg.vault`로 지운 것이면 결과에 `acknowledge()`가 있어요: 부르고 다시 `join`하면 지우기 전 그대로 돌아와요(I356) | `show` | – |
 | `store-other-network` | 저장소가 다른 망의 것(`VaultNetworkError`). `join`·`joinAsNew`는 열지 않고, 연 뒤에 망이 바뀌었으면 호출이 증명하기 전에 멈춰요(아무것도 안 보냄). 이미 보낸 호출을 저장하지 못한 까닭일 때도 있어요 | `show` | 아니요 |
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
@@ -153,7 +153,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `authority-refused` | `replaceAuthority`: 지갑이나 노드가 거절함. 다시 누르면 같은 새 키로 다시 보냄 | `show` | 예 (`person`) |
 | `authority-not-replaced` | `replaceAuthority`: 바뀌지 않았고 이제 바뀔 수도 없음. 예전 키가 그대로 맞음 | `show` | 예 |
 | `authority-elsewhere` | `replaceAuthority`: 이 계약이 받는 키가 이 기기에 없음. 아무것도 보내지 않음 | `show` | – |
-| `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨 | `show` | – |
+| `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨. 브라우저가 파일을 끝까지 못 읽었을 때도 이 코드인데, 문장은 손상됐다고 하지 않아요(I359) | `show` | – |
 | `backup-code-typo` | `restoreBackup`: 복구 코드의 오타 | `show` | – |
 | `backup-code-other` | `restoreBackup`: 코드는 바르지만 이 파일의 것이 아니거나 파일이 손상됨 | `show` | – |
 | `backup-other-account` | `restoreBackup`: 다른 지갑 계정의 파일 | `show` | – |
