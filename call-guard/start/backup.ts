@@ -840,9 +840,9 @@ export function createBackups(d: BackupDeps) {
     try { there = await alone(async () => {
       const s = await drop(); if (s !== true) await verdict(s);
       // (what was in the envelope is in no backup any more, but for what a file holds)
-      if (s !== 'other') await keep((k) => ({ ...(k.place === 'store' ? { ...without(k, 'auto', 'of', 'open', 'going', 'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) } : without(k, 'of', 'left')), ...(k.other ? {} : { there: false }) }));
+      if (s !== 'other') await reads(() => keep((k) => ({ ...(k.place === 'store' ? { ...without(k, 'auto', 'of', 'open', 'going', 'left', 'place', 'holds'), ...(k.file ? { holds: k.file } : {}) } : without(k, 'of', 'left')), ...(k.other ? {} : { there: false }) })));
       return s;
-    }); } catch { return say(stock?.unfit() ? { code: 'app-config' } : { code: 'backup-store-unreachable', what: 'notForgotten' }); } finally { stock?.again(); told = '\0'; look(); }
+    }); } catch (error) { return stock?.unfit() ? say({ code: 'app-config' }) : error instanceof StoreError ? say({ code: 'backup-store-unreachable', what: 'notForgotten' }) : unreadStore(error, ctx.lang); } finally { stock?.again(); told = '\0'; look(); }
     return say(there === 'other' ? { code: 'changed-elsewhere', what: 'notYours' } : there === 'gone' ? { code: 'backup-not-found', what: 'nothingStored' } : { code: 'backup-forgotten' });
   }
 
@@ -994,7 +994,7 @@ export function createBackups(d: BackupDeps) {
     const no = (s: Say, error?: unknown): RestoreResult => ({ ok: false, advice: say(s), ...(error === undefined ? {} : { error }) }), folder_ = at === 'window'; if (turn === 1) earlier = false;
     const had = await read(), mine = had?.code === code ? had : null, its = folder_ ? 'folder' : 'device', keys = await ring(code); let there: Lies | null;
     /** A folder that gave nothing is let go again (not the one of this device's backups): the next press asks for one (I315). */ const letGo = async () => { if (folder_ && had?.place !== at) await d.auto!.off(); };
-    try { there = await lies(at, code, keys); } catch (error) { return no(folder_ ? { code: 'backup-unreadable', what: 'folderUnread' } : { code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); }
+    try { there = await lies(at, code, keys); } catch (error) { if (!(error instanceof StoreError)) throw error; /* (I335: this device cannot be read, and not the place) */ return no(folder_ ? { code: 'backup-unreadable', what: 'folderUnread' } : { code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); }
     const fresh = there?.all.filter((x) => !mine || !knows(mine, x.writer, x.hash)) ?? [];
     // another device went on, and what is there now is not of it: nothing there makes this device the one that goes on
     if (mine?.other === its && !fresh.length && !there?.unread) { warned = its; return no({ code: 'changed-elsewhere', what: 'otherLost' }); }

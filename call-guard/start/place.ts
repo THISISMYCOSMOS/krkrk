@@ -54,7 +54,8 @@ export class StoreError extends Error { constructor(why: string, cause?: unknown
 export class StoreUnfitError extends StoreError { constructor(why: string, so = 'two devices that write at the same moment would lose one backup, unseen') { super(`${why}: ${so} (docs/BACKUP-STORE.md)`); this.name = 'StoreUnfitError'; } }
 /** Its answers, each within ms: nothing waits for a server that says nothing. */
 export function asked(store: BackupStore, ms: number, by: () => Promise<string | undefined> = async () => undefined) {
-  const me = async (): Promise<By> => { const b = store.apart ? await by() : undefined; return b === undefined ? {} : { by: b }; };
+  /** (I335: asked before: when this device cannot be read, that is no word about the store) */
+  const own = async <T>(run: (me: By) => Promise<T>): Promise<T> => { const b = store.apart ? await by() : undefined; return run(b === undefined ? {} : { by: b }); };
   /** after: an answer came all the same, after it was given up. */
   const inTime = async <T>(what: string, run: () => Promise<T>, after?: () => void): Promise<T> => {
     let t: ReturnType<typeof setTimeout> | undefined; const p = Promise.resolve().then(run);
@@ -63,19 +64,19 @@ export function asked(store: BackupStore, ms: number, by: () => Promise<string |
   };
   const versionOf = (x: { version?: unknown }) => (typeof x.version === 'string' ? x.version : undefined);
   return {
-    get: (id: string) => inTime('get()', async () => {
-      const x = await (store.apart ? store.get(id, await me()) : store.get(id)) as unknown; if (x === null || x === undefined) return null;
+    get: (id: string) => own((me) => inTime('get()', async () => {
+      const x = await (store.apart ? store.get(id, me) : store.get(id)) as unknown; if (x === null || x === undefined) return null;
       if (typeof (x as { text?: unknown }).text !== 'string') throw new StoreError('get() gave neither null nor { text }');
       return { text: (x as { text: string }).text, version: versionOf(x as object), beside: store.apart ? (x as { beside: { name: string; text: string }[] }).beside : [] };
-    }),
-    put: (id: string, text: string, ifVersion: string | null | undefined, after?: () => void) => inTime('put()', async () => {
-      const r = await store.put(id, text, { ...(ifVersion === undefined ? {} : { ifVersion }), ...await me() }) as { ok?: unknown; conflict?: unknown; version?: unknown } | undefined;
+    })),
+    put: (id: string, text: string, ifVersion: string | null | undefined, after?: () => void) => own((me) => inTime('put()', async () => {
+      const r = await store.put(id, text, { ...(ifVersion === undefined ? {} : { ifVersion }), ...me }) as { ok?: unknown; conflict?: unknown; version?: unknown } | undefined;
       if (r?.ok === true) return { ok: true as const, version: versionOf(r) };
       if (r?.ok === false && r.conflict === true) return { ok: false as const };
       throw new StoreError('put() gave neither { ok: true } nor { ok: false, conflict: true }'); // taken for "not written": never for a write
-    }, after),
+    }, after)),
     /** false: something else is there than that version. */
-    delete: store.delete ? (id: string, ifVersion: string | undefined) => inTime('delete()', async () => { const r = await store.delete!(id, { ...(ifVersion === undefined ? {} : { ifVersion }), ...await me() }) as { ok?: unknown } | undefined; return r?.ok !== false; }) : undefined,
+    delete: store.delete ? (id: string, ifVersion: string | undefined) => own((me) => inTime('delete()', async () => { const r = await store.delete!(id, { ...(ifVersion === undefined ? {} : { ifVersion }), ...me }) as { ok?: unknown } | undefined; return r?.ok !== false; })) : undefined,
   };
 }
 

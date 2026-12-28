@@ -129,12 +129,14 @@ async function restored(x: S, r: any, c: any) {
   if (c.closed) c.q = await x.w.again(c.q); x.calm(); const { q } = c as { q: Page }; let p = q; const drawn = await x.key(p); if (drawn !== null) assert.equal(drawn, c.key, 'another signing key is on the device');
   if (!r.ok || r.advice?.code === undefined) { const b = c.over ? await p.s.takeOver() : await p.s.restoreBackup(c.text, c.code); assert.ok(b.ok, `once more: ${b.advice.code} ${b.advice.text}`); }
   p = await x.w.again(p); const j = await p.s.join(SPEC); assert.ok(j.ok, `join after it: ${(j as any).advice?.code}`); if (j.ok) p.c = j.contract; assert.equal((await x.secret(p))?.votes, 1, 'the state of the backup'); assert.equal(await x.key(p), c.key, 'the signing key is another one');
-  x.p = p; for (let k = 0; k < 4; k++) { const n = await x.a.press(x.w, p, 2); if (n.ok) break; if (CASE) console.log(k, codeOf(n), n.advice.text, n.error, p.s.texts); sentence(n.advice); if (n.advice.first === 'backup' || n.advice.code === 'backup-first') await x.w.p.ready(p.s); assert.ok(k < 3, `a request after it: ${codeOf(n)}`); } assert.deepEqual(x.a.count(x.w, 2), [1]);
+  x.p = p; for (let k = 0; k < 4; k++) { const n = await x.a.press(x.w, p, 2); if (n.ok) break; if (CASE) console.log(k, codeOf(n), n.advice.text, n.error, p.s.texts); sentence(n.advice); if (n.advice.first === 'takeOver') { const t = await p.s.takeOver(); assert.ok(t.ok, `takeOver: ${t.advice.code}`); } else if (n.advice.first === 'backup' || n.advice.code === 'backup-first') await x.w.p.ready(p.s); assert.ok(k < 3, `a request after it: ${codeOf(n)}`); } assert.deepEqual(x.a.count(x.w, 2), [1]);
 }
 
 // ---------------------------------------------------------------- what may be said while a disk does not answer: that, or what is so. Everything else is a verdict from nothing.
 const TRUE = new Set(['ok', 'saved', 'not-sent', 'not-sent-yet', 'checking', 'offline', 'previous-call-open', 'previous-call-stopped', 'unknown', 'join-failed', 'start-failed', 'storage-unavailable', 'backup-failed', 'restore-failed', 'restore-unfinished', 'backup-behind', 'auto-backup-paused', 'backup-missing', 'backup-stale',
   'backup-first', 'restored', 'backup-made', 'backup-same', 'backup-older', 'authority-replaced', 'backup-store-unreachable', 'backup-forgotten', 'backup-ready', 'noStorage', 'deployed', 'authority-checking', 'copyFailed', 'storeFailed', 'backupHeld']);
+/** Only true where that very place is the one that fails. */
+const ONLY_OF: Record<string, string> = { 'backup-store-unreachable': 'backups', copyFailed: 'copies' };
 const said = (r: any): string[] => (r?.threw ? [] : r?.advice ? [r.advice.code] : []);
 const bad = { all: [] as string[], push(x: string) { this.all.push(x); if (this.all.length <= 60) console.log('WRONG', x); }, get length() { return this.all.length; } }, codes = new Map<string, number>(), counts = new Map<string, number>(); let cases = 0;
 async function one(op: Op, a: Arm, name: string): Promise<boolean> {
@@ -145,7 +147,7 @@ async function one(op: Op, a: Arm, name: string): Promise<boolean> {
     r = await Promise.race([op.run(x, c).catch((e) => { const said = (e as any).advice?.code ?? (e as any).said; if ((e as any).advice) sentence((e as any).advice); return { ok: false, threw: e, ...(said ? { advice: { code: said, text: (e as any).advice?.text } } : {}) }; }), wait(900_000).then(() => ({ threw: new Error('no answer') }))]); arm = undefined; if (!hits) { x.w.stop(); return false; }
     cases++; told = [r.advice?.code, ...(x.p && !op.name.startsWith('open') ? x.heard(x.p, from) : x.p ? [...x.p.s.recovered.map((y) => y.advice.code), ...x.heard(x.p)] : [])].filter(Boolean);
     if (CASE) console.log({ said: r.advice ? codeOf(r) : r, text: r.advice?.text, error: r.error ?? r.threw, told });
-    for (const t of told) codes.set(t, (codes.get(t) ?? 0) + 1); for (const t of told) assert.ok(TRUE.has(t) || op.true?.includes(t), `said "${t}"`);
+    for (const t of told) codes.set(t, (codes.get(t) ?? 0) + 1); for (const t of told) assert.ok(TRUE.has(t) || op.true?.includes(t), `said "${t}"`); for (const t of told) if (ONLY_OF[t]) assert.equal(ONLY_OF[t], a.place, `said "${t}", and what failed is ${a.place}`);
     if (r.threw && !r.advice) throw r.threw; if (r.threw) r = { ...r, threw: op.name.startsWith('open') ? r.threw : undefined };
     stage = 'after'; await op.after(x, r, c);
   } catch (e: any) { arm = undefined; bad.push(`${name}: ${stage}: ${String(e?.message ?? e).split('\n')[0].slice(0, 260)}${r ? ` (said ${r.advice?.code ?? (r.ok ? 'ok' : r.threw?.message)})` : ''}`); if (CASE) console.log(e); }
