@@ -110,6 +110,15 @@ function device(io: WorldIo) {
   assert.ok((await b.contract.callTx.vote('no')).ok); assert.deepEqual(await codes(), ['did-not-land']); assert.ok((await a.contract.callTx.vote('no')).ok); assert.deepEqual(await codes(), []); t.stop();
   ok('I145: "it did not land" is told until acknowledged or until a later request on that private state came through');
 }
+for (const found of ['start', 'press'] as const) { // ---- I317: the same when the later one was only found there afterwards
+  const io = memoryWorld(), d = device(io); edit(io, (w) => { w.landOnSubmit = false; }); const s = await d.open(), j = await s.joinAsNew(SPEC, FIRST); assert.ok(j.ok);
+  no(await j.contract.callTx.vote('yes')); s.stop(); edit(io, (w) => { w.mempool = {}; w.chainTime += 700_000; });
+  const t = await d.open(), a = await t.join(SPEC); assert.ok(a.ok); assert.deepEqual(t.recovered.map((r) => r.advice.code), ['did-not-land']); assert.equal(no(await a.contract.callTx.vote('no')).status, 'waiting');
+  const lands = () => edit(io, (w) => { for (const id of Object.keys(w.mempool)) w.landed[id] = 1; w.mempool = {}; w.chainTime += 1_000; });
+  if (found === 'press') { lands(); const r = no(await a.contract.callTx.vote('no')); assert.equal(r.status, 'already-done'); await new Promise((x) => setTimeout(x, 700)); assert.deepEqual((await t.recover()).map((x) => x.advice.code), []); t.stop(); }
+  else { t.stop(); lands(); const u = await d.open(); assert.deepEqual(u.recovered.map((r) => r.advice.code), ['saved']); await u.recovered[0].acknowledge!(); assert.deepEqual(await u.recover(), []); u.stop(); }
+  ok(`I317: "it did not land" is not told any more at the ${found} that finds the later request there`);
+}
 for (const old of [false, true]) { // ---- I144: a backup made while a request was under way; on the restored device another request goes, the same one is held
   const io = memoryWorld(), a = device(io), b = device(io), got: Recovery[] = []; edit(io, (w) => { w.landOnSubmit = false; });
   const s = await a.open(), j = await s.joinAsNew(SPEC, FIRST); assert.ok(j.ok); no(await j.contract.callTx.vote('yes')); const made = (await a.journal.list()).entries[0];
