@@ -4,14 +4,16 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
-import { ACTS, OTHER, PayDevice, SPEC, World, textCode, codeOf, noDust, rawVault, sentence, until, upgraded, wait, type Act, type Page } from './situations.fixture.ts';
+import { ACTS, OTHER, PayDevice, SPEC, World, api, block, expire, textCode, codeOf, noDust, rawVault, sentence, until, upgraded, wait, type Act, type Page } from './situations.fixture.ts';
 import { find } from './steps.fixture.ts';
+import { node196 } from './transfer.fixture.ts';
+import { bare as bareText } from './start.fixture.ts';
 import { ADVICE_CODES, SAY, textOf } from '../start/advice.ts';
 import { X } from './situations.x.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
 const act = (row: string): Act => ACTS.find((a) => a.row === row)!, cell = () => ({ say() {}, also() {}, limit() {}, hits: 0 }) as any;
-const begin = async (row: string) => { const x = new X(act(row), cell()); await x.start(); return x; };
+const begin = async (row: string, timing: Record<string, number> = {}) => { const x = new X({ ...act(row), timing: { ...act(row).timing, ...timing } }, cell()); await x.start(); return x; };
 const tab = async (x: X): Promise<Page> => { const p = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, p, false); return p; };
 /** Does this sentence, as it stands, ask for another press of the request it is about? ("only if you want one more" is a wish of its own.) */
 const asksAgain = (r: any) => r.sendAgain === true;
@@ -109,6 +111,48 @@ for (const here of ['nothing', 'the first', 'the first, and went on']) for (cons
 test('I355: every sentence that says that nothing was changed is one the scenes above heard, or is listed here with why it is so', async () => {
   const said = [...ADVICE_CODES.map((c) => [c, textOf(c, 'ko'), textOf(c, 'en')]), ...Object.entries(SAY).map(([k, v]) => [k, v.ko, v.en])].filter(([, ko, en]) => UNCHANGED.test(ko) || UNCHANGED.test(en)).map(([k]) => k), open = said.filter((k) => !heard.has(k) && !(k in KNOWN)), old = Object.keys(KNOWN).filter((k) => !said.includes(k));
   if (!only || only === 'I35') assert.equal(open.join(' '), ''); assert.deepEqual(old, [], 'listed, and they say it no more');
+});
+
+// ---------------------------------------------------------------- I353: "press again"
+/** The sentence asks for another press of something, in either language. */
+const AGAIN = /\b(again|once more|anew)\b|다시 (해|눌러|누르)|한 번 (더|만 더)|다시 (한|요청)/i;
+/** The sentences of it that ask for it now: not "do not send it again", "press again only if you want one more", "you are asked again". */
+const NOT_NOW = /\bdo not\b|\bdoes not\b|\bcannot\b|no need|not help|ends the same way|only if|\bif it (says|happens)|not be asked|by itself|지 말고|지 마|않아도|만 더 원하|더 원할 때만|그대로 다시 눌러도|다시 해도 같/i;
+const asks = (text: string) => text.split(/(?<=[.;?!])\s/).some((s) => AGAIN.test(s) && !NOT_NOW.test(s));
+const heardAgain = new Set<string>(), all = (why: string, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, why]));
+const NO_HARM: Record<string, string> = {
+  ...all('of the backup, a restore, or opening the page: no request goes by it, and a second time does what the first one was to do', 'join-failed', 'storage-unavailable', 'store-other-network', 'backup-failed', 'auto-backup-paused', 'auto-backup-lost', 'backup-code-wrong', 'backup-store-unreachable', 'backup-forgotten', 'backup-parted', 'restore-unfinished', 'backup-unreadable',
+    'backup-code-typo', 'backup-other-account', 'backup-other-network', 'pressAgain', 'stillOn', 'backupHeld', 'restoreWaits', 'restoreHeld', 'refusedLandedFirst', 'olderCall', 'partedStopped', 'networkReset', 'networkMoved', 'oldCallsOpen', 'oldCallsUnread', 'storeWays', 'storeWait', 'folderLost', 'folderRefused', 'noFolderChosen', 'notShared', 'codeShown', 'codeAgain',
+    'apart', 'leftBehind', 'folderUnread', 'notInFolder', 'restoreUnreachable', 'notForgotten', 'newerFile', 'choosePerson', 'storeOff'),
+  ...all('stopped for the backup, before anything is made (gated(): test/backup-first.unit.ts, test/folder.unit.ts)', 'backup-first', 'confirmFirst', 'fileFirst', 'fileNotSaved', 'notWritten', 'storeLost', 'otherLost', 'unreadBeside'),
+  'backup-gap': 'it says itself when a press would do it twice',
+  ...all('the wallet said it before it had the bytes, or was asked before the proof: nothing was handed over (test/precheck.unit.ts, test/wallet-window.unit.ts)', 'tooLate', 'noDustNow', 'lockedNotSent', 'connectAgain', 'siteRemoved', 'walletOtherNetwork', 'walletSyncing', 'walletNetwork', 'accountUnknown', 'proverBusy', 'notSentWhy', 'walletSyncs'),
+  ...all('the wallet had the bytes: the next press asks the chain about them first (I47, test/refused.unit.ts)', 'lockedRefused'),
+  walletPassed: 'after a cancel, and what was cancelled is never sent (I54)', cancelAgain: 'of the cancel button',
+  ...all('the same transaction is sent on, not another one (test/again.unit.ts, test/transfer.unit.ts)', 'handOverRefused', 'carriedUnsent', 'carriedUnsentOther', 'payNodeRefused'), 'steps-left': 'steps() leaves out what is done', payGone: 'by the chain it can land no more; a payment of one paymentId goes once', payPart: 'only of the button "OK"', deployGone: 'by the chain it can land no more',
+  ...all('this one was not sent, and it is said that another one is there: another press is one more of it, as a wish (I141, I352)', 'previous-done', 'previous-call-open', 'sameElsewhere', 'earlierLandedHeld', 'earlierLandedMore', 'earlierLandedUnknown', 'deployHeld', 'refusedLandedOther'),
+  ...all('only once the check is over', 'refusedMayLand', 'refusedMayLandUnknown'), earlierGivenUp: 'the next press asks the chain about it first (I47)', 'authority-not-replaced': 'a key is replaced from the one that is there: twice is not possible',
+};
+/** What goes wrong at a press: before the wallet, in its window, with the bytes in its hand, after it relayed them (and the block comes at once, or only later). */
+const WRONG: [string, (x: X) => void][] = [
+  ...KIND.flatMap(([k, e]): [string, (x: X) => void][] => [[`proof: ${k}`, (x) => { x.f.prove = { then: (a: any, b: any) => Promise.reject(e()).then(a, b) }; }], [`window: ${k}`, (x) => { x.f.window = { then: (a: any, b: any) => Promise.reject(e()).then(a, b) }; }]]),
+  ...(['Rejected', 'PermissionRejected', 'InternalError', 'InvalidRequest', 'Disconnected'] as const).flatMap((c): [string, (x: X) => void][] => [[`window: ${c}`, (x) => { x.f.window = { then: (a: any, b: any) => Promise.reject(api(c, 'as the wallet says')).then(a, b) }; }], [`in the wallet's hand: ${c}`, (x) => { x.f.submit = () => { throw api(c, 'as the wallet says'); }; }],
+    [`relayed, then ${c}`, (x) => { x.f.relayed = () => { throw api(c, 'as the wallet says'); }; }], [`relayed, then ${c}, and the block comes later`, (x) => { x.w.later(); x.f.relayed = () => { throw api(c, 'as the wallet says'); }; }]]),
+  ['refused by the node', (x) => { x.f.submit = () => { throw node196(); }; }], ['relayed, then nothing known', (x) => { x.f.relayed = () => { throw new Error('out of the blue'); }; }], ['relayed, no answer', (x) => { x.w.later(); x.f.answer = new Promise(() => {}); }], ['the wallet is locked', (x) => { x.f.status = { status: 'disconnected' }; }], ['no DUST', (x) => { x.f.dust = { balance: 0n, cap: 10n }; }], ['another account', (x) => { x.f.account = 'ff'.repeat(32); }], ['another network', (x) => { x.f.status = { status: 'connected', networkId: 'preview' }; }],
+];
+for (const row of ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps']) for (const [what, wrong] of WRONG) test(`I353: ${row}: ${what}: pressed again as often as the sentence says so, at once and after a block, and it is not in effect twice`, async () => {
+  const x = await begin(row), account = x.f.account; wrong(x); let r = await x.a.press(x.w, x.p, 1); if (row === 'steps' && x.a.nth) x.cell.hits++;
+  for (let i = 0; i < 4 && !r.ok; i++) { const { text } = r.advice; if (AGAIN.test(text)) heardAgain.add(textCode(bareText(text)) ?? r.advice.code); if (!r.sendAgain && !asks(text)) break; x.calm(); if (i % 2) block(x.w.io); x.w.later(i === 0); x.f.account = account; r = await x.a.press(x.w, x.p, 1); assert.ok(x.sum() <= x.a.labels(1).length, `in effect ${x.sum()} times after "${codeOf(r)}"`); }
+  block(x.w.io); await wait(30); await x.p.s.recover(); const c = x.a.count(x.w, 1); assert.ok(c.every((n) => n <= 1), `in effect ${c} times`); x.w.stop();
+});
+for (const row of ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps']) for (const end of ['cancelled', 'did not land'] as const) test(`I353: ${row}: ${end}: pressed again as it says, and it is there once`, async () => {
+  const x = await begin(row, end === 'cancelled' ? { stallMs: 30 } : {}); if (end === 'cancelled') { x.f.window = new Promise(() => {}); const r = x.a.press(x.w, x.p, 1); await x.cancel(); const { advice } = await r; heardAgain.add(textCode(bareText(advice.text)) ?? advice.code); x.calm(); }
+  else { await x.cut('before'); x.w.later(); expire(x.w.io); await x.again(); for (const r of x.p.s.recovered) if (asks(r.advice.text)) heardAgain.add(textCode(bareText(r.advice.text)) ?? r.advice.code); x.calm(); }
+  await x.follow(); x.w.stop();
+});
+test('I353: every sentence that asks for another press is one the scenes above heard and followed, or is listed here with why another press does no harm', async () => {
+  const said = [...ADVICE_CODES.map((c) => [c, textOf(c, 'ko'), textOf(c, 'en')]), ...Object.entries(SAY).map(([k, v]) => [k, v.ko, v.en])].filter(([, ko, en]) => asks(ko) || asks(en)).map(([k]) => k), open = said.filter((k) => !heardAgain.has(k) && !(k in NO_HARM)), old = Object.keys(NO_HARM).filter((k) => !said.includes(k));
+  if (!only || only === 'I35') assert.equal(open.join(' '), ''); assert.equal(old.join(' '), '', 'listed, and they do not ask for it');
 });
 
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
