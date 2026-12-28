@@ -53,6 +53,10 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
   const v = await world({ sent: 'waits' }); edit(v.io, (x) => { x.landOnSubmit = false; }); await v.press(v.s); v.s.stop(); edit(v.io, (x) => { x.offline = true; }); const t = await v.again(); assert.equal(t.recovered.find((r) => r.authority)?.outcome, 'offline');
   const n = sent(v.io).length; assert.equal(code(await v.press(t)), 'false network-down true'); block(v.io); edit(v.io, (x) => { x.offline = false; });
   assert.equal(code(await v.press(t)), 'true authority-replaced'); assert.equal(sent(v.io).length, n); assert.equal(nameOf(await key(t, v.a)), v.chain.now(v.a).key); t.stop();
+  // the same, and the app draws another key at every press: done already, and it says that this key was not used; pressed once more, it is meant
+  const u = await world({ sent: 'waits' }), k1 = drawKey(), k2 = drawKey(); edit(u.io, (x) => { x.landOnSubmit = false; }); await u.press(u.s, k1); u.s.stop(); edit(u.io, (x) => { x.offline = true; }); const z = await u.again(), m = sent(u.io).length; block(u.io); edit(u.io, (x) => { x.offline = false; });
+  const said = await u.press(z, k2); assert.equal(code(said), 'false authority-replaced false'); assert.equal((said as any).status, 'already-done'); assert.match(String((said as any).error?.message), /the key given now was not used/); assert.equal(sent(u.io).length, m); assert.deepEqual(await key(z, u.a), k1); edit(u.io, (x) => { x.landOnSubmit = true; });
+  assert.equal(code(await u.press(z, k2)), 'true authority-replaced'); assert.deepEqual(await key(z, u.a), k2); await u.quiet(z); z.stop();
   ok('I101: cut off after the hand-over: opened again it waits, stores the new key when it lands and says so once; pressed again first: nothing more is sent');
 }
 { // I201: the store takes no writes any more, right when the new key is in its place: it says so, and says it again when it is opened next; and a press after that is another replacement

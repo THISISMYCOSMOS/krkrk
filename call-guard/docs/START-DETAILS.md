@@ -211,7 +211,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 
 - **적는 순서.** 새 키를 이 계약의 비공개 데이터로(암호화해서) 저장한 뒤에 거래를 넘겨요. 저장하지 못하면 보내지 않아요. 예전 키는 체인이 새 키를 보여 줄 때까지 그대로 있어요.
 - **끊긴 뒤.** 다시 열면 체인을 보고 끝내요. `cg.recovered`(또는 뒤에 `onChange`)의 `Recovery`에 `authority: { contractAddress }`가 있어요. 아직 모르는 동안은 `cg.recover()`에도 `authority-checking`으로 나와요.
-- **다시 눌러도 한 번이에요.** 체인은 정해진 번째의 교체만 받고, 아직 모르는 동안 다시 누르면 **같은 새 키**를 보내요. 어느 거래가 들어가도 그 키는 이 기기에 있어요.
+- **다시 눌러도 한 번이에요.** 체인은 정해진 번째의 교체만 받고, 아직 모르는 동안 다시 누르면 **같은 새 키**를 보내요. 어느 거래가 들어가도 그 키는 이 기기에 있어요. `signingKey`를 누를 때마다 새로 만들어 줘도 같아요: 앞의 교체가 들어갔는데 아무도 못 들었으면, 그 누름은 보내지 않고 `ok: false`, `status: 'already-done'`, `authority-replaced`로 답해요. 이번에 준 키는 안 쓰였다는 뜻이에요. 그 키로 꼭 바꾸려면 한 번 더 눌러요.
 - **백업.** 가던 새 키도 파일에 들어가고, 복구한 기기가 이어서 끝내요.
 - **하지 않는 것.** 원장 9 계약만 돼요. 서명 키 하나로 관리하는 계약만 돼요(여러 사람이 서명하는 관리 권한은 아니에요). `deployed.contractMaintenanceTx.replaceAuthority`를 직접 부르면 이 보호가 없어요. 검증 키 갈기(`insertVerifierKey`, `removeVerifierKey`)는 잃을 비밀이 없어 감싸지 않아요. 넘기기 전에 지갑이 답하지 않으면 그 누름은 지갑이 답할 때까지 기다려요. `cancel()`은 없어요.
 

@@ -192,7 +192,7 @@ export function createAuthority(d: AuthorityDeps) {
     /** Nothing of it was handed over: the words of any other press (I240). */
     const notSent = (error: unknown): AuthorityOutcome => ({ ok: false, contractAddress: address, ...adviceForError(error instanceof NotSentError ? error : new NotSentError(String((error as Error)?.message ?? error), { cause: error }), ctx), error });
     const yes = (): AuthorityOutcome => ({ ok: true, contractAddress: address, advice: say('authority-replaced') });
-    const why = (m: string) => new Error(`call-guard/start: ${m}`);
+    const why = (m: string) => new Error(`call-guard/start: ${m}`), /** What this press is for is done, with the key of an earlier one. */ other = () => no('authority-replaced', false, why('an earlier replacement landed first; the key given now was not used'));
     let out = () => {}; const tells = (s: Stand) => { out = () => leave(address, s); }; // (with the answer, once the locks are free)
     let given = false, held: unknown, over = false, stop = () => {}; const stopped = new Promise<void>((r) => { stop = () => { over = true; r(); }; });
     // I202: until the wallet is asked (it has rows of its own, start/wallet.ts): the chain, the proof server
@@ -209,10 +209,11 @@ export function createAuthority(d: AuthorityDeps) {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
         const before = await settle(address);
         if (before.is === 'offline') return before.outdated ? { ...no('app-outdated', false, why('the chain cannot be read by this version'), 'needs-person'), advice: unread() } as AuthorityOutcome : no('network-down', true, why('the chain cannot be read, so nothing was sent'), 'not-sent');
-        // an earlier press did it and nobody had heard: that was what this one is for
-        if (before.is === 'replaced' && !knows(address, before.hash, pressed) && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) { tells(before); return yes(); }
+        // an earlier press did it and nobody had heard: that was what this one is for, also when the app draws another key at every press (then the answer says that this one was not used)
+        const its = (...hashes: unknown[]) => (spec.signingKey === undefined || hashes.includes(H(spec.signingKey)) ? yes() : other());
+        if (before.is === 'replaced' && !knows(address, before.hash, pressed)) { tells(before); return its(before.hash); }
         // I322: it was told while this press was on its way
-        const since = await d.told.since(pressed, (e) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope && (spec.signingKey === undefined || H(spec.signingKey) === e.nextHash)); if (since.length) return yes();
+        const since = await d.told.since(pressed, (e) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope); if (since.length) return its(...since.map((e) => e.nextHash));
         await drop(address, before.over); // what is left of it would be taken for this one
         const now = await now_(address), key = await taken(address, now);
         if (key === null) return no('authority-elsewhere', false, why('the contract does not take the signing key stored here')); // I103
@@ -251,7 +252,7 @@ export function createAuthority(d: AuthorityDeps) {
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
           const back = ended; last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') tells(last);
-          if (last.is === 'replaced') return last.hash === hash ? yes() : no('authority-replaced', false, why('an earlier replacement landed first; the key given now was not used'));
+          if (last.is === 'replaced') return last.hash === hash ? yes() : other();
           if (last.is === 'gone') return no('authority-not-replaced', true, failed ?? why('the replacement did not get onto the chain'));
           if (last.is === 'elsewhere') return no('authority-elsewhere', false, failed ?? why('the key was replaced elsewhere'));
           if (back && failed !== undefined && last.is === 'open') { look(); return { ...no('authority-refused', true, failed), ...whose(failed, ctx) }; } // (I285)

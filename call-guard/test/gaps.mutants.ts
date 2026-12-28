@@ -54,7 +54,7 @@ const MUTATIONS: Mutation[] = [
   one('G19', 'I199', '키 교체를 넘기기 직전에 계정을 안 봄', cells('b.key.p-account'), A, " await d.account('hand-over');", ""),
   // I201-I204: the signing key
   one('G20', 'I201', '바꾼 키의 기록을 말하기 전에 지움 (지우지 못하면 바뀐 줄 모름)', cells('b.key.s-fail'), A, "last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') tells(last);", "last = await settle(address); await drop(address, last.over);"),
-  one('G21', 'I201', '이미 말한 교체를 다음 누름의 답으로 씀', KEY, A, "before.is === 'replaced' && !knows(address, before.hash, pressed) && (", "before.is === 'replaced' && ("),
+  one('G21', 'I201', '이미 말한 교체를 다음 누름의 답으로 씀', KEY, A, "before.is === 'replaced' && !knows(address, before.hash, pressed)) {", "before.is === 'replaced') {"),
   one('G22', 'I201', '이미 말한 교체를 또 말함', KEY, A, "      if (s.is === 'replaced' && knows(address, s.hash)) { leave(address, s); continue; }\n", ""),
   one('G23', 'I202', '증명 서버가 말이 없어도 줄이 없음', cells('b.key.v-silent'), A, "if (!given && !over) end = d.waits(waits());", ""),
   { id: 'G24', rule: 'I202', name: '그만둔 뒤 늦게 온 증명으로 넘김', tests: KEY, patches: [{ file: A, from: "{ cancelled(); quiet(); return", to: "{ quiet(); return" }, { file: A, from: "await d.account('hand-over'); cancelled();", to: "await d.account('hand-over');" }] },
@@ -177,7 +177,7 @@ const MUTATIONS: Mutation[] = [
   one('G326', 'I322', '앱이 아직 못 들은 답의 표시를 다음 누름이 치움 (화면이 죽으면 아무도 모름)', RACE('I322'), G, "log.knew(s.id, past.pressed!))) { await clearMark", "true)) { await clearMark"),
   one('G327', 'I322', '누르는 사이에 알린 것을 그 누름에 말하지 않음 (표시가 이미 치워짐)', RACE('I322'), G, "    if (holdUntold) { // I322: it was told", "    if (false as boolean) { // I322: it was told"),
   one('G328', 'I322', '다른 탭이 방금 알린 것을 안 봄', RACE('I322'), 'src/told.ts', "((await store?.read()) ?? [])", "((await store?.read(), null as readonly ToldRow[] | null) ?? [])"),
-  one('G329', 'I322', '키 교체: 누르는 사이에 알린 교체를 안 봄 (두 번 바꿈)', RACE('I322'), A, "if (since.length) return yes();", "void since;"),
+  one('G329', 'I322', '키 교체: 누르는 사이에 알린 교체를 안 봄 (두 번 바꿈)', RACE('I322'), A, "if (since.length) return its(...since.map((e) => e.nextHash));", "void since;"),
   one('G330', 'I322', '배포: 누르는 사이에 알린 배포를 안 봄 (둘이 생김)', RACE('I322'), D, "if (since) return doneAt(since.contractAddress);", "void since;"),
   one('G331', 'I322', '누른 때를 누름이 기다린 뒤에 잼', RACE('I322'), S, "{ pressed = at; try { return f(...args); }", "{ pressed = told.press(); void at; try { return f(...args); }"),
   one('G332', 'I322', '알린 때를 못 적었는데 표시를 치움', RACE('I322'), G, "catch (err) { return { journal: 'kept', note: `; that it was told could not", "catch (err) { if (false as boolean) return { journal: 'kept', note: `; that it was told could not"),
@@ -204,6 +204,8 @@ const MUTATIONS: Mutation[] = [
   one('G361', 'I163', '다른 기기가 있을 수 있는 저장소를 묻지 않음', TWO2, B, "(k.place === 'store' || near(k)) ? ['store' as const]", "(k.place === 'store' || isThere(k)) ? ['store' as const]"),
   one('G362', 'I198', '파일로 온 기기가 원래 기기에게 이어 간다고 알리지 않음', TWO2, B, "if (!stock || !k?.code || !near(k) ||", "if (!stock || !k?.code || !isThere(k) ||"),
   one('G363', 'I163', '다른 기기의 것이던 봉투를 이 기기의 것으로 셈 ("백업이 사라졌어요"로 막힘)', ['test/backup-two.unit.ts 1 taken'], B, "isThere(c) && (!c.other || c.other === 'folder') ? true", "isThere(c) && c.other !== 'gone' ? true"),
+  one('G364', 'I322', '키 교체: 앱이 누를 때마다 새 키를 주면, 아무도 못 들은 교체를 다른 요청으로 봄 (두 번 바꿈)', RACE('I322'), A, "if (before.is === 'replaced' && !knows(address, before.hash, pressed)) {", "if (before.is === 'replaced' && !knows(address, before.hash, pressed) && (spec.signingKey === undefined || H(spec.signingKey) === before.hash)) {"),
+  one('G365', 'I322', '키 교체: 준 키를 안 쓰고도 썼다고 답함', ['test/authority.unit.ts'], A, "hashes.includes(H(spec.signingKey)) ? yes() : other()", "hashes.length ? yes() : other()"),
 ];
 
 

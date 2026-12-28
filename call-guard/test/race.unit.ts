@@ -3,7 +3,7 @@
 // that cannot be read while somebody asks how things stand (I324).      node test/race.unit.ts [part of a name]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { ACCOUNT, ACTS, KEY, OTHER, PayDevice, SPEC, World, block, codeOf, edit, expire, rejected, sentence, until, wait, type Act, type Fault, type Page } from './situations.fixture.ts';
+import { ACCOUNT, ACTS, FRESH, KEY, OTHER, PayDevice, SPEC, World, block, codeOf, edit, expire, rejected, sentence, until, wait, type Act, type Fault, type Page } from './situations.fixture.ts';
 import { NEXT_KEY } from '../start/authority.ts';
 import { SAY } from '../start/advice.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -87,6 +87,11 @@ for (const row of ROWS) for (const tabs of [false, true]) {
     const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); /* (nobody reads `recovered`: for a key that is hearing it) */ const l = await other(x), rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); x.w.stop();
   });
 }
+/** The same with another argument at every press (a random nonce; a key that the app draws itself): the name of the request says that it is one, and for a key the contract does. */
+for (const row of Object.keys(FRESH)) for (const tabs of [false, true]) for (const cut of row === 'steps' ? [false] : [false, true]) test(`I322: ${row}, another argument at every press, ${cut ? 'landed and nobody heard, and is ' : ''}pressed three times at once ${tabs ? 'in three tabs' : 'on one page'}: done once`, async () => {
+  const x = await begin(row); x.a = FRESH[row]; if (cut) { await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); } const l = [x.p, x.p, x.p]; if (tabs) for (const i of [1, 2]) { l[i] = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, l[i], false); }
+  const rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); if (row === 'key') { await wait(1_500); const n = x.w.all().length, r = await x.a.press(x.w, x.p, 1); assert.ok(r.ok, codeOf(r)); assert.equal(x.w.all().length, n + 1, 'everybody heard: another key is a new wish'); } x.w.stop();
+});
 /** "OK" beside the sentence and the next press in one go, as a screen does it that waits for nothing: the moment that counts is when the person said so, not when this device was done writing it down. */
 for (const row of ROWS) test(`I322: ${row} landed, its person says OK and presses again at once: that press is a new wish, as it is after the OK is written down`, async () => {
   const seen: string[] = []; for (const waits of [true, false]) {
