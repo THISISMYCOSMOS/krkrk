@@ -5,12 +5,12 @@
 //   node test/portable.verdicts.ts
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { encode } from '../src/core/codec.ts';
+import { decode, encode } from '../src/core/codec.ts';
 import {
   FakeNet, makeDevice, cloneDb, pendingCall, snapshot, diff, sk, test, finish, A1, A2, BPW, NETWORK_ID, H, stateHash,
   backupOf, inspect, doImport, rowOf, forge, officialExport, openPayload, type Device,
 } from './portable.fixture.ts';
-import { keyOf, LEDGER_ERA } from './portable.src.ts';
+import { keyOf, LEDGER_ERA, sideKey } from './portable.src.ts';
 import { relation, type ImportChoice, type ImportReport, type PortMeta } from '../portable/index.ts';
 import { stepOf } from '../portable/format.ts';
 import { MemoryLevel } from 'memory-level';
@@ -283,6 +283,13 @@ test('6 newer tombstone (must-fix 4-3): a deleting backup needs allowDelete with
 });
 
 // ---------------------------------------------------------------- 7 older
+test('7 older, I419: a refused call that came with the same backup before, and lies beside the slot here as well, is not counted as one that only the backup knows', async () => {
+  const { net, a, b } = await pair(), k = sk(a, A1, 's1'), p = await pendingCall(a, A1, 's1', v(2)), e = decode<any>(a.journal.m.get(k)!), side = sideKey(k, p.id);
+  a.journal.m.delete(k); a.journal.m.set(side, encode({ ...e, key: side, slot: k, refused: new Date(net.time).toISOString() }));
+  const { file } = await backupOf(a); assert.equal(rowOf(await doImport(b, file), k).carriedEntry, 'written'); await b.vault.forContract(A1).set('s1', v(3)); // this device went on, and not by that call
+  const here = rowOf(await inspect(b, file), k); assert.deepEqual([here.verdict, here.asideHashes, here.passedHashes], ['older', [H(v(2))], [H(v(2))]]);
+  b.journal.m.delete(side); const gone = rowOf(await inspect(b, file), k); assert.deepEqual([gone.verdict, gone.asideHashes, gone.passedHashes], ['older', [H(v(2))], undefined], 'one this device has no record of');
+});
 test('7 older: refused; allowRollback + reason + seen rolls back; afterwards the root\'s backups still relate (must-fix 4-2)', async () => {
   const { a, b } = await pair();
   const f1 = (await backupOf(a)).file;

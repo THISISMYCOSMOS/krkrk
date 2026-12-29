@@ -75,7 +75,7 @@ async function run(ops: Op[]) {
     }
   };
   /** fresh: what was handed over during this press. */
-  const verdict = (d: number, r: DeployOutcome, fresh: Fact[]) => { given.push(r); count(r.ok ? 'deployed' : `deploy: ${r.advice.code}`); heard(d, r.contractAddress); if (!r.ok && r.sendAgain) assert.ok(fresh.every((m) => m.refused || (!onChain(m) && !underWay(m))), `I65: "do it again" (${r.advice.code}) while it is on its way`); };
+  const verdict = (d: number, r: DeployOutcome, fresh: Fact[]) => { given.push(r); count(r.ok ? 'deployed' : `deploy: ${r.advice.code}`); heard(d, r.contractAddress); if (!r.ok && r.sendAgain) assert.ok(fresh.every((m) => m.refused || entryOf(d, m)?.noResend !== undefined /* (I47, I470: the next press sends these very bytes, whatever became of them) */ || (!onChain(m) && !underWay(m))), `I65: "do it again" (${r.advice.code}) while it is on its way`); };
   try {
     for (const d of [0, 1]) { arm(d, null, null); await open(d); }
     for (const [n, o] of ops.entries()) {
@@ -85,8 +85,8 @@ async function run(ops: Op[]) {
       else if (o.t === 'deploy') {
         wallet = o.wallet; hooks[o.d].refuse = o.wallet === 'refuses' ? 'before' : o.wallet === 'relays and refuses' ? 'after-relay' : undefined; hooks[o.d].answer = o.wallet === 'silent' ? new Promise(() => {}) : undefined; edit(io, (w) => { w.landOnSubmit = o.when === 'now'; });
         const before = facts.length; arm(o.d, o.cut, o.fail); const rs = await Promise.all(tabs[o.d].slice(0, o.tabs).map((s) => s.deploy({ ...SPEC, privateStateId: IDS[o.id] })));
-        for (const m of facts.slice(before)) m.refused &&= entryOf(o.d, m)?.refused !== undefined; // killed, or the write failed, before it was recorded: one that was sent, for all this device knows
-        if (!await after(o.d)) { for (const r of rs) verdict(o.d, r, facts.slice(before)); if (o.fail === null) { for (let i = 0; i < 60 && rs.some((r) => r.contractAddress && entries(o.d).some((e) => e.contractAddress === r.contractAddress && e.landed)); i++) await new Promise((x) => setTimeout(x, 5)); } /* (I206: a moment later) */ if (o.fail === null) for (const r of rs) assert.ok(!r.contractAddress || !entries(o.d).some((e) => e.contractAddress === r.contractAddress && e.landed), `${what}: told, and it would be held again`); } else given.push(rs);
+        const recorded = () => { for (const m of facts.slice(before)) m.refused &&= entryOf(o.d, m)?.refused !== undefined; }; recorded(); // killed, or the write failed, before it was recorded: one that was sent, for all this device knows
+        const died = await after(o.d); recorded(); /* (a page that opens again sends what was cut off, and the wallet refuses that too: nobody is told so, and a press sends the same bytes: I47) */ if (!died) { for (const r of rs) verdict(o.d, r, facts.slice(before)); if (o.fail === null) { for (let i = 0; i < 60 && rs.some((r) => r.contractAddress && entries(o.d).some((e) => e.contractAddress === r.contractAddress && e.landed)); i++) await new Promise((x) => setTimeout(x, 5)); } /* (I206: a moment later) */ if (o.fail === null) for (const r of rs) assert.ok(!r.contractAddress || !entries(o.d).some((e) => e.contractAddress === r.contractAddress && e.landed), `${what}: told, and it would be held again`); } else given.push(rs);
         assert.ok(facts.length - before <= 1, `${what}: I63: two contracts from one press`); hooks[o.d].refuse = undefined; hooks[o.d].answer = undefined;
       } else if (o.t === 'recover' || o.t === 'told') {
         arm(o.d, o.cut, null); const l = await tabs[o.d][0].recover().catch((e) => { if (!devs[o.d].life.dead) throw e; return []; }); given.push(l);

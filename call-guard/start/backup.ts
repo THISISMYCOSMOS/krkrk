@@ -58,7 +58,7 @@ interface Kept {
   /** I425: requests that came here with a backup and were never sent from here, by entry id: the device that wrote that backup, and the number of it. */
   came?: Record<string, { device: string; n: number }>;
   /** Set right before a restore writes; still there when no restore runs: it was cut off. The code goes with it, so that the device does not draw another one after such a cut; keys: what it was about to write. */
-  restoring?: { code: string; keys: string[] };
+  restoring?: { code: string; keys: string[]; /** I475: of which envelope, and the requests it brings (entry ids). */ of?: { device: string; n: number; place?: string; ids: string[] } };
   /** I161: where the backups go. window, store: written by themselves; hand: files the person saves. */
   place?: 'store' | 'window' | 'hand';
   /** The person gave a part of the code back, or came with it. */
@@ -1065,6 +1065,16 @@ export function createBackups(d: BackupDeps) {
     }
     if (Object.keys(came).length || Object.keys(had).length) await keep((c) => ({ ...without(c, 'came'), ...(Object.keys(came).length ? { came } : {}) }));
   }
+  /**
+   * I475: a restore was cut off between the request it brought and the state that request goes on from, and what is restored now was written later by the same device (or by one that took over from it):
+   * whatever is still to be known of that request is in there. The entry here would be in the way of its own outcome for good (it landed, and nothing it could be saved on is here), so it goes. The mark
+   * stays until the restore is through: cut off once more, the next one brings it all.
+   */
+  async function afresh(cut: NonNullable<Kept['restoring']>, p: BackupPayload): Promise<void> {
+    const w = p.writer, was = cut.of; if (!w || !was || p.missing || !(w.device === was.device ? w.n > was.n : w.past ? (w.past[was.device] ?? -1) >= was.n : !!w.place && w.place === was.place /* (a store has one envelope: who wrote there took over what was there) */)) return;
+    const there = new Set(p.contracts.flatMap((c) => c.points.map((x) => keyOf(c.contractAddress, x.privateStateId, vault.scope))));
+    for (const e of (await listAll(d.journal)).entries) if (was.ids.includes(e.id) && e.landed === undefined && !e.tx /* (nothing of it was sent from here) */ && cut.keys.includes(lockKeyOf(e.key)) && there.has(lockKeyOf(e.key))) await d.journal.remove(e.key, e.id);
+  }
   const settledNow = () => within(Promise.resolve(d.guard.reconcile()).catch(() => null), () => null, LATER_MS);
   async function restore(file: Blob | string, typed: string, side: Side | null = 'backup', opened?: Keys, from?: Writer & { hash: string; at: Where; noted?: string }, turn = 1): Promise<RestoreResult> {
     let writes = false;
@@ -1090,8 +1100,9 @@ export function createBackups(d: BackupDeps) {
           const writer_ = from ?? (stopped?.length ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined), own_ = !writer_ || writer_.device === me;
           const context: ImportContext = { password: code, keys, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, knows: (key) => took.has(key), stopped: (id) => own_ && !!stopped?.includes(id), networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
-            beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code: under, keys } })); },
+            beforeWrite: async (keys) => { const w = box?.writer; await keep((k) => ({ ...k, restoring: { code: under, keys, ...(w ? { of: { device: w.device, n: w.n, ...(w.place ? { place: w.place } : {}), ids: box!.journal.map((e) => e.id) } } : {}) } })); },
             verify: async (state, at) => { const slot = `${at.contractAddress} ${at.privateStateId}`; if (at.privateStateId !== undefined) sides.set(slot, { ...sides.get(slot), [at.side]: state }); } };
+          const box = await openBox(text, code, keys).then((o) => o.payload, () => undefined); if (before && box) await afresh(before, box);
           let report = await importBackup(text, context);
           /** What an import of this press wrote stays written, whatever the next one says of that key. */
           const again = async (choices: Record<string, ImportChoice>) => { const was = report.rows.filter((r) => r.changed); report = await importBackup(text, context, choices); report.rows = report.rows.map((r) => (r.changed ? r : was.find((x) => x.key === r.key) ?? r)); };
@@ -1122,6 +1133,7 @@ export function createBackups(d: BackupDeps) {
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
           if (!s.what && !chosen && (s.code === 'backup-parted' || s.code === 'backup-older')) { const other = from ? 'device' : (await known(LATER_MS))?.other; if (other) { if (s.code === 'backup-parted') { s.what = 'partedStopped'; warned = (await read())?.other ?? warned; } else if (!from) s.what = 'olderStopped'; } }
           if (from && s.ok && !s.what && s.code !== 'restored') s.what = from.device === (await read())?.device ? 'sameKept' : 'sameTaken'; // (nobody gave a file, and who goes on has changed: "nothing was changed" would be untrue)
+          if (s.what === 'restoreWaits' && !from && before && report.rows.every((r) => r.verdict !== 'busy' || (r.why === 'open-call' && before.keys.includes(r.key!)))) { s.code = 'restore-unfinished'; delete s.what; } // I475: a file from before the one that was cut off: no row has an OK for that record, and the file of then ends it
           if (s.what === 'restoreWaits') { const when = await d.asks(report.rows.filter((r) => r.verdict === 'busy' && r.key).map((r) => r.key!)).catch(() => undefined); if (when) Object.assign(s, { what: 'restoreAsks', when }); } // I369
           if (s.what === 'olderCall') s.min = await d.minutes(inside!.journal.filter((e) => fates.get(e.nextHash!) === 'open'));
           if (s.what === 'restoreWaits') s.min = await d.minutes(await openOn(new Set(report.rows.filter((r) => r.verdict === 'busy').flatMap((r) => [r.key!, ...(r.here ? [r.here] : [])])), (await d.guard.pending()).entries).catch(() => []));

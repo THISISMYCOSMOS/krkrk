@@ -27,7 +27,7 @@ const one = (id: string, rule: string, name: string, tests: string[], file: stri
 const PLAIN = ['test/plain.unit.ts'], FIRST = ['test/requests.unit.ts'], REQ = ['test/portable.requests.ts'], KEY = ['test/authority.unit.ts'], COPIES = ['test/copies.unit.ts'], HAND = ['test/byhand.unit.ts'], BACK = ['test/returned.unit.ts'], D = 'start/deploy.ts', VAULT = ['test/vault.unit.ts'], SPARE = ['test/spare.unit.ts'], ACCOUNT = ['test/account.unit.ts'];
 const P = 'start/place.ts', TWO = ['test/backup-two.unit.ts I209'], SAY = ['test/say.unit.ts'], AD = 'start/advice.ts', L = 'start/wallet.ts';
 const TWO2 = ['test/backup-two.unit.ts still one'];
-const SIDES = ['test/sides.unit.ts'], VERDICTS = ['test/portable.verdicts.ts'];
+const SIDES = ['test/sides.unit.ts'], VERDICTS = ['test/portable.verdicts.ts'], RESTORES = ['test/start.backup.ts'];
 const SAYS = (...c: string[]) => c.map((x) => `test/says.unit.ts ${x}`), OT = 'start/othertab.ts', RM = 'start/removed.ts';
 const RACE = (...c: string[]) => c.map((x) => `test/race.unit.ts ${x}`);
 const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
@@ -315,13 +315,16 @@ const MUTATIONS: Mutation[] = [
   one('XF2', 'I416', '만들어졌는데 오류가 온 임시 파일을 치우지 않음', ['test/io.unit.ts'], 'src/lock/lockfile.ts', "catch (err) { quiet(tmp); throw err; } // (I416", "catch (err) { throw err; } // (I416"),
   one('XF3', 'I417', '준비하는 동안 끈 백업을 준비됐다거나 저장소가 답하지 않는다고 말함', ['test/strict.unit.ts'], B, "if (then && !then.other && !then.place) return off;", ""),
   one('XF4', 'I418', '제 것을 거둬들인 기기에게도 백업에 실린 요청을 두고 어느 쪽인지 물음', ['test/parted.unit.ts I418'], M, "r1 === 'older' && nothingSince(d, b)", "false"),
-  one('XF5', 'I419', '이 기기의 일지에도 있는 비켜 둔 요청을 백업에만 있다고 봄', ['test/found.unit.ts F43'], M, "|| besideOn(pend, slot.key)?.some((x) => x.id === e.id))", ")"),
+  one('XF5', 'I419', '이 기기의 일지에도 있는 비켜 둔 요청을 백업에만 있다고 봄', VERDICTS, M, "|| besideOn(pend, slot.key)?.some((x) => x.id === e.id))", ")"),
   one('YF1', 'I421', '같은 단계를 저마다 만든 두 기기에게 어느 쪽인지 물음', ['test/parted.unit.ts I421'], S, "privateStateId === STEPS && !held && steps.both(", "false && steps.both("),
   one('YF2', 'I422', '심판이 나간 적 없는 단계를 두고 물은 까닭을 모름', ['test/found.unit.ts F45'], 'test/stress/sides.ts', "left.length && left.every(still)", "false && left.every(still)"),
   one('YF3', 'I421', '이 기기의 요청이 복구를 붙들고 있는데도 상대의 호출을 담음', ['test/parted.unit.ts the store took'], S, "STEPS && !held && steps", "STEPS && steps"),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
+  one('GH1', 'I475', '끊긴 복구가 남긴 기록이, 그 기기가 나중에 쓴 백업을 영영 막음', RESTORES, B, "if (before && box) await afresh(before, box);", ""),
+  one('GH2', 'I475', '끊긴 복구보다 앞선 파일로도 그 기록을 버림', RESTORES, B, "w.n > was.n : w.past", "w.n > -1 : w.past"),
+  one('GH3', 'I475', '앞선 파일을 주면 "확인"을 누르라고 함: 그런 버튼이 없음', RESTORES, B, "{ s.code = 'restore-unfinished'; delete s.what; }", "{ }"),
   // I495-I497: what the documents and the messages say
   one('GE1', 'I495', '손으로 받는 자리에서 보통 호출도 파일을 기다림: 문서가 말하는 것과 다름', ['test/sentences.unit.ts'], B, "if (!byItself && !must) return;", ""),
   one('GE2', 'I495', '문서가 비공개 데이터가 없는 계약은 백업을 기다리지 않는다고 말함', ['test/sentences.unit.ts'], 'docs/START.md', "비공개 데이터가 없는 계약도 같아요.", "비공개 데이터가 없는 계약은 기다리지 않아요."),

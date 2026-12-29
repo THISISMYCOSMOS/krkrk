@@ -1,4 +1,5 @@
 // IndexedDB journal with fake-indexeddb: same rules as the file journal. node test/idb.unit.ts
+import './virtual-clock.ts'; // (no wait here ends because the machine is slow: I31 below gives the wallet 20 ms)
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { IndexedDbJournalStore } from '../src/journal/indexeddb.ts';
@@ -98,7 +99,7 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   assert.deepEqual([await s7.reopenable(), await s7.reopenable(key, 'r1')], [null, null]); assert.match((await s7.reopenable(key, 'other'))!, /does not hold this entry/); assert.match((await s7.reopenable('00', 'r1'))!, /does not hold this entry/);
   const own = await new Promise<IDBDatabase>((ok, bad) => { const r = indexedDB.open('f7-r'); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); // a page of an older version: it does not let go (I314)
   const del = indexedDB.deleteDatabase('f7-r'); await new Promise<void>((ok) => { del.onblocked = () => ok(); }); // waits for that page's connection
-  const t0 = performance.now(); assert.match((await s7.reopenable(key, 'r1'))!, /could not be opened again within 2 s/); assert.ok(performance.now() - t0 < 4_000);
+  const t0 = performance.now(); assert.match((await s7.reopenable(key, 'r1'))!, /could not be opened again within 2 s/); const took = performance.now() - t0; assert.ok(took >= 1_900 && took < 2_200, `${took} ms`);
   own.close(); await new Promise<void>((ok) => { del.onsuccess = () => ok(); }); await new Promise((r) => setTimeout(r, 20));
   assert.match((await s7.reopenable(key, 'r1'))!, /is gone/); assert.ok(!(await indexedDB.databases()).some((d) => d.name === 'f7-r'), 'looking made the database again');
   console.log('ok ACCEPTANCE-RC3 #7 reopenable(): null / another entry / a deletion in progress (2 s at most) / the database gone (and not made again by looking)');
