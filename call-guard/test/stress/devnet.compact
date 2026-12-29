@@ -1,0 +1,10 @@
+pragma language_version >= 0.20;
+import CompactStandardLibrary;
+// for test/stress/devnet.ts: every landed call leaves its number, on the chain and (through the witness) in the private state. Nothing is read first, so a second landing of the same request does land and is seen
+export ledger did: List<Uint<32>>;
+witness note(id: Uint<32>): Uint<32>;
+export circuit act(id: Uint<32>): Uint<32> {
+  const n = disclose(note(id));
+  did.pushFront(n);
+  return n;
+}

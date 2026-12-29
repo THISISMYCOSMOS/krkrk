@@ -1,0 +1,84 @@
+// For test/stress/chaos.ts: makes stories. What was seen least comes first: a cell is a feature, a fault and how many devices and tabs there were.
+import { DOES, FEATURES, type Ev, type Feature, type Story, type Who } from './story.ts';
+import { PLACES } from './world.ts';
+
+/** mulberry32: a story is its number, and what it was asked to be about. */
+export const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+/** ms: how long it lasts; n: how often it happens in that time; x: how much. [from, to]. */
+interface Kind { f: string; ms: [number, number]; n: [number, number] | 'all'; x?: [number, number]; p?: readonly string[]; /** Only where the backups lie there. */ at?: 'store' | 'folder' }
+const S = 1_000, one: [number, number] = [1, 1], few: [number, number] = [1, 3];
+export const FAULTS: Kind[] = [
+  { f: 'build-never', ms: [60 * S, 200 * S], n: one }, { f: 'build-late', ms: [20 * S, 100 * S], n: few, x: [1 * S, 90 * S] }, { f: 'build-error', ms: [20 * S, 60 * S], n: few },
+  { f: 'prove-never', ms: [60 * S, 300 * S], n: one }, { f: 'prove-late', ms: [60 * S, 300 * S], n: few, x: [5 * S, 100 * S] }, { f: 'prove-error', ms: [20 * S, 60 * S], n: few },
+  { f: 'window-never', ms: [60 * S, 300 * S], n: one }, { f: 'window-late', ms: [60 * S, 300 * S], n: few, x: [5 * S, 100 * S] }, { f: 'window-reject', ms: [60 * S, 90 * S], n: few }, { f: 'window-lost', ms: [5 * S, 40 * S], n: 'all' }, { f: 'window-error', ms: [30 * S, 60 * S], n: few }, { f: 'dust', ms: [10 * S, 40 * S], n: 'all' }, { f: 'account', ms: [3 * S, 40 * S], n: 'all' },
+  { f: 'submit-reject', ms: [60 * S, 90 * S], n: few }, { f: 'submit-lost', ms: [30 * S, 60 * S], n: few }, { f: 'relay-reject', ms: [60 * S, 90 * S], n: few }, { f: 'relay-lost', ms: [60 * S, 90 * S], n: few }, { f: 'relay-error', ms: [60 * S, 90 * S], n: few }, { f: 'relay-never', ms: [60 * S, 90 * S], n: few }, { f: 'relay-late', ms: [60 * S, 90 * S], n: few, x: [10 * S, 200 * S] },
+  { f: 'node-1010', ms: [30 * S, 60 * S], n: few }, { f: 'node-1012', ms: [30 * S, 60 * S], n: few }, { f: 'node-1013', ms: [30 * S, 60 * S], n: few }, { f: 'node-1014', ms: [30 * S, 60 * S], n: few },
+  { f: 'pool-slow', ms: [60 * S, 120 * S], n: few, x: [5 * S, 200 * S] }, { f: 'pool-drop', ms: [60 * S, 120 * S], n: few }, { f: 'land-fail', ms: [60 * S, 120 * S], n: one }, { f: 'land-part', ms: [60 * S, 120 * S], n: one },
+  { f: 'idx-down', ms: [2 * S, 90 * S], n: 'all' }, { f: 'idx-500', ms: [2 * S, 40 * S], n: few }, { f: 'idx-never', ms: [5 * S, 90 * S], n: 'all' }, { f: 'idx-lag', ms: [20 * S, 150 * S], n: 'all', x: [1, 25] }, { f: 'idx-shrink', ms: [5 * S, 60 * S], n: 'all', x: [2, 12] }, { f: 'idx-flap', ms: [20 * S, 150 * S], n: 'all', x: [2, 15] }, { f: 'idx-junk', ms: [5 * S, 40 * S], n: few },
+  { f: 'io-read', ms: [20 * S, 60 * S], n: few, p: PLACES }, { f: 'io-read', ms: [2 * S, 30 * S], n: 'all', p: PLACES }, { f: 'io-write', ms: [20 * S, 60 * S], n: few, p: PLACES }, { f: 'io-write', ms: [2 * S, 30 * S], n: 'all', p: PLACES }, { f: 'io-after', ms: [20 * S, 60 * S], n: few, p: PLACES }, { f: 'disk-full', ms: [5 * S, 90 * S], n: 'all' }, { f: 'io-slow', ms: [3 * S, 30 * S], n: 'all', x: [50, 1500] },
+  { f: 'shelf-error', ms: [3 * S, 60 * S], n: 'all', at: 'store' }, { f: 'shelf-silent', ms: [3 * S, 60 * S], n: 'all', at: 'store' }, { f: 'shelf-lost', ms: [10 * S, 60 * S], n: few, at: 'store' }, { f: 'shelf-slow', ms: [10 * S, 60 * S], n: 'all', x: [500, 8 * S], at: 'store' },
+  { f: 'paper-perm', ms: [10 * S, 60 * S], n: 'all', at: 'folder' }, { f: 'paper-full', ms: [5 * S, 60 * S], n: 'all', at: 'folder' }, { f: 'paper-loses', ms: [5 * S, 30 * S], n: 'all', at: 'folder' }, { f: 'paper-hang', ms: [5 * S, 30 * S], n: 'all', at: 'folder' }, { f: 'paper-write', ms: [5 * S, 60 * S], n: 'all', at: 'folder' },
+];
+export const HAPPENS = ['kill', 'power', 'freeze', 'clock', 'app-wipe'] as const, NAMES = [...new Set([...FAULTS.map((x) => x.f), ...HAPPENS])];
+/** Where a page dies: at the hand-over, right after it, at a write or a read of a place, in the middle of a proof. */
+const WHERE = ['hand over', 'answered', 'store', 'create prepared', 'put submitting', 'put submitted', 'put landed', 'put refused', 'remove', 'copies', 'shelf', 'keys', 'prove', 'wallet asked', 'fetch', 'build'];
+export interface Aim { feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
+export function make(seed: number, aim: Aim = {}): Story {
+  const d = dice(seed), int = (a: number, b: number) => a + Math.floor(d() * (b - a + 1)), pick = <T>(l: readonly T[]) => l[Math.floor(d() * l.length)], chance = (p: number) => d() < p, kind = FAULTS.find((x) => x.f === aim.fault);
+  const devices = aim.devices ?? (chance(0.45) ? 1 : chance(0.6) ? 2 : int(3, 4)), tabs = aim.tabs ?? (chance(0.35) ? 1 : chance(0.6) ? 2 : int(3, 4)), people = devices > 1 && chance(0.2) ? 2 : 1;
+  const place = (n: number): Who['place'] => kind?.at ?? (n > 1 ? (chance(0.65) ? 'store' : 'folder') : chance(0.5) ? 'store' : chance(0.6) ? 'folder' : 'file'), who = (n: number): Who => { const p = place(n); return { place: p, devices: n, tabs, ...(chance(0.06) ? { strict: false } : {}), ...(aim.does === 'oldapp' || chance(0.12) ? { old: true as const } : {}), ...(chance(0.12) ? { idb: true as const } : {}), ...(p === 'folder' && n > 1 && chance(0.5) ? { sync: { ms: int(2, 40) * S, one: chance(0.5) } } : {}) }; };
+  const crowd = people === 2 ? [who(Math.ceil(devices / 2)), who(Math.max(1, Math.floor(devices / 2)))] : [who(devices)], events: Ev[] = [], all = crowd.reduce((n, p) => n + p.devices, 0), warm = chance(0.75);
+  // presses come in bunches, so that they lie over one another, in all the tabs
+  const bunches = int(1, 3); let t = warm ? 0 : int(0, 3) * S, n = 0; const names: { w: string; f: Feature; at: number; who: number }[] = [], whoOf = (dev: number) => { let k = 0; for (let i = 0; i < crowd.length; i++) { k += crowd[i].devices; if (dev < k) return i; } return 0; }, keyed = new Set<string>();
+  const add = (b: number) => {
+    const at = t, dev = b === 0 && chance(0.6) ? 0 : int(0, all - 1), many = int(1, 4);
+    for (let i = 0; i < many; i++) {
+      const where = chance(0.6) ? dev : int(0, all - 1), old = names.filter((x) => x.who === whoOf(where)), again = old.length && chance(0.45) ? pick(old) : undefined; let f = again?.f ?? (i === 0 && b === 0 && aim.feature ? aim.feature : chance(0.3) && aim.feature ? aim.feature : pick(FEATURES)); let c = again?.at ?? int(0, 1);
+      if (f === 'key' && !again) { const k = `${whoOf(where)} ${c}`; if (keyed.has(k)) { f = 'call'; } else keyed.add(k); }
+      const x = again ?? { w: `w${++n}`, f, at: c, who: whoOf(where) }; if (!again) names.push(x);
+      events.push({ t: at + (chance(0.5) ? int(0, 400) : int(0, 9 * S)), d: where, b: int(0, tabs - 1), k: 'press', w: x.w, f: x.f, at: x.at, ...(chance(0.25) ? { twice: chance(0.5) ? int(0, 50) : int(50, 20 * S) } : {}), ...((aim.fault === 'app-wipe' && i === 0) || chance(0.1) ? { wipe: true as const } : {}) });
+    }
+    return { at, dev };
+  };
+  const fault = (name: string, at: number, dev: number) => {
+    const b = chance(0.5) ? -1 : int(0, tabs - 1);
+    if (name === 'kill') { const back = chance(0.5) ? int(100, 3 * S) : int(3 * S, 60 * S); events.push({ t: Math.max(0, at - int(0, 200)), d: dev, b: b < 0 ? 0 : b, k: 'kill', back, ...(chance(0.6) ? { what: pick(WHERE), nth: chance(0.7) ? 1 : int(2, 6) } : { in: int(1, 220) }) }); }
+    else if (name === 'power') events.push({ t: at + int(500, 40 * S), d: dev, b: 0, k: 'power', back: int(1, 10) }); else if (name === 'freeze') events.push({ t: at + int(0, 20 * S), d: dev, b: b < 0 ? 0 : b, k: 'freeze', ms: chance(0.5) ? int(1, 60) * S : int(60, 900) * S }); else if (name === 'clock') events.push({ t: at + int(0, 5 * S), d: dev, b: 0, k: 'clock', x: chance(0.5) ? pick([-1, 1]) * int(1, 60) * S : chance(0.6) ? int(1, 60) * 60 * S : -int(1, chance(0.8) ? 7 : 60) * 60 * S });
+    else if (name === 'app-wipe') { /* on a press, above */ } else { const x = pick(FAULTS.filter((y) => y.f === name)); events.push({ t: Math.max(0, at + int(-1 * S, chance(0.7) ? 500 : 12 * S)), d: chance(0.6) ? dev : -1, b, k: 'fault', f: x.f, ms: int(...x.ms), n: x.n === 'all' ? 1e9 : int(...x.n), ...(x.p ? { p: pick(x.p) } : {}), ...(x.x ? { x: int(...x.x) } : {}), ...(x.n !== 'all' && x.p && chance(0.6) ? { skip: int(1, 25) } : {}) });
+      // the wallet says no, or nothing, and the transaction is under way all the same, for a while
+      if (/^(relay|node)-/.test(name) && chance(0.5)) events.push({ t: Math.max(0, at - 1 * S), d: -1, b: -1, k: 'fault', f: 'pool-slow', ms: 60 * S, n: int(1, 3), x: int(15, 120) * S }); }
+  };
+  /** What two tabs, two devices, or a tab and what was open before it do to one another shows only when their moments lie close together. */
+  const close = (at: number) => {
+    const l = events.filter((e): e is Extract<Ev, { k: 'press' }> => e.k === 'press' && e.t >= at); if (!l.length) return; const e = pick(l), here_ = whoOf(e.d), others = Array.from({ length: all }, (_, i) => i).filter((i) => i !== e.d && whoOf(i) === here_), roll = d();
+    if (chance(0.2)) { // its page dies as it goes, and when it is over, or nearly, it is pressed in all the others at once
+      events.push({ t: Math.max(0, e.t - 10), d: e.d, b: e.b, k: 'kill', what: pick(['answered', 'hand over', 'put submitted', 'put landed']), nth: 1, back: int(1, 40) * S }); const t2 = e.t + int(7 * S, 20 * S); for (let i = 1; i < Math.max(3, Math.min(tabs, 4)); i++) events.push({ ...e, t: t2 + int(0, 60), b: (e.b + i) % Math.max(tabs, 2), twice: undefined } as Ev); return;
+    }
+    if (chance(0.1) && others.length && crowd[here_].place === 'store') { // another device gets a file while the store is not reached, and both go on
+      const o = pick(others), t2 = e.t + int(12 * S, 20 * S); events.push({ t: t2, d: o, b: 0, k: 'do', what: 'open' }, { t: t2 + 100, d: o, b: -1, k: 'fault', f: 'shelf-error', ms: int(3, 15) * S, n: 1e9 }, { t: t2 + 200, d: o, b: 0, k: 'do', what: 'byFile' }); for (const y of [o, e.d]) events.push({ t: t2 + int(4 * S, 25 * S), d: y, b: 0, k: 'press', w: `w${++n}`, f: pick(['call', 'fresh', 'batch']), at: e.at }); return;
+    }
+    if (crowd[here_].old && chance(0.4)) { events.push({ t: Math.max(0, e.t + int(-4 * S, 6 * S)), d: crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0), b: 0, k: 'do', what: 'oldapp', x: d() }); return; } // the app of before, over the same data, at that moment
+    if (chance(0.12)) { // midnight-js does not come back with the transaction, and the person stops it
+      events.push({ t: Math.max(0, e.t - 5), d: e.d, b: -1, k: 'fault', f: chance(0.6) ? 'build-never' : 'build-late', ms: int(60, 200) * S, n: 1, x: int(20, 120) * S }, { ...e, w: `w${++n}`, f: pick(['deploy', 'deploy', 'call', 'steps', 'key']), twice: undefined } as Ev, { t: e.t + int(10, 90) * S, d: e.d, b: e.b, k: 'do', what: 'cancel' }); return;
+    }
+    if (chance(0.12)) { // it is refused, by the wallet or by a node, and perhaps lives on; and the same is pressed again
+      const w = `w${++n}`, f = pick(['pay', 'pay', 'call', 'batch', 'deploy', 'steps']), at = e.t + int(8, 30) * S, no = pick(['submit-reject', 'relay-reject', 'relay-reject', 'relay-reject', 'node-1010', 'node-1012', 'node-1014']); events.push({ t: at, d: e.d, b: -1, k: 'fault', f: no, ms: 60 * S, n: 1 }); if (chance(0.65)) events.push({ t: at, d: -1, b: -1, k: 'fault', f: 'pool-slow', ms: 60 * S, n: 2, x: int(30, 120) * S });
+      events.push({ ...e, t: at + 5, w, f, twice: undefined } as Ev, { ...e, t: at + int(3, 60) * S, b: chance(0.7) ? e.b : int(0, tabs - 1), w, f, twice: undefined } as Ev); return;
+    }
+    if (chance(0.2)) { // a restore is being written in one tab, and another one is pressed
+      const t2 = e.t + int(0, 20 * S); events.push({ t: Math.max(0, t2 - 100), d: e.d, b: -1, k: 'fault', f: 'shelf-slow', ms: int(5, 30) * S, n: 1e9, x: int(300, 5000) }, ...(chance(0.6) ? [{ t: Math.max(0, t2 - 50), d: e.d, b: -1, k: 'fault', f: 'io-slow', ms: int(3, 12) * S, n: 1e9, x: int(50, 1200) } as Ev] : []), { t: t2, d: e.d, b: 0, k: 'do', what: pick(['restore', 'byFile', 'restoreOld', 'restoreOld', 'takeOver']), x: d() }); for (let i = 0; i < 2; i++) events.push({ t: t2 + int(50, 4 * S), d: e.d, b: tabs > 1 ? 1 + int(0, tabs - 2) : 0, k: 'press', w: `w${++n}`, f: pick(['call', 'fresh', 'patch']), at: e.at }); return;
+    }
+    if (roll < 0.3 && others.length) { events.push({ ...e, t: e.t + int(1 * S, 40 * S), d: pick(others), b: int(0, tabs - 1), twice: undefined } as Ev); if (chance(0.5)) events.push({ t: Math.max(0, e.t - 100), d: -1, b: -1, k: 'fault', f: 'pool-slow', ms: 60 * S, n: 1, x: int(20, 120) * S }); } // the same on another device, perhaps while it is not decided
+    else if (roll < 0.55) events.push({ ...e, t: e.t + (chance(0.6) ? int(6 * S, 15 * S) : int(0, 60 * S)), b: tabs > 1 ? (e.b + 1) % tabs : e.b, twice: undefined } as Ev); // the same again, about when the first is over
+    else if (roll < 0.75) events.push({ t: Math.max(0, e.t + int(-2 * S, 9 * S)), d: e.d, b: int(0, tabs - 1), k: 'do', what: pick(['restore', 'takeOver', 'byFile', 'undo', 'setup'] as const), x: d() });
+    else if (crowd[here_].old) events.push({ t: Math.max(0, e.t + int(-6 * S, 9 * S)), d: all - 1 >= 0 ? crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0) : 0, b: 0, k: 'do', what: 'oldapp', x: d() });
+    else if (others.length) events.push({ t: e.t + int(0, 25 * S), d: pick(others), b: int(0, tabs - 1), k: 'do', what: pick(['restore', 'byFile', 'takeOver'] as const), x: d() });
+  };
+  const fits = (f: string) => { const at = FAULTS.find((x) => x.f === f)?.at; return !at || crowd.some((p) => p.place === at); };
+  for (let b = 0; b < bunches; b++) {
+    const { at, dev } = add(b); if (b === 0 && aim.fault) fault(aim.fault, at, dev); for (let i = int(b === 0 && aim.fault ? 0 : 0, 2); i > 0; i--) { let f = pick(NAMES); while (!fits(f)) f = pick(NAMES); fault(chance(0.2) ? 'kill' : f, at, dev); }
+    if (b === 0 && aim.does) events.push({ t: at + int(0, 15 * S), d: dev, b: int(0, tabs - 1), k: 'do', what: aim.does as any, x: d() }); if (chance(0.45)) events.push({ t: at + int(0, 30 * S), d: chance(0.6) ? dev : int(0, all - 1), b: int(0, tabs - 1), k: 'do', what: pick(DOES.filter((x) => (x !== 'without' && x !== 'stopKeeping' && x !== 'forget' && x !== 'restoreOld') || chance(0.3))), x: d() });
+    if (chance(0.6)) close(at); t += chance(0.5) ? int(1, 20) * S : int(20, 120) * S;
+  }
+  return { seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
+}

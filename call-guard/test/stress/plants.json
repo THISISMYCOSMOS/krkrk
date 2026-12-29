@@ -1,0 +1,242 @@
+[
+ {
+  "id": "F7",
+  "rule": "I162",
+  "name": "쓰인 봉투에 그 요청이 있는지 보지 않음",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }",
+    "to": ""
+   }
+  ]
+ },
+ {
+  "id": "F12",
+  "rule": "I163",
+  "name": "버전을 비교하지 않고 씀",
+  "patches": [
+   {
+    "file": "start/place.ts",
+    "from": "await at.put(id, text, version, ",
+    "to": "await at.put(id, text, undefined, "
+   }
+  ]
+ },
+ {
+  "id": "F13",
+  "rule": "I163",
+  "name": "다른 기기가 이어 하는 것을 알고도 보냄",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "if (k?.other) { if (k.other === 'gone') await heardGone(); return elsewhere(k); }",
+    "to": ""
+   }
+  ]
+ },
+ {
+  "id": "G360",
+  "rule": "I163",
+  "name": "손으로 복구한 뒤 저장소에 다른 기기가 있을 수 있다는 것을 잊음 (두 기기가 한 상태에서 보냄)",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "!!stock && !!d.first && 'maybe' } : {})",
+    "to": "false } : {})"
+   }
+  ]
+ },
+ {
+  "id": "G6",
+  "rule": "I200",
+  "name": "새 기기에서 누를 때 제 자리로 옮기지 않음 (같은 요청이 두 번 감)",
+  "patches": [
+   {
+    "file": "src/guard.ts",
+    "from": "    if (privateStateId === '') await bringHere(key, contractAddress, request, held);\n",
+    "to": ""
+   }
+  ]
+ },
+ {
+  "id": "G330",
+  "rule": "I322",
+  "name": "배포: 누르는 사이에 알린 배포를 안 봄 (둘이 생김)",
+  "patches": [
+   {
+    "file": "start/deploy.ts",
+    "from": "if (since) return doneAt(since.contractAddress);",
+    "to": "void since;"
+   }
+  ]
+ },
+ {
+  "id": "J2",
+  "rule": "I162",
+  "name": "결제를 봉투 없이 넘김",
+  "patches": [
+   {
+    "file": "start/transfer.ts",
+    "from": "=== id) await d.hold?.(address);",
+    "to": "=== id) await 0;"
+   }
+  ]
+ },
+ {
+  "id": "M20",
+  "rule": "I184",
+  "name": "거절된 결제를 새 거래로 다시 만듦",
+  "patches": [
+   {
+    "file": "start/transfer.ts",
+    "from": "const on = open ? was : null;",
+    "to": "const on = open && !before.entry?.refused ? was : null;"
+   }
+  ]
+ },
+ {
+  "id": "M44",
+  "rule": "I188",
+  "name": "아직 들어갈 수 있는 단계를 다시 부름",
+  "patches": [
+   {
+    "file": "start/steps.ts",
+    "from": " || (s.is === 'lost' && run.privateStateId !== undefined)",
+    "to": ""
+   }
+  ]
+ },
+ {
+  "id": "D12",
+  "rule": "I61",
+  "name": "서명 키를 저장하지 않음",
+  "patches": [
+   {
+    "file": "start/deploy.ts",
+    "from": "      await first(await vault.signingKeyMeta(address), next.signingKey,",
+    "to": "      if (false) await first(await vault.signingKeyMeta(address), next.signingKey,"
+   }
+  ]
+ },
+ {
+  "id": "D19",
+  "rule": "I63",
+  "name": "앞 배포를 보지 않고 보냄",
+  "patches": [
+   {
+    "file": "start/deploy.ts",
+    "from": "      if (way) return way;",
+    "to": "      if (way) void way;"
+   }
+  ]
+ },
+ {
+  "id": "Z1",
+  "rule": "I342",
+  "name": "앱이 준 값을 누른 때 복사하지 않음 (다 쓴 줄 알고 지운 키가 저장됨)",
+  "patches": [
+   {
+    "file": "start/given.ts",
+    "from": "if (k in out) out[k] = asPressed(out[k]);",
+    "to": "if (k in out) out[k] = out[k];"
+   }
+  ]
+ },
+ {
+  "id": "Z3",
+  "rule": "I343",
+  "name": "배포: midnight-js가 거래를 만드는 동안 그만둘 길이 없음",
+  "patches": [
+   {
+    "file": "start/deploy.ts",
+    "from": "tx = await (w ? w.or(build) : build);",
+    "to": "tx = await build;"
+   }
+  ]
+ },
+ {
+  "id": "Z8",
+  "rule": "I344",
+  "name": "예전 앱의 잠금을 잡지 않음",
+  "patches": [
+   {
+    "file": "start/beside.ts",
+    "from": "if (i === all.length) {",
+    "to": "if (i >= 0) {"
+   }
+  ]
+ },
+ {
+  "id": "Z12",
+  "rule": "I346",
+  "name": "참여가 읽기 실패를 문장 없이 던짐",
+  "patches": [
+   {
+    "file": "start/index.ts",
+    "from": "return await kept().catch((error): JoinResult => ({ ok: false, advice: joinAdvice(error), error })) ??",
+    "to": "return await kept() ??"
+   }
+  ]
+ },
+ {
+  "id": "CORE-M1",
+  "rule": "I1",
+  "name": "TTL 전에 버리기 (빈 답이면 시간과 상관없이 버림)",
+  "patches": [
+   {
+    "file": "src/core/decide.ts",
+    "from": "  if (late) {\n    return { outcome: 'dropped'",
+    "to": "  if (true) {\n    return { outcome: 'dropped'"
+   }
+  ]
+ },
+ {
+  "id": "CORE-M3",
+  "rule": "I2",
+  "name": "덮어쓰기 (저장 상태가 바뀌었어도 conflict 없이 저장)",
+  "patches": [
+   {
+    "file": "src/core/decide.ts",
+    "from": "if (o.storedHash !== e.prevHash) return { outcome: 'conflict'",
+    "to": "if (false) return { outcome: 'conflict'"
+   }
+  ]
+ },
+ {
+  "id": "B30",
+  "rule": "I53",
+  "name": "호출이 복구를 기다리지 않음",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "=> locks.request(LOCK, { mode: 'shared' }, fn),",
+    "to": "=> fn(),"
+   }
+  ]
+ },
+ {
+  "id": "B36",
+  "rule": "I53",
+  "name": "옛 파일이 새 데이터를 덮음 (사람 대신 고름)",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "          const s: ReturnType<typeof sayOfReport> =",
+    "to": "          { const older = report.rows.filter((r) => r.needs === 'allowRollback' && r.key); if (older.length) await importBackup(text, { password: code, vault: port, guard: d.guard, networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}) }, Object.fromEntries(older.map((r) => [r.key!, { allowRollback: true, reason: 'x', seen: r.seen! }])) as any); }\n          const s: ReturnType<typeof sayOfReport> ="
+   }
+  ]
+ },
+ {
+  "id": "O6",
+  "rule": "I71",
+  "name": "이 기기의 거래가 적은 것인지 묻지 않고 다른 기기가 했다고 말함",
+  "patches": [
+   {
+    "file": "start/once.ts",
+    "from": "if (own === undefined) return true;",
+    "to": "return true;"
+   }
+  ]
+ }
+]
