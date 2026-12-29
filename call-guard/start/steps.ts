@@ -227,6 +227,8 @@ export function createSteps(d: StepsDeps) {
     if (r?.entry && r.journal !== 'removed') await d.tell(r.key, r.entry.id).catch(() => {});
     return run;
   }
+  /** The guard's marks of steps that are done, where the page died between the two writes of finish(): the next press of anything else would be told of them, by a time at which nobody pressed (I372). */
+  const marks = async (run: Run) => { for (const e of await d.entries().catch(() => [])) if (e.landed !== undefined && run.done.some((x) => about(e, x))) await d.tell(e.key, e.id).catch(() => {}); };
   const doneBy = (by: Call, e?: Pick<EntryInfo, 'txIds'>, result = by.result): Done => { const txId = by.txIds?.[0] ?? e?.txIds?.[0]; return { id: by.id, ...(by.step === undefined ? {} : { step: by.step }), ...(txId ? { txId } : {}), ...(result ? { result } : {}) }; };
   const given = (run: Run, beside?: Map<number, Recovery>): StepResult[] => run.done.map((x, i) => {
     const v = x.elsewhere ? { known: false as const, why: 'elsewhere' as const } : givenResult(x.result), e = beside?.get(i);
@@ -327,7 +329,7 @@ export function createSteps(d: StepsDeps) {
       const me: Press = { address, run: run = { ...run, of: Math.max(names.length, run.done.length) }, since: 0 }; active.add(me);
       try {
         // a mark of a step that is done (the page died between the two writes of finish()): an equal step after it would be held for it
-        for (const e of await d.entries().catch(() => [])) if (e.landed !== undefined && run.done.some((x) => about(e, x))) await d.tell(e.key, e.id).catch(() => {});
+        await marks(run);
         for (;;) {
           const changed = other(); if (changed) return changed; if (run.done.length >= names.length) break; // (a call of the list before this one may have landed)
           let s: Awaited<ReturnType<typeof stand>>; try { s = await stand(address, run); } catch (error) { return no(unsent(error), error); } me.run = run = s.run;
@@ -360,7 +362,7 @@ export function createSteps(d: StepsDeps) {
   }
   /** What a person is told of steps nobody is at: how far they are. Nothing while the guard still has one (its own row says "checking"). */
   async function look(address: string): Promise<Recovery | null> {
-    let run = await read(address, true); if (!run || run.told >= run.of) return null;
+    let run = await read(address, true); if (!run) return null; await marks(run); if (run.told >= run.of) return null;
     if (run.done.length < run.of && run.going.length) {
       const s = await stand(address, run); run = s.run; if (s.is === 'open' || s.is === 'offline') return null;
       if (s.is === 'landed') run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); // (one that never landed stays in the record until the next press: covers())

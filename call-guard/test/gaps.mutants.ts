@@ -234,6 +234,7 @@ const MUTATIONS: Mutation[] = [
   one('RD3', 'I393', '두 기기의 같은 patchState를 서로 다른 걸음으로 적음', ['test/whole.unit.ts I393'], G, "keep: true, by: patchStep(was, stateHash(next)) }", "keep: true }"),
   one('RD4', 'I394', '들어올 수 없게 된 단계 때문에 갈라졌다고 물음', ['test/stepsdone.unit.ts I394'], 'start/steps.ts', "if (!ok(g) && !await never(g)) return false;", "if (!ok(g)) return false;"),
   one('RD5', 'I394', '아직 들어올 수 있는 단계를 끝난 것으로 봄', ['test/stepsdone.unit.ts I394'], 'start/steps.ts', "return !found && !pruned && time.getTime() > g.ttl + d.ttlMarginMs;", "return !found && !pruned && time.getTime() > 0;"),
+  one('RD6', 'I372', '끝난 단계의 표시를 앱을 열 때 치우지 않음', ['test/stepsdone.unit.ts I372'], 'start/steps.ts', "await marks(run); if (run.told", "if (run.told"),
   one('G400', 'I365', '기기 시계가 늦은 것을 안 봄', ['test/wallet-late.unit.ts'], 'src/core/time.ts', "return x >= 60_000 ? x : 0;", "return x * 0 || 0;"),
   one('G401', 'I366', '장부가 거래 목록보다 앞선 때 바로 "다른 기기에서 했다"고 함', ['test/once.unit.ts'], 'start/once.ts', "!(Date.parse(r.chainTime ?? '') >= read)", "read < 0"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),

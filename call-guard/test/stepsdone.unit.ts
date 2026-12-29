@@ -33,6 +33,12 @@ test('I392 this step\'s own call, that the wallet said it refused, lands while t
     const r: any = await after(() => ca.steps(NAME, THREE)); assert.ok(on, 'it was made anew'); assert.equal(said(r), 'ok', `plain ${plain}: ${r.advice?.text}`); assert.deepEqual(w.a.times(), [1, 1, 1]); a.stop();
   }
 });
+test('I372 the page dies when the last step is written down as done and the guard\'s mark of its call is still there: the next request of another button is not told of an earlier one that nobody pressed', async () => {
+  for (const plain of [true, false]) {
+    const w = new Together(); w.more = QUICK; const a = await w.open(), ca = await room(a, { fresh: true, plain }); await w.p.ready(a); let n = 0; w.d.life.on = (x) => { if (x === 'calls remove' && ++n === 3) { w.d.life.dead = true; throw new Error('killed'); } }; void ca.steps(NAME, THREE).catch(() => {}); await until('it is dead', () => w.d.life.dead); a.stop(); assert.deepEqual(w.a.times(), [1, 1, 1]);
+    const t = await w.again(); await wait(50); const r: any = await after(async () => (await room(t, { plain })).callTx.reveal(9n)); assert.ok(r.ok, r.advice?.text); assert.equal(r.earlier, undefined, `plain ${plain}: ${r.earlier?.advice.text}`); assert.deepEqual(w.a.times(), [2, 1, 1]); t.stop();
+  }
+});
 test('I394 the wallet refused a step, and each of two devices made it anew without the other one: once the chain says that none of them can land, nobody is asked which side goes on; while one still can, it is asked', async () => {
   for (const plain of [true, false]) for (const refuse of ['before', undefined] as const) for (const late of [true, false]) {
     const w = new Together(), what = `plain ${plain}, ${refuse ?? 'taken'}, late ${late}`; w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 5 } }; const hooks: Hooks = {}, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true, plain }); await wait(40);
