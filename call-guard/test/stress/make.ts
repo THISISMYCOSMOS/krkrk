@@ -27,8 +27,8 @@ export const NODE_FAULTS: Kind[] = [
 ];
 export const HAPPENS = ['kill', 'power', 'freeze', 'clock', 'app-wipe'] as const, NAMES = [...new Set([...FAULTS.map((x) => x.f), ...HAPPENS])], NAMES_ = NAMES;
 /** Where a page dies: at the hand-over, right after it, at a write or a read of a place, in the middle of a proof. */
-export const WHERE = ['hand over', 'answered', 'store', 'create prepared', 'put submitting', 'put submitted', 'put landed', 'put refused', 'remove', 'copies', 'shelf', 'keys', 'prove', 'wallet asked', 'fetch', 'build'];
-const WHERE_NODE = ['fs journal link', 'fs journal rename', 'fs journal unlink', 'fs journal fsync', 'fs copies', 'fs copies rename', 'fs locks link', 'fs locks unlink', 'fs locks', 'fs shelf', 'fs shelf rename', 'fs root'], ON_DISK = ['io-read', 'io-write', 'io-after', 'io-emfile', 'io-eacces', 'io-short', 'io-gone', 'disk-full', 'leftover', 'power', 'kill'];
+export const WHERE = ['hand over', 'answered', 'store', 'create reserved', 'put submitting', 'put submitted', 'put landed', 'put refused', 'remove', 'copies', 'shelf', 'keys', 'prove', 'wallet asked', 'fetch', 'build'];
+export const WHERE_NODE = ['fs journal link', 'fs journal rename', 'fs journal unlink', 'fs journal fsync', 'fs copies', 'fs copies rename', 'fs locks link', 'fs locks unlink', 'fs locks', 'fs shelf', 'fs shelf rename', 'fs root']; const ON_DISK = ['io-read', 'io-write', 'io-after', 'io-emfile', 'io-eacces', 'io-short', 'io-gone', 'disk-full', 'leftover', 'power', 'kill'];
 /** What can go wrong with a program: the disk of a browser is another one. */ export const NODE_NAMES = [...new Set([...NAMES, ...NODE_FAULTS.map((x) => x.f), 'leftover'])];
 export interface Aim { /** Where a disk fails, in every story. */ place?: string; node?: true; feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
 export function make(seed: number, aim: Aim = {}): Story {

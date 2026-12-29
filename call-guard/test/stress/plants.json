@@ -6,7 +6,7 @@
   "patches": [
    {
     "file": "start/backup.ts",
-    "from": "if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }",
+    "from": "if (entry && !at.came) { going.set(entry.id, entry); unheld.add(entry.id); }",
     "to": ""
    }
   ]
@@ -78,8 +78,8 @@
   "patches": [
    {
     "file": "start/transfer.ts",
-    "from": "=== id) await d.hold?.(address);",
-    "to": "=== id) await 0;"
+    "from": "k?.sent?.[address] !== id) await d.hold?.(address);",
+    "to": "k?.sent?.[address] !== id) await 0;"
    }
   ]
  },
@@ -219,11 +219,12 @@
   "id": "O6",
   "rule": "I71",
   "name": "이 기기의 거래가 적은 것인지 묻지 않고 다른 기기가 했다고 말함",
+  "with": "--features once --faults idx-lag,relay-lost,relay-never,node-1010",
   "patches": [
    {
     "file": "start/once.ts",
-    "from": "if (own === undefined) return true;",
-    "to": "return true;"
+    "from": "if (own === undefined) return found(c);",
+    "to": "return own === undefined ? found(c) : 'sure';"
    }
   ]
  }

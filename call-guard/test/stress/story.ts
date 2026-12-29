@@ -184,20 +184,21 @@ export class Teller {
   async oks(tab: Tab) { for (const y of tab.open) if (y.acknowledge && /press "OK"/.test(y.advice.text)) await this.ask(tab, 'OK', () => y.acknowledge!()); }
   /**
    * "The two are apart" is said only of two that are (I399): read off what this device and the backup hold (sides.ts). since: how many backups this device had read when it was asked; what
-   * it read since is what it can have compared itself with (not what is there afterwards: by then this device has written its own). text: of a file.
+   * it read since is what it can have compared itself with (not what is there afterwards: by then this device has written its own). text: of a file; after it the same press goes on
+   * to what the place holds, and it can be that one that is apart. code: the one that was typed.
    */
-  async parted(tab: Tab, since = this.seenBy(tab), text?: string) {
-    const { who } = tab.box, texts = text !== undefined ? [text] : [...new Set(tab.box.read.slice(since))]; this.conflicts.set(`parted ${who.n}`, 'P6'); if (tab.dead) return; if (who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device');
-    try { const mine = await deviceSide(tab), why: string[] = []; let read = 0; for (const t of texts) { const its = await backupSide(t, [...new Set([...who.codes, ...who.files.map((f) => f.code)])]); if (its) { read++; why.push(...apart(this.w, mine, its)); } } this.w.say(`   (apart: ${why.join('; ') || `nothing, in ${read}`})`); if (read && !why.length && !tab.dead) await this.needlessly(tab, mine, texts, text); }
+  async parted(tab: Tab, since = this.seenBy(tab), text?: string, code?: string) {
+    const { who } = tab.box, texts = [...new Set([...(text !== undefined ? [text] : []), ...tab.box.read.slice(since)])]; this.conflicts.set(`parted ${who.n}`, 'P6'); if (tab.dead) return; if (who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device');
+    try { const mine = await deviceSide(tab), why: string[] = []; let read = 0; for (const t of texts) { const its = await backupSide(t, [...new Set([...who.codes, ...who.files.map((f) => f.code)])]); if (its) { read++; why.push(...apart(this.w, mine, its)); } } this.w.say(`   (apart: ${why.join('; ') || `nothing, in ${read}`})`); if (read && !why.length && !tab.dead) await this.needlessly(tab, mine, texts, text, code); }
     catch (e: any) { if (!tab.dead) this.w.say(`   (apart? ${String(e?.message).slice(0, 120)})`); }
   }
   needless = 0;
   /** I414: a question that no side needs, with a reason (else it is wrong): counted, and answered. Whichever it is, it is carried out, and nothing of either side is lost. */
-  async needlessly(tab: Tab, mine: Awaited<ReturnType<typeof deviceSide>>, texts: string[], file?: string) {
+  async needlessly(tab: Tab, mine: Awaited<ReturnType<typeof deviceSide>>, texts: string[], file?: string, typed?: string) {
     const { w } = this, { who } = tab.box, all = [...new Set([...who.codes, ...who.files.map((f) => f.code)])], its = (await Promise.all(texts.map((t) => backupSide(t, all)))).filter((x) => x !== null), why = its.map((x) => twiceAlike(w, mine, x) ?? neverWent(w, mine, x)).find((x) => x); if (!why) return w.wrong('"backup-parted", and nothing went two ways');
-    this.needless++; const here_ = this.story.pick === 'here', code = who.files.find((f) => f.text === file)?.code ?? tab.box.code ?? who.codes[0]; w.say(`   (needless question: ${why}; the person takes ${here_ ? 'this device' : 'the backup'})`);
+    this.needless++; const here_ = this.story.pick === 'here', code = typed ?? who.files.find((f) => f.text === file)?.code ?? tab.box.code ?? who.codes[0]; w.say(`   (needless question: ${why}; the person takes ${here_ ? 'this device' : 'the backup'})`);
     for (let i = 0; i < 3 && !tab.dead; i++) {
-      const since = this.seenBy(tab), r: any = await this.ask(tab, 'the answer', () => (here_ ? tab.s!.setUpBackup() : file !== undefined ? tab.s!.restoreBackup(file, code) : tab.s!.takeOver()), 420_000); if (!r || tab.dead) return; this.said(tab, 'the answer', r.advice);
+      const since = this.seenBy(tab), r: any = await this.ask(tab, 'the answer', () => (here_ ? tab.s!.setUpBackup() : file !== undefined || typed !== undefined ? tab.s!.restoreBackup(file ?? null, code) /* ("restore it once more": the place is the one of that code, which need not be this device's own) */ : tab.s!.takeOver()), 420_000); if (!r || tab.dead) return; this.said(tab, 'the answer', r.advice);
       if (r.ok) { if (here_ && r.code) this.coded(tab.box, r.code); const now_ = await deviceSide(tab), was = w.healed; w.healed = true; let aside: any[]; try { aside = await here.run({ tab }, async () => Object.values(((await rawVault(tab.s!.vault).record('closed')) as any)?.by ?? {}).flat().map((x: any) => x.value)); } finally { w.healed = was; }
         const newer = tab.box.read.slice(since).some((t) => !texts.includes(t)), lost = (newer ? [mine] : [mine, ...its]).flatMap((x) => gone(w, x!, now_, aside)); w.say(`   (after the answer: ${lost.length ? `lost ${lost.join('; ')}` : 'nothing is lost'})`); if (lost.length && !tab.dead) w.wrong(`a needless question, answered with ${here_ ? 'this device' : 'the backup'}: lost ${lost.join('; ')}`); return; }
       if (r.advice.code !== 'backup-parted') return; /* (a fault: the loop that asked goes on) */ await wait(2_000);
@@ -210,7 +211,7 @@ export class Teller {
     const { box } = tab, { who } = box; if (!who.codes.length || !await this.opened(tab)) return false; const file = old ?? (who.place === 'file' ? who.files.at(-1)?.text : undefined); if (!old && who.place === 'file' && !file) return false; this.w.seen.add('restore'); if (file) ((box as any).given ??= []).push(file);
     for (const code of [...new Set([box.code, who.files.find((f) => f.text === file)?.code, ...who.codes])]) for (let i = 0; code && (code !== not || who.codes.length < 2) && i < 3 && !tab.dead; i++) {
       const since = this.seenBy(tab), r = await this.ask(tab, 'restore', () => tab.s!.restoreBackup(file ?? null, code), 420_000); if (!r) return false; this.said(tab, `restore${old ? ' of an old one' : ''}`, r.advice); if (r.ok || (r.advice.code === 'backup-older' && old)) { if (r.ok) { box.code = file ? box.code ?? code : code; /* (from the store the code typed is the account's from now on; from a file a device that has one keeps it: start/backup.ts) */ if (!file) box.byHand = false; else if (who.place === 'folder') box.byHand ??= true; /* (I248: a folder that was picked before stays the place of its backups) */ } this.forget(tab); return true; }
-      if (r.advice.code === 'backup-parted') { await this.parted(tab, since, file); if (old) return false; } if (['backup-not-found', 'backup-code-other'].includes(r.advice.code)) break; await wait(3_000);
+      if (r.advice.code === 'backup-parted') { const asked = this.needless; await this.parted(tab, since, file, code); if (old) return false; if (this.needless > asked) return true; /* (it was asked, and answered) */ } if (['backup-not-found', 'backup-code-other'].includes(r.advice.code)) break; await wait(3_000);
     }
     return false;
   }
