@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ShieldedCoinPublicKey } from '@midnightntwrk/wallet-sdk-address-format';
 import { accountText, keyHex, sameAccount, sameScope } from '../src/core/account.ts';
-import { bech32m, usual } from '../start/spelling.ts';
+import { bech32m } from './spelling.fixture.ts';
 import { Browser } from './aside.fixture.ts';
 import { fresh, join, state } from './backup-first.fixture.ts';
 import { fakeProviders, memoryWorld } from './start.fixture.ts';
@@ -22,9 +22,8 @@ test('every spelling of a key is that account, and no other key is', async () =>
   for (let i = 0; i < 300; i++) for (const n of ['mainnet', 'preprod', 'undeployed']) {
     const hex = randomBytes(32).toString('hex'), b = write(hex, n), other = randomBytes(32).toString('hex'), hrp = `mn_shield-cpk${n === 'mainnet' ? '' : `_${n}`}`; assert.equal(bech32m(hrp, hex), b); assert.equal(keyHex(b), hex);
     for (const s of [hex, hex.toUpperCase(), `0x${hex}`, b, b.toUpperCase()]) { assert.equal(sameAccount(s, hex), true); assert.ok(sameScope(s, b)); assert.equal(accountText(s), hex); assert.equal(sameScope(s, other), false); }
-    assert.deepEqual(usual(hex, n), [hex, b]); assert.deepEqual(usual(b, n), [b, hex]);
   }
-  for (const x of ['acct', '', 'ab'.repeat(31), 'mn_shield-cpk1zzz']) { assert.ok(sameScope(x, x)); assert.equal(sameScope(x, 'ab'.repeat(32)), false); assert.deepEqual(usual(x, 'preprod'), [x]); assert.equal(accountText(x), x); }
+  for (const x of ['acct', '', 'ab'.repeat(31), 'mn_shield-cpk1zzz']) { assert.ok(sameScope(x, x)); assert.equal(sameScope(x, 'ab'.repeat(32)), false); assert.equal(accountText(x), x); }
   assert.ok(sameScope(undefined, undefined)); assert.ok(!sameScope(undefined, ACCOUNT)); assert.ok(!sameScope(ACCOUNT, null));
 });
 test('one person, one key, one app, two networks: each has its own stores, backup and code, and neither is in the way of the other', async () => {

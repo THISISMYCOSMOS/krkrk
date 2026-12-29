@@ -294,31 +294,20 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 - **지갑이 묶어 둔 코인.** 거래를 받자마자 탭이 닫히면 그 거래는 버려져요. 지갑은 그 코인을 유효 시간이 끝날 때까지 묶어 둘 수 있고, connector에는 풀어 달라는 길이 없어요.
 - **확인한 것.** 로컬 devnet에서 열 가지로 끊어 3번씩, 결제 30건을 받는 쪽 잔액으로 쟀어요. 30건 모두 거래가 하나만 들어갔고 금액이 맞았어요. 끊긴 뒤 한 번 더 누르면 끝났고, 답이 없는 동안 몇 초마다 계속 누른 경우만 6~7번이었어요(`test/logs/transfer-devnet.txt`). 지갑은 공식 testkit의 어댑터에 Lace 2.5.3의 `makeTransfer`와 같은 순서를 더한 것이에요. 실제 Lace 확장으로는 아직 안 해 봤어요.
 
-## 쓰던 데이터 옮겨 오기: `adopt`
+## 이미 쓰던 앱에 넣을 때
 
-이미 사용자가 있는 앱에 call-guard를 넣으면 사용자의 비공개 데이터는 예전 저장소에 남아 있어요. `join`에 `adopt`를 주면 이 기기에 그 데이터가 한 번도 없었을 때만 옮겨요. `old`는 앱이 쓰던 저장소예요(여기서는 midnight-js 6의 `levelPrivateStateProvider`).
+**0.2.0은 앱이 전에 쓰던 데이터를 옮겨 오지 않아요.** midnight-js의 `levelPrivateStateProvider`에 있던 비공개 데이터와 서명 키, `createCallGuard`의 일지가 그래요. 이미 사용자가 있는 앱이라면 이 판의 시작 길은 아직 맞지 않아요.
+
+- **그런 기기에서는 시작하지 않아요(I388).** 예전 저장소에 데이터가 있고 이 판이 그 기기에서 시작한 적이 없으면 `startCallGuard`가 `StartError`(`unreadable`)로 멈춰요. 쓰거나 보낸 것이 없고, 예전 저장소는 열어서 풀지도 않아요. 사람은 이 문장을 봐요: "이 기기에는 이 앱의 예전 판(또는 같은 주소의 다른 앱)이 저장한 데이터가 있어요. 지금 판은 그 데이터를 옮겨 오지 못해서 시작하지 않았어요. …" 앱은 지금 쓰는 방식으로 계속 두세요.
+- **무엇을 보나.** midnight-js가 스스로 쓰는 이름 `midnight-level-db`는 늘 봐요. 앱이 이름(`midnightDbName`, `createCallGuard`에 준 일지의 이름)을 정했으면 `oldStores`에 적으세요. **안 적으면 알아볼 수 없고, 사람은 "이 기기에 데이터가 없어요"(`state-missing`)를 봐요.** Node에서는 폴더 이름이나 경로예요. 이름만 적으면 `dir`, 그 바로 아래, 프로그램을 켠 자리에서 찾아요.
+- **비어 있으면 막지 않아요.** 앱을 열어 보기만 한 사람은 그대로 시작해요. 잠겨 있거나 읽을 수 없거나 5초 안에 답하지 않으면 데이터가 있는 것으로 봐요. 같은 주소(예: `localhost`)의 다른 앱 것인지는 알 수 없어서 그때도 멈춰요.
+- **그 데이터를 안 써도 되는 것이 분명할 때만** `startAsNewBeside`에 그 이름을 적으세요. 앱이 그 옆에서 처음부터 시작하고 예전 저장소는 그대로 둬요. 그 데이터가 있던 사람은 이 판에서 **예전 비공개 상태와 계약 관리용 서명 키를 못 써요.** 예전 판이 보내던 요청도 모르니 같은 것을 또 누르면 두 번 될 수 있어요. 적은 이름만 지나가고, "모두"라는 값은 없어요.
 
 ```ts
-const voting = await cg.join(spec, {
-  adopt: async ({ accountId }) => {
-    const at = old.forContract(spec.contractAddress);
-    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress), journal: null }; // createCallGuard를 쓰던 앱이면 journal: 그 일지
-  },
-});
+await startCallGuard({ /* … */ oldStores: ['my-dapp-states'], startAsNewBeside: ['midnight-level-db'] }); // 앞의 것이 있으면 멈추고, 뒤의 것은 두고 시작해요
 ```
 
-- **언제 옮기나.** 이 기기가 그 계약·그 이름의 데이터를 한 번도 가진 적이 없고, 끊긴 복구도 없을 때만이에요. 두 탭이 함께 열려도 한 탭만 묻고, 복구가 도는 동안에는 기다려요([INVARIANTS](INVARIANTS.md) I180). 계약이 그 주소에 있는지 먼저 봐요.
-- **무엇을 주나.** `{ state, signingKey, journal }`. 예전 저장소에 서명 키가 없으면 `signingKey: null`이라고 적어야 해요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 배포한 사람이 계약의 관리 키를 잃어요. 데이터가 없으면 `null`을 돌려주세요. 그러면 `state-missing` 그대로예요.
-- **`createCallGuard`를 쓰던 앱이면 그 일지도 주세요.** `journal`에 그때 `createCallGuard`에 준 일지를 같은 폴더(이름)와 비밀번호로 열어 넣어요: Node는 `new FileJournalStore(폴더, 비밀번호)`, 브라우저는 `new IndexedDbJournalStore(이름, 비밀번호)`. 쓴 적이 없으면 `null`이라고 적어요. 빠뜨리면 `app-config`로 멈춰요: 잊고 옮기면 이미 들어간 요청이 한 번 더 나갈 수 있어요(I261).
-- **요청은 옮겨 오지 않아요. 예전 앱에서 먼저 끝내세요(I280).** 옛 일지에 이 계약의 것이 하나라도 남아 있으면(끝나지 않은 요청, 들어갔는데 말해 주지 못한 요청, 읽을 수 없는 기록. 어느 `scope`로 적혔든 같아요) `previous-call-open`이나 `join-failed`로 멈추고 아무것도 쓰거나 보내지 않아요. 그 페이지에서는 `joinAsNew()`도 지나가지 못해요. 새 판을 올리기 전에 예전 앱에서 `reconcile()`을 `pending()`이 빌 때까지 부르고 `acknowledge()`하세요. `error`가 무엇이 남았는지 말해요. 비공개 상태가 없는 계약은 `{ journal }`만 주면 돼요. 옛 일지는 읽기만 해요. `adopt`는 옮긴 뒤에도 계속 주세요: 예전 판으로 잠시 돌아가서 보낸 요청이 남아 있으면 다음에 열 때 말해요. **예전 앱이 다른 탭에 열려 있으면**(I344) 누를 때마다 그 일지와 저장소를 봐요. 거기서 하는 중이면 `previous-call-open`, 거기서 데이터가 바뀌었으면 `changed-elsewhere`이고 보내지 않아요. 새 페이지에서 끝난 것을 예전 탭에서 또 누르는 것은 막지 못해요([LIMITS](LIMITS.md) 35 ⑦). 새 판을 올릴 때 예전 탭을 닫게 하세요.
-- **`accountId`.** 지금 지갑 계정의 코인 공개키예요. 예전 저장소가 계정을 나누지 않았다면 다른 사람의 데이터인지 여기서 확인하세요.
-- **읽다가 실패하면.** 던지거나 30초 안에 답하지 않으면 `join-failed`이고 아무것도 쓰지 않아요. "처음 참여"를 권하지 않아요. 다시 열면 또 물어요.
-- **예전 저장소의 비밀번호를 사람이 친다면.** 한글·악센트 글자는 키보드마다 다른 꼴(NFC·NFD)로 들어와서, 맞게 쳐도 공식 저장소가 안 열릴 수 있어요. `adopt` 안에서 친 그대로, `normalize('NFC')`, `normalize('NFD')`를 차례로 열어 보세요. 안 열리면 던지세요: `join-failed`이고 아무것도 쓰지 않아요.
-- **적는 순서.** 서명 키 다음에 상태예요. 도중에 탭이 닫히면 다시 물어서 똑같이 끝나요. 이 기기에 다른 서명 키가 이미 있으면 체인이 예전 키를 받고 지금 키를 안 받을 때만 바꿔요(I181).
-- **`joinAsNew(spec, 예전 값)`으로는 안 돼요.** 서명 키가 따라오지 않고(공식 SDK가 새 키를 뽑아요), 옮긴 데이터를 백업 복구가 말없이 덮을 수 있고, 앱이 지운 데이터가 되살아나요. 실제 Chromium 20회에서 `joinAsNew`는 20회 모두 서명 키를 잃었고 `adopt`는 20회 모두 그대로였어요(브라우저를 죽인 10회 포함, `test/logs/adopt-browser.txt`).
-- **예전 저장소는 건드리지 않아요.** 지우는 것은 앱이 정해요. 백업이 생긴 뒤에 지우세요. 남겨 두면 이 기기의 저장소가 지워졌을 때 옮기기 전의 옛 값에서 다시 시작해요(그 위에 백업 파일은 복구돼요, I182).
-- **앱을 예전 판으로 되돌려 쓴 뒤에는 사람에게 물어요(I210).** 새 판의 `join`은 페이지마다 한 번 예전 저장소를 다시 읽어요. 옮긴 뒤에 바뀌었으면 `ok: false`(`changed-elsewhere`)이고 아무것도 바꾸지 않아요. 결과에 `choose`가 있으니 버튼 둘을 보여 주세요: `r.choose('old')`는 예전 판의 데이터로, `r.choose('here')`는 이 판의 데이터로 이어 가고, 둘 다 `join`의 결과를 돌려줘요. `'old'`를 골라도 `cg.undoChange(spec)`으로 되돌릴 수 있어요. 예전 저장소가 답하지 않거나 없으면 전처럼 붙어요.
-- **`state`를 다른 모양으로 바꿔서 준다면** `raw`에 예전 저장소의 값을 그대로 넣으세요(`{ state: convert(s), signingKey, raw: s }`). 앱의 다음 판이 모양을 바꿔도 "예전 저장소가 바뀌었다"로 보지 않아요. 해시만 남겨요.
+- **`joinAsNew(spec, 예전 값)`으로 옮기지 마세요.** 서명 키가 따라오지 않아요: 공식 SDK가 새 키를 뽑고, 배포한 사람은 계약을 관리하지 못해요.
 
 ## 앱이 만드는 비밀을 잃지 않기
 
@@ -373,12 +362,12 @@ const enter = async (room) => {
 };
 ```
 
-**계약을 새로 배포해 주소가 바뀌었을 때.** 사람의 비밀은 예전 주소 아래에 있어요. `adopt`로 옮겨요. 예전 것은 그대로 남아요. 서명 키는 예전 계약의 것이라 `null`이에요.
+**계약을 새로 배포해 주소가 바뀌었을 때.** 사람의 비밀은 예전 주소 아래에 있어요. 새 주소에 아직 아무것도 없을 때만 그 값을 첫 값으로 줘요. 예전 것은 그대로 남아요. 서명 키는 예전 계약의 것이라 옮기지 않아요. 새 주소로 이미 쓰던 기기가 따로 있으면 먼저 백업으로 복구하게 하세요.
 
 ```ts
 // recipe: redeployed
-const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
-  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null, journal: null }) });
+const next = { contractAddress: NEW, privateStateId: 'voter', compiledContract }, had = await cg.vault.forContract(OLD).get('voter'), j = await cg.join(next);
+const moved = j.ok || j.advice.code !== 'state-missing' || had === null ? j : await cg.joinAsNew(next, had);
 ```
 
 새 계약의 원장은 비어 있으니, 원장과 맞아야 하는 칸(이미 투표함 같은 표시)은 앱이 첫 값으로 바꿔서 줘야 해요.
@@ -531,7 +520,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
    - 거절한 배포를 다른 데이터·인자·코드·키로 다시 배포했는데, 거절한 것이 30초보다 늦게 들어가면 계약이 둘 생겨요. 둘 다 주소를 알려 줘요. 그대로 다시 누른 것이면 하나예요(I73).
    - 읽을 수 없는 배포 기록이 있으면 새 배포를 막아요. 앱 쪽에서 `cg.deployGuard`로 살펴야 해요.
 2. **기기 비밀은 이 기기의 코드·사람에게 보호가 없어요.** 이 사이트에서 코드를 돌릴 수 있거나 이 브라우저 프로필을 읽을 수 있는 사람은 비공개 데이터와 복구 코드를 다 읽을 수 있어요. 브라우저 데이터를 지우면 비공개 상태·일지·비밀·복구 코드가 함께 사라지고, 남는 것은 백업 파일뿐이에요. 시크릿 창은 닫으면 지워지고, Safari는 한동안 안 쓴 사이트 저장소를 지울 수 있어요.
-3. **다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 스스로 찾지 않아요.** `state-missing`으로 보여요. 옮기려면 `join`에 [`adopt`](#쓰던-데이터-옮겨-오기-adopt)를 주세요.
+3. **다른 저장소(예: 앱이 쓰던 `levelPrivateStateProvider`)에 있던 비공개 상태는 스스로 찾지 않아요.** midnight-js가 스스로 쓰는 이름이거나 `oldStores`에 적은 이름이면 시작을 멈추고 그렇게 말해요. 다른 이름이면 `state-missing`으로 보여요. 이 판은 옮겨 오지 않아요([이미 쓰던 앱에 넣을 때](#이미-쓰던-앱에-넣을-때)).
 4. **사람이 정할 결과를 대신 정하지 않아요.** 문장과 "이 기기의 데이터로 계속하기"(`acknowledge()`)만 줘요. 체인의 것에 맞춰 데이터를 바꾸는 일(`cg.guard.resolve`)은 시작 길 밖이에요. `device-secret-changed`와 새로 만들어진 네트워크의 `store-other-network`는 사람이 `setAside()`로 넘어가요(위의 "시작을 못 하면"). 새로 만들어진 네트워크에서는 옛 백업을 못 써요.
 5. `joinAsNew()`를 사람의 "처음 참여" 없이 부르면 4번 보호가 사라져요. 이전 기기가 있던 사람이면 새 비밀로 시작해 예전 것을 못 써요.
 6. **페이지 하나는 계정 하나예요.** 지갑의 계정을 바꾸고 누르면 보내지 않고, 어느 계정으로 돌아가야 하는지 말해요(`other-account`, `sendAgain: true`). 바꾼 계정으로 하려면 새로 고치거나 `startCallGuard`를 다시 불러요. 지갑이 바꾼 것을 알려 주지 않아서 묻는 것이라, `wallet`을 주지 않고 `walletProvider`가 처음 받은 키를 그대로 돌려주면 알 수 없어요. 여러 회로를 한 거래에 묶는 호출은 보내지 않아요(`not-sent`).

@@ -32,7 +32,7 @@ execFileSync('tar', ['-xzf', TGZ, '-C', top]); const RC5 = path.join(top, 'packa
 const old = { start: await load(path.join(RC5, 'dist/start/index.js')), core: await load(path.join(RC5, 'dist/src/index.js')), browser: await load(path.join(RC5, 'dist/src/browser.js')), vault: await load(path.join(RC5, 'dist/vault/index.js')) };
 /** [file, what stands there, what stands there instead]. Code that moved: this script says so and stops. */
 const WITHOUT: Record<string, [string, string, string][]> = {
-  start: [['start/index.ts', 'if (older && !where) throw', 'if (false) throw'], ['start/index.ts', 'where = older && !older.aside ? null :', 'where ='], ['start/node.ts', 'if (!was && !existsSync(root)) {', 'if (false) {']],
+  start: [['start/index.ts', 'if (older && !where) throw', 'if (false) throw'], ['start/index.ts', 'where = older && !older.aside ? null :', 'where ='], ['start/node.ts', 'const old = was ? undefined : olderFolders(', 'const old = true ? undefined : olderFolders(']],
   file: [['portable/inner.ts', "form === 'older' || form === 'newer' ? { why: form } : {}", '{}']], store: [['vault/vault.ts', "if (h && h.form !== 'cg2') throw", 'if (false) throw']],
 };
 const at = await (async () => {

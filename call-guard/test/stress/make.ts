@@ -66,7 +66,7 @@ export function make(seed: number, aim: Aim = {}): Story {
     if (chance(0.1) && others.length && crowd[here_].place === 'store') { // another device gets a file while the store is not reached, and both go on
       const o = pick(others), t2 = e.t + int(12 * S, 20 * S); events.push({ t: t2, d: o, b: 0, k: 'do', what: 'open' }, { t: t2 + 100, d: o, b: -1, k: 'fault', f: 'shelf-error', ms: int(3, 15) * S, n: 1e9 }, { t: t2 + 200, d: o, b: 0, k: 'do', what: 'byFile' }); for (const y of [o, e.d]) events.push({ t: t2 + int(4 * S, 25 * S), d: y, b: 0, k: 'press', w: `w${++n}`, f: pick(['call', 'fresh', 'batch']), at: e.at }); return;
     }
-    if (crowd[here_].old && chance(0.4)) { events.push({ t: Math.max(0, e.t + int(-4 * S, 6 * S)), d: crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0), b: 0, k: 'do', what: 'oldapp', x: d() }); return; } // the app of before, over the same data, at that moment
+    if (crowd[here_].old && chance(0.4)) { events.push({ t: Math.max(0, e.t + int(-4 * S, 6 * S)), d: crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0), b: 0, k: 'do', what: 'oldapp', x: d() }); return; } // the new version of the app is opened over the data of the app before, at that moment
     if (chance(0.12)) { // midnight-js does not come back with the transaction, and the person stops it
       events.push({ t: Math.max(0, e.t - 5), d: e.d, b: -1, k: 'fault', f: chance(0.6) ? 'build-never' : 'build-late', ms: int(60, 200) * S, n: 1, x: int(20, 120) * S }, { ...e, w: `w${++n}`, f: pick(['deploy', 'deploy', 'call', 'steps', 'key']), twice: undefined } as Ev, { t: e.t + int(10, 90) * S, d: e.d, b: e.b, k: 'do', what: 'cancel' }); return;
     }

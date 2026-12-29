@@ -25,7 +25,7 @@ interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
 const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
-const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts', K = 'src/core/codec.ts';
+const A = 'src/core/account.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts', K = 'src/core/codec.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -67,8 +67,6 @@ const MUTATIONS: Mutation[] = [
     "H(['call-guard steps', accountText(vault.scope),", "H(['call-guard steps', vault.scope,"),
   one('S9', 'I232', 'spelling.unit open', "비공개 상태 없는 요청을 표기가 다르다고 남의 것으로 봄", C,
     " && !(e.privateStateId === '' && sameScope(e.scope, scope))", ""),
-  one('S10', 'I180', 'situations.more.unit b.adopt.p-spell', "예전 저장소를 지금 표기로만 찾음", 'start/adopt.ts',
-    "for (const accountId of d.accountIds)", "for (const accountId of d.accountIds.slice(0, 1))"),
   one('A1', 'I233', 'given.unit I233', "계약을 세션의 키로 찾음", X,
     "find({ ...ofContract(providers, spec.providers),", "find({ ...providers,"),
   one('A2', 'I233', 'given.unit I233', "요청을 세션의 키로 만듦", G,
@@ -107,8 +105,6 @@ const MUTATIONS: Mutation[] = [
     "return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false :", "return open ? false :"),
   one('V13', 'I234', 'version.unit first', "새로 만든 상태에 번호가 없음", X,
     "{ shape: versions.of(spec.contractAddress, spec.privateStateId) }", "{}"),
-  one('V14', 'I234', 'version.unit moved', "나중에 고른 예전 저장소의 상태를 지금 번호로 적음", X,
-    "{ keep: true, shape: 0 }", "{ keep: true }"),
   one('V15', 'I234', 'version.unit middle', "열린 요청이 끝나기를 기다리지 않음", X,
     "if (performance.now() >= end) throw error; await new", "throw error; await new"),
   one('V16', 'I234', 'version.unit throws', "돌려준 것이 없어도 저장함", N,
@@ -127,7 +123,7 @@ const MUTATIONS: Mutation[] = [
   one('V20', 'I234', 'crossed.unit version', "나중 버전이 옆에 둔 값을 예전 페이지에 권함", 'start/closing.ts',
     "x.hash !== h && (x.shape ?? 0) <= d.shape(address, id)", "x.hash !== h"),
   one('V21', 'I234', 'crossed.unit waits', "사람을 기다리는 요청인데 기다렸다 새로 고치라고 함", X,
-    "const mine = await waitsForPerson(at, id, 'versionPerson'); if (mine) return", "const mine = await waitsForPerson(at, id, 'versionPerson'); if (mine && (false as boolean)) return"),
+    "const mine = await waitsForPerson(at, id); if (mine) return", "const mine = await waitsForPerson(at, id); if (mine && (false as boolean)) return"),
   one('V22', 'I234', 'crossed.unit meanings', "새 판이 쓴 저장소를 '시작하지 못했어요'라고 함", 'start/advice.ts',
     "if (x.name === 'VaultOutdatedError') return { code: 'app-outdated', say: 'pageOld' };", ""),
   one('V23', 'I242', 'crossed.unit record', "옆에 둔 기록이 깨진 것을 시작할 때 안 봄 (\"확인\"이 끝없이 안 먹음)", X,

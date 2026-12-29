@@ -1,4 +1,4 @@
-// I342: what the app hands in (a signing key, a first state, what adopt() and migrate() give, a value for its own store) is what it was at the press, whatever the app
+// I342: what the app hands in (a signing key, a first state, what migrate() gives, a value for its own store) is what it was at the press, whatever the app
 // does with its object while the press waits: it may wipe a key, or go on with the same object. Each scene is run once for every moment at which this device writes something.
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
@@ -40,12 +40,6 @@ await scene(async () => { const io = memoryWorld(), chain = new Contracts(io), d
     const x = await press; assert.ok(x.ok, x.advice.text); assert.deepEqual([chain.now(r.contractAddress).key, nameOf(await s.vault.getSigningKey(r.contractAddress as any))], [pub, pub], when);
   }
   s.stop(); ok('replaceAuthority(): the contract takes the key of the press, and this device has it, also when the app wipes its object'); });
-
-await scene(async () => { const many = await everywhere(async (d, spoil) => {
-  const s = await d.open(), old: any = { state: { votes: 2, at: new Date(5) }, signingKey: key(), journal: null };
-  const r = await s.join(J, { adopt: async () => { setTimeout(() => spoil(() => { old.state.votes = 99; old.state.at.setTime(9); old.signingKey.value = ZERO; }), 0); return old; } }); assert.ok(r.ok, r.ok ? '' : r.advice.text);
-  assert.deepEqual([await s.vault.forContract(ADDR).get('voter'), ((await s.vault.getSigningKey(ADDR as any)) as any).value], [{ votes: 2, at: new Date(5) }, ONE]); s.stop();
-}); ok(`join({ adopt }): the old data as the app gave it (${many} moments)`); });
 
 await scene(async () => { const many = await everywhere(async (d, spoil) => {
   const s = await d.open(), next: any = { n: 1 };

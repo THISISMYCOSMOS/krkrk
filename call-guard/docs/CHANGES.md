@@ -15,7 +15,7 @@
 5. Node에서 `hold()`가 없는 직접 만든 `JournalStore`를 쓰면 `createCallGuard`가 시작하지 않아요. `hold()`를 만들거나, 프로세스를 하나만 띄우는 앱이면 `oneProcess: true`를 적으세요.
 6. 백업 저장소나 고른 폴더가 봉투를 안 받으면 이제 **모든** 요청이 안 나가요(`backup-first`). 전처럼 첫 요청만 기다리게 하려면 `strict: false`를 적으세요(I248).
 7. 시작에 실패했을 때 `show(문장, e.setAside)`로 버튼을 주세요. 데이터를 열 수 없는 기기가 새로 시작할 길이에요(I245).
-8. `join({ adopt })`에 `journal`을 적으세요. `createCallGuard`에 주던 일지 저장소이고, 일지를 쓴 적이 없으면 `null`이에요. 안 적으면 넘어가지 않아요(I261). 그 일지에 이 계약의 요청이 하나라도 남아 있으면 참여를 멈추니, 예전 앱에서 먼저 `reconcile()`로 비우세요(I280).
+8. `join({ adopt })`은 없어졌어요. 적으면 오류로 멈춰요. 앱이 전에 쓰던 저장소에 데이터가 있으면 시작을 멈추고 그렇게 말해요: `oldStores`, `startAsNewBeside`(I388–I390).
 9. `createCallGuard`에 `scopeNow`를 안 주면 콘솔에 한 번 말해요. 지금 계정을 돌려주는 함수를 주면 없어져요(I262).
 10. `cg.keepBackup()`은 없어졌어요. `cg.setUpBackup({ with: 'window' })`이 같은 일을 해요. `onBackupGate`도 없어졌어요: 멈춘 결과의 `advice.code`(`backup-first`)를 세면 돼요.
 
@@ -35,7 +35,7 @@
   - 백업 파일의 크기 한도(256 MB)를 없앴어요. 끝까지 못 읽은 파일을 손상됐다고 하지 않아요.
   - 꾸러미에서 우리 평가용 파일(`dist/lab/t0`, `dist/lab/t3`, `dist/lab/subjects/t3`, `dist/docs`)을 뺐어요. `lab` 명령과 진입점은 그대로예요.
 - **덜어 냄 (I280–I286).** `docs/fixes/v-less.md`에 하나씩 있어요.
-  - 예전 일지의 요청을 옮겨 오던 길을 없앴어요. 하나라도 있으면 멈춰요(I280).
+  - 예전 일지의 요청을 옮겨 오던 길을 없앴어요. 하나라도 있으면 멈춰요(I280). **(2026-12-29: `adopt`과 함께 0.2.0에서 뺐어요, I388.)**
   - 시작 길의 저장소 이름이 계정 키의 바이트와 망이에요(`<이름>-call-guard@<망>`). 앱을 다른 망에서 열면 그 망의 저장소로 시작해요(I281).
   - Node 시작 길의 잠금은 운영 체제의 것 하나예요. 컴퓨터 이름이 바뀐 컨테이너가 앞 실행의 쥠을 30분 기다리지 않아요(I282).
   - 지갑이 페이지를 잊어 다시 연결했으면, 같은 거래를 다시 넘기기 전에 계정을 물어요(I285). 언제 만들었는지 모르는 항목은 "안 들어갔어요"로 정하지 않아요(I284).
@@ -107,7 +107,7 @@
   - **일지가 못 담는 값(클래스 인스턴스 등)을 상태에 넣으면 저장할 때 거절해요(V-I20).** 전에는 참여한 뒤 백업에서야 실패했어요. `join`·`joinAsNew`는 `app-config`, `cg.vault`의 쓰기는 `JournalValueError`예요. 새 export `uncarried(value)`, `forApp({ landed })`, 경고 `not-carried`.
   - **vault:** 새 저장소는 열기만 해서는 망을 정하지 않아요. 처음 쓸 때 적어요(V-I21). 비밀번호의 한글·악센트를 다른 꼴로 쳐도 열려요(V-I22). 프로필을 통째로 복사한 두 기기에서 앱이 바꾼 값도 갈라진 것으로 알아봐요(V-I23). `KeyMeta.opaqueHash`가 생겼어요(V-I24).
   - **두 번 된 것을 두 번이라고 말해요:** 거절된 단계가 늦게 들어갔을 때와, 옮겨 온 호출(`open()`) 옆에서 거절된 호출이 들어갔을 때 `double-landing`이에요.
-  - **앱을 예전 판으로 되돌려 쓴 사람(I210):** `join({ adopt })`이 예전 저장소가 바뀐 것을 알아보고 `choose('old' | 'here')`를 줘요. `OldData.raw`가 생겼어요.
+  - **앱을 예전 판으로 되돌려 쓴 사람(I210):** `join({ adopt })`이 예전 저장소가 바뀐 것을 알아보고 `choose('old' | 'here')`를 줘요. `OldData.raw`가 생겼어요. **(2026-12-29: `adopt`과 함께 0.2.0에서 뺐어요, I388.)**
   - **백업 저장소(`backupStore`)는 `version`을 꼭 줘야 해요(I209).** 안 주거나 견주지 않으면 첫 백업에서 `app-config`예요.
   - 인덱서와 지갑이 준 긴 글자는 자르고 제어 문자를 지워요.
   - **결과를 돌려준 뒤에 "알렸다"고 적어요(I206).** 결과를 받자마자 스스로 끝나는 프로그램은 `await cg.stop()` 뒤에 끝내세요. 아니면 다음 실행의 같은 요청이 한 번 멈춰요.
@@ -119,7 +119,7 @@
   - `join()`의 결과에 `acknowledge`가 있을 수 있어요: 앞 요청이 사람의 "확인"을 기다려서 새 판이 상태를 못 바꿀 때예요. `show(j.advice.text, j.acknowledge)`로 주세요.
   - 지갑이 계정을 다른 표기로 줘도 같은 계정이에요.
   - 비공개 상태에 `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열, `NaN`, `Infinity`를 넣을 수 있어요.
-- **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요.
+- **쓰던 데이터 옮겨 오기 (I180–I182).** `cg.join(spec, { adopt })`, 타입 `Adopt`·`OldData`. 이 기기에 그 데이터가 한 번도 없었을 때만 앱의 예전 저장소에서 상태와 서명 키를 옮겨요. **(2026-12-29: `adopt`과 함께 0.2.0에서 뺐어요, I388.)**
 - **지갑에서 보내기 한 번만 (I183–I186).** `cg.transfer({ paymentId, outputs })`, 옵션 `wallet`, `Recovery.payment`, 타입 `TransferSpec`·`TransferOutput`·`TransferOutcome`·`TransferWallet`, IndexedDB `<name>-call-guard-payments`(결제할 때만 생김). 다시 눌러도 같은 거래만 보내고, 낸 결제는 `already-done`이에요.
 - **이어지는 단계 (I187–I191).** `contract.steps(name, { reveal: ..., item: ... })`, 문구 코드 `steps-left`, `Recovery.steps`, 타입 `Step`·`Steps`·`StepResult`·`StepsOutcome`. 여러 호출이 이어지는 일을 끊긴 단계부터 이어서 해요. 단계마다 앱이 이름을 붙이고, 끝난 단계는 그 이름으로 알아요.
 - **함께 쓸 때.** 결제와 단계도 백업을 기다려요. 비공개 데이터가 없는 계약도 단계면 기다려요. 백업을 못 써서 멈춘 결제와 단계는 "보냈다"고 하지 않아요. 두 기기가 같은 결제나 단계를 시작만 했으면 `takeOver()`가 다른 기기의 것으로 이어 가요. 단계 하나에 넘기기 전 백업 쓰기는 두 번이 아니라 한 번이에요. 시작 길의 `StepsOutcome`에 `setUp`·`backup`이 있어요.

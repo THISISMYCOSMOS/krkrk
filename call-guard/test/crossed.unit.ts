@@ -9,7 +9,7 @@ import type { JoinResult } from '../start/index.ts';
 import { Browser, NEW, forget, other, press as refusedStart, used as usedStart } from './aside.fixture.ts';
 import { PLAIN, PayDevice, SPEC, World, block, codeOf, edit, rawVault, sentence, statuses, until, upgraded, wait, type Page } from './situations.fixture.ts';
 import { SPEC as VOTING, fresh, state as stateOf } from './backup-first.fixture.ts';
-import { bech32m } from '../start/spelling.ts';
+import { bech32m } from './spelling.fixture.ts';
 import { COIN, GENESIS, fakeProviders, memoryWorld } from './start.fixture.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
@@ -38,7 +38,7 @@ test('version x "OK": what was put aside keeps its number, and is brought to the
 });
 test('version x "OK": what a later version put aside is not offered to a page that cannot read it', async () => {
   const { w, p } = await used(2), row = await changed(w, p); await row.acknowledge!(); const v2 = await refuses(p); assert.equal(typeof v2.acknowledge, 'function'); leave(p);
-  // the person chose the data of the app's old store since (join({ adopt }), I210): of no version, and the page before this one can use it
+  // the data was written without a version since (as a page of the version before writes it), and the page before this one can use it
   await rawVault(p.s.vault).update(A, ID, () => ({ votes: 0, secret: 's' }), { shape: 0 }); const q = await w.page(p.d); await okay(q, 0); const r = await refuses(q); assert.equal(r.acknowledge, undefined); assert.ok(!r.advice.text.includes(NOTE.closedData.en)); await fits(q); w.stop();
 });
 test('version x a restore that takes the side of the backup: the data that was here is put aside with its number', async () => {

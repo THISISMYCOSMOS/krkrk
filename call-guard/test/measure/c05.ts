@@ -1,6 +1,5 @@
 // Criterion 5: the table of every new feature, ten rounds a row, and the mutants of the code that judges.   node test/measure/c05.ts [run ...] [--part 1/3] [--smoke]
 //   feature:wallet-window, feature:precheck   the real Lace (node test/measure/lace.ts up, then: empty): one process
-//   feature:adopt                             Chromium with the browser killed (20), and the devnet (10)
 //   feature:transfer, feature:steps           the devnet, a wallet per process: SEED_NO is the part's number
 import { DEVNET_ENV, measure, type Counts, type Row, type RunDef, type Said, type Step } from './lib.ts';
 import { mutantSteps } from './mutant-steps.ts';
@@ -22,8 +21,6 @@ const NODUST = 'A=$(node test/lace/real/onboard.cjs contract | sed -n "s/^ADDRES
 await measure(5, 'test/measure/c05.ts', [
   def('wallet-window', ['test/lace/real/start.cjs', 'test/lace/real/page.ts', 'test/lace/real/lace.cjs'], (n) => [lace('overlap', ['overlap'], ['two tabs at once'], n), ...['balance', 'submit'].flatMap((s) => CODES.map((c) => lace(`${s} ${c}`, ['errors'], [`${s} ${c}`], n, { STEP: s, ONLY: c })))]),
   def('precheck', ['test/lace/real/start.cjs', 'test/lace/real/page.ts', 'test/lace/real/lace.cjs'], (n) => [lace('has DUST', ['check'], ['has DUST'], n), lace('no proof server', ['prover'], ['no proof server'], n), { ...lace('no DUST', [], ['no DUST'], n), cmd: ['bash', '-c', NODUST + String(n)] }]),
-  def('adopt', ['test/adopt.browser.ts', 'test/devnet/move.ts'], (n) => [{ id: 'browser', cmd: ['node', 'test/adopt.browser.ts', '--rounds', String(2 * n), '--kills', String(n), '--log', '/dev/null'], minutes: 20, read: (out, exit) => { const m = /way adopt: (\d+)\/(\d+) right, (\d+) of them with the browser killed/.exec(out); if (!m) throw new Error(`no end (exit ${exit})`); const wrong = Number(m[2]) - Number(m[1]); return { counts: { wrong, 'row opened as it is': Number(m[2]) - n, 'row the browser is killed': n }, ...(wrong || exit ? { red: `${wrong} wrong, exit ${exit}` } : {}) }; } },
-    ...half(n).map((k, i): Step => ({ id: `devnet ${i + 1}`, cmd: ['node', 'test/devnet/move.ts', 'run', '--rounds', String(k), '--scenes', 'adopt', '--log', '/dev/null'], env: dev, minutes: 40, read: passFail((w) => (/^adopt\d/.test(w) ? 'on the devnet, cut and maintained' : null)) }))]),
   def('transfer', ['test/devnet/transfer.ts', 'test/devnet/connector.ts'], (n) => CELLS.flatMap((c) => half(n).map((k, i): Step => ({ id: `${c} ${i + 1}`, cmd: ['node', 'test/devnet/transfer.ts', 'run', '--rounds', String(k), '--cells', c], env: dev, minutes: 30, read: passFail((w) => /^(\w+) \d+ \(/.exec(w)?.[1] ?? null) })))),
   def('steps', ['test/devnet/move.ts'], (n) => CUTS.flatMap((c) => half(n).map((k, i): Step => ({ id: `${c} ${i + 1}`, cmd: ['node', 'test/devnet/move.ts', 'run', '--rounds', String(k), '--scenes', 'steps', '--cuts', c, '--log', '/dev/null'], env: dev, minutes: 30, read: passFail((w) => /^steps\d+-(\d-\w+):/.exec(w)?.[1] ?? null) })))),
   { run: 'mutants', scripts: ['test/measure/mutant-steps.ts'], zero: 'survived', steps: (smoke) => mutantSteps(['move.mutants', 'more.mutants', 'inter.mutants'], 8, smoke) },

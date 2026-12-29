@@ -145,16 +145,6 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   const r = place(), s = await openNode({ world: r.world, dir: r.dir }, { backup: 'remind' }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok', "backup: 'remind' asks for nothing"); await s.close(); assert.equal(existsSync(r.backupDir), false);
   ok('F11 two sessions that start a new folder at the same moment; close() leaves the envelope without what was told; backup: "remind" goes without one');
 }
-{ // an app that had the official store before (with createCallGuard or without): its data and its signing key move in, once
-  const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, at = path.join(path.dirname(w.dir), 'old-store'), key = `0${'7'.repeat(63)}`;
-  const { levelPrivateStateProvider } = await import('@midnightntwrk/midnight-js-level-private-state-provider'), { Level } = await import('level');
-  const store = () => levelPrivateStateProvider<string, any>({ midnightDbName: at, accountId: 'the-old-account', privateStoragePasswordProvider: () => 'An-Old-Password-2025!', levelFactory: (n: string) => new Level(n) as any });
-  await store().forContract(SPEC.contractAddress as any).set('voter', { votes: 5 }); await store().setSigningKey(SPEC.contractAddress as any, key as any); let asked = 0;
-  const adopt = async () => { asked++; const old = store(); return { state: await old.forContract(SPEC.contractAddress as any).get('voter'), signingKey: await old.getSigningKey(SPEC.contractAddress as any) as any, journal: null }; };
-  for (const n of [6, 7]) { const s = await openNode(w, o), j = await s.join(SPEC, { adopt }); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); assert.equal(said(await j.contract.callTx.vote()), 'ok'); assert.equal(await votes(s), n); assert.deepEqual(await s.vault.getSigningKey(SPEC.contractAddress as any), await store().getSigningKey(SPEC.contractAddress as any)); await s.close(); }
-  assert.equal(asked, 4, 'once to bring it, once in the next page, and once at each press: did the older version go on meanwhile? (I210, I344)'); assert.deepEqual(await store().forContract(SPEC.contractAddress as any).get('voter'), { votes: 5 }, 'the old store is left as it was');
-  ok('I180 data of the official Level store of an older Node app moves in with its signing key, once');
-}
 { // F27: the indexer takes the connection and says nothing: the join of docs/START-NODE.md (cg.join, cg.joinAsNew) ends by itself with a sentence, and leaves nothing behind
   const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, never = new Promise<never>(() => {}), io = dirWorld(w.world);
   for (const [what, env, more] of [['whether the contract is there', {}, { providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: () => never } } as any }], ['its state', { find: () => never }, {}]] as const) {

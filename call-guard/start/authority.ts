@@ -220,8 +220,8 @@ export function createAuthority(d: AuthorityDeps) {
         const since = await d.told.since(pressed, (e) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope); if (since.length) return its(...since.map((e) => e.nextHash));
         await drop(address, before.over); // what is left of it would be taken for this one
         const now = await or(now_(address)), key = await taken(address, now);
-        // I347: nothing of this contract was ever kept here: the key may be in the store the app used before, which only join({ adopt }) brings in
-        if (key === null && await vault.signingKeyMeta(address) === null && !(await vault.list()).entries.some((e) => e.contractAddress.toLowerCase() === address)) return { ...no('authority-elsewhere', false, why('nothing of this contract is on this device: join() it first (with `adopt` when the app kept its signing key in another store before)'), 'needs-person'), advice: { ...say('authority-elsewhere'), text: SAY.keyNotOpened[ctx.lang] } } as AuthorityOutcome;
+        // I347: nothing of this contract was ever kept here: nothing says that another device replaced the key
+        if (key === null && await vault.signingKeyMeta(address) === null && !(await vault.list()).entries.some((e) => e.contractAddress.toLowerCase() === address)) return { ...no('authority-elsewhere', false, why('nothing of this contract is on this device: join() it, or restore the backup of the device that has it, first'), 'needs-person'), advice: { ...say('authority-elsewhere'), text: SAY.keyNotOpened[ctx.lang] } } as AuthorityOutcome;
         if (key === null) return no('authority-elsewhere', false, why('the contract does not take the signing key stored here')); // I103
         // pressed again while one is open: the same new key, so whichever transaction lands, it is that one
         const open = (await nexts(address)).filter((x) => x.next.counter === String(now.counter));

@@ -2,7 +2,7 @@
 // so, what a red cell means, and the cell of each late defect (docs/LATE-DEFECTS.md). Everything else comes from the runs: docs/status/make.ts.
 export const PATHS: Record<string, string> = { b: '브라우저 시작 길', n: 'Node 길' };
 export const ROWS: Record<string, string> = {
-  call: '보통 호출', plain: '비공개 상태 없는 호출', batch: '묶음', deploy: '배포', key: '관리 키 교체', pay: '이체', steps: '여러 단계', backup: '백업', restore: '복구', adopt: '옮겨 오기', first: '처음 참여', recover: '다시 맞추기', result: '반환값 받기', cancel: '그만두기', docs: '문서 예시 그대로 돌리기',
+  call: '보통 호출', plain: '비공개 상태 없는 호출', batch: '묶음', deploy: '배포', key: '관리 키 교체', pay: '이체', steps: '여러 단계', backup: '백업', restore: '복구', first: '처음 참여', recover: '다시 맞추기', result: '반환값 받기', cancel: '그만두기', docs: '문서 예시 그대로 돌리기',
 };
 /** id: [group, name]. The columns of V7, and two more: "w-lied-late" and "w-lied-other" (LIMITS 24), because the answers differ there. */
 export const COLS: Record<string, [string, string]> = {
@@ -16,16 +16,16 @@ export const COLS: Record<string, [string, string]> = {
   'a-types': ['앱', 'Map·Set·Date 같은 값'], 'a-over': ['앱', '앱이 상태를 새 값으로 덮어씀'], 'a-nfc': ['앱', '비밀번호의 NFC·NFD'],
 };
 /** Which test prints the line of a cell. */
-export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'adopt', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
+export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
 const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'w-lied-other', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'n', rows: ['first', 'adopt'], cols: NOTHING_SENT, why: '참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/adopt.ts :: adoptInto' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요). 앱이 쓰던 예전 저장소의 비밀번호는 "옮겨 오기" 줄에서 봐요', at: 'start/index.ts :: deviceSecret' },
-  { path: 'b', rows: ['deploy', 'pay', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요', at: 'start/older.ts :: Nothing is made or changed by looking' },
-  { path: 'n', rows: ['deploy', 'pay', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 쓰던 조각(`createCallGuard`)에는 배포도 이체도 없었어요(`deployContract`를 바로 부른 것은 docs/NOT-DONE.md의 P18). 옛 요청의 반환값은 옛 앱이 이미 받았고, 그만두기는 이 페이지가 누른 요청의 것이에요. 옛 판의 시작 길(0.1.x)이 남긴 데이터가 있으면 시작이 멈추고 아무것도 하지 않아서(`test/older.unit.ts`) 이 줄들까지 오지 않아요. 옛 앱의 저장소와 일지를 만나는 줄(호출, 묶음, 여러 단계, 관리 키, 백업, 복구, 다시 맞추기, 옮겨 오기, 처음 참여)은 시험이 봐요', at: 'start/older.ts :: Nothing is made or changed by looking' },
+  { path: 'b', rows: ['first'], cols: NOTHING_SENT, why: '참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/index.ts :: async joinAsNew(spec' },
+  { path: 'n', rows: ['first'], cols: NOTHING_SENT, why: '참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/index.ts :: async joinAsNew(spec' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요).', at: 'start/index.ts :: deviceSecret' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/index.ts :: new OldStoreError(old)' },
+  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/node.ts :: new OldStoreError(names)' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
@@ -55,18 +55,20 @@ export const EXTRA: Record<string, { what: string; test: string; line: string } 
   'x.api.resolve': { what: '오래된 확인창의 `resolve()`가 새 거래를 덮지 않음', test: 'test/settle.unit.ts', line: 'resolve' },
   'x.api.block1': { what: '블록 1을 모르는 인덱서', test: 'test/silent.unit.ts', line: 'no block 1 yet' },
   'x.api.open': { what: '`open()`: 같은 id의 다른 거래, 바탕 없는 항목', test: 'test/told.unit.ts', line: 'open({ id }) with the id of a call that landed' },
+  'x.start.old': { what: '앱이 전에 쓰던 데이터가 있으면 시작하지 않음(브라우저). 잠김, 빔, 남의 것, 못 읽음도 봄', test: 'test/before.unit.ts', line: 'I388 browser: the store of midnight-js under its own name' },
+  'x.start.old-node': { what: '같은 것, Node', test: 'test/before.unit.ts', line: 'I388 Node: the folder midnight-js makes' },
   'x.api.kdf': { what: '복구 때 키 유도 횟수(걸리는 시간)', test: 'test/backup-first.unit.ts', line: 'I160: one key derivation per account' },
 };
 /** Number of docs/LATE-DEFECTS.md -> the cells that would show it. */
 export const LATE: Record<number, string[]> = {
-  1: ['b.call.a-types', 'n.call.a-types'], 2: ['b.recover.p-account', 'n.recover.p-account'], 3: ['n.adopt.s-old', 'b.adopt.s-old', 'x.api.scope'], 4: ['b.call.p-account', 'n.call.p-account'], 5: ['x.api.scope'], 6: ['x.harness.models'], 7: ['x.docs.brag'], 8: ['n.call.s-fail', 'b.call.s-fail'], 9: ['n.call.s-fail'], 10: ['x.api.resolve', 'n.recover.p-tab'],
+  1: ['b.call.a-types', 'n.call.a-types'], 2: ['b.recover.p-account', 'n.recover.p-account'], 3: ['x.start.old', 'x.start.old-node', 'x.api.scope'], 4: ['b.call.p-account', 'n.call.p-account'], 5: ['x.api.scope'], 6: ['x.harness.models'], 7: ['x.docs.brag'], 8: ['n.call.s-fail', 'b.call.s-fail'], 9: ['n.call.s-fail'], 10: ['x.api.resolve', 'n.recover.p-tab'],
   11: ['n.recover.s-fail'], 12: ['n.call.t-frozen', 'b.call.t-frozen'], 13: ['n.recover.p-tab', 'b.recover.p-tab'], 14: ['b.call.p-account'], 15: ['x.harness.models'], 16: ['x.api.open'], 17: ['x.api.scope'], 18: ['b.recover.cut-after', 'n.recover.cut-after'], 19: ['b.recover.c-index', 'b.first.t-over'], 20: ['n.result.cut-landed', 'b.result.cut-landed'],
   21: ['n.call.v-dust', 'n.docs.v-dust'], 22: ['x.tool.flow', 'b.call.p-tab'], 23: ['x.tool.flow', 'b.call.p-tab'], 24: ['b.restore.p-device', 'n.restore.a-over'], 25: ['b.call.w-refuse', 'n.call.w-refuse'], 26: ['b.call.w-lied'], 27: ['n.cancel.s-wiped', 'b.cancel.s-wiped'], 28: ['b.call.c-other', 'n.call.c-other'], 29: ['n.first.p-tab', 'n.first.p-same'], 30: ['n.restore.power', 'b.restore.power'],
   31: ['x.api.block1', 'n.call.c-index'], 32: ['x.harness.models'], 33: ['x.docs.claims'], 34: ['x.tool.audit'], 35: ['b.first.s-wiped', 'n.first.s-wiped'], 36: ['n.restore.p-diff', 'b.restore.p-diff'], 37: ['x.docs.brag'], 38: ['b.first.p-device'], 39: ['b.call.cut-before'], 40: ['b.recover.w-lied', 'n.recover.w-lied'],
   41: ['b.call.w-lied', 'n.call.w-lied'], 42: ['n.call.w-lied'], 43: ['n.call.c-node'], 44: ['x.tool.lab'], 45: ['b.call.a-over', 'n.call.a-over'], 46: ['b.first.c-other', 'n.first.c-other'], 47: ['b.first.c-index'], 48: ['n.call.a-nfc', 'n.restore.a-nfc'], 49: ['b.call.w-silent', 'n.call.w-silent'], 50: ['x.tool.lab'],
   51: ['b.call.cut-landed'], 52: ['x.docs.brag'], 53: ['b.call.c-node'], 54: ['x.api.recipient'], 55: ['x.api.release'], 56: ['b.batch.cut-landed', 'b.batch.p-diff'], 57: ['b.pay.cut-landed'], 58: ['b.deploy.cut-landed', 'b.deploy.cut-after'], 59: ['b.plain.cut-landed'], 60: ['b.cancel.v-silent', 'b.cancel.w-silent'],
   61: ['b.result.cut-landed'], 62: ['b.key.cut-landed', 'b.key.cut-after'], 63: ['b.call.power', 'n.call.power'], 64: ['b.call.p-device', 'b.deploy.w-refuse'], 65: ['b.call.s-wiped'], 66: ['b.restore.power', 'n.restore.power'], 67: ['b.deploy.w-refuse'], 68: ['x.api.open', 'n.call.cut-after'], 69: ['b.call.c-node', 'n.call.c-node'], 70: ['x.harness.models'],
-  71: ['n.adopt.s-wiped', 'n.adopt.t-both'], 72: ['n.docs.cut-after', 'n.docs.cut-landed'], 73: ['b.call.t-over'], 74: ['b.restore.cut-after'], 75: ['x.api.assert'], 76: ['b.deploy.cut-landed'], 77: ['b.first.p-device', 'n.first.p-device'], 78: ['b.call.t-over'], 79: ['n.first.t-late', 'n.first.s-wiped'], 80: ['b.call.c-part', 'n.call.c-part'],
+  71: ['n.first.s-wiped', 'n.first.t-both'], 72: ['n.docs.cut-after', 'n.docs.cut-landed'], 73: ['b.call.t-over'], 74: ['b.restore.cut-after'], 75: ['x.api.assert'], 76: ['b.deploy.cut-landed'], 77: ['b.first.p-device', 'n.first.p-device'], 78: ['b.call.t-over'], 79: ['n.first.t-late', 'n.first.s-wiped'], 80: ['b.call.c-part', 'n.call.c-part'],
   81: ['b.backup.w-refuse', 'n.backup.w-refuse'], 82: ['b.restore.w-silent'], 83: ['b.call.w-refuse'], 84: ['x.api.kdf', 'b.restore.t-both'], 85: ['x.api.window', 'b.call.p-tab'], 86: ['b.call.w-gone'], 87: ['b.call.v-silent', 'b.call.v-dust'], 88: ['b.restore.t-late', 'b.call.p-device'], 89: ['b.key.t-both'], 90: ['b.deploy.t-both'], 91: ['b.first.p-device', 'b.call.s-wiped'],
   // since 2026-12-26 (docs/fixes/*.md)
   92: ['n.call.p-tab', 'x.node.procs'], 93: ['n.call.p-tab', 'x.node.procs'], 94: ['n.first.p-tab'], 95: ['n.call.p-device'], 96: ['x.node.procs', 'n.restore.p-tab'],
@@ -74,18 +76,18 @@ export const LATE: Record<number, string[]> = {
   102: ['b.plain.p-device', 'n.plain.p-device'], 103: ['b.key.s-fail', 'n.key.s-fail'], 104: ['b.key.v-silent', 'b.key.w-silent'], 105: ['b.key.a-over', 'n.key.a-over'], 106: ['b.first.t-over', 'b.first.c-index'],
   107: ['b.deploy.p-device', 'b.pay.p-device', 'b.steps.p-device'], 108: ['b.call.cut-landed', 'b.result.cut-landed'], 109: ['b.call.a-types', 'b.backup.a-types'], 110: ['b.call.power', 'b.recover.power'], 111: ['b.call.s-fail'],
   112: ['b.first.c-other', 'n.first.c-other'], 113: ['b.steps.w-lied-late', 'b.steps.w-lied'], 114: ['b.restore.p-device'], 115: ['x.api.open'], 116: ['b.call.a-types'],
-  117: ['n.call.a-nfc', 'b.adopt.a-nfc'], 118: ['b.call.c-index'], 119: ['x.docs.claims'], 120: ['b.backup.p-device', 'b.backup.t-both'], 121: ['b.adopt.a-over', 'b.adopt.p-same'],
+  117: ['n.call.a-nfc'], 118: ['b.call.c-index'], 119: ['x.docs.claims'], 120: ['b.backup.p-device', 'b.backup.t-both'], 121: ['b.first.a-over', 'b.first.p-same'],
   122: ['b.call.p-fresh', 'n.call.p-fresh'], 123: ['b.call.a-over'], 124: ['b.first.p-spell', 'b.call.p-spell'], 125: ['b.call.p-diff', 'b.first.p-diff'], 126: ['b.first.c-new', 'b.call.t-frozen'],
   127: ['b.call.a-types', 'n.call.a-types'], 128: ['b.call.t-frozen', 'b.recover.s-fail', 'b.first.c-new'], 129: ['b.call.c-new', 'n.call.c-new'], 130: ['b.restore.s-fail', 'b.call.s-fail'], 131: ['b.call.c-part', 'b.recover.c-part'],
   132: ['b.first.c-other', 'b.recover.s-fail'], 133: ['b.call.c-node', 'b.call.c-new'], 134: ['b.backup.s-fail', 'b.backup.t-over'], 135: ['b.call.c-index', 'b.recover.c-index'], 136: ['b.call.w-gone'],
   137: ['b.call.v-dust'], 138: ['b.call.c-node'], 139: ['b.steps.t-both', 'b.steps.p-same'], 140: ['b.first.s-fail'], 141: ['b.backup.s-fail'],
   142: ['x.docs.claims'], 143: ['n.first.t-over', 'x.docs.node'], 144: ['b.call.p-device', 'b.backup.p-device'], 145: ['b.backup.p-device'], 146: ['b.backup.p-tab'],
   147: ['b.backup.c-index', 'b.backup.s-fail'], 148: ['b.backup.p-device'], 149: ['b.backup.s-fail'], 150: ['b.backup.t-both'], 151: ['b.backup.t-late'],
-  152: ['b.backup.t-over'], 153: ['b.recover.w-lied', 'x.harness.models'], 154: ['b.adopt.s-old', 'n.adopt.s-old'], 155: ['b.first.s-old'], 156: ['n.call.t-frozen', 'n.call.p-account'],
+  152: ['b.backup.t-over'], 153: ['b.recover.w-lied', 'x.harness.models'], 154: ['x.start.old', 'x.start.old-node'], 155: ['x.start.old'], 156: ['n.call.t-frozen', 'n.call.p-account'],
   157: ['b.backup.p-device', 'n.backup.p-device'], 158: ['b.recover.s-fail'], 159: ['x.harness.models'], 160: ['b.restore.p-device', 'b.recover.p-device'], 161: ['b.backup.t-over'],
-  162: ['b.restore.p-device'], 163: ['b.first.t-over', 'b.recover.t-over'], 164: ['b.adopt.t-both'], 165: ['b.steps.t-late', 'b.steps.p-tab'], 166: ['b.steps.p-diff'],
+  162: ['b.restore.p-device'], 163: ['b.first.t-over', 'b.recover.t-over'], 164: ['b.first.t-both'], 165: ['b.steps.t-late', 'b.steps.p-tab'], 166: ['b.steps.p-diff'],
   167: ['b.steps.w-lied'], 168: ['b.cancel.t-late', 'x.api.release'], 169: ['b.call.t-over', 'x.api.window'], 170: ['x.api.window'], 171: ['b.call.v-dust'],
-  172: ['b.deploy.w-lied', 'b.deploy.p-tab'], 173: ['b.steps.c-part', 'b.steps.c-index'], 174: ['b.adopt.s-old', 'x.api.scope'], 175: ['b.first.c-other', 'b.backup.c-other'], 176: ['n.call.t-frozen'],
+  172: ['b.deploy.w-lied', 'b.deploy.p-tab'], 173: ['b.steps.c-part', 'b.steps.c-index'], 174: ['x.start.old', 'x.api.scope'], 175: ['b.first.c-other', 'b.backup.c-other'], 176: ['n.call.t-frozen'],
   177: ['b.first.c-new'], 178: ['b.recover.c-index'], 179: ['b.call.p-account', 'b.call.w-gone'], 180: ['b.restore.s-fail', 'x.harness.models'], 181: ['x.harness.models'],
   182: ['b.backup.p-device', 'n.backup.p-device'], 183: ['b.restore.p-device', 'b.backup.p-device'], 184: ['b.restore.t-both'], 185: ['b.call.t-over', 'b.backup.t-over'], 186: ['b.backup.t-over'],
   187: ['b.backup.s-wiped', 'n.backup.s-wiped'], 188: ['b.backup.p-same'], 189: ['n.backup.s-fail'], 190: ['x.docs.node', 'x.docs.run'], 191: ['x.node.procs'],

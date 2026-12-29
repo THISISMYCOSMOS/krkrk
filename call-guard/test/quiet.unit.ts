@@ -37,11 +37,11 @@ for (const row of ['pay', 'call', 'deploy']) await scene(async () => {
 
 await scene(async () => {
   const threw: string[] = []; let many = 0;
-  for (const cut of [false, true]) for (const adopt of [false, true]) for (const k of [1, 3]) for (let a = 0; ; a++) {
+  for (const cut of [false, true]) for (const k of [1, 3]) for (let a = 0; ; a++) {
     const x = new X(act('call'), cell()), { w } = x; await x.start(); await x.press(); await wait(3_000); x.p.s.stop(); let p = x.p;
     if (cut) { const d = new PayDevice(w.bank); w.disks.set(d, new Map()); p = await w.page(d); let i = 0; d.life.on = () => { if (++i === 10) { d.life.dead = true; throw new Error('killed'); } }; void p.s.restoreBackup(null, w.code).catch(() => {}); await wait(3_000); d.life.on = undefined; }
     const q = await w.again(p, { env: { find: fakeFind(undefined, { tag: 'schnorr', value: '99'.repeat(32) }) } } as any), f = fails(q.d, a, k); let r: any;
-    try { r = await q.s.join({ ...SPEC } as any, adopt ? { adopt: async () => ({ state: { votes: 9 }, journal: null }) } : {}); } catch (e) { threw.push(`reads ${a}..+${k}${cut ? ', a restore cut off' : ''}${adopt ? ', adopt' : ''}: ${(e as Error).message}`); }
+    try { r = await q.s.join({ ...SPEC } as any); } catch (e) { threw.push(`reads ${a}..+${k}${cut ? ', a restore cut off' : ''}: ${(e as Error).message}`); }
     f.over(); w.stop(); if (r && !r.ok) { sentence(r.advice); void codeOf; } if (!f.hit()) break; many++;
   }
   assert.deepEqual(threw, []); ok(`join() answers whatever read of this device fails (${many} places)`);

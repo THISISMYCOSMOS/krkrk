@@ -65,7 +65,6 @@ const MUTATIONS: Mutation[] = [
   one('K5', 'I338', 'io.unit', "만들어졌는데 오류만 온 잠금을 모르는 채 둠", L, "if (data !== '' && readFileSync(final, 'utf8') === data) return true;", ""),
   one('N1', 'I335', 'faultsweep.unit node joinAsNew | store write, faultsweep.unit node open call | other', "디스크 오류를 권한 문제라고 말함", 'start/node.ts', "NOT_OURS.has(e?.code) ? no(", "true ? no("),
   // what the three lanes only do together (docs/fixes/merge3.md)
-  one('Y1', 'I344', 'faultsweep.unit browser done | store read once', "예전 앱 옆에서 이 기기가 못 읽은 것을 달라진 것이 없다고 봄", I, "waitMs: 2_000, strict: true }", "waitMs: 2_000 }"),
   one('Y2', 'I352', 'faultsweep.unit browser two tabs call | list read on | 15', "두 번째 탭이 디스크가 한 번 답하지 않으면 기다리기를 그만둠", O, "catch { await tick(); if (over()) return undefined; } } };", "catch { return undefined; } } };"),
   one('Y3', 'I352', 'faultsweep.unit node two tabs pay | locks write on | 495', "\"지금은 모름\"을 다른 탭이 끝난 것으로 봄 (결제·단계)", I, "if (!r || r.outcome === 'offline') {", "if (!r) {"),
   one('Y4', 'I352', 'faultsweep.unit node two tabs call | locks write on | 1125', "\"확인 중\"을 다른 탭이 끝난 것으로 봄 (호출)", I, "(its.some((r) => view(r).advice.kind === 'show') || 'open')", "true"),

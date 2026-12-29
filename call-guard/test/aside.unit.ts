@@ -41,7 +41,7 @@ async function damage(b: Browser, which: string, as = which): Promise<number> {
   return n;
 }
 await part('notes', async () => { // I266: only bookkeeping: the intact data is not put aside for it
-  for (const which of ['backup', 'news', 'adopted', 'going', 'fresh']) for (const store of [true, false]) {
+  for (const which of ['backup', 'news', 'going', 'fresh']) for (const store of [true, false]) {
     const io = memoryWorld(), b = new Browser(io), O = store ? {} : { backupStore: undefined as any }, files: string[] = [], up = async (s: StartSession) => { const r = await s.setUpBackup(store ? { with: 'store' } : { saveFile: async (f: File) => { files.push(await f.text()); } } as any); assert.ok(r.ok, r.advice.text); if (r.ok && !r.confirmed) await s.confirmCode(r.code.split('-')[s.codeQuestion()! - 1] ?? r.code); return r; };
     const s = await b.start(O); await up(s); const c = await fresh(s); if (!store) await up(s); assert.ok((await c.vote('v1')).ok); assert.ok((await c.vote('v2')).ok); const mine = await state(s); await s.close(); if (which !== 'backup' && which !== 'fresh') { const t = await b.start(O); await (t.vault as any).record?.(which, () => ({ v: 1, of: {}, gone: [] })); await t.close(); }
     const n = await damage(b, which); assert.ok(n > 0 || !['backup', 'fresh'].includes(which), `${which}: there is no such record`);

@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { bundle } from './browser-devnet/build.ts';
 import { openBox } from '../portable/index.ts';
-import { bech32m } from '../start/spelling.ts';
+import { bech32m } from './spelling.fixture.ts';
 import { backupStore } from '../examples/backup-store.mjs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? '/opt/node-tools/node_modules/playwright/index.js');
 

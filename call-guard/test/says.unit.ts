@@ -10,7 +10,6 @@ import { node196 } from './transfer.fixture.ts';
 import { bare as bareText } from './start.fixture.ts';
 import { ADVICE_CODES, SAY, NOTE, textOf } from '../start/advice.ts';
 import { X } from './situations.x.ts';
-import { adopting, oldAppOf } from './situations.old.ts';
 
 const only = process.argv[2], tests: [string, () => Promise<void>][] = [], test = (name: string, f: () => Promise<void>) => { if (!only || name.includes(only)) tests.push([name, f]); };
 const act = (row: string): Act => ACTS.find((a) => a.row === row)!, cell = () => ({ say() {}, also() {}, limit() {}, hits: 0 }) as any;
@@ -70,7 +69,6 @@ interface Op { /** Before it: a page with a contract on it. */ on: boolean; fres
 const OPS: Record<string, Op> = {
   'joinAsNew()': { on: false, go: (p) => p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }) }, 'join()': { on: true, go: (p) => p.s.join(SPEC) },
   'join() with a new version': { on: true, go: (p) => p.s.join(SPEC, { version: 1, migrate: (x: any) => ({ ...x, v: 1 }) } as any) },
-  'join() that takes over the old store': { on: false, go: (p) => p.s.join(SPEC, { adopt: async () => ({ state: { votes: 0, secret: 's' } }) } as any) },
   call: { on: true, go: (p) => p.c!.callTx.reveal(1n) }, 'a call with patchState': { on: true, go: (p) => p.c!.callTxWith({ patchState: (x: any) => ({ ...x, amount: 5n }) }).reveal(1n) },
   batch: { on: true, go: (p) => act('batch').press(null as any, p, 1) }, deploy: { on: true, go: (p) => act('deploy').press(null as any, p, 1) }, key: { on: true, go: (p) => act('key').press(null as any, p, 1) }, pay: { on: true, go: (p) => act('pay').press(null as any, p, 1) },
   'makeBackup()': { on: true, go: (p) => p.s.makeBackup() },
@@ -79,7 +77,7 @@ const OPS: Record<string, Op> = {
 const KNOWN: Record<string, string> = {
   fileUnread: 'the file is read whole before anything of the restore starts (I359)',
   ...Object.fromEntries(['backup-other-account', 'backup-other-network', 'networkRestarted', 'olderFile', 'newerFile', 'storeDamaged', 'folderUnread', 'restoreUnreachable'].map((k) => [k, 'said before importBackup() has judged a single row; of a second envelope in the same press only while the first one brought nothing (I355, start/backup.ts restoreFrom)'])),
-  ...Object.fromEntries(['oldCallsOpen', 'oldCallsUnread', 'oldAppUsed', 'adoptFailed'].map((k) => [k, 'the old store is read before anything is moved (test/adopt.unit.ts)'])), ...Object.fromEntries(['versionWaits', 'versionPerson', 'choosePerson', 'migrateFailed', 'pageOld', 'olderStore'].map((k) => [k, 'asked before the value is written anew (test/version.unit.ts, test/older.unit.ts)'])),
+  ...Object.fromEntries(['versionWaits', 'versionPerson', 'migrateFailed', 'pageOld', 'olderStore', 'oldStore'].map((k) => [k, 'asked before the value is written anew (test/version.unit.ts, test/older.unit.ts, test/before.unit.ts)'])),
   'authority-refused': 'of the key on the chain (test/authority.unit.ts)', 'authority-not-replaced': 'of the key on the chain (test/authority.unit.ts)', 'double-landing': 'of the value of this device, which a request of unknown outcome leaves alone (test/refused.unit.ts)', codeShown: 'of the code', olderStopped: 'backup-older, and another device goes on (test/sides.unit.ts)',
   olderCall: 'of the one contract it is about (its row is left out: test/start.backup.ts)', 'backup-forgotten': 'of the store of the app, not of this device', nothingStored: 'of the store of the app, not of this device', folderRefused: 'the envelope was not written; only the notes of the backup are touched', noFolderChosen: 'the person closed the window',
 };
@@ -116,10 +114,6 @@ for (const reads of [0, 1, 2, 3, 4]) test(`I355: the other device writes in the 
   const d = new PayDevice(w.bank, w.deploys), its = w.p.shelf.for(), q = await w.page(d, { opts: { backupStore: { ...its, get: async (id: string) => { if (raced && n++ >= reads) throw new Error('the store is gone'); return its.get(id); }, put: async (...a: [any, any, any]) => { if (!raced) { const r = await p.c!.callTx.reveal(1n); assert.ok(r.ok, codeOf(r)); await wait(60); raced = true; } return its.put(...a); } } } }); let raced = false, n = 0;
   const had = await has(q), r = await q.s.restoreBackup(null, w.code), now = await has(q); w.stop(); assert.ok(raced); assert.notEqual(now, had); assert.equal(UNCHANGED.test(r.advice.text), false, r.advice.text); assert.equal(r.ok, true, r.advice.text);
 });
-test('I355: the data of a backup is here, and the old app of this device still has its own: join({ adopt }) says that nothing was changed, and that is so', async () => {
-  const x = await begin('call'); assert.ok((await x.press()).ok); await wait(100); const q = await x.w.page(new PayDevice(x.w.bank, x.w.deploys)); assert.equal((await q.s.restoreBackup(null, x.w.code)).advice.code, 'restored'); const had = await has(q);
-  const j: any = await q.s.join(SPEC, { adopt: async () => ({ state: { votes: 7, secret: 'older' }, signingKey: KEY, journal: null }) } as any); assert.equal(j.ok, false); assert.ok(UNCHANGED.test(j.advice.text), j.advice.text); heard.add(textCode(j.advice.text) ?? j.advice.code); assert.ok(heard.has('oldAppApart'), j.advice.text); assert.equal(await has(q), had); x.w.stop();
-});
 test('I355: two requests both landed (the wallet had said it refused one), and a third is pressed: it is told that this one was not sent and nothing was changed, and that is so (I403)', async () => {
   const x = await begin('call'); x.w.later(); x.f.relayed = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.calm(); await wait(40); assert.ok((await x.a.press(x.w, x.p, 2)).ok); await wait(40); block(x.w.io);
   const had = await has(x.p), sent = x.w.all().length, r: any = await x.a.press(x.w, x.p, 3); assert.equal(r.ok, false); assert.ok([SAY.twiceOther.ko, SAY.twiceOther.en].includes(bareText(r.advice.text)), `${codeOf(r)}: ${r.advice.text}`); heard.add('twiceOther');
@@ -140,8 +134,8 @@ const heardAgain = new Set<string>(), all = (why: string, ...keys: string[]) => 
 const NO_HARM: Record<string, string> = {
   ...all('of the data the app removed: the button is a restore, not a request (I356)', 'removedHere'),
   ...all('of the backup, a restore, or opening the page: no request goes by it, and a second time does what the first one was to do', 'nothingToBackUp', 'doneSomewhere', 'join-failed', 'storage-unavailable', 'store-other-network', 'backup-failed', 'auto-backup-paused', 'auto-backup-lost', 'backup-code-wrong', 'backup-store-unreachable', 'backup-forgotten', 'backup-parted', 'restore-unfinished', 'backup-unreadable',
-    'backup-code-typo', 'backup-other-account', 'backup-other-network', 'pressAgain', 'stillOn', 'backupHeld', 'restoreWaits', 'restoreAsks', 'restoreHeld', 'refusedLandedFirst', 'olderCall', 'partedStopped', 'networkReset', 'networkMoved', 'oldCallsOpen', 'oldCallsUnread', 'storeWays', 'storeWait', 'folderLost', 'folderRefused', 'noFolderChosen', 'notShared', 'codeShown', 'codeAgain',
-    'apart', 'leftBehind', 'folderUnread', 'notInFolder', 'restoreUnreachable', 'notForgotten', 'newerFile', 'choosePerson', 'storeOff'),
+    'backup-code-typo', 'backup-other-account', 'backup-other-network', 'pressAgain', 'stillOn', 'backupHeld', 'restoreWaits', 'restoreAsks', 'restoreHeld', 'refusedLandedFirst', 'olderCall', 'partedStopped', 'networkReset', 'networkMoved', 'storeWays', 'storeWait', 'folderLost', 'folderRefused', 'noFolderChosen', 'notShared', 'codeShown', 'codeAgain',
+    'apart', 'leftBehind', 'folderUnread', 'notInFolder', 'restoreUnreachable', 'notForgotten', 'newerFile', 'storeOff'),
   ...all('stopped for the backup, before anything is made (gated(): test/backup-first.unit.ts, test/folder.unit.ts)', 'backup-first', 'confirmFirst', 'fileFirst', 'fileNotSaved', 'notWritten', 'storeLost', 'otherLost', 'unreadBeside'),
   'backup-gap': 'it says itself when a press would do it twice',
   ...all('the wallet said it before it had the bytes, or was asked before the proof: nothing was handed over (test/precheck.unit.ts, test/wallet-window.unit.ts)', 'tooLate', 'clockBehind', 'noDustNow', 'lockedNotSent', 'connectAgain', 'siteRemoved', 'walletOtherNetwork', 'walletSyncing', 'walletNetwork', 'accountUnknown', 'proverBusy', 'notSentWhy', 'walletSyncs'),
@@ -174,10 +168,6 @@ for (const row of ['deploy', 'key'] as const) for (const end of ['stopped there'
   if (end === 'it goes in') { go(); assert.ok((await first).ok); await until('told', () => its(b, n).length > 0, 8_000); assert.equal(its(b, n)[0].sendAgain, false); }
   else { if (end === 'stopped there') await x.cancel(); else { await x.again(); x.calm(); } x.f.window = undefined; const again = await x.a.press(x.w, end === 'stopped there' ? b : x.p, 1); assert.ok(again.ok, codeOf(again)); }
   assert.equal(x.sum(), 1); x.w.stop();
-});
-test('I353: the old app of this device has the same request under way: waited until it is done there and pressed again, as it says, and it is there once', async () => {
-  const x = new X(act('call'), cell()); x.p = await x.w.page(undefined, { timing: x.a.timing }); x.w.code = await x.w.p.ready(x.p.s); const o = await oldAppOf(x, KEY); await o.call('vote', [9n]); adopting(x, o); await x.a.prep(x.w, x.p, false); await o.lose('reveal', [1n]);
-  for (let i = 0; i < 2; i++) hears(await x.a.press(x.w, x.p, 1), 'oldCallsPress'); await o.finish(); const r = await x.a.press(x.w, x.p, 1); assert.equal(r.ok, false); assert.equal(r.sendAgain, false, codeOf(r)); assert.equal(x.sum(), 1); x.w.stop();
 });
 test('I353: every sentence that asks for another press is one the scenes above heard and followed, or is listed here with why another press does no harm', async () => {
   const said = [...ADVICE_CODES.map((c) => [c, textOf(c, 'ko'), textOf(c, 'en')]), ...Object.entries(SAY).map(([k, v]) => [k, v.ko, v.en])].filter(([, ko, en]) => asks(ko) || asks(en)).map(([k]) => k), open = said.filter((k) => !heardAgain.has(k) && !(k in NO_HARM)), old = Object.keys(NO_HARM).filter((k) => !said.includes(k));

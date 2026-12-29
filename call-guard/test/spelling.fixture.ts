@@ -1,7 +1,4 @@
-// call-guard/start: the ways an app may have written an account in a store of its own, before call-guard (join({ adopt }), INVARIANTS I180). Our own stores are named by the
-// bytes of the key and the network (I281), so nothing of ours is ever looked for under another spelling.
-import { keyHex } from '../src/core/account.ts';
-
+// For the tests: a coin public key written the wallet's way (bech32m, BIP-350): nothing in the library needs it, for an account is the bytes of its key (I281).
 const FIVE = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l', POLY = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
 /** bech32m (BIP-350) of 32 bytes, with the human part hrp. */
 export function bech32m(hrp: string, hex: string): string {
@@ -12,5 +9,3 @@ export function bech32m(hrp: string, hex: string): string {
   const h = [...hrp].map((x) => x.charCodeAt(0)); for (const v of [...h.map((x) => x >> 5), 0, ...h.map((x) => x & 31), ...words, 0, 0, 0, 0, 0, 0]) add(v);
   c ^= 0x2bc830a3; return `${hrp}1${[...words, ...[25, 20, 15, 10, 5, 0].map((s) => (c >>> s) & 31)].map((v) => FIVE[v]).join('')}`;
 }
-/** As the wallet gives it today, in hex, and as the wallet's own text for this network. */
-export function usual(scope: string, networkId: string): string[] { const hex = keyHex(scope); return hex === undefined ? [scope] : [...new Set([scope, hex, bech32m(`mn_shield-cpk${networkId === 'mainnet' ? '' : `_${networkId}`}`, hex)])]; }

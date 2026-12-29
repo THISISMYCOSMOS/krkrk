@@ -7,7 +7,8 @@ import type { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type Joined, type Recovery, type StartSession } from '../../start/index.ts';
-import { IndexedDbJournalStore, MemoryJournalStore, createCallGuard, type JournalStore } from '../../src/browser.ts';
+import { IndexedDbJournalStore, MemoryJournalStore, type JournalStore } from '../../src/browser.ts';
+import { SAY } from '../../start/advice.ts';
 import { onceId } from '../../start/once.ts';
 import { sameAccount } from '../../start/account.ts';
 import { idbCopies, memoryCopies } from '../../start/copies.ts';
@@ -20,7 +21,7 @@ import { Chain, graphql, hex32, type Tx } from './chain.ts';
 export { hex32 };
 // ---------------------------------------------------------------- the time, for each device its own
 export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number; /** When this press gave something to the wallet: its own, or once more what was on its way before. */ handed: number[] }
-export const here = at as AsyncLocalStorage<{ tab?: Tab; press?: Press }>;
+export const here = at as AsyncLocalStorage<{ tab?: Tab; press?: Press; idb?: any }>;
 const Real = globalThis.Date, off = () => here.getStore()?.tab?.box.clock ?? 0;
 globalThis.Date = new Proxy(Real, { construct: (D, a, to) => (a.length ? Reflect.construct(D, a, to === globalThis.Date ? D : to) : new Real(Real.now() + off())), apply: () => new Real(Real.now() + off()).toString(), get: (D, k) => (k === 'now' ? () => Real.now() + off() : Reflect.get(D, k)) });
 export const now = () => Real.now();
@@ -107,8 +108,8 @@ export class Person {
 }
 export class Box {
   /** The backups this device was given to read, as they were, oldest first. */ read: string[] = [];
-  n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldApp; version = 0; memory: MemoryJournalStore[] = [];
-  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** It was brought here with a file, and no folder was picked: its backups are saved by hand. */ byHand?: boolean; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number; /** The person has joined here once. */ been = false;
+  n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldData; version = 0; memory: MemoryJournalStore[] = [];
+  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** It was brought here with a file, and no folder was picked: its backups are saved by hand. */ byHand?: boolean; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number;
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };
@@ -143,24 +144,22 @@ export class Tab {
   }
 }
 
-/** The app as it was before call-guard/start: createCallGuard with a store and a journal of its own, open in a tab of the same browser. */
-export class OldApp {
-  state: any; key: any; journal = new MemoryJournalStore(); box: Box; guard: any; at: string; tab: Tab;
-  /** It was made without a scope, as the first versions were. */ plain: boolean;
-  constructor(box: Box, at: string, state: any, key: any, plain = false) {
-    this.plain = plain;
-    this.box = box; this.at = at; this.state = state; this.key = key; this.tab = undefined!; this.open();
+/** A browser in which the person used the app before call-guard/start, with midnight-js alone: its store under the name midnight-js gives it. The new version of the app is opened over it (I388-I390). */
+export class OldData {
+  idb = newIdb(); secret: string; static DB = 'midnight-level-db';
+  constructor(secret: string) { this.secret = secret; }
+  private async open(): Promise<any> { return new Promise((ok, no) => { const r = this.idb.open(`level-js-${OldData.DB}`, 1); r.onupgradeneeded = () => { r.result.createObjectStore(OldData.DB).put(new TextEncoder().encode(this.secret), new TextEncoder().encode('!private-states:ab!a1:me')); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+  /** Refused, with its sentence, and nothing made, changed or handed over. Something else may have stopped it before that (a locked wallet). */
+  async refused(w: World, tab: Tab): Promise<void> {
+    (await this.open()).close(); const look = async () => { const db = await this.open(), all = db.transaction(OldData.DB).objectStore(OldData.DB); const rows = await new Promise((ok) => { const r = all.getAll(); r.onsuccess = () => ok(JSON.stringify(r.result.map((x: Uint8Array) => [...x]))); }); db.close(); return JSON.stringify([rows, (await this.idb.databases()).map((x: any) => x.name).sort()]); }, was = await look();
+    const no = () => { w.wrong('a start over the data of the app before wrote or sent something'); throw new Error('no'); }, providers = w.providers(tab); providers.midnightProvider = { submitTx: no };
+    await here.run({ tab, idb: this.idb }, () => startCallGuard({ providers, name: 'before', indexerUri: URI, lang: 'en', onBackupNeeded: () => {} }, { locks: tab.box.locks.for(tab), levelFactory: no })).then((s) => { w.wrong('the app began beside the data of the app before, and nobody had decided that'); s.stop(); }, (e: any) => {
+      if (tab.dead) return; if (e?.advice?.code === 'unreadable') { w.hit('oldapp'); if (e.advice.text !== SAY.oldStore.en || e.setAside) w.wrong(`over the data of the app before it says: ${e.advice.text}`); } else if (!e?.advice) w.wrong(`the start threw: ${e}`); });
+    if (await look() !== was) w.wrong('the data of the app before was changed, or something was made beside it');
   }
-  /** The app of before, opened (again). */
-  open() {
-    const { box } = this, tab = this.tab = new Tab(box, 99); box.tabs = box.tabs.filter((t) => t !== tab); const w = box.who.world;
-    const store = { forContract: () => ({ get: async () => structuredClone(this.state), set: async (_: string, v: any) => { this.state = structuredClone(v); } }), setContractAddress() {} };
-    this.guard = here.run({ tab }, () => createCallGuard({ ...w.providers(tab), privateStateProvider: store } as any, { journal: this.journal, liveness: pageLiveness(box.locks.for(tab)), ...(this.plain ? {} : { scope: box.who.account, scopeNow: async () => box.who.account }), indexerUri: URI, sdk: w.sdk(tab) as any } as any));
-  }
-  /** What the docs ask of an app that moves over: what the version before left open is ended with it (I280). */
-  async end() { this.tab.kill(); if (!(await this.journal.list()).entries.length) return; this.open(); const w = this.box.who.world; w.say(`the old app on d${this.box.n} is opened once more, and ends what it had begun`); for (let i = 0; i < 16; i++) { const rs = await here.run({ tab: this.tab }, () => this.guard.reconcile()).catch(() => []); for (const r of rs as any[]) if (r.outcome === 'stored') await here.run({ tab: this.tab }, () => this.guard.acknowledge(r.key, { id: r.entry?.id })).catch(() => {}); const left = (await this.journal.list()).entries; if (!left.length) break; if (i > 12) for (const e of left as any[]) await this.journal.remove(e.key, e.id).catch(() => {}); /* (partly there: decided by hand, by the app's team) */ await wait(60_000); } this.tab.kill(); }
-  adopt = async () => ({ state: structuredClone(this.state), signingKey: this.key, journal: this.journal }) as any;
 }
+/** The browser's databases, for the one start of OldData. */
+Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => here.getStore()?.idb });
 /** What once() goes by: the same on every device of everybody (their contracts are not the same). */ export const SECRET = new Uint8Array(32).fill(7);
 export const URI = 'http://indexer.test/api/v4/graphql';
 export interface Said { at: number; tab: Tab; code: string; text: string; what: string }
@@ -191,7 +190,7 @@ export class World {
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {
-    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x); this.beside(tab, x);
+    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) { (x as any).no ??= now(); throw NODE[k](); } this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
@@ -200,7 +199,7 @@ export class World {
     if (this.take('relay-never', tab)) await never(); const late = this.take('relay-late', tab); await wait(300 + (late?.x ?? 0)); if (tab.dead) return never(); return id;
   }
   /** Told by chaos.ts: at a hand-over, what the backup holds is looked at. */ envelope: (tab: Tab, x: Tx) => void = () => {};
-  /** Told by chaos.ts: the app of before, and this one, over one store. */ beside: (tab: Tab, x: Tx) => void = () => {};
+
   private async window(tab: Tab) {
     await tab.step('wallet asked'); if (this.take('window-never', tab)) await never(); const l = this.take('window-late', tab); await wait(500 + (l?.x ?? 0)); if (tab.dead) return never(); if (this.take('window-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('window-lost', tab)) throw api('Disconnected', 'the connection was lost');
     if (this.take('window-error', tab)) throw new Error('Something went wrong in the wallet'); if (this.take('dust', tab)) throw Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });
