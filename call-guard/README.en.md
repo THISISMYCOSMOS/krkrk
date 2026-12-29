@@ -31,7 +31,7 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 ```
 
 - Needs Node 22.18 or later.
-- It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them.
+- It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
 - `…level-private-state-provider` on the last line is the official private-state store. The start path below wraps it.
 - Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit.
 - The file is named `proof-kit-call-guard`, but you import `@proof-kit/call-guard`.

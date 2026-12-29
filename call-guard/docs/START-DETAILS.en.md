@@ -5,6 +5,7 @@
 For looking things up once the code of START.en.md is in place. There is no need to read it from the top.
 
 - [The fields of a result](#the-fields-of-a-result) · [Codes](#advicecode) · [What is decided for you](#what-the-start-path-decides-for-you)
+- [Adding it to screens you already have](#adding-it-to-screens-you-already-have): connecting the wallet, React, after a request, erasing, a passphrase screen
 - [Deploying a contract](#deploying-a-contract) · [Backup and restore](#backup-and-restore) · [What it protects](#what-it-protects) · [What it does not protect](#what-it-does-not-protect) · [Tests](#tests)
 
 ## The fields of a result
@@ -63,7 +64,7 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | Journal | IndexedDB (`<name>-call-guard@<network>-journal`), encrypted with the same device secret |
 | Account | `walletProvider.getCoinPublicKey()` = the store's account = the journal `scope`. The wallet is asked for its account again three times a request: at the press, before its window, right before the hand-over (I199) |
 | Joining (N1) | `join()` only opens the stored state. Nothing stored: `state-missing`, **nothing written** (no new secret). The only way to create is `joinAsNew()` |
-| TTL | 600 s when `providers.config.ttlSeconds` is absent. An app's own value is kept |
+| TTL | 600 s when `providers.config.ttlSeconds` is absent. An app's own value is kept. A request nobody knows the end of holds the next one back for this time and 2 minutes more: about 12 minutes with 600, about an hour with 3600. "12 minutes" on these pages is with 600 |
 | At start | settles cut-off requests once (`cg.recovered`) and turns the watch on (`cg.stop()` ends it; a program that ends itself waits for it first, `await cg.stop()`; `onChange`, if given, gets `Recovery[]` on every change. After a press that ended without a result (`checking`, `unknown`...) it is called once the result is known. What was read from `cg.recovered` is not repeated through `onChange`). Asks once that storage not be cleared (`navigator.storage.persist()`; the browser may say no) |
 | The contract address | `join()` and `joinAsNew()` first ask whether a contract is there (`publicDataProvider.queryContractState`). If not, they ask again for up to 30 s (one deployed moments ago), then `wrong-contract`. An indexer that says nothing gives `network-down` after 10 s, or after 2 s when it was silent at the start already (I301). midnight-js waits for ever for an address nobody deployed at |
 | Proving or the wallet's balancing never answers (before sending) | after 1 minute (`stallMs`) `onChange` gets `not-sent-yet` with `cancel()`, and it stays in every list until it is over. Nothing is cut off by itself. Only one of cancelling and handing over wins, decided in the journal (I54 in [INVARIANTS](INVARIANTS.md), Korean): a cancelled request is not sent even if the answer comes later, and one already handed over cannot be cancelled |
@@ -207,7 +208,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 | `landed-but-changed` | it landed, but **another** key or other data is stored for that address | what was there, untouched; what the deployment was made with stays in its record |
 
 - **Order of writing.** The address is known once the transaction is built. Before proving, the address, signing key and first private data are written to the deployment record (IndexedDB `<name>-call-guard@<network>-deploys`, encrypted like the journal); before the hand-over, the transaction ids, the time limit and the bytes to send. If they cannot be written, nothing is sent. The store (vault) gets them only after the chain shows the contract, and only where nothing is stored: the first data, then the signing key.
-- **One at a time** per `privateStateId`, over all tabs. Another `privateStateId` is not blocked. For contracts without private state it is per `kind`. **If two kinds of contracts share a `privateStateId`**, an earlier deployment of the other kind stops this one, and the address in `already-done` is that other contract's. When a deployment nobody heard of has landed, the next press is stopped once (`already-done`, with the address); pressed again, it deploys one more. Call `acknowledge()` when the person has surely seen it (as for calls).
+- **One at a time** per `privateStateId`, over all tabs. Another `privateStateId` is not blocked. For contracts without private state it is per `kind`. **If two kinds of contracts share a `privateStateId`**, an earlier deployment of the other kind stops this one, and the address in `already-done` is that other contract's. When a deployment nobody heard of has landed, the next press is stopped once (`already-done`, with the address); pressed again, it deploys one more. The press that was stopped has said it, so there is nothing more to do. When it came first as a row of `cg.recovered` or `onChange`, call the `acknowledge()` of that row once the person has seen it: the next press is not stopped then. `d.acknowledge` of a result is there only where a person decides, as with `landed-but-changed`.
 - **A refused deployment pressed again is the same contract (I73).** When the first private data, arguments and code are the same, the address, signing key and first data of the earlier one go into a new transaction. The ledger creates an address once, so there is one contract however late the refused transaction lands; when both land, the losing one still costs its fee. If any of these differ (values made anew at every press included), or another `signingKey` is given, it is a new contract. So it is for a constructor that uses another value at every press or makes coins.
 - **`join()`** on the address of a deployment that is still being checked asks the chain about that deployment first. This keeps midnight-js from filling in a wrong signing key.
 - **Backup.** Deployments under way (address, signing key, first data) and the mark "landed, nobody was told" go into the file. One that is just being made cannot, and `backup-partial` says so. The restoring device asks the chain and ends them by the same rules.
@@ -294,6 +295,110 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 - **Coins the wallet holds.** When the tab closes right after the wallet gave the transaction, that transaction is lost. The wallet may hold its coins until its time to live is over, and the connector has no way to let them go.
 - **What was checked.** On a local devnet, ten kinds of cut, three times each: 30 payments, judged by the recipient's balance. In all 30 one transaction landed and the amount was right. One more press after the cut was enough; only where the person kept pressing every few seconds while nothing answered was it 6 or 7 (`test/logs/transfer-devnet.txt`). The wallet was the official testkit's adapter with a `makeTransfer` that takes the steps of Lace 2.5.3. The real Lace extension has not been tried yet.
 
+## Adding it to screens you already have
+
+### One session in a page
+
+`startCallGuard` asks the wallet for its account when it starts, so call it once the wallet is connected. When there is no wallet yet as the page opens, connect at a "Connect wallet" button and call it then; news of requests that were cut off last time comes at that moment too. Keep the backup button apart from this one: the window for a folder opens right after a press only.
+
+```ts
+// recipe: one-session
+let started;                                       // outside of the components: one for the page
+function sessionFor(wallet) {
+  if (started) return started;
+  const mine = started = startCallGuard({ ...optionsFor(wallet), wallet });
+  mine.catch(() => { if (started === mine) started = undefined; });   // it could not start (a locked wallet...): the next press starts again
+  return mine;
+}
+async function leave() {                           // only when the wallet is disconnected or the account changes
+  const was = started; started = undefined;
+  await (await was?.catch(() => undefined))?.stop();
+}
+```
+
+- **React:** call `sessionFor(wallet)` in an effect and do not stop it in the clean-up. StrictMode runs effects twice; the session is still one. Let `onChange`, `onBackup` and `onBackupNeeded` write into a store outside of the components, and let the screen read that. What is written only into a component that is gone loses the news of a request.
+- **Two sessions of one name** are like two tabs. Nothing is sent twice, but the news comes twice.
+- **When the account or the network changes**, `await leave()` and call `sessionFor` with the new wallet. A press before that is not sent and says `other-account` (`other-network` for the network).
+- Several contracts still need one session: call `join` for each contract.
+
+### When another one pays the fee for each request
+
+`join` takes no wallet of its own. A session belongs to one account, **the owner of the private data**, and the fee is put in by `providers.walletProvider.balanceTx(tx)`. With several payers, choose inside your own `balanceTx`. Give only `{ getShieldedAddresses: () => wallet.getShieldedAddresses() }` as the option `wallet` then: no request is stopped because this wallet has no DUST. `getCoinPublicKey()` must always give the same account. When your app opens a dialog inside `balanceTx`, that time counts as waiting for the wallet: after a minute "Nothing has been sent yet" comes, and other requests wait for their turn. Ask long questions before the press.
+
+### What the app does after a request
+
+For an app that has to look up or note something from a transaction that succeeded (the Merkle index of a coin it received, a "my history" list). A success comes in four places: `r.result` of the press, `r.earlier` of the request before, the rows of `onChange`, and the rows of `cg.recovered` after opening again. All four have `txId` (a row only when the chain has it). Bring them together in one function.
+
+```ts
+// recipe: after-success
+const seen = new Set();
+async function after(r) {                          // call it with r.result, r.earlier, and every row of recovered and onChange
+  if (!r?.txId || seen.has(r.txId)) return;
+  seen.add(r.txId);
+  try { await lookUp(r.txId); } catch (e) { seen.delete(r.txId); throw e; }
+}
+```
+
+- `lookUp` is app code. `providers.publicDataProvider.watchForTxData(txId)` finds the transaction. Write it so that a second call gives the same. To note what it found in the private state, use `cg.vault.update(contractAddress, privateStateId, fn)`, while no request of that contract is being checked: with one open, that request ends as `landed-but-changed`.
+- A row comes again at every start until "OK" (`acknowledge()`). **When the app closes right after it heard a success, that does not come again.** For work that must be done, make the call as [`steps`](#several-steps-that-belong-together-steps) with one step: called again with the same name it sends nothing and gives `txId` and the result once more in `r.results[0]`.
+- A row has `circuitId` and `contractAddress` too: they tell which button it belongs to.
+
+### What is on this device
+
+After `restoreBackup`, call `join` again. If your app keeps a list of its own of the contracts a person is in, a new device does not have that list. Look in the store.
+
+```ts
+// recipe: what-is-here
+const mine = [];
+for (const { contractAddress, privateStateId } of (await cg.vault.list()).entries) {
+  if (privateStateId.startsWith('(')) continue;    // call-guard's own records
+  const state = await cg.vault.forContract(contractAddress).get(privateStateId);
+  if (state !== null) mine.push({ contractAddress, privateStateId, state }); // of a removed one the name stays, and the value is null
+}
+```
+
+### Erasing private data for good
+
+`remove()` alone leaves the last value once on this device (to bring it back after a mistake). When nobody may see it again, write another value over it and then remove it. Do it while no request of that contract is being checked.
+
+```ts
+// recipe: erase
+async function erase(contractAddress, privateStateId) {
+  const states = cg.vault.forContract(contractAddress);
+  if (await states.get(privateStateId) === null) return;
+  await states.set(privateStateId, { erased: true });  // this is now the value that is kept for bringing back
+  await states.remove(privateStateId);
+  return cg.setUpBackup({ showCode, ask, saveFile });  // writes the backup anew, so that it is not in there either
+}
+```
+
+**What this does not erase:** backup files downloaded before, what other devices hold, the record of a request that is not finished. When the browser and the disk write over the place it was in is not up to an app. To delete the whole backup in your app's store call `cg.forgetBackup()`.
+
+### Calling a contract that has witnesses without a private state
+
+You may leave `privateStateId` out of `join`, **only when the circuits you call do not read the private state** (a mint that uses no witness, for example). Then the first request does not ask for a backup. When a witness gives back a state, nothing is sent and it stops with `app-bug`. If other circuits of that contract use the private state, `join` once more with a `privateStateId` for those. This combination has not been run with a real contract yet.
+
+### An app with a passphrase screen
+
+**The start path has no place for a passphrase.** It keeps the secret that opens the stored data in this device's IndexedDB, in plaintext. When you replace a passphrase screen by the start path, whoever can read this browser profile can open data that needed the passphrase before. If that matters more to your app, do not change to the start path. If you change, tell people.
+
+To keep the passphrase screen and guard cut-off requests only, use the pieces. `callTx` and `reconcile` are as in [REFERENCE](REFERENCE.en.md#node).
+
+```ts
+// recipe: passphrase
+import { createCallGuard, IndexedDbJournalStore } from '@proof-kit/call-guard/browser';
+import { createVault } from '@proof-kit/call-guard/vault';
+import { idbCopies } from '@proof-kit/call-guard/start';
+async function unlock(passphrase) {                // from the passphrase screen. accountId: what getCoinPublicKey() gave
+  const vault = await createVault({ name: 'my-dapp', accountId, password: () => passphrase, networkId, indexerUri, signingKeys: 'include', copies: idbCopies('my-dapp-copies', passphrase) });
+  const journal = new IndexedDbJournalStore('my-dapp-journal', passphrase);
+  return { vault, guard: createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope }) };
+}
+```
+
+- A wrong passphrase throws, and what is stored stays as it is. Nobody can open it when the passphrase is forgotten.
+- **You do without what only the start path has:** backup first, the recovery code, one sentence per result, `deploy`, `transfer`, `steps`. Backups are for your app to make with `@proof-kit/call-guard/portable`.
+
 ## An app that has users already
 
 **0.2.0 does not bring over the data an app kept before.** That is the private data and signing keys in midnight-js's `levelPrivateStateProvider`, and the journal of `createCallGuard`. If your app has users already, the start path of this version is not for it yet.
@@ -330,7 +435,7 @@ const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) },
 const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bids: { ...s.bids, [String(sealed)]: next } }) }).vote(sealed);
 ```
 
-To open it, look it up by the commitment that is in the ledger of the contract: `(await cg.vault.open(contractAddress, 'bid')).bids[String(theOneInTheLedger)]`. Remove them once all is opened.
+To open it, look it up by the commitment that is in the ledger of the contract: `(await cg.vault.open(contractAddress, 'bid')).bids[String(theOneInTheLedger)]`. Remove them once all is opened. The witness function is your app's code: if it reads one field for one secret, let it choose by the commitment in the ledger (`context.ledger`).
 
 **A contract without witnesses, and a secret for each person.** Give a `privateStateId` all the same and keep the secret in there. A circuit without witnesses hands the private state back as it was, so a call does not change it (checked with the real midnight-js).
 
@@ -349,6 +454,8 @@ const HOME = 'ab'.repeat(32);                                    // where this a
 const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // undefined: none here
 const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // only from the "I am new" button. Throws, and writes nothing, when there is one
 ```
+
+When the secret always comes out the same from something the person enters (a credential file, a phrase), calling `joinAsNew` at `state-missing` without asking makes no new secret. The rest of the private state is new, so ask first when it holds anything else.
 
 **A new contract for each room or game.** Do not call `joinAsNew` by yourself because the room is new: somebody who comes to the same room with a second device would start with a new secret and not be told. Call `join` first, and show two buttons for `state-missing`: "I am new in this room" and "I was in it on another device" (`askNewOrBefore`).
 

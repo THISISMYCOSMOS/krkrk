@@ -5,7 +5,7 @@ import type { Writer } from '../portable/index.ts';
 import { UNREAD, type AutoState } from './autofile.ts';
 
 /**
- * What an app gives: two functions over its own server (docs/START.md has one of 20 lines). version: anything that changes with every write (an ETag). With it a write that comes
+ * What an app gives: two functions over its own server (docs/BACKUP-STORE.md has one). version: anything that changes with every write (an ETag). With it a write that comes
  * too late is refused by the store (put: ifVersion; null: nothing may be there yet). I209: a store whose get() gives none, or whose put() writes all the same, is refused at the first
  * backup ('app-config', the error says which): two devices that write in the same moment would lose one of the two, and nobody would know. put() may leave it out: get() is asked then.
  */

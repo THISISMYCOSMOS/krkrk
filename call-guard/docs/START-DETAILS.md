@@ -5,6 +5,7 @@
 START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽지 않아도 돼요.
 
 - [결과의 칸](#결과의-칸) · [코드 목록](#advicecode) · [대신 정한 것](#시작-길이-대신-정한-것)
+- [이미 있는 화면에 붙일 때](#이미-있는-화면에-붙일-때): 지갑 연결, React, 요청이 끝난 뒤, 지우기, 암호 화면
 - [계약 배포](#계약-배포) · [백업과 복구](#백업과-복구) · [지키는 것](#지키는-것) · [지키지 않는 것](#지키지-않는-것) · [시험](#시험)
 
 ## 결과의 칸
@@ -63,7 +64,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 일지 | IndexedDB(`<name>-call-guard@<망>-journal`), 같은 기기 비밀로 암호화 |
 | 계정 | `walletProvider.getCoinPublicKey()` = 저장소 계정 = 일지 `scope`. 요청마다 세 번(누를 때, 지갑 창 앞, 넘기기 직전) 지갑에 지금 계정을 다시 물어요(I199) |
 | 붙을 때(N1) | `join()`은 저장된 상태를 열기만 해요. 없으면 `state-missing`, **아무것도 쓰지 않아요**(새 비밀을 만들지 않음). 새로 만드는 길은 `joinAsNew()` 하나예요 |
-| TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요 |
+| TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요. 끝을 모르는 요청이 다음 요청을 막는 시간은 이 값 + 2분이에요: 600이면 약 12분, 3600이면 약 1시간. 이 문서의 "12분"은 600일 때예요 |
 | 시작할 때 | 끊긴 요청을 한 번 정리(`cg.recovered`)하고, 감시를 켜요(`cg.stop()`으로 끔. 스스로 끝나는 프로그램은 `await cg.stop()` 뒤에 끝내요, `onChange`를 주면 바뀔 때마다 `Recovery[]`를 줘요. 결과가 정해지지 않은 채 끝난 누름(`checking`·`unknown` 등) 뒤에는 정해졌을 때 불려요. `cg.recovered`를 읽었으면 같은 말을 `onChange`로 되풀이하지 않아요). 저장 공간을 지워지지 않게 한 번 요청해요(`navigator.storage.persist()`, 브라우저가 거절할 수 있음) |
 | 계약 주소 | `join()`·`joinAsNew()`는 그 주소에 계약이 있는지 먼저 물어요(`publicDataProvider.queryContractState`). 없으면 30초까지 다시 묻고(방금 배포한 계약) `wrong-contract`. 인덱서가 답하지 않으면 10초 뒤, 시작할 때 이미 답이 없었으면 2초 뒤 `network-down`이에요(I301). midnight-js는 없는 주소를 끝없이 기다려요 |
 | 증명이나 지갑의 균형 맞추기가 답하지 않을 때(보내기 전) | 1분(`stallMs`)이 지나면 `onChange`가 `not-sent-yet`과 `cancel()`을 줘요. 끝날 때까지 매번 들어 있어요. 저절로 끊지 않아요. 그만두기와 지갑에 넘기기는 일지에서 하나만 이겨요([INVARIANTS](INVARIANTS.md) I54): 그만둔 요청은 답이 늦게 와도 보내지 않고, 이미 넘긴 요청은 그만둘 수 없어요 |
@@ -207,7 +208,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 | `landed-but-changed` | 들어갔는데 그 주소에 **다른** 키나 데이터가 이미 있음 | 있던 것은 그대로, 배포할 때의 것은 배포 기록에 그대로 |
 
 - **적는 순서.** 거래를 만들면 주소를 알 수 있어요. 증명하기 전에 주소·서명 키·첫 비공개 데이터를, 넘기기 전에 거래 번호·유효 시간·보낼 바이트를 배포 기록(IndexedDB `<name>-call-guard@<망>-deploys`, 일지와 같은 암호화)에 적어요. 적지 못하면 보내지 않아요. 저장소(vault)에는 계약이 체인에 보인 뒤에만 넣고, 비어 있을 때만 넣어요. 순서는 첫 데이터, 그다음 서명 키예요.
-- **한 번에 하나.** `privateStateId`마다, 탭을 통틀어 하나씩만 배포해요. 다른 `privateStateId`의 배포는 막지 않아요. 비공개 상태가 없는 계약은 `kind`마다예요. **서로 다른 종류의 계약에 같은 `privateStateId`를 주면** 앞 배포가 다른 종류여도 멈추고, `already-done`의 주소가 그 다른 계약의 것이에요. 결과를 못 들은 배포가 들어가 있으면 다음 누름을 한 번 멈추고(`already-done`과 주소), 또 누르면 하나 더 배포해요. 사람이 확실히 봤으면 `acknowledge()`를 불러요(호출과 같음).
+- **한 번에 하나.** `privateStateId`마다, 탭을 통틀어 하나씩만 배포해요. 다른 `privateStateId`의 배포는 막지 않아요. 비공개 상태가 없는 계약은 `kind`마다예요. **서로 다른 종류의 계약에 같은 `privateStateId`를 주면** 앞 배포가 다른 종류여도 멈추고, `already-done`의 주소가 그 다른 계약의 것이에요. 결과를 못 들은 배포가 들어가 있으면 다음 누름을 한 번 멈추고(`already-done`과 주소), 또 누르면 하나 더 배포해요. 멈춘 그 누름이 이미 말한 것이라 따로 할 일은 없어요. `cg.recovered`나 `onChange`의 줄로 먼저 온 것은 사람이 확인하면 그 줄의 `acknowledge()`를 불러요: 그러면 다음 누름은 멈추지 않아요. 결과의 `d.acknowledge`는 `landed-but-changed`처럼 사람이 정할 때만 있어요.
 - **거절된 배포를 또 누르면 같은 계약이에요(I73).** 첫 비공개 데이터·인자·코드가 그대로면 앞 배포의 주소·서명 키·첫 데이터를 새 거래에 실어요. 원장은 한 주소를 한 번만 만드니, 거절됐다던 거래가 아무리 늦게 들어가도 계약은 하나예요. 둘 다 들어가면 진 거래의 수수료는 나가요. 이런 것이 달라졌거나(누를 때마다 새로 만드는 값 포함) 다른 `signingKey`를 주면 새 계약이에요. 생성자가 누를 때마다 다른 값을 쓰거나 코인을 만드는 계약도 그래요.
 - **`join()`.** 아직 확인 중인 배포의 주소로 부르면 그 배포부터 체인에 물어요. midnight-js가 없는 서명 키를 틀린 키로 채워 넣는 것을 막아요.
 - **백업.** 가던 배포(주소·서명 키·첫 데이터)와 "들어갔는데 못 들었다"는 표시가 파일에 들어가요. 만드는 중이라 못 담으면 `backup-partial`로 말해요. 복구한 기기는 체인에 물어 같은 규칙으로 끝내요.
@@ -294,6 +295,110 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 - **지갑이 묶어 둔 코인.** 거래를 받자마자 탭이 닫히면 그 거래는 버려져요. 지갑은 그 코인을 유효 시간이 끝날 때까지 묶어 둘 수 있고, connector에는 풀어 달라는 길이 없어요.
 - **확인한 것.** 로컬 devnet에서 열 가지로 끊어 3번씩, 결제 30건을 받는 쪽 잔액으로 쟀어요. 30건 모두 거래가 하나만 들어갔고 금액이 맞았어요. 끊긴 뒤 한 번 더 누르면 끝났고, 답이 없는 동안 몇 초마다 계속 누른 경우만 6~7번이었어요(`test/logs/transfer-devnet.txt`). 지갑은 공식 testkit의 어댑터에 Lace 2.5.3의 `makeTransfer`와 같은 순서를 더한 것이에요. 실제 Lace 확장으로는 아직 안 해 봤어요.
 
+## 이미 있는 화면에 붙일 때
+
+### 세션은 페이지에 하나
+
+`startCallGuard`는 시작할 때 지갑의 계정을 물어요. 그래서 지갑이 연결된 뒤에 불러요. 페이지가 열릴 때 지갑이 없으면 "지갑 연결" 버튼에서 연결한 다음 부르세요. 지난번에 끊긴 요청의 소식도 그때 와요. 백업 버튼은 이 버튼과 따로 두세요: 폴더 창은 누른 직후에만 열려요.
+
+```ts
+// recipe: one-session
+let started;                                       // 컴포넌트 밖에 둬요. 페이지에 하나
+function sessionFor(wallet) {
+  if (started) return started;
+  const mine = started = startCallGuard({ ...optionsFor(wallet), wallet });
+  mine.catch(() => { if (started === mine) started = undefined; });   // 시작 못 함(잠긴 지갑 등): 다음 누름이 다시 시작
+  return mine;
+}
+async function leave() {                           // 지갑 연결을 끊거나 계정을 바꿀 때만
+  const was = started; started = undefined;
+  await (await was?.catch(() => undefined))?.stop();
+}
+```
+
+- **React:** effect에서 `sessionFor(wallet)`을 부르고, 정리 함수에서는 멈추지 마세요. StrictMode는 effect를 두 번 돌리지만 세션은 하나예요. `onChange`·`onBackup`·`onBackupNeeded`는 컴포넌트가 아니라 밖에 둔 저장소(store)에 적고, 화면은 그것을 읽게 하세요. 정리된 컴포넌트에만 적으면 요청의 소식을 잃어요.
+- **같은 이름의 세션이 둘이면** 탭 둘과 같아요. 요청이 두 번 나가지는 않지만 소식이 두 번 와요.
+- **계정이나 네트워크를 바꾸면** `await leave()` 뒤에 새 지갑으로 `sessionFor`를 부르세요. 그 전의 누름은 보내지 않고 `other-account`(네트워크면 `other-network`)라고 말해요.
+- 계약이 여럿이어도 세션은 하나예요. `join`을 계약마다 불러요.
+
+### 수수료를 내는 쪽이 요청마다 다를 때
+
+`join`에는 지갑을 따로 줄 수 없어요. 세션은 **비공개 데이터의 주인인 계정** 하나의 것이고, 수수료는 `providers.walletProvider.balanceTx(tx)`가 채워요. 내는 쪽이 여럿이면 앱의 `balanceTx` 안에서 고르세요. 이때 옵션의 `wallet`은 `{ getShieldedAddresses: () => wallet.getShieldedAddresses() }`만 주세요: 이 지갑에 DUST가 없다고 요청을 멈추지 않아요. `getCoinPublicKey()`는 늘 같은 계정이어야 해요. `balanceTx` 안에서 앱이 창을 띄워 물으면 그 시간도 지갑을 기다리는 시간이에요: 1분 뒤 "아직 보내지 않았어요"가 오고, 그동안 다른 요청은 차례를 기다려요. 오래 걸리는 물음은 누르기 전에 하세요.
+
+### 요청이 끝난 뒤에 앱이 할 일
+
+성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요(줄에는 체인에 있는 것만). 한 함수에 모으세요.
+
+```ts
+// recipe: after-success
+const seen = new Set();
+async function after(r) {                          // r.result, r.earlier, 그리고 recovered와 onChange의 줄마다 불러요
+  if (!r?.txId || seen.has(r.txId)) return;
+  seen.add(r.txId);
+  try { await lookUp(r.txId); } catch (e) { seen.delete(r.txId); throw e; }
+}
+```
+
+- `lookUp`은 앱 코드예요. 거래는 `providers.publicDataProvider.watchForTxData(txId)`로 찾아요. 두 번 불려도 결과가 같게 짜세요. 찾은 것을 비공개 상태에 적을 때는 `cg.vault.update(contractAddress, privateStateId, fn)`을 쓰세요. 그 계약에 확인 중인 요청이 없을 때 하세요: 있으면 그 요청이 `landed-but-changed`로 끝나요.
+- 줄은 확인(`acknowledge()`)을 누를 때까지 열 때마다 다시 와요. **성공을 들은 바로 뒤에 앱이 닫히면 다시 오지 않아요.** 꼭 해야 하는 일이면 그 호출을 단계 하나짜리 [`steps`](#이어지는-여러-단계-steps)로 부르세요: 같은 이름으로 다시 부르면 보내지 않고 `r.results[0]`에 `txId`와 결과를 다시 줘요.
+- 줄에는 `circuitId`와 `contractAddress`도 있어요. 어느 버튼의 요청인지 이것으로 맞춰요.
+
+### 이 기기에 무엇이 있는지
+
+`restoreBackup` 뒤에는 `join`을 다시 부르면 돼요. 어느 계약에 있었는지를 앱이 따로 적어 뒀다면 새 기기에는 그 목록이 없어요. 저장소에서 찾으세요.
+
+```ts
+// recipe: what-is-here
+const mine = [];
+for (const { contractAddress, privateStateId } of (await cg.vault.list()).entries) {
+  if (privateStateId.startsWith('(')) continue;    // call-guard의 기록
+  const state = await cg.vault.forContract(contractAddress).get(privateStateId);
+  if (state !== null) mine.push({ contractAddress, privateStateId, state }); // 지운 것은 이름만 남고 값은 null
+}
+```
+
+### 비공개 데이터를 완전히 지우기
+
+`remove()`만 부르면 바로 앞 값이 이 기기에 하나 남아요(실수로 지웠을 때 되돌리려고). 다시 못 보게 하려면 다른 값으로 덮은 다음 지우세요. 그 계약에 확인 중인 요청이 없을 때 하세요.
+
+```ts
+// recipe: erase
+async function erase(contractAddress, privateStateId) {
+  const states = cg.vault.forContract(contractAddress);
+  if (await states.get(privateStateId) === null) return;
+  await states.set(privateStateId, { erased: true });  // 되돌리기용으로 남는 것이 이 값이 돼요
+  await states.remove(privateStateId);
+  return cg.setUpBackup({ showCode, ask, saveFile });  // 백업에서도 빠지게 새로 써요
+}
+```
+
+**지워지지 않는 것:** 예전에 내려받은 백업 파일, 다른 기기의 것, 끝나지 않은 요청의 기록. 브라우저와 디스크가 지운 자리를 언제 덮어쓰는지는 앱이 정할 수 없어요. 앱의 저장소에 올린 백업을 통째로 지우려면 `cg.forgetBackup()`이에요.
+
+### 증인이 있는 계약을 비공개 상태 없이 부르기
+
+`privateStateId`를 빼고 `join`해도 돼요. **부르는 회로가 비공개 상태를 읽지 않을 때만**이에요(예: 증인을 쓰지 않는 발행 회로). 그러면 첫 요청에 백업을 묻지 않아요. 증인이 상태를 만들어 돌려주면 보내지 않고 `app-bug`로 멈춰요. 그 계약의 다른 회로가 비공개 상태를 쓰면 그쪽은 `privateStateId`를 주고 따로 `join`하세요. 이 조합은 실제 계약으로는 아직 안 돌려 봤어요.
+
+### 암호 화면이 있던 앱
+
+**시작 길에는 암호를 받는 자리가 없어요.** 저장된 데이터를 여는 비밀을 이 기기의 IndexedDB에 평문으로 둬요. 암호 화면을 없애고 시작 길로 바꾸면, 이 브라우저 프로필을 읽을 수 있는 사람이 전에는 암호 없이 못 열던 데이터를 열 수 있어요. 앱의 비밀이 그보다 중요하면 시작 길로 바꾸지 마세요. 바꾼다면 사람에게 알리세요.
+
+암호 화면을 지키면서 끊긴 요청만 지키려면 조각을 직접 써요. `callTx`와 `reconcile`은 [REFERENCE](REFERENCE.md#node)와 같아요.
+
+```ts
+// recipe: passphrase
+import { createCallGuard, IndexedDbJournalStore } from '@proof-kit/call-guard/browser';
+import { createVault } from '@proof-kit/call-guard/vault';
+import { idbCopies } from '@proof-kit/call-guard/start';
+async function unlock(passphrase) {                // 암호 화면에서. accountId는 getCoinPublicKey()가 준 것
+  const vault = await createVault({ name: 'my-dapp', accountId, password: () => passphrase, networkId, indexerUri, signingKeys: 'include', copies: idbCopies('my-dapp-copies', passphrase) });
+  const journal = new IndexedDbJournalStore('my-dapp-journal', passphrase);
+  return { vault, guard: createCallGuard({ ...providers, privateStateProvider: vault }, { journal, indexerUri, scope: vault.scope }) };
+}
+```
+
+- 암호를 틀리면 던지고, 저장된 것은 그대로예요. 암호를 잊으면 아무도 못 열어요.
+- **시작 길에만 있는 것은 없어요:** 백업 먼저, 복구 코드, 결과마다 문장 하나, `deploy`, `transfer`, `steps`. 백업은 `@proof-kit/call-guard/portable`로 앱이 만들어야 해요.
+
 ## 이미 쓰던 앱에 넣을 때
 
 **0.2.0은 앱이 전에 쓰던 데이터를 옮겨 오지 않아요.** midnight-js의 `levelPrivateStateProvider`에 있던 비공개 데이터와 서명 키, `createCallGuard`의 일지가 그래요. 이미 사용자가 있는 앱이라면 이 판의 시작 길은 아직 맞지 않아요.
@@ -330,7 +435,7 @@ const next = { amount: 900n, salt: crypto.getRandomValues(new Uint8Array(32)) },
 const q = await contract.callTxWith({ patchState: (s) => ({ ...s, bids: { ...s.bids, [String(sealed)]: next } }) }).vote(sealed);
 ```
 
-열 때는 계약의 원장에 있는 약속으로 찾아요: `(await cg.vault.open(contractAddress, 'bid')).bids[String(원장의 약속)]`. 다 연 뒤에 지우세요.
+열 때는 계약의 원장에 있는 약속으로 찾아요: `(await cg.vault.open(contractAddress, 'bid')).bids[String(원장의 약속)]`. 다 연 뒤에 지우세요. 증인 함수는 앱의 코드예요: 비밀 하나짜리 칸을 읽고 있었으면, 원장의 약속(`context.ledger`)으로 골라 읽게 바꾸세요.
 
 **witness가 없는 계약인데 사람마다 비밀이 있을 때.** 그래도 `privateStateId`를 주고 비밀을 그 안에 넣어요. witness가 없는 회로는 비공개 상태를 그대로 돌려주니, 호출해도 비밀은 그대로예요(진짜 midnight-js로 확인했어요).
 
@@ -349,6 +454,8 @@ const HOME = 'ab'.repeat(32);                                    // 이 앱이 �
 const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // 없으면 undefined
 const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요
 ```
+
+비밀이 사람이 넣은 것(신분증 파일, 문구)에서 늘 똑같이 나오면 `state-missing`일 때 묻지 않고 `joinAsNew`를 불러도 새 비밀은 생기지 않아요. 비공개 상태의 나머지는 새것이니, 거기에 다른 것이 있으면 먼저 물으세요.
 
 **방이나 게임마다 새 계약일 때.** 새 방이라고 `joinAsNew`를 스스로 부르지 마세요. 같은 방에 둘째 기기로 온 사람은 아무 말 없이 새 비밀로 시작하게 돼요. 먼저 `join`을 부르고, `state-missing`이면 "이 방에 처음이에요"와 "다른 기기에서 하던 방이에요" 두 버튼을 보여요(`askNewOrBefore`).
 

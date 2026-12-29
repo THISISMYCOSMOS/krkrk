@@ -3,18 +3,23 @@
 //   node test/recipes.unit.ts [name of a recipe]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { Person, Device, SPEC, SPEC2, edit, join, state, type Page } from './backup-first.fixture.ts';
 import { block } from './deploy.fixture.ts';
+import { memoryCopies } from '../start/copies.ts';
+import { createVault, memoryLocks } from '../vault/index.ts';
 import { rejected } from './transfer.fixture.ts';
 import { ADDR, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
 
 const only = process.argv[2], Fn = Object.getPrototypeOf(async () => {}).constructor, read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); let passed = 0;
 const pages = ['docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'], found = (f: string) => new Map([...read(f).matchAll(/```ts\n\/\/ recipe: ([a-z-]+)\n([\s\S]*?)```/g)].map((m) => [m[1], m[2]]));
 const strip = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022, removeComments: true }).replace(/'[^'\n]*[가-힣ㄱ-ㅎ][^'\n]*'|'I am new in[^']*'/g, "''").replace(/\s+/g, ' ');
-const NAMES = ['two-contracts', 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed'];
+const NEW = ['one-session', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed'];
 { const [ko, en] = pages.map(found); assert.deepEqual([...ko.keys()], NAMES); assert.deepEqual([...en.keys()], NAMES); for (const n of NAMES) assert.equal(strip(ko.get(n)!), strip(en.get(n)!), `${n}: the two languages differ`); }
 const nodePages = ['docs/START-NODE.md', 'docs/START-NODE.en.md']; { const [ko, en] = nodePages.map(found); assert.deepEqual([...ko.keys()], ['job-again']); assert.equal(strip(ko.get('job-again')!), strip(en.get('job-again')!)); }
 
@@ -44,6 +49,53 @@ await recipe('two-contracts', 'one steps() on each: cut before or after any hand
   for (const [step, nth] of [['hand over', 1], ['answered', 1], ['hand over', 2], ['answered', 2], ['told', 1]] as const) { const w = await world({ nextState: (x) => ({ ...x, votes: x.votes + 1 }) }), a = await both(w.s); let n = 0;
     if (step === 'told') assert.ok((await a.play(7n)).ok); else { w.d.life.on = (what: string) => { if (what === step && ++n === nth) { w.d.life.dead = true; throw new Error('killed'); } }; void a.play(7n).catch(() => {}); for (let i = 0; i < 2_000 && !w.d.life.dead; i++) await new Promise((y) => setTimeout(y, 5)); assert.ok(w.d.life.dead); }
     const s = await w.me.open(await w.d.died(), { hooks: w.hooks }); await s.recover(); const b = await both(s); let r = await b.play(7n); for (let i = 0; i < 3 && !r.ok; i++) { assert.ok(r.sendAgain || r.advice.kind === 'auto', r.advice.text); block(w.io); await s.recover(); r = await b.play(7n); } assert.ok(r.ok, r.advice?.text); assert.equal(landedOf(w.io), 2, `${step} ${nth}`); s.stop(); }
+});
+// ---- "Adding it to screens you already have"
+if (!only || NEW.includes(only)) { // they compile against the package's own types, with nothing but what the page names
+  const root = fileURLToPath(new URL('..', import.meta.url)), dir = mkdtempSync(path.join(tmpdir(), 'cg-recipes-')), at = (f: string) => JSON.stringify(path.join(root, f));
+  try {
+    const has = `import { startCallGuard, type StartSession } from '@proof-kit/call-guard/start';\ndeclare const cg: StartSession, providers: any, accountId: string, networkId: string, indexerUri: string; declare function optionsFor(w: any): import('@proof-kit/call-guard/start').StartOptions; declare function lookUp(txId: string): Promise<void>; declare const showCode: (code: string, text: string) => Promise<void>, ask: (q: string) => Promise<string | null>, saveFile: (f: File) => void;\n`;
+    const typed = (code: string) => code.replace(/^let started;/m, 'let started: Promise<StartSession> | undefined;').replace(/(function \w+)\(([^)]+)\)/g, (_m, f, ps) => `${f}(${ps.split(', ').map((x: string) => `${x}: any`).join(', ')})`); // (the page is plain JavaScript: only its parameters get a type)
+    const files = NEW.map((n) => { const f = `${n}.ts`; writeFileSync(path.join(dir, f), `${has}${typed(found(pages[0]).get(n)!)}\nexport {};`.replace(/'@proof-kit\/call-guard\/(start|vault|browser)'/g, (_m, e) => at(e === 'browser' ? 'src/browser.ts' : `${e}/index.ts`))); return f; });
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, resolveJsonModule: true, noEmit: true, strict: true, skipLibCheck: true, lib: ['ES2022', 'DOM'], types: ['node'], typeRoots: [path.join(root, 'node_modules', '@types')] }, files }));
+    const r = spawnSync(path.join(root, 'node_modules', '.bin', 'tsc'), ['-p', path.join(dir, 'tsconfig.json')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  passed++; console.log(`ok ${NEW.join(', ')}: type-check with nothing but what the page names`);
+}
+await recipe('one-session', 'an effect that runs twice opens one session; a start that failed is begun anew; leave() stops it, and the next wallet has its own', async (page) => {
+  let opened = 0, stopped = 0, fails = true; const wallets: any[] = [];
+  const { sessionFor, leave } = await run(page, 'one-session', ['sessionFor', 'leave'], { optionsFor: () => ({ name: 'x' }), startCallGuard: async (o: any) => { opened++; wallets.push(o.wallet); await new Promise((y) => setTimeout(y, 5)); if (fails) throw new Error('locked'); return { stop: async () => { stopped++; } }; } });
+  await assert.rejects(sessionFor('a')); fails = false; const [x, y] = await Promise.all([sessionFor('a'), sessionFor('a')]); assert.equal(x, y); assert.deepEqual([opened, stopped], [2, 0]);
+  await leave(); assert.equal(stopped, 1); const z = await sessionFor('b'); assert.notEqual(z, x); assert.deepEqual(wallets, ['a', 'a', 'b']);
+  // left while it was still starting: stopped once it is there, and the one after it is not forgotten
+  await leave(); const late = sessionFor('c'), gone = leave(), next = sessionFor('d'); await Promise.all([late, gone, next]); assert.equal(stopped, 3); assert.equal(await sessionFor('d'), await next);
+  await leave(); fails = true; const bad = sessionFor('e'), left = leave(); fails = false; const good = sessionFor('f'); void bad.catch(() => {}); await left; assert.equal(await sessionFor('f'), await good);
+});
+await recipe('after-success', 'the four places a success comes in: each transaction is looked up once in a page, one whose look-up failed again', async (page) => {
+  const w = await world({ nextState: (x) => ({ ...x, votes: x.votes + 1 }) }), looked: string[] = []; let fails = true; const { after } = await run(page, 'after-success', ['after'], { lookUp: async (id: string) => { if (fails) throw new Error('down'); looked.push(id); } });
+  const j = await w.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); const r = await (j.contract.callTx as any).vote(1n); assert.ok(r.ok); await assert.rejects(after(r.result)); fails = false; await after(r.result); await after(r.result); await after(undefined); assert.equal(looked.length, 1);
+  edit(w.io, (x) => { x.landOnSubmit = false; }); const c = await (j.contract.callTx as any).vote(2n); assert.equal(c.advice.code, 'checking'); w.s.stop(); const s = await w.me.open(await w.d.died()); await Promise.all(s.recovered.map(after)); assert.equal(looked.length, 1, 'still being checked: nothing to look up');
+  block(w.io); await Promise.all((await s.recover()).map(after)); const k = await s.join(SPEC); assert.ok(k.ok); await after((await (k.contract.callTx as any).vote(2n)).earlier); assert.deepEqual([...looked].sort(), Object.keys(w.io.read().landed).sort()); assert.equal(looked.length, 2);
+  // "For work that must be done": steps with one step gives the id once more
+  edit(w.io, (x) => { x.landOnSubmit = true; }); const one = () => k.contract.steps('bet 3', { bet: (x) => (x.callTx as any).vote(3n) }), a = await one(), b = await one(); assert.ok(a.ok && b.ok); if (!a.ok || !b.ok) throw 0; assert.ok(a.results[0].txId); assert.equal(b.results[0].txId, a.results[0].txId); assert.equal(landedOf(w.io), 3); s.stop();
+});
+await recipe('what-is-here', 'after a restore: what came in, without the records of call-guard and what was removed', async (page) => {
+  const w = await world(); for (const spec of [SPEC, SPEC2]) assert.ok((await w.s.joinAsNew(spec, { votes: 0, secret: spec.contractAddress.slice(0, 2) })).ok); const j = await w.s.join(SPEC); assert.ok(j.ok); assert.ok((await j.contract.steps('one', { a: (c) => (c.callTx as any).vote(1n) })).ok); await w.s.makeBackup(); await w.s.setUpBackup(); w.s.stop();
+  const t = await another(w), list = async () => (await run(page, 'what-is-here', ['mine'], { cg: t })).mine; assert.deepEqual((await list()).map((x: any) => [x.contractAddress, x.privateStateId, x.state.secret]).sort(), [SPEC, SPEC2].map((x) => [x.contractAddress, x.privateStateId, x.contractAddress.slice(0, 2)]).sort());
+  await t.vault.forContract(SPEC2.contractAddress).remove(SPEC2.privateStateId!); assert.deepEqual((await list()).map((x: any) => x.contractAddress), [SPEC.contractAddress]); t.stop();
+});
+await recipe('erase', 'the old value is in no second copy, not what "bring it back" gives, and not in the backup', async (page) => {
+  const io = memoryWorld(), me = new Person(io), d = new Device(io), disk = new Map<string, string>(), s = await me.open(d, { more: { copies: memoryCopies(disk) } }), code = await me.ready(s), j = await s.joinAsNew(SPEC, { votes: 0, secret: 'to be erased' }); assert.ok(j.ok); assert.ok((await (j.contract.callTx as any).vote(1n)).ok); await new Promise((y) => setTimeout(y, 3_000));
+  const id = SPEC.privateStateId!, kept = () => rawVault(s.vault).keptState(ADDR, id) as Promise<any>; assert.ok([...disk.values()].some((x) => x.includes('to be erased')));
+  const { erase } = await run(page, 'erase', ['erase'], { cg: s, showCode: async () => {}, ask: async () => null, saveFile: () => {} }), b = await erase(ADDR, id); assert.ok(b.ok, b.advice.code); assert.equal(await erase(ADDR, id), undefined, 'nothing there any more');
+  assert.equal(await s.vault.forContract(ADDR).get(id), null); assert.deepEqual(await kept(), { erased: true }); assert.ok(![...disk.values()].some((x) => x.includes('to be erased'))); s.stop();
+  const t = await me.open(new Device(io)); await t.restoreBackup(null, code); const k: any = await t.join(SPEC); assert.equal(k.advice?.code, 'state-missing'); t.stop();
+});
+await recipe('passphrase', 'the pieces with the app\'s passphrase: opened again with it, refused with another one, and nothing is changed by that', async (page) => {
+  const io = memoryWorld(), d = new Device(io), locks = memoryLocks(), disk = new Map<string, string>(), made: any[] = [], GOOD = 'Correct-Horse-Battery-9', code = (c: string) => c.replace(/^import .*$/gm, '');
+  const names = { accountId: 'aa'.repeat(32), networkId: 'undeployed', indexerUri: 'http://indexer.test', providers: { mark: 1 }, idbCopies: () => memoryCopies(disk), createVault: (o: any) => createVault({ ...o, levelFactory: () => d.level, locks }), IndexedDbJournalStore: class { password: string; constructor(_n: string, p: string) { this.password = p; } }, createCallGuard: (p: any, o: any) => { made.push([p, o]); return {}; } };
+  const { unlock } = await run(page, 'passphrase', ['unlock'], names, code), a = await unlock(GOOD); await a.vault.create(ADDR, 'voter', { secret: 'x' }); assert.equal(made[0][0].privateStateProvider, a.vault); assert.deepEqual([made[0][1].scope, made[0][1].journal.password], [a.vault.scope, GOOD]);
+  await assert.rejects(async () => { const b = await unlock('Another-Horse-Battery-8'); await b.vault.open(ADDR, 'voter'); }); const c = await unlock(GOOD); assert.deepEqual(await c.vault.open(ADDR, 'voter'), { secret: 'x' });
 });
 if (!only || only === 'job-again') { for (const page of nodePages) for (const plain of [false, true]) {
   const w = await world(), spec: any = plain ? { contractAddress: SPEC.contractAddress, compiledContract } : SPEC, done: any[] = []; const of = async (s: Page, written: boolean) => { const j = await s.join(spec), k = j.ok ? j : await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.ok(k.ok); return run(page, 'job-again', ['pay'], { contract: k.contract, jobDone: async (id: string, x: unknown) => { if (!written) throw new Error('the process died here'); done.push([id, x]); } }); };

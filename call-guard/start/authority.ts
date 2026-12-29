@@ -40,7 +40,7 @@ export interface AuthoritySpec {
 /** ok: the chain shows the new key, and this device holds it. ok: false: `advice` is what to show. No key is ever in it. */
 export type AuthorityOutcome =
   | { ok: true; contractAddress: string; advice: Advice }
-  | { ok: false; contractAddress: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; /** As in CallOutcome (I161). */ setUp?: () => void };
+  | { ok: false; contractAddress: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; /** As in CallOutcome (I161). */ setUp?: () => void; /** As in CallOutcome (I244): "OK" beside the sentence, where there is one. */ acknowledge?: () => Promise<void> };
 
 /** What the chain says of a contract's maintenance: the keys it takes (as names, see nameOf) and how many updates there were. */
 export interface AuthorityNow { keys: string[]; counter: bigint }

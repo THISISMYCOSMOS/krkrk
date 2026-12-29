@@ -46,7 +46,9 @@ async function onNewParticipantButton() {                   // only when the per
 }
 ```
 
-**What your app already has:** `providers` (the midnight-js providers as they are), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
+**What your app already has:** `providers` (the midnight-js providers as they are. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
+
+**Call `startCallGuard` once the wallet is connected, and once in a page.** An app that connects at the press of a button, React (StrictMode), a change of account, another payer of the fee for each request: [Adding it to screens you already have](START-DETAILS.en.md#adding-it-to-screens-you-already-have).
 
 **What to put on the page:**
 
@@ -77,19 +79,19 @@ function saveFile(file: File) {
 ## Reading a result
 
 - `ok: true`: done. `ok: false`: there is always exactly one `advice`. Show `advice.text` as it is; there is nothing to choose.
-- The same request may be sent again only when `sendAgain` is true. The app must not send it again by itself.
+- The same request may be sent again only when `sendAgain` is true, and it is the person who presses again. If your app already has code that sends again by itself, let it do so only when `sendAgain` is true **and there is no `advice.first`** ([the rules](START-NODE.en.md#code-that-tries-again)).
 - **News of a cut-off request says when it was pressed**, for example "… (the request of 15:12:07)". When there are several, the oldest comes first and the newest last.
 - **A request the contract refused is not to be sent again** (`contract-refused`): an `assert` in the circuit stopped it, and pressing the same thing again ends the same way. The button stays on, so something else can be chosen.
 - **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed.
 - **When the proof or the wallet does not answer for a minute**, `onChange` says "Nothing has been sent yet" and `cancelButton` shows. Once it is pressed, that request **is never sent, even if the answer comes later**, and the person can press again at once. Nothing is cut off by itself: a proof can take minutes.
-- **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)).
+- **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)). The transaction id is `r.result.txId` on a success and `txId` on the row of a request that ended late. If your app has something to do after a success, do it for both ([how](START-DETAILS.en.md#what-the-app-does-after-a-request)).
 - **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
 - You can switch on `advice.code` to use your own words ([the codes](START-DETAILS.en.md#advicecode)).
 - **If your app has one of these:** an argument that is new at every press (`requestId`), a value the private state must hold before a request (`patchState`), two kinds of contracts (`providers`), a new version with another shape of the state (`version`, `migrate`): [one line each](START-DETAILS.en.md#what-your-app-can-say-besides)
 
 ## Backup
 
-**The first request of a contract with private data goes out only once the backup is ready.** Until then nothing is sent and `onBackupNeeded` is called. The person does this once: press the button, write down the recovery code, enter four characters of it. From then on every request is in the backup before it goes to the wallet. The same holds for transfers from the wallet (`cg.transfer`) and for steps (`steps`). Checking or finishing a request that was sent already is never held up.
+**The first request of a contract with private data goes out only once the backup is ready.** Until then nothing is sent and `onBackupNeeded` is called. It normally comes right after the result of the press. If your app clears the screen after a result, keep this sentence and its button. If it was missed, `r.setUp()` of the result calls it once more. In a browser where the file is saved by hand, a deployment, a payment, a step or a key replacement waits for its file right before it is sent, and there is a `need.cancel`: the same backup button gives the file and it goes, and a "do not send" button that calls `need.cancel()` ends it unsent. The person does this once: press the button, write down the recovery code, enter four characters of it. From then on every request is in the backup before it goes to the wallet. The same holds for transfers from the wallet (`cg.transfer`) and for steps (`steps`). Checking or finishing a request that was sent already is never held up.
 
 | App and browser | Where the backup goes | Needed to bring it back |
 |---|---|---|
@@ -116,7 +118,7 @@ keepDeployed(cg.recovered);                                // one that was cut o
 async function onCreateButton() {
   const d = await cg.deploy({ compiledContract, privateStateId: 'owner', initialPrivateState, args: [] }); // never throws
   if (d.contractAddress) keepAddress(d.contractAddress);    // also when the deployment pressed before was already done: its address
-  if (!d.ok) return show(d.advice.text);
+  if (!d.ok) return show(d.advice.text, d.acknowledge);
   room = d.contract;                                        // what join() gives: room.callTx.…
 }
 ```
@@ -130,7 +132,7 @@ async function onCreateButton() {
 
 1. **What changed after the last backup cannot be brought back when the device is lost.** In a store, or in a folder that is written by itself, every request that was sent is in it (but for one that went as `behind` because the store was down). In a file the person downloaded, nothing after it is. A restored device cannot always tell whether the backup it got is the newest one.
 2. **Use one device at a time.** When the same backup is restored on two devices and both are used, their data goes separate ways and cannot be joined again. With a store of the app, or when both chose the same backup folder, only the device that restored last sends. When a sync program carries the folder, a device finds out once the other one's file has arrived. Once the old one has found out, it sends nothing even when the store cannot be reached; if it could not reach the store before that, it does not know, and may send.
-3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup.
+3. **People who can use this device, and code on this site, can read the data and the recovery code.** When browser data is cleared, nothing is left but the backup. **If your app has a passphrase screen that opens the private data: this path has no place for a passphrase, so taking the screen away makes it that much weaker.** Read [what changes](START-DETAILS.en.md#an-app-with-a-passphrase-screen) before you do.
 4. **Requests sent from another device are not known here.** What must not happen twice has to be stopped by the contract: one line, `once()`, in the circuit lets it land once, whatever device it is pressed on ([how](START-DETAILS.en.md#once-once-on-any-device)).
 5. Call `joinAsNew()` only when the person pressed "I am new". Someone who took part before and pressed it by mistake should restore their backup file **before sending any request**: the data of the file takes its place. Once a request was sent, the two have gone separate ways and cannot be joined.
 6. A cut during a deployment that does not go through `cg.deploy` (`deployContract`) is not guarded. **This version does not bring over data from the store your app used before.** On a device that has such data of a contract, joining it stops and says so. If your app chose the store's name, list it in `oldStores`; without that it is not always recognised ([An app that has users already](START-DETAILS.en.md#an-app-that-has-users-already)).

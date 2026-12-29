@@ -42,7 +42,7 @@ export interface TransferSpec {
  */
 export type TransferOutcome =
   | { ok: true; paymentId: string; txId: string }
-  | { ok: false; paymentId: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; txId?: string; /** As in CallOutcome: opens the app's backup screen. */ setUp?: () => void };
+  | { ok: false; paymentId: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; txId?: string; /** As in CallOutcome: opens the app's backup screen. */ setUp?: () => void; /** As in CallOutcome (I244): "OK" beside the sentence, where there is one. */ acknowledge?: () => Promise<void> };
 
 /** What is used of the DApp connector's ConnectedAPI. */
 export interface TransferWallet {

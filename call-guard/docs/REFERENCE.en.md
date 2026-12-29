@@ -46,13 +46,13 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | Option | What |
 |---|---|
 | `providers`, `name`, `indexerUri` | Required. The midnight-js providers, the app's name (letters, digits, `.`, `_`, `-`; at most 64), the indexer's http address |
-| `onChange(rows)` | What became of requests that were waited for (`Recovery[]`) |
+| `onChange(rows)` | What became of requests that were waited for (`Recovery[]`). The row of a call has `circuitId` and `contractAddress`, and `txId` once the chain has it ([after a request](START-DETAILS.en.md#what-the-app-does-after-a-request)) |
 | `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Requests on a contract with private data, deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
 | `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()`. In a browser where the file is saved by hand, a deployment, a payment, steps and a key replacement call it right before they are sent, and wait until the file is saved (5 minutes). `need.cancel` is there then: calling it ends the request without sending |
 | `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a folder or a file |
 | `strict` | not given: where the page writes the backup itself (a store, a chosen folder) every request goes after the backup holds it. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments and payments wait; others go after 3 seconds (`backup: 'behind'`) |
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
-| `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
+| `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()`. When somebody else pays the fee: [this](START-DETAILS.en.md#when-another-one-pays-the-fee-for-each-request) |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
 | `oldStores` | Names of the stores this app used before. The default name of midnight-js is looked at without being named. Where one holds data of the contract being joined, or that cannot be told, `join()` and `joinAsNew()` stop. A store not named here is not always recognised (I388, [details](START-DETAILS.en.md#an-app-that-has-users-already)) |
@@ -166,7 +166,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 The commands are under ["Install" in the README](../README.en.md#install). Building inside the repository creates `node_modules/` and `dist/` there (both git-ignored), so copy the package folder first. An `npm audit` warning while installing the build tools is harmless, and `npm install` creates `package.json` if your folder has none.
 
 - Import name is `@proof-kit/call-guard` (the file name `proof-kit-call-guard` is npm's rendering of it).
-- Requires Node 22.18 or later. Peer dependencies: `@midnightntwrk/midnight-js-contracts` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2 (npm 7+ installs them automatically). Only midnight-js 6.0.0 was tested; npm refuses 6.1 or later beside it.
+- Requires Node 22.18 or later. Peer dependencies: `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2 (npm 7+ installs them automatically). Only midnight-js 6.0.0 was tested; npm refuses 6.1 or later beside it.
 - Check an install (read-only): `CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <journal dir>` (`CALL_GUARD_PASSWORD` is the journal password, needed to decrypt entries; with no journal folder it only says so and creates nothing)
 
 ## Adopting it with the real SDK (Node)

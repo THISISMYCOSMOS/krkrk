@@ -116,7 +116,7 @@ export interface StartOptions {
    */
   onBackupNeeded?: (need: BackupNeed) => void;
   /**
-   * Where the app keeps its users' backups (docs/START.md has a server of 60 lines): sealed text under an id made from the
+   * Where the app keeps its users' backups (docs/BACKUP-STORE.md has the client and a server of 52 lines): sealed text under an id made from the
    * recovery code. With it the code alone brings everything back. Without it: a folder into which the browser writes by itself, or a file the person saves.
    */
   backupStore?: BackupStore;
@@ -209,6 +209,10 @@ export interface StartEnvironment {
 /** One open call after recovery, with its one recommendation. */
 export interface Recovery {
   key: string; circuitId?: string; outcome: Outcome; detail: string;
+  /** Of a call: the contract it is on. */
+  contractAddress?: string;
+  /** Of a call the chain has (outcome 'stored'): its transaction, as `result.txId` of a press that heard the end: for what the app looks up after a request. */
+  txId?: string;
   /** Why, machine-readable (SettleReason), when the guard gave one: e.g. 'double-landing', 'refused-until-ttl', 'resent'. */
   reason?: string;
   /** When this request was pressed (ISO, this device's clock). `advice.text` ends with it too, so that a person can tell two requests apart. */
@@ -742,7 +746,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
     const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     const pressedAt = r.entry?.pressedAt ?? r.entry?.createdAt; // I372
-    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
+    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(r.entry?.contractAddress ? { contractAddress: r.entry.contractAddress } : {}), ...(r.outcome === 'stored' && r.entry?.txIds?.length ? { txId: r.entry.txIds[0] } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
       ...(advice.code === 'restore-unfinished' ? {} : ending(r)),
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { others.acked(r.entry!.id); try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };

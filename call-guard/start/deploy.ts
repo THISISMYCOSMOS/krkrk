@@ -64,7 +64,7 @@ export interface DeploySpec {
  */
 export type DeployOutcome =
   | { ok: true; contractAddress: string; contract: Joined }
-  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; contractAddress?: string; /** As in CallOutcome (I161). */ setUp?: () => void };
+  | { ok: false; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; contractAddress?: string; /** As in CallOutcome (I161). */ setUp?: () => void; /** As in CallOutcome (I244): "OK" beside the sentence, where there is one. */ acknowledge?: () => Promise<void> };
 
 export interface DeployDeps {
   name: string; ctx: AdviceContext; vault: Vault; locks: LockManagerLike;
