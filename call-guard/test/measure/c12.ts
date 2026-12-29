@@ -1,4 +1,5 @@
 // Criterion 12: the package as it is.   node test/measure/lace.ts devnet; node test/measure/c12.ts [install|upgrade] [--smoke]       (smoke: the SDK is linked and not installed)
+// (upgrade has a virtual clock: its ten rounds a row are ten different shapes, another action, value or language, and none is a repetition; test/done.ts asks for each once)
 // upgrade: there is one published form of the data, so the line of the criterion ("the data of the version before") is measured in the form proposed in docs/status/MEASURE.md: a test build whose form
 // number is one higher goes on with what 0.2.0 wrote, and 0.2.0 writes and sends nothing where it meets the higher number (test/measure/upgrade.ts; no devnet, about half a minute). And what the real 0.1.1-rc5 package wrote, met by 0.2.0, which writes and sends nothing and says that it cannot read that version
 // (test/measure/older.ts; the tgz is the one docs/gate3/SEALS.md has the hash of, from the project's files).

@@ -24,13 +24,14 @@ const LINES = ['- 원인: 순서가 바뀌어 있었어요', '- 옆자리: 같�
 const CELLS = { cells: { 'b.call.w-refuse': { status: 'kept', test: 'test/cells.unit.ts' }, 'b.call.p-tab': { status: 'limit', test: 'test/cells.unit.ts', limit: '9' }, 'b.first.v-dust': { status: 'never', why: '-', at: '-' }, 'x.docs.run': { status: 'kept', test: 'test/m.unit.ts' } } };
 const LIST = `export const ITEMS = [{ id: 'P1', cls: 'no' }, { id: 'S1', cls: 'later' }];\nexport const LIMIT_OF = { 9: ['P1'] };\nexport const faults = () => [];\n`;
 const CELL_LOG = 'ok [b.call.w-refuse] hits=1 says=wallet-refused\nLIMIT 9 [b.call.p-tab] hits=2 says=saved\n';
+const GRID = { sets: 4, cells: 9, told: 9, red: 0, lost: 0, double: 0, falseSentence: 0, deadEnd: 0, notReached: 1, notReachedPct: 11.1 };
 /** Everything holds. */
 function whole(name: string): Pkg {
   const p = new Pkg(join(TMP, name)); mkdirSync(p.root, { recursive: true }); p.git('init', '-q');
-  p.put('src/a.ts', 'export const a = 1;\n'); p.put('package.json', '{"name":"x","type":"module","version":"1.0.0","scripts":{"test":"a"}}\n'); p.put('README.md', 'words\n\n```ts\nrun();\n```\n'); p.put('docs/LIMITS.md', '1. a\n');
+  p.put('src/a.ts', 'export const a = 1;\n'); p.put('package.json', '{"name":"x","type":"module","version":"1.0.0","scripts":{"test":"a"}}\n'); p.put('README.md', 'words\n\n```ts\nrun();\n```\n'); p.put('docs/LIMITS.md', '1. a\n'); p.put('docs/gate3/E1-PLAN.md', 'plan\n');
   p.put('test/fix.ts', 'export const f = 1;\n'); p.put('test/m.unit.ts', "import { f } from './fix.ts';\nvoid f;\n"); p.put('test/cells.unit.ts', "import './fix.ts';\n"); copyFileSync(new URL('./done.ts', import.meta.url), join(p.root, 'test/done.ts'));
   p.put('docs/status/cells.json', JSON.stringify(CELLS)); p.put('docs/status/not-done.ts', LIST); p.put('docs/fixes/lane.md', `# 고침\n\n## 하나\n${LINES.join('\n')}\n`); p.commit();
-  const w = { browser: '1', throttle: '4', lace: '2', tgz: 'h', appCommit: 'c', seed: 's', diff: 'd', scenesWrittenBefore: 'x', planCommit: 'c' };
+  const w = { browser: '1', throttle: '4', lace: '2', tgz: 'h', seal: 'e', raw: 'r', seed: 's', diff: 'd', scenesWrittenBefore: 'x', planCommit: 'c' };
   for (const c of CRITERIA) for (const need of c.needs) for (let i = 0; i < (need.many ?? 1); i++) { // the smallest numbers that meet the threshold
     const counts: Record<string, number> = {}; for (const rule of need.want) { const [, k, , v] = /^(\w+)(>=|<=|=)(\w+)$/.exec(rule)!; counts[k] = /^\d+$/.test(v) ? Number(v) : counts[v]; }
     p.measure(c.n, need.run.endsWith(':') ? `${need.run}${i}` : need.run, counts, { with: w });
@@ -39,7 +40,7 @@ function whole(name: string): Pkg {
   p.measure(14, 'user-approval', {}, { list: { approved: ['S1'] }, with: { where: 'chat' } }); p.measure(14, 'refutation', {}, { list: { upheld: ['P1'] }, with: { where: 'log' } }); for (const f of ['app', 'sdk']) p.measure(14, `finder:${f}`, { open: 0 });
   p.measure(15, 'neighbours', { fixes: 1, reviewed: 1, open: 0 });
   for (const r of [1, 2]) { for (const e of ['break', 'accept', 'review']) p.measure(16, `round:${r}:${e}`, { blocking: 0 }, { with: { session: 's', company: 'o' } }); p.measure(16, `round:${r}:planted`, { planted: 6, old: 3, fresh: 3, byBreak: 4, byReview: 4, together: 5 }); }
-  p.measure(16, 'machine-eye', { stories: 1, pairs: 1, blocking: 0 }, { with: { seed: '1' } }); p.measure(16, 'finders', { finders: 2, new: 0 }); p.commit('records'); return p;
+  p.measure(16, 'grid', GRID); p.measure(16, 'random', { stories: 30_000, nodeStories: 1_200, blocking: 0 }, { with: { seed: '1' } }); p.measure(16, 'finders', { finders: 2, new: 0 }); p.commit('records'); return p;
 }
 const base = whole('base');
 { const r = await judge(base.root); assert.deepEqual(r.verdicts.filter((v) => !v.holds), []); assert.equal(r.n, 16); const c = spawnSync('node', ['test/done.ts'], { cwd: base.root, encoding: 'utf8' }); assert.equal(c.status, 0, c.stdout + c.stderr); assert.match(c.stdout, new RegExp(`^커밋 ${base.git('rev-parse', 'HEAD')}\n16/16`)); assert.match(c.stdout, /16개가 다 찼어요/); ok('all 16 hold on a package with every record: 16/16, exit 0'); }
@@ -77,7 +78,16 @@ await broken('one round short', [6], /rounds 39/, (p) => p.run(6, 'lace', (r) =>
 await broken('a number left out', [6], /twice 안 적힘/, (p) => p.run(6, 'lace', (r) => { delete r.counts.twice; }));
 await broken('not as many restored as asked', [1], /restored 39/, (p) => p.run(1, 'store', (r) => { r.counts.restored = 39; }));
 await broken('the wallet version left out', [6], /lace 안 적힘/, (p) => p.run(6, 'lace', (r) => { delete r.with.lace; }));
-await broken('one of two outside apps', [7], /app:…\(1\/2\)/, (p) => p.json('docs/status/records/7.json', (x) => { x.runs = x.runs.filter((r: any) => r.run !== 'app:0'); }));
+// 7 and 8: the evidence run
+await broken('7: no plain arm', [7], /기록 없음: plain/, (p) => p.json('docs/status/records/7.json', (x) => { x.runs = x.runs.filter((r: any) => r.run !== 'plain'); }));
+for (const k of ['lost', 'double', 'stuck', 'offPlan']) await broken(`7: one guarded run with ${k}: also the hidden check of the four developers`, [7, 8], new RegExp(`${k} 1`), (p) => p.run(7, 'guarded', (r) => { r.counts[k] = 1; }));
+await broken('7: 239 guarded runs', [7, 8], /runs 239/, (p) => p.run(7, 'guarded', (r) => { r.counts.runs = 239; }));
+await broken('7: more than one in twenty did not end', [7, 8], /incompletePct 5\.4/, (p) => p.run(7, 'guarded', (r) => { r.counts.incompletePct = 5.4; }));
+await broken('7: the apps as they are went wrong in less than 30 %: the rig is not that of before', [7], /wrongPct 28\.3/, (p) => p.run(7, 'plain', (r) => { r.counts.wrongPct = 28.3; }));
+await broken('7: the arms are of two runs of the rig', [7], /한 번의 실행에서 나온 것이 아니에요/, (p) => p.run(7, 'plain', (r) => { r.with.raw = 'other'; }));
+await broken('7: another package than the others measured', [12], /꾸러미의 해시가 서로 달라요/, (p) => p.run(7, 'guarded', (r) => { r.with.tgz = 'other'; }));
+await broken('7: the plan changed after the run', [7, 8], /E1-PLAN\.md/, (p) => { p.put('docs/gate3/E1-PLAN.md', 'another plan'); p.commit(); });
+await broken('8: what was measured is not what the developers put in', [8], /해시가 달라요/, (p) => p.run(8, 'developers', (r) => { r.with.diff = 'other'; }));
 await broken('one run missing', [3], /기록 없음: plaintext/, (p) => p.json('docs/status/records/3.json', (x) => { x.runs = x.runs.filter((r: any) => r.run !== 'plaintext'); }));
 await broken('a void round without its reason', [4], /무효 회차 1의 까닭/, (p) => p.run(4, 't3-time', (r) => { r.voids = 1; }));
 await broken('a void round with its reason', [], /x/, (p) => p.run(4, 't3-time', (r) => { r.voids = 1; r.voidWhy = 'the node did not start'; }));
@@ -129,6 +139,11 @@ await broken('16: the eyes missed too many planted defects', [16], /byBreak 3\(�
 await broken('16: an eye missing', [16], /기록 없음: round:2:accept/, drop(/^round:2:accept/));
 await broken('16: which company looked is not written', [16], /company 안 적힘/, (p) => p.run(16, 'round:2:review', (r) => { delete r.with.company; }));
 await broken('16: six rounds', [16], /둘러보기 6번/, (p) => p.json('docs/status/records/16.json', (x) => { const old = x.runs.filter((r: any) => r.run.startsWith('round:2:')); for (const i of [3, 4, 5, 6]) x.runs.push(...old.map((r: any) => ({ ...r, run: r.run.replace(':2:', `:${i}:`) }))); }));
+for (const k of ['red', 'lost', 'double', 'falseSentence', 'deadEnd']) await broken(`13, 16: the grid with one ${k}`, [13, 16], new RegExp(`${k} 1`), (p) => p.run(16, 'grid', (r) => { r.counts[k] = 1; }));
+await broken('13, 16: a cell of the grid that was not told', [13, 16], /told 8/, (p) => p.run(16, 'grid', (r) => { r.counts.told = 8; }));
+await broken('13, 16: how much of the grid was not reached is not written', [13, 16], /notReachedPct 안 적힘/, (p) => p.run(16, 'grid', (r) => { delete r.counts.notReachedPct; }));
+await broken('13, 16: too few random stories', [13, 16], /stories 29999/, (p) => p.run(16, 'random', (r) => { r.counts.stories = 29_999; }));
+await broken('13, 16: no random stories', [13, 16], /기록 없음: random/, drop(/^random$/));
 // the writer
 { const p = new Pkg(join(TMP, 'w')); cpSync(base.root, p.root, { recursive: true }); p.add('src/a.ts', '// x\n'); p.put('test/logs/n.txt', 'x\n'); assert.throws(() => record(p.root, 6, 'lace', { log: 'test/logs/n.txt', command: 'x' }), /커밋 안 된 파일이 있어요: src\/a\.ts/); assert.throws(() => record(p.root, 6, 'lace', { log: 'test/logs/none.txt', command: 'x' }), /로그가 없어요/); p.commit();
   const c = spawnSync('node', ['test/done.ts', 'record', '2', 'key-derivation', '--log', 'test/logs/n.txt', '--command', 'node test/m.unit.ts', '--with', 'a=b=c', 'restores=3', 'perRestore=1'], { cwd: p.root, encoding: 'utf8' }); assert.equal(c.status, 0, c.stderr); const r = JSON.parse(readFileSync(join(p.root, 'docs/status/records/2.json'), 'utf8')).runs; assert.equal(r.length, 3); const m = r.find((x: any) => x.run === 'key-derivation'); assert.deepEqual([m.counts, m.with, m.voids, m.commit], [{ restores: 3, perRestore: 1 }, { a: 'b=c' }, 0, p.git('rev-parse', 'HEAD')]);

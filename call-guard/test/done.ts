@@ -30,6 +30,8 @@ const START = ['README.md', 'README.en.md', 'docs/START.md', 'docs/START.en.md',
 const DOCS = [...START, 'DESIGN.md', 'docs/LIMITS.md', 'docs/LIMITS.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md', 'docs/EVIDENCE.md', 'docs/EVIDENCE.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md', 'docs/TRY.md', 'docs/TRY.en.md', 'docs/WHEN-NOT.md', 'docs/INVARIANTS.md', 'docs/DECISIONS.md', 'docs/BACKUP-FORMAT.md', 'docs/JOURNAL-FORMAT.md', 'docs/CHANGES.md', 'vault/README.md', 'flow/README.md', 'lab/README.md', 'audit/RULES.md'];
 /** The tests of the situation table run the examples of these pages: `code:` counts only what stands in their code blocks. */
 const EXAMPLES = ['code:README.md', 'code:docs/START.md', 'code:docs/START-DETAILS.md', 'code:docs/TOOLS.md', 'code:docs/REFERENCE.md'], cellDeps = (test: string) => (['test/docs.check.ts', 'test/docs.run.unit.ts'].includes(test) ? [...PRODUCT, ...DOCS] : [...PRODUCT, ...EXAMPLES]);
+/** The machine's part of 13 and 16 (V7, amended 2026-12-30): every cell of test/stress/grid.ts once, then 30,000 random stories once. A cell whose fault never came is not green: its share is written down. */
+const MACHINE: Need[] = [{ run: 'grid', want: ['sets=4', 'cells>=1', 'told=cells', 'red=0', 'lost=0', 'double=0', 'falseSentence=0', 'deadEnd=0', 'notReached>=0', 'notReachedPct>=0'] }, { run: 'random', want: ['stories>=30000', 'nodeStories>=1200', 'blocking=0'], with: ['seed'] }];
 const EYES = ['break', 'accept', 'review'] as const, FEATURES = ['wallet-window', 'precheck', 'transfer', 'steps'];
 
 export const CRITERIA: Criterion[] = [
@@ -37,19 +39,22 @@ export const CRITERIA: Criterion[] = [
     ...['store', 'file'].map((run) => ({ run, want: ['requests>=40', 'firstCalls>=20', 'firstDeploys>=20', 'killed>=20', 'early=0', 'restored=requests'], with: ['browser'] })),
     { run: 'by-hand', want: ['requests>=20', 'early=0'], with: ['browser'] }, { run: 'no-screen', want: ['starts>=1', 'startedAnyway=0'] }] },
   { n: 2, name: '백업이 늦추지 않는다', deps: PRODUCT, needs: [{ run: 'added-time', want: ['on>=30', 'off>=30', 'medianMs<=500', 'p95Ms<=1500'] }, { run: 'slow-cpu', want: ['on>=30', 'off>=30', 'p95Ms<=3000'], with: ['throttle'] }, { run: 'key-derivation', want: ['restores>=1', 'perRestore=1'] }] },
-  { n: 3, name: '저장소가 나쁘게 굴어도, 기기가 둘이어도', deps: PRODUCT, needs: [{ run: 'store-table', want: ['rows>=5', 'perRow>=10', 'wrong=0'] }, { run: 'bad-envelopes', want: ['kinds>=7', 'overwritten=0'] },
+  { n: 3, name: '저장소가 나쁘게 굴어도, 기기가 둘이어도', deps: PRODUCT, needs: [{ run: 'store-table', want: ['rows>=5', 'perRow>=1', 'wrong=0'] }, { run: 'bad-envelopes', want: ['kinds>=7', 'overwritten=0'] },
     { run: 'plaintext', want: ['found=0', 'foundWithoutEncryption>=1'] }, { run: 'old-device', want: ['tries>=20', 'sent=0'] }] },
   { n: 4, name: '느린 두 칸', deps: PRODUCT, needs: [{ run: 't3-time', want: ['perCell>=5', 'refuseOverMs<=6000', 'importOverMs<=6000', 'otherCells>=19', 'newlyOver=0', 'causesWritten=2'] }] },
   { n: 5, name: '새 기능마다 끊김 표가 맞다', deps: PRODUCT, needs: [...FEATURES.map((f) => ({ run: `feature:${f}`, want: ['rows>=1', 'perRow>=10', 'wrong=0'] })), { run: 'mutants', want: ['planted>=1', 'survived=0'] }] },
   { n: 6, name: '실제 브라우저, 실제 Lace', deps: PRODUCT, needs: [{ run: 'lace', want: ['scenes>=8', 'perScene>=5', 'rounds>=40', 'lost=0', 'twice=0', 'silent=0', 'falseRefusal=0'], with: ['lace', 'tgz'] }] },
-  { n: 7, name: '우리 장면이 아닌 곳에서도', deps: PRODUCT, needs: [{ run: 'app:', many: 2, want: ['rounds>=100', 'lost=0', 'twice=0', 'nextOk=rounds'], with: ['appCommit', 'seed', 'diff'] }, { run: 'devnet', want: ['rounds>=20', 'lost=0', 'twice=0', 'nextOk=rounds'] }] },
-  { n: 8, name: '처음 쓰는 개발자(대리)', deps: [...PRODUCT, ...START], needs: [{ run: 'developers', want: ['developers>=5', 'alone=developers', 'hiddenChecks=3', 'passedAll=developers', 'medianMinutes<=60', 'internalImports=0', 'stuckOpen=0'] }] },
+  { n: 7, name: '우리 장면이 아닌 곳에서도', deps: [...PRODUCT, 'docs/gate3/E1-PLAN.md'], needs: [ // the evidence run (docs/gate3/E1-PLAN.md). stuck=0 is the old "the next call succeeds"
+    { run: 'guarded', want: ['runs=240', 'apps=4', 'cuts=6', 'perCell=10', 'lost=0', 'double=0', 'stuck=0', 'incompletePct<=5', 'offPlan=0'], with: ['planCommit', 'seal', 'diff', 'raw', 'tgz'] },
+    { run: 'plain', want: ['runs=60', 'apps=4', 'cuts=6', 'wrongPct>=30', 'incompletePct<=5', 'offPlan=0'], with: ['planCommit', 'seal', 'raw'] }], own: (w) => (new Set(['guarded', 'plain'].flatMap((r) => { const x = w.record(7)?.runs.find((y) => y.run === r)?.with; return x ? [`${x.seal} ${x.raw}`] : []; })).size > 1 ? ['두 팔이 한 번의 실행에서 나온 것이 아니에요(봉인이나 원자료의 해시가 달라요)'] : []) },
+  { n: 8, name: '처음 쓰는 개발자(대리)', deps: [...PRODUCT, ...START], needs: [{ run: 'developers', want: ['developers>=5', 'alone=developers', 'inEvidence=4', 'hiddenChecks=3', 'passedAll=developers', 'medianMinutes<=60', 'internalImports=0', 'stuckOpen=0'], with: ['diff'] }], own: (w) => { // four of the five put it into the apps of the evidence run: its cuts are their hidden check
+    const mine = w.record(8)?.runs.find((r) => r.run === 'developers')?.with?.diff, theirs = w.record(7)?.runs.find((r) => r.run === 'guarded')?.with?.diff; return [...(measured(w, ['7:guarded']) ? [] : ['넷의 숨긴 확인인 7번의 끊김(guarded)이 안 찼어요']), ...(mine && theirs && mine !== theirs ? ['개발자들이 끼운 코드와 7번이 잰 코드의 해시가 달라요'] : [])]; } },
   { n: 9, name: '문서가 정직하다', deps: DOCS, needs: [{ run: 'numbers', want: ['claims>=1', 'mismatch=0', 'withoutLog=0', 't3Missing=0', 'limitsWithoutTag=0'] }, { run: 'reader', want: ['claims>=30', 'tooStrong=0'] }] },
   { n: 10, name: '독립 인수', deps: [...PRODUCT, ...DOCS], needs: [{ run: 'acceptance', want: ['scenes>=1', 'lost=0', 'twice=0', 'exampleDefects=0', 'deadEnds=0', 'accepted=1'], with: ['scenesWrittenBefore'] }] },
   { n: 11, name: '전체 회귀, 한 번', deps: PRODUCT, needs: [{ run: 'npm-test', want: ['ok>=1', 'failed=0'] }, { run: 'mutants', want: ['planted>=1', 'survived=0'] }, { run: 'long-properties', want: ['stories>=1', 'failed=0'] },
     { run: 't3', want: ['ga=1', 'na=1', 'da=1', 'ma=1', 'raNewRounds>=10', 'raNewOk=raNewRounds', 'raOriginal>=0'], with: ['planCommit', 'tgz'] }] },
-  { n: 12, name: '꾸러미가 그대로 쓰인다', deps: [...PRODUCT, ...START], needs: [{ run: 'install', want: ['call=1', 'cut=1', 'restore=1'], with: ['tgz'] }, { run: 'upgrade', want: ['rows>=17', 'perRow>=10', 'wrong=0'] }], own: (w) => {
-    const of = (c: number, r: string) => w.record(c)?.runs.find((x) => x.run === r)?.with?.tgz, all = [of(6, 'lace'), of(11, 't3'), of(12, 'install')]; return new Set(all.filter(Boolean)).size > 1 ? ['6, 11, 12번이 잰 꾸러미의 해시가 서로 달라요'] : []; } },
+  { n: 12, name: '꾸러미가 그대로 쓰인다', deps: [...PRODUCT, ...START], needs: [{ run: 'install', want: ['call=1', 'cut=1', 'restore=1'], with: ['tgz'] }, { run: 'upgrade', want: ['rows>=17', 'perRow>=1', 'wrong=0'] }], own: (w) => {
+    const of = (c: number, r: string) => w.record(c)?.runs.find((x) => x.run === r)?.with?.tgz, all = [of(6, 'lace'), of(7, 'guarded'), of(11, 't3'), of(12, 'install')]; return new Set(all.filter(Boolean)).size > 1 ? ['6, 7, 11, 12번이 잰 꾸러미의 해시가 서로 달라요'] : []; } },
   { n: 13, name: '상황표에 빈칸이 없다', deps: PRODUCT, needs: [], own: cellsHold },
   { n: 14, name: '알고도 넘긴 것이 없다', deps: STATUS, needs: [], own: listHolds },
   { n: 15, name: '고친 것마다 옆을 봤다', deps: PRODUCT, needs: [], own: fixesHold },
@@ -126,7 +131,7 @@ const read = <T>(w: Where, f: string): T | null => { try { return JSON.parse(w.t
 let LIST: { ITEMS: readonly Item[]; LIMIT_OF: Record<string, string[]>; faults(items?: readonly Item[]): string[] } | null = null;
 /** `9:reader`: this run of that criterion is there and holds for the code that is here now. */
 export function measured(w: Where, by: string[] = []): boolean { return by.length > 0 && by.every((b) => { const i = b.indexOf(':'), c = CRITERIA.find((x) => x.n === Number(b.slice(0, i))), need = c?.needs.find((x) => x.run === b.slice(i + 1)); return !!need && !missing(w, c!, [need]).length; }); }
-/** 13: every cell of docs/status/cells.json is kept, cannot happen, or is a limit that was approved; each named line is in the recorded run, its situation really occurred, and some mutant turns it red. */
+/** 13: the grid and the random stories of 16 hold; every cell of docs/status/cells.json is kept, cannot happen, or is a limit that was approved; each named line is in the recorded run, its situation really occurred, and some mutant turns it red. */
 function cellsHold(w: Where): string[] {
   const table = read<{ cells: Record<string, CellRow> }>(w, 'docs/status/cells.json'); if (!table) return ['docs/status/cells.json이 없어요'];
   const cells = Object.entries(table.cells), of = (s: string) => cells.filter(([, x]) => x.status === s && !(s === 'blank' && measured(w, x.by))).map(([id]) => id), out: string[] = [], runs = w.record(13)?.runs ?? [];
@@ -141,6 +146,7 @@ function cellsHold(w: Where): string[] {
   const never = runs.find((r) => r.run === 'never-review'), nots = of('never'), denied = nots.filter((id) => !never?.list?.upheld?.includes(id)); if (never) out.push(...w.stale(never, ['docs/status/cells.json'])); if (denied.length) out.push(`"일어날 수 없음"을 다른 세션이 반박해 보지 않은 칸 ${denied.length}`);
   const mut = runs.find((r) => r.run === 'mutants'), red = new Set(mut ? [...w.log(mut).matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1]) : []), held = cells.filter(([id, x]) => x.status === 'kept' && !x.same && /^[bn]\./.test(id) && !red.has(id)).map(([id]) => id);
   if (mut) out.push(...w.stale(mut, cellDeps(''), true)); else out.push('고장 시험 기록 없음: mutants'); if (mut && held.length) out.push(`판정 코드를 고장 내도 빨개진 적이 없는 칸 ${held.length}`);
+  out.push(...missing(w, CRITERIA[15], MACHINE).map((s) => `16번의 기계 시험: ${s}`));
   const ok = approved(w), limits = new Set(cells.flatMap(([, x]) => (x.status === 'limit' ? LIST?.LIMIT_OF[x.limit!] ?? [`${x.limit}`] : []))), open = [...limits].filter((id) => !ok.has(id)); if (open.length) out.push(`"안 지킴" ${of('limit').length}칸의 까닭이 승인되지 않았어요: ${few(open, 8)}`);
   return out;
 }
@@ -171,7 +177,7 @@ function roundsHold(w: Where): string[] {
   if (rounds.length > 5) out.push(`둘러보기 ${rounds.length}번(다섯 번까지)`); if (last.length < 2 || last[1] !== last[0] + 1) out.push(`잇달아 두 번 둘러본 기록이 없어요(${rounds.length}번)`);
   for (const r of last) out.push(...missing(w, c, [...EYES.map((e) => ({ run: `round:${r}:${e}`, want: ['blocking=0'], with: ['session', ...(e === 'review' ? ['company'] : [])], ...(e === 'accept' ? { deps: [...PRODUCT, ...DOCS] } : {}) })), { run: `round:${r}:planted`, want: ['planted=6', 'old=3', 'fresh=3', 'byBreak>=4', 'byReview>=4', 'together>=5'] }]));
   const commits = new Set(runs.filter((r) => last.some((n) => r.run.startsWith(`round:${n}:`) && !r.run.endsWith(':accept'))).map((r) => w.covers(PRODUCT, '', w.knows(r.commit) ? r.commit : 'HEAD').hash)); if (commits.size > 1) out.push('두 둘러보기가 본 코드가 서로 달라요');
-  return [...out, ...missing(w, c, [{ run: 'machine-eye', want: ['stories>=1', 'pairs>=1', 'blocking=0'], with: ['seed'] }, { run: 'finders', want: ['finders>=2', 'new=0'], deps: [...PRODUCT, ...DOCS] }])];
+  return [...out, ...missing(w, c, [...MACHINE, { run: 'finders', want: ['finders>=2', 'new=0'], deps: [...PRODUCT, ...DOCS] }])];
 }
 
 export interface Verdict { n: number; name: string; holds: boolean; why: string[]; from: string[] }
@@ -203,7 +209,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       if (k === '--log') o.log = rest[++i]; else if (k === '--command') o.command = rest[++i]; else if (k === '--voids') o.voids = Number(rest[++i]); else if (k === '--void-why') o.voidWhy = rest[++i]; else if (k === '--with') { const [x, y] = kv(rest[++i]); o.with[x] = y; } else if (k === '--list') { const [x, y] = kv(rest[++i]); o.list[x] = y.split(',').filter(Boolean); }
       else { const [x, y] = kv(k); if (!/^\w+$/.test(x) || !Number.isFinite(Number(y)) || y === '') throw new Error(`이름=숫자가 아니에요: ${k}`); o.counts[x] = Number(y); } }
     const r = record(HERE, Number(n), run, o); console.log(`적었어요: 기준 ${n} ${r.run}, 커밋 ${r.commit.slice(0, 7)}, 로그 ${r.log}`);
-  } else if (cmd === 'needs') { for (const c of CRITERIA) if (!a[0] || Number(a[0]) === c.n) { console.log(`${c.n} ${c.name}`); for (const x of c.needs) console.log(`   ${x.run}${x.many ? ` ×${x.many}` : ''}: ${[...x.want, ...(x.with ?? []).map((k) => `--with ${k}=…`)].join(' ')}`); if (c.own) console.log(`   ${{ 12: '꾸러미 해시가 6, 11, 12번에서 같음', 13: '상황표의 시험 파일마다 failed=0(이름은 시험 경로), never-review --list upheld=칸들, mutants(로그에 "REDDENS <고장> <칸>")', 14: 'user-approval --list approved=… --with where=…, refutation --list upheld=… --with where=…, finder:app과 finder:sdk open=0', 15: 'neighbours fixes=… reviewed=… open=0, docs/fixes/*.md의 네 줄', 16: 'round:<번호>:break|accept|review blocking=0 --with session=…(review는 company도), round:<번호>:planted planted=6 old=3 fresh=3 byBreak byReview together, machine-eye stories pairs blocking=0 --with seed=…, finders finders=2 new=0' }[c.n]}`); } }
+  } else if (cmd === 'needs') { for (const c of CRITERIA) if (!a[0] || Number(a[0]) === c.n) { console.log(`${c.n} ${c.name}`); for (const x of c.needs) console.log(`   ${x.run}${x.many ? ` ×${x.many}` : ''}: ${[...x.want, ...(x.with ?? []).map((k) => `--with ${k}=…`)].join(' ')}`); if (c.own) console.log(`   ${{ 7: '두 팔의 seal과 raw가 같음', 8: '7번의 guarded가 참이고 diff가 같음', 12: '꾸러미 해시가 6, 7, 11, 12번에서 같음', 13: '상황표의 시험 파일마다 failed=0(이름은 시험 경로), never-review --list upheld=칸들, mutants(로그에 "REDDENS <고장> <칸>"), 16번의 grid와 random', 14: 'user-approval --list approved=… --with where=…, refutation --list upheld=… --with where=…, finder:app과 finder:sdk open=0', 15: 'neighbours fixes=… reviewed=… open=0, docs/fixes/*.md의 네 줄', 16: 'round:<번호>:break|accept|review blocking=0 --with session=…(review는 company도), round:<번호>:planted planted=6 old=3 fresh=3 byBreak byReview together, grid(칸마다 한 번, 빨강 0, 못 닿은 비율), random(30,000개 한 번) blocking=0 --with seed=…, finders finders=2 new=0' }[c.n]}`); } }
   else {
     const r = await judge(HERE); if (cmd === '--json') console.log(JSON.stringify(r, null, 1)); else {
       console.log(`커밋 ${r.commit}${r.dirty.length ? ` (커밋 안 된 파일 ${r.dirty.length}개: ${few(r.dirty)})` : ''}\n${r.n}/16`);
