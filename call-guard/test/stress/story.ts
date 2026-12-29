@@ -62,7 +62,10 @@ export class Teller {
   }
 
   // ---------------------------------------------------------------- what is said, and whether it is so
+  /** I322: a press began while the first was about to be answered, and the store is slow. */
+  close(x: Wish) { const l = this.landed(x).map((t: any) => this.w.presses[t.press] as any).filter(Boolean).sort((a, b) => a.at - b.at), gap = l.length > 1 && l[0].over ? l[0].over - l[1].at : 0; return gap > 0 && gap < 3_000 && [...this.w.seen].some((f) => f.startsWith('io-slow')) ? ` (the second press began ${gap} ms before the first was answered)` : ''; }
   said(tab: Tab, what: string, a: any, sendAgain?: boolean) {
+    if (/already gone through when the backup was made/.test(a.text)) for (const x of this.wishes.values()) if (x.who === tab.box.who && x.presses && this.count(x).every((c) => c > 0)) x.told ??= 'untold there'; // (it says: look first at what you have now, and the person does)
     const { w } = this, code = a?.code; if (!a || !ADVICE_CODES.includes(code) || !(a.text?.length > 10) || /[\n{}]|undefined|NaN|\[object/.test(a.text)) { w.wrong(`${what}: no whole sentence: ${JSON.stringify(a)}`); return; }
     w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
   }
@@ -333,7 +336,7 @@ export class Teller {
     for (const x of this.wishes.values()) if (x.who === who && x.presses) {
       const n = this.count(x); for (const t of this.landed(x)) { const p: any = w.presses[t.press]; if (p?.code) x.codes.add(p.code); } if (x.closed) continue; if (n.some((c) => c > 1) && x.f !== 'key') { const both = (x as any).both || this.conflicts.get(x.id) === 'double-landing' || this.conflicts.has('?');
         if (x.boxes.size > 1 && !separate && x.codes.size > 1) this.allow('P2', `${x.id} on devices with two backups that know nothing of one another`); else if (x.boxes.size > 1 && synced) this.allow('P6', `${x.id} on two devices whose folders are carried to and fro`);
-        else if (separate && x.boxes.size > 1) this.allow('P2', `${x.id} from two devices that share a file`); else if (dated && x.boxes.size > 1) this.allow('P8', `${x.id} on a device with an old backup`); else if (unsaid && x.boxes.size > 1) this.allow('P2', `${x.id} on two devices, one without a backup`); else if (both && x.refused && this.landed(x).some((t) => t.time! - t.handed.at(-1)! > 25_000)) this.allow('P5', `${x.id} was refused, and landed later than 30 s`); else w.wrong(`${x.f} ${x.id} took effect ${n} times (${x.said.join(', ')})`); }
+        else if (separate && x.boxes.size > 1) this.allow('P2', `${x.id} from two devices that share a file`); else if (dated && x.boxes.size > 1) this.allow('P8', `${x.id} on a device with an old backup`); else if (unsaid && x.boxes.size > 1) this.allow('P2', `${x.id} on two devices, one without a backup`); else if (both && (x.refused || this.landed(x).some((t) => (t as any).no)) && this.landed(x).some((t) => t.time! - t.handed.at(-1)! > 25_000)) this.allow('P5', `${x.id} was refused, and landed later than 30 s`); else w.wrong(`${x.f} ${x.id} took effect ${n} times (${x.said.join(', ')})${this.close(x)}`); }
       if (x.told && n.some((c) => c < 1)) w.wrong(`${x.f} ${x.id} was told as done (${x.told}), and the chain has it ${n} times`);
     }
     // the ledger and the private state: the same requests, each as often

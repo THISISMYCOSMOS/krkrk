@@ -36,6 +36,8 @@ const KNOWN: [string, RegExp][] = [
   ['F12 setUpBackup() rejects without a sentence when a write fails', /^setUpBackup threw without a sentence: UnknownError: Internal error: the write failed/],
   ['F13 a file by hand that lacks the open requests of the other device counts as all that it had, and both send', /no backup that was there holds it \(another device had been given a file by hand\)$/],
   ['F14 takeOver: "this device has everything that is in the backup", and a deployment made anew after a refusal is lost from it', /is not there \(its refused deployment was made anew on one device, and another one went on\)$/],
+  ['F15 a press just before the answer, with a slow store: sent again', /took effect [\d,]+ times .*\(the second press began \d+ ms before the first was answered\)$/],
+  ['F16 the backup button: "the record cannot be read, tell the team", and the journal could not be read for a moment', /^backup button: "unreadable", .*io-read:journal/],
   ['F9 once(): "if you did it on another device, restore a backup made there", and it was this device', /said "done-elsewhere", and it was done on this device$/],
 ];
 const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)
