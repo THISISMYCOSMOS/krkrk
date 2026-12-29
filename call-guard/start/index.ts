@@ -1009,7 +1009,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
 
   /** I388: this version holds nothing of this contract. Does a store of the app before it? No "OK" here: whether that data may stay behind is not for a person to press. */
   const inOld = async (spec: JoinSpec): Promise<Extract<JoinResult, { ok: false }> | null> => {
-    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB)), found = await look?.(spec); if (!found?.here.length && !found?.unsure.length) return null;
+    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB, opts.startAsNewBeside)), found = await look?.(spec); if (!found?.here.length && !found?.unsure.length) return null;
     return { ok: false, advice: { ...show('unreadable'), text: found.text ?? SAY[found.here.length ? 'oldStore' : 'oldStoreUnread'][lang] }, error: new OldStoreError(found) };
   };
 

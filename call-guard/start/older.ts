@@ -27,7 +27,7 @@ export const olderFolders = (name: string, dirs: readonly string[], join: (...p:
 /** What midnight-js-level-private-state-provider 6.0.0 calls its database when the app says nothing (MN_LDB_DEFAULT_DB_NAME); in a browser browser-level puts "level-js-" in front. */
 export const MIDNIGHT = 'midnight-level-db';
 /** Rows that are there after a look at an empty store: what the official store notes of its encryption, and the salt of a journal. */
-const NO_DATA = /__midnight_encryption_metadata__$|^salt$/, LOOK_MS = 5_000;
+const NO_DATA = /__midnight_encryption_metadata__$|^salt$/, LOOK_MS = 5_000, /** Of a store that nobody named, so many rows are looked at. */ SOME = 10_000;
 export interface OldStoreOptions { oldStores?: readonly string[]; startAsNewBeside?: readonly string[] }
 /** The names to look for. Throws on what is not a list of names: a decision about somebody's data is not guessed from another value. */
 export function oldNames(o: OldStoreOptions): string[] {
@@ -62,7 +62,7 @@ export function rowsSay(rows: readonly string[] | null, at: OldAt): 'none' | 'he
   return unsure ? 'unsure' : 'none';
 }
 /** The names of all rows of a database. null: it does not open or answer (locked, damaged), or has names that are no text. */
-const rowsOf = (idb: IDBFactory, name: string) => new Promise<string[] | null>((ok) => {
+const rowsOf = (idb: IDBFactory, name: string, most?: number) => new Promise<string[] | null>((ok) => {
   let db: IDBDatabase | undefined, over = false; const out: string[] = [], end = (x: string[] | null) => { if (over) return; over = true; clearTimeout(timer); try { db?.close(); } catch { /* closed already */ } ok(x); }, timer = setTimeout(() => end(null), LOOK_MS);
   try {
     const r = idb.open(name); let there = true; r.onupgradeneeded = () => { there = false; r.transaction?.abort(); }; r.onerror = () => end(there ? null : []); r.onblocked = () => end(null);
@@ -71,14 +71,18 @@ const rowsOf = (idb: IDBFactory, name: string) => new Promise<string[] | null>((
       try {
         const all = Array.from(db.objectStoreNames); if (!all.length) return end([]); const t = db.transaction(all), text = (k: unknown) => (typeof k === 'string' ? k : k instanceof ArrayBuffer || ArrayBuffer.isView(k) ? new TextDecoder().decode(k as ArrayBuffer) : '');
         t.onerror = t.onabort = () => end(null); t.oncomplete = () => end(out);
-        for (const n of all) { const q = t.objectStore(n).getAllKeys(); q.onsuccess = () => { for (const k of q.result) out.push(text(k)); }; }
+        for (const n of all) { const q = t.objectStore(n).getAllKeys(undefined, most); q.onsuccess = () => { for (const k of q.result) out.push(text(k)); }; }
       } catch { end(null); }
     };
   } catch { end(null); }
 });
-/** Browser: what the stores of these names hold of this contract. */
-export async function oldStoresHere(names: readonly string[], at: OldAt, idb: IDBFactory): Promise<OldFound> {
-  const out: OldFound = { here: [], unsure: [] }; if (!names.length) return out; let has: ((n: string) => boolean) | undefined; try { const all = new Set((await idb.databases()).map((x) => x.name)); has = (n) => all.has(n); } catch { /* asked one by one */ }
+/** The sets of this version and of 0.1.x: those are looked for elsewhere (olderStores). */
+export const OURS = /-call-guard(@.*|-journal)?$/;
+/** Browser: what the stores of these names hold of this contract. passed: the names of startAsNewBeside. A store of any other name counts only where a row of it names this contract (the app gave it a name and did not say so in oldStores). */
+export async function oldStoresHere(names: readonly string[], at: OldAt, idb: IDBFactory, passed: readonly string[] = []): Promise<OldFound> {
+  const out: OldFound = { here: [], unsure: [] }; let all: string[] = [], has: ((n: string) => boolean) | undefined; try { all = (await idb.databases()).map((x) => x.name ?? ''); const set = new Set(all); has = (n) => set.has(n); } catch { /* asked one by one */ }
   for (const n of names) { const says = []; for (const db of new Set([`level-js-${n}`, n])) if (has ? has(db) : await isThere(idb, db)) says.push(rowsSay(await rowsOf(idb, db), at)); if (says.includes('here')) out.here.push(n); else if (says.includes('unsure')) out.unsure.push(n); }
+  const known = new Set([...names, ...passed].flatMap((n) => [n, `level-js-${n}`])), others = all.filter((n) => n && !known.has(n) && !OURS.test(n));
+  for (const n of await Promise.all(others.map(async (n) => (rowsSay(await rowsOf(idb, n, SOME), at) === 'here' ? n.replace(/^level-js-/, '') : '')))) if (n && !out.here.includes(n)) out.here.push(n);
   return out;
 }

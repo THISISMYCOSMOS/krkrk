@@ -60,12 +60,15 @@ test('I388 browser: names of its own: the store and the journal of createCallGua
   const b = new Browser(memoryWorld()), store = `${b.name}-own`, journal = `${b.name}-calls`, o = { oldStores: [store, journal, `${b.name}-never`] }, put = async (key: string) => { const j = new IndexedDbJournalStore(journal, PW); await j.create({ key, id: 'i', contractAddress: ADDR, circuitId: 'vote', phase: 'proving' } as any); (j as any).close?.(); };
   await official(store).set(PSID, { votes: 1 }); await put(keyOf(ADDR, PSID)); await refused(b, [store, journal], o); await forget(`level-js-${store}`); await refused(b, [journal], o); await forget(journal);
   await put(keyOf(ADDR, PSID, 'a scope')); await refused(b, [journal], o, false); await forget(journal); await free(b, o);
+  // not named in oldStores: found where a row names the contract, and then only
+  await official(store).set(PSID, { votes: 1 }); await refused(new Browser(memoryWorld()), [store]); await free(new Browser(memoryWorld()), { startAsNewBeside: [store] }); await forget(`level-js-${store}`);
+  await put(keyOf(ADDR, PSID)); await refused(new Browser(memoryWorld()), [journal]); await forget(journal); await put(keyOf(OTHER, PSID)); await official(store, true, OTHER).set(PSID, { votes: 1 }); await free(new Browser(memoryWorld())); await forget(journal); await forget(`level-js-${store}`);
 });
 test('I389 browser: only the names in startAsNewBeside are passed over; then it joins, sends, and the old data is not touched', async () => {
   await official().set(PSID, { votes: 3 }); const b = new Browser(memoryWorld()), own = `${b.name}-own`; await official(own).set(PSID, { votes: 1 }); const was = [await rows(DB), await rows(`level-js-${own}`)];
   await refused(b, [own], { oldStores: [own], startAsNewBeside: [MIDNIGHT] }); await refused(b, [MIDNIGHT], { oldStores: [own], startAsNewBeside: [own] });
   for (const bad of [true, MIDNIGHT, [''], [1], {}]) await assert.rejects(b.start({ startAsNewBeside: bad } as any), /startAsNewBeside is a list of names/); await assert.rejects(b.start({ oldStores: 'x' } as any), /oldStores is a list of names/);
-  await free(b, { oldStores: [own], startAsNewBeside: [MIDNIGHT, own] }); assert.equal(sent(b.io).length, 1); assert.deepEqual([await rows(DB), await rows(`level-js-${own}`)], was); await forget(DB);
+  await free(b, { oldStores: [own], startAsNewBeside: [MIDNIGHT, own] }); assert.equal(sent(b.io).length, 1); assert.deepEqual([await rows(DB), await rows(`level-js-${own}`)], was); await forget(DB); await forget(`level-js-${own}`);
 });
 test('I389: join(spec, { adopt }) of the versions tried before 0.2.0 is an error of the code, and not a silent "no data here"', async () => {
   const s = await new Browser(memoryWorld()).start(); await assert.rejects(s.join(SPEC, { adopt: async () => null } as any), /adopt.* is not in this version/); await s.close();
@@ -109,6 +112,7 @@ test('I388 Node: the folder midnight-js makes where the program is started, in d
 });
 test('I388 Node: another program in the same folder uses midnight-js under the same name: nobody is stopped', async () => {
   await node(async ({ cwd, o }) => { const theirs = official(path.join(cwd, MIDNIGHT), false, OTHER); await theirs.set(PSID, { votes: 9 }); const was = files(cwd); await goes(o); assert.deepEqual(files(cwd), was); assert.deepEqual(await theirs.get(PSID), { votes: 9 }); });
+  await node(async ({ top, cwd, o }) => { const own = path.join(cwd, 'own-name'); await official(own, false, OTHER).set(PSID, { votes: 9 }); await goes({ ...o, dir: path.join(top, 'one') }); await official(own, false).set(PSID, { votes: 1 }); await stops(top, o, {}, own); await goes(o, { startAsNewBeside: [own] }); }); // (a name nobody gave in oldStores)
 });
 test('I390 Node: a journal folder of createCallGuard, a folder that cannot be read or is damaged; an empty one and one LevelDB only made are nobody\'s data', async () => {
   await node(async ({ top, cwd, o }) => { const calls = path.join(cwd, 'calls'), opts = { oldStores: ['calls'] }; void new FileJournalStore(calls, PW); assert.ok(existsSync(path.join(calls, 'salt'))); await goes({ ...o, dir: path.join(top, 'one') }, opts); writeFileSync(path.join(calls, 'k.entry'), 'x'); await stops(top, o, opts, calls, false); writeFileSync(path.join(calls, `${keyOf(ADDR, PSID)}.entry`), 'x'); await stops(top, o, opts, calls); });

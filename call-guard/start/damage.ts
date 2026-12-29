@@ -45,6 +45,8 @@ export async function oldRows(folder: string): Promise<string[] | null> {
     return null;
   } catch { return null; } finally { if (top) try { rmSync(top, { recursive: true, force: true }); } catch { /* the system clears it */ } }
 }
+/** A LevelDB or a journal of at most 64 MB. */
+export const small = (folder: string): boolean => { try { const of = readdirSync(folder); return (of.includes('CURRENT') || of.includes('salt')) && of.reduce((n, x) => n + statSync(path.join(folder, x)).size, 0) <= 64 << 20; } catch { return false; } };
 export const levelLock = (folder: string): string => `call-guard-level:${path.resolve(folder)}`; // (as levelIn)
 export const hasCopies = (dir: string): boolean => list(dir).some((f) => f.endsWith('.copy'));
 /** Beside, whole, under a name of its own. */
