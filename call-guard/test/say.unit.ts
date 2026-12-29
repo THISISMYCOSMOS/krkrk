@@ -11,7 +11,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ADVICE_CODES, NOTE, SAY, adviceForError, adviceForWallet, backupAdvice, inMinutes, textOf } from '../start/advice.ts';
-import { NotSentError } from '../src/browser.ts';
+import { NotSentError, PendingCallError } from '../src/browser.ts';
 import { Person, PSID, SPEC, after, fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
 import { Device, block, statuses } from './deploy.fixture.ts';
 import { PAYMENT } from '../start/transfer.ts';
@@ -149,6 +149,8 @@ await part('6', async () => { // B6 (I247): Lace has few codes and many words. R
     assert.deepEqual([r.status, r.advice.code, r.sendAgain], ['not-sent', code, true], `${what}: ${at}`); assert.equal(r.advice.text, say ? SAY[say as keyof typeof SAY][lang] : textOf(code as any, lang), at);
     const late = adviceForWallet(e, ctx, true); assert.ok(late === undefined || late.advice.code === 'wallet-locked', `${at}: when the wallet had the finished transaction its words do not say that nothing was sent`);
   }
+  // I403: which request got in: this one, or an earlier other one, and then that this one was not sent
+  for (const lang of ['ko', 'en'] as const) for (const same of [true, false, undefined]) { const r = adviceForError(new PendingCallError({ id: 'x', circuitId: 'y' } as any, 'z', { key: 'k', outcome: 'conflict', reason: 'double-landing', detail: '', journal: 'kept', ...(same === undefined ? {} : { sameRequest: same }) } as any), { lang, scope: 'a', recover: async () => {} }); assert.equal(r.advice.text, same === false ? SAY.twiceOther[lang] : textOf('double-landing', lang)); assert.equal(r.sendAgain, false); }
   for (const [c, w, code] of [['InsufficientFunds', 'x', 'not-enough-funds'], ['InvalidRequest', 'Invalid transaction hex', 'app-bug'], ['InternalError', 'Something broke', 'not-sent'], ['Rejected', 'Unauthorized', 'wallet-refused'], ['InvalidRequest', 'Unauthorized origin', 'wallet-permission'], ['PermissionRejected', 'no DUST', 'wallet-permission'], ['Disconnected', 'x', 'wallet-disconnected']] as const) assert.equal(adviceForError(new NotSentError(w, { cause: api(c, w) }), { lang: 'en', scope: 'a', recover: async () => {} }).advice.code, code, `${c} "${w}"`);
   // and all the way through a press: nothing went, and the next press goes at once
   for (const [, , words] of Object.values(said).slice(0, 4)) { const io = memoryWorld(), d = new Device(io), providers = fakeProviders(io, {}), balance = providers.walletProvider.balanceTx; let no = true; providers.walletProvider.balanceTx = async (...a: any[]) => { if (no) throw api('Rejected', words[0]); return balance(...a); };

@@ -869,6 +869,11 @@ export const SAY = {
     ko: '끊겼던 결제가 체인에 들어갔어요. 다시 결제하지 않아도 돼요.',
     en: 'A payment that was interrupted got onto the chain. There is no need to pay again.',
   },
+  /** I404 */
+  payElsewhere: {
+    ko: '이 결제를 다른 기기에서도 보냈고, 그것이 아직 들어갈 수 있어요. 두 번 내지 않도록 이번에는 보내지 않았어요. 잠시 뒤에 다시 눌러 주세요.',
+    en: 'This payment was sent from another device too, and that one can still get onto the chain. So that you do not pay twice, nothing was sent now. Please press again in a while.',
+  },
   payOpen: {
     ko: '이 결제를 지금 보내고 있어서 이번에 누른 것은 보내지 않았어요. 앞의 것이 끝날 때까지 기다려 주세요.',
     en: 'This payment is being made right now, so this press sent nothing. Please wait until the earlier one is done.',

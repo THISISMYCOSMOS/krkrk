@@ -84,6 +84,8 @@ export interface TransferDeps {
   /** I162: the backup that holds the record of this payment is written, or it throws and nothing goes out. */
   hold?: (address: string) => Promise<void>;
   chain: { chain: ChainReader } | { indexerUri: string };
+  /** What became of a transaction that this device did not make (start/sides.ts). Throws when the chain cannot be read now. */
+  fate: (e: JournalEntry) => Promise<'landed' | 'gone' | 'open'>;
   /** The journal of payments; null: this environment gave none (StartEnvironment.journal without transferJournal). */
   journal: () => JournalStore | null;
   /** Whether that journal is there already (nothing is made for an app that never pays). */
@@ -102,8 +104,10 @@ export interface TransferDeps {
   onEvent: (e: GuardEvent) => void;
 }
 
-/** The record of a payment. going: the one transaction there is for it. done: the id it landed under. */
-interface Payment { v: 1; paymentId?: string; outputs?: TransferOutput[]; at: string; going?: { id: string; tx: string; txIds: string[]; ttl: number; era: string; fallibleIn?: number[] }; done?: string }
+/** The record of a payment. going: the one transaction there is for it. done: the id it landed under. also (I404): those that other devices made for this very payment before any of them knew of the others; never sent from here. */
+interface Payment { v: 1; paymentId?: string; outputs?: TransferOutput[]; at: string; going?: Sent; done?: string; also?: Sent[] }
+interface Sent { id: string; tx: string; txIds: string[]; ttl: number; era: string; fallibleIn?: number[] }
+const sents = (p: Payment): Sent[] => [...(p.going ? [p.going] : []), ...(p.also ?? [])];
 /**
  * Vault record 'payments', this device's own (no backup has it). gone: the ones that never landed, until the person was told (as I145). unsent: by
  * place, the transaction that was made here and is with nobody yet: written down before the payment's record names it, and taken out
@@ -120,7 +124,7 @@ const same = (a: readonly TransferOutput[], b: readonly TransferOutput[]) => H(p
 /** I371: the record of a payment that is made: it stays for good (nothing is paid twice), and is not written again. */
 export const isPaid = (privateStateId: string, x: unknown): boolean => privateStateId === PAYMENT && (x as Payment | null)?.v === 1 && (x as Payment).done !== undefined && (x as Payment).going === undefined;
 /** I399: does `all` have everything that `part` has? The payment that is made there is made here by the same transaction; the one under way there made it here, or is under way here too. */
-const covers = (all: Payment | null, part: Payment | null): boolean => all?.v === 1 && part?.v === 1 && (part.done !== undefined ? all.done === part.done : !part.going || (all.done !== undefined ? part.going.txIds.includes(all.done) : !!all.going && part.going.txIds.every((t) => all.going!.txIds.includes(t))));
+const covers = (all: Payment | null, part: Payment | null): boolean => all?.v === 1 && part?.v === 1 && (part.done !== undefined ? all.done === part.done : all.done !== undefined ? !sents(part).length || sents(part).some((g) => g.txIds.includes(all.done!)) : sents(part).every((g) => g.txIds.every((t) => sents(all).some((x) => x.txIds.includes(t)))));
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
 
 export function createTransfers(d: TransferDeps) {
@@ -143,7 +147,7 @@ export function createTransfers(d: TransferDeps) {
     /** The chain shows it. The bytes are not needed any more; who got what stays (I186). */
     set: async () => { await vault.update<Payment>(address, PAYMENT, (p) => {
       if (p?.done !== undefined) return p;
-      const { going, ...rest } = p ?? { v: 1 as const, at: '' }; // (the vault was cleared and the journal was not: paid all the same)
+      const { going, also: _also, ...rest } = p ?? { v: 1 as const, at: '' }; // (the vault was cleared and the journal was not: paid all the same)
       return { ...rest, done: going?.txIds[0] ?? '' };
     }); },
   });
@@ -186,6 +190,7 @@ export function createTransfers(d: TransferDeps) {
     try { return await g.reconcile({ deadlineMs: 20_000 }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; }
   }
+  const entryOf = (address: string, p: Payment, x: Sent) => ({ key: keyAt(address), id: x.id, contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, phase: 'submitted', txIds: x.txIds, ttl: new Date(x.ttl).toISOString(), era: x.era, ...(x.fallibleIn ? { fallibleIn: x.fallibleIn } : {}), createdAt: p.at, updatedAt: p.at }) as unknown as JournalEntry;
   /** The record's transaction as an open entry of this device's journal, if it is not one: it came with a backup, or the page died right after the record was written. */
   const enter = async (g: ReturnType<typeof guardOf>, address: string, p: Payment) => {
     const { id, txIds, ttl, era, fallibleIn } = p.going!;
@@ -271,6 +276,13 @@ export function createTransfers(d: TransferDeps) {
       if (was?.going) { try { await enter(g, address, was); } catch (error) { was = await here(); if (was?.done === undefined) throw error; } }
       const mine = async () => (await reconcile(g)).find((r) => r.key === key), before = await mine(); was = await here();
       if (was?.done !== undefined) { if (before?.entry && before.journal !== 'removed') await tell(key, before.entry.id); return paid(was); }
+      // I404: another device made a transaction of its own for this payment: while that one can land, nothing goes from here, neither the one of this device again nor a new one
+      if (was?.also?.length) {
+        const fates = await Promise.all(was.also.map(async (x) => ({ x, fate: await d.fate(entryOf(address, was!, x)) }))), there = fates.find((f) => f.fate === 'landed'), open = fates.filter((f) => f.fate === 'open').map((f) => f.x);
+        was = await vault.update<Payment>(address, PAYMENT, (p) => { if (!p || H(p) !== H(was)) throw new NotSentError('call-guard/start: the record of this payment changed; not sent'); const { also: _also, going, ...rest } = p; return there ? { ...rest, done: there.x.txIds[0] } : { ...rest, ...(going ? { going } : {}), ...(open.length ? { also: open } : {}) }; }).then(() => here());
+        if (was?.done !== undefined) return paid(was);
+        if (was?.also?.length) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payElsewhere'), sendAgain: false }, named('PaymentOpenError', 'two devices each made this payment, and either transaction can still land; nothing was sent'));
+      }
       // I184: only a transaction the chain shows can never land makes room for another one
       const open = before !== undefined && before.outcome !== 'dropped';
       if (open && (before.outcome !== 'pending' || before.reason === 'invariant' || !was?.going)) {
@@ -323,6 +335,12 @@ export function createTransfers(d: TransferDeps) {
     /** There is a record of this payment here: it may be under way, or paid. (Or it was only made: then hold() stops it.) */
     begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
     /** Two devices each have a record of this payment (I399). keeps: the other one's brings nothing. yields: the one here has nothing more than the other one, or is of a payment that never went: the other one counts. */
+    /** I404: each of the two has a transaction of its own under way for this one payment. There is nothing for a person to choose: the record here takes the other one in. false: it is not so. */
+    both: async (address: string, here: unknown, there: unknown): Promise<boolean> => {
+      const a = here as Payment | null, b = there as Payment | null; if (a?.v !== 1 || b?.v !== 1 || a.done !== undefined || b.done !== undefined || !a.going || !b.going || !a.outputs || !b.outputs || !same(a.outputs, b.outputs)) return false;
+      const more = sents(b).filter((x) => !sents(a).some((y) => x.txIds.every((t) => y.txIds.includes(t)))); let put = false;
+      await vault.update<Payment>(address, PAYMENT, (p) => { put = !!p && H(p) === H(a); return put ? { ...p!, also: [...(p!.also ?? []), ...more] } : p!; }); return put;
+    },
     keeps: (here: unknown, there: unknown): boolean => covers(here as Payment | null, there as Payment | null),
     yields: async (address: string, here: unknown, there: unknown): Promise<boolean> => { const p = here as Payment | null; return (covers(there as Payment | null, p) && !covers(p, there as Payment | null)) || (p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id); },
     async transfer(spec: TransferSpec, w?: Waits): Promise<TransferOutcome> {

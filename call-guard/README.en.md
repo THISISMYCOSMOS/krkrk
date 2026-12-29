@@ -85,7 +85,7 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 
 **Recognising the same request**
 - Only on this device, in this journal, with the same arguments. With a new random number or the time in the arguments, every press looks like another request (limit 27).
-- If the wallet answers "refused" and that transaction still lands more than 30 seconds later, it and the second press can both land. You are told when that happens (limit 21).
+- If the wallet answers "refused" and that transaction still lands more than 30 seconds later, it and a new transaction made since can both land (the same request pressed again on the same device is mostly the same transaction, so it is done once). You are told when that happens (limit 21).
 - If something must not happen twice, make the contract refuse it too.
 
 **What the app does**

@@ -3,7 +3,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
-import { NAME, THREE, Together, record, room, said, SPEC, type Opened } from './together.fixture.ts';
+import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } from './together.fixture.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -59,6 +59,27 @@ test('I401 a request of this device is saved here, and the app wrote the state s
   const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(undefined, { hooks: { bytes: true } }), code = await w.p.ready(a), ca = await room(a, { fresh: true }); await wait(40);
   assert.match(said(await ca.callTx.reveal(9n) as any), /^waiting/); await wait(100); const b = (await w.other(code, { hooks: { bytes: true } })); assert.ok(b.r.ok); b.s.stop(); w.lands(); await a.recover(); await wait(100);
   const at = a.vault.forContract(SPEC.contractAddress), id = SPEC.privateStateId!, x: any = await at.get(id); assert.equal(x.votes, 1); await at.set(id, { ...x, note: 'mine' }); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code); assert.equal((await at.get(id) as any).note, 'mine'); a.stop();
+});
+/** One payment, pressed on two devices that did not know of one another; the wallet of the first refused its transaction. */
+async function twoPay() {
+  const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const ways: any = {}, a = await w.open(undefined, { ways }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(100); const { data } = w.p.shelf, put = (l: [string, any][]) => { data.clear(); for (const [k, v] of l) data.set(k, v); };
+  const o = await w.other(code, { ways: {} }), b = o.s; assert.ok(o.r.ok); await wait(200); const before = [...data], press = async (s: Opened) => said(await after(() => pay(s)) as any);
+  assert.match(await press(b), /^waiting/); await wait(200); const theirs = [...data]; put(before); assert.ok((await a.takeOver()).ok); await wait(100);
+  ways.submit = 'refused'; assert.match(await press(a), /^refused/); ways.submit = undefined; await wait(200); put(theirs);
+  return { w, a, b, press, back: () => put(theirs) };
+}
+test('I404 two devices each made a transaction for the same payment: nobody is asked for a side, nothing goes while the other one can land, and it is paid once', async () => {
+  const { w, a, b, press } = await twoPay(), t = await a.takeOver(); assert.ok(t.ok, t.advice.code); const n = w.d.handed.length;
+  for (let i = 0; i < 3; i++) { assert.equal(await press(a), 'waiting previous-call-open'); await wait(100); } assert.equal(w.d.handed.length, n, 'it went beside the other one');
+  w.lands(); await wait(300); assert.match(await press(a), /^already-done/); assert.equal(w.bob(), 5n, 'paid twice'); a.stop(); b.stop();
+});
+test('I404 the other one can never land any more: this device pays, once', async () => {
+  const { w, a, b, press } = await twoPay(); assert.ok((await a.takeOver()).ok); assert.equal(await press(a), 'waiting previous-call-open');
+  edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); w.later(false); let r = ''; for (let i = 0; i < 4 && r !== 'ok'; i++) { r = await press(a); await wait(100); } assert.equal(r, 'ok'); assert.equal(w.bob(), 5n); a.stop(); b.stop();
+});
+test('I399, I404 the other device saw its transaction for that payment land: this one, which knew of it, takes that over and nobody is asked', async () => {
+  const { w, a, b, press, back } = await twoPay(); assert.ok((await a.takeOver()).ok); await wait(200); back(); w.lands(); await b.recover(); await wait(300); assert.ok((await record(b, '(payment)') as any).done, 'it saw it'); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code);
+  assert.ok((await record(a, '(payment)') as any).done); assert.match(await press(a), /^already-done/); assert.equal(w.bob(), 5n); a.stop(); b.stop();
 });
 
 let failed = 0; for (const [name, fn] of tests) if (!process.argv[2] || name.includes(process.argv[2])) try { await fn(); console.log(`ok ${name}`); } catch (e: any) { failed++; console.log(`RED ${name}: ${String(e?.stack ?? e).slice(0, 700)}`); }

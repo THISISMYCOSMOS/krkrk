@@ -244,6 +244,10 @@ const MUTATIONS: Mutation[] = [
   one('TF3', 'I399', '두 기기가 모두 아는 단계 때문에 갈라졌다고 물음', ['test/parted.unit.ts I399'], 'start/steps.ts', "all.going.some((x) => x.id === g.id && ", "all.going.some((x) => x.id === '' && "),
   one('TF4', 'I400', '두 기기가 만든 같은 단계를 둘 다 보냄', ['test/parted.unit.ts I400'], 'start/steps.ts', "if (both.length > 1) return stop(", "if (both.length > 9) return stop("),
   one('TF5', 'I401', '이 기기가 지나온 요청을 백업에만 있다고 봄', ['test/parted.unit.ts I401'], 'start/sides.ts', "!r.passedHashes?.includes(h) && ", ""),
+  one('UF1', 'I404', '두 기기가 저마다 만든 결제를 두고 어느 쪽을 쓸지 물음', ['test/parted.unit.ts I404'], 'start/backup.ts', " || await d.both({ contractAddress: r.target!.contractAddress, privateStateId: id! }, s.device, s.backup)", ""),
+  one('UF2', 'I404', '다른 기기의 결제가 들어올 수 있는데 이 기기의 것을 보냄', ['test/parted.unit.ts I404'], 'start/transfer.ts', "if (was?.also?.length) return no(", "if (was?.also?.length && false) return no("),
+  one('UF3', 'I399', '결제가 끝난 것을 본 쪽이 가는 중이던 기록을 다 가졌다고 보지 않음', ['test/parted.unit.ts the other device saw'], 'start/transfer.ts', "sents(part).some((g) => g.txIds.includes(all.done!))", "false"),
+  one('UF4', 'I403', '앞선 다른 요청이 들어갔다는 말을 이번 요청의 것처럼 함', ['test/say.unit.ts 6'], 'start/advice.ts', "s.sameRequest === false ? saying(show('double-landing', c), 'twiceOther', c)", "false ? saying(show('double-landing', c), 'twiceOther', c)"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];
