@@ -31,7 +31,7 @@ const KNOWN: [string, RegExp][] = [
   ['F3 steps: "already done" of one step, and the others are not', /^steps \S+ \(\d+\) said "\S+" \(already done\)/],
   ['F4 takeOver: a time that slides on, while a request waits for an OK', /was to be decided by a time that is over/],
   ['F5 restoreBackup() rejects without a sentence when the store cannot be read', /^restore threw without a sentence: UnknownError: Internal error: the read failed/],
-  ['F7 "backup-first: not sent", and another device sent it on from the backup', /said "(backup-first|changed-elsewhere)" \(not sent\), and its transaction/],
+  ['F7 "backup-first: not sent", and another device sent it on from the backup', /said "(backup-first|changed-elsewhere|not-sent)" \(not sent\), and its transaction \S+ was handed over by another device$/],
   ['F8 a device whose clock is more than the TTL behind: "did not land, try again" for ever, and no word of the clock', /^a dead end: .*is not done: .*(did-not-land|authority-not-replaced|node-refused).*minutes behind\)$/],
   ['F9 once(): "if you did it on another device, restore a backup made there", and it was this device', /said "done-elsewhere", and it was done on this device$/],
 ];

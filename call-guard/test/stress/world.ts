@@ -75,7 +75,7 @@ class TabLevel extends MemoryLevel<string, string> {
 const journalOf = (tab: Tab, raw: JournalStore): JournalStore => ({
   create: (e: any) => tab.do_('journal', 'write', () => raw.create(e), `create ${e.phase}`), put: (e: any) => tab.do_('journal', 'write', () => raw.put(e), `put ${e.landed ? 'landed' : e.refused ? 'refused' : e.phase}`), remove: (k: string, id?: string) => tab.do_('journal', 'write', () => raw.remove(k, id), 'remove'),
   get: (k: string) => tab.do_('journal', 'read', () => raw.get(k)), list: () => tab.do_('journal', 'read', () => raw.list()), tag: (t: string) => tab.do_('journal', 'look', () => raw.tag!(t)),
-  ...(raw.onRemoved ? { onRemoved: (fn: () => void) => raw.onRemoved!(() => { if (!tab.dead) fn(); }) } : {}), ...(raw.reopenable ? { reopenable: (...a: any[]) => tab.do_('journal', 'look', () => (raw.reopenable as any)(...a)) } : {}),
+  ...(raw.onRemoved ? { onRemoved: (fn: () => void) => raw.onRemoved!(() => { if (!tab.dead) here.run({ tab }, fn); }) } : {}), ...(raw.reopenable ? { reopenable: (...a: any[]) => tab.do_('journal', 'look', () => (raw.reopenable as any)(...a)) } : {}),
 }) as JournalStore;
 
 /** Where one person's backups are, for all of that person's devices. */
@@ -122,6 +122,7 @@ export class Tab {
   /** One await that reaches the outside. look: it reads nothing that can fail. */
   async do_<T>(place: string, kind: 'read' | 'write' | 'look', fn: () => T | Promise<T>, what = place): Promise<T> {
     await this.step(`${what}`); const w = this.world;
+    const slow = kind !== 'look' && place !== 'shelf' ? w.take('io-slow', this, place) : undefined; if (slow) { await wait(slow.x!); if (this.dead) await never(); }
     if (kind === 'read' && w.take('io-read', this, place)) throw eio('read');
     if (kind === 'write' && place !== 'shelf') { if (w.take('disk-full', this)) throw quota(); if (w.take('io-write', this, place)) throw eio('write'); if (w.take('io-after', this, place)) { await fn(); throw eio('write'); } }
     const r = await fn(); if (this.dead) return never(); return r;
@@ -136,14 +137,16 @@ export class Tab {
 /** The app as it was before call-guard/start: createCallGuard with a store and a journal of its own, open in a tab of the same browser. */
 export class OldApp {
   state: any; key: any; journal = new MemoryJournalStore(); box: Box; guard: any; at: string; tab: Tab;
-  constructor(box: Box, at: string, state: any, key: any) {
+  /** It was made without a scope, as the first versions were. */ plain: boolean;
+  constructor(box: Box, at: string, state: any, key: any, plain = false) {
+    this.plain = plain;
     this.box = box; this.at = at; this.state = state; this.key = key; this.tab = undefined!; this.open();
   }
   /** The app of before, opened (again). */
   open() {
     const { box } = this, tab = this.tab = new Tab(box, 99); box.tabs = box.tabs.filter((t) => t !== tab); const w = box.who.world;
     const store = { forContract: () => ({ get: async () => structuredClone(this.state), set: async (_: string, v: any) => { this.state = structuredClone(v); } }), setContractAddress() {} };
-    this.guard = here.run({ tab }, () => createCallGuard({ ...w.providers(tab), privateStateProvider: store } as any, { journal: this.journal, liveness: pageLiveness(box.locks.for(tab)), scope: box.who.account, scopeNow: async () => box.who.account, indexerUri: URI, sdk: w.sdk(tab) as any } as any));
+    this.guard = here.run({ tab }, () => createCallGuard({ ...w.providers(tab), privateStateProvider: store } as any, { journal: this.journal, liveness: pageLiveness(box.locks.for(tab)), ...(this.plain ? {} : { scope: box.who.account, scopeNow: async () => box.who.account }), indexerUri: URI, sdk: w.sdk(tab) as any } as any));
   }
   /** What the docs ask of an app that moves over: what the version before left open is ended with it (I280). */
   async end() { this.tab.kill(); if (!(await this.journal.list()).entries.length) return; this.open(); const w = this.box.who.world; w.say(`the old app on d${this.box.n} is opened once more, and ends what it had begun`); for (let i = 0; i < 16; i++) { const rs = await here.run({ tab: this.tab }, () => this.guard.reconcile()).catch(() => []); for (const r of rs as any[]) if (r.outcome === 'stored') await here.run({ tab: this.tab }, () => this.guard.acknowledge(r.key, { id: r.entry?.id })).catch(() => {}); if (!(await this.journal.list()).entries.length) break; await wait(60_000); } this.tab.kill(); }
@@ -179,7 +182,7 @@ export class World {
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {
-    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x); this.beside(tab, x);
+    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x); this.beside(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) throw NODE[k](); this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
@@ -266,5 +269,5 @@ export const T = (t: Tab) => `d${t.box.n}.${t.n}${t.dead ? '(dead)' : ''}`, CIRC
 globalThis.fetch = (async (u: any, i: any) => { const t = here.getStore()?.tab; if (!t) throw new TypeError('fetch failed: nobody asks'); return t.world.fetch(String(u), i); }) as any;
 /** BroadcastChannel of the one browser a tab is in, on the virtual clock. */
 const channels = new Map<string, Set<any>>();
-(globalThis as any).BroadcastChannel = class { onmessage: any = null; key: string; constructor(name: string) { this.key = `${here.getStore()?.tab?.box.n}:${name}`; let s = channels.get(this.key); if (!s) channels.set(this.key, s = new Set()); s.add(this); } postMessage(data: unknown) { for (const c of channels.get(this.key) ?? []) if (c !== this) setTimeout(() => c.onmessage?.({ data }), 0); } close() { const s = channels.get(this.key); s?.delete(this); if (!s?.size) channels.delete(this.key); } };
+(globalThis as any).BroadcastChannel = class { onmessage: any = null; of = { tab: here.getStore()?.tab }; key: string; constructor(name: string) { this.key = `${here.getStore()?.tab?.box.n}:${name}`; let s = channels.get(this.key); if (!s) channels.set(this.key, s = new Set()); s.add(this); } postMessage(data: unknown) { for (const c of channels.get(this.key) ?? []) if (c !== this) setTimeout(() => here.run(c.of, () => c.onmessage?.({ data })), 0); /* (it runs in the tab that hears it) */ } close() { const s = channels.get(this.key); s?.delete(this); if (!s?.size) channels.delete(this.key); } };
 export const newIdb = () => { const { IDBFactory } = createRequire(import.meta.url)('fake-indexeddb'); return new IDBFactory(); };
