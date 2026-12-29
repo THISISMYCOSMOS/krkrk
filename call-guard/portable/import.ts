@@ -23,7 +23,7 @@ import { keyring, type Keys } from './official.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { leadsTo, refusedOnly, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
-import { relation, oneStep, position, type Relation } from './relation.ts';
+import { relation, oneStep, position, further, onlyConverted, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
 import { pointFields, type Expect, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
 
@@ -305,7 +305,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     // again, or two devices parted from one backup) can hold the same hash on another branch: position() is diverged or
     // unknown there, and the carried call would move this device's own history. Same hash + carried entry is carried
     // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
-    const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
+    const data = slot.kind === 'state' && !slot.privateStateId.startsWith('(') && d !== null, ahead = data && r0 === 'diverged' ? further(d, b) : null; // (I411; a record of the start path says itself which of the two has all: start/backup.ts)
+    const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : ahead ?? (data && r0 === 'older' && entry && !open.has(slot.key) && onlyConverted(d, b) && ![entry, ...asides].some((e) => d.past?.some((x) => x.endsWith(` ${e.id}`))) ? 'newer' : r0); // I412
     const still = goesOn(r0), busy = still && !away ? null : busyWhy(slot.key, pair, entry, asides); if (still) { calls = false; asides = []; }
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };

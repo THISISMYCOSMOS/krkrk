@@ -20,7 +20,8 @@
 - 체인에 있는 것과 비공개 상태에 있는 것이 같아요. 백업을 새 기기에서 열어도 같아요.
 - 한 번 바란 일은 한 번만 됐어요. 두 번이 허락되는 때는 `docs/LIMITS.md`와 `docs/status/not-done.ts`에 적힌 것뿐이고, 그 번호(P2, P5, P6, P8, P9, P26, P35, L20)로 세어 결과에 보여요.
 - 틀린 "저장됐어요", "보내지 않았어요", "바뀐 게 없어요"가 없어요. 약속한 시간 안에 답해요.
-- "갈라졌어요"는 정말 갈라졌을 때만 말해요. 두 쪽이 가진 것을 `sides.ts`가 직접 읽어서 견줘요(I399).
+- "갈라졌어요"는 정말 갈라졌을 때만 말해요. 두 쪽이 가진 것을 `sides.ts`가 직접 읽어서 견줘요(I399). 두 거래로 한 같은 일은 값 둘로 봐요.
+- 제품이 알 수 없어서 물은 것은 "needless question"으로 따로 세어 비율과 함께 보여 줘요(I414). 두 답을 다 해 보고, 답이 안 되거나 데이터를 잃으면 빨강이에요. 기기 2~4대 이야기 327개(씨앗 680001, 680301)에서 0번이었어요. 두 기기가 같은 값에 닿게 만든 이야기 197개에서도 0번이라, 이 갈래는 아직 진짜로 걸린 적이 없어요.
 - 막다른 길이 없어요. 남은 잠금, 아무도 받지 않은 오류, 디스크에 그대로 적힌 비공개 값도 없어요.
 
 빨간 이야기는 사건을 빼 가며 줄여서 보여 줘요.
@@ -32,7 +33,7 @@ node test/stress/chaos.ts --story '<json>' --verbose                    # 하나
 node test/stress/chaos.ts --found                                       # 찾은 결함이 아직 있는지
 ```
 
-찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F35)로 있어요(`docs/fixes/p-press.md`, `p-back.md`, `q-press.md`, `q-dev.md`, `r-dev.md`, `s-fix.md`, `t-fix.md`, `u-fix.md`, `v-fix.md`). 고친 것은 `--found`에서 `gone`이에요. F6만은 막은 것이 아니라 말해 주는 것이에요(I384). `chaos.ts`의 `KNOWN`은 비어 있어서, 남은 결함은 모두 빨강이에요.
+찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F39)로 있어요(`docs/fixes/p-press.md`, `p-back.md`, `q-press.md`, `q-dev.md`, `r-dev.md`, `s-fix.md`, `t-fix.md`, `u-fix.md`, `v-fix.md`, `v-judge.md`). 고친 것은 `--found`에서 `gone`이에요. F6만은 막은 것이 아니라 말해 주는 것이에요(I384). `chaos.ts`의 `KNOWN`은 비어 있어서, 남은 결함은 모두 빨강이에요.
 
 ## 이 시험이 볼 줄 아는지 (`plants.ts`)
 
