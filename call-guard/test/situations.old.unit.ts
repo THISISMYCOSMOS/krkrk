@@ -52,11 +52,11 @@ const cut = async (d: Dev, s: any, press: any) => {
 };
 const ROWS: Record<string, (c: Cell, d: Dev) => Promise<any>> = {
   async call(c, d) { const x = await beside(c, d, SPEC), r = await x.c.callTx.vote(1n); assert.ok(r.ok, code(r)); c.say(code(r)); await saved(x.s, 1); assert.equal(d.went(), 1); return x.s; },
-  async plain(c, d) { // and once it has joined, the store does not lock it out again, option or not (I461)
+  async plain(c, d) { // and once it has joined, the store does not lock it out again, option or not (I491)
     const x = await beside(c, d, PLAIN), r = await x.c.callTx.vote(1n); assert.ok(r.ok, code(r)); c.say(code(r)); assert.equal(d.went(), 1); await x.s.close(); const s = await d.open(), j = await s.join(PLAIN); assert.ok(j.ok, j.advice?.text); c.say('(joined again)'); return s; },
   async batch(c, d) { const x = await beside(c, d, SPEC), r = await x.c.batch([{ circuit: 'vote', args: [1n] }, { circuit: 'reveal', args: [2n] }]); assert.ok(r.ok, code(r)); c.say(code(r)); assert.equal(d.went(), 1); return x.s; },
   async deploy(c, d) { const s = await d.open(); await stopped(c, s, SPEC); const r = await s.deploy({ ...DEPLOY, args: [] }); assert.ok(r.ok, code(r)); c.say(code(r)); assert.equal(d.went(), 1); return s; },
-  async key(c, d) { // it needs no joining; the key the contract takes is in the old store, and the sentence says so (I462)
+  async key(c, d) { // it needs no joining; the key the contract takes is in the old store, and the sentence says so (I492)
     const s = await d.open(), r = await s.replaceAuthority({ contractAddress: ADDR, compiledContract: SPEC.compiledContract }); assert.ok(!r.ok); assert.equal(r.status, 'needs-person'); assert.equal(r.error.name, 'OldStoreError', r.advice.text); assert.equal(d.went(), 0); c.say(code(r)); return s; },
   async pay(c, d) { const s = await d.open(); await stopped(c, s, SPEC); const r = await s.transfer({ paymentId: 'p', outputs: [{ kind: 'unshielded', type: NIGHT, value: 5n, recipient: 'bob' }] }); assert.ok(r.ok, code(r)); c.say(code(r)); assert.equal(d.bank.got('bob'), 5n); return s; },
   async steps(c, d) { const x = await beside(c, d, SPEC), r = await x.c.steps('both', { a: (k: any) => k.callTx.vote(1n), b: (k: any) => k.callTx.reveal(2n) }); assert.ok(r.ok, code(r)); c.say(code(r)); assert.equal(d.went(), 2); return x.s; },

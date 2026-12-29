@@ -158,7 +158,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨. 브라우저가 파일을 끝까지 못 읽었을 때도 이 코드인데, 문장은 손상됐다고 하지 않아요(I359) | `show` | – |
 | `backup-code-typo` | `restoreBackup`: 복구 코드의 오타 | `show` | – |
 | `backup-code-other` | `restoreBackup`: 코드는 바르지만 이 파일의 것이 아니거나 파일이 손상됨 | `show` | – |
-| `backup-other-account` | `restoreBackup`: 다른 계정의 파일. 지갑 없이 쓰는 앱이 새 기기에서 새 키를 만들었을 때도 이것이에요(I463) | `show` | – |
+| `backup-other-account` | `restoreBackup`: 다른 계정의 파일. 지갑 없이 쓰는 앱이 새 기기에서 새 키를 만들었을 때도 이것이에요(I493) | `show` | – |
 | `backup-other-network` | `restoreBackup`: 다른 망, 또는 다시 시작하기 전 망의 파일 | `show` | – |
 
 ## 설치에서 알아 둘 것

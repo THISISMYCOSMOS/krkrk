@@ -79,11 +79,11 @@ const rowsOf = (idb: IDBFactory, name: string, most?: number) => new Promise<str
   } catch { end(null); }
 });
 /**
- * I460: which names need no look: those this version gave this app here (each time it began anew has its own: aside.ts), and those 0.1.x gave to an app of this very name, for which the start stopped already
+ * I490: which names need no look: those this version gave this app here (each time it began anew has its own: aside.ts), and those 0.1.x gave to an app of this very name, for which the start stopped already
  * (olderStores). Another name that only looks like them says nothing: an app may have called its own store "votes-call-guard".
  */
 export const ownNames = (name: string, networkId: string) => { const old = [LEVEL(name), `${LEVEL(name)}-journal`], now = baseOf(name, networkId); return (given: string): boolean => { const n = given.replace(/^level-js-/, ''); return old.includes(n) || (n.startsWith(now) && /^(@\d+)?(-[a-z]+)?$/.test(n.slice(now.length))); }; };
-/** I460: a set this version made for another app at the same place, or for another network: it has the secret of the device and a journal, by the names that only the start path gives them. */
+/** I490: a set this version made for another app at the same place, or for another network: it has the secret of the device and a journal, by the names that only the start path gives them. */
 const otherSet = (n: string, all: ReadonlySet<string>) => { const m = /^level-js-(.+-call-guard@.+)$/.exec(n); return !!m && all.has(`call-guard-vault-secret:${m[1]}`) && all.has(`${m[1]}-journal`); };
 /** Browser: what the stores of these names hold of this contract. passed: the names of startAsNewBeside. own: ownNames(). A store of any other name counts only where a row of it names this contract (the app gave it a name and did not say so in oldStores). */
 export async function oldStoresHere(names: readonly string[], at: OldAt, idb: IDBFactory, passed: readonly string[] = [], own: (n: string) => boolean = () => false): Promise<OldFound> {

@@ -1017,7 +1017,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return { ok: false, advice: { ...show('unreadable'), text: found.text ?? SAY[found.here.length ? 'oldStore' : 'oldStoreUnread'][lang] }, error: new OldStoreError(found) };
   };
   /**
-   * I461: a contract without private state leaves nothing here that says "this version uses it" (I56), so the join notes its address. From then on an old store does not stop it, as with a contract whose state
+   * I491: a contract without private state leaves nothing here that says "this version uses it" (I56), so the join notes its address. From then on an old store does not stop it, as with a contract whose state
    * is here: midnight-js itself writes a signing key into its own store for whoever calls it beside cg. The newest 500: one that is not among them is only looked for again.
    */
   const joinedPlain = async (address: string, write = false): Promise<boolean> => { const a = address.toLowerCase().replace(/^0x/, ''); let had = false; await vault.record<string[]>('plain', (c) => { had = !!c?.includes(a); return write && !had ? [a, ...(c ?? [])].slice(0, 500) : undefined; }, { anew: true }); return had; };
@@ -1080,7 +1080,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           let how: Parameters<Begun['end']>[0]; try {
             const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) { how = 'away'; return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() }; }
             const r = await authority.replace(spec, at.pressed, w); how = r.advice.code === 'authority-replaced' ? 'heard' : awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForKey(spec.contractAddress, its, at)); if (asksOn(r)) how = 'away';
-            const old = !r.ok && r.advice.text === SAY.keyNotOpened[lang] ? await inOld({ contractAddress: spec.contractAddress }).catch(() => null) : null; if (old) return { ...r, advice: old.advice, error: old.error }; // I462: "nothing of this contract is here" is not so where the store of the app before has its key
+            const old = !r.ok && r.advice.text === SAY.keyNotOpened[lang] ? await inOld({ contractAddress: spec.contractAddress }).catch(() => null) : null; if (old) return { ...r, advice: old.advice, error: old.error }; // I492: "nothing of this contract is here" is not so where the store of the app before has its key
             return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
           } finally { at.end(how); }
         }, (error) => ({ ok: false, contractAddress: String(spec?.contractAddress).toLowerCase(), ...adviceForError(error, ctx), error }));
