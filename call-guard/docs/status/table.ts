@@ -24,8 +24,8 @@ export const NEVER: Never[] = [
   { path: 'b', rows: ['first'], cols: NOTHING_SENT, why: '참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/index.ts :: async joinAsNew(spec' },
   { path: 'n', rows: ['first'], cols: NOTHING_SENT, why: '참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/index.ts :: async joinAsNew(spec' },
   { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요).', at: 'start/index.ts :: deviceSecret' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/index.ts :: new OldStoreError(old)' },
-  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/node.ts :: new OldStoreError(names)' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/index.ts :: new OldStoreError(found)' },
+  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/index.ts :: new OldStoreError(found)' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
@@ -55,7 +55,7 @@ export const EXTRA: Record<string, { what: string; test: string; line: string } 
   'x.api.resolve': { what: '오래된 확인창의 `resolve()`가 새 거래를 덮지 않음', test: 'test/settle.unit.ts', line: 'resolve' },
   'x.api.block1': { what: '블록 1을 모르는 인덱서', test: 'test/silent.unit.ts', line: 'no block 1 yet' },
   'x.api.open': { what: '`open()`: 같은 id의 다른 거래, 바탕 없는 항목', test: 'test/told.unit.ts', line: 'open({ id }) with the id of a call that landed' },
-  'x.start.old': { what: '앱이 전에 쓰던 데이터가 있으면 시작하지 않음(브라우저). 잠김, 빔, 남의 것, 못 읽음도 봄', test: 'test/before.unit.ts', line: 'I388 browser: the store of midnight-js under its own name' },
+  'x.start.old': { what: '앱이 전에 이 계약에 쓰던 데이터가 있으면 참여하지 않음(브라우저). 같은 주소의 다른 앱 것은 안 막음. 잠김, 빔, 못 읽음도 봄', test: 'test/before.unit.ts', line: 'I388 browser: the store of midnight-js under its own name' },
   'x.start.old-node': { what: '같은 것, Node', test: 'test/before.unit.ts', line: 'I388 Node: the folder midnight-js makes' },
   'x.api.kdf': { what: '복구 때 키 유도 횟수(걸리는 시간)', test: 'test/backup-first.unit.ts', line: 'I160: one key derivation per account' },
 };

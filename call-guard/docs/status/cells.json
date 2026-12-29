@@ -148,8 +148,8 @@
   },
   "b.call.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.call.v-silent": {
    "status": "kept",
@@ -350,8 +350,8 @@
   },
   "b.plain.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.plain.v-silent": {
    "status": "kept",
@@ -553,8 +553,8 @@
   },
   "b.batch.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.batch.v-silent": {
    "status": "kept",
@@ -755,8 +755,8 @@
   },
   "b.deploy.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.deploy.v-silent": {
    "status": "kept",
@@ -957,8 +957,8 @@
   },
   "b.key.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.key.v-silent": {
    "status": "kept",
@@ -1159,8 +1159,8 @@
   },
   "b.pay.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.pay.v-silent": {
    "status": "kept",
@@ -1362,8 +1362,8 @@
   },
   "b.steps.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.steps.v-silent": {
    "status": "kept",
@@ -1565,8 +1565,8 @@
   },
   "b.backup.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.backup.v-silent": {
    "status": "kept",
@@ -1768,8 +1768,8 @@
   },
   "b.restore.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.restore.v-silent": {
    "status": "kept",
@@ -1964,8 +1964,8 @@
   },
   "b.first.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.first.v-silent": {
    "status": "never",
@@ -2165,8 +2165,8 @@
   },
   "b.recover.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.recover.v-silent": {
    "status": "kept",
@@ -2368,8 +2368,8 @@
   },
   "b.result.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.result.v-silent": {
    "status": "kept",
@@ -2575,8 +2575,8 @@
   },
   "b.cancel.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.cancel.v-silent": {
    "status": "kept",
@@ -2780,8 +2780,8 @@
   },
   "b.docs.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(old)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "b.docs.v-silent": {
    "status": "kept",
@@ -2983,8 +2983,8 @@
   },
   "n.call.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.call.v-silent": {
    "status": "kept",
@@ -3186,8 +3186,8 @@
   },
   "n.plain.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.plain.v-silent": {
    "status": "kept",
@@ -3390,8 +3390,8 @@
   },
   "n.batch.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.batch.v-silent": {
    "status": "kept",
@@ -3593,8 +3593,8 @@
   },
   "n.deploy.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.deploy.v-silent": {
    "status": "kept",
@@ -3796,8 +3796,8 @@
   },
   "n.key.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.key.v-silent": {
    "status": "kept",
@@ -3999,8 +3999,8 @@
   },
   "n.pay.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.pay.v-silent": {
    "status": "kept",
@@ -4203,8 +4203,8 @@
   },
   "n.steps.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.steps.v-silent": {
    "status": "kept",
@@ -4407,8 +4407,8 @@
   },
   "n.backup.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.backup.v-silent": {
    "status": "kept",
@@ -4611,8 +4611,8 @@
   },
   "n.restore.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.restore.v-silent": {
    "status": "kept",
@@ -4807,8 +4807,8 @@
   },
   "n.first.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.first.v-silent": {
    "status": "never",
@@ -5009,8 +5009,8 @@
   },
   "n.recover.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.recover.v-silent": {
    "status": "kept",
@@ -5213,8 +5213,8 @@
   },
   "n.result.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.result.v-silent": {
    "status": "kept",
@@ -5421,8 +5421,8 @@
   },
   "n.cancel.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.cancel.v-silent": {
    "status": "kept",
@@ -5627,8 +5627,8 @@
   },
   "n.docs.s-old": {
    "status": "never",
-   "why": "앱이 전에 쓰던 데이터가 있으면 시작이 멈추고 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/node.ts :: new OldStoreError(names)"
+   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
+   "at": "start/index.ts :: new OldStoreError(found)"
   },
   "n.docs.v-silent": {
    "status": "kept",

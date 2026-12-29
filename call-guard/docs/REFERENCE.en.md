@@ -55,8 +55,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
-| `oldStores` | Names of the stores this app used before. The default name of midnight-js is looked at without being named. Where one holds data, the start is refused (I388, [details](START-DETAILS.en.md#an-app-that-has-users-already)) |
-| `startAsNewBeside` | Names of stores to start new beside, although they hold data. That data is not brought over (I389) |
+| `oldStores` | Names of the stores this app used before. The default name of midnight-js is looked at without being named. Where one holds data of the contract being joined, or that cannot be told, `join()` and `joinAsNew()` stop. A store not named here is not always recognised (I388, [details](START-DETAILS.en.md#an-app-that-has-users-already)) |
+| `startAsNewBeside` | Names of stores to join beside as if they were not there, although they hold data. That data is not brought over (I389) |
 
 The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup (`strict: false`) has `backup: 'behind'`. So does the result of `steps`.
 

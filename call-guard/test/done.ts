@@ -150,6 +150,7 @@ function approved(w: Where): Set<string> { const runs = (w.record(14)?.runs ?? [
 function listHolds(w: Where): string[] {
   const c = CRITERIA[13], items = LIST?.ITEMS; if (!items?.length) return ['docs/status/not-done.ts가 없어요']; const out = LIST!.faults().map((f) => `목록이 틀렸어요: ${f}`), of = (cls: string) => items.filter((i) => i.cls === cls).map((i) => i.id), ok = approved(w);
   if (of('fix').length) out.push(`고칠 것 ${of('fix').length}`); const open = items.filter((i) => i.cls === 'measure' && !measured(w, i.by)).map((i) => i.id); if (open.length) out.push(`재지 않은 것 ${open.length}: ${few(open, 8)}`);
+  const asked = items.filter((i) => i.userApproved === false).map((i) => i.id); if (asked.length) out.push(`될 수 있는 일인데 이번 판에 안 넣기로 한 것을 사용자가 아직 정하지 않았어요: ${few(asked, 8)}`);
   for (const [cls, run, name] of [['no', 'refutation', '"원리로 안 됨"을 반박해 보지 않은 것'], ['later', 'user-approval', '"이번 판에 안 넣음"을 사용자가 승인하지 않은 것']]) { const left = of(cls).filter((id) => !ok.has(id)); if (left.length) out.push(`${name} ${left.length}`); out.push(...missing(w, c, [{ run, want: [], with: ['where'] }]).filter((s) => !s.startsWith('기록 없음') || !left.length)); }
   return [...out, ...missing(w, c, ['finder:app', 'finder:sdk'].map((run) => ({ run, want: ['open=0'], deps: [...PRODUCT, ...DOCS] })))];
 }

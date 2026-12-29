@@ -15,7 +15,7 @@
 5. Node에서 `hold()`가 없는 직접 만든 `JournalStore`를 쓰면 `createCallGuard`가 시작하지 않아요. `hold()`를 만들거나, 프로세스를 하나만 띄우는 앱이면 `oneProcess: true`를 적으세요.
 6. 백업 저장소나 고른 폴더가 봉투를 안 받으면 이제 **모든** 요청이 안 나가요(`backup-first`). 전처럼 첫 요청만 기다리게 하려면 `strict: false`를 적으세요(I248).
 7. 시작에 실패했을 때 `show(문장, e.setAside)`로 버튼을 주세요. 데이터를 열 수 없는 기기가 새로 시작할 길이에요(I245).
-8. `join({ adopt })`은 없어졌어요. 적으면 오류로 멈춰요. 앱이 전에 쓰던 저장소에 데이터가 있으면 시작을 멈추고 그렇게 말해요: `oldStores`, `startAsNewBeside`(I388–I390).
+8. `join({ adopt })`은 없어졌어요. 적으면 오류로 멈춰요. 앱이 전에 이 계약에 쓰던 데이터가 기기에 있으면 `join()`과 `joinAsNew()`가 멈추고 그렇게 말해요: `oldStores`, `startAsNewBeside`(I388–I390). 같은 주소의 다른 앱 데이터는 막지 않아요.
 9. `createCallGuard`에 `scopeNow`를 안 주면 콘솔에 한 번 말해요. 지금 계정을 돌려주는 함수를 주면 없어져요(I262).
 10. `cg.keepBackup()`은 없어졌어요. `cg.setUpBackup({ with: 'window' })`이 같은 일을 해요. `onBackupGate`도 없어졌어요: 멈춘 결과의 `advice.code`(`backup-first`)를 세면 돼요.
 

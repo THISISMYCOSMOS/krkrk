@@ -7,7 +7,7 @@ const ROOT = new URL('../../', import.meta.url), text = (f: string) => { const u
 export type Cls = 'fix' | 'measure' | 'no' | 'later';
 /** 'told': it can happen twice or be lost, and the person is told. The other three words mean that nobody would notice. */
 export type Risk = 'loss' | 'double' | 'both' | 'told' | 'none';
-export interface Item { id: string; cls: Cls; risk: Risk; what: string; who: string; sees: string; why: string; src: string[]; told?: string; /** For `measure`: the runs of the big measurement that settle it, as `<criterion>:<run>` of test/done.ts. Once their records hold, it is measured, and this file stays as it was approved. */ by?: string[] }
+export interface Item { id: string; cls: Cls; risk: Risk; what: string; who: string; sees: string; why: string; src: string[]; told?: string; /** 'later' for something that can be lost or done twice, but is told ('told'): only the user can let that pass. false until the user has answered; true is written only with that answer. `npm run done` counts every false. */ userApproved?: boolean; /** For `measure`: the runs of the big measurement that settle it, as `<criterion>:<run>` of test/done.ts. Once their records hold, it is measured, and this file stays as it was approved. */ by?: string[] }
 export const CLASS: Record<Cls, string> = { fix: '고칠 것', measure: '큰 측정이 잴 것', no: '원리로 안 됨', later: '이번 판에 안 넣음' };
 export const RISK: Record<Risk, string> = { loss: '잃을 수 있음', double: '모르게 두 번', both: '잃거나 모르게 두 번', told: '될 수 있지만 말해 줌', none: '없음' };
 
@@ -84,7 +84,8 @@ later('S22', 'none', '한 번 더 멈추거나 한 번 더 말하는 자리들: 
 later('S24', 'none', '비공개 상태를 안 준 배포에서 계약이 상태를 만드는 경우', '그런 계약의 배포자', '`app-config`. 보낸 것 없음', '저장할 이름이 없어요. 앱이 이름을 주면 돼요', ['docs/START-DETAILS.md :: 비공개 상태를 안 준 배포에서']);
 later('S28', 'none', '저절로 다시 보내기', '모두', '사람이 다시 눌러요', '못 해서가 아니라 정한 거예요. 같은 거래를 이어 보내는 것은 안전하고 다시 누르면 그렇게 해요(I170). 하지만 아무도 안 볼 때 지갑 창을 띄우거나 새 거래를 만들지는 않아요', ['I170', 'docs/product/NEXT-FEATURES.md :: 저절로 다시 보내기, 백오프 재시도 도우미']);
 later('S25', 'none', '배포 기록 하나가 깨져서 읽을 수 없으면 그 앱의 새 배포가 모두 막히는 것', '그런 기록이 생긴 배포자', '`unreadable`. 백업이 있으면 확인 버튼으로 새로 시작하고 백업으로 복구하라고 해요. 없으면 앱 운영자에게 알리라고 해요', '깨진 기록이 어느 계약의 것인지 알 수 없어서, 그냥 보내면 계약이 둘 생길 수 있어요. 운영자가 `cg.deployGuard`로 살펴보고 지워요. 호출의 결과와 열쇠가 바뀐 기기는 이제 사람이 넘어갈 수 있어요(I244, I245)', ['I244', 'I245', 'docs/START-DETAILS.md :: 읽을 수 없는 배포 기록이 있으면 새 배포를 막아요', 'docs/START-DETAILS.md :: 사람이 정할 결과를 대신 정하지 않아요', 'docs/LIMITS.md :: 읽을 수 없는 항목이 하나라도 있으면']);
-fix('S34', 'told', '이미 쓰던 앱의 데이터 옮기기: midnight-js의 저장소에 있던 비공개 상태와 서명 키, `createCallGuard`의 일지', 'midnight-js만 쓰거나 `createCallGuard`를 쓰던, 이미 사용자가 있는 앱과 그 사용자', '시작하지 않고 `unreadable`과 문장(I388). 쓴 것과 보낸 것이 없고 예전 판은 그대로 돼요. 앱이 정한 저장소 이름을 `oldStores`에 안 적었으면 `state-missing`', '그런 앱은 0.2.0 시작 길을 못 써요. 개발자가 `startAsNewBeside`로 새로 시작하면 그 사람은 예전 비공개 상태와 서명 키를 이 판에서 못 쓰고, 예전 판이 보낸 것을 또 누르면 두 번 될 수 있어요. 옮기는 길(`adopt`)은 요청과 키를 잃는 자리를 여러 번 만들어서 뺐어요', ['L35', 'I388', 'I389', 'docs/START-DETAILS.md :: 옮겨 오지 않아요']);
+later('S34', 'told', '이미 쓰던 앱의 데이터 옮기기: midnight-js의 저장소에 있던 비공개 상태와 서명 키, `createCallGuard`의 일지', 'midnight-js만 쓰거나 `createCallGuard`를 쓰던, 이미 사용자가 있는 앱과 그 사용자', '앱은 시작하지만 그 계약에 참여할 수 없어요. `join`과 `joinAsNew`가 `unreadable`과 문장을 줘요(I388). 그 계약에 쓴 것과 보낸 것이 없고 예전 판은 그대로 돼요', '그런 사용자는 0.2.0 시작 길로 그 계약을 못 써요. 개발자가 `startAsNewBeside`를 적으면 그 사람은 예전 비공개 상태와 서명 키를 이 판에서 못 쓰고, 예전 판이 보낸 것을 또 누르면 두 번 될 수 있어요. 옮기는 길(`adopt`)은 요청과 키를 잃는 자리를 여러 번 만들어서 뺐어요', ['L35', 'I388', 'I389', 'docs/START-DETAILS.md :: 옮겨 오지 않아요'], '개발자에게 START, REFERENCE의 `startAsNewBeside`'); list.at(-1)!.userApproved = false;
+no('P36', 'both', '앱이 전에 쓰던 저장소를 못 알아보는 자리: 저장소의 이름을 `oldStores`에 안 적었고, 그 저장소가 열리지 않거나, `scope`를 준 `createCallGuard`의 일지뿐이거나, Node에서 `dir`과 프로그램을 켠 자리 밖에 있을 때', '저장소 이름을 스스로 정하고 `oldStores`에 안 적은 앱의 사용자', '`state-missing`. 처음 참여하면 예전 데이터를 두고 새로 시작해요. 예전 저장소는 그대로 있어요', '이름을 안 적었어도 읽을 수 있고 줄에 이 계약이 적혀 있으면 알아봐요(I388). 그 밖의 것은 어느 앱의 것인지 적혀 있지 않아서, 막으면 같은 주소의 다른 앱 때문에 아무나 막혀요', ['I388', 'I390'], 'START의 "지키지 않는 것", REFERENCE의 `oldStores`');
 later('S31', 'none', '`scope` 없이 쓰던 앱이 `scope`를 주기 시작할 때 전의 항목을 저절로 옮기기', '`createCallGuard`를 직접 쓰는 앱(시작 길은 늘 `scope`를 줘요)', '`foreign` 또는 새 호출이 막혀요. 전의 설정으로 `reconcile()`하면 풀려요', '어느 계정의 것인지 적혀 있지 않아요. 잘못 옮기면 다른 계정에 써요', ['L14', 'I27', 'I29']);
 later('S29', 'none', '사람이 정한 암호로 기기의 데이터를 잠그기', '다른 사람과 기기를 함께 쓰는 사람', '없음. 데이터는 암호화돼 있지만 열쇠도 그 브라우저에 있어서, 같은 브라우저 프로필을 여는 사람은 쓸 수 있어요', '암호를 잊으면 데이터도 잃어요. 그래서 묻는 때, 잊었을 때의 길, 백업과의 관계를 함께 정해야 해요', ['L25']);
 later('S26', 'none', '일지가 꼭 필요한 앱이 얼마나 되는지(조사한 26개 중 6개)', '넣을지 고르는 개발자', '없음', '제품의 범위 이야기예요. WHEN-NOT이 언제 필요 없는지 말해요', ['L9', 'docs/WHEN-NOT.md :: 이 부품이 해결하지 않는 것']);
@@ -101,7 +102,8 @@ export function faults(items: readonly Item[] = ITEMS): string[] {
   const out: string[] = [], limits = text('docs/LIMITS.md')!, inv = text('docs/INVARIANTS.md')!, vault = text('vault/README.md')!, seen = new Set<string>(), roots = new Set(ROOTS.map((r) => r.id));
   for (const it of items) {
     if (seen.has(it.id)) out.push(`${it.id} twice`); seen.add(it.id);
-    if (it.cls === 'later' && it.risk !== 'none') out.push(`${it.id}: "${CLASS.later}" for something that can be lost or done twice`);
+    if (it.cls === 'later' && it.risk !== 'none' && !(it.risk === 'told' && it.userApproved !== undefined)) out.push(`${it.id}: "${CLASS.later}" for something that can be lost or done twice`);
+    if (it.userApproved !== undefined && !(it.cls === 'later' && it.risk === 'told')) out.push(`${it.id}: userApproved is only for "${CLASS.later}" of what can happen and is told`);
     if (it.cls === 'no' && ['loss', 'double', 'both'].includes(it.risk) && !it.told) out.push(`${it.id}: nothing says where the person is told`);
     for (const q of it.sees.match(/"[^"]+"/g) ?? []) out.push(`${it.id}: sees quotes ${q}: write the advice code`);
     for (const c of codesOf(it)) if (!sentence(c)) out.push(`${it.id}: no advice code ${c}`);
@@ -124,13 +126,13 @@ export function page(): string {
   const n = (c: Cls) => ITEMS.filter((i) => i.cls === c).length, bad = (c: Cls) => ITEMS.filter((i) => i.cls === c && ['loss', 'double', 'both'].includes(i.risk)).length, esc = (s: string) => s.replaceAll('|', '\\|');
   const out = ['# 안 한 것 (완료 기준 14)', '', '> 이 문서는 `docs/status/not-done.ts`에서 만들어요. 손으로 고치지 마세요: `node docs/status/make.ts`', '',
     '문서, 검토 기록, 코드가 "안 함", "안 만듦", "안 잼", "다음 판", "일부러 정한 동작", "확인 안 한 전제"라고 적은 것을 한 곳에 모았어요. 같은 것은 합쳤어요.', '',
-    '**갈래는 아직 제안이에요.** 만든 쪽이 적었고, "원리로 안 됨"은 다른 쪽이 하나씩 반박해 봐야 하고, "이번 판에 안 넣음"은 사용자의 승인이 있어야 해요. 승인받지 못한 것은 고칠 것이에요. 상태를 잃거나 모르게 두 번 될 수 있는 것은 "이번 판에 안 넣음"일 수 없어요. 기계가 검사해요.', '',
+    '**갈래는 아직 제안이에요.** 만든 쪽이 적었고, "원리로 안 됨"은 다른 쪽이 하나씩 반박해 봐야 하고, "이번 판에 안 넣음"은 사용자의 승인이 있어야 해요. 승인받지 못한 것은 고칠 것이에요. 상태를 잃거나 모르게 두 번 될 수 있는 것은 "이번 판에 안 넣음"일 수 없어요. 될 수 있지만 말해 주는 것은 사용자가 그것을 따로 정해야만 돼요(`userApproved`). 기계가 검사해요.', '',
     '| 갈래(제안) | 개수 | 그중 잃거나 모르게 두 번 될 수 있는 것 |', '|--|--|--|', ...(['fix', 'measure', 'no', 'later'] as Cls[]).map((c) => `| ${CLASS[c]} | ${n(c)} | ${bad(c)} |`), `| 모두 | ${ITEMS.length} | ${(['fix', 'measure', 'no', 'later'] as Cls[]).reduce((a, c) => a + bad(c), 0)} |`];
   const why: Record<Cls, string> = { fix: '어떻게', measure: '지금까지, 재는 곳', no: '왜 안 되나', later: '왜 안 넣나' };
   const intro: Record<Cls, string> = { fix: '심한 것부터예요.', measure: '줄마다 어느 기준의 측정이 재는지 적었어요. 그 기록이 차면 `npm run done`이 잰 것으로 세요. 재서 틀린 것이 나오면 고칠 것이 돼요.', no: '앱 쪽에서는 막을 길이 없다고 보는 것이에요. 잃거나 모르게 두 번 될 수 있으면 미리 말하는 자리를 적었어요.', later: '**사용자 승인을 받을 목록이에요.** 상황표의 "안 지킴"과 함께 한 번에 올려요.' };
   for (const c of ['fix', 'measure', 'no', 'later'] as Cls[]) {
     out.push('', `## ${CLASS[c]} (${n(c)})`, '', intro[c], '', `| # | 무엇 | 누가 | 보이는 것 | 잃음·두 번 | ${why[c]} | 나온 곳 |`, '|--|--|--|--|--|--|--|');
-    for (const i of ITEMS.filter((x) => x.cls === c)) out.push(`| ${i.id} | ${esc(i.what)} | ${esc(i.who)} | ${esc(i.sees)} | ${RISK[i.risk]} | ${esc(i.why)}${i.by ? `. 재는 곳: ${i.by.map((b) => `${b.split(':')[0]}번 ${b.slice(b.indexOf(':') + 1)}`).join(', ')}` : ''}${i.told ? `. 미리 말하는 곳: ${esc(i.told)}` : ''} | ${i.src.map(src).filter((s, k, a) => a.indexOf(s) === k).map(esc).join(', ')} |`);
+    for (const i of ITEMS.filter((x) => x.cls === c)) out.push(`| ${i.id} | ${esc(i.what)} | ${esc(i.who)} | ${esc(i.sees)} | ${RISK[i.risk]}${i.userApproved === undefined ? '' : i.userApproved ? '. 사용자가 정함' : '. **사용자가 아직 정하지 않음**'} | ${esc(i.why)}${i.by ? `. 재는 곳: ${i.by.map((b) => `${b.split(':')[0]}번 ${b.slice(b.indexOf(':') + 1)}`).join(', ')}` : ''}${i.told ? `. 미리 말하는 곳: ${esc(i.told)}` : ''} | ${i.src.map(src).filter((s, k, a) => a.indexOf(s) === k).map(esc).join(', ')} |`);
   }
   out.push('', '## 권고 코드의 문장', '', '| 코드 | 사람이 보는 문장 |', '|--|--|', ...[...new Set(ITEMS.flatMap(codesOf))].sort().map((c) => `| \`${c}\` | ${esc(sentence(c) ?? '')} |`));
   return `${out.join('\n')}\n`;
