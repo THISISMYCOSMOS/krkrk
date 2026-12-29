@@ -253,6 +253,9 @@ const MUTATIONS: Mutation[] = [
   one('XF3', 'I417', '준비하는 동안 끈 백업을 준비됐다거나 저장소가 답하지 않는다고 말함', ['test/strict.unit.ts'], B, "if (then && !then.other && !then.place) return off;", ""),
   one('XF4', 'I418', '제 것을 거둬들인 기기에게도 백업에 실린 요청을 두고 어느 쪽인지 물음', ['test/parted.unit.ts I418'], M, "nothingSince(d, b) && !", "false && !"),
   one('XF5', 'I419', '이 기기의 일지에도 있는 비켜 둔 요청을 백업에만 있다고 봄', ['test/found.unit.ts F43'], M, "|| besideOn(pend, slot.key)?.some((x) => x.id === e.id))", ")"),
+  one('YF1', 'I421', '같은 단계를 저마다 만든 두 기기에게 어느 쪽인지 물음', ['test/parted.unit.ts I421'], S, "privateStateId === STEPS && !held && steps.both(", "false && steps.both("),
+  one('YF2', 'I422', '된 단계를 두고 백업이 아는 다른 호출 때문에 갈라졌다고 물음', ['test/parted.unit.ts I422'], 'start/steps.ts', "(g, next) => !!(next && same(a, b, g, next)) || (!g.txIds && a.done", "(g) => (!g.txIds && a.done"),
+  one('YF3', 'I421', '이 기기의 요청이 복구를 붙들고 있는데도 상대의 호출을 담음', ['test/parted.unit.ts the store took'], S, "STEPS && !held && steps", "STEPS && steps"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];

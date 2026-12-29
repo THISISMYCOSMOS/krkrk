@@ -418,7 +418,18 @@ export function createSteps(d: StepsDeps) {
     /** I383: the other way round. true: the backup's brings nothing. */
     async keeps(here: unknown, there: unknown): Promise<boolean> {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1) return false;
-      return covers(a, b, (g) => !g.txIds && a.done.length > b.done.length); // (none of it had gone when that was written, and that step is done here)
+      // (none of it had gone when that was written, and that step is done here; or it is done here by another call: the journal of the device that sent the other one has it still, and says what becomes of it, I422)
+      return covers(a, b, (g, next) => !!(next && same(a, b, g, next)) || (!g.txIds && a.done.length > b.done.length));
+    },
+    /**
+     * I421: each of the two is as far as the other one, and knows of a call for the next step that the other one does not know. There is nothing for a person to choose: the record here takes the
+     * other one's calls in, and nothing of the step is sent while more than one of them can land (I400, another()). Without private state only: with one, the state itself says
+     * which of the two it is. Not while a request of this device holds the restore (start/index.ts): a press gives that one up first, or both would be waited for until their time.
+     */
+    async both(address: string, here: unknown, there: unknown): Promise<boolean> {
+      const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.privateStateId !== undefined || b.privateStateId !== undefined || a.done.length !== b.done.length || !a.done.every((x, i) => same(a, b, x, b.done[i]))) return false;
+      const was = H(a); let put = false; for (const g of b.going) over.delete(g.id); // (one that this page stopped: the other device may have sent it since, I364)
+      await vault.update<Run>(address, STEPS, (p) => { put = !!p && H(p) === was; return put ? merge(p, b) : p!; }); return put;
     },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },

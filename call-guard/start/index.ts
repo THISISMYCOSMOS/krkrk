@@ -677,7 +677,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     isNote: (id) => id.startsWith(NEXT_KEY),
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here, there) : steps.yields(contractAddress, here, there)),
     keeps: (id, here, there) => (id === PAYMENT ? transfers.keeps(here, there) : id === STEPS && steps.keeps(here, there)),
-    both: async ({ contractAddress, privateStateId }, here, there) => privateStateId === PAYMENT && transfers.both(contractAddress, here, there),
+    both: async ({ contractAddress, privateStateId }, here, there, held) => privateStateId === PAYMENT ? transfers.both(contractAddress, here, there) : privateStateId === STEPS && !held && steps.both(contractAddress, here, there),
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),

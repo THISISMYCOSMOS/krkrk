@@ -61,6 +61,22 @@ test('I401 a request of this device is saved here, and the app wrote the state s
   assert.match(said(await ca.callTx.reveal(9n) as any), /^waiting/); await wait(100); const b = (await w.other(code, { hooks: { bytes: true } })); assert.ok(b.r.ok); b.s.stop(); w.lands(); await a.recover(); await wait(100);
   const at = a.vault.forContract(SPEC.contractAddress), id = SPEC.privateStateId!, x: any = await at.get(id); assert.equal(x.votes, 1); await at.set(id, { ...x, note: 'mine' }); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code); assert.equal((await at.get(id) as any).note, 'mine'); a.stop();
 });
+/** Both devices made the first step before they knew of one another. The one of a went and got lost on its way (as far as anybody knows it can still land), the one of b is on its way. */
+async function twoSteps() {
+  const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const hooks: Hooks = { bytes: true }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(100); const { data } = w.p.shelf, put = (l: [string, any][]) => { data.clear(); for (const [k, v] of l) data.set(k, v); };
+  const o = await w.other(code, { hooks: { bytes: true } }), b = o.s; assert.ok(o.r.ok); await wait(200); const before = [...data], press = async (s: Opened) => said(await after(async () => (await room(s, { plain: true })).steps(NAME, THREE)) as any);
+  assert.match(await press(b), /^1: waiting/); await wait(200); const theirs = [...data]; put(before); assert.ok((await a.takeOver()).ok); await wait(100); assert.match(await press(a), /^1: waiting/); await wait(200); const ours = [...data];
+  return { w, a, b, press, theirs: () => put(theirs), ours: () => put(ours) };
+}
+test('I421 two devices each made a call for the same step: nobody is asked for a side, the record here knows of both, and nothing goes while either can land', async () => {
+  const { w, a, b, press, theirs } = await twoSteps(); theirs(); const n = sent(w.io).length, t = await a.takeOver(); assert.ok(t.ok, t.advice.code); assert.equal((await going(a)).length, 2, 'it knows of both');
+  for (let i = 0; i < 3; i++) { assert.match(await press(a), /^1: waiting previous-call-open/); await wait(100); } assert.equal(sent(w.io).length, n, 'a third one went');
+  edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); w.later(false); let r = ''; for (let i = 0; i < 8 && r !== 'ok'; i++) { r = await press(a); await wait(100); } assert.equal(r, 'ok', 'both are over'); assert.deepEqual(w.a.times(), [1, 1, 1]); a.stop(); b.stop();
+});
+test('I422 the step is done here, and the backup knows of another call for it: nobody is asked, and it stays done', async () => {
+  const { w, a, b, theirs, ours } = await twoSteps(); theirs(); w.lands(); await wait(300); await b.recover(); await wait(200); assert.equal(((await record(b, '(steps)')) as any).done.length, 1);
+  ours(); const t = await b.takeOver(); assert.ok(t.ok, t.advice.code); assert.equal(((await record(b, '(steps)')) as any).done.length, 1, 'it stays done'); a.stop(); b.stop();
+});
 /** One payment, pressed on two devices that did not know of one another; the wallet of the first refused its transaction. */
 async function twoPay() {
   const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const ways: any = {}, a = await w.open(undefined, { ways }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(100); const { data } = w.p.shelf, put = (l: [string, any][]) => { data.clear(); for (const [k, v] of l) data.set(k, v); };
