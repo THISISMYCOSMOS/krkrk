@@ -99,10 +99,10 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 회로가 받는 것과 종류나 개수가 다른 인자(예: `Uint`에 `number`), 보내지 않음(I329). `cg.join<Contract>(spec)`처럼 `compactc`가 만든 `Contract` 타입을 주면 이런 인자는 컴파일에서 걸려요. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
 | `stopped` | 불변 조건이 깨져 멈춤(`InvariantError`) | `show` | 아니요 |
 | `unknown` | 보냈는지 알 수 없는 오류 | `auto` | 아니요 |
-| `wallet-refused` | 지갑이 거절했다고 답함. 잔액을 맞출 때면 보내지 않은 것이 확실하고(`status: 'not-sent'`), 다시 누르면 기다리지 않고 가요. 제출할 때면(`WalletRefusedError`, `status: 'refused'`) 들어갔을 수도 있어 먼저 확인해요. 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감) | `show` | 예 (`wallet`) |
+| `wallet-refused` | 지갑이 거절했다고 답함. 잔액을 맞출 때면 보내지 않은 것이 확실하고(`status: 'not-sent'`), 다시 누르면 기다리지 않고 가요. 제출할 때면(`WalletRefusedError`, `status: 'refused'`) 들어갔을 수도 있어 먼저 확인해요. 또는 앞 요청을 이어 보내는데 지갑이 잠겨 있음(`hand-over-refused`: 열고 **같은 요청**을 다시 누르면 같은 거래가 감). 나중에 보이는 줄은 지갑이 거절했거나 보내기 직전에 멈췄다고 말함: 기록만으로는 둘을 가를 수 없음(I396) | `show` | 예 (`wallet`) |
 | `node-refused` | 노드가 받지 않음(그사이 다른 사람이 먼저 바꿈 등, I110). 다시 누르면 앞 요청을 체인에 먼저 묻고(거절부터 30초) 새 거래로 보냄 | `show` | 예 |
 | `deployed` | 끊겼던 계약 배포(`cg.deploy`)가 체인에 있고, 서명 키와 첫 비공개 데이터를 저장함. 앞서 누른 배포가 이미 끝나 있어 이번 것을 안 보낸 때도 이것(주소는 `contractAddress`) | `show` | 아니요 |
-| `done-elsewhere` | `once()`를 쓰는 요청이 이미 원장에 있음(I71). 이 기기에는 그것을 한 기록이 없음: 다른 기기에서 했거나, 여기서 했고 결과를 이미 들음 | `show` | 아니요 |
+| `done-elsewhere` | `once()`를 쓰는 요청이 이미 원장에 있음(I71). 이 기기에는 그것을 한 기록이 없음: 다른 기기에서 했거나, 여기서 했고 결과를 이미 들음. 이 기기의 기록을 지금 확인할 수 없으면 문장이 "이 기기에서 한 것인지 다른 기기에서 한 것인지" 모른다고 말함(I395) | `show` | 아니요 |
 | `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함 | `show` | 아니요 |
 | `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
 | `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |

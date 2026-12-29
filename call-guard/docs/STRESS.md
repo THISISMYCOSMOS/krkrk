@@ -29,7 +29,7 @@ node test/stress/chaos.ts --story '<json>' --verbose                    # 하나
 node test/stress/chaos.ts --found                                       # 찾은 결함이 아직 있는지
 ```
 
-찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F27)로 있어요(`docs/fixes/p-press.md`, `p-back.md`, `q-press.md`, `q-dev.md`, `r-dev.md`). 고친 것은 `--found`에서 `gone`이에요. F6만은 막은 것이 아니라 말해 주는 것이에요(I384). `chaos.ts`의 `KNOWN`은 비어 있어서, 남은 결함은 모두 빨강이에요.
+찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F29)로 있어요(`docs/fixes/p-press.md`, `p-back.md`, `q-press.md`, `q-dev.md`, `r-dev.md`, `s-fix.md`). 고친 것은 `--found`에서 `gone`이에요. F6만은 막은 것이 아니라 말해 주는 것이에요(I384). `chaos.ts`의 `KNOWN`은 비어 있어서, 남은 결함은 모두 빨강이에요.
 
 ## 이 시험이 볼 줄 아는지 (`plants.ts`)
 

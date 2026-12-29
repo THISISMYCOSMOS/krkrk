@@ -34,7 +34,7 @@ const cells = (...c: string[]) => c.map((x) => `test/situations.unit.ts ${x}`);
 
 const MUTATIONS: Mutation[] = [
   // I200: requests without private state are in the backup
-  one('G1', 'I200', '파일에 비공개 데이터가 없는 요청을 안 실음', cells('b.plain.p-device'), E, "(first?.plain ?? []).filter(", "([] as JournalEntry[]).filter("),
+  one('G1', 'I200', '파일에 비공개 데이터가 없는 요청을 안 실음', cells('b.plain.p-device'), E, "= o.keys ? [] : (first?.plain ?? []).filter(", "= o.keys ? [] : ([] as JournalEntry[]).filter("),
   one('G2', 'I200', '파일 속 요청을 검사하지 않음', REQ, N, "const fault = requestFault(e, p.source.scope, p.network.genesis);", "const fault = null;"),
   one('G3', 'I200', '반영됐지만 알리지 못한 요청을 안 실음', REQ, E, "!requestFault(e, scope, network.genesis));\n", "e.landed === undefined && !requestFault(e, scope, network.genesis));\n"),
   one('G4', 'I200', '읽지 못한 기록을 빼고도 말하지 않음', REQ, E, "if (!o.keys) for (const key of first?.bad", "if (false) for (const key of first?.bad"),
@@ -137,7 +137,7 @@ const MUTATIONS: Mutation[] = [
   one('G96', 'I271', '다른 계약의 요청이 안 끝났는데 고른 것을 반만 함', SIDES, B, "if (chosen && !held) {", "if (chosen) {"),
   one('G97', 'I271', '상대의 걸음을 지나온 것을 두 걸음부터 갈라졌다고 함', VERDICTS, 'portable/relation.ts', "  if (through(b, d)) return 'newer'; if (through(d, b)) return 'older';\n", ""),
   one('G98', 'I271', '같은 요청을 저마다 끝낸 두 기기를 갈라졌다고 함', SIDES, M, " || oneStep(d, b)) return 'same';", ") return 'same';"),
-  one('G99', 'I271', '이 기기가 멈춘 요청이 제 백업으로 "가고 있는 요청"이 되어 돌아옴', SIDES, B, "stopped: (id) => !!stopped?.includes(id), ", ""),
+  one('G99', 'I271', '이 기기가 멈춘 요청이 제 백업으로 "가고 있는 요청"이 되어 돌아옴', SIDES, B, "stopped: (id) => own_ && !!stopped?.includes(id), ", ""),
   one('G100', 'I271', '고르지 않은 쪽을 따로 두지 않음', SIDES, 'start/sides.ts', "if (x !== undefined && x !== null) await d.aside(at, id, x, v?.shape ?? 0);", "void x;"),
   one('G101', 'I272', '상대의 요청이 들어갔는데 이 기기가 새것이라고 함', SIDES, 'start/sides.ts', "outcome === 'pending' ? 'open' : 'landed'", "outcome === 'pending' ? 'open' : 'gone'"),
   one('G102', 'I273', '요청이 앞서간 파일로 복구하고도 다음 요청을 말없이 보냄', ['test/gap.unit.ts'], B, "await askOnce(gap, ", "if (false as boolean) await askOnce(gap, "),
@@ -237,6 +237,8 @@ const MUTATIONS: Mutation[] = [
   one('RD6', 'I372', '끝난 단계의 표시를 앱을 열 때 치우지 않음', ['test/stepsdone.unit.ts I372'], 'start/steps.ts', "await marks(run); if (run.told", "if (run.told"),
   one('G400', 'I365', '기기 시계가 늦은 것을 안 봄', ['test/wallet-late.unit.ts'], 'src/core/time.ts', "return x >= 60_000 ? x : 0;", "return x * 0 || 0;"),
   one('G401', 'I366', '장부가 거래 목록보다 앞선 때 바로 "다른 기기에서 했다"고 함', ['test/once.unit.ts'], 'start/once.ts', "!(Date.parse(r.chainTime ?? '') >= read)", "read < 0"),
+  one('SF1', 'I395', '이 기기의 요청을 다 확인하지 못했는데 "다른 기기에서 했다면"이라고 함', ['test/once.unit.ts'], 'start/once.ts', "return !!r && notIt(r, read); })", "return true || (!!r && notIt(r, read)); })"),
+  one('SF2', 'I396', '적지 못해 멈춘 요청의 줄이 지갑이 거절했다고 말함', ['test/steps.unit.ts'], AD, "saying(show('wallet-refused', c), 'refusedOrStopped', c)", "show('wallet-refused', c)"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];
