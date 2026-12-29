@@ -4,10 +4,10 @@ export const PATHS: Record<string, string> = { b: '브라우저 시작 길', n: 
 export const ROWS: Record<string, string> = {
   call: '보통 호출', plain: '비공개 상태 없는 호출', batch: '묶음', deploy: '배포', key: '관리 키 교체', pay: '이체', steps: '여러 단계', backup: '백업', restore: '복구', adopt: '옮겨 오기', first: '처음 참여', recover: '다시 맞추기', result: '반환값 받기', cancel: '그만두기', docs: '문서 예시 그대로 돌리기',
 };
-/** id: [group, name]. The columns of V7, and one more ("w-lied-late", LIMITS 24), because the answer differs there. */
+/** id: [group, name]. The columns of V7, and two more: "w-lied-late" and "w-lied-other" (LIMITS 24), because the answers differ there. */
 export const COLS: Record<string, [string, string]> = {
   'cut-before': ['끊김', '넘기기 전에 끊김'], 'cut-after': ['끊김', '넘긴 직후에 끊김'], 'cut-landed': ['끊김', '들어간 뒤 저장 전에 끊김'], power: ['끊김', '전원 끊김(저장소가 뒤로 감)'],
-  'w-refuse': ['지갑', '거절'], 'w-silent': ['지갑', '답 없음'], 'w-gone': ['지갑', '연결 끊김'], 'w-lied': ['지갑', '거절이라 했는데 들어감'], 'w-lied-late': ['지갑', '거절이라 했는데 30초가 지난 뒤에 들어감'],
+  'w-refuse': ['지갑', '거절'], 'w-silent': ['지갑', '답 없음'], 'w-gone': ['지갑', '연결 끊김'], 'w-lied': ['지갑', '거절이라 했는데 들어감'], 'w-lied-late': ['지갑', '거절이라 했는데 30초가 지난 뒤에 들어감'], 'w-lied-other': ['지갑', '거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감'],
   'c-node': ['체인', '노드 거절'], 'c-part': ['체인', '일부만 성공'], 'c-index': ['체인', '인덱서 멈춤이나 틀린 답'], 'c-other': ['체인', '다른 망, 새로 만든 망'], 'c-new': ['체인', 'SDK나 네트워크가 새 판'],
   'p-same': ['사람', '같은 요청 다시'], 'p-diff': ['사람', '다른 요청'], 'p-tab': ['사람', '두 번째 탭이나 프로세스'], 'p-device': ['사람', '다른 기기'], 'p-account': ['사람', '계정 바꿈'],
   'p-spell': ['사람', '계정 표기가 바뀜'], 'p-fresh': ['사람', '누를 때마다 새 인자'],
@@ -17,7 +17,7 @@ export const COLS: Record<string, [string, string]> = {
 };
 /** Which test prints the line of a cell. */
 export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'adopt', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
-const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
+const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'w-lied-other', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
@@ -30,7 +30,7 @@ export const NEVER: Never[] = [
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
   'b.docs.p-fresh': ['b.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'], 'n.docs.p-fresh': ['n.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'],
-  'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'],
+  'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'b.cancel.w-lied-other': ['b.call.w-lied-other', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-other': ['n.call.w-lied-other', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'],
 };
 /** What the red cells come from. sev: 1 state or money can be lost or done twice, 2 a dead end or a false sentence. */
 export const ROOTS: { id: string; sev: 1 | 2; what: string; cells: string[] }[] = [

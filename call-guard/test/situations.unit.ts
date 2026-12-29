@@ -37,9 +37,13 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
     await x.start(); x.f.status = { status: 'disconnected' }; x.w.hit('disconnected before'); const first = await x.press(); if (!first.ok) assert.equal(x.sum(), 0); x.calm(); if (first.ok) return x.end();
     x.f.relayed = refuse(x, () => api('Disconnected', 'the connection was lost'), 'lost right after it relayed'); x.w.later(); const r = await x.press(); assert.ok(!r.ok); assert.notEqual(r.status, 'not-sent'); x.calm(); block(x.w.io); await x.follow();
   },
-  async 'w-lied-late'(x) { // pressed again after the 30 seconds, and the first one gets into a block after that (LIMITS 24)
-    await x.start(); x.w.later(); x.f.relayed = refuse(x, rejected, 'relayed, and said refused'); const r = await x.press(); assert.ok(!r.ok); x.f.relayed = undefined; x.w.later(false); await wait(40); let q: any; for (let i = 0; i < 6; i++) { q = await x.a.press(x.w, x.p); x.cell.also(codeOf(q)); if (!q.sendAgain) break; }
-    block(x.w.io); x.w.hit('in a block after all'); const rows = await x.p.s.recover(); await wait(10); rows.push(...x.p.s.rows); const c = x.a.count(x.w, 1); if (c.every((n) => n === 1)) { x.say('(once)'); return x.end(); }
+  async 'w-lied-late'(x) { // pressed again after the 30 seconds, and the first one gets into a block after that: the same bytes went again (I402), so it is there once
+    await x.start(); x.w.later(); x.f.relayed = refuse(x, rejected, 'relayed, and said refused'); const r = await x.press(); assert.ok(!r.ok); x.f.relayed = undefined; x.w.later(false); await wait(40); for (let i = 0; i < 6; i++) { const q = await x.a.press(x.w, x.p); x.cell.also(codeOf(q)); if (!q.sendAgain) break; }
+    block(x.w.io); x.w.hit('in a block after all'); await x.p.s.recover(); await wait(10); await x.end(); return x.say('(once)');
+  },
+  async 'w-lied-other'(x) { // another request is made and done between, so the one that was refused is a new transaction when it is pressed again (LIMITS 24): both can be in effect, and then the person is told
+    await x.start(); x.w.later(); x.f.relayed = refuse(x, rejected, 'relayed, and said refused'); const r = await x.press(); assert.ok(!r.ok); x.f.relayed = undefined; x.w.later(false); await wait(40); for (const n of [2, 1]) for (let i = 0; i < 6; i++) { const q = await x.a.press(x.w, x.p, n); x.cell.also(codeOf(q)); if (!q.sendAgain) break; }
+    block(x.w.io); x.w.hit('in a block after all'); const rows = await x.p.s.recover(); await wait(10); rows.push(...x.p.s.rows); const c = x.a.count(x.w, 1); assert.ok(x.a.count(x.w, 2).every((n) => n <= 1)); if (c.every((n) => n === 1)) { x.say('(once)'); for (const n of [1, 2]) if (x.a.count(x.w, n).some((k) => k !== 1)) await x.follow(x.p, n); return x.end(x.p, 1, 2); }
     const told = rows.filter((y) => ['double-landing', 'landed-but-changed'].includes(y.advice.code) || y.reason === 'refused-landed'); x.say(`(in effect ${c} times: ${told.map((y) => y.advice.code).join() || 'nothing said'})`); assert.ok(told.length, `in effect ${c} times, and nobody is told`); for (const y of told) sentence(y.advice); assert.ok(told.some((y) => y.advice.code !== 'landed-but-changed'), 'in effect twice, and the sentence says that the value of this device "was changed elsewhere": not that it was done twice'); x.cell.limit('24');
   },
   async 'w-lied'(x) {

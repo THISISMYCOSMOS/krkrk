@@ -4,7 +4,7 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
-import { ACTS, KEY, OTHER, PayDevice, SPEC, World, api, block, expire, textCode, codeOf, noDust, rawVault, sentence, until, upgraded, wait, type Act, type Page } from './situations.fixture.ts';
+import { ACTS, KEY, OTHER, PayDevice, SPEC, World, api, block, expire, textCode, codeOf, noDust, rawVault, rejected, sentence, until, upgraded, wait, type Act, type Page } from './situations.fixture.ts';
 import { find } from './steps.fixture.ts';
 import { node196 } from './transfer.fixture.ts';
 import { bare as bareText } from './start.fixture.ts';
@@ -120,6 +120,11 @@ test('I355: the data of a backup is here, and the old app of this device still h
   const x = await begin('call'); assert.ok((await x.press()).ok); await wait(100); const q = await x.w.page(new PayDevice(x.w.bank, x.w.deploys)); assert.equal((await q.s.restoreBackup(null, x.w.code)).advice.code, 'restored'); const had = await has(q);
   const j: any = await q.s.join(SPEC, { adopt: async () => ({ state: { votes: 7, secret: 'older' }, signingKey: KEY, journal: null }) } as any); assert.equal(j.ok, false); assert.ok(UNCHANGED.test(j.advice.text), j.advice.text); heard.add(textCode(j.advice.text) ?? j.advice.code); assert.ok(heard.has('oldAppApart'), j.advice.text); assert.equal(await has(q), had); x.w.stop();
 });
+test('I355: two requests both landed (the wallet had said it refused one), and a third is pressed: it is told that this one was not sent and nothing was changed, and that is so (I403)', async () => {
+  const x = await begin('call'); x.w.later(); x.f.relayed = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.calm(); await wait(40); assert.ok((await x.a.press(x.w, x.p, 2)).ok); await wait(40); block(x.w.io);
+  const had = await has(x.p), sent = x.w.all().length, r: any = await x.a.press(x.w, x.p, 3); assert.equal(r.ok, false); assert.ok([SAY.twiceOther.ko, SAY.twiceOther.en].includes(bareText(r.advice.text)), `${codeOf(r)}: ${r.advice.text}`); heard.add('twiceOther');
+  assert.equal(await has(x.p), had); assert.equal(x.w.all().length, sent); assert.equal(x.sum(3), 0); assert.equal(r.sendAgain, false); assert.deepEqual([x.sum(1), x.sum(2)], [1, 1]); x.w.stop();
+});
 test('I355: every sentence that says that nothing was changed is one the scenes above heard, or is listed here with why it is so', async () => {
   const said = [...ADVICE_CODES.map((c) => [c, textOf(c, 'ko'), textOf(c, 'en')]), ...Object.entries(SAY).map(([k, v]) => [k, v.ko, v.en])].filter(([, ko, en]) => UNCHANGED.test(ko) || UNCHANGED.test(en)).map(([k]) => k), open = said.filter((k) => !heard.has(k) && !(k in KNOWN)), old = Object.keys(KNOWN).filter((k) => !said.includes(k));
   if (!only || only === 'I35') assert.equal(open.join(' '), ''); assert.deepEqual(old, [], 'listed, and they say it no more');
@@ -142,7 +147,7 @@ const NO_HARM: Record<string, string> = {
   ...all('the wallet said it before it had the bytes, or was asked before the proof: nothing was handed over (test/precheck.unit.ts, test/wallet-window.unit.ts)', 'tooLate', 'clockBehind', 'noDustNow', 'lockedNotSent', 'connectAgain', 'siteRemoved', 'walletOtherNetwork', 'walletSyncing', 'walletNetwork', 'accountUnknown', 'proverBusy', 'notSentWhy', 'walletSyncs'),
   ...all('the wallet had the bytes: the next press asks the chain about them first (I47, test/refused.unit.ts)', 'lockedRefused', 'refusedOrStopped'),
   walletPassed: 'after a cancel, and what was cancelled is never sent (I54)', cancelAgain: 'of the cancel button',
-  ...all('the same transaction is sent on, not another one (test/again.unit.ts, test/transfer.unit.ts)', 'handOverRefused', 'carriedUnsent', 'carriedUnsentOther', 'payNodeRefused'), 'steps-left': 'steps() leaves out what is done', payGone: 'by the chain it can land no more; a payment of one paymentId goes once', payPart: 'only of the button "OK"', deployGone: 'by the chain it can land no more',
+  ...all('the same transaction is sent on, not another one (test/again.unit.ts, test/transfer.unit.ts)', 'handOverRefused', 'carriedUnsent', 'carriedUnsentOther', 'payNodeRefused'), 'steps-left': 'steps() leaves out what is done', payElsewhere: 'nothing goes from here while the transaction of the other device can land, and what did land is taken over (I404: test/parted.unit.ts follows it: paid once)', payGone: 'by the chain it can land no more; a payment of one paymentId goes once', payPart: 'only of the button "OK"', deployGone: 'by the chain it can land no more',
   ...all('this one was not sent, and it is said that another one is there: another press is one more of it, as a wish (I141, I352)', 'previous-done', 'previous-call-open', 'sameElsewhere', 'earlierLandedHeld', 'earlierLandedMore', 'earlierLandedUnknown', 'deployHeld', 'refusedLandedOther', 'stepsOther'),
   ...all('only once the check is over', 'refusedMayLand', 'refusedMayLandUnknown'), earlierGivenUp: 'the next press asks the chain about it first (I47)', 'authority-not-replaced': 'a key is replaced from the one that is there: twice is not possible', keyNotOpened: 'nothing was made, and a key is replaced from the one that is there (test/oldstore.unit.ts follows it)',
 };

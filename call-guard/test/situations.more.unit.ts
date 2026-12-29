@@ -31,7 +31,8 @@ const STRUCK: Record<string, (x: X) => Promise<void | (() => Promise<unknown>)>>
   async 'w-silent'(x) { x.w.waitMs = 60; await x.start(); x.w.later(); x.f.answer = x.w.never('no answer to the hand-over'); await x.press(); },
   async 'w-gone'(x) { x.w.waitMs = 60; await x.start(); x.w.later(); x.f.relayed = throwing(x, () => api('Disconnected', 'the connection was lost'), 'lost right after it relayed'); await x.press(); x.f.status = { status: 'disconnected' }; },
   async 'w-lied'(x) { x.w.settleMs = 2_000; await x.start(); x.w.later(); x.f.relayed = throwing(x, rejected, 'relayed, and said refused'); await x.press(); },
-  async 'w-lied-late'(x) { await x.start(); x.w.later(); x.f.relayed = throwing(x, rejected, 'relayed, and said refused'); await x.press(); x.calm(); await wait(40); const r = await x.a.press(x.w, x.p); x.say(codeOf(r)); block(x.w.io); x.w.hit('both in a block'); },
+  async 'w-lied-late'(x) { await x.start(); x.w.later(); x.f.relayed = throwing(x, rejected, 'relayed, and said refused'); await x.press(); x.calm(); await wait(40); assert.ok((await x.press()).ok); block(x.w.io); x.w.hit('in a block after all'); assert.equal(x.sum(), 1, 'the same request, pressed again: the same bytes (I402)'); },
+  async 'w-lied-other'(x) { await x.start(); x.w.later(); x.f.relayed = throwing(x, rejected, 'relayed, and said refused'); await x.press(); x.calm(); await wait(40); for (const n of [2, 1]) x.say(codeOf(await x.a.press(x.w, x.p, n))); block(x.w.io); x.w.hit('both in a block'); assert.equal(x.sum(), 2, 'another request between: the one pressed again is a new transaction'); },
   async 'c-node'(x) { await x.start(); x.f.submit = throwing(x, node196, 'refused by the node'); await x.press(); },
   async 'c-part'(x) { await x.start(); let one = ''; x.f.submit = (tx) => { if (!one) { one = tx; statuses.set(tx, 'FailFallible'); x.w.hit('a part of it failed'); } }; await x.press(); },
   async 'c-index'(x) { await x.start(); x.f.relayed = () => { edit(x.w.io, (w) => { w.offline = true; }); x.w.hit('nobody answers any more'); }; await x.press(); },
@@ -59,7 +60,7 @@ async function remade<R>(x: X, start: (env: Record<string, unknown>) => Promise<
 /** Everything is well again, and what was still running is over. */
 async function well(x: X, end: void | (() => Promise<unknown>)) { if (end) await end(); const mine = x.p.f.account; void mine; x.calm(); x.p.f.account = 'c0'.repeat(32); block(x.w.io); seen.set(x, await x.p.s.recover()); await wait(5); }
 const seen = new WeakMap<X, { advice: any }[]>();
-/** The wallet refused, a new press went, and the refused one landed later: both are in effect, no backup can change that, and every device has to say so. */
+/** The wallet refused, another request was made and then this one anew, and the refused one landed later: both are in effect, no backup can change that, and every device has to say so. */
 function twice(x: X, p: Page) { const rows = [...p.s.recovered, ...p.s.rows, ...(p === x.p ? seen.get(x) ?? [] : [])].map((r) => r.advice.code); assert.ok(rows.includes('double-landing'), `in effect ${x.sum()} times, and this device says ${rows.join(', ') || 'nothing'}`); x.say('(double-landing)'); x.cell.limit('24'); }
 /** A device with nothing on it, what a file (or the store) and the code give it, and whether that is all there is. */
 async function worth(x: X, file: any, what: string, late = false) { const v = await fresh(x, { store: false }), r = await v.s.restoreBackup(file, x.w.code); assert.ok(r.ok, `${what}: ${r.advice.code}`); await joined(v, false); await v.s.recover(); if (late) twice(x, v); else await stateKept(x.w, v).catch((e) => { throw new Error(`${what}, on a device that had nothing: ${e.message}`); }); v.s.stop(); v.closed = true; }
@@ -69,23 +70,23 @@ const three = <T>(col: string, x: X, f: (p: Page) => Promise<T>): Promise<T[]> =
 const ROWS: Record<string, Do> = {
   async backup(x, col, end) {
     const rs = await three(col, x, (p) => p.s.makeBackup()); for (const r of rs) { sentence(r.advice); x.cell.also(`${r.ok ? 'file' : 'no file'} ${r.advice.code}`); if (!r.ok && r.advice.kind === 'show') assert.ok(r.advice.code !== 'backup-failed' || x.p.s.recovered.some((y) => y.advice.code === 'other-network'), 'no file, and no reason a person can do anything about'); }
-    const up = await x.p.s.setUpBackup(); sentence(up.advice); x.say(`(place: ${up.advice.code})`); await well(x, end); if (col === 's-wiped') return; for (const r of rs) if (r.ok) await worth(x, r.file, 'the file made then', col === 'w-lied-late');
-    const later = await x.p.s.makeBackup(); assert.ok(later.ok, `afterwards: ${later.advice.code}`); if (later.ok && col !== 'c-part' && col !== 'w-lied-late') await worth(x, later.file, 'the file made afterwards');
+    const up = await x.p.s.setUpBackup(); sentence(up.advice); x.say(`(place: ${up.advice.code})`); await well(x, end); if (col === 's-wiped') return; for (const r of rs) if (r.ok) await worth(x, r.file, 'the file made then', col === 'w-lied-other');
+    const later = await x.p.s.makeBackup(); assert.ok(later.ok, `afterwards: ${later.advice.code}`); if (later.ok && col !== 'c-part' && col !== 'w-lied-other') await worth(x, later.file, 'the file made afterwards');
   },
   async restore(x, _col, end) {
     await wait(60); let b = await fresh(x); const rs = await three(_col, { ...x, p: b, w: x.w } as any, (p) => p.s.restoreBackup(null, x.w.code)); for (const r of rs) { sentence(r.advice); x.cell.also(r.advice.code); } await well(x, end);
     if (_col === 'c-other') b = await x.w.again(b); // (that page was opened on the other chain)
-    if (!rs.some((r) => r.ok)) { const again = await b.s.restoreBackup(null, x.w.code); x.say(`(again: ${again.advice.code})`); assert.ok(again.ok, again.advice.text); } await joined(b, false); await b.s.recover(); if (_col === 'w-lied-late') return twice(x, b); await stateKept(x.w, b); if (_col === 'c-part') return; if (x.told.includes('ok') || (['p-device', 's-old'].includes(_col) && [...x.p.s.recovered, ...x.p.s.rows].some((r) => r.advice.code === 'saved'))) { assert.equal(x.sum(), 1); return x.say('(it was said to be saved)'); } const once = x.sum() === 1; await x.follow(b); if (once) assert.equal(x.sum(), 1);
+    if (!rs.some((r) => r.ok)) { const again = await b.s.restoreBackup(null, x.w.code); x.say(`(again: ${again.advice.code})`); assert.ok(again.ok, again.advice.text); } await joined(b, false); await b.s.recover(); if (_col === 'w-lied-other') return twice(x, b); await stateKept(x.w, b); if (_col === 'c-part') return; if (x.told.includes('ok') || (['p-device', 's-old'].includes(_col) && [...x.p.s.recovered, ...x.p.s.rows].some((r) => r.advice.code === 'saved'))) { assert.equal(x.sum(), 1); return x.say('(it was said to be saved)'); } const once = x.sum() === 1; await x.follow(b); if (once) assert.equal(x.sum(), 1);
   },
   async recover(x, col, end) {
     if (col === 'p-account') { const f = new Fault(); f.account = 'c1'.repeat(32); const o = await x.w.page(x.p.d, { f }); block(x.w.io); const rs = [...o.s.recovered, ...await o.s.recover()]; x.say(`(opened as the other account: ${[...new Set(rs.map((r) => r.advice.code))].join(', ') || 'nothing'})`); for (const r of rs) { sentence(r.advice); assert.notEqual(r.advice.code, 'saved'); } assert.ok(!(await o.s.join(SPEC)).ok, 'the data of one account opened as another'); o.s.stop(); o.closed = true; }
     const rows = (await three(col, x, (p) => p.s.recover())).flat(); x.say(`(${[...new Set(rows.map((r) => r.advice.code))].join(', ') || 'nothing'})`); for (const r of rows) { sentence(r.advice); if (['saved', 'refused-landed'].includes(r.advice.code)) assert.ok(x.sum() >= 1, 'said saved, and it is not on the chain'); if (r.advice.code === 'did-not-land') assert.equal(x.sum(), 0, 'said that it did not land, and it did'); }
-    await well(x, end); if (col === 's-wiped') { assert.deepEqual(rows, []); return; } if (col === 'w-lied-late') return twice(x, x.p); if (col === 'c-part') return; if (x.sum() === 1) await stateKept(x.w, x.p); else await x.follow(); await x.end();
+    await well(x, end); if (col === 's-wiped') { assert.deepEqual(rows, []); return; } if (col === 'w-lied-other') return twice(x, x.p); if (col === 'c-part') return; if (x.sum() === 1) await stateKept(x.w, x.p); else await x.follow(); await x.end();
   },
   async result(x, col, end) {
     await well(x, end); if (col === 's-wiped') { const back = await x.p.s.restoreBackup(null, x.w.code); x.say(back.advice.code); assert.ok(back.ok); await joined(x.p, false); }
     const got = x.values, rows = [...x.p.s.recovered, ...x.p.s.rows, ...await x.p.s.recover()] as any[]; for (const r of rows) if ('result' in r) got.push(r.result);
-    if (col === 'w-lied-late') return twice(x, x.p); if (col === 'c-part') { assert.ok(rows.some((r) => r.advice.code === 'partly-landed')); assert.ok(!got.length); return x.say('(no value: it did not succeed)'); }
+    if (col === 'w-lied-other') return twice(x, x.p); if (col === 'c-part') { assert.ok(rows.some((r) => r.advice.code === 'partly-landed')); assert.ok(!got.length); return x.say('(no value: it did not succeed)'); }
     if (x.sum() === 0) await x.press(); if (!got.includes('reveal(1)')) { const r: any = await x.press(); if ('result' in (r.earlier ?? {})) got.push(r.earlier.result); }
     assert.ok(got.includes('reveal(1)'), `landed, and nobody can read what it returned (${got.map(String)})`); x.say('(the value is there)');
   },

@@ -105,7 +105,7 @@ const MUTATIONS: Mutation[] = [
   one('G63', 'V-I23', '통째로 복사한 두 저장소를 가리지 않음', VAULT, 'portable/relation.ts', "  if (d.lineage === b.lineage && forked(d, b)) return 'diverged';\n", ""),
   one('G64', 'V-I24', '범위 밖 값이 밖에서 바뀐 것을 모름', VAULT, V, "|| (odd !== undefined && odd !== m.opaqueHash)", ""),
   one('G65', 'I35 8', '옮겨 온 호출이 지나간 거절된 호출을 안 적음', ['test/portable.realvault.ts', 'test/calltx.unit.ts'], G, "} else if (refused === undefined) { // I35 8", "} else if (false) { // I35 8"),
-  one('G66', 'I35 8', '두 번 됐는데 "다른 곳에서 바뀌었다"고 함', cells('b.steps.w-lied-late'), 'src/core/decide.ts', "if (passed && o.storedHash !== e.prevHash) return twice(", "if (false) return twice("),
+  one('G66', 'I35 8', '두 번 됐는데 "다른 곳에서 바뀌었다"고 함', cells('b.steps.w-lied-other'), 'src/core/decide.ts', "if (passed && o.storedHash !== e.prevHash) return twice(", "if (false) return twice("),
   one('G67', '한계 15', '인덱서가 준 글자를 그대로 실음', ['test/settle.unit.ts'], 'src/core/decide.ts', "const t = String(s); return (t.length > n ?", "const t = String(s); if (n) return t; return (t.length > n ?"),
   one('G68', '한계 15', '구간과 호출을 다 늘어놓음', ['test/settle.unit.ts'], G, "(all.length > 8 ?", "(all.length > 1e9 ?"),
   one('G69', 'I209', '버전 없는 저장소를 받음', TWO, P, "if (x.version === undefined) throw refuse(", "if (false) throw refuse("),
