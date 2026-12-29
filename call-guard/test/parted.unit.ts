@@ -1,4 +1,4 @@
-// Two devices "parted" only when each has something the other one lacks (INVARIANTS I398-I400, docs/fixes/t-fix.md). Found by test/stress/chaos.ts (test/stress/found.json F30, F31).      node test/parted.unit.ts [part of a name]
+// Two devices "parted" only when each has something the other one lacks (INVARIANTS I398-I400, docs/fixes/t-fix.md). Found by test/stress/chaos.ts (test/stress/found.json F30).      node test/parted.unit.ts [part of a name]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { sent } from './deploy.fixture.ts';
@@ -36,6 +36,15 @@ test('I398 the store took the envelope with the step and its answer was lost: wh
     shelf.data.clear(); for (const [k, v] of text) shelf.data.set(k, v); const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.equal((await going(b)).length, 1, 'it may have gone, as far as that envelope says'); if (first === 'a') { shelf.data.clear(); for (const [k, v] of now) shelf.data.set(k, v); }
     if (first === 'both') await Promise.all([press(a), press(b)]); else await press(first === 'a' ? a : b); for (let i = 0; i < 3; i++) for (const s of [a, b]) { await s.takeOver(); await wait(100); await press(s); }
     assert.equal(sent(w.io).length, 1, `${first} first: it went twice`); w.lands(); await wait(300); for (let i = 0; i < 4 && await press(b) !== 'ok'; i++) await b.takeOver(); assert.deepEqual(w.a.times(), [1, 1, 1], first); a.stop(); b.stop();
+  }
+});
+test('I399 a step that the wallet refused is known to both devices, and one of them went on: the other one has nothing that is not there, and nobody is asked', async () => {
+  for (const plain of [true, false]) {
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 5 } }; const hooks: Hooks = { bytes: true, refuse: 'before' }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(40);
+    const press = async (s: Opened) => said(await after(async () => (await room(s, { plain })).steps(NAME, THREE)) as any); assert.equal(await press(a), '1: refused wallet-refused again'); await wait(200); hooks.refuse = undefined;
+    const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.ok((await a.takeOver()).ok); await wait(100); let go!: () => void, theirs = ''; hooks.balance = new Promise<void>((r) => { go = r; }); setTimeout(async () => { await b.takeOver(); theirs = await press(b); hooks.balance = undefined; go(); }, 200);
+    assert.match(await press(a), /^1: not-sent changed-elsewhere/, `plain ${plain}`); assert.match(theirs, /^1: waiting/); const t = await a.takeOver(); assert.ok(t.ok, `plain ${plain}: ${t.advice.code}`);
+    w.lands(); await wait(300); for (let i = 0; i < 4 && await press(a) !== 'ok'; i++) await a.takeOver(); assert.deepEqual(w.a.times(), [1, 1, 1], `plain ${plain}`); a.stop(); b.stop();
   }
 });
 

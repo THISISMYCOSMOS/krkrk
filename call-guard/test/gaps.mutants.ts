@@ -239,6 +239,9 @@ const MUTATIONS: Mutation[] = [
   one('G401', 'I366', '장부가 거래 목록보다 앞선 때 바로 "다른 기기에서 했다"고 함', ['test/once.unit.ts'], 'start/once.ts', "!(Date.parse(r.chainTime ?? '') >= read)", "read < 0"),
   one('SF1', 'I395', '이 기기의 요청을 다 확인하지 못했는데 "다른 기기에서 했다면"이라고 함', ['test/once.unit.ts'], 'start/once.ts', "return !!r && notIt(r, read); })", "return true || (!!r && notIt(r, read)); })"),
   one('SF2', 'I396', '적지 못해 멈춘 요청의 줄이 지갑이 거절했다고 말함', ['test/steps.unit.ts'], AD, "saying(show('wallet-refused', c), 'refusedOrStopped', c)", "show('wallet-refused', c)"),
+  one('TF1', 'I398', '보내기 전에 멈춘 단계를 다음 봉투가 보냈을 수도 있다고 말함', ['test/parted.unit.ts I398'], S, "await run?.stopped().catch(", "await Promise.resolve().catch("),
+  one('TF2', 'I398', '페이지가 죽기 전에 안 간 단계를 봉투에 남겨 둠', ['test/parted.unit.ts I398'], 'start/steps.ts', "if (still !== was) was = await save(address, still);", "was = still;"),
+  one('TF3', 'I399', '두 기기가 모두 아는 단계 때문에 갈라졌다고 물음', ['test/parted.unit.ts I399'], 'start/steps.ts', "all.going.some((x) => x.id === g.id && ", "all.going.some((x) => x.id === '' && "),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];

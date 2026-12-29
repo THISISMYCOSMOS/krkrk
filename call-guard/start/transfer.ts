@@ -119,6 +119,8 @@ const plain = (outputs: readonly TransferOutput[]): TransferOutput[] => outputs.
 const same = (a: readonly TransferOutput[], b: readonly TransferOutput[]) => H(plain(a).map(H).sort()) === H(plain(b).map(H).sort());
 /** I371: the record of a payment that is made: it stays for good (nothing is paid twice), and is not written again. */
 export const isPaid = (privateStateId: string, x: unknown): boolean => privateStateId === PAYMENT && (x as Payment | null)?.v === 1 && (x as Payment).done !== undefined && (x as Payment).going === undefined;
+/** I399: does `all` have everything that `part` has? The payment that is made there is made here by the same transaction; the one under way there made it here, or is under way here too. */
+const covers = (all: Payment | null, part: Payment | null): boolean => all?.v === 1 && part?.v === 1 && (part.done !== undefined ? all.done === part.done : !part.going || (all.done !== undefined ? part.going.txIds.includes(all.done) : !!all.going && part.going.txIds.every((t) => all.going!.txIds.includes(t))));
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
 
 export function createTransfers(d: TransferDeps) {
@@ -320,10 +322,9 @@ export function createTransfers(d: TransferDeps) {
     check,
     /** There is a record of this payment here: it may be under way, or paid. (Or it was only made: then hold() stops it.) */
     begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
-    /** Two devices each have a record of this payment. true: the one here is of a payment that never went, so the other one counts. */
-    /** I383: made here, and there it is the very transaction, not known yet to be made. */
-    keeps: (here: unknown, there: unknown): boolean => { const a = here as Payment | null, b = there as Payment | null; return a?.v === 1 && b?.v === 1 && a.done !== undefined && (b.done === a.done || (b.done === undefined && !!b.going?.txIds.includes(a.done))); },
-    yields: async (address: string, here: unknown): Promise<boolean> => { const p = here as Payment | null; return p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id; },
+    /** Two devices each have a record of this payment (I399). keeps: the other one's brings nothing. yields: the one here has nothing more than the other one, or is of a payment that never went: the other one counts. */
+    keeps: (here: unknown, there: unknown): boolean => covers(here as Payment | null, there as Payment | null),
+    yields: async (address: string, here: unknown, there: unknown): Promise<boolean> => { const p = here as Payment | null; return (covers(there as Payment | null, p) && !covers(p, there as Payment | null)) || (p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id); },
     async transfer(spec: TransferSpec, w?: Waits): Promise<TransferOutcome> {
       check(spec);
       const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address), pressedAt = new Date().toISOString();
