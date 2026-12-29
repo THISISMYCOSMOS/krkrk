@@ -90,7 +90,7 @@ const MUTATIONS: Mutation[] = [
   one('M44', 'I188', "아직 들어갈 수 있는 단계를 다시 부름", S,
     " || (s.is === 'lost' && run.privateStateId !== undefined)", ""),
   one('M45', 'I188', "체인에 못 물어도 부름", S,
-    "s.is === 'offline' || s.is === 'part'", "s.is === 'part'"),
+    "s.is === 'offline' || s.is === 'unread' || s.is === 'part'", "s.is === 'part'"),
   one('M46', 'I188', "일부만 들어간 단계를 다시 부름", S,
     "if (found?.status === 'FailFallible' && !by.entry) left.add('part');", "if (found?.status === 'FailFallible' && !by.entry) continue;"),
   one('M47', 'I188', "지갑이 받았던 단계를 다른 인자로 또 부름", S,

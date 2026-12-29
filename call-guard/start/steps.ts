@@ -193,9 +193,9 @@ export function createSteps(d: StepsDeps) {
   }
 
   /** How the step under way stands. none: nothing of it can land. open: the guard has it, and holds the step until it is settled. aside: the guard has it, and another request went past it: a press goes on with it (I174). lost: nobody has it, and it could still land. part: it landed in part. run: with what the journal knew of it, and without what is over. refused: those the guard lets another request past, after the time they need to show up (I35, clear()). */
-  async function stand(address: string, was: Run): Promise<{ run: Run; refused?: Set<string> } & ({ is: 'none' | 'open' | 'aside' | 'lost' | 'part' | 'offline'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
+  async function stand(address: string, was: Run): Promise<{ run: Run; refused?: Set<string> } & ({ is: 'none' | 'open' | 'aside' | 'lost' | 'part' | 'offline' | 'unread'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
     const still = await went(address, was); if (still !== was) was = await save(address, still); /* (I398: at once, for the next envelope) */ if (!was.going.length) return { is: 'none', run: was };
-    const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'aside' | 'part' | 'offline'>(), lost: Sent[] = [], refused = new Set<string>();
+    const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'aside' | 'part' | 'offline' | 'unread'>(), lost: Sent[] = [], refused = new Set<string>();
     for (const by of run.going) {
       const r = rs.find((x) => x.entry && about(x.entry, by));
       if (r?.outcome === 'stored') return { is: 'landed', by, r, run };
@@ -204,7 +204,7 @@ export function createSteps(d: StepsDeps) {
         if (r.outcome === 'pending' && r.entry!.refused && !wasTaken(r.entry!)) refused.add(by.id);
         continue;
       }
-      if (rs.some((x) => !x.entry && x.outcome === 'offline')) { left.add('offline'); continue; } // I334: an entry could not be read now, and it may be this one
+      if (rs.some((x) => !x.entry && x.outcome === 'offline')) { left.add('unread'); continue; } // I334: an entry could not be read now, and it may be this one (I442: this device's own record, not the network)
       if (!by.txIds) { over.add(by.id); continue; } // the journal has let go of it, and it had not been handed over
       // it landed and the page died before that was written here, its time is over, or it came with a backup without its entry
       try {
@@ -216,7 +216,7 @@ export function createSteps(d: StepsDeps) {
         else over.add(by.id);
       } catch { left.add('offline'); }
     }
-    return { is: left.has('offline') ? 'offline' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : left.has('aside') ? 'aside' : 'none', lost, refused, run: { ...run, going: run.going.filter((g) => !over.has(g.id)) } };
+    return { is: left.has('offline') ? 'offline' : left.has('unread') ? 'unread' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : left.has('aside') ? 'aside' : 'none', lost, refused, run: { ...run, going: run.going.filter((g) => !over.has(g.id)) } };
   }
   /** I394: the chain says that this call never landed and never can. No answer, no history, or in a block with nothing applied: false. */
   const never = async (g: Call): Promise<boolean> => { if (!g.txIds || !g.ttl) return false; try { await vault.checkNetwork(); const { found, time, pruned } = await d.chain.observe(g.txIds, { until: g.ttl + d.ttlMarginMs, since: g.since ?? g.entry?.createdAt }); return !found && !pruned && time.getTime() > g.ttl + d.ttlMarginMs; } catch { return false; } };
@@ -349,7 +349,7 @@ export function createSteps(d: StepsDeps) {
           if (s.is === 'landed') { me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
           const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && g.step !== step && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
           // (with a private state its entry is in the journal, or came with the backup: where the guard does not hold the step for it, only the chain can say)
-          if (s.is === 'offline' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no({ ...adviceForOutcome(s.is === 'offline' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx), ...(s.is === 'part' ? { acknowledge: () => forget(address).catch(() => {}) } : {}) }, named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
+          if (s.is === 'offline' || s.is === 'unread' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no({ ...adviceForOutcome(s.is === 'offline' || s.is === 'unread' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx, s.is === 'unread' ? { reason: 'not-looked-at' } : {}), ...(s.is === 'part' ? { acknowledge: () => forget(address).catch(() => {}) } : {}) }, named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'unread' ? 'the record this device keeps of it cannot be read now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
           me.run = run; me.step = step; me.call = me.out = undefined; me.lost = s.lost;
           let threw: { e: unknown } | undefined;
           try { await runStep(at, me, list[step], step, s.is !== 'none'); } catch (e) { if (e instanceof CallCancelledError && !me.out) return no(adviceForError(e, ctx), e); threw = { e }; }
@@ -377,7 +377,7 @@ export function createSteps(d: StepsDeps) {
   async function look(address: string): Promise<Recovery | null> {
     let run = await read(address, true); if (!run) return null; await marks(run); if (run.told >= run.of) return null;
     if (run.done.length < run.of && run.going.length) {
-      const s = await stand(address, run); run = s.run; if (s.is === 'open' || s.is === 'offline') return null;
+      const s = await stand(address, run); run = s.run; if (s.is === 'open' || s.is === 'offline' || s.is === 'unread') return null;
       if (s.is === 'landed') run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); // (one that never landed stays in the record until the next press: covers())
     }
     const { done: { length: done }, of, name, contractAddress, privateStateId } = run, r = run; if (done <= run.told) return null;
