@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createCallGuard, MemoryJournalStore, keyOf, stateHash } from '../src/index.ts';
 import type { Recovery } from '../start/index.ts';
 import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
+import { pay, Together } from './together.fixture.ts';
 import { Device, Person, QUICK, SPEC, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
@@ -59,6 +60,13 @@ test('I371 many open records: the chain is asked about several at once, each sti
   for (let i = 0; i < N; i++) { const id = `p${i}`; box.set(id, v); await j.put({ key: keyOf('ch', id), id, contractAddress: 'ch', privateStateId: id, circuitId: 'x', phase: 'submitted', owner: { pid: 1, host: 'h', run: 'gone' }, prevHash: stateHash(v), nextHash: stateHash(next), nextPrivateState: next, txIds: [`aa${i.toString(16).padStart(4, '0')}`], ttl: new Date(T0 + 3_600_000).toISOString(), network: 'g', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as any); }
   const t = performance.now(), r = await g.reconcile(), ms = performance.now() - t; assert.deepEqual([r.filter((x) => x.outcome === 'stored').length, r.filter((x) => x.outcome === 'pending').length], [N / 2, N / 2]); assert.equal(asked, N, 'asked once for each'); assert.ok(most > 1 && most <= 8, `${most} at once`); assert.ok(ms < N * 30 / 3, `${Math.round(ms)} ms, as one after the other`);
   for (let i = 0; i < N; i++) assert.deepEqual(box.get(`p${i}`), i % 2 ? next : v);
+});
+test('I371 payments that are made cost the later presses nothing, and are paid once all the same: in this page, the next one and another device', async () => {
+  const w = new Together(); let opened = 0; const s = await w.open(w.d, { more: { levelFactory: () => { opened++; return w.d.level; } } as any }), code = await w.p.ready(s, { with: 'store' }), c = await fresh(s);
+  const cost = async (n: string) => { const l: number[] = []; for (let i = 0; i < 3; i++) { await wait(400); opened = 0; assert.equal(said(await c.reveal(`${n}${i}`)), 'ok'); l.push(opened); } return Math.min(...l); };
+  assert.equal(said(await pay(s, `p${0}`)), 'ok'); const few = await cost('a'); for (let i = 1; i < 13; i++) assert.equal(said(await pay(s, `p${i}`)), 'ok'); await cost('b'); const many = await cost('c'); assert.ok(many <= few + 13, `the store is opened ${many} times for a press beside 13 payments, ${few} beside one`);
+  assert.equal(said(await pay(s, `p${3}`)), 'already-done saved'); s.stop(); const t = await w.again(); await join(t); for (const i of [0, 7, 12]) assert.equal(said(await pay(t, `p${i}`)), 'already-done saved'); t.stop();
+  const { s: b, r: back } = await w.other(code); assert.ok(back.ok); for (const i of [0, 7, 12]) { let r = await pay(b, `p${i}`); if (r.advice?.code === 'backup-gap') r = await pay(b, `p${i}`); assert.equal(said(r), 'already-done saved', 'the envelope has them all'); } b.stop();
 });
 
 const only = process.argv[2]; let bad = 0;

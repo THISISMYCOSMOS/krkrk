@@ -27,7 +27,7 @@ const PARTS: Record<string, () => Promise<void>> = {
       const x = wish(t, i % 10 === 9 ? 'plain' : i % 25 === 24 ? 'pay' : 'call', i % 2), t0 = cpu(); await done(t, 0, x); costs.push(cpu() - t0); if (!x.told) { check(false, `call ${i} is not done: ${x.said}`); break; }
       if (i % step === 0) { t.w.presses.length = 0; heap.push(gc()); sizes.push(await held(t)); const s = sizes.at(-1)!; console.log(`  after ${String(i).padStart(5)}: ${middle(costs.slice(-step)).toFixed(1)} ms of work a press, heap ${heap.at(-1)!.toFixed(0)} MB, store ${s.rows} rows ${mb(s.bytes)}, journals ${s.entries} entries, backup ${mb(s.shelf)}`); }
     }
-    const a = middle(costs.slice(0, step)), z = middle(costs.slice(-step)); const paid = Math.floor(CALLS / 50); check(z < a * 2 + 5 * paid, `a press costs ${z.toFixed(1)} ms at the end, ${a.toFixed(1)} at the beginning; ${paid} payments were made, and the record of each costs every later press about ${((z - a) / paid).toFixed(1)} ms (FOUND F11)`); check(sizes.at(-1)!.entries <= 4, `the journals hold ${sizes.at(-1)!.entries} entries, not one for every call`);
+    const a = middle(costs.slice(0, step)), z = middle(costs.slice(-step)); const paid = Math.floor(CALLS / 50); check(z < a * 2, `a press costs ${z.toFixed(1)} ms at the end, ${a.toFixed(1)} at the beginning; ${paid} payments were made, and their records stay`); check(sizes.at(-1)!.entries <= 4, `the journals hold ${sizes.at(-1)!.entries} entries, not one for every call`);
     check(sizes.at(-1)!.rows < sizes[0].rows * 2 + CALLS / 25 * 4, `the store has ${sizes.at(-1)!.rows} rows (it had ${sizes[0].rows}; one record for each payment is meant)`); await end(t);
   },
   /** Two hundred payments of which nobody knows what became of them. */

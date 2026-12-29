@@ -117,6 +117,8 @@ const named = (name: string, message: string) => Object.assign(new Error(`call-g
 const plain = (outputs: readonly TransferOutput[]): TransferOutput[] => outputs.map((o) => ({ kind: o.kind, type: o.type.toLowerCase().replace(/^0x/, ''), value: o.value, recipient: o.recipient.trim() }));
 /** The same recipients, tokens and amounts, in whatever order. */
 const same = (a: readonly TransferOutput[], b: readonly TransferOutput[]) => H(plain(a).map(H).sort()) === H(plain(b).map(H).sort());
+/** I371: the record of a payment that is made: it stays for good (nothing is paid twice), and is not written again. */
+export const isPaid = (privateStateId: string, x: unknown): boolean => privateStateId === PAYMENT && (x as Payment | null)?.v === 1 && (x as Payment).done !== undefined && (x as Payment).going === undefined;
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
 
 export function createTransfers(d: TransferDeps) {

@@ -54,7 +54,7 @@ import { limited } from '../src/chain/limit.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
-import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
+import { createTransfers, isPaid, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { fateOf } from './sides.ts';
 import { createClosing, forPerson, type ClosingGuard } from './closing.ts';
 import { createDeploys, idOf, type DeployOutcome, type DeploySpec } from './deploy.ts';
@@ -517,7 +517,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const made = await stage('start-failed', () => createVault({
     name: base, accountId, password, networkId,
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
-    signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
+    finished: isPaid, signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
