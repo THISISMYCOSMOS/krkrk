@@ -23,7 +23,7 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 240_000);
 
 // the one that is about this first
-const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/together.unit.ts', 'test/precheck.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts'];
+const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/together.unit.ts', 'test/precheck.unit.ts', 'test/backup-first.unit.ts', 'test/autofile.unit.ts', 'test/parted.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
