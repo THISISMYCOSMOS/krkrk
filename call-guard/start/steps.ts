@@ -420,15 +420,6 @@ export function createSteps(d: StepsDeps) {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1) return false;
       return covers(a, b, (g) => !g.txIds && a.done.length > b.done.length); // (none of it had gone when that was written, and that step is done here)
     },
-    /**
-     * I400: the person chose a side, and this record stays with as many steps done as the other one: what is on its way there can land all the same. It is under way here too from now on, so the
-     * next press asks about it first, and makes nothing beside it.
-     */
-    async beside(address: string, there: unknown): Promise<void> {
-      const b = there as Run | null, a = await read(address); if (b?.v !== 1 || !a || a.done.length !== b.done.length) return;
-      const more = b.going.filter((g) => g.txIds?.length && !a.going.some((x) => x.id === g.id && x.txIds?.length)); if (!more.length) return; for (const g of more) over.delete(g.id);
-      await save(address, { ...a, going: [...a.going.filter((x) => !more.some((g) => g.id === x.id)), ...more] });
-    },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },
     /** A call that landed as one of these steps: told as "2 of 3", not once more by itself. (A refused one that landed beside the one that did the step is told.) */
