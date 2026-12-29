@@ -352,7 +352,7 @@ await call(1); assert.equal(await open(), 0); console.log('ok same pid, earlier 
     ["journal write of 'built' fails", { failPut: 'built' }, /EIO: journal write failed/],
     ["journal write of 'submitting' fails", { failPut: 'submitting' }, /EIO: journal write failed/],
     ['another call open on this state', { slot: 'pending' }, /not settled yet/, (e) => e instanceof PendingCallError],
-    ['journal slot unreadable', { slot: 'unreadable' }, /cannot be read/, (e) => e instanceof JournalUnreadableError],
+    ['journal slot unreadable', { slot: 'unreadable' }, /written by another version of call-guard/, (e) => e instanceof JournalUnreadableError],
     ['Map in the next private state', { build: 'map' }, /cannot store exactly/, (e) => e instanceof JournalValueError],
     ['coin spent by another call', { coin: true }, /same shielded coin/, (e) => e instanceof CoinConflictError],
     ['another account current (scopeNow)', { scopeNow: 'B' }, /not sent \(nothing journaled\)/],
