@@ -708,6 +708,15 @@ export function createBackups(d: BackupDeps) {
     const at = whereOf(k), b = await within(writeAuto(), () => null, FILE_MS, at), said = await read(); if (said?.other) throw stop(elsewhere(said)!); if (!b?.ok && d.strict !== false) throw await notThere(k);
   }
   /**
+   * I415: the same for a deployment, which nobody presses again: it goes by itself, so it waits instead of ending a press. true: an envelope of this device holds it (it was made
+   * here, or was written now), or none is kept. Not while a restore runs: what this device writes then is not what it will have.
+   */
+  async function carried(address: string): Promise<boolean> {
+    if (!d.first) return true; const k = await read(); if (restoringHere || k?.restoring) return false;
+    if (Object.hasOwn(k?.auto ?? {}, `signing-key:${address.toLowerCase()}`)) return true;
+    try { await carry(); return true; } catch { return false; }
+  }
+  /**
    * I320: a deployment that goes on with the record of a refused one was stopped before it went. That record stays what it was: its transaction did go, so a restore must not
    * leave it out (Kept.stopped), and no envelope says from here on that this one goes. false: there is no such record, or this one went.
    */
@@ -1144,7 +1153,7 @@ export function createBackups(d: BackupDeps) {
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
     makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
-    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, carry, beside,
+    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, carry, carried, beside,
 /** For takeOver(): '' when there is none. */
     /** null: this device has no code. Thrown (I335): it cannot be read now. */
     code: async (): Promise<string | null> => (await read())?.code ?? null,

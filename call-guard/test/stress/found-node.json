@@ -1,1 +1,3 @@
-{}
+{
+  "FN1": {"node":true,"seed":9467,"people":[{"place":"store","devices":2,"tabs":3}],"warm":true,"events":[{"t":78000,"d":0,"b":0,"k":"kill","back":790,"what":"fs copies rename","nth":5},{"t":80000,"d":0,"b":2,"k":"press","w":"w7","f":"deploy","at":1},{"t":82000,"d":0,"b":0,"k":"press","w":"w2","f":"deploy","at":1},{"t":85000,"d":1,"b":0,"k":"do","what":"takeOver","x":0.2973246315959841},{"t":86000,"d":0,"b":0,"k":"press","w":"w5","f":"steps","at":1}]}
+}

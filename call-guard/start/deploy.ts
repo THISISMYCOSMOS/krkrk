@@ -87,6 +87,8 @@ export interface DeployDeps {
   same: SameDeploy;
   /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** GuardOptions.beforeAgain (I415): one that came with a backup goes from here only once this device has written there. */
+  beforeAgain?: (entry: JournalEntry) => Promise<boolean>;
   /** I320: a press that goes on with the record of a refused deployment (its id) ended; when it did not go, the backup must not say that it does. */
   notGone?: (id: string) => Promise<unknown>;
   timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
@@ -212,7 +214,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, toldLog: d.told, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}),
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeAgain ? { beforeAgain: d.beforeAgain } : {}),
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });

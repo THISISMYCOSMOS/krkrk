@@ -254,6 +254,7 @@ const MUTATIONS: Mutation[] = [
   one('VJ2', 'I411', '값을 바꾸지 않은 요청을 아무 일도 없던 것으로 봄', ['test/parted.unit.ts I411'], 'portable/relation.ts', "l.some((v) => v.n > from && v.n < e.n && v.hash !== was)", "true"),
   one('VJ3', 'I412', '앱의 판만 올린 것을 이 기기가 한 일로 봄', ['test/parted.unit.ts I412'], 'portable/relation.ts', "while (l[i]?.converted) i++;", ""),
   one('VJ4', 'I413', '옆으로 옮긴 뒤 들어간 요청의 걸음에 제 id를 안 적음', ['test/parted.unit.ts I413'], S, "return of.length === 1 ? of[0]!.id : undefined;", "return undefined;"),
+  one('XF1', 'I415', '백업에 실려 온 배포를 이 기기의 봉투 없이 스스로 내보냄', ['test/stress.back.unit.ts I415'], S, 'backups.carried(e.contractAddress)', 'Promise.resolve(true)'),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];
