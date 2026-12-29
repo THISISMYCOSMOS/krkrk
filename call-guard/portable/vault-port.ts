@@ -75,7 +75,7 @@ export interface Vault13 {
   importSigningKeyRecord?(addr: string, key: unknown, point: Record<string, unknown>, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
 }
 
-const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMeta & { key?: string }) | null => m === null ? null : ({
+export const pick = (m: (PortMeta & { key?: unknown }) | null, keyed: boolean): (PortMeta & { key?: string }) | null => m === null ? null : ({
   root: m.root, lineage: m.lineage, generation: m.generation,
   ancestry: (Array.isArray(m.ancestry) ? m.ancestry : []).map(pointOf), ...(stepHere(m) ? { by: m.by } : {}), ...(Array.isArray(m.past) ? { past: m.past.slice(0, 16) } : {}), ...(m.shape ? { shape: m.shape } : {}),
   stateHash: m.stateHash, ...(m.tombstone === true ? { tombstone: true as const } : {}), ...(m.tombstone === true && m.undone === true ? { undone: true as const } : {}),

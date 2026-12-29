@@ -116,6 +116,8 @@ export interface Vault extends SigningKeyMembers {
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
   /** @internal ./start: every private state and signing key that is stored here now, each looked at once. halt: read no further. */
   held(halt?: () => boolean): Promise<Held[]>;
+  /** @internal ./start (I371): a value that is never written again, as held() or list() read it a while ago in this page; null: not known, ask meta() and get(). */
+  finished(contractAddress: string, privateStateId: string): { meta: KeyMeta; state: unknown } | null;
   adopt(keys: KeyRef[]): Promise<void>;
   /** I242: removes a value that cannot be opened (damaged) and has no copy, so that a backup of it can come in. Without privateStateId: the contract's signing key. False: it can be read, nothing was done. */
   dropDamaged(ref: KeyRef | { contractAddress: string }): Promise<boolean>;
@@ -238,8 +240,13 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   /** I242: midnight-js takes a value that is cut short for one of before its encryption, and fails over the JSON of it: damaged like the others. */
   const whole = async <T>(ask: Promise<T>): Promise<T> => { try { return await ask; } catch (e) { throw (e as Error | undefined)?.name === 'SyntaxError' ? Object.assign(new Error('call-guard vault: a stored value is not whole', { cause: e }), { name: 'PrivateStateDecryptionError', reason: 'malformed' }) : e; } };
   const readRow = <T>(r: string) => whole(metaView.get(r)) as Promise<T | null>;
-  const writeRow = (r: string, v: unknown) => whole(metaView.set(r, v));
-  const delRow = (r: string) => metaView.remove(r);
+  /**
+   * I371: values that are never written again once they look like this (VaultOptions.finished), as they were read last, by their row. Whoever only asks what is here (held(), list(), a backup) does not
+   * read and hash them again each time. Anything this page writes at such a row ends that, and so does FINISHED_MS: another tab can restore or clear them. forContract().get() never uses it.
+   */
+  const FINISHED_MS = 300_000, finished = new Map<string, { at: number; meta: KeyMeta; state: unknown }>();
+  const writeRow = (r: string, v: unknown) => { finished.delete(r); return whole(metaView.set(r, v)); };
+  const delRow = (r: string) => { finished.delete(r); return metaView.remove(r); };
   /** I283: a header of another number than ours was written by a version that knows more: nothing is read on, and nothing written. */
   const readHeader = async (): Promise<VaultHeader | null> => {
     const h = await readRow<VaultHeader>(ROW.header).catch((e) => ofCopy<VaultHeader>(ROW.header, e, null).then((is) => { torn = true; return is; })); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); if (h && h.form !== 'cg2') throw new VaultOlderError(); ours = h ? lies : undefined; return h;
@@ -602,6 +609,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     });
   };
 
+  const over_ = (slot: Slot) => { const x = finished.get(slot.metaRow); if (x && performance.now() - x.at < FINISHED_MS) return x; if (x) finished.delete(slot.metaRow); return undefined; };
+  /** settle(), and a value that is finished is remembered. */
+  const seen_ = async (slot: Slot) => { const r = await settle(slot); if (slot.at && opts.finished && r.meta && !r.meta.next && r.state !== null && opts.finished(slot.at.privateStateId, r.state)) finished.set(slot.metaRow, { at: performance.now(), meta: r.meta, state: r.state }); return r; };
   /** Tombstone every slot (all-exclusive held): next marks, one Level clear, then the metas (V-I1 at every cut). */
   const tombstoneAll = async (slots: Slot[], clear: () => Promise<void>) => {
     const marks: [Slot, KeyMeta][] = [];
@@ -895,11 +905,12 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; });
     },
+    finished: (contractAddress, privateStateId) => { const x = over_(stateSlot(addrOf(contractAddress), privateStateId)); return x ? { meta: x.meta, state: asPressed(x.state) } : null; },
     list: () => allShared(async () => {
       const idx = await readIndex(); const entries: IndexEntry[] = []; const unreadable: string[] = [];
       for (const e of idx.keys) {
         const slot = stateSlot(e.contractAddress, e.privateStateId);
-        try { if ((await keyLock(slot.lock, () => settle(slot))).meta) entries.push(e); } catch (x) { if (!isDamaged(x)) throw x; unreadable.push(e.key); } // (I332: only what was read and is damaged)
+        try { if (over_(slot) || (await keyLock(slot.lock, () => seen_(slot))).meta) entries.push(e); } catch (x) { if (!isDamaged(x)) throw x; unreadable.push(e.key); } // (I332: only what was read and is damaged)
       }
       return { entries, unreadable };
     }),
@@ -907,7 +918,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const idx = await readIndex(), out: Held[] = [];
       for (const [slot, address] of [...idx.keys.map((e) => [stateSlot(e.contractAddress, e.privateStateId), e.contractAddress] as const), ...(signingMode === 'include' ? idx.signing.map((a) => [signingSlot(a), a] as const) : [])]) {
         if (halt?.()) throw new Error('call-guard vault: stopped');
-        const m = await keyLock(slot.lock, () => settle(slot)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
+        const m = over_(slot)?.meta ?? await keyLock(slot.lock, () => seen_(slot)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
       }
       return out;
     }),

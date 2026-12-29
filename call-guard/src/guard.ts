@@ -556,6 +556,8 @@ export interface GuardOptions {
    * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
    */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** @internal ./start (I367): awaited right before the bytes of a request that came with a backup go from here for the first time (I152). What it throws ends the press: not sent, and the entry stays as it is. */
+  beforeCarried?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I344): the last look at what this guard's journal does not hold (another journal), right before the account is looked at for the last time. What it throws ends the call: not sent. */
   lastLook?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
@@ -1527,6 +1529,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const RESEND_MAX = 3;
   const RESEND_GAP_MS = Math.max(0, waitMs - pollMs); // waitFor() ends no sooner than this
   const sentAgainAt = new Map<string, number>(); // entry id -> performance.now() of this guard's last send again
+  const carriedNo = new Map<string, unknown>(); // I367: entry id -> what beforeCarried threw: the press of that request ends with it
   const AGAIN = new Map<string, Promise<void>>(); // entry id -> its last send again: answered, and the answer journaled
   /**
    * The wait after a send again, the lock released: until the chain shows it, ms passed, or the wallet refused it (nothing is
@@ -1567,6 +1570,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
     try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX, back }); }
     catch (err) { if (e.carriedTx) noUse.add(e.id); throw err; }
+    if (e.carriedTx && opts.beforeCarried) { try { await opts.beforeCarried(e); } catch (err) { carriedNo.set(e.id, err); throw err; } if (!held()) return null; }
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined, ...(back ? { refused: undefined } : {}) }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
     const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press ${no ? 'after the wallet had refused it' : 'of the request that came with a backup'}` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
@@ -2042,6 +2046,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const r = await reopened(other, await settleOrKeep(other, async () => {
           return again ? afterResend(await settle(other, held, again.ans, false, told && !past.told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told && !past.told);
         }));
+        if (carriedNo.has(other.id)) { const no = carriedNo.get(other.id); carriedNo.delete(other.id); throw no; }
         if (told) heard(past, other, r);
         if (r.wait) { past.wait = { entry: other, ms: r.wait.ms, note: r.wait.note, held }; return 'wait'; }
         healed = beside(resultOf(other, r, performance.now() - t), other, next);
@@ -2559,6 +2564,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * the journal itself does not list its entries in time (nothing settled), and, after every entry was tried, an
    * InvariantError of one entry (I23), carrying the pass's results in err.results.
    */
+  /** I371: how many entries the chain is asked about at once, and how long such an answer counts. */
+  const ASK_AHEAD = 8, ASKED_MS = 5_000;
   async function reconcile(o: ReconcileOptions = {}): Promise<SettleResult[]> { return reconcileFor(o, null); }
   /** from: the watch whose own pass this is (it schedules itself); every other running watch is told the results (B1). */
   async function reconcileFor(o: ReconcileOptions, from: Watcher | null): Promise<SettleResult[]> {
@@ -2582,8 +2589,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: read ? 'kept' : 'unknown', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : faultOf(err)) };
       // I35 (S8): a slot's own entry is settled before the refused calls moved aside out of it, so a side entry's conflict
       // shows the stored state after its slot's call was stored (its storedHash is current when reconcile() returns)
-      for (const e of [...entries.filter((x) => !isSideKey(x.key)), ...entries.filter((x) => isSideKey(x.key))]) {
-        const t = performance.now();
+      const all = [...entries.filter((x) => !isSideKey(x.key)), ...entries.filter((x) => isSideKey(x.key))];
+      // I371: settled one after the other, but the chain is asked about the next few at the same time: with hundreds open the round trips alone took longer than a start waits.
+      // An answer counts only for the very ids and TTL it was asked for, and only while it is fresh: else settle() asks for itself
+      const asked = new Map<string, { of: string; at: number; ans: ReturnType<typeof look> }>(), of = (x: JournalEntry) => JSON.stringify([x.id, x.txIds, x.ttl, x.phase, x.landed]);
+      const askAhead = (from: number) => { if (all.length > ASK_AHEAD) for (const x of all.slice(from, from + ASK_AHEAD)) if (!asked.has(x.key) && !isPreSubmit(x) && !otherScope(x, scope) && x.landed === undefined && !inFlight.has(x.id) && x.txIds?.length && validTtl(x.ttl)) asked.set(x.key, { of: of(x), at: clock.mono(), ans: look(x) }); };
+      const fresh = (x: JournalEntry) => { const a = asked.get(x.key); return a && a.of === of(x) && clock.mono() - a.at < ASKED_MS ? a.ans : undefined; };
+      for (const [nth, e] of all.entries()) {
+        const t = performance.now(); if (stop.reason() === null) askAhead(nth);
         const info = entryInfo(e);
         const late = stop.reason();
         if (late !== null) { // B1 / I40: not looked at: nothing read or written for it, so nothing is claimed about its entry (I31)
@@ -2600,7 +2613,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           const x = await ownSettle(e, () => stop.reason() !== null, async (held) => {
             const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
             if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here
-            try { return await reopened(cur, await settle(cur, held, ans, mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
+            try { return await reopened(cur, await settle(cur, held, ans ?? await fresh(cur), mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
           });
           joined = x.joined; return x.v;
         };

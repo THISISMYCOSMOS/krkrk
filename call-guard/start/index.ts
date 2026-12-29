@@ -54,7 +54,7 @@ import { limited } from '../src/chain/limit.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
-import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
+import { createTransfers, isPaid, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { fateOf } from './sides.ts';
 import { createClosing, forPerson, type ClosingGuard } from './closing.ts';
 import { createDeploys, idOf, type DeployOutcome, type DeploySpec } from './deploy.ts';
@@ -517,7 +517,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const made = await stage('start-failed', () => createVault({
     name: base, accountId, password, networkId,
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
-    signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
+    finished: isPaid, signingKeys: 'include', because: async (key, hash) => { const e = await journal.get(key); return e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted') ? e.id : undefined; }, // I167
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
@@ -600,7 +600,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
   }, { first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
-  const holding = (deploy?: true) => (backupFirst || !deploy ? { beforeHandOver: async (e: JournalEntry) => { // I162
+  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: () => backups.carry() } : {}), beforeHandOver: async (e: JournalEntry) => { // I162
     const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined;
     if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
     if (!deploy) await steps.clear(e); await run?.goes(); // I190: the chain last
@@ -643,7 +643,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
-  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void looked().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); } }); // I244
+  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => sayAgain(key, id) }); // I244
+  function sayAgain(key: string, id: string): void { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void looked().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); }
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
   const pendingAll = () => listAll({ list: () => guard.pending() }); // (I334: for whoever concludes something from an entry that is not there)
   const openOn = async (address: string, id: string) => (await pendingAll()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
@@ -665,6 +666,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     deploys: { recorded: async () => { const j = await deploys.recorded(); return j && untold(j, () => deploys.guard); }, journal: () => { const j = deploys.journal(); return j && untold(j, () => deploys.guard); }, reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
     anchor: env.chain?.anchor ? { anchor: anchorOfChain(env.chain, env.chain.anchor) } : { indexerUri },
     tell: async (slots) => { for (const r of await looked()) if (r.advice.code === 'refused-landed' && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`))) await r.acknowledge?.(); },
+    asks: async (slots) => { const l = [...await settleAll(), ...await deploys.settle()].filter((r) => r.entry && forPerson(r) && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`) || k === `signing-key:${r.entry!.contractAddress.toLowerCase()}`)); for (const r of l) sayAgain(r.key, r.entry!.id); return l[0]?.entry!.createdAt; },
     isNote: (id) => id.startsWith(NEXT_KEY),
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here) : steps.yields(contractAddress, here, there)),
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
@@ -717,7 +719,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   /** here: told with the press that found it, which says itself which request it speaks of. */
   /** I245: a damaged entry of a journal is in the way for good, and nobody can read which request it was. The backup has that request: afresh beside it, not without it. */
-  const lost = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void> }>(r: R): R => (asides && r.ok !== true && r.advice.code === 'unreadable' && !r.acknowledge ? Object.assign(r, { advice: { ...r.advice, text: (asides.how?.entry ?? SAY.entryGone)[lang] }, acknowledge: leave(asides, where).go }) : r);
+  const lost = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void>; mayBeSent?: true }>(given: R): R => lostNow(given.mayBeSent ? (({ mayBeSent: _, ...r }) => ({ ...r, advice: { ...r.advice, text: `${r.advice.text} ${NOTE.mayBeSent[lang]}` } }) as unknown as R)(given) : given); // I367
+  const lostNow = <R extends { ok?: boolean; advice: Advice; acknowledge?: () => Promise<void> }>(r: R): R => (asides && r.ok !== true && r.advice.code === 'unreadable' && !r.acknowledge ? Object.assign(r, { advice: { ...r.advice, text: (asides.how?.entry ?? SAY.entryGone)[lang] }, acknowledge: leave(asides, where).go }) : r);
   const view = (r: SettleResult, here = false): Recovery => {
     const row = lost(viewOf(r, here)), id = r.entry?.id;
     return r.outcome === 'dropped' && id !== undefined && !here ? Object.assign(row, { acknowledge: () => dropNews((x) => x.entry!.id === id) }) : row;

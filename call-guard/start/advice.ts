@@ -710,6 +710,11 @@ export const SAY = {
     ko: '이 기기에서 아직 끝나지 않은 요청이 있어서 다 복구하지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
     en: 'A request on this device is not finished yet, so the backup was not fully restored. It is decided in about {min} minutes at most (until {at}); please press again after that.',
   },
+  /** I369: no time ends that one. */
+  restoreAsks: {
+    ko: '이 기기에 사람의 확인을 기다리는 요청이 있어서({when}에 누른 요청) 다 복구하지 않았어요. 그 요청의 안내를 읽고 "확인"을 누른 뒤에 다시 눌러 주세요.',
+    en: 'A request on this device (made {when}) waits for your answer, so the backup was not fully restored. Read what is said of that request, press "OK" there, and then press here again.',
+  },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
     en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',
@@ -1228,6 +1233,11 @@ export const NOTE = {
   asideTeam: { ko: '이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.', en: 'Please do not clear this device\'s data, and tell the app\'s team.' },
   /** I248: after 'notWritten': a place that stays away must not hold a person for ever. */
   otherWay: { ko: '계속 이러면 백업 버튼을 눌러 다른 방법을 골라 주세요.', en: 'If this goes on, press the backup button and choose another way.' },
+  /** I367: it did not go from here, but its envelope may be in the backup, and another device that was opened from it sends that same request on. */
+  mayBeSent: {
+    ko: '다만 백업에는 이 요청이 담겼을 수 있어요. 그사이 백업을 다른 기기에서 열었다면, 거기서 됐는지 먼저 봐 주세요.',
+    en: 'The backup may hold this request all the same: if you opened the backup on another device meanwhile, look there first whether it was done.',
+  },
   /** A6: the very first 'backup-first' of a device that holds nothing of a backup: someone with data on another device brings it, and makes no second beginning. */
   usedElsewhere: {
     ko: '다른 기기에서 이 앱을 썼다면 새로 만들지 말고, 그 기기의 복구 코드로 먼저 복구해 주세요.',

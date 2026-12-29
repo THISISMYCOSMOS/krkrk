@@ -105,6 +105,8 @@ export interface VaultOptions {
   onEvent?: (e: VaultEvent) => void;
   /** I80: a durable second place for every accepted value. Default: none. The start path gives one. */
   copies?: CopyStore;
+  /** @internal ./start (I371): this value of this id is never written again (a payment that is made). */
+  finished?: (privateStateId: string, state: unknown) => boolean;
 }
 
 export type { JournalEntry };
