@@ -130,12 +130,13 @@ export function createSteps(d: StepsDeps) {
   /**
    * Before the envelope of a call without private state is written (I162): no backup carries its journal entry (I56), so the record says which
    * transaction it is before that. next: the entry as it is journaled next. Gives back where the record is, and what to call once the envelope is
-   * there: from then on it may have gone. undefined: no step. Not written: it throws, and nothing goes.
+   * there: from then on it may have gone; or, stopped, that it never will (I398). undefined: no step. Not written: it throws, and nothing goes.
    */
-  async function ahead(next: JournalEntry): Promise<{ address: string; goes: () => Promise<unknown> } | undefined> {
+  async function ahead(next: JournalEntry): Promise<{ address: string; goes: () => Promise<unknown>; stopped: () => Promise<void> } | undefined> {
     for (const me of active) if (me.call && me.run.going.some((g) => g.id === next.id)) {
       const call = me.call; await mark(me.address, next.id); me.run = await save(me.address, await filled(me.run, next));
-      return { address: me.address, goes: async () => { if (me.call === call) await mark(me.address); } }; // (cancelled meanwhile: it stays with nobody)
+      return { address: me.address, goes: async () => { if (me.call === call) await mark(me.address); }, // (cancelled meanwhile: it stays with nobody)
+        stopped: async () => { over.add(next.id); me.run = await save(me.address, { ...me.run, going: me.run.going.filter((g) => g.id !== next.id) }); } };
     }
     return undefined;
   }
@@ -193,7 +194,7 @@ export function createSteps(d: StepsDeps) {
 
   /** How the step under way stands. none: nothing of it can land. open: the guard has it, and holds the step until it is settled. aside: the guard has it, and another request went past it: a press goes on with it (I174). lost: nobody has it, and it could still land. part: it landed in part. run: with what the journal knew of it, and without what is over. refused: those the guard lets another request past, after the time they need to show up (I35, clear()). */
   async function stand(address: string, was: Run): Promise<{ run: Run; refused?: Set<string> } & ({ is: 'none' | 'open' | 'aside' | 'lost' | 'part' | 'offline'; lost?: Sent[] } | { is: 'landed'; by: Call; r?: SettleResult })> {
-    was = await went(address, was); if (!was.going.length) return { is: 'none', run: was };
+    const still = await went(address, was); if (still !== was) was = await save(address, still); /* (I398: at once, for the next envelope) */ if (!was.going.length) return { is: 'none', run: was };
     const now = await filled(was), run = now === was ? was : await save(address, now), rs = await d.settle(), left = new Set<'open' | 'aside' | 'part' | 'offline'>(), lost: Sent[] = [], refused = new Set<string>();
     for (const by of run.going) {
       const r = rs.find((x) => x.entry && about(x.entry, by));

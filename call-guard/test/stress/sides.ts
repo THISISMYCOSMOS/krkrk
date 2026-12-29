@@ -1,0 +1,55 @@
+// For test/stress/story.ts: did two sides part? Read off what each of them holds and off the ledger; nothing of start/sides.ts, start/steps.ts or portable/relation.ts is asked. The
+// definition is the one of docs/INVARIANTS.md I399: at one place (a private state, a key, a record of steps or of a payment) each of the two has something that the other one lacks,
+// and it counts: a value, a request that landed or still can, a signing key, a step or a payment that is done. What no device can send any more is nothing that anybody has.
+import { openBox } from '../../portable/index.ts';
+import { keyring, readSigningKeys, readStates } from '../../portable/official.ts';
+import { rawVault } from '../start.fixture.ts';
+import { here, nameOf, type Tab, type World } from './world.ts';
+import type { Tx } from './chain.ts';
+
+/** What one side has. states: "<address> <private state id>"; open: ids of the transactions its journal carries for that place. */
+interface Side { states: Map<string, any>; open: Map<string, string[]>; keys: Map<string, string> }
+const MARGIN = 11 * 60_000;
+const place = (e: any) => `${e.contractAddress.toLowerCase()} ${e.privateStateId ?? ''}`;
+const opens = (l: readonly any[]) => { const out = new Map<string, string[]>(); for (const e of l) if (e.landed === undefined && e.txIds?.length) out.set(place(e), [...out.get(place(e)) ?? [], ...e.txIds]); return out; };
+
+export async function deviceSide(tab: Tab): Promise<Side> {
+  const was = tab.world.healed; tab.world.healed = true; try { return await here.run({ tab }, async () => {
+    const v = rawVault(tab.s!.vault), out: Side = { states: new Map(), open: opens((await tab.s!.guard.pending()).entries), keys: new Map() };
+    for (const e of (await tab.s!.vault.list()).entries) { out.states.set(place(e), await v.forContract(e.contractAddress as any).get(e.privateStateId)); const k = await v.getSigningKey(e.contractAddress as any); if (k) out.keys.set(e.contractAddress.toLowerCase(), nameOf(k as any)); }
+    return out;
+  }); } finally { tab.world.healed = was; }
+}
+/** null: none of these codes opens it. */
+export async function backupSide(text: string, codes: string[]): Promise<Side | null> {
+  const keys = keyring(); for (const code of codes) { let o: any; try { o = await openBox(text, code); } catch { continue; }
+    const { payload: p, password } = o, out: Side = { states: new Map(), open: opens([...p.journal, ...p.deployments ?? [], ...p.requests ?? []]), keys: new Map() };
+    for (const c of p.contracts) if (c.export) for (const [id, v] of (await readStates(c.export, password, keys))!) out.states.set(place({ contractAddress: c.contractAddress, privateStateId: id }), v);
+    if (p.signingKeys) for (const [at, k] of (await readSigningKeys(p.signingKeys.export, password, keys))!) out.keys.set(at.toLowerCase(), nameOf(k as any));
+    return out; }
+  return null;
+}
+
+/** It landed, or a device can still have it land. One that its maker stopped before it went, and that nobody handed over, is over. */
+const counts = (w: World, id: string): boolean => { const t = w.chain.txs.get(id) as Tx | undefined; if (!t) return false; w.chain.live(t); if (t.height !== undefined) return true; if (t.ttl + MARGIN < w.chain.now()) return false; return t.handed.length > 0 || (w.presses[t.press] as any)?.over === undefined; };
+const labels = (w: World, id: string): string[] => w.chain.txs.get(id)?.labels ?? [];
+/** Everything `a` has at this place that `b` lacks. */
+function lacks(w: World, at: string, a: Side, b: Side): string[] {
+  const x = a.states.get(at), y = b.states.get(at), out: string[] = [], own = at.split(' ')[1].startsWith('('), more = (l: string[], m: string[]) => { const left = [...m]; for (const v of l) { const i = left.indexOf(v); if (i < 0) out.push(v); else left.splice(i, 1); } };
+  if (own) { // a record of the start path: what is done, and what is on its way
+    if (x?.v === 1 && Array.isArray(x.done)) { const ids = [...y?.done ?? [], ...y?.going ?? []].flatMap((g: any) => [g.txId, ...g.txIds ?? []]); more(x.done.map((d: any) => `step ${d.step}`), (y?.done ?? []).map((d: any) => `step ${d.step}`)); for (const g of x.going) for (const t of g.txIds ?? []) if (counts(w, t) && !ids.includes(t)) out.push(`on its way: ${t.slice(0, 6)}`); }
+    else if (x?.v === 1 && ('paymentId' in x || 'going' in x || 'done' in x)) { if (x.done !== undefined && y?.done !== x.done) out.push(`paid ${x.done.slice(0, 6)}`); for (const t of x.going?.txIds ?? []) if (counts(w, t) && y?.done !== t && !y?.going?.txIds?.includes(t)) out.push(`on its way: ${t.slice(0, 6)}`); }
+    else if (x && JSON.stringify(x, big) !== JSON.stringify(y, big)) out.push('another note');
+  } else if (x) {
+    const after = [...y?.log ?? [], ...(b.open.get(at) ?? []).flatMap((t) => labels(w, t))]; more(x.log ?? [], after);
+    if (x.amount && x.amount !== y?.amount && !after.includes(`patched(${x.amount})`)) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
+  }
+  for (const t of a.open.get(at) ?? []) if (counts(w, t) && !b.open.get(at)?.includes(t) && !(w.chain.txs.get(t)!.height !== undefined && labels(w, t).every((l) => y?.log?.includes(l)))) out.push(`open ${labels(w, t)} ${t.slice(0, 6)}`);
+  return out;
+}
+const big = (_: string, v: unknown) => (typeof v === 'bigint' ? `${v}` : v);
+/** Why the two are apart, place by place; none: they are not. */
+export function apart(w: World, a: Side, b: Side): string[] {
+  const out: string[] = []; for (const at of new Set([...a.states.keys(), ...a.open.keys()])) { const x = lacks(w, at, a, b), y = lacks(w, at, b, a); if (x.length && y.length) out.push(`${at.slice(0, 4)} ${at.split(' ')[1]}: ${x} / ${y}`); }
+  for (const [at, k] of a.keys) if (b.keys.has(at) && b.keys.get(at) !== k) out.push(`${at.slice(0, 4)}: another key`); return out;
+}

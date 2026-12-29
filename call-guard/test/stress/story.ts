@@ -8,6 +8,7 @@ import { VaultUnreadOverwriteError } from '../../vault/index.ts';
 import { rawVault } from '../start.fixture.ts';
 import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldApp, Person, PLAIN, PSID, SECRET, Tab, T, wait, World, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
+import { apart, backupSide, deviceSide } from './sides.ts';
 
 export const FEATURES = ['call', 'fresh', 'patch', 'batch', 'steps', 'once', 'plain', 'pay', 'deploy', 'key'] as const; export type Feature = (typeof FEATURES)[number];
 /** What a person or the app does besides. */ export const DOES = ['recover', 'backup', 'restore', 'restoreOld', 'takeOver', 'undo', 'over', 'setup', 'without', 'ack', 'oldapp', 'upgrade', 'open', 'cancel', 'stopKeeping', 'forget', 'byFile'] as const;
@@ -161,15 +162,15 @@ export class Teller {
     return this.turn(`backup ${who.n} ${tab.box.n}`, async () => {
       if (!tab.box.code && who.codes.length && tab.box.n % 3 !== 2) await this.restore(tab); // (most people have their code at hand on a second device; some begin another backup)
       for (let i = 0; i < 4 && !tab.dead; i++) {
-        const b: any = await this.ask(tab, 'setUpBackup', () => tab.s!.setUpBackup(), 420_000); if (!b) return false; this.said(tab, 'backup button', b.advice); if (b.advice.code === 'backup-parted') this.parted(tab);
-        if (b.ok) { if (b.file) this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); if (!b.confirmed) { const q = here.run({ tab }, () => tab.s!.codeQuestion()), c: any = await this.ask(tab, 'confirmCode', () => tab.s!.confirmCode(b.code.split('-')[q.group - 1])); if (!c) return false; this.said(tab, 'the code', c.advice); if (!c.ok) { await wait(2_000); continue; } } return true; }
+        const since = this.seenBy(tab), b: any = await this.ask(tab, 'setUpBackup', () => tab.s!.setUpBackup(), 420_000); if (!b) return false; this.said(tab, 'backup button', b.advice); if (b.advice.code === 'backup-parted') await this.parted(tab, since);
+        if (b.ok) { if (b.file) this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); if (who.place === 'folder') tab.box.byHand = b.how !== 'window'; if (!b.confirmed) { const q = here.run({ tab }, () => tab.s!.codeQuestion()), c: any = await this.ask(tab, 'confirmCode', () => tab.s!.confirmCode(b.code.split('-')[q.group - 1])); if (!c) return false; this.said(tab, 'the code', c.advice); if (!c.ok) { await wait(2_000); continue; } } return true; }
         if (/press the backup button once more/.test(b.advice.text)) continue; if (b.advice.first === 'takeOver' || b.advice.code === 'changed-elsewhere') { await this.takeOver(tab); continue; } await wait(3_000);
       }
       return false;
     });
   }
   /** A code that was shown is written down; a device goes on with its own. */
-  coded(box: Box, code: string) { box.code = code; box.byHand = false; const { who } = box; who.codes = [code, ...who.codes.filter((c) => c !== code)]; if (who.codes.length > 1) this.w.seen.add('codes'); }
+  coded(box: Box, code: string) { box.code = code; const { who } = box; who.codes = [code, ...who.codes.filter((c) => c !== code)]; if (who.codes.length > 1) this.w.seen.add('codes'); }
   saved(who: Person, text: string, code?: string) { who.files.push({ text, at: now(), votes: 0, code: code ?? who.codes[0] }); }
   /** For a person who reads a red story (SHOW=1): what each backup holds. */
   async show(tab: Tab) {
@@ -177,7 +178,7 @@ export class Teller {
       const { payload: p, password } = await openBox(t, code) as any, states: string[] = []; for (const c of p.contracts) for (const [id, v] of (await readStates(c.export, password, keys))!) states.push(`${c.contractAddress.slice(0, 4)}/${id}: ${(v as any)?.log ?? '..'}`); this.w.say(`   [${name.slice(0, 60)} by ${p.writer?.device?.slice(0, 4)} n${p.writer?.n} open: ${p.journal.map((e: any) => `${e.circuitId ?? '?'} ${e.phase}`)}; ${states.join('; ')}; ${JSON.stringify(p.writer).slice(0, 400)}]`);
     } catch { /* of another code */ }
   }
-  async takeOver(tab: Tab): Promise<boolean> { await this.show(tab); for (let i = 0; i < 3 && !tab.dead; i++) { const r = await this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); this.promised(tab, 'takeOver', r.advice); if (/press the backup button once more/.test(r.advice.text)) return this.ready(tab); if (r.ok) { this.forget(tab); return true; } if (r.advice.code === 'backup-parted') this.parted(tab); if (r.advice.code === 'backup-older' && /press the backup button/.test(r.advice.text)) return this.ready(tab); await this.oks(tab); await wait(2_000); } return false; }
+  async takeOver(tab: Tab): Promise<boolean> { await this.show(tab); for (let i = 0; i < 3 && !tab.dead; i++) { const since = this.seenBy(tab), r = await this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); this.promised(tab, 'takeOver', r.advice); if (/press the backup button once more/.test(r.advice.text)) return this.ready(tab); if (r.ok) { this.forget(tab); return true; } if (r.advice.code === 'backup-parted') await this.parted(tab, since); if (r.advice.code === 'backup-older' && /press the backup button/.test(r.advice.text)) return this.ready(tab); await this.oks(tab); await wait(2_000); } return false; }
   /** "It is decided by then": and then it is. */
   promised(tab: Tab, what: string, a: any) {
     const m = /about (\d+) minutes? at most/.exec(a.text), { box } = tab; if (!m) { box.promise = undefined; return; } const by = now() + Number(m[1]) * 60_000;
@@ -185,16 +186,22 @@ export class Teller {
   }
   /** Rows that ask for an OK get it. */
   async oks(tab: Tab) { for (const y of tab.open) if (y.acknowledge && /press "OK"/.test(y.advice.text)) await this.ask(tab, 'OK', () => y.acknowledge!()); }
-  /** Two devices were pressed with patches of different values: each keeps its own, sent or not (I231), so the two did go two ways (I393 asks nothing only of the same one). */
-  patchedApart(who: Person): boolean { const l = this.w.presses.filter((p) => p.feature === 'patch' && p.tab.box.who === who); return l.some((a) => l.some((b) => a.tab.box !== b.tab.box && a.wish !== b.wish && this.wishes.get(a.wish)!.at === this.wishes.get(b.wish)!.at)); }
-  parted(tab: Tab) { if (tab.box.who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device'); const { who } = tab.box; // I383: over one store every request waits for its envelope: the two part only where one of them could not know what became of the other's
-    if (who.place === 'store' && who.strict !== false && !this.without.has(who) && who.codes.length < 2 && !this.patchedApart(who) && ![...this.w.seen].some((f) => /reject|^node|^shelf|byFile|restoreOld|old|undo|over$|clock|^io|disk|power|pool|upgrade|land|stopKeeping|forget/.test(f))) this.w.wrong('"backup-parted", and nothing went two ways'); this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); }
+  /**
+   * "The two are apart" is said only of two that are (I399): read off what this device and the backup hold (sides.ts). since: how many envelopes the store had seen when it was asked; the
+   * others may have written while it looked, so any of them counts. text: of a file.
+   */
+  async parted(tab: Tab, since = this.seenBy(tab), text?: string) {
+    const { who } = tab.box, texts = text !== undefined ? [text] : who.place === 'store' ? who.shelf.past.slice(Math.max(0, since - 1)) : [...tab.box.paper.files.values()]; this.conflicts.set(`parted ${who.n}`, 'P6'); if (tab.dead) return; if (who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device');
+    try { const mine = await deviceSide(tab), why: string[] = []; let read = 0; for (const t of texts) { const its = await backupSide(t, [...new Set([...who.codes, ...who.files.map((f) => f.code)])]); if (its) { read++; why.push(...apart(this.w, mine, its)); } } this.w.say(`   (apart: ${why.join('; ') || `nothing, in ${read}`})`); if (read && !why.length && !tab.dead) this.w.wrong('"backup-parted", and nothing went two ways'); }
+    catch (e: any) { if (!tab.dead) this.w.say(`   (apart? ${String(e?.message).slice(0, 120)})`); }
+  }
+  seenBy(tab: Tab) { return tab.box.who.shelf.past.length; }
   forget(tab: Tab) { tab.joined.clear(); }
   async restore(tab: Tab, old?: string, not?: string): Promise<boolean> {
     const { box } = tab, { who } = box; if (!who.codes.length || !await this.opened(tab)) return false; const file = old ?? (who.place === 'file' ? who.files.at(-1)?.text : undefined); if (!old && who.place === 'file' && !file) return false; this.w.seen.add('restore');
     for (const code of [...new Set([box.code, who.files.find((f) => f.text === file)?.code, ...who.codes])]) for (let i = 0; code && (code !== not || who.codes.length < 2) && i < 3 && !tab.dead; i++) {
-      const r = await this.ask(tab, 'restore', () => tab.s!.restoreBackup(file ?? null, code), 420_000); if (!r) return false; this.said(tab, `restore${old ? ' of an old one' : ''}`, r.advice); if (r.ok || (r.advice.code === 'backup-older' && old)) { if (r.ok) { box.code = file ? box.code ?? code : code; /* (from the store the code typed is the account's from now on; from a file a device that has one keeps it: start/backup.ts) */ box.byHand = who.place === 'folder' && !!file; } this.forget(tab); return true; }
-      if (r.advice.code === 'backup-parted') { this.parted(tab); if (old) return false; } if (['backup-not-found', 'backup-code-other'].includes(r.advice.code)) break; await wait(3_000);
+      const since = this.seenBy(tab), r = await this.ask(tab, 'restore', () => tab.s!.restoreBackup(file ?? null, code), 420_000); if (!r) return false; this.said(tab, `restore${old ? ' of an old one' : ''}`, r.advice); if (r.ok || (r.advice.code === 'backup-older' && old)) { if (r.ok) { box.code = file ? box.code ?? code : code; /* (from the store the code typed is the account's from now on; from a file a device that has one keeps it: start/backup.ts) */ if (!file) box.byHand = false; else if (who.place === 'folder') box.byHand ??= true; /* (I248: a folder that was picked before stays the place of its backups) */ } this.forget(tab); return true; }
+      if (r.advice.code === 'backup-parted') { await this.parted(tab, since, file); if (old) return false; } if (['backup-not-found', 'backup-code-other'].includes(r.advice.code)) break; await wait(3_000);
     }
     return false;
   }

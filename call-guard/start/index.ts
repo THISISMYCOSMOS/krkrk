@@ -602,8 +602,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   }, { first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
   const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: () => backups.carry() } : {}), beforeHandOver: async (e: JournalEntry) => { // I162
     const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined;
-    if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
-    if (!deploy) await steps.clear(e); await run?.goes(); // I190: the chain last
+    try {
+      if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
+      if (!deploy) await steps.clear(e); // I190: the chain last
+    } catch (error) { await run?.stopped().catch(() => { /* the mark of ahead() says it as well */ }); throw error; } // I398: no later envelope says that this one may have gone
+    await run?.goes();
   } } : {});
   /**
    * I197: a new state change is stopped here, before anybody proves or confirms, when hold() would stop it for certain. A step without private state is one
