@@ -7,6 +7,7 @@
 //   - a file is replaced in one step (the browser's close(), a rename): a cut leaves the old one or the new one
 //   - the browser may ask again: with "allow this time" the permission ends when the last tab of the site is closed, and only a press can ask for it (I93)
 import type { BackupStore } from './place.ts';
+import { inTime } from '../src/core/opening.ts';
 import { answered } from './soon.ts';
 
 /** empty: switched on, and there is nothing of this device there (not written yet, or taken away). lost: the folder is not there, or cannot be opened. */
@@ -118,7 +119,7 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
 
 /** One record per wallet account (`of`) in an IndexedDB of its own. Not made before something is written to it. */
 export function idbAuto<R = AutoRecord>(dbName: string, of: string, idb: IDBFactory | undefined = (globalThis as any).indexedDB): AutoStore<R> {
-  const open = () => new Promise<IDBDatabase>((ok, bad) => { const r = idb!.open(dbName, 1); r.onupgradeneeded = () => { r.result.createObjectStore('file'); }; r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+  const open = () => inTime(new Promise<IDBDatabase>((ok, bad) => { const r = idb!.open(dbName, 1); r.onupgradeneeded = () => { r.result.createObjectStore('file'); }; r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }), dbName, (late) => late.close());
   const key = digest(of); // the account is not written down in the clear
   const there = async () => { try { return (await idb!.databases()).some((d) => d.name === dbName); } catch { return true; } };
   return {

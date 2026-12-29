@@ -6,6 +6,7 @@
 // put/remove(key, id) refuse it with nothing changed, and get/list report it unreadable (discard(key) removes it).
 // A failed read inside the transaction aborts it: nothing is written.
 import { encode, decode } from '../core/codec.ts';
+import { inTime } from '../core/opening.ts';
 import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
 
@@ -37,11 +38,11 @@ export class IndexedDbJournalStore implements JournalStore {
     if (!idb) throw new Error('call-guard: IndexedDB is not available');
     if (!password || password.length < 12) throw new Error('journal password must be at least 12 characters');
     this.begin = () => {
-      this.db = new Promise((ok, bad) => {
+      this.db = inTime(new Promise<IDBDatabase>((ok, bad) => {
         const r = idb.open(dbName, 1);
         r.onupgradeneeded = () => { r.result.createObjectStore(ENTRIES); r.result.createObjectStore(META); };
         r.onsuccess = () => ok(yields(r.result)); r.onerror = () => bad(r.error);
-      });
+      }), dbName, (db) => db.close());
       this.salted = this.db.then(async (db) => {
         // Salt: created once, inside one transaction (add fails if another tab created it first).
         const t = db.transaction(META, 'readwrite', { durability: 'strict' } as any);
@@ -108,12 +109,12 @@ export class IndexedDbJournalStore implements JournalStore {
    */
   private async again(): Promise<IDBDatabase> {
     const no = (why: string, cause?: unknown) => new Error(`call-guard: ${why}; reload this page`, { cause }); let made = false;
-    const db = await new Promise<IDBDatabase>((ok, bad) => {
+    const db = await inTime(new Promise<IDBDatabase>((ok, bad) => {
       const r = this.idb.open(this.name, 1);
       r.onupgradeneeded = () => { made = true; r.transaction!.abort(); }; // nothing is made here
       r.onsuccess = () => ok(yields(r.result));
       r.onerror = (ev) => { (ev as any).preventDefault?.(); bad(made ? no('the journal database is gone (site data cleared?)') : r.error?.name === 'VersionError' ? no('the journal database was opened by a newer version of this app', r.error) : r.error); };
-    });
+    }), this.name, (late) => late.close());
     await this.k; const salt = await req(db.transaction(META).objectStore(META).get('salt'));
     if (salt !== this.salt) { db.close(); throw no('the journal database was cleared and made again by another page'); }
     this.db = Promise.resolve(db); return db;

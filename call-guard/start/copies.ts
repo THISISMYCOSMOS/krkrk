@@ -5,6 +5,7 @@
 // with durability 'strict' first; the vault puts it back when its store turns out to have gone behind it.
 // Encrypted with the same password as the journal, under names that say nothing (HMAC). Not in a backup file: it holds nothing
 // the vault does not, except the one value the app replaced last (kept, I84).
+import { inTime } from '../src/core/opening.ts';
 import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal } from '../src/seal.ts';
 import { CopyDamagedError, type CopyStore, type StateCopy } from '../vault/index.ts';
 
@@ -21,11 +22,11 @@ export async function whole<T extends { name: string }>(name: string, open: () =
 export function idbCopies(dbName: string, password: string, idb: IDBFactory = (globalThis as any).indexedDB): CopyStore {
   let opened: Promise<{ db: IDBDatabase; seals: CryptoKey; tag: CryptoKey }> | undefined;
   const open = () => (opened ??= (async () => {
-    const db = await new Promise<IDBDatabase>((ok, bad) => {
+    const db = await inTime(new Promise<IDBDatabase>((ok, bad) => {
       const r = idb.open(dbName, 1);
       r.onupgradeneeded = () => { r.result.createObjectStore(ROWS); r.result.createObjectStore(META); };
       r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); r.onblocked = () => bad(new Error('blocked'));
-    });
+    }), dbName, (late) => late.close());
     db.onclose = () => { opened = undefined; }; db.onversionchange = () => { opened = undefined; db.close(); }; // closed by the browser: opened again at the next use
     const t = db.transaction(META, 'readwrite', STRICT), m = t.objectStore(META);
     let salt = await req(m.get('salt')) as string | undefined; // one readwrite transaction at a time, also across tabs

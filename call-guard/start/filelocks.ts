@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, readlinkSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
-import { ownerState, thisOwner } from '../src/lock/owner.ts';
+import { ownerState, sameStart, thisOwner } from '../src/lock/owner.ts';
 import { again } from '../src/core/again.ts';
 import { changeLock, linkNew, readOrNull, replaceFile } from '../src/lock/lockfile.ts';
 import type { LockManagerLike } from '../vault/index.ts';
@@ -57,8 +57,8 @@ export function levelPresence(dir: string, beatMs = 5_000, me: { host?: string; 
   const free = async (r: string): Promise<boolean> => {
     let w: any, none: boolean; const folder = path.join(at, r); try { w = record(r); none = absent(folder, at); } catch { return false; } // I338: not known is not ended (and a thread of this process whose record was not read must not have its database opened: below)
     if (!existsSync(at)) return false;
-    // a thread of this very process: opening its database here would, on POSIX, let go of the lock this process has on it
-    if (w && w.pid === owner.pid && w.start === owner.start && w.host === owner.host && w.space === SPACE) return ownerState(w) === 'gone';
+    // a thread of this very process (I428: off Linux its start may be a ms off): opening its database here would, on POSIX, let go of the lock this process has on it
+    if (w && w.pid === owner.pid && typeof w.start === 'string' && sameStart(w.start, owner.start!) && w.host === owner.host && w.space === SPACE) return ownerState(w) === 'gone';
     if (none) return !w || ownerState(w) !== 'alive' || w.space !== SPACE; // cleared away: by who saw it ended, or by hand
     const db = new Level(folder, { createIfMissing: false } as any);
     try { await db.open(); await db.close(); return true; }

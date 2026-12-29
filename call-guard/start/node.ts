@@ -50,7 +50,7 @@ export interface NodeStartOptions extends StartOptions {
   screen?: BackupScreen | false;
 }
 /** For tests and tools: StartEnvironment, and a look at the pieces before they are used. */
-export type NodeEnvironment = StartEnvironment & { wrap?: (made: StartEnvironment) => StartEnvironment };
+export type NodeEnvironment = StartEnvironment & { /** I431: how long a process waits for another one that prepares the backup of the folder (30 s). */ prepareMs?: number; wrap?: (made: StartEnvironment) => StartEnvironment };
 
 const SAYS = {
   noPlace: {
@@ -76,6 +76,11 @@ const SAYS = {
   sameDisk: {
     ko: 'backupDir이 dir과 같은 디스크에 있어요. 디스크가 고장 나면 둘 다 잃어요. 다른 디스크나 공유 폴더인지, 붙어 있는지 봐 주세요.',
     en: 'backupDir is on the same disk as dir: if that disk breaks, both are gone. Is it meant to be another disk or a share, and is that mounted?',
+  },
+  /** I431. */
+  preparing: {
+    ko: '이 폴더를 함께 쓰는 다른 프로세스가 백업을 준비하고 있어요. 그쪽 터미널이 복구 코드를 묻고 있으면 거기서 답해 주세요. 그동안 이 프로세스의 요청은 보내지 않아요.',
+    en: 'Another process that shares this folder is setting up the backup. If its terminal asks for the recovery code, answer there. Until then this process sends no requests.',
   },
   otherCode: {
     ko: '이 폴더의 백업은 다른 복구 코드로 잠겨 있어요. 처음에 쓰던 코드를 recoveryCode로 주세요. 코드는 바꿀 수 없어요.',
@@ -172,7 +177,7 @@ const ofDisk = (x: unknown): boolean => { const { syscall, code } = x as { sysca
 /** These say that dir is not one to write in. Any other error (EIO, EMFILE, ENOSPC …) says only that it did not work now. */
 const NOT_OURS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'ENOENT', 'EEXIST', 'ENAMETOOLONG']);
 async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<StartSession> {
-  const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, ...own } = env;
+  const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, prepareMs = 30_000, ...own } = env;
   if (typeof dir !== 'string' || !dir) throw new Error('call-guard/start/node: dir (the folder everything is kept in) is required');
   if (typeof opts.name !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(opts.name)) throw new Error('call-guard/start: name must be 1-64 letters, digits, ".", "_" or "-"');
   const networkId = opts.providers?.config?.networkId; if (typeof networkId !== 'string' || !networkId) throw new Error('call-guard/start: providers.config.networkId is required (midnight-js MidnightConfig)');
@@ -230,8 +235,8 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
       else throw away(no('damaged', 'neither of the two places can be read', 'unreadable', e));
     }
     if (level.broken) { if (!hasCopies(at('copies'))) throw away(no('damaged', 'the store is broken and has no second copies', 'unreadable', level.broken)); mended(folder); }
+    for (const x of ['journal', 'deploys', 'payments']) freshSalt(at(x)); // (in here: one that waited must not take away the salt the one before it has just drawn)
   });
-  for (const x of ['journal', 'deploys', 'payments']) freshSalt(at(x));
   const journal = (x: string) => new FileJournalStore(at(x), password, { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) }); // I282: one lock counts, the system's
   const made: StartEnvironment = {
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
@@ -251,8 +256,15 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
    * machine that was cut off while it took over the backup: it finishes that.
    */
   const passedOn = (k: Awaited<ReturnType<typeof kept>>) => !!k?.other && k.confirmed === true;
+  /** I431: the one before may stand at a terminal for as long as its person likes: whoever waits says so after prepareMs, and asks again at its next request. */
+  const alone = async (fn: () => Promise<Advice | null>): Promise<Advice | null> => {
+    for (const end = performance.now() + prepareMs; ;) {
+      let had = false; const r = await (pieces.locks ?? locks).request('call-guard-node:prepare', { ifAvailable: true }, async (lock) => { had = !!lock; return lock ? fn() : null; }); if (had) return r;
+      if (performance.now() > end) return { kind: 'show', code: 'backup-first', text: SAYS.preparing[lang] } as Advice; await new Promise((r) => setTimeout(r, 100));
+    }
+  };
   /** Does what the button of a backup screen does, with the code of the secret or at the terminal; one process of the folder at a time, and whoever waited finds it done. null: a request can go. */
-  const prepare = (): Promise<Advice | null> => (running ??= (pieces.locks ?? locks).request('call-guard-node:prepare', {}, async () => {
+  const prepare = (): Promise<Advice | null> => (running ??= alone(async () => {
     const k = await kept(); if (isReady(k) && !k?.other) return null;
     if (passedOn(k)) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice;
     const r = await cg.setUpBackup(); return r.ok && r.confirmed ? null : r.advice;

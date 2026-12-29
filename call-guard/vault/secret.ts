@@ -4,6 +4,7 @@
 // Not in any backup. If the secret is lost while the Level store remains, Level refuses the new one (wrong key): the
 // vault stops as unreadable; nothing is overwritten.
 import type { PrivateStoragePasswordProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
+import { inTime } from '../src/core/opening.ts';
 import { withStage } from './stage.ts';
 import { VaultConfigError, VaultSecretError } from './errors.ts';
 
@@ -11,16 +12,15 @@ const META = '0'.repeat(64);
 const b64url = (u: Uint8Array) => { let s = ''; for (const b of u) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 
 function idb<T>(name: string, mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest): Promise<T> {
-  return new Promise((ok, bad) => {
+  return inTime(new Promise<IDBDatabase>((ok, bad) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => { r.result.createObjectStore('secret'); };
-    r.onerror = () => bad(r.error);
-    r.onsuccess = () => {
-      const db = r.result; const t = db.transaction('secret', mode, { durability: 'strict' } as any); const q = f(t.objectStore('secret'));
+    r.onerror = () => bad(r.error); r.onsuccess = () => ok(r.result);
+  }), name, (late) => late.close()).then((db) => new Promise<T>((ok, bad) => {
+      const t = db.transaction('secret', mode, { durability: 'strict' } as any); const q = f(t.objectStore('secret'));
       t.oncomplete = () => { db.close(); ok(q.result as T); };
       t.onerror = () => { db.close(); bad(t.error); }; t.onabort = () => { db.close(); bad(t.error); };
-    };
-  });
+  }));
 }
 
 async function policyOk(candidate: string): Promise<boolean> {

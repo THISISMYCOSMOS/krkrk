@@ -69,7 +69,7 @@ const MUTATIONS: Mutation[] = [
   one('N18', 'I225', 'node.unit', "쓰던 기계가 다른 기계의 것을 스스로 넘겨받음", N,
     "!!k?.other && k.confirmed === true;", "false;"),
   one('N19', 'I225', 'node.procs.unit machine', "새 기계의 두 프로세스가 함께 준비함", N,
-    "(pieces.locks ?? locks).request('call-guard-node:prepare', {}, async () => {", "(async (fn: () => Promise<Advice | null>) => fn())(async () => {"),
+    "(running ??= alone(async () => {", "(running ??= (async (fn: () => Promise<Advice | null>) => fn())(async () => {"),
   one('N20', 'I225', 'node.unit', "물을 사람도 코드도 없는데 시작함", N,
     "else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode',", "else if (false) throw no('noCode',"),
   one('N21', 'I225', 'node.unit', "비밀번호의 한글 꼴을 맞추지 않음", N,

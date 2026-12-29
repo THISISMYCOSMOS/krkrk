@@ -3,8 +3,8 @@
 // A pid alone does not name an owner (I221). A process that ended gives its pid to another one (in a container the next start has pid 1
 // again), and worker threads share one. So an owner also carries when its process started and which thread it is: another start under
 // this pid is a process that is gone, the same start is another thread of this very process, which may well be at work.
-import { readFileSync, readlinkSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { closeSync, fstatSync, openSync, readFileSync, readlinkSync, unlinkSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { threadId } from 'node:worker_threads';
 import { type Liveness, type Owner, BUSY } from '../core/types.ts';
@@ -20,20 +20,33 @@ const startOf = (stat: string): string | undefined => { try { const s = readFile
 const LINUX = process.platform === 'linux' && startOf('/proc/self/stat') !== undefined;
 /** This process's start: `t<ticks>`, or `m<ms>` of the monotonic clock (the same in all its threads; another process: another one). */
 const START = LINUX ? `t${startOf('/proc/self/stat')}` : `m${Math.round(Number(process.hrtime.bigint() / 1_000_000n) - process.uptime() * 1000)}`;
-/** This thread: `<tid>.<ticks>` of the system's, or `w<threadId>` (0: the main one). */
+/**
+ * I428: where the system does not say when a thread ended (macOS, Windows), a worker keeps a file of its own open for as long as it runs: Node closes what a worker has open when the worker ends, however
+ * it ends, and the numbers of open files are those of the whole process, so every other thread of it can look. `<fd>.<device>.<inode>.<made>`; '': it could not be made, or it is the main thread.
+ */
+const fileAt = (fd: number): string => { const s = fstatSync(fd, { bigint: true }); return `${fd}.${s.dev}.${s.ino}.${s.birthtimeNs}`; };
+const openFile = (): string => {
+  if (threadId === 0) return '';
+  const f = path.join(tmpdir(), `call-guard-worker-${globalThis.crypto.randomUUID()}`); let fd: number | undefined;
+  try { fd = openSync(f, 'wx', 0o600); try { unlinkSync(f); } catch { /* an empty file stays in the system's folder for temporary files */ } return `.${fileAt(fd)}`; }
+  catch { if (fd !== undefined) try { closeSync(fd); } catch { /* it has none then */ } return ''; }
+};
+/** This thread: `<tid>.<ticks>` of the system's, or `w<threadId>` (0: the main one) and, of a worker, its open file. */
 const THREAD = ((): string => {
   try { if (LINUX) { const tid = path.basename(readlinkSync('/proc/thread-self')), ticks = startOf(`/proc/self/task/${tid}/stat`); if (ticks) return `${tid}.${ticks}`; } } catch { /* no such link */ }
-  return `w${threadId}`;
+  return `w${threadId}${openFile()}`;
 })();
-const sameStart = (a: string, b: string) => a === b || (a[0] === 'm' && b[0] === 'm' && Math.abs(Number(a.slice(1)) - Number(b.slice(1))) < 50);
+/** Two threads of one process read the clocks at different moments, so theirs can differ by a little (I428). */
+export const sameStart = (a: string, b: string): boolean => a === b || (a[0] === 'm' && b[0] === 'm' && Math.abs(Number(a.slice(1)) - Number(b.slice(1))) < 50);
 
 /** Who this is: the pid, the machine, a random id of this load of the package; `start` and `thread`: see above. */
 export const thisOwner = (): Owner => ({ pid: process.pid, host: HOST, run: RUN, start: START, thread: THREAD });
 
 /** A worker thread that ended while its process goes on (its process is known to be there). */
-const threadGone = (o: Partial<Owner>): boolean => { const [tid, ticks] = String(o.thread ?? '').split('.'); return LINUX && !!ticks && startOf(`/proc/${o.pid}/task/${tid}/stat`) !== ticks; };
+const fileGone = (its: string): boolean => { try { return fileAt(Number(its.split('.')[0])) !== its; } catch (e: any) { return e?.code === 'EBADF'; } };
+const threadGone = (o: Partial<Owner>): boolean => { const own = /^w\d+\.(\d+\.\d+\.\d+\.\d+)$/.exec(String(o.thread ?? '')); if (own) return o.pid === process.pid && fileGone(own[1]); const [tid, ticks] = String(o.thread ?? '').split('.'); return LINUX && !!ticks && startOf(`/proc/${o.pid}/task/${tid}/stat`) !== ticks; };
 
-/** 'gone': provably. 'alive': seen. 'unknown': another machine, or a worker thread where the system does not say (not Linux). */
+/** 'gone': provably. 'alive': seen. 'unknown': another machine, or a worker thread that nothing says has ended (not Linux). */
 export function ownerState(o: Partial<Owner>): 'alive' | 'gone' | 'unknown' {
   if (o.host !== HOST) return 'unknown'; // can't see that machine
   if (o.pid === process.pid) {

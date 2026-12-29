@@ -61,6 +61,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const OP_LOCK_STALE_MS = 30_000;
 /** How long put/remove wait for the operation lock before throwing. */
 const OP_LOCK_WAIT_MS = 15_000;
+/**
+ * I429: a holder whose pid is there, where the system does not say since when (not Linux): it may be another program that was given the pid. Its lock is broken once it is holdStaleMs old and was seen
+ * unchanged for this long by who waits. Seen, and not only old: after the computer slept both wake up, and a holder that lives is done in some ms. A look counts for a second at most, so that sleep is no wait.
+ */
+const WATCH_MS = 10_000, LOOK_MS = 1_000;
+const WATCHED = new Map<string, { last: number; for: number }>();
 
 interface LockRec extends Owner { at: number }
 /** What is under an entry's name, as put/remove see it under the operation lock. */
@@ -319,9 +325,16 @@ export class FileJournalStore implements JournalStore {
     const now = Date.now(), who = ownerState(r);
     if (who === 'gone') return true;
     // it may be anywhere between its check and its write: only its end frees this one. One that stood still for hours too, where it is sure that it is there (I263)
-    if (who === 'alive' && (!frozen || surelyAlive(r))) return false;
+    if (who === 'alive' && (!frozen || surelyAlive(r))) return !surelyAlive(r) && now - r.at > this.holdStaleMs && this.watched(seen);
     if (now - r.at > staleMs) return true;
     return r.host === this.me.host && r.at < now - uptime() * 1000; // taken before the last boot, which says nothing about a lock of another machine (I312)
+  }
+
+  /** This very content was looked at for long enough (I429). */
+  private watched(seen: string): boolean {
+    const t = performance.now(), w = WATCHED.get(seen) ?? { last: t, for: 0 }; w.for += Math.min(LOOK_MS, t - w.last); w.last = t;
+    if (w.for < Math.min(WATCH_MS, this.holdStaleMs)) { if (WATCHED.size > 1_000) WATCHED.clear(); WATCHED.set(seen, w); return false; }
+    return true;
   }
 
   /** What a process that ended in the middle left in the folder: claims on a lock (changeLock), files that were never given their name. */
