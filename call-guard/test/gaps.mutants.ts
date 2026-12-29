@@ -263,13 +263,14 @@ const MUTATIONS: Mutation[] = [
   one('ZD2', 'I425', '만든 기기가 그만둔 요청을 계속 누르라고 함', ['test/stress.back.unit.ts I425'], B, 'if (whole && later && !inIt.has(e.id)) {', 'if (false) {'),
   one('ZD3', 'I426', '심판이 앱이 바꾼 값 때문에 들어오지 못하는 요청을 모름', ['test/found.unit.ts F48'], 'test/stress/sides.ts', '|| only(t))', '|| false)'),
   one('ZD4', 'I427', '누름이 준비만 한 값을 이 기기의 것으로 셈', ['test/found.unit.ts F49'], M, "(r1 === 'diverged' && onlyPrepared(d, b))", 'false'),
-  // I433-I436
+  // I433-I437
   one('BF1', 'I433', '못 쓴 폴더에 빈 파일을 남겨 둠', ['test/folder.unit.ts I433'], 'start/autofile.ts', "if (fresh) try {", "if (false as boolean) try {"),
   one('BF2', 'I433', '전에 있던 빈 파일까지 치움', ['test/folder.unit.ts I433'], 'start/autofile.ts', "if (fresh) try {", "try {"),
   one('BF3', 'I434', '한 줄이 깨지면 environment()가 던짐', ['test/vault.unit.ts'], 'vault/vault.ts', "if (!isDamaged(x)) throw x; return null; }); /* I434", "throw x; }); /* I434"),
   one('BF4', 'I435', '답을 주기 전에, 아직 쓰는 동안 알린 것으로 셈: 호출', ['test/race.unit.ts I435: call'], S, "return fn(pressed); }); tells = result;", "return fn(pressed); }); tells = result; telling.add(clears(result));"),
   one('BF5', 'I435', '답을 주기 전에, 아직 쓰는 동안 알린 것으로 셈: 배포', ['test/race.unit.ts I435: deploy'], S, "const d = gave = await deploys.deploy(spec, at.pressed, w), r", "const d = gave = await deploys.deploy(spec, at.pressed, w), _told = deploys.said(d), r"),
   one('BF6', 'I436', '사람이 "확인"으로 끝낸 요청을 백업에만 있는 것으로 봄', ['test/parted.unit.ts I436'], S, "if (hash !== undefined) await backups.decided(hash)", "if (false as boolean) await backups.decided(hash!)"),
+  one('BF7', 'I437', '심판: 한 값 위에 둘이 들어간 것을 갈라진 것으로 안 봄', ['test/parted.unit.ts I437'], 'test/stress/sides.ts', "held = two ? [] : next.filter(", "held = false ? [] : next.filter("),
   one('XF2', 'I416', '만들어졌는데 오류가 온 임시 파일을 치우지 않음', ['test/io.unit.ts'], 'src/lock/lockfile.ts', "catch (err) { quiet(tmp); throw err; } // (I416", "catch (err) { throw err; } // (I416"),
   one('XF3', 'I417', '준비하는 동안 끈 백업을 준비됐다거나 저장소가 답하지 않는다고 말함', ['test/strict.unit.ts'], B, "if (then && !then.other && !then.place) return off;", ""),
   one('XF4', 'I418', '제 것을 거둬들인 기기에게도 백업에 실린 요청을 두고 어느 쪽인지 물음', ['test/parted.unit.ts I418'], M, "(r1 === 'older' && nothingSince(d, b))", "false"),

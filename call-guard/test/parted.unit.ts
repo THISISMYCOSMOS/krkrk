@@ -159,6 +159,15 @@ test('I436 a refused request landed beside the one after it, and its person said
     const t = await a.takeOver(); assert.ok(t.ok || (!ok && t.advice.code === 'previous-call-open'), t.advice.code); assert.deepEqual(await at.get(SPEC.privateStateId!), was); a.stop();
   }
 });
+test('I437 the judge: two requests that landed on one value, and one side has the result of one of them: the other side can come to either, so the two are apart; with one of them, or one that did not land, they are not', () => {
+  const at = 'aa me', tx = (l: string, status?: string) => ({ labels: [l], who: '1', at: 'aa', ttl: 1e15, handed: [0], ...(status ? { height: 3, status } : {}) });
+  for (const [ids, second, n] of [[['t1', 't2'], 'SUCCESS', 1], [['t1'], 'SUCCESS', 0], [['t1', 't2'], undefined, 0]] as const) {
+    const txs = new Map([['t1', tx('a', 'SUCCESS')], ['t2', tx('b', second)]]), w: any = { chain: { txs, live: () => false, landed: (f: any) => [...txs.values()].filter((t: any) => t.height !== undefined && f(t)), now: () => 0 }, presses: [] };
+    const side = (log: string[], open: readonly string[]): any => ({ states: new Map([[at, { log, note: '', secret: 's' }]]), open: new Map([[at, [...open]]]), leads: new Map([[at, [...open]]]), keys: new Map() });
+    assert.equal(apart(w, side(['a'], []), side([], ids)).length, n, `${ids} ${second}`);
+  }
+  return Promise.resolve();
+});
 
 let failed = 0; for (const [name, fn] of tests) if (!process.argv[2] || name.includes(process.argv[2])) try { await fn(); console.log(`ok ${name}`); } catch (e: any) { failed++; console.log(`RED ${name}: ${String(e?.stack ?? e).slice(0, 700)}`); }
 console.log(`parted unit: ${failed ? `${failed} RED` : 'all ok'}`); process.exit(failed ? 1 : 0);
