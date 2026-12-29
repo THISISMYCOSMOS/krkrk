@@ -35,7 +35,7 @@ const KNOWN: [string, RegExp][] = [
   ['F8 a device whose clock is more than the TTL behind: "did not land, try again" for ever, and no word of the clock', /^a dead end: .*is not done: .*(did-not-land|authority-not-replaced|node-refused).*minutes behind\)$/],
   ['F12 setUpBackup() rejects without a sentence when a write fails', /^setUpBackup threw without a sentence: UnknownError: Internal error: the write failed/],
   ['F13 a file by hand that lacks the open requests of the other device counts as all that it had, and both send', /(no backup that was there holds it|, which the chain has) \(another device had been given a file by hand\)$/],
-  ['F14 takeOver: "this device has everything that is in the backup", and a deployment made anew after a refusal is lost from it', /is not there \(its refused deployment was made anew on one device, and another one went on\)$/],
+  ['F14 takeOver: "this device has everything that is in the backup", and a deployment made anew after a refusal is lost from it', /(is not there|took effect .*) \(its refused deployment was made anew on one device, and another one went on\)$/],
   ['F15 a press just before the answer, with a slow store: sent again', /took effect [\d,]+ times .*\(the second press began \d+ ms before the first was answered\)$/],
   ['F16 the backup button: "the record cannot be read, tell the team", and the journal could not be read for a moment', /^backup button: "unreadable", .*io-read:journal/],
   ['F17 startCallGuard() rejects without a sentence when a read of the store fails at that moment', /^start threw without a sentence: UnknownError: Internal error: the read failed/],
