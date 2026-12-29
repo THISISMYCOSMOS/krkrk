@@ -29,6 +29,8 @@ async function vote(choice: number) {
 
 `providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `log`는 앱 것이에요.
 
+지갑 SDK가 이 프로그램 안에서 요금을 내면 `walletProvider`의 `balanceTx`를 `onlyBalances(…)`로 감싸세요(`@proof-kit/call-guard/start/node`에서 가져와요). "채우기만 하고 보내지 않아요"라는 뜻이에요. 안 감싸면 요금을 채우는 도중에 죽은 요청을 "보냈을 수도 있음"으로 보고, 유효 시간 + 2분까지 다음 요청을 기다리게 해요. 요금을 내는 서버가 거래를 보내기까지 하면 감싸지 마세요(I460).
+
 ## 처음 한 번
 
 1. `npx call-guard code`로 복구 코드를 만들어 비밀 저장소에 넣어요. **백업과 같은 곳에 두지 마세요.** 코드와 백업을 다 가진 사람은 모든 것을 읽을 수 있어요.

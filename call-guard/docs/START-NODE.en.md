@@ -29,6 +29,8 @@ async function vote(choice: number) {
 
 `providers` (your midnight-js providers as they are), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data) and `log` are the app's.
 
+When the wallet SDK pays inside this program, wrap the `balanceTx` of your `walletProvider` in `onlyBalances(…)` (from `@proof-kit/call-guard/start/node`). It says "this only pays, it never sends". Without it, a request whose program died while it was being paid for counts as one that may have been sent, and the next one waits until its validity + 2 minutes are over. Do not wrap it when a server that pays also sends the transaction (I460).
+
 ## Once, at the beginning
 
 1. Make a recovery code with `npx call-guard code` and put it in your secret store. **Not where the backups are.** Whoever has the code and the backups can read everything.

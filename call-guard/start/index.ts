@@ -141,6 +141,8 @@ export interface StartOptions {
    * It is also what tells that the person switched the wallet to another account (I199): asked at each press, and before anything is balanced or handed
    * over. Left out: only providers.walletProvider is asked, and one that keeps the keys it got when the page connected never tells.
    * When somebody else pays the fee, give { getShieldedAddresses: () => wallet.getShieldedAddresses() } alone: the DUST of this wallet says nothing then.
+   * With balanceUnsealedTransaction in it, this wallet is taken for the one that pays, and providers.walletProvider.balanceTx for one that never sends the transaction: never give it
+   * whole when balanceTx asks a server that sends (I460; docs/START-DETAILS.md).
    * transfer() needs its makeTransfer and submitTransaction.
    */
   wallet?: WalletToAsk & Partial<TransferWallet>;

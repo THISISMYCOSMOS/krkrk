@@ -386,7 +386,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X58', name: 'eraNow가 SDK의 era를 그때그때 읽음 (만든 뒤 바뀐 era로 적고 판정)', inv: 'I46', patches: [
     { file: G, from: '  const eraNow = () => ERA;', to: "  const eraNow = () => (typeof sdk?.era === 'string' && sdk.era ? sdk.era : LEDGER_ERA);" }] },
   { id: 'X59', name: 'SDK의 두 번째 submitTx를 받음 (beforeSubmit 두 번, 두 번 보냄)', inv: 'I45', patches: [
-    { file: G, from: "        if (sent.handed) throw new Error('call-guard: submitTx was called a second time", to: "        if (false) throw new Error('call-guard: submitTx was called a second time" }] },
+    { file: G, from: "        if (sent.handed && (!asked || asked.gone)) throw new Error('call-guard: submitTx was called a second time", to: "        if (false) throw new Error('call-guard: submitTx was called a second time" }] },
   { id: 'X60', name: '이 실행 자신의 제출 전 잔여물을 살아 있다고 봄 (maxBuildMs 동안 busy)', inv: 'I20', patches: [
     { file: G, from: 'ownerAlive: !ownRun(e.owner) && live.alive(e.owner, e.updatedAt)', to: 'ownerAlive: live.alive(e.owner, e.updatedAt)' }] },
   { id: 'X61', name: "기한 뒤 백그라운드 InvariantError를 offline 사건으로만 냄 (warning·onError 없음)", inv: 'I40', patches: [
