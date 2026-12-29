@@ -6,8 +6,8 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 452 | 33 | 10 | 0 | 0 | 0 |
-| Node 길 | 465 | 20 | 10 | 0 | 0 | 0 |
+| 브라우저 시작 길 | 466 | 35 | 9 | 0 | 0 | 0 |
+| Node 길 | 479 | 22 | 9 | 0 | 0 | 0 |
 | 문서·도구·API | 18 | 0 | 0 | 0 | 0 | 1 |
 
 ## 빨강: 시험이 보여 준 결함
@@ -31,7 +31,8 @@
 | 지갑: 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 연결 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 거절이라 했는데 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | △ | △ | △ | ✓ | ✓ | ✓ | △ | △ | △ | · | · | △ | △ | △ | △ |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | △ | ✓ | △ | ✓ | ✓ | ✓ | △ | △ | △ | · | · | △ | △ | △ | △ |
 | 체인: 노드 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 체인: 일부만 성공 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 체인: 인덱서 멈춤이나 틀린 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -73,7 +74,8 @@
 | 지갑: 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 연결 끊김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 지갑: 거절이라 했는데 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | △ | △ | △ | ✓ | ✓ | ✓ | △ | △ | △ | · | · | △ | △ | △ | △ |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | △ | ✓ | △ | ✓ | ✓ | ✓ | △ | △ | △ | · | · | △ | △ | △ | △ |
 | 체인: 노드 거절 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 체인: 일부만 성공 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ |
 | 체인: 인덱서 멈춤이나 틀린 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -117,7 +119,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.unit.ts` `[b.call.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.call.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.call.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.call.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.unit.ts` `[b.call.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.unit.ts` `[b.call.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.unit.ts` `[b.call.c-index]` |
@@ -155,7 +158,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.plain.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.plain.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.unit.ts` `[b.plain.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.plain.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.plain.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.plain.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.unit.ts` `[b.plain.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.unit.ts` `[b.plain.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.unit.ts` `[b.plain.c-index]` |
@@ -193,7 +197,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.unit.ts` `[b.batch.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.batch.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.batch.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.batch.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.unit.ts` `[b.batch.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.unit.ts` `[b.batch.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.unit.ts` `[b.batch.c-index]` |
@@ -232,6 +237,7 @@
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done deployed` | `situations.unit.ts` `[b.deploy.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.unit.ts` `[b.deploy.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.deploy.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.deploy.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.unit.ts` `[b.deploy.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.unit.ts` `[b.deploy.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > waiting offline > waiting previous-call-open > already-done deployed` | `situations.unit.ts` `[b.deploy.c-index]` |
@@ -270,6 +276,7 @@
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.unit.ts` `[b.key.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused authority-refused again > ok` | `situations.unit.ts` `[b.key.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused authority-refused again > ok > (once)` | `situations.unit.ts` `[b.key.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused authority-refused again > ok > (once)` | `situations.unit.ts` `[b.key.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused authority-refused again > ok` | `situations.unit.ts` `[b.key.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok` | `situations.unit.ts` `[b.key.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting authority-checking > not-sent network-down again > ok` | `situations.unit.ts` `[b.key.c-index]` |
@@ -308,6 +315,7 @@
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.unit.ts` `[b.pay.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.unit.ts` `[b.pay.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.pay.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.pay.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.unit.ts` `[b.pay.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.unit.ts` `[b.pay.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting offline again > already-done saved` | `situations.unit.ts` `[b.pay.c-index]` |
@@ -345,7 +353,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `1: not-sent wallet-disconnected again > 1: waiting checking > ok` | `situations.unit.ts` `[b.steps.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `1: refused wallet-refused again > ok` | `situations.unit.ts` `[b.steps.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)` | `situations.unit.ts` `[b.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `1: refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)` | `situations.unit.ts` `[b.steps.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `1: refused node-refused again > ok` | `situations.unit.ts` `[b.steps.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed` | `situations.unit.ts` `[b.steps.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok` | `situations.unit.ts` `[b.steps.c-index]` |
@@ -358,7 +367,7 @@
 | 사람: 계정 바꿈 | 지킴 | `1: not-sent other-account again > 1: not-sent other-account again > ok` | `situations.unit.ts` `[b.steps.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)` | `situations.unit.ts` `[b.steps.p-spell]` |
 | 사람: 누를 때마다 새 인자 | 지킴 | `(opened: steps-left) > ok > (opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.p-fresh]` |
-| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: refused wallet-refused again > 2: refused wallet-refused again > 3: refused wallet-refused again > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
+| 저장: 쓰기·읽기 실패 | 지킴 | `ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again` | `situations.unit.ts` `[b.steps.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `(opened: nothing) > (join: state-missing) > (restored: restored) > ok` | `situations.unit.ts` `[b.steps.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `1: waiting previous-call-open > 1: needs-person changed-elsewhere > (opened: nothing) > ok` | `situations.unit.ts` `[b.steps.s-old]` |
 | 증명: 증명 서버 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > ok` | `situations.unit.ts` `[b.steps.v-silent]` |
@@ -383,7 +392,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)` | `situations.more.unit.ts` `[b.backup.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > file backup-made > (place: backup-ready) > (double-landing)` | `situations.more.unit.ts` `[b.backup.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > no file network-down > (place: network-down)` | `situations.more.unit.ts` `[b.backup.c-index]` |
@@ -421,7 +431,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > restored > (double-landing)` | `situations.more.unit.ts` `[b.restore.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > restored > (it was said to be saved)` | `situations.more.unit.ts` `[b.restore.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > restored > (double-landing)` | `situations.more.unit.ts` `[b.restore.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > restored > already-done saved` | `situations.more.unit.ts` `[b.restore.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > restored` | `situations.more.unit.ts` `[b.restore.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > network-down > (again: restored) > already-done saved` | `situations.more.unit.ts` `[b.restore.c-index]` |
@@ -460,6 +471,7 @@
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.more.unit.ts` `[b.adopt.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.more.unit.ts` `[b.adopt.c-index]` |
@@ -498,6 +510,7 @@
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.more.unit.ts` `[b.first.c-index]` |
@@ -535,7 +548,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > (checking)` | `situations.more.unit.ts` `[b.recover.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > (checking)` | `situations.more.unit.ts` `[b.recover.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > (wallet-refused)` | `situations.more.unit.ts` `[b.recover.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (double-landing) > (double-landing)` | `situations.more.unit.ts` `[b.recover.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (nothing)` | `situations.more.unit.ts` `[b.recover.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > (double-landing) > (double-landing)` | `situations.more.unit.ts` `[b.recover.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > (node-refused) > ok` | `situations.more.unit.ts` `[b.recover.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > (partly-landed)` | `situations.more.unit.ts` `[b.recover.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > (offline)` | `situations.more.unit.ts` `[b.recover.c-index]` |
@@ -573,7 +587,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > (the value is there)` | `situations.more.unit.ts` `[b.result.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > (the value is there)` | `situations.more.unit.ts` `[b.result.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > (the value is there)` | `situations.more.unit.ts` `[b.result.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (double-landing)` | `situations.more.unit.ts` `[b.result.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > (double-landing)` | `situations.more.unit.ts` `[b.result.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > (no value: it did not succeed)` | `situations.more.unit.ts` `[b.result.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > (the value is there)` | `situations.more.unit.ts` `[b.result.c-index]` |
@@ -611,7 +626,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `(row: not-sent-yet) > not-sent wallet-disconnected again > ok` | `situations.more.unit.ts` `[b.cancel.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `(row: not-sent-yet) > refused wallet-refused again > (cancel-too-late) > already-done refused-landed` | `situations.more.unit.ts` `[b.cancel.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | 넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요 (`b.call.w-lied-late`) `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.call.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | 넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요 (`b.call.w-lied-late`) `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.call.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | 넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요 (`b.call.w-lied-other`) `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.call.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `(row: not-sent-yet) > refused node-refused again > (cancel-too-late) > ok` | `situations.more.unit.ts` `[b.cancel.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `(row: not-sent-yet) > waiting checking > (cancel-too-late) > ok` | `situations.more.unit.ts` `[b.cancel.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.c-index]` |
@@ -649,7 +665,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.unit.ts` `[b.docs.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.docs.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.unit.ts` `[b.docs.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.unit.ts` `[b.docs.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.unit.ts` `[b.docs.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.unit.ts` `[b.docs.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > waiting checking > waiting checking > (told: saved)` | `situations.unit.ts` `[b.docs.c-index]` |
@@ -687,7 +704,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.call.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.call.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.call.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.call.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.call.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.call.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.node.unit.ts` `[n.call.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.node.unit.ts` `[n.call.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.call.c-index]` |
@@ -725,7 +743,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.plain.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.plain.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.plain.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.plain.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.plain.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.plain.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.node.unit.ts` `[n.plain.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.node.unit.ts` `[n.plain.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.plain.c-index]` |
@@ -763,7 +782,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.batch.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.batch.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.batch.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.batch.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.batch.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.batch.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.node.unit.ts` `[n.batch.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.node.unit.ts` `[n.batch.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.batch.c-index]` |
@@ -802,6 +822,7 @@
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done deployed` | `situations.node.unit.ts` `[n.deploy.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.deploy.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.deploy.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.deploy.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.node.unit.ts` `[n.deploy.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.node.unit.ts` `[n.deploy.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > waiting offline > waiting previous-call-open > already-done deployed` | `situations.node.unit.ts` `[n.deploy.c-index]` |
@@ -840,6 +861,7 @@
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.node.unit.ts` `[n.key.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused authority-refused again > ok` | `situations.node.unit.ts` `[n.key.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused authority-refused again > ok > (once)` | `situations.node.unit.ts` `[n.key.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused authority-refused again > ok > (once)` | `situations.node.unit.ts` `[n.key.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused authority-refused again > ok` | `situations.node.unit.ts` `[n.key.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok` | `situations.node.unit.ts` `[n.key.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting authority-checking > not-sent network-down again > ok` | `situations.node.unit.ts` `[n.key.c-index]` |
@@ -878,6 +900,7 @@
 | 지갑: 연결 끊김 | 지킴 | `ok` | `situations.node.unit.ts` `[n.pay.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.pay.w-lied]` |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.pay.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.pay.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.node.unit.ts` `[n.pay.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.node.unit.ts` `[n.pay.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting offline again > already-done saved` | `situations.node.unit.ts` `[n.pay.c-index]` |
@@ -915,7 +938,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `1: not-sent wallet-disconnected again > 1: waiting checking > ok` | `situations.node.unit.ts` `[n.steps.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `1: refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.steps.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)` | `situations.node.unit.ts` `[n.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `1: refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.steps.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)` | `situations.node.unit.ts` `[n.steps.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `1: refused node-refused again > ok` | `situations.node.unit.ts` `[n.steps.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed` | `situations.node.unit.ts` `[n.steps.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.steps.c-index]` |
@@ -953,7 +977,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)` | `situations.node.unit.ts` `[n.backup.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > file backup-made > (place: backup-ready) > (double-landing)` | `situations.node.unit.ts` `[n.backup.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > no file network-down > (place: network-down)` | `situations.node.unit.ts` `[n.backup.c-index]` |
@@ -991,7 +1016,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > restored > (double-landing)` | `situations.node.unit.ts` `[n.restore.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > restored > (double-landing)` | `situations.node.unit.ts` `[n.restore.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > restored` | `situations.node.unit.ts` `[n.restore.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > network-down > (again: restored) > already-done saved` | `situations.node.unit.ts` `[n.restore.c-index]` |
@@ -1030,6 +1056,7 @@
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.node.unit.ts` `[n.adopt.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.node.unit.ts` `[n.adopt.c-index]` |
@@ -1068,6 +1095,7 @@
 | 지갑: 연결 끊김 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 노드 거절 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 일부만 성공 | 일어날 수 없음 | 참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요 `start/adopt.ts :: adoptInto` |  |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `network-down > joined` | `situations.node.unit.ts` `[n.first.c-index]` |
@@ -1105,7 +1133,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > (checking)` | `situations.node.unit.ts` `[n.recover.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > (checking)` | `situations.node.unit.ts` `[n.recover.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > (wallet-refused)` | `situations.node.unit.ts` `[n.recover.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (double-landing) > (double-landing)` | `situations.node.unit.ts` `[n.recover.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (nothing)` | `situations.node.unit.ts` `[n.recover.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > (double-landing) > (double-landing)` | `situations.node.unit.ts` `[n.recover.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > (node-refused) > ok` | `situations.node.unit.ts` `[n.recover.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > (partly-landed)` | `situations.node.unit.ts` `[n.recover.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > (offline)` | `situations.node.unit.ts` `[n.recover.c-index]` |
@@ -1143,7 +1172,8 @@
 | 지갑: 답 없음 | 지킴 | `waiting checking > (the value is there)` | `situations.node.unit.ts` `[n.result.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `waiting checking > (the value is there)` | `situations.node.unit.ts` `[n.result.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > (the value is there)` | `situations.node.unit.ts` `[n.result.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (double-landing)` | `situations.node.unit.ts` `[n.result.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > ok > (double-landing)` | `situations.node.unit.ts` `[n.result.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok > (the value is there)` | `situations.node.unit.ts` `[n.result.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `needs-person partly-landed > (no value: it did not succeed)` | `situations.node.unit.ts` `[n.result.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > (the value is there)` | `situations.node.unit.ts` `[n.result.c-index]` |
@@ -1181,7 +1211,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `(row: not-sent-yet) > not-sent wallet-disconnected again > ok` | `situations.node.unit.ts` `[n.cancel.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `(row: not-sent-yet) > refused wallet-refused again > (cancel-too-late) > already-done refused-landed` | `situations.node.unit.ts` `[n.cancel.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | 넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요 (`n.call.w-lied-late`) `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.call.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | 넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요 (`n.call.w-lied-late`) `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.call.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | 넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요 (`n.call.w-lied-other`) `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.call.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `(row: not-sent-yet) > refused node-refused again > (cancel-too-late) > ok` | `situations.node.unit.ts` `[n.cancel.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `(row: not-sent-yet) > waiting checking > (cancel-too-late) > ok` | `situations.node.unit.ts` `[n.cancel.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.c-index]` |
@@ -1219,7 +1250,8 @@
 | 지갑: 답 없음 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.docs.w-silent]` |
 | 지갑: 연결 끊김 | 지킴 | `not-sent wallet-disconnected again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.docs.w-gone]` |
 | 지갑: 거절이라 했는데 들어감 | 지킴 | `refused wallet-refused again > ok` | `situations.node.unit.ts` `[n.docs.w-lied]` |
-| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.docs.w-lied-late]` |
+| 지갑: 거절이라 했는데 30초가 지난 뒤에 들어감 | 지킴 | `refused wallet-refused again > ok > (once)` | `situations.node.unit.ts` `[n.docs.w-lied-late]` |
+| 지갑: 거절이라 했는데, 다른 요청을 하고 다시 누른 뒤에 들어감 | 안 지킴 ([한계 24](LIMITS.md)). | `refused wallet-refused again > ok > (in effect 2 times: double-landing)` | `situations.node.unit.ts` `[n.docs.w-lied-other]` |
 | 체인: 노드 거절 | 지킴 | `refused node-refused again > ok` | `situations.node.unit.ts` `[n.docs.c-node]` |
 | 체인: 일부만 성공 | 지킴 | `waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed` | `situations.node.unit.ts` `[n.docs.c-part]` |
 | 체인: 인덱서 멈춤이나 틀린 답 | 지킴 | `waiting offline > not-sent network-down again > waiting checking > already-done saved` | `situations.node.unit.ts` `[n.docs.c-index]` |
@@ -1389,7 +1421,7 @@
 | 110 | `b.call.power` 지킴, `b.recover.power` 지킴 |
 | 111 | `b.call.s-fail` 지킴 |
 | 112 | `b.first.c-other` 지킴, `n.first.c-other` 지킴 |
-| 113 | `b.steps.w-lied-late` 안 지킴, `b.steps.w-lied` 지킴 |
+| 113 | `b.steps.w-lied-late` 지킴, `b.steps.w-lied` 지킴 |
 | 114 | `b.restore.p-device` 지킴 |
 | 115 | `x.api.open` 지킴 |
 | 116 | `b.call.a-types` 지킴 |

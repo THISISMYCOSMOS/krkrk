@@ -50,9 +50,15 @@
    "says": "refused wallet-refused again > ok"
   },
   "b.call.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "b.call.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24"
   },
@@ -248,11 +254,16 @@
    "says": "refused wallet-refused again > ok"
   },
   "b.plain.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.plain.w-lied-late]",
-   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
-   "limit": "24"
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "b.plain.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.w-lied-other]",
+   "says": "refused wallet-refused again > ok > (once)"
   },
   "b.plain.c-node": {
    "status": "kept",
@@ -446,9 +457,15 @@
    "says": "refused wallet-refused again > ok"
   },
   "b.batch.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.batch.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "b.batch.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24"
   },
@@ -649,6 +666,12 @@
    "line": "[b.deploy.w-lied-late]",
    "says": "refused wallet-refused again > ok > (once)"
   },
+  "b.deploy.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.w-lied-other]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
   "b.deploy.c-node": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -843,6 +866,12 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.key.w-lied-late]",
+   "says": "refused authority-refused again > ok > (once)"
+  },
+  "b.key.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.w-lied-other]",
    "says": "refused authority-refused again > ok > (once)"
   },
   "b.key.c-node": {
@@ -1042,6 +1071,12 @@
    "line": "[b.pay.w-lied-late]",
    "says": "refused wallet-refused again > ok > (once)"
   },
+  "b.pay.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.w-lied-other]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
   "b.pay.c-node": {
    "status": "kept",
    "test": "test/situations.unit.ts",
@@ -1233,9 +1268,15 @@
    "says": "1: refused wallet-refused again > ok"
   },
   "b.steps.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.w-lied-late]",
+   "says": "1: refused wallet-refused again > ok > (once)"
+  },
+  "b.steps.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.w-lied-other]",
    "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
    "limit": "24"
   },
@@ -1315,7 +1356,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: refused wallet-refused again > 2: refused wallet-refused again > 3: refused wallet-refused again > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again"
   },
   "b.steps.s-wiped": {
    "status": "kept",
@@ -1431,10 +1472,16 @@
    "says": "refused wallet-refused again > file backup-made > (place: backup-ready)"
   },
   "b.backup.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.backup.w-lied-late]",
-   "says": "refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)",
+   "says": "refused wallet-refused again > ok > file backup-made > (place: backup-ready)"
+  },
+  "b.backup.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > file backup-made > (place: backup-ready) > (double-landing)",
    "limit": "24"
   },
   "b.backup.c-node": {
@@ -1629,10 +1676,16 @@
    "says": "refused wallet-refused again > restored > already-done saved"
   },
   "b.restore.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.restore.w-lied-late]",
-   "says": "refused wallet-refused again > ok > restored > (double-landing)",
+   "says": "refused wallet-refused again > ok > restored > (it was said to be saved)"
+  },
+  "b.restore.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.restore.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > restored > (double-landing)",
    "limit": "24"
   },
   "b.restore.c-node": {
@@ -1829,6 +1882,11 @@
    "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
+  "b.adopt.w-lied-other": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
   "b.adopt.c-node": {
    "status": "never",
    "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
@@ -2015,6 +2073,11 @@
    "at": "start/adopt.ts :: adoptInto"
   },
   "b.first.w-lied-late": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "b.first.w-lied-other": {
    "status": "never",
    "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
@@ -2207,10 +2270,16 @@
    "says": "refused wallet-refused again > (wallet-refused)"
   },
   "b.recover.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.recover.w-lied-late]",
-   "says": "refused wallet-refused again > ok > (double-landing) > (double-landing)",
+   "says": "refused wallet-refused again > ok > (nothing)"
+  },
+  "b.recover.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > (double-landing) > (double-landing)",
    "limit": "24"
   },
   "b.recover.c-node": {
@@ -2405,10 +2474,16 @@
    "says": "refused wallet-refused again > (the value is there)"
   },
   "b.result.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.more.unit.ts",
    "line": "[b.result.w-lied-late]",
-   "says": "refused wallet-refused again > ok > (double-landing)",
+   "says": "refused wallet-refused again > ok > (the value is there)"
+  },
+  "b.result.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > (double-landing)",
    "limit": "24"
   },
   "b.result.c-node": {
@@ -2602,12 +2677,20 @@
    "says": "(row: not-sent-yet) > refused wallet-refused again > (cancel-too-late) > already-done refused-landed"
   },
   "b.cancel.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.call.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)",
+   "same": "b.call.w-lied-late",
+   "why": "넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요"
+  },
+  "b.cancel.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24",
-   "same": "b.call.w-lied-late",
+   "same": "b.call.w-lied-other",
    "why": "넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요"
   },
   "b.cancel.c-node": {
@@ -2801,9 +2884,15 @@
    "says": "refused wallet-refused again > ok"
   },
   "b.docs.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "b.docs.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.unit.ts",
+   "line": "[b.docs.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24"
   },
@@ -3001,9 +3090,15 @@
    "says": "refused wallet-refused again > ok"
   },
   "n.call.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "n.call.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24"
   },
@@ -3200,11 +3295,16 @@
    "says": "refused wallet-refused again > ok"
   },
   "n.plain.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.w-lied-late]",
-   "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
-   "limit": "24"
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "n.plain.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.plain.w-lied-other]",
+   "says": "refused wallet-refused again > ok > (once)"
   },
   "n.plain.c-node": {
    "status": "kept",
@@ -3399,9 +3499,15 @@
    "says": "refused wallet-refused again > ok"
   },
   "n.batch.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "n.batch.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.batch.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24"
   },
@@ -3603,6 +3709,12 @@
    "line": "[n.deploy.w-lied-late]",
    "says": "refused wallet-refused again > ok > (once)"
   },
+  "n.deploy.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.deploy.w-lied-other]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
   "n.deploy.c-node": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -3798,6 +3910,12 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.w-lied-late]",
+   "says": "refused authority-refused again > ok > (once)"
+  },
+  "n.key.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.key.w-lied-other]",
    "says": "refused authority-refused again > ok > (once)"
   },
   "n.key.c-node": {
@@ -3998,6 +4116,12 @@
    "line": "[n.pay.w-lied-late]",
    "says": "refused wallet-refused again > ok > (once)"
   },
+  "n.pay.w-lied-other": {
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.pay.w-lied-other]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
   "n.pay.c-node": {
    "status": "kept",
    "test": "test/situations.node.unit.ts",
@@ -4190,9 +4314,15 @@
    "says": "1: refused wallet-refused again > ok"
   },
   "n.steps.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.w-lied-late]",
+   "says": "1: refused wallet-refused again > ok > (once)"
+  },
+  "n.steps.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.steps.w-lied-other]",
    "says": "1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)",
    "limit": "24"
   },
@@ -4389,10 +4519,16 @@
    "says": "refused wallet-refused again > file backup-made > (place: backup-ready)"
   },
   "n.backup.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.w-lied-late]",
-   "says": "refused wallet-refused again > ok > file backup-made > (place: backup-ready) > (double-landing)",
+   "says": "refused wallet-refused again > ok > file backup-made > (place: backup-ready)"
+  },
+  "n.backup.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.backup.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > file backup-made > (place: backup-ready) > (double-landing)",
    "limit": "24"
   },
   "n.backup.c-node": {
@@ -4588,10 +4724,16 @@
    "says": "refused wallet-refused again > restored > already-done saved"
   },
   "n.restore.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.w-lied-late]",
-   "says": "refused wallet-refused again > ok > restored > (double-landing)",
+   "says": "refused wallet-refused again > ok > restored > (it was said to be saved)"
+  },
+  "n.restore.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.restore.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > restored > (double-landing)",
    "limit": "24"
   },
   "n.restore.c-node": {
@@ -4788,6 +4930,11 @@
    "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
   },
+  "n.adopt.w-lied-other": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
   "n.adopt.c-node": {
    "status": "never",
    "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
@@ -4974,6 +5121,11 @@
    "at": "start/adopt.ts :: adoptInto"
   },
   "n.first.w-lied-late": {
+   "status": "never",
+   "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
+   "at": "start/adopt.ts :: adoptInto"
+  },
+  "n.first.w-lied-other": {
    "status": "never",
    "why": "참여와 옮겨 오기는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
    "at": "start/adopt.ts :: adoptInto"
@@ -5167,10 +5319,16 @@
    "says": "refused wallet-refused again > (wallet-refused)"
   },
   "n.recover.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.w-lied-late]",
-   "says": "refused wallet-refused again > ok > (double-landing) > (double-landing)",
+   "says": "refused wallet-refused again > ok > (nothing)"
+  },
+  "n.recover.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.recover.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > (double-landing) > (double-landing)",
    "limit": "24"
   },
   "n.recover.c-node": {
@@ -5366,10 +5524,16 @@
    "says": "refused wallet-refused again > (the value is there)"
   },
   "n.result.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.w-lied-late]",
-   "says": "refused wallet-refused again > ok > (double-landing)",
+   "says": "refused wallet-refused again > ok > (the value is there)"
+  },
+  "n.result.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.result.w-lied-other]",
+   "says": "refused wallet-refused again > ok > ok > (double-landing)",
    "limit": "24"
   },
   "n.result.c-node": {
@@ -5564,12 +5728,20 @@
    "says": "(row: not-sent-yet) > refused wallet-refused again > (cancel-too-late) > already-done refused-landed"
   },
   "n.cancel.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)",
+   "same": "n.call.w-lied-late",
+   "why": "넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요"
+  },
+  "n.cancel.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.call.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24",
-   "same": "n.call.w-lied-late",
+   "same": "n.call.w-lied-other",
    "why": "넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요"
   },
   "n.cancel.c-node": {
@@ -5764,9 +5936,15 @@
    "says": "refused wallet-refused again > ok"
   },
   "n.docs.w-lied-late": {
-   "status": "limit",
+   "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.w-lied-late]",
+   "says": "refused wallet-refused again > ok > (once)"
+  },
+  "n.docs.w-lied-other": {
+   "status": "limit",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.docs.w-lied-other]",
    "says": "refused wallet-refused again > ok > (in effect 2 times: double-landing)",
    "limit": "24"
   },
