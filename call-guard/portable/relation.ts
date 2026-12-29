@@ -75,11 +75,13 @@ const valuesOf = (m: PortMeta): { n: number; hash: string; converted: boolean }[
 };
 /** The value of m before the app's version put it into another shape: the same data. hash absent: not known any more. */
 const dataOf = (m: PortMeta): { n: number; hash?: string } => { const l = valuesOf(m); let i = 0; while (l[i]?.converted) i++; return l[i] ?? { n: l[i - 1].n - 1 }; };
-/** The number of the point two of one root parted at. */
+/** Where m has been, by step: `<number> <step>`. */
+const stepsOf = (m: PortMeta): string[] => { const by = stepHere(m); return [...(by === undefined ? [] : [`${m.generation} ${by}`]), ...(m.past ?? [])].filter((x) => !x.endsWith(' ')); };
+/** The number of the point two of one root parted at: where a lineage was left, or the last step both went through (each device can have settled the same requests in a lineage of its own). */
 const partedAt = (d: PortMeta, b: PortMeta): number | undefined => {
-  const p = at(b.ancestry, d.lineage) ?? at(d.ancestry, b.lineage); if (p) return p.generation;
-  for (const { lineage } of b.ancestry) { const x = at(d.ancestry, lineage); if (x) return Math.min(x.generation, at(b.ancestry, lineage)!.generation); }
-  return undefined;
+  let from = (at(b.ancestry, d.lineage) ?? at(d.ancestry, b.lineage))?.generation;
+  if (from === undefined) for (const { lineage } of b.ancestry) { const x = at(d.ancestry, lineage); if (x) { from = Math.min(x.generation, at(b.ancestry, lineage)!.generation); break; } }
+  const its = new Set(stepsOf(b)), last = stepsOf(d).find((x) => its.has(x)); return last === undefined || from === undefined ? from : Math.max(from, Number(last.split(' ')[0]));
 };
 /**
  * x has the very data the two had where they parted: it only took on the shape of the app's version since, or what it did was taken back (undoChange()). At least one value between was
