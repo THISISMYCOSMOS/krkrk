@@ -43,7 +43,7 @@ const MUTATIONS: Mutation[] = [
   one('O5', 'I71', "실패한 호출 뒤에 원장을 보지 않고 다른 기기가 했다고 말함", O,
     "if (done !== true) return false;", ""),
   one('O6', 'I71', "이 기기의 거래가 적은 것인지 묻지 않고 다른 기기가 했다고 말함", O,
-    "if (own === undefined) return true;", "return true;"),
+    "if (own === undefined) return found(c);", "return 'sure';"),
   one('O7', 'I71', "진 거래의 기록을 치우지 않음 (사람 몫으로 남음)", O,
     "      await d.guard().resolve(r.key, 'drop', { id: own, storedHash: r.storedHash });\n", ""),
   one('O8', 'I71', "넘기기가 실패한 뒤 원장을 한 번만 봄 (다른 기기의 것이 아직 안 보임)", O,
