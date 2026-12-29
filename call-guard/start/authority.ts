@@ -138,12 +138,13 @@ export function createAuthority(d: AuthorityDeps) {
   };
   /** I322: what to do about a row once it is with the app, and not before: until then nobody knows. */
   const gives = new WeakMap<Recovery, () => void>(), said = (rows: readonly Recovery[]) => { for (const r of rows) { const f = gives.get(r); gives.delete(r); f?.(); } };
-  /** Under the contract's lock. Writes a key only when the chain shows it, and names the ones that cannot come any more. */
-  async function settle(address: string): Promise<Stand> {
+  /** Under the contract's lock. Writes a key only when the chain shows it, and names the ones that cannot come any more. by (I441): when the wait of its press is over: a read that has not answered then is no answer (offline); only the reads end there, never a write. */
+  async function settle(address: string, by = Infinity): Promise<Stand> {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' };
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
     const seen = new Map<Next, Awaited<ReturnType<ChainReader['observe']>>>(); let now: AuthorityNow; await vault.checkNetwork(); // (read from this device: when that throws, it is not the network: I327)
-    try { for (const { next: x } of mine) seen.set(x, await d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since })); now = await now_(address); } catch (error) { return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
+    const read = <T>(p: Promise<T>): Promise<T> => (by === Infinity ? p : answered(p, 'the chain', Math.max(1_000, by - performance.now())));
+    try { for (const { next: x } of mine) seen.set(x, await read(d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since }))); now = await read(now_(address)); } catch (error) { return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
     for (const x of mine) {
       if (!now.keys.includes(await nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);
@@ -257,7 +258,7 @@ export function createAuthority(d: AuthorityDeps) {
         if (!given) return notSent(failed); // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };
         for (;;) {
-          const back = ended; last = await settle(address); if (last.is !== 'open' && last.is !== 'offline') tells(last);
+          const back = ended; last = await settle(address, until); if (last.is !== 'open' && last.is !== 'offline') tells(last);
           if (last.is === 'replaced') return last.hash === hash ? yes() : other();
           if (last.is === 'gone') return no('authority-not-replaced', true, failed ?? why('the replacement did not get onto the chain'));
           if (last.is === 'elsewhere') return no('authority-elsewhere', false, failed ?? why('the key was replaced elsewhere'));
