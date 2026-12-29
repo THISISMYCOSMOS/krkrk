@@ -3,8 +3,11 @@
 // journal cannot say that, for it goes as soon as the first of those presses is told. So what goes is noted here, with the moment it was told.
 import type { JournalEntry } from './core/types.ts';
 
-/** When a press began: n among what happened on this page; at for the other pages of this device (epoch ms, one clock). */
-export interface Press { n: number; at: number; /** @internal ./start (I343) */ waits?: PressWaits }
+/**
+ * When a press began: n among what happened on this page; at for the other pages of this device (epoch ms, one clock). From ./start it is when the wish began, which can be an
+ * earlier press that was turned away (I352); now: when this one did (I372).
+ */
+export interface Press { n: number; at: number; now?: number; /** @internal ./start (I343) */ waits?: PressWaits }
 /** I343: whoever waited with this press until the guard has a row of its own for it. take(): the guard goes on with it now; gives how long it waited (ms), or throws CallCancelledError when it was stopped meanwhile. */
 export interface PressWaits { take(): number }
 export interface ToldRow { page: string; at: number; e: Told }

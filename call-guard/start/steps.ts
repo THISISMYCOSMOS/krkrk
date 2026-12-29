@@ -12,7 +12,7 @@ import { batchName, CallCancelledError, NotSentError, PendingCallError, RefusedC
 import { batchArgs } from '../src/batch.ts';
 import { landedShown } from '../src/core/decide.ts';
 import { accountText } from '../src/core/account.ts';
-import { waitedSince } from '../src/guard.ts';
+import { settleLeft } from '../src/guard.ts';
 import { asPressed, requestOf, sameRequest, type Request } from '../src/core/request.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
@@ -158,7 +158,7 @@ export function createSteps(d: StepsDeps) {
         const seen = await d.chain.observe(e.txIds).catch((e: unknown) => { silent = { e }; });
         if (seen?.pruned && !seen.found) silent = { e: 'the indexer has lost its history' };
         if (seen && landedShown(e, seen.found)) { const r = (await d.settle()).find((x) => x.entry?.id === e.id); if (r) throw new RefusedCallLandedError(e, r); silent = { e: 'it landed, and that could not be written down' }; }
-        left = Math.max(left, d.refusedSettleMs - waitedSince(e, me.since, at, wall, seen ? seen.time.getTime() : undefined));
+        left = Math.max(left, settleLeft(e, me.since, at, wall, seen ? seen.time.getTime() : undefined, d.refusedSettleMs));
       }
       if (left <= 0) { if (silent) throw new NotSentError(`call-guard/start: the chain cannot be asked about the earlier call of this step that the wallet refused (${String((silent.e as Error | undefined)?.message ?? silent.e)}); not sent, try again`, { cause: silent.e }); break; }
       await new Promise((r) => setTimeout(r, Math.min(d.pollMs, left)));

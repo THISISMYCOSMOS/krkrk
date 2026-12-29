@@ -111,7 +111,7 @@ const MUTATIONS: Mutation[] = [
   one("Y2", "I170", "같은 요청인지 알 수 없어도 같은 바이트를 다시 보냄", G,
     "was.sameRequest !== true || byNode(other) || (!hasResult(other)", "was.sameRequest === false || byNode(other) || (!hasResult(other)"),
   one("Y3", "I170", "지켜보는 시간이 지난 뒤에도 같은 바이트를 고집함 (지갑이 끝내 안 받으면 영영 못 보냄)", G,
-    "    if (!tookOnce(other) && refusedSettleMs - waitedSince(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime()) <= 0) return false;\n", ""),
+    "    if (!tookOnce(other) && settleLeft(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime(), refusedSettleMs) <= 0) return false;\n", ""),
   one("Y4", "I170", "저장된 상태가 그사이 바뀌었어도 옛 상태로 만든 바이트를 보냄", G,
     "if (!st.ok || st.shown !== undefined || st.hash !== other.prevHash) return false;", "if (!st.ok) return false;"),
   one("Y5", "I170", "결과를 일지에 못 담는 요청도 이어 보냄 (누름이 값을 못 줌)", G,

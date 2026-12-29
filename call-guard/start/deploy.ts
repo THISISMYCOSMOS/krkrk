@@ -26,6 +26,7 @@ import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAd
 import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
 import { forPerson, type Closing, type ClosingGuard } from './closing.ts';
+import { unseen } from '../src/guard.ts';
 import { answered } from './soon.ts';
 import { asPressed } from '../src/core/request.ts';
 import type { AuthorityTools } from './authority.ts';
@@ -338,8 +339,10 @@ export function createDeploys(d: DeployDeps) {
       /** Right before the bytes are journaled and handed over, whatever proving and the wallet took. */
       const last = async (finalized: unknown) => {
         // I63: a refused one had the time to show up on the chain, and was asked for after that
+        /** I373: and by the time of the head that answered, as settleLeft() has it. */
+        const leftOf = (e: { id: string; refused?: string }, since: number, chainMs: number | undefined) => Math.max(since + settleMs - look, unseen(Date.parse(e.refused ?? ''), chainMs, look - since, settleMs)); let look = 0;
         for (; past.size;) {
-          const left = Math.max(...[...past].map((x) => (refusedAt.get(x) ?? began) + settleMs)) - performance.now();
+          look = performance.now();
           const rs = (await settle()).filter((r) => r.entry && past.has(r.entry.id));
           const stop = await inTheWay(rs.filter((r) => r.outcome !== 'offline' && r.outcome !== 'busy'), id);
           if (stop) throw new Stopped(stop);
@@ -347,6 +350,7 @@ export function createDeploys(d: DeployDeps) {
           const gone = refused.map((r) => r.entry!).filter((e) => past.has(e.id) && e.txIds?.length && !rs.some((r) => r.entry!.id === e.id));
           const asked = await Promise.all(gone.map((e) => seenOf(e.txIds!))), there = asked.findIndex((a) => a?.found?.status === 'SucceedEntirely');
           if (there >= 0) throw new LandedAfterAll(gone[there].contractAddress);
+          const left = Math.max(...refused.map((r) => r.entry!).filter((e) => past.has(e.id)).map((e) => { const i = gone.indexOf(e); return leftOf(e, refusedAt.get(e.id) ?? began, i >= 0 ? asked[i]?.time?.getTime() : Date.parse(rs.find((r) => r.entry!.id === e.id)?.chainTime ?? '')); }));
           if (left <= 0) {
             if (asked.every((a) => a) && rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
             throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });
@@ -355,7 +359,7 @@ export function createDeploys(d: DeployDeps) {
         }
         // I73: the same for the one this press goes on with. Two contracts it cannot make any more, only a second fee
         for (const was = again?.was; was;) {
-          const left = (refusedAt.get(was.id) ?? began) + settleMs - performance.now(), a = await seenOf(was.txIds!);
+          look = performance.now(); const a = await seenOf(was.txIds!), left = leftOf(was, refusedAt.get(was.id) ?? began, a?.time?.getTime());
           if (a?.found?.status === 'SucceedEntirely') throw new LandedAfterAll(was.contractAddress);
           if (left <= 0) {
             if (!a) throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });

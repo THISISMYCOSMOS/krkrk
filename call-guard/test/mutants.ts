@@ -135,7 +135,7 @@ const MUTATIONS: Mutation[] = [
     { file: 'src/core/invariants.ts', from: "  invariant(txIds.every((t) => normTxId(t) === t), 'I21',", to: "  invariant(true, 'I21'," }],
     note: 'runtime I21 검사도 같이 끔' },
   { id: 'X3', name: '사건·오류에 nextPrivateState 흘림', inv: 'I25', patches: [
-    { file: 'src/core/types.ts', from: "'createdAt', 'updatedAt'] as const", to: "'createdAt', 'updatedAt', 'nextPrivateState'] as const" }] },
+    { file: 'src/core/types.ts', from: "'createdAt', 'pressedAt', 'updatedAt'] as const", to: "'createdAt', 'pressedAt', 'updatedAt', 'nextPrivateState'] as const" }] },
   { id: 'X4', name: 'resolve 저장 뒤 다시 읽기 빼기', inv: 'I5', patches: [
     { file: G, from: "      invariant(stateHash(await ps(e.contractAddress).get(e.privateStateId)) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }],
     alt: [[{ file: G, from: "      invariant(stateHash(back) === want, 'I5', 'resolve: private state not saved, journal entry kept');\n", to: '' }]] },

@@ -499,6 +499,15 @@ export function waitedSince(s: JournalEntry, began: number, at: number, wall: nu
   const both = Number.isFinite(refused) && chainMs !== undefined ? Math.min(wall, chainMs) - refused : 0;
   return Math.max(at - began, Number.isFinite(both) ? both : 0);
 }
+/**
+ * I373: how much longer "not on chain" is no answer about a refused call. Not only by what has passed (waitedSince): the answer has to be about blocks from after the
+ * refusal. An indexer that is far behind says "not on chain" of what landed long ago. needs: by its head's time, until a block after the refusal. A head whose time stands
+ * still, or that is further behind than anybody waits (a device clock far ahead reads the same), ends it as before.
+ */
+export const settleLeft = (s: JournalEntry, began: number, at: number, wall: number, chainMs: number | undefined, settleMs: number): number => {
+  const waited = waitedSince(s, began, at, wall, chainMs); return Math.max(settleMs - waited, unseen(Date.parse(s.refused ?? ''), chainMs, waited, settleMs));
+};
+export const unseen = (refused: number, chainMs: number | undefined, waited: number, settleMs: number): number => { const needs = refused + settleMs / 5 - (chainMs ?? NaN); return needs > 0 && needs <= 5 * settleMs && waited < 6 * settleMs ? needs : 0; };
 
 export interface GuardOptions {
   journal: JournalStore;
@@ -1789,7 +1798,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!s) continue;
         open.push(k);
         const c = await look(s);
-        left = Math.max(left, refusedSettleMs - waitedSince(s, began, at, wall, c.ok ? c.answer.time?.getTime() : undefined));
+        left = Math.max(left, settleLeft(s, began, at, wall, c.ok ? c.answer.time?.getTime() : undefined, refusedSettleMs)); // I373
         if (!c.ok) { noAnswer = c.why; fault = c.fault; continue; }
         if (!landedShown(s, c.answer.found)) continue;
         const t = performance.now();
@@ -1975,7 +1984,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const hasResult = (e: JournalEntry) => !!e.result && e.result.lost === undefined;
   async function canTakeBack(other: JournalEntry, was: SettleResult, past: Past): Promise<boolean> {
     if (past.began === undefined || !holdUntold || !other.tx || was.reason !== 'refused-until-ttl' || was.sameRequest !== true || byNode(other) || (!hasResult(other) && !tookOnce(other))) return false;
-    if (!tookOnce(other) && refusedSettleMs - waitedSince(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime()) <= 0) return false;
+    if (!tookOnce(other) && settleLeft(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime(), refusedSettleMs) <= 0) return false;
     if (stateless(other)) return true;
     const st = await readStored(other, 'sending it on'); if (!st.ok || st.shown !== undefined || st.hash !== other.prevHash) return false;
     return !past.patch || stateHash(await patchOf(past.patch, await ps(other.contractAddress).get(other.privateStateId))) === st.hash; // I231: with other inputs it is another transaction, unless the app gave both one requestId
@@ -2239,7 +2248,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here), ...(Number.isSafeInteger(here.height) ? { since: here.height } : {}),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
-    if (past.pressed && past.pressed.at < Date.parse(entry.createdAt)) entry.pressedAt = new Date(past.pressed.at).toISOString(); // I372
+    const now = past.pressed?.now ?? past.pressed?.at; if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt = new Date(now).toISOString(); // I372
     const waited = past.waits?.take() ?? 0, taken = clock.mono(); // I343: from here on every wait has a limit, or the row of untilHandOver()
     if (privateStateId === '') await bringHere(key, contractAddress, request, held);
     await legacyBlocks(contractAddress, privateStateId, request, request);

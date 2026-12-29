@@ -135,3 +135,13 @@ const landedError = (e: any) => e?.constructor.name === 'RefusedCallLandedError'
   const y = world(); y.relay = false; await y.refused(); y.refuse = true; assert.ok((await y.guard().press()).e instanceof WalletRefusedError); y.refuse = false; const at = y.mono; assert.ok((await y.guard().press()).v); assert.equal(y.mono - at, WINDOW, 'two refusals: the window of the later one');
   console.log('ok #2 refusedSettleMs: 0 turns it off (still asked twice), a longer one covers a slower network, bad values throw; after two refusals the later one counts');
 }
+{ // I373: the head the indexer answers from is far behind (blocks land in 6 s all the same): "not on chain" is about a time before the refusal
+  for (const lag of [40_000, 60_000, 114_000, 140_000]) for (const pause of [0, 36_000]) for (const tab of ['same', 'other'] as const) {
+    const w = world(); w.chain -= lag; w.seenAfter = 6_000 + lag; await w.refused(); w.pass(pause); const g = tab === 'same' ? w.guard() : w.guard({}, await otherTab()), { e, v } = await g.press();
+    assert.ok(landedError(e), `${lag} ${pause} ${tab}: both went: ${String(e ?? v)}`); assert.deepEqual([w.sentAt.length, w.books()], [1, [1, 1]]);
+  }
+  const held = async (set: (w: ReturnType<typeof world>) => void) => { const w = world(); w.relay = false; set(w); await w.refused(); const t0 = w.mono, { v, e } = await w.guard().press(); assert.ok(v, String(e)); return w.mono - t0; };
+  assert.equal(await held((w) => { w.chain -= 20_000; }), 30_000, 'an indexer as it always is costs nothing more'); assert.equal(await held((w) => { w.chain -= 60_000; }), 66_000);
+  assert.equal(await held((w) => { w.chain -= 3_600_000; }), 30_000, 'a device clock an hour ahead reads the same as a head an hour behind: as before'); assert.equal(await held((w) => { const from = w.chain - 60_000; w.onSleep = () => { w.chain = from; }; w.chain = from; }), 180_000, 'a head whose time stands still ends');
+  console.log('ok I373 an indexer 40 to 140 s behind, a refused call that landed 6 s later, pressed again at once and after 36 s, same tab and another: RefusedCallLandedError, chain 1 = device 1; and no longer than six windows');
+}

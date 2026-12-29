@@ -214,5 +214,20 @@ test('I372: a payment that waited for a slow store is told of by the time it was
   await x.again(); const rows = await x.p.s.recover(), row = rows.find((y) => y.payment)!; assert.ok(row, 'its row'); assert.ok(Math.abs(Date.parse(row.pressedAt!) - t0) < 500, `${row.pressedAt} for ${new Date(t0).toISOString()}`); w.stop();
 });
 
+test('I372: pressed again after "not sent, press again": the row says when it was pressed last, not when the wish began', async () => {
+  const x = await begin('call'), { w } = x; w.p.shelf.mode = 'error'; const no = await x.press(); assert.equal(no.advice.code, 'backup-first', codeOf(no)); x.calm(); await wait(30_000); w.later(); x.f.relayed = () => { throw rejected(); }; const t0 = Date.now(); assert.equal((await x.press()).ok, false);
+  x.calm(); await x.again(); const row = x.p.s.recovered.find((y) => y.circuitId)!; assert.ok(row, 'its row'); assert.ok(Math.abs(Date.parse(row.pressedAt!) - t0) < 500, `${row.pressedAt} for ${new Date(t0).toISOString()}`); w.stop();
+});
+// ---------------------------------------------------------------- I373 (the calls: test/settling.unit.ts)
+test('I373: a deployment the wallet refused, and an indexer a minute behind: the next press waits until the head is past the refusal, and hears that it landed', async () => {
+  const x = await begin('deploy', { settleMs: 30_000 }), { w } = x; edit(w.io, (y) => { y.chainTime = Date.now() - 60_000; }); w.later(); x.f.relayed = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.f.relayed = undefined; const went = w.p.went.length;
+  let on = true; const go = (async () => { for (let i = 0; on; i++) { await wait(1_000); edit(w.io, (y) => { y.chainTime += 1_000; }); if (i === 50) block(w.io); } })(); const r = await x.press(); on = false; await go; assert.ok(!r.ok); assert.equal(r.status, 'already-done', codeOf(r)); assert.equal(w.p.went.length, went, 'nothing more went'); w.stop();
+});
+
+test('I373: while another request waits for the head there is a way to stop it, and stopped it ends at once', async () => {
+  const x = await begin('call', { settleMs: 30_000 }), { w } = x; edit(w.io, (y) => { y.chainTime = Date.now() - 100_000; }); x.f.submit = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.calm(); const went = w.p.went.length;
+  const p = x.a.press(w, x.p, 2), t0 = Date.now(); let row: any; await until('a way to stop', () => !!(row = x.p.s.rows.findLast((r) => r.cancel)), 70_000); const at = Date.now(); await row.cancel(); const r: any = await p; assert.equal(r.advice.code, 'cancelled', codeOf(r)); assert.ok(at - t0 <= 61_000, `a way to stop after ${at - t0}`); assert.ok(Date.now() - at < 5_000, `${Date.now() - at} ms`); assert.equal(w.p.went.length, went); w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);
