@@ -55,9 +55,9 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: " && by === 'press' && !byNode(e);", to: " && by === 'press';" },
     { file: 'src/core/invariants.ts', from: "from.refusedBy !== 'node' || (to.resent", to: "true || (to.resent" }] },
   one("N4", "I110", "늦게 온 노드의 거절을 지갑의 거절로 적음", G,
-    "node ? { noResend: heard, refusedBy: 'node', ...(opts.nodeRefusalTold ? { refused: heard } : {}) } : no ?", "no ?"),
+    "node ? { noResend: heard, refusedBy: 'node', ...(opts.nodeRefusalTold && !nth ? { refused: heard } : {}) } : no ?", "no ?"),
   one("N5", "I110", "노드의 거절이 같은 요청은 지나가지 못하게 함", G,
-    "(byNode(other) || healed!.sameRequest === false)", "healed!.sameRequest === false"),
+    "(outside(other) || healed!.sameRequest === false)", "healed!.sameRequest === false"),
   one("N6", "I110", "감싼 오류 안의 번호를 읽지 않음", 'src/core/errors.ts',
     "Symbol.for('effect/Runtime/FiberFailure/Cause')", "Symbol.for('nothing')"),
   one("R1", "I120", "안 보낸 거래를 지갑에 알리지 않음", G,
@@ -121,7 +121,7 @@ const MUTATIONS: Mutation[] = [
   one("Y7", "I170", "다시 넘긴 뒤 계정이 바뀌어 멈춘 누름을 \"보내지 않음\"이라고 말함", G,
     "const again = !sent.handed && (past.wait?.mine || past.wait?.took) ? past.wait.entry : undefined;", "const again = undefined as JournalEntry | undefined;"),
   { id: 'H1', rule: 'I174', name: '지갑이 받았던 같은 요청을 다른 요청이 지나간 뒤 새 거래로 또 보냄 (실행 중 검사도 뺌)', patches: [
-    { file: G, from: "const tookOnce = (e: JournalEntry) => wasTaken(e) && !byNode(e);", to: "const tookOnce = (e: JournalEntry) => false && wasTaken(e) && !byNode(e);" }, NO_CHECK_TAKEN] },
+    { file: G, from: "const tookOnce = (e: JournalEntry) => wasTaken(e) && !outside(e);", to: "const tookOnce = (e: JournalEntry) => false && wasTaken(e) && !outside(e);" }, NO_CHECK_TAKEN] },
   { id: 'H2', rule: 'I174', name: '같은 요청인지 알 수 없으면 새 거래로 보냄 (실행 중 검사도 뺌)', patches: [
     { file: G, from: "if (x.sameRequest === false || (!tookOnce(s) && ", to: "if (x.sameRequest !== true || (!tookOnce(s) && " }, NO_CHECK_TAKEN] },
   one("H3", "I174", "저장된 상태가 그대로여도 같은 바이트를 넘기지 않고 붙들어 둠", G,

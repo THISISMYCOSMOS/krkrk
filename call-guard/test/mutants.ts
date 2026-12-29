@@ -740,7 +740,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X203', name: 'I47: 늦게 거절된 앞 호출이 다른 요청을 TTL + 여유까지 막음 (옆으로 비키지 않음)', inv: 'I47', patches: [
     { file: G, from: "const waits = mine && !!aside &&", to: "const waits = mine && (!!other.refused || !refusedLast(other)) && !!aside &&" }] },
   { id: 'X204', name: 'I35: 모르는 요청이 늦게 거절된 앞 호출을 지나감 (같은 일이면 두 번)', inv: 'I35/I47', patches: [
-    { file: G, from: "(byNode(other) || healed!.sameRequest === false) &&", to: "(byNode(other) || healed!.sameRequest !== true) &&" }] },
+    { file: G, from: "(outside(other) || healed!.sameRequest === false) &&", to: "(outside(other) || healed!.sameRequest !== true) &&" }] },
   { id: 'X205', name: 'I35: 지나간 호출의 거절 시각을 지금으로 적음 / 정착 창이 마지막 거절이 아니라 처음 안 거절부터', inv: 'I35', patches: [
     { file: G, from: "here !== undefined && here.nth === (s.resent ?? 0) && here.at <= at", to: "here !== undefined && here.at <= at" }, { file: G, from: "    noteRefused(id, clock.mono(), nth); HAND", to: "    if (!REFUSED_AT.has(id)) noteRefused(id, clock.mono(), nth); HAND" }] },
   { id: 'X206', name: "I35: 지나간 호출을 'refused'로 적지 않고 옆으로 옮김 (정착 창과 double-landing이 지켜보지 않음)", inv: 'I35/I47', patches: [

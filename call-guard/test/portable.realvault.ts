@@ -390,7 +390,7 @@ test('real vault (I151): refused calls travel with their key: in the slot, moved
   const press = (d: Dev, id: string, tx: string, next: number) => d.guard.open({ contractAddress: A1, privateStateId: id, circuitId: 'vote', txIds: [tx], ttl: new Date(net.time + 600_000), nextPrivateState: v(next) });
   for (const id of ['s1', 's2', 's3', 's4']) await a.vault.forContract(A1).set(id, v(1));
   for (const [id, tx] of [['s1', 'cafe0101'], ['s2', 'cafe0102'], ['s3', 'cafe0103']]) await press(a, id, tx, 2);
-  const s1 = await refuseAside(a, 's1'); await a.journal.put({ ...s1, noResend: s1.refused } as any); // s1: aside only, slot empty; the wallet had taken it before (I174)
+  const s1 = await refuseAside(a, 's1'); await a.journal.put({ ...s1, noResend: s1.refused, refusedBy: 'node', resent: 1 } as any); // s1: aside only, slot empty; it had gone out before a copy of it was refused (I174; by the node: I405)
   const e2 = (await a.journal.get(k('s2')))!;                            // s2: refused, still in its slot
   await a.journal.remove(k('s2'), e2.id); await a.journal.create({ ...e2, refused: new Date(net.time).toISOString() } as any);
   const s3 = await refuseAside(a, 's3'); await press(a, 's3', 'cafe0104', 3); // s3: a later call went past a refused one
