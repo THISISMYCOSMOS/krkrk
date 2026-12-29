@@ -6,7 +6,7 @@ import { ADVICE_CODES } from '../../start/advice.ts';
 import type { Recovery } from '../../start/index.ts';
 import { VaultUnreadOverwriteError } from '../../vault/index.ts';
 import { rawVault } from '../start.fixture.ts';
-import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldApp, Person, PLAIN, PSID, SECRET, Tab, T, wait, World, type Place, type Press } from './world.ts';
+import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldApp, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
 import { apart, backupSide, deviceSide } from './sides.ts';
 
@@ -16,9 +16,9 @@ export type Ev = { /** ms after the one before it in time began: absolute. */ t:
   | { k: 'press'; w: string; f: Feature; at: number; /** Pressed again so many ms later, impatiently. */ twice?: number; /** The app wipes what it gave as soon as it gave it. */ wipe?: true }
   | { k: 'fault'; f: string; ms: number; n: number; p?: string; x?: number; skip?: number }
   | { k: 'kill'; in?: number; what?: string; nth?: number; back: number }
-  | { k: 'power'; back: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
-export interface Who { place: Place; devices: number; tabs: number; strict?: boolean; old?: true; idb?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
-export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true }
+  | { k: 'power'; back: number } | { k: 'leftover'; x: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
+export interface Who { place: Place; devices: number; tabs: number; /** Node: see Person.byScreen. */ screen?: true; strict?: boolean; old?: true; idb?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
+export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true }
 export interface Result { bad: string[]; allowed: Record<string, number>; hits: Map<string, number>; log: string[]; presses: number; minutes: number }
 
 /**
@@ -33,15 +33,17 @@ const LEGIT: Record<string, RegExp> = { // a sentence that says why must have th
   'partly-landed': /^(land-part|once|key)/, 'double-landing': /reject|node/, 'refused-landed': /reject|node/, 'refused-gone': /reject|node|clock/, 'did-not-land': /^(clock|io|disk|pool|land-fail|submit|relay|node|kill|freeze|window|build|prove|power|key|once|deploy)/, 'join-failed': /^(io|idx|disk|kill|freeze|power|account|oldapp)/, 'start-failed': /^(io|idx|disk|kill|power|freeze)/, 'storage-unavailable': /^(io|disk)/,
   'wallet-locked': /^(io|window|account|freeze)/, 'app-outdated': /^upgrade/, 'contract-refused': /^(once|restore|takeOver|do|land|key)/, 'landed-but-changed': /^(over|undo|restore|takeOver|power|two|oldapp|io|disk|upgrade)/, 'state-mismatch': /^$/, unreadable: /^$/, stopped: /^$/, 'app-bug': /^$/, 'app-config': /^$/, 'wrong-contract': /^$/, 'signing-keys-off': /^$/, 'device-secret-changed': /^$/, 'store-other-network': /^$/, 'other-network': /^$/, 'recipient-key-missing': /^$/, 'wallet-permission': /^$/, 'backup-other-account': /^$/, 'backup-other-network': /^$/, 'backup-code-typo': /^$/, 'backup-code-other': /^codes/, 'backup-unreadable': /^(io|paper|sync|shelf)/,
 };
+/** Beside those, in Node: a folder that was not there or not ours to write in is said as that, and nothing else is. */
+const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/, 'backup-store-unreachable': /^(shelf|paper)|^io-.*:shelf/ };
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
 export class Teller {
   w = new World(); story: Story; wishes = new Map<string, Wish>(); allowed: Record<string, number> = {}; running = new Set<Promise<unknown>>(); envelopes: Promise<void>[] = []; born = new Map<Person, Set<number>>(); addresses = new Map<Person, string[]>(); syncs: (() => void)[] = []; last = new Map<Person, Box>(); without = new Set<Person>(); conflicts = new Map<string, string>(); ended = false; line = new Map<string, Promise<unknown>>();
   constructor(story: Story) {
-    this.story = story; const { w } = this; w.alike = !!story.alike; w.shape = `${Math.max(...story.people.map((p) => p.devices))}x${Math.max(...story.people.map((p) => p.tabs))}`; let n = 0;
+    this.story = story; const { w } = this; w.alike = !!story.alike; if (story.node) { if (!side.node) throw new Error('the harness: node.ts is not loaded'); w.node = side.node; } w.shape = `${Math.max(...story.people.map((p) => p.devices))}x${Math.max(...story.people.map((p) => p.tabs))}`; let n = 0;
     for (const p of story.people) {
-      const who = new Person(w, w.people.length + 1, p.place, p.strict); w.people.push(who); this.born.set(who, new Set()); const at = [hex32(), hex32()]; this.addresses.set(who, at); for (const a of at) w.chain.keys.set(a, { key: nameOf(KEY0(who.n)), counter: 0n }); const files = new Map<string, string>();
-      for (let i = 0; i < p.devices; i++) { const box = new Box(who, n++, p.idb ? newIdb() : undefined); box.paper.files = p.sync ? new Map() : files; } if (p.devices > 1) w.seen.add('two'); this.last.set(who, who.boxes[0]);
+      const who = new Person(w, w.people.length + 1, p.place, p.strict, p.screen); w.people.push(who); this.born.set(who, new Set()); const at = [hex32(), hex32()]; this.addresses.set(who, at); for (const a of at) w.chain.keys.set(a, { key: nameOf(KEY0(who.n)), counter: 0n }); const files = w.files();
+      for (let i = 0; i < p.devices; i++) { const box = new Box(who, n++, p.idb ? newIdb() : undefined); box.paper.files = p.sync ? w.files() : files; } if (p.devices > 1) w.seen.add('two'); this.last.set(who, who.boxes[0]);
       if (p.sync && p.place === 'folder') this.syncs.push(this.syncing(who, p.sync));
       if (p.old) { const a = at[0]; who.boxes[0].old = new OldApp(who.boxes[0], a, { shape: 0, secret: `${MARK}-${who.n}`, log: [], amount: '', note: '' }, KEY0(who.n), story.seed % 2 === 1); }
     }
@@ -69,7 +71,7 @@ export class Teller {
     if (/went on side by side, unknown to one another/.test(a.text)) this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); // I384
     if (/already gone through when the backup was made/.test(a.text)) for (const x of this.wishes.values()) if (x.who === tab.box.who && x.presses && this.count(x).every((c) => c > 0)) x.told ??= 'untold there'; // (it says: look first at what you have now, and the person does)
     const { w } = this, code = a?.code; if (!a || !ADVICE_CODES.includes(code) || !(a.text?.length > 10) || /[\n{}]|undefined|NaN|\[object/.test(a.text)) { w.wrong(`${what}: no whole sentence: ${JSON.stringify(a)}`); return; }
-    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */ : LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
+    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
   }
   landed(x: Wish): Tx[] { return this.w.chain.landed((t) => t.who === `${x.who.n}` && t.labels.some((l) => x.labels.includes(l)) && (t.at === PLAIN) === (x.at === 2)); }
   /** How often each part of it took effect. */
@@ -277,6 +279,7 @@ export class Teller {
     switch (ev.k) {
       case 'fault': w.faults.push({ f: ev.f, d: ev.d, b: ev.b, from: now(), until: now() + ev.ms, left: ev.n, ...(ev.p ? { p: ev.p } : {}), ...(ev.x ? { x: ev.x } : {}), ...(ev.skip ? { skip: ev.skip } : {}) }); w.say(`fault ${ev.f}${ev.p ? ` ${ev.p}` : ''} d${ev.d} ${ev.n > 1e6 ? '' : `${ev.n}x `}${ev.ms / 1000}s${ev.x ? ` x${ev.x}` : ''}`); if (ev.f.startsWith('paper')) { w.hit(ev.f); const p = box.paper; if (ev.f === 'paper-perm') p.permission = 'prompt'; else { p.broken = ({ 'paper-full': 'full', 'paper-loses': 'loses', 'paper-hang': 'hangs', 'paper-write': 'write' } as any)[ev.f]; setTimeout(() => { p.broken = undefined; }, ev.ms); } } return;
       case 'kill': { const tab = this.tab(ev.d, ev.b); if (ev.what) tab.killAt = { what: ev.what, nth: ev.nth ?? 1 }; else tab.killIn = ev.in ?? 1; w.say(`${T(tab)} is to die ${ev.what ? `at "${ev.what}" ${ev.nth ?? 1}` : `in ${ev.in} awaits`}`); void tab.died.then(async () => { w.say(`d${ev.d}.${ev.b} died`); await wait(ev.back); if (!this.ended) await this.opened(this.tab(ev.d, ev.b)); }); return; }
+      case 'leftover': w.hit('leftover'); w.say(`files of locks that nobody has lie on d${ev.d} (${ev.x})`); w.node?.leftover(box, ev.x); return;
       case 'power': w.hit('power'); w.say(`the power of d${ev.d} is cut, ${ev.back} writes are gone`); await box.cut(ev.back); return;
       case 'freeze': { const t = this.tab(ev.d, ev.b); t.frozen = now() + ev.ms; w.seen.add('freeze'); w.say(`${T(t)} stands still for ${ev.ms / 1000}s`); return; }
       case 'clock': box.clock += ev.x; (box as any).fast = Math.max((box as any).fast ?? 0, box.clock); w.hit('clock'); w.say(`the clock of d${ev.d} goes ${ev.x / 1000}s`); return;
@@ -322,11 +325,13 @@ export class Teller {
     // the story is over when everybody has an answer, or has waited long enough: then everything is well again
     const later = new Promise<void>((r) => { setTimeout(r, 150_000); }); await Promise.race([(async () => { while (this.running.size) await Promise.all([...this.running]); })(), later]);
     this.ended = true; w.healed = true; w.faults = []; for (const s of this.syncs) s(); if (!w.bad.length) await this.finish();
-    await Promise.all(this.envelopes); for (const t of w.tabs) t.kill(); for (const p of w.people) for (const b of p.boxes) b.old?.tab.kill(); return { bad: w.bad, allowed: this.allowed, hits: w.hits, log: w.log, presses: w.presses.length, minutes: (now() - t0) / 60_000 };
+    await Promise.all(this.envelopes); for (const t of w.tabs) t.kill(); for (const p of w.people) for (const b of p.boxes) b.old?.tab.kill(); w.node?.over(w); return { bad: w.bad, allowed: this.allowed, hits: w.hits, log: w.log, presses: w.presses.length, minutes: (now() - t0) / 60_000 };
   }
   /** All is well: every person goes on with the device used last, loads the page again, and does what the sentences say until every wish has its end. */
   async finish() {
     const { w } = this; (this as any).ending = true; w.say('--- everything is well again');
+    // a process that goes on for months: with nothing under way it holds no lock (a page is loaded again, and a program is not)
+    if (w.node && !this.running.size && !w.presses.some((p) => !p.tab.dead && (p as any).over === undefined) && !w.tabs.some((t) => !t.dead && (t.frozen > now() || t.open.some((y) => y.cancel)))) { await wait(20_000); const all = () => w.people.flatMap((p) => p.boxes).flatMap((b) => w.node!.held(b)), was = all(); if (was.length) { await wait(20_000); const now_ = all(), still = was.filter((x) => now_.includes(x)); if (still.length) { w.wrong(`a process that is at work on nothing holds a lock: ${still}`); return; } } }
     const people = [...w.people]; let again = false;
     for (let who = people.shift(); who; who = people.shift()) {
       for (const b of who.boxes) { for (const t of [...b.tabs]) t.kill(); await b.old?.end(); b.paper.permission = 'granted'; b.paper.broken = undefined; b.paper.away = false; } let tab = this.tab(this.last.get(who)!.n, 0); const box = tab.box, mine = () => [...this.wishes.values()].filter((x) => x.who === who && x.presses > 0 && !x.told && !x.closed), N = 14;
@@ -364,7 +369,7 @@ export class Teller {
     };
     await compare(tab, 'on this device'); if (w.bad.length) return;
     // nobody holds a lock for work that is over
-    await wait(12_000); const left = [...box.locks.names].filter(([, h]) => h.some((y) => y.mode === 'exclusive')).map(([n]) => n); if (left.length || box.locks.queue.length) { await wait(20_000); const still = left.filter((n) => box.locks.names.get(n)?.some((y) => y.mode === 'exclusive')); if (still.length) w.wrong(`a lock is still held and nothing is going on: ${still}`); }
+    await wait(12_000); const left = box.held(); if (left.length) { await wait(20_000); const now_ = box.held(), still = left.filter((n) => now_.includes(n)); if (still.length) w.wrong(`a lock is still held and nothing is going on: ${still}`); }
     // the backup opens on a device that has nothing, and holds the same
     if (who.codes.length && w.chain.landed((y) => y.who === `${who.n}` && y.press !== -2 && y.at !== PLAIN).length) {
       if (who.place === 'file' || unsaid) { const b: any = await this.ask(tab, 'makeBackup', () => tab.s!.makeBackup()); if (b?.ok) this.saved(who, await b.file.text(), b.code); else if (b) w.wrong(`everything is well, and no backup file can be made: ${b.advice.code}`); } tab.kill(); const n = 100 + who.n, fresh = new Box(who, n); fresh.version = box.version; fresh.paper.files = box.paper.files; const t = new Tab(fresh, 0), seen = new Set(this.conflicts);
@@ -374,7 +379,7 @@ export class Teller {
   }
   /** Nothing private is anywhere as it is. */
   async plaintext(who: Person) {
-    const secrets = [MARK, KEY0(who.n).value]; for (const b of who.boxes) { let all = ''; for await (const [k, v] of b.rows.iterator({ keyEncoding: 'utf8', valueEncoding: 'utf8' } as any)) all += `${k}\n${v}\n`; for (const [n, t] of b.paper.files) all += `${n}\n${t}\n`; if (b.idb) all += await dump(b.idb); for (const s of secrets) if (all.includes(s)) this.w.wrong(`a private value is as it is on the disk of d${b.n}`); }
+    const secrets = [MARK, KEY0(who.n).value]; for (const b of who.boxes) { let all = ''; for await (const [k, v] of b.rows.iterator({ keyEncoding: 'utf8', valueEncoding: 'utf8' } as any)) all += `${k}\n${v}\n`; for (const [n, t] of b.paper.files) all += `${n}\n${t}\n`; if (b.idb) all += await dump(b.idb); if (this.w.node) all += this.w.node.text(b); for (const s of secrets) if (all.includes(s)) this.w.wrong(`a private value is as it is on the disk of d${b.n}`); }
     for (const t of [...who.shelf.past, ...who.files.map((f) => f.text)]) for (const s of secrets) if (t.includes(s)) this.w.wrong('a private value is as it is in a backup');
   }
 }

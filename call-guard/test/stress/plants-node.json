@@ -1,0 +1,241 @@
+[
+ {
+  "id": "W1",
+  "rule": "I332",
+  "name": "디스크가 일부만 받았는데 다 적은 것으로 침",
+  "patches": [
+   {
+    "file": "src/lock/lockfile.ts",
+    "from": "'write' }); i += n; }",
+    "to": "'write' }); break; }"
+   }
+  ],
+  "with": "--devices 1 --faults io-short"
+ },
+ {
+  "id": "J1",
+  "rule": "I334",
+  "name": "지금 못 읽은 기록을 손상이라고 함",
+  "patches": [
+   {
+    "file": "src/core/types.ts",
+    "from": "err instanceof JournalUnreadableError ? {} : { retry: true as const }",
+    "to": "{}"
+   }
+  ],
+  "with": "--devices 1 --faults io-read,io-emfile --at journal"
+ },
+ {
+  "id": "V2",
+  "rule": "I333",
+  "name": "둘째 자리가 답하지 않으면 옛 값 위에 씀",
+  "patches": [
+   {
+    "file": "vault/vault.ts",
+    "from": "const c = await askCopy(copyKey(slot));\n    if (!c)",
+    "to": "const c = await askCopy(copyKey(slot)).catch(() => null);\n    if (!c)"
+   }
+  ],
+  "with": "--devices 1 --faults io-read --at copies"
+ },
+ {
+  "id": "K1",
+  "rule": "I338",
+  "name": "못 치운 잠금 파일을 다시 치우지 않음",
+  "patches": [
+   {
+    "file": "start/filelocks.ts",
+    "from": "owed.set(owes(f, holds), [f, holds]);",
+    "to": "if (0) owed.set(owes(f, holds), [f, holds]);"
+   }
+  ],
+  "with": "--devices 1 --faults io-write --at locks"
+ },
+ {
+  "id": "K2",
+  "rule": "I338",
+  "name": "제가 못 치운 줄 뒤에 섬",
+  "patches": [
+   {
+    "file": "start/filelocks.ts",
+    "from": ".filter((f) => !owed.has(owes(path.join(q, f))))",
+    "to": ""
+   }
+  ],
+  "with": "--devices 1 --faults io-write --at locks"
+ },
+ {
+  "id": "K3",
+  "rule": "I338",
+  "name": "제가 못 치운 문 앞에서 끝없이 기다림",
+  "patches": [
+   {
+    "file": "start/filelocks.ts",
+    "from": "dark = undefined; else stuck(owing); }",
+    "to": "dark = undefined; }"
+   }
+  ],
+  "with": "--devices 1 --faults io-write --at locks"
+ },
+ {
+  "id": "K5",
+  "rule": "I338",
+  "name": "만들어졌는데 오류만 온 잠금을 모르는 채 둠",
+  "patches": [
+   {
+    "file": "src/lock/lockfile.ts",
+    "from": "if (data !== '' && readFileSync(final, 'utf8') === data) return true;",
+    "to": ""
+   }
+  ],
+  "with": "--devices 1 --faults io-after --at locks"
+ },
+ {
+  "id": "N1",
+  "rule": "I335",
+  "name": "디스크 오류를 권한 문제라고 말함",
+  "patches": [
+   {
+    "file": "start/node.ts",
+    "from": "NOT_OURS.has(e?.code) ? no(",
+    "to": "true ? no("
+   }
+  ],
+  "with": "--devices 1 --faults io-write,io-read,io-after"
+ },
+ {
+  "id": "N6",
+  "rule": "I222",
+  "name": "시작 길의 잠금이 한 프로세스 안에서만 보임",
+  "patches": [
+   {
+    "file": "start/node.ts",
+    "from": "own.locks ?? fileLocks(at('locks'))",
+    "to": "own.locks ?? memoryLocks()"
+   },
+   {
+    "file": "start/node.ts",
+    "from": "import type { LockManagerLike, Vault } from '../vault/index.ts';",
+    "to": "import { memoryLocks, type LockManagerLike, type Vault } from '../vault/index.ts';"
+   }
+  ],
+  "with": "--devices 1 --faults io-slow"
+ },
+ {
+  "id": "N7",
+  "rule": "I222",
+  "name": "앞에 선 공유 잠금을 보지 않음",
+  "patches": [
+   {
+    "file": "start/filelocks.ts",
+    "from": "&& !(x.mode === 'shared' && t.mode === 'shared'));",
+    "to": "&& x.mode !== 'shared');"
+   }
+  ],
+  "with": "--devices 1"
+ },
+ {
+  "id": "N10",
+  "rule": "I223",
+  "name": "사본을 디스크에 적기 전에 이름을 바꿈",
+  "patches": [
+   {
+    "file": "src/lock/lockfile.ts",
+    "from": "try { writeAll(fd, text); if (sync) fsyncSync(fd); }",
+    "to": "try { writeAll(fd, text); }"
+   }
+  ],
+  "with": "--devices 1 --faults power"
+ },
+ {
+  "id": "N11",
+  "rule": "I223",
+  "name": "Level의 쓰기를 기다리지 않음",
+  "patches": [
+   {
+    "file": "start/files.ts",
+    "from": "async _put(k: any, v: any, o: any) { return super._put(k, v, { ...o, sync: true }); }",
+    "to": "async _put(k: any, v: any, o: any) { return super._put(k, v, o); }"
+   }
+  ],
+  "with": "--devices 1 --faults power"
+ },
+ {
+  "id": "N15",
+  "rule": "I290",
+  "name": "기기마다 파일 하나가 아니라 모두 한 파일에 씀",
+  "patches": [
+   {
+    "file": "start/autofile.ts",
+    "from": "`${id}-${by}.cgbackup`",
+    "to": "`${id}${by && ''}.cgbackup`"
+   }
+  ],
+  "with": "--devices 2 --faults paper-write"
+ },
+ {
+  "id": "N17",
+  "rule": "I225",
+  "name": "이어받다 끊긴 새 기계가 멈춤",
+  "patches": [
+   {
+    "file": "start/node.ts",
+    "from": "!!k?.other && k.confirmed === true;",
+    "to": "!!k?.other;"
+   }
+  ],
+  "with": "--devices 2 --faults kill"
+ },
+ {
+  "id": "N29",
+  "rule": "I282",
+  "name": "일지의 한 줄을 고칠 때 아무 잠금도 잡지 않음",
+  "patches": [
+   {
+    "file": "start/node.ts",
+    "from": "locks.request(`journal:${x}:${key}`, {}, fn) });",
+    "to": "fn() });"
+   }
+  ],
+  "with": "--devices 1 --faults io-slow"
+ },
+ {
+  "id": "B2",
+  "rule": "I335",
+  "name": "이 기기의 저장소를 못 읽었는데 앱의 저장소가 답하지 않는다고 함",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "if (!(error instanceof StoreError)) throw error; /* (I335",
+    "to": "/* (I335"
+   }
+  ],
+  "with": "--devices 1,2 --faults io-read,io-write --at store"
+ },
+ {
+  "id": "B3",
+  "rule": "I335",
+  "name": "백업을 준비하다 이 기기에 못 적은 것을 앱의 저장소 탓으로 말함",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "if (e instanceof StoreError) return not(); throw e;",
+    "to": "return not();"
+   }
+  ],
+  "with": "--devices 1,2 --faults io-read,io-write --at store"
+ },
+ {
+  "id": "R1",
+  "rule": "I332-I335",
+  "name": "못 읽은 파일을 없는 것으로 봄 (k-io.md의 4, 5번과 같은 원인을 파일 한 곳에)",
+  "patches": [
+   {
+    "file": "src/lock/lockfile.ts",
+    "from": "if (err?.code === 'ENOENT') return null; throw err; } };",
+    "to": "return null; } };"
+   }
+  ],
+  "with": "--devices 1 --faults io-read --at journal"
+ }
+]
