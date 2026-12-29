@@ -9,7 +9,8 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { JoinResult, StartSession } from '../start/index.ts';
-import { fakeProviders } from './start.fixture.ts';
+import { edit, fakeProviders } from './start.fixture.ts';
+import { minutesLeft } from '../start/sides.ts';
 import { PW, pageLiveness } from './deploy.fixture.ts';
 import { openBox } from '../portable/index.ts';
 import { sealPayload } from '../portable/inner.ts';
@@ -73,6 +74,14 @@ test('a request that was cut off, or refused, can still land: nothing is changed
     const q = await w.page(p.d, { timing: { contractWaitMs: 60 } }), j = await join(q, 2, seen); assert.equal(said(j), 'previous-call-open versionWaits'); sentence((j as any).advice); assert.match((j as any).advice.text, /about 1[12] minutes at most, until \d\d:\d\d/); assert.deepEqual([seen, await number(q)], [[], 0]);
     if (!refused) { block(w.io); await okay(q, 2, seen); assert.equal((await fits(q)).votes, 2); } else { expire(w.io); await okay(q, 2, seen); assert.equal((await fits(q)).votes, 1); } assert.deepEqual(seen, ['0>2']); w.stop();
   }
+});
+test('I462 how many minutes at most is read off the request that is waited for, by the chain\'s clock: a device whose clock was ahead, and the same sentence later', async () => {
+  const { w, p } = await used(0), b: any = await p.s.makeBackup(); assert.ok(b.ok, b.advice.text); w.later(); edit(w.io, (x) => { x.chainTime += 20 * 60_000; }); assert.ok(!(await press(p)).ok); edit(w.io, (x) => { x.chainTime -= 20 * 60_000; }); leave(p);
+  const told = async (go: (q: Page) => Promise<any>) => { const q = await w.page(p.d, { timing: { contractWaitMs: 60 } }), r = await go(q); assert.ok(!r.ok); leave(q); const [, min, at] = /about (\d+) minutes at most.*until (\d\d:\d\d)/.exec(r.advice.text) ?? [], end = new Date(Date.now() + Number(min) * 60_000); assert.ok(min, r.advice.text); assert.ok(Math.abs((Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) - end.getHours() * 60 - end.getMinutes() + 2160) % 1440 - 720) <= 1, r.advice.text); return Number(min); };
+  const version = () => told((q) => join(q, 2)), one = await version(); assert.ok(one >= 30 && one <= 32, `${one} minutes: its time is 30 minutes and the margin away`);
+  edit(w.io, (x) => { x.chainTime += 13 * 60_000; }); assert.equal(await version(), one - 13); assert.equal(await told((q) => q.s.restoreBackup(b.file, b.code)), one - 13, 'the backup says the same'); edit(w.io, (x) => { x.chainTime += 13 * 60_000; }); assert.equal(await version(), one - 26);
+  assert.equal(await minutesLeft({ observe: () => new Promise(() => {}) } as any, [{ txIds: ['a'], ttl: new Date(Date.now() + 60_000).toISOString() }], { marginMs: 0, usual: 12 }), 12, 'the chain does not say: never less than the most it can be');
+  assert.equal(await minutesLeft({} as any, [{}], { marginMs: 0, usual: 12 }), 12, 'nothing of it has an end yet'); expire(w.io); const q = await w.page(p.d); await okay(q, 2); w.stop();
 });
 test('two new tabs at once, and the app writes meanwhile: changed once, from what is stored', async () => {
   const { w, p } = await used(0); leave(p); const seen: string[] = [], [a, b] = await Promise.all([w.page(p.d), w.page(p.d)]); await Promise.all([okay(a, 2, seen), okay(b, 2, seen)]); assert.deepEqual(seen, ['0>2']); assert.ok((await press(a)).ok); assert.ok((await press(b, 2n)).ok); assert.equal((await fits(a)).votes, 3);

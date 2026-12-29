@@ -378,7 +378,7 @@ export function createSteps(d: StepsDeps) {
   async function look(address: string): Promise<Recovery | null> {
     let run = await read(address, true); if (!run) return null; await marks(run); if (run.told >= run.of) return null;
     if (run.done.length < run.of && run.going.length) {
-      const s = await stand(address, run); run = s.run; if (s.is === 'open' || s.is === 'offline' || s.is === 'unread') return null;
+      const s = await stand(address, run).catch(() => null); if (!s) return null; run = s.run; if (s.is === 'open' || s.is === 'offline' || s.is === 'unread') return null;
       if (s.is === 'landed') run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); // (one that never landed stays in the record until the next press: covers())
     }
     const { done: { length: done }, of, name, contractAddress, privateStateId } = run, r = run; if (done <= run.told) return null;

@@ -11,7 +11,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ADVICE_CODES, NOTE, SAY, adviceForError, adviceForWallet, backupAdvice, inMinutes, textOf } from '../start/advice.ts';
-import { NotSentError, PendingCallError } from '../src/browser.ts';
+import { NotSentError, PendingCallError, onlyBalances } from '../src/browser.ts';
 import { Person, PSID, SPEC, after, fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
 import { Device, block, statuses } from './deploy.fixture.ts';
 import { PAYMENT } from '../start/transfer.ts';
@@ -147,13 +147,13 @@ await part('6', async () => { // B6 (I247): Lace has few codes and many words. R
   let n = 0; for (const lang of ['ko', 'en'] as const) for (const [what, [code, say, words]] of Object.entries(said)) for (const w of words) for (const c of what === 'the person said no' ? ['Rejected'] : ['InternalError', 'Rejected', 'InvalidRequest', 'ACodeOfALaterVersion']) {
     const ctx = { lang, scope: 'a', recover: async () => {} }, e = api(c, w), at = `${c} "${w}"`, r = adviceForError(new NotSentError(w, { cause: e }), ctx); n++;
     assert.deepEqual([r.status, r.advice.code, r.sendAgain], ['not-sent', code, true], `${what}: ${at}`); assert.equal(r.advice.text, say ? SAY[say as keyof typeof SAY][lang] : textOf(code as any, lang), at);
-    const late = adviceForWallet(e, ctx, true); assert.ok(late === undefined || late.advice.code === 'wallet-locked', `${at}: when the wallet had the finished transaction its words do not say that nothing was sent`);
+    const late = adviceForWallet(e, ctx, true); assert.ok(late === undefined || late.advice.code === 'wallet-locked' || late.advice.text === SAY.fundsRefused[lang], `${at}: when the wallet had the finished transaction its words do not say that nothing was sent`);
   }
   // I403: which request got in: this one, or an earlier other one, and then that this one was not sent
   for (const lang of ['ko', 'en'] as const) for (const same of [true, false, undefined]) { const r = adviceForError(new PendingCallError({ id: 'x', circuitId: 'y' } as any, 'z', { key: 'k', outcome: 'conflict', reason: 'double-landing', detail: '', journal: 'kept', ...(same === undefined ? {} : { sameRequest: same }) } as any), { lang, scope: 'a', recover: async () => {} }); assert.equal(r.advice.text, same === false ? SAY.twiceOther[lang] : textOf('double-landing', lang)); assert.equal(r.sendAgain, false); }
   for (const [c, w, code] of [['InsufficientFunds', 'x', 'not-enough-funds'], ['InvalidRequest', 'Invalid transaction hex', 'app-bug'], ['InternalError', 'Something broke', 'not-sent'], ['Rejected', 'Unauthorized', 'wallet-refused'], ['InvalidRequest', 'Unauthorized origin', 'wallet-permission'], ['PermissionRejected', 'no DUST', 'wallet-permission'], ['Disconnected', 'x', 'wallet-disconnected']] as const) assert.equal(adviceForError(new NotSentError(w, { cause: api(c, w) }), { lang: 'en', scope: 'a', recover: async () => {} }).advice.code, code, `${c} "${w}"`);
   // and all the way through a press: nothing went, and the next press goes at once
-  for (const [, , words] of Object.values(said).slice(0, 4)) { const io = memoryWorld(), d = new Device(io), providers = fakeProviders(io, {}), balance = providers.walletProvider.balanceTx; let no = true; providers.walletProvider.balanceTx = async (...a: any[]) => { if (no) throw api('Rejected', words[0]); return balance(...a); };
+  for (const [, , words] of Object.values(said).slice(0, 4)) { const io = memoryWorld(), d = new Device(io), providers = fakeProviders(io, {}), balance = providers.walletProvider.balanceTx; let no = true; providers.walletProvider.balanceTx = onlyBalances(async (...a: any[]) => { if (no) throw api('Rejected', words[0]); return balance(...a); });
     const s = await d.open({}, { opts: { providers } }), c = await fresh(s), r = await c.vote(1n); assert.deepEqual([r.status, r.sendAgain], ['not-sent', true]); assert.notEqual(r.advice.code, 'wallet-refused', words[0]); no = false; assert.ok((await c.vote(1n)).ok); assert.equal(Object.keys(io.read().landed).length, 1); s.stop(); }
   ok(`${n} answers of a wallet, by any code: no DUST, not there, still catching up, another network, locked, and a person's own no each read as what they are`);
 });

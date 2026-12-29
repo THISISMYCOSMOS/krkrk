@@ -696,8 +696,8 @@ const WALLET_REFUSED = new Set(['Rejected', 'PermissionRejected']);
 const walletRefused = (e: any) => wasNotSent(e) || wasRefused(e)
   || (typeof e === 'object' && e !== null && WALLET_REFUSED.has(e.code) && e.type === 'DAppConnectorAPIError');
 
-/** I460: what a balanceTx that may have sent the transaction threw. The connector's own errors, and a wallet that has not enough to pay, are a "no" as well: nothing was paid. */
-const payerErr = (e: unknown): unknown => (!walletRefused(e) && !isNodeRejection(e) && causesOf(e).some((x: any) => (x?.type === 'DAppConnectorAPIError' && x.code !== 'Disconnected') || /(^|\.)Insufficient(Funds|DustForFee)/.test(`${x?._tag ?? x?.name ?? ''}`)) ? new NotSentError(String((e as Error)?.message ?? e), { cause: e }) : e);
+/** I460: what a balanceTx that may have sent the transaction threw. Not enough to pay is a "no" as well: nothing was paid. The connector's other codes may come from a submit inside it. */
+const payerErr = (e: unknown): unknown => (!walletRefused(e) && !isNodeRejection(e) && causesOf(e).some((x: any) => (x?.type === 'DAppConnectorAPIError' && x.code === 'InsufficientFunds') || /(^|\.)Insufficient(Funds|DustForFee)/.test(`${x?._tag ?? x?.name ?? ''}`)) ? new NotSentError(String((e as Error)?.message ?? e), { cause: e }) : e);
 
 /**
  * The midnight-js 6 SDK as call-guard uses it. Exported for tests (REPORT §3: real ledger transactions through inspect).
@@ -2470,7 +2470,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       await before.or(Promise.race([handed, rest]));
       if (sent.handed) {
         // An SDK that fails after the hand-over (I45: its second submitTx is refused) says nothing about the first: told, not acted on
-        rest.then((id) => asked?.tell({ ok: true, id }), (err) => { sdkFault = { err }; asked?.tell({ ok: false, err: payerErr(submitErr ? submitErr.err : walletErr ? walletErr.err : err) }); });
+        rest.then((id) => asked?.tell({ ok: true, id }), (err) => { sdkFault = { err }; asked?.tell({ ok: false, err: submitErr ? submitErr.err : payerErr(walletErr ? walletErr.err : err) }); });
         return () => afterHandOver();
       }
     } catch (err) {

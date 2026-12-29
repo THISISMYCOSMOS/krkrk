@@ -4,7 +4,7 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { createGuardCore, PendingCallError, type CallNotStoredError } from '../src/guard.ts';
+import { createGuardCore, NotSentError, PendingCallError, type CallNotStoredError } from '../src/guard.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { createOnce, type OnceSpec } from '../start/once.ts';
 import { drawKey, nameOf, Contracts } from './authority.fixture.ts';
@@ -15,9 +15,9 @@ const LIMIT = 130 * S;
 
 /** One page with the limits it is shipped with (120 s, 10 s). hangs: is the indexer silent now? lands: when the first transaction is to be seen. */
 function world() {
-  const w = { hangs: () => false as boolean, lands: Infinity, asked: 0, handed: [] as string[], builds: 0, state: { n: 0 } as any, journal: new MemoryJournalStore() };
-  const answer = async <T>(x: () => T): Promise<T> => { w.asked++; if (w.hangs()) { await nap(10 * S); throw new TypeError('fetch failed'); } await nap(20); return x(); };
-  const g = createGuardCore({ privateStateProvider: { get: async () => w.state, set: async (_: string, x: any) => { w.state = x; } }, midnightProvider: { submitTx: async (f: any) => { w.handed.push(f.id); return f.id; } } } as any, {
+  const w = { hangs: () => false as boolean, slow: () => 0, refuse: false, lands: Infinity, asked: 0, handed: [] as string[], builds: 0, state: { n: 0 } as any, journal: new MemoryJournalStore() };
+  const answer = async <T>(x: () => T): Promise<T> => { w.asked++; if (w.hangs()) { await nap(10 * S); throw new TypeError('fetch failed'); } await nap(20 + w.slow()); return x(); };
+  const g = createGuardCore({ privateStateProvider: { get: async () => w.state, set: async (_: string, x: any) => { w.state = x; } }, midnightProvider: { submitTx: async (f: any) => { if (w.refuse) throw new NotSentError('the wallet said no'); w.handed.push(f.id); return f.id; } } } as any, {
     journal: w.journal, liveness: nodeLiveness(), holdUntold: true,
     chain: { genesis: () => answer(() => 'g'), identity: () => answer(() => ({ network: 'g', origin: { hash: 'one' }, height: 5, time: new Date() })), observe: (ids: string[]) => answer(() => ({ time: new Date(), network: 'g', origin: { hash: 'one' }, found: now() >= w.lands && w.handed[0] !== undefined && ids.includes(w.handed[0]) ? { txId: w.handed[0], status: 'SucceedEntirely' } : null })) },
     sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: w.state.n + 1 }, unprovenTx: { id: `ab${(16 + w.builds++).toString(16)}`, ttl: Date.now() + 3_600 * S } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
@@ -51,8 +51,14 @@ ok('I440: silent from the last question of the wait on, or from the first one af
   const { w, press } = world(); await press(); w.lands = now() + 119 * S; const r = await press(); assert.equal(r.e?.settled?.outcome, 'stored', String(r.e)); assert.ok(r.ms <= LIMIT); assert.equal(new Set(w.handed).size, 1);
   ok('I440: one that shows at the very end of the wait is told as saved');
 }
+for (const how of ['slow', 'silent'] as const) { // all that is asked after the wait has one end, however many refused calls stand beside the one that was waited for
+  const { w, press } = world(); w.refuse = true; for (let i = 0; i < 12; i++) await press(`c${i}`); w.refuse = false; await press(); await nap(5 * S);
+  const t = now(), n = w.handed.length, over = () => now() >= t + 119.5 * S; w.slow = () => (how === 'slow' && over() ? 950 : 0); w.hangs = () => how === 'silent' && over();
+  const r = await press(), what = `${how}: ${(r.ms / S).toFixed(1)} s, ${String(r.e)}`; assert.ok(r.ms <= (120 + 1 + 7.5) * S, what); assert.ok(r.e instanceof PendingCallError, what); assert.equal(new Set(w.handed.slice(n)).size <= 1, true, what);
+}
+ok('I440: twelve refused calls beside it, and an indexer that is slow or silent from the end of the wait on: all together at most 7.5 s after it');
 { // the wait of a call for its own transaction
-  for (const from of [100, 115, 119, 120, 121]) { const { w, press } = world(), t = now(); w.hangs = () => now() >= t + from * S; const r = await press(); assert.equal(r.e?.outcome, 'pending', String(r.e)); assert.ok(r.ms <= LIMIT, `${from}: ${r.ms}`); assert.equal((await w.journal.list()).entries.length, 1); }
+  for (const from of [100, 115, 119, 120, 121]) { const { w, press } = world(), t = now(); w.hangs = () => now() >= t + from * S; const r = await press(); assert.equal(r.e?.outcome, 'pending', String(r.e)); assert.ok(r.ms <= 121.1 * S, `${from}: ${r.ms}`); assert.equal((await w.journal.list()).entries.length, 1); }
   ok('I440: the same for the wait of a call for its own transaction');
 }
 { // the ledger that is asked after the press, and what this device knows of it

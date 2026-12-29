@@ -23,7 +23,7 @@ const TABLE: Record<string, First | 'again'> = {
   'storage-full/fullNotSent': 'space',
   'previous-done': 'again', // (a row of onChange)
   // of the wallet
-  'wallet-refused': 'wallet', 'wallet-refused/notApproved': 'wallet', 'wallet-refused/handOverRefused': 'wallet', 'wallet-refused/refusedOrStopped': 'wallet', 'wallet-locked/lockedNotSent': 'wallet', 'wallet-locked/lockedRefused': 'wallet',
+  'wallet-refused': 'wallet', 'wallet-refused/notApproved': 'wallet', 'wallet-refused/handOverRefused': 'wallet', 'wallet-refused/refusedOrStopped': 'wallet', 'wallet-locked/lockedNotSent': 'wallet', 'wallet-locked/lockedRefused': 'wallet', 'not-enough-funds/fundsRefused': 'wallet',
   'wallet-locked/accountUnknown': 'wallet', 'wallet-disconnected': 'wallet', 'wallet-disconnected/connectAgain': 'wallet', 'wallet-permission/siteRemoved': 'wallet', 'not-enough-funds': 'wallet', 'not-enough-funds/noDustNow': 'wallet',
   'other-account/accountChanged': 'wallet', 'other-network/walletNetwork': 'wallet', 'other-network/walletOtherNetwork': 'wallet',
   // of the backup

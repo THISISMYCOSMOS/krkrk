@@ -454,6 +454,11 @@ export const SAY = {
     ko: '지갑이 잠겨 있어서 이 요청은 보내지 않았어요. 지갑을 열고 다시 눌러 주세요.',
     en: 'Your wallet is locked, so this request was not sent. Please unlock it and press again.',
   },
+  /** I460: 'not-enough-funds' from whoever was asked to pay and send in one step. */
+  fundsRefused: {
+    ko: '수수료로 쓸 DUST나 보낼 토큰이 모자라서 요청을 끝내지 못했어요. 채워지면 같은 것을 다시 눌러 주세요. 이미 체인에 들어갔으면 두 번 보내지 않아요.',
+    en: 'There was not enough DUST for the fee, or not enough of the token to send, so the request was not finished. Once there is enough, press the same thing again. If it got onto the chain after all, it is not sent twice.',
+  },
   lockedRefused: {
     ko: '지갑이 잠겨서 요청을 끝내지 못했어요. 지갑을 열고 같은 것을 다시 눌러 주세요. 이미 체인에 들어갔으면 두 번 보내지 않아요.',
     en: 'Your wallet was locked before the request was finished. Please unlock it and press the same thing again. If it got onto the chain after all, it is not sent twice.',
@@ -1475,7 +1480,7 @@ export const whose = (e: unknown, c: AdviceContext): { status: CallStatus; advic
 export function adviceForWallet(e: unknown, c: AdviceContext, submitting = false): { status: CallStatus; advice: Advice; sendAgain: boolean } | undefined {
   const a = (status: CallStatus, code: AdviceCode, sendAgain: boolean, what?: keyof typeof SAY) => ({ status, advice: what ? saying(show(code, c), what, c) : show(code, c), sendAgain });
   const said = walletSaid(e), other = submitting ? whose(e, c) : undefined; if (other) return other;
-  if (submitting) return said === 'locked' ? a('refused', 'wallet-locked', true, 'lockedRefused') : said === 'not-allowed' ? a('refused', 'wallet-permission', false) : said === 'removed' ? a('refused', 'wallet-permission', false, 'siteRemoved') : undefined;
+  if (submitting) return said === 'locked' ? a('refused', 'wallet-locked', true, 'lockedRefused') : said === 'not-allowed' ? a('refused', 'wallet-permission', false) : said === 'removed' ? a('refused', 'wallet-permission', false, 'siteRemoved') : said === 'no-funds' || (said === undefined && (whyOf(e) as Why | undefined)?.code === 'not-enough-funds') ? a('refused', 'not-enough-funds', true, 'fundsRefused') : undefined;
   switch (said) {
     case 'no': return a('not-sent', 'wallet-refused', true, 'notApproved');
     case 'locked': return a('not-sent', 'wallet-locked', true, 'lockedNotSent');

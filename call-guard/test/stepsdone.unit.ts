@@ -39,6 +39,18 @@ test('I372 the page dies when the last step is written down as done and the guar
     const t = await w.again(); await wait(50); const r: any = await after(async () => (await room(t, { plain })).callTx.reveal(9n)); assert.ok(r.ok, r.advice?.text); assert.equal(r.earlier, undefined, `plain ${plain}: ${r.earlier?.advice.text}`); assert.deepEqual(w.a.times(), [2, 1, 1]); t.stop();
   }
 });
+test('I461 the network under this device\'s data was made anew while a step was under way: that is said, and not "the network cannot be reached, it goes on by itself"', async () => {
+  for (const plain of [true, false]) {
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(), ca = await room(a, { fresh: true, plain }); await w.p.ready(a); assert.equal(said(await ca.steps(NAME, THREE)), '1: waiting checking'); w.d.journal.m.clear(); await wait(50);
+    const n = sent(w.io).length; edit(w.io, (x) => { x.offline = true; }); assert.match(said(await ca.steps(NAME, THREE)), /^1: waiting offline$/, 'the chain is away: that is said as before'); edit(w.io, (x) => { x.offline = false; x.genesis = 'f'.repeat(64); });
+    const r: any = await ca.steps(NAME, THREE); assert.equal(said(r), '1: not-sent store-other-network', `plain ${plain}: ${r.advice.text}`); await a.recover(); assert.equal(sent(w.io).length, n); a.stop();
+  }
+});
+test('I442 this device cannot read its journal at this moment: "checking", and not "the network is away"; nothing is sent, and it goes on once it can be read', async () => {
+  const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(), ca = await room(a, { fresh: true, plain: true }); await w.p.ready(a); assert.equal(said(await ca.steps(NAME, THREE)), '1: waiting checking');
+  const j = w.d.journal, list = j.list.bind(j), n = sent(w.io).length; j.list = async () => { const l = await list(); return { entries: [], unreadable: l.entries.map((e) => ({ key: e.key, error: 'EIO', retry: true as const })) }; };
+  const r: any = await ca.steps(NAME, THREE); assert.equal(said(r), '1: waiting checking', r.advice.text); assert.equal(sent(w.io).length, n); j.list = list; w.lands(); assert.equal(said(await ca.steps(NAME, THREE)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); a.stop();
+});
 test('I394 the wallet refused a step, and each of two devices made it anew without the other one: once the chain says that none of them can land, nobody is asked which side goes on; while one still can, it is asked where there is a private state, and without one both are known here (I421)', async () => {
   for (const plain of [true, false]) for (const refuse of ['before', undefined] as const) for (const late of [true, false]) {
     const w = new Together(), what = `plain ${plain}, ${refuse ?? 'taken'}, late ${late}`; w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 0 } }; const hooks: Hooks = {}, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true, plain }); await wait(40);
