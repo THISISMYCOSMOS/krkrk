@@ -3,8 +3,8 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import type { Recovery } from '../start/index.ts';
-import { block, memoryWorld, sent } from './deploy.fixture.ts';
-import { Device, Person, QUICK, SPEC, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
+import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
+import { Device, Person, QUICK, SPEC, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -44,6 +44,12 @@ test('I369 a request that ends only with the OK of its person: takeOver() says s
   await a.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId!); await a.vault.forContract(SPEC.contractAddress).set(SPEC.privateStateId!, { votes: 70, secret: 's' } as any); block(io); edit(io, (w) => { w.landOnSubmit = true; }); await a.recover(); await wait(30); const n = rows.length;
   const t = await a.takeOver(); assert.ok(!t.ok); assert.match(plain(t.advice.text), /waits for your answer.*press "OK" there/); assert.doesNotMatch(t.advice.text, /minutes/); await until('its row is there again', () => rows.slice(n).some((x) => x.acknowledge));
   for (let i = 0, ok = false; !ok; i++) { assert.ok(i < 4, 'no way on'); await rows.filter((x) => x.acknowledge).at(-1)!.acknowledge!(); ok = (await a.takeOver()).ok; } assert.match(said(await after(() => ca.vote('3'))), /ok|saved/); a.stop(); b.stop();
+});
+test('I370 a request waits for its file, and the backup button finds another device in the folder: the request ends as not sent, and the button does its work', async () => {
+  const { io, p, d } = world(), pa = new Paper(), a = await p.open(d, { paper: pa }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(50); const f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; assert.equal(said(await ca.vote('2')), 'ok'); await wait(50); a.stop();
+  p.saves = false; const b = await p.open(new Device(io), { paper: pa }); assert.ok((await b.restoreBackup(f.file, code)).ok); const deploy = () => b.deploy(DEPLOY); let r: any = null, q = deploy().then((x) => { r = x; }); await wait(300); if (r) { r = null; q = deploy().then((x) => { r = x; }); }
+  await until('it waits for its file', () => b.needs.some((x) => x.cancel)); const n = sent(io).length, t = performance.now(), s = await b.setUpBackup(); assert.ok(s.ok, s.advice.text); await q; assert.ok(performance.now() - t < 20_000, 'they waited for each other');
+  assert.equal(said(r), 'not-sent backup-first again'); assert.equal(sent(io).length, n); r = await deploy(); if (!r.ok) r = await deploy(); assert.ok(r.ok, r.advice?.text); b.stop();
 });
 
 const only = process.argv[2]; let bad = 0;

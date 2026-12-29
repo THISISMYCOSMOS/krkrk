@@ -780,6 +780,8 @@ export function createBackups(d: BackupDeps) {
         if (how === 'window') { const first = here?.other === 'folder' ? null : await warn(await known(1_000)), not = first ?? await pick(); if (not) return no(not); } // (not longer: the browser opens the window only right after the press)
         const code = await ownCode(), why = await into(how); if (!why) return await yes(how);
         if (why !== OTHER) return no(why);
+        // I370: a request of this device waits for its file, and holds up the restore: it cannot go beside the other device, so it ends as not sent, and the restore goes on
+        if (atHand) { for (const f of [...atHand.ends]) f('no'); await within(locks.request(LOCK, { mode: 'exclusive' }, async () => {}), () => {}, LATER_MS); }
         const r = await restoreFrom(how, code, side); // another device wrote there last: this press makes this one the device that goes on
         return r.ok ? yes(how, r.advice) : { ok: false, advice: r.advice, ...(r.error === undefined ? {} : { error: r.error }) };
       }

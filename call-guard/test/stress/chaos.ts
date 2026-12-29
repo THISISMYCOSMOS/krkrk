@@ -38,7 +38,6 @@ const KNOWN: [string, RegExp][] = [
   ['F17 startCallGuard() rejects without a sentence when a read of the store fails at that moment', /^start threw without a sentence: UnknownError: Internal error: the read failed/],
   ['F18 a press from before "it reached the chain, but the value here was changed" is sent again', /took effect [\d,]+ times \(.*landed-but-changed/],
   ['F19 patchState after a refused request that landed all the same: "changed elsewhere, tell the team", and it was this app', /: "landed-but-changed", and nothing of that kind happened \(.*(relay|submit|node|window)-/],
-  ['F20 a request waits for its backup file, and the backup button waits for that request: 5 minutes', /^key .*: 30\d s without an answer or a way to stop it$/],
   ['F9 once(): "if you did it on another device, restore a backup made there", and it was this device', /said "done-elsewhere", and it was done on this device$/],
 ];
 const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)
