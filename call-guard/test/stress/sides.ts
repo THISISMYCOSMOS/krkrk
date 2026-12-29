@@ -46,7 +46,9 @@ function lacks(w: World, at: string, a: Side, b: Side): string[] {
     const held = (b.leads.get(at) ?? []).filter((t) => inState(w, t, x)), after = [...y?.log ?? [], ...((x.note ?? '') === (y?.note ?? '') ? held : []).flatMap((t) => labels(w, t))]; /* (a call that was built before the app wrote its note leads to a state without it: L20) */ more(x.log ?? [], after); /* the same thing done by two transactions is in each of the two once, and it is two values (I414) */ for (const t of x.ids ?? []) if (!y?.ids?.includes(t) && !held.includes(t) && !out.length) out.push(`${labels(w, t)} by ${t.slice(0, 6)}`);
     if (x.amount && (x.log.includes(`patched(${x.amount})`) ? x.amount !== y?.amount && !after.includes(`patched(${x.amount})`) : x.amount !== y?.amount || `${x.log}` !== `${y.log}`) /* (put there for a request that did not go, I231: which of two histories it belongs to nobody can tell from the outside) */) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
   }
-  for (const t of a.open.get(at) ?? []) if (counts(w, t) && !b.open.get(at)?.includes(t) && !inState(w, t, y)) out.push(`open ${labels(w, t)} ${t.slice(0, 6)}`);
+  // I426: b has it as well, but wrote something else meanwhile, so what it did to the chain can never come into b's value by itself (L20), while it does into a's: that is one side's only
+  const only = (t: string) => !own && w.chain.txs.get(t)?.status === 'SUCCESS' && !!a.leads.get(at)?.includes(t) && !b.leads.get(at)?.includes(t);
+  for (const t of a.open.get(at) ?? []) if (counts(w, t) && (!b.open.get(at)?.includes(t) || only(t)) && !inState(w, t, y)) out.push(`open ${labels(w, t)} ${t.slice(0, 6)}`);
   return out;
 }
 const big = (_: string, v: unknown) => (typeof v === 'bigint' ? `${v}` : v);

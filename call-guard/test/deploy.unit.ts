@@ -133,10 +133,10 @@ for (const lang of ['ko', 'en'] as const) {
 
 { // taken once, and refused only when the same bytes were sent again: it can be on its way (found by test/deploy.prop.ts)
   const { io, d } = world(true), hooks: Hooks = {}; const s = await d.open(hooks); await press(s); const [m] = d.made; hooks.refuse = 'before';
-  for (let i = 0; i < 2; i++) { assert.deepEqual(rows(await s.recover()), [['pending', 'auto', 'checking', false, m.address, false]]); assert.deepEqual(said(await press(s)), ['waiting', 'auto', 'previous-call-open', false]); }
-  hooks.refuse = undefined; assert.deepEqual(said(await press(s)), ['waiting', 'auto', 'previous-call-open', false]); assert.equal(sent(io).length, 1); block(io);
-  assert.equal(no(await press(s)).contractAddress, m.address); assert.equal(sent(io).length, 1); await kept(s, m); s.stop();
-  ok('a wallet that took a deployment and refuses only its second hand-over: still on its way, so a new deploy() waits');
+  for (let i = 0; i < 2; i++) { assert.deepEqual(rows(await s.recover()), [['pending', 'show', 'wallet-refused', true, m.address, false]]); const r = said(await press(s)); assert.deepEqual([r[2], r[3]], ['wallet-refused', true]); }
+  hooks.refuse = undefined; const r = await press(s); assert.equal(said(r)[2], 'checking', `${said(r)}`); assert.deepEqual([...new Set(sent(io))], [m.tx], 'another transaction'); block(io); // (I424: the press sends that very one on)
+  assert.equal(no(await press(s)).contractAddress, m.address); assert.deepEqual([...new Set(sent(io))], [m.tx]); assert.equal(d.made.length, 1); await kept(s, m); s.stop();
+  ok('a wallet that took a deployment and refuses only its second hand-over: a press of deploy() sends that same one on, and makes no new one');
 }
 
 // ---- 5. the wallet says nothing
