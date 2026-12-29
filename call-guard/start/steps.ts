@@ -217,6 +217,10 @@ export function createSteps(d: StepsDeps) {
     }
     return { is: left.has('offline') ? 'offline' : left.has('part') ? 'part' : lost.length ? 'lost' : left.has('open') ? 'open' : left.has('aside') ? 'aside' : 'none', lost, refused, run: { ...run, going: run.going.filter((g) => !over.has(g.id)) } };
   }
+  /** I394: the chain says that this call never landed and never can. No answer, no history, or in a block with nothing applied: false. */
+  const never = async (g: Call): Promise<boolean> => { if (!g.txIds || !g.ttl) return false; try { await vault.checkNetwork(); const { found, time, pruned } = await d.chain.observe(g.txIds, { until: g.ttl + d.ttlMarginMs, since: g.since ?? g.entry?.createdAt }); return !found && !pruned && time.getTime() > g.ttl + d.ttlMarginMs; } catch { return false; } };
+  /** Every one of them is as `ok` says, or over for good: the chain is asked only about the others. */
+  const allBut = async (l: Call[], ok: (g: Call) => boolean): Promise<boolean> => { for (const g of l) if (!ok(g) && !await never(g)) return false; return true; };
   /** The step under way is done; only after that is written is the guard's mark of it taken away, or the next step could be taken for this one. */
   async function finish(address: string, run: Run, x: Done, r?: SettleResult): Promise<Run> {
     try { run = await save(address, { ...run, done: [...run.done, x], going: [] }); } catch { return kept.get(address)!; } // (after a cut the chain is asked again)
@@ -392,17 +396,17 @@ export function createSteps(d: StepsDeps) {
     has: (id: string): boolean => [...active].some((me) => !!me.call && me.run.going.some((g) => g.id === id)),
     /**
      * Two devices each have a record of these steps. true: what the one here has is in the other one too, but for calls that never went (the page
-     * was closed in the middle of one, or it was stopped for the backup) or whose step is done there: the other one counts.
+     * was closed in the middle of one, or it was stopped for the backup) or whose step is done there, or that the chain says can never land any more (I394: the wallet refused a step, and each device made it anew): the other one counts.
      */
     async yields(address: string, here: unknown, there: unknown): Promise<boolean> {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.done.length > b.done.length) return false;
       const same = (x: { step?: string }, y: { step?: string }) => (x.step === undefined || y.step === undefined ? a.of === b.of : x.step === y.step), next = b.done[a.done.length]; if (!a.done.every((x, i) => same(x, b.done[i]))) return false;
-      const es = await d.entries(); return (await went(address, a)).going.every((g) => (next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)));
+      const es = await d.entries(); return allBut((await went(address, a)).going, (g) => !!(next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)));
     },
     /** I383: the other way round. true: every step that is done there is done here, and every call under way there is the one that did its step here, or under way here too: the backup's brings nothing. */
-    keeps(here: unknown, there: unknown): boolean {
+    async keeps(here: unknown, there: unknown): Promise<boolean> {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.of !== b.of || b.done.length > a.done.length || !b.done.every((x, i) => x.step !== undefined && x.step === a.done[i].step)) return false;
-      return b.going.every((g) => (!g.txIds && a.done.length > b.done.length) /* (none of it had gone when that was written, and that step is done here) */ || a.done.slice(b.done.length).some((x) => about(g, x)) || a.going.some((x) => x.id === g.id && (g.txIds ?? []).every((t) => x.txIds?.includes(t)))); /* (another call for the step under way here is no such thing: it may have come into this journal, and only the backup's record knows it as the step) */
+      return allBut(b.going, (g) => (!g.txIds && a.done.length > b.done.length) /* (none of it had gone when that was written, and that step is done here) */ || a.done.slice(b.done.length).some((x) => about(g, x)) || a.going.some((x) => x.id === g.id && (g.txIds ?? []).every((t) => x.txIds?.includes(t)))); /* (another call for the step under way here is no such thing: it may have come into this journal, and only the backup's record knows it as the step) */
     },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },

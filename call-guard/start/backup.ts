@@ -152,7 +152,7 @@ export interface BackupDeps {
   /** This device and the backup each went on with a record the start path keeps (a payment, steps). true: the one here has nothing the other lacks but what never went out: that one is taken. */
   yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
   /** I383: the other way round: the one here has all that the backup's has: it stays. */
-  keeps: (privateStateId: string, here: unknown, there: unknown) => boolean;
+  keeps: (privateStateId: string, here: unknown, there: unknown) => boolean | Promise<boolean>;
   /** I323: a private state that is only a note of the start path, removed by it when it is done with (a key on its way). Never one of the app. */
   isNote: (privateStateId: string) => boolean;
   /** I244, I271 (start/sides.ts). */
@@ -973,7 +973,7 @@ export function createBackups(d: BackupDeps) {
       if (r.needs === 'allowDelete' && r.verdict === 'newer' && r.key && r.seen && d.isNote(r.target?.privateStateId ?? '')) out[r.key] = { allowDelete: true, seen: r.seen };
       const id = r.target?.privateStateId, s = id === undefined ? undefined : sides.get(`${r.target!.contractAddress} ${id}`);
       if (s && r.key && r.seen && r.device && await d.yields({ contractAddress: r.target!.contractAddress, privateStateId: id! }, s.device, s.backup)) out[r.key] = { take: 'backup', seen: r.seen };
-      else if (s && r.key && !Object.hasOwn(out, r.key) && (r.verdict === 'diverged' || r.verdict === 'unknown') && d.keeps(id!, s.device, s.backup)) stay.add(r.key);
+      else if (s && r.key && !Object.hasOwn(out, r.key) && (r.verdict === 'diverged' || r.verdict === 'unknown') && await d.keeps(id!, s.device, s.backup)) stay.add(r.key);
     }
     return Object.keys(out).length ? out : null;
   }

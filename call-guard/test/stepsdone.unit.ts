@@ -1,7 +1,7 @@
 // steps() says "done" only when every one of the steps is (INVARIANTS I391-I394, docs/fixes/r-dev.md). Found by test/stress/chaos.ts (test/stress/found.json F25-F27).      node test/stepsdone.unit.ts [part of a name]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { sent } from './deploy.fixture.ts';
+import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
 import { NAME, THREE, Together, room, said } from './together.fixture.ts';
 import { QUICK, after, until, wait } from './backup-first.fixture.ts';
@@ -23,6 +23,18 @@ test('I392 a request that is the same as the next step, of other work, had lande
     const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(), ca = await room(a, { fresh: true, plain }); await w.p.ready(a);
     assert.equal(said(await ca.steps('other', THREE)), '1: waiting checking'); w.lands(); const r: any = await ca.steps(NAME, THREE); assert.equal(said(r), '1: not-sent steps-left again', r.advice.text); assert.match(r.advice.text, /0 of 3 steps/); assert.deepEqual(w.a.times(), [1, 0, 0]);
     assert.equal(said(await ca.steps(NAME, THREE)), 'ok'); assert.deepEqual(w.a.times(), [2, 1, 1]); assert.equal(said(await ca.steps('other', THREE)), 'ok'); assert.deepEqual(w.a.times(), [2, 2, 2], 'and the other work goes on from its own first step'); a.stop();
+  }
+});
+
+test('I394 the wallet refused a step, and each of two devices made it anew without the other one: once the chain says that none of them can land, nobody is asked which side goes on; while one still can, it is asked', async () => {
+  for (const plain of [true, false]) for (const refuse of ['before', undefined] as const) for (const late of [true, false]) {
+    const w = new Together(), what = `plain ${plain}, ${refuse ?? 'taken'}, late ${late}`; w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 5 } }; const hooks: Hooks = {}, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true, plain }); await wait(40);
+    const press = async (s: typeof a) => said(await after(async () => (await room(s, { plain })).steps(NAME, THREE)) as any), { data } = w.p.shelf, put = (l: [string, any][]) => { data.clear(); for (const [k, v] of l) data.set(k, v); };
+    w.later(); hooks.refuse = 'before'; assert.equal(said(await after(() => ca.steps(NAME, THREE)) as any), '1: refused wallet-refused again'); await wait(200); hooks.refuse = refuse;
+    const b = await w.other(code, { hooks: { refuse } }); assert.ok(b.r.ok); await wait(200); const before = [...data]; await press(b.s); await wait(200); const theirs = [...data];
+    put(before); assert.ok((await a.takeOver()).ok, what); await press(a); await wait(200); put(theirs); // (a store that shows each device the other one's envelope late)
+    if (late) edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); const t = await a.takeOver(); assert.equal(t.ok, late, `${what}: ${t.advice.code}`);
+    if (late) { hooks.refuse = undefined; w.later(false); assert.equal(await press(a), 'ok', what); assert.deepEqual(w.a.times(), [1, 1, 1], what); } a.stop(); b.s.stop();
   }
 });
 
