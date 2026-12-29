@@ -16,7 +16,7 @@
 import { again, listAll } from '../src/core/again.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
@@ -353,7 +353,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   for (const [key, e] of [...c.carried, ...[...c.asides].filter(([k]) => !c.carried.has(k)).map(([k, l]) => [k, l[0]] as const)]) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
   // I64: a deployment whose key this device does not hold is journaled here; the chain decides it as on the device that made it
   const deployed: Deployed[] = [];
-  for (const e of c.deployments) {
+  for (const { asked, ...x } of c.deployments as Carried[]) {
+    const e: JournalEntry = FINGERPRINT.test(asked ?? '') ? { ...x, req: asked } : x; // I470
     const row: ImportRow = { key: `deployment:${e.contractAddress}`, target: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, deployment: true }, verdict: 'carried', changed: false, detail: 'a contract deployment of the source device: it is journaled here and settled from the chain', leadsTo: leadsTo(e), sourceMayContinue: true };
     rows.push(row);
     const busy = (why: ImportWhy, detail: string) => { row.verdict = 'busy'; row.why = why; row.detail = detail; delete row.leadsTo; };

@@ -2862,6 +2862,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (r === BUSY) throw new Error('call-guard: another call or reconcile on this private state is running (this process or another tab); try again');
     return r;
   }
+  /** I473: what a decision about a request that landed writes right now: that value is of the request, whatever the person made of it. */
+  let ruling: { key: string; id: string; hash: string } | undefined;
+  const decided = (key: string, hashes: readonly string[]): string | undefined => (ruling?.key === key && hashes.includes(ruling.hash) ? ruling.id : undefined);
   async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, held: () => boolean, allowLanded: boolean, knew: Press): Promise<ResolveRecord> {
     const e = await journal.get(key);
     if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen, { id: e?.id }, e ? `the journal entry of this private state is another call now (${String(e.id).slice(0, 8)}, shown: ${seen.id.slice(0, 8)})` : 'the journal entry that was shown is gone');
@@ -2903,7 +2906,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (!held()) throw new Error(`call-guard: ${LOST}; resolve() wrote nothing (I34). Nothing is changed: run reconcile() and decide again`);
       const gate = await scopeHere('before resolve() writes its private state');
       if (!gate.ok) throw new Error(`call-guard: ${gate.detail}. Nothing is changed`);
-      await ps(e.contractAddress).set(e.privateStateId, value);
+      const mine = ruling = { key: lockKeyOf(e.key), id: e.id, hash: want };
+      try { await ps(e.contractAddress).set(e.privateStateId, value); } finally { if (ruling === mine) ruling = undefined; }
       const w1 = await scopeAfterWrite('resolve() wrote its private state'); if (w1) throw new Error(`call-guard: ${w1.detail}`);
       const back = await ps(e.contractAddress).get(e.privateStateId);
       const w2 = await scopeAfterWrite('resolve() wrote and read back its private state'); if (w2) throw new Error(`call-guard: ${w2.detail}`);
@@ -3344,5 +3348,5 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   };
 
-  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ sendOn, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf, /** @internal ./start (I440): until when the press that threw this may still ask the network (performance.now()); undefined: it did not wait. */ until: (error: unknown): number | undefined => (typeof error === 'object' && error !== null ? untilOf.get(error) : undefined) };
+  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal ./start (I473) */ decided, /** @internal */ sendOn, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf, /** @internal ./start (I440): until when the press that threw this may still ask the network (performance.now()); undefined: it did not wait. */ until: (error: unknown): number | undefined => (typeof error === 'object' && error !== null ? untilOf.get(error) : undefined) };
 }

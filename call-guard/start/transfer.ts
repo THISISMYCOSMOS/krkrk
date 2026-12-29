@@ -21,7 +21,7 @@ import { otherTabDone, adviceForPayment, adviceForPaymentError, detailOf, minute
 import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
 import { again as reads, listAll } from '../src/core/again.ts';
-import { forPerson, type Closing } from './closing.ts';
+import { forPerson, settledOf, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
 import type { HandOver } from './nodesays.ts';
@@ -262,7 +262,7 @@ export function createTransfers(d: TransferDeps) {
   // ---- transfer()
   async function run(spec: { paymentId: string; outputs: TransferOutput[] }, journal: JournalStore, address: string, pressedAt: string, w?: Waits): Promise<TransferOutcome> {
     const { paymentId, outputs } = spec, key = keyAt(address), g = guardOf(journal);
-    const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, txId?: string): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error, ...(txId ? { txId } : {}) });
+    const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, txId?: string, its?: SettleResult): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error, ...(txId ? { txId } : {}), ...(its?.entry && forPerson(its) ? { acknowledge: ends(its.key, its.entry.id) } : {}) }); // I471
     const paid = (p: Payment): No => ({ ...no({ advice: paymentAdvice('saved', ctx, 'payAlready'), sendAgain: false }, named('PaidBeforeError', `the payment with this paymentId is on chain already (${p.done}); this one was not sent`), p.done), status: 'already-done' });
     /** Its record, when it is a record of these outputs (I186). */
     const fits = (p: Payment | null) => !p?.outputs || same(p.outputs, outputs), here = async () => {
@@ -289,7 +289,7 @@ export function createTransfers(d: TransferDeps) {
       const open = before !== undefined && before.outcome !== 'dropped';
       if (open && (before.outcome !== 'pending' || before.reason === 'invariant' || !was?.going)) {
         const said = adviceForPayment({ ...detailOf(before), outcome: before.outcome, ...(before.entry?.scope !== undefined ? { scope: before.entry.scope } : {}) }, ctx);
-        return no({ ...said, sendAgain: before.outcome === 'offline' && said.advice.code === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`));
+        return no({ ...said, sendAgain: before.outcome === 'offline' && said.advice.code === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`), undefined, before);
       }
       if (was?.going && before === undefined) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'the journal does not hold the transaction of this payment; nothing was sent'));
       const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await or(d.ready?.());
@@ -317,7 +317,7 @@ export function createTransfers(d: TransferDeps) {
       const now = await read(address).catch(() => null); if (now?.done !== undefined && fits(now)) return paid(now); // another tab, or the watch, saw it land meanwhile
       // (last() runs before anything is handed over: what it threw means that nothing went, whatever it is)
       const e = ended !== undefined ? (wasNotSent(ended) ? ended : new NotSentError(String((ended as Error | undefined)?.message ?? ended), { cause: ended })) : (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
-      return no(adviceForPaymentError(e, ctx), error);
+      return no(adviceForPaymentError(e, ctx), error, undefined, settledOf(e));
     } finally {
       over = true; await going?.catch(() => {}); // (this press has its lock until the wallet has it, or never gets it: I319)
       // made, and with nobody: no entry says that it is on its way. The record keeps it: the next press takes it up, without another window of the wallet

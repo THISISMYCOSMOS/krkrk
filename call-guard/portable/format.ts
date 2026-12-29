@@ -37,7 +37,7 @@ export interface BackupPayload {
    * ones that landed and nobody had been told of. Absent when there is none, and in
    * older files. A version that does not know the field reads the rest of the file and says nothing about it (docs/LIMITS.md).
    */
-  deployments?: JournalEntry[];
+  deployments?: Carried[];
   /**
    * I200 (2026-12-26): calls on contracts without private state (requestFault): the open ones, as they stand in the journal, and those
    * that landed and nobody had been told of (`landed`). The rest of the file holds nothing of them. Absent when there is none, and in
@@ -54,6 +54,8 @@ export interface BackupPayload {
 export interface Writer { device: string; n: number; place?: string; left?: true; /** I273: while that device writes there, every request of it goes only once it is in here: nothing it did is missing. Absent: a file saved by hand, or written where requests go ahead of it. */ all?: true; /** I273: that device goes on from a backup made then, and nobody has said yet whether requests were made after it: whoever goes on from here is asked in its place. */ gap?: string;
   /** I291, only where each device has a file of its own (./start folderStore): what that device put there before, "<hash> <n>" (n 0: one it took over), and the devices it took over from, each with the number of its last envelope then; last: the number of the last one that held anything its device had not put there before. */ sent?: string[]; past?: Record<string, number>; last?: number }
 
+/** asked (I470): the fingerprint of what deploy() was asked for (the `req` of its entry), under a name of its own: an earlier version reads a file with `req` on a deployment as a broken one, and passes this over. */
+export type Carried = JournalEntry & { asked?: string };
 /** I60: circuitId of a deployment in ./start's journal of deployments, and what the nextPrivateState of its entry is. */
 export const DEPLOYMENT = '(deploy)';
 /** The privateStateId in the entry of a deployment of a contract without private state: this and the app's own name for that kind of contract. Its DeploymentState has no `state`. */
