@@ -284,7 +284,7 @@ export function createSteps(d: StepsDeps) {
       const e = g.entry, bytes = e?.tx ?? e?.carriedTx; if (!e || sameRequest(e, me.call!) !== true) return stop(e ?? { id: g.id, circuitId: me.call!.circuitId }, 'this step was sent before, on another device, and it is not known yet whether it landed; not sent');
       try {
         await d.open({ phase: 'submitted', id: e.id, contractAddress: me.run.contractAddress, circuitId: e.circuitId, args, ...(requestId === undefined ? {} : { requestId }), txIds: e.txIds!, ttl: e.ttl!, createdAt: e.createdAt, ...(e.pressedAt !== undefined ? { pressedAt: e.pressedAt } : {}), ...(e.era !== undefined ? { era: e.era } : {}), ...(e.result !== undefined ? { result: e.result } : {}), ...(e.fallibleIn ? { fallibleIn: e.fallibleIn } : {}),
-          ...(e.refused ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}), ...(wasTaken(e) ? { taken: true as const } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
+          ...(e.refused ? { refused: e.refused, ...(wasTaken(e) ? { taken: true as const } : e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
       } catch (error) { return failed(error); }
     }
     let es: readonly JournalEntry[]; try { es = await d.entries(); } catch (error) { return unsent(error); }

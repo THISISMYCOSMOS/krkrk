@@ -117,10 +117,16 @@ export interface JournalEntry {
 
 /**
  * I174: the wallet's last word on these bytes was "no", and there was a hand-over before it that it had not refused when its caller was
- * answered: it may have taken them, and they can land until their TTL. A refusal the app was told of each time leaves no `noResend`; one by
- * the node (I110) is about the very bytes it had.
+ * answered: it may have taken them, and they can land until their TTL. A refusal the app was told of each time leaves no `noResend`; nor
+ * does one of a transaction that never entered (I405).
  */
-export const wasTaken = (e: Pick<JournalEntry, 'noResend' | 'refusedBy'>): boolean => !!e.noResend && e.refusedBy !== 'node';
+export const wasTaken = (e: Pick<JournalEntry, 'noResend' | 'refusedBy' | 'resent'>): boolean => !!e.noResend && !neverEntered(e);
+/**
+ * I405, the one rule for every way a transaction goes: the node turned away its very FIRST hand-over, so these bytes were never in its pool, and
+ * a new transaction may take their place. What the node says to a later copy (`resent`) says nothing about the copies before it, which may
+ * be in the pool: then only the chain, or the end of its time, says what becomes of the request.
+ */
+export const neverEntered = (e: Pick<JournalEntry, 'refusedBy' | 'resent'>): boolean => e.refusedBy === 'node' && !e.resent;
 
 /**
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).

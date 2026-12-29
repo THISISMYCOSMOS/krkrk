@@ -295,7 +295,7 @@ export function checkTold(marks: ReadonlyArray<{ id: string; untold: boolean; sa
  * none is this very request (same: undefined, cannot be told, is taken as the same one) after the wallet had taken it. noResend says that:
  * the refusal was of a later hand-over than the one its caller was answered about. One the node refused (I110) cannot land.
  */
-export function checkTaken(open: ReadonlyArray<Pick<JournalEntry, 'id' | 'noResend' | 'refusedBy'> & { same: boolean | undefined }>) {
+export function checkTaken(open: ReadonlyArray<Pick<JournalEntry, 'id' | 'noResend' | 'refusedBy' | 'resent'> & { same: boolean | undefined }>) {
   const m = open.find((x) => wasTaken(x) && x.same !== false);
   invariant(!m, 'I174', `the wallet had taken the same request (journal ${String(m?.id).slice(0, 8)}) before it refused to hand it over again, and it can still land: a new transaction beside it could do it twice`);
 }

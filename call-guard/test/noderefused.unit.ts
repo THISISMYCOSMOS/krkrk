@@ -42,13 +42,13 @@ function world() {
         clock: { mono: () => performance.now() + w.skew - (reload ? 1e13 : 0), wall: () => Date.now() + w.skew, sleep: async (ms: number) => { w.skew += ms; w.slept += ms; w.onSleep?.(); await sleep(0); } },
         chain: { genesis: async () => 'g', observe: async (ids: string[]) => { if (!w.up) throw new Error('indexer down'); const id = ids.find((i) => w.chain.has(i)); return { time: new Date(Date.now() + w.skew), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
         sdk: {
-          createUnprovenCallTx: async () => { const id = `ab${(2 + w.builds++).toString(16).padStart(4, '0')}`; return { private: { nextPrivateState: { total: w.state.total + 1n }, unprovenTx: { id, ttl: Date.now() + w.skew + 600_000 } } }; },
+          createUnprovenCallTx: async (_p: any, _o: any) => { const id = `ab${(2 + w.builds++).toString(16).padStart(4, '0')}`; return { private: { nextPrivateState: _o.privateStateId === undefined ? undefined : { total: w.state.total + 1n }, unprovenTx: { id, ttl: Date.now() + w.skew + 600_000 } } }; },
           submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(x.unprovenTx), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
           txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)),
         } as any,
         ...extra,
       } as any);
-      const press = (args: unknown = ['yes'], circuitId = 'vote') => g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId, args } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
+      const press = (args: unknown = ['yes'], circuitId = 'vote', psid = 'p') => g.callTx({ contractAddress: 'c', ...(psid === '' ? {} : { privateStateId: psid }), circuitId, args } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
       return { ...g, press };
     },
     entries: async () => (await w.j.list()).entries,
@@ -104,18 +104,31 @@ ok(`the same for all ${Object.keys(SAYS).length} ways it is said`);
   w.wallet = 'ok'; const r = await g.press(); assert.ok(r.e && w.sent.length === 1, String(r.e)); w.up = true; const q = await g.press(); assert.ok(q.v, String(q.e)); assert.deepEqual(w.books(), [1, 1]);
   ok('indexer down when it is refused, and at the next press: not sent; back again: sent once');
 }
-for (const how of ['sent again by itself', 'late'] as const) for (const same of [true, false]) for (const reload of [true, false]) {
+for (const how of ['late'] as const) for (const same of [true, false]) for (const reload of [true, false]) {
   // ---- nobody was told: the same bytes never go again, and the next press goes past it, of the same request too
   const w = world(); const g = w.guard({ holdUntold: true }); w.says = () => stale;
-  if (how === 'late') { w.wallet = 'silent'; await g.press(); w.sent[0].no(stale); } else { w.wallet = 'gone'; await g.press(); w.wallet = 'node'; await g.reconcile(); }
+  w.wallet = 'silent'; await g.press(); w.sent[0].no(stale);
   await sleep(5); const before = w.sent.length, x = (await w.entries())[0]; assert.deepEqual([typeof x.noResend, x.refused, x.refusedBy], ['string', undefined, 'node']);
   for (let i = 0; i < 3; i++) { const [r] = await w.guard().reconcile(); assert.equal(r.reason, 'node-refused'); assert.deepEqual([adviceForOutcome(r.outcome, undefined, ctx, detailOf(r)).advice.code, w.sent.length], ['node-refused', before]); }
   w.wallet = 'ok'; const r = await (reload ? w.guard({ holdUntold: true }) : g).press(same ? ['yes'] : ['no']); assert.ok(r.v, String(r.e)); assert.notEqual(r.v.txId, x.txIds![0]); assert.deepEqual([w.books(), w.sent.length], [[1, 1], before + 1]);
   assert.equal(r.v.earlier?.reason, same ? undefined : 'refused-until-ttl'); // the same request: this press made it, nothing to press again
   // it had landed all the same, and nobody pressed: told as any request that was cut off
-  const v = world(); const h = v.guard({ holdUntold: true }); v.says = () => stale; if (how === 'late') { v.wallet = 'silent'; await h.press(); v.sent[0].no(stale); } else { v.wallet = 'gone'; await h.press(); v.wallet = 'node'; await h.reconcile(); }
+  const v = world(); const h = v.guard({ holdUntold: true }); v.says = () => stale; v.wallet = 'silent'; await h.press(); v.sent[0].no(stale);
   await sleep(5); v.chain.add(v.ids()[0]); assert.deepEqual((await v.guard({ holdUntold: true }).reconcile()).map((z) => [z.outcome, z.reason]), [['stored', 'landed-untold']]); assert.deepEqual(v.books(), [1, 1]);
   if (reload) ok(`refused by the node ${how}, then ${same ? 'the same request' : 'another one'}: a new transaction goes past it; one that landed all the same is stored and told`);
+}
+const HELD = { holdUntold: true, refusedSettleMs: 30_000, pollMs: 500 };
+for (const psid of ['p', '']) for (const again of ['by itself', 'on a press'] as const) for (const reload of [true, false]) { // ---- I405 (seed 662182): the node says no to a COPY while the first one is in its pool: no new transaction until that one's time is over
+  if (psid === '' && again === 'on a press') continue; // (what the wallet refused is pressed again: the same guard code)
+  const first = async (w: World) => { const g = w.guard(HELD); w.says = () => stale; w.wallet = again === 'by itself' ? 'gone' : 'locked'; await g.press(['yes'], 'vote', psid); w.wallet = 'node'; if (again === 'by itself') await g.reconcile(); else assert.ok((await g.press(['yes'], 'vote', psid)).e instanceof PendingCallError); await sleep(5); w.wallet = 'ok'; return reload ? w.guard(HELD) : g; };
+  const w = world(), g = await first(w), id = w.ids()[0]; assert.deepEqual(w.ids(), [id, id]); const [x] = await w.entries(); assert.deepEqual([x.refused, x.refusedBy, x.resent], [undefined, 'node', 1]);
+  const [row] = await g.reconcile(); assert.deepEqual([row.reason, adviceForOutcome(row.outcome, undefined, ctx, detailOf(row)).advice.code], ['not-on-chain', 'checking']);
+  for (let i = 0; i < 3; i++) { w.skew += 60_000; const { e } = await g.press(['yes'], 'vote', psid); assert.ok(e instanceof PendingCallError, `a new transaction beside one that can land: ${w.ids()}`); assert.equal(adviceForError(e, ctx).sendAgain, false); }
+  assert.deepEqual([w.ids(), w.builds], [[id, id], 1]); w.chain.add(id); assert.deepEqual((await g.reconcile()).map((z) => [z.outcome, z.reason]), [['stored', 'landed-untold']]); assert.equal(w.chain.size, 1); if (psid) assert.deepEqual(w.books(), [1, 1]);
+  const v = world(), h = await first(v); v.skew += HOUR; const r = await h.press(['yes'], 'vote', psid); assert.ok(r.v, String(r.e)); assert.deepEqual([v.builds, v.chain.size, v.chain.has(v.ids()[0])], [2, 1, false], 'its time is over: a new one');
+  if (psid) { const y = world(), k = await first(y); const o = await k.press(['no']); assert.ok(o.v && o.v.earlier, String(o.e)); assert.equal(y.builds, 2); const [s] = await y.entries(); assert.equal(typeof s.refused, 'string'); // (another request goes past it as before; pressed again from beside, it is held as well)
+    const { e } = await k.press(); assert.ok(e instanceof PendingCallError && e.settled?.reason === 'refused-until-ttl', String(e)); assert.match(adviceForError(e, ctx).advice.text, /went out once before and was refused later/); assert.equal(y.builds, 2); }
+  if (reload) ok(`I405: the node refuses a copy sent ${again}${psid ? '' : ', without private state'}: the first one is waited for until its time is over; one transaction, done once`);
 }
 { // ---- the refusal cannot be journaled: then it blocks as before, and never two transactions
   const w = world(); const g = w.guard(); w.wallet = 'node'; w.says = () => stale; const put = w.j.put.bind(w.j); w.j.put = async (e) => { if (e.refused) throw new Error('disk'); return put(e); };

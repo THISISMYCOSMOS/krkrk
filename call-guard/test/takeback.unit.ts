@@ -98,10 +98,11 @@ for (const where of ['the same tab', 'after a reload'] as const) {
   const w = world(); const g = w.guard(); w.wallet = 'node'; assert.equal((await g.press()).e.reason, 'node-refused'); w.wallet = 'ok'; const { v } = await g.press(); assert.deepEqual([v?.txId, w.sent], ['ab0002', ['ab0001', 'ab0002']], 'the node would only refuse these bytes again (I110)');
   ok(`${Object.keys(scenes).length + 1} cases that are not taken up: aside, and a new transaction as before`);
 }
-{ // the bytes went again and the node says no to them now (a coin spent elsewhere): the same press goes on with a new transaction
+{ // I405: the bytes went again and the node says no to them now: the wallet may have relayed the first copy, so no new transaction until its time is over
   const w = world(); const g = await refused(w); let i = 0; w.onSubmit = () => { w.wallet = i++ ? 'ok' : 'node'; };
-  const { v, e } = await g.press(); assert.ok(v, String(e)); assert.deepEqual([w.sent, w.books()], [['ab0001', 'ab0001', 'ab0002'], [1, 1]]);
-  ok('the node refuses the bytes this time: the same press goes on with a new transaction');
+  const { e } = await g.press(); assert.ok(e instanceof PendingCallError, String(e)); assert.deepEqual([w.sent, w.books()], [['ab0001', 'ab0001'], [0, 0]]);
+  w.skew += 3_600_000; const { v } = await g.press(); assert.deepEqual([v?.txId, w.sent, w.books()], ['ab0002', ['ab0001', 'ab0001', 'ab0002'], [1, 1]]);
+  ok('the node refuses the bytes this time: held until their time is over, then a new transaction (I405)');
 }
 { // no answer: "checking", never "refused" and never "not sent"; what it became is told later, once
   const w = world(); const g = await refused(w); w.wallet = 'silent'; const { e } = await g.press(); assert.ok(e instanceof PendingCallError && e.settled?.reason === 'resent' && e.settled.sameRequest === true, String(e));

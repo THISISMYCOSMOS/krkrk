@@ -14,6 +14,7 @@
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { again, listAll } from '../src/core/again.ts';
+import { wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
@@ -57,7 +58,7 @@ const allCarried = (dev: DeviceEntry[] | null, asides: readonly JournalEntry[]) 
 const HEX_BYTES = /^(?:[0-9a-f]{2})+$/;
 /** How the guard gets a carried entry (guard.open()): what an entry with and one without private state have in common. */
 const specOf = (e: JournalEntry) => ({ contractAddress: e.contractAddress.toLowerCase(), circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, id: e.id, phase: 'submitted' as const, era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
-  ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : e.noResend !== undefined ? { taken: true as const } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
+  ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused ? { refused: e.refused, ...(wasTaken(e) ? { taken: true as const } : e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
   ...(!e.refused && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}), // I152: sent from here only on a press of that request
   ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}), ...(Number.isFinite(Date.parse(e.pressedAt ?? '')) ? { pressedAt: e.pressedAt } : {}) }); // I144, I372
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';

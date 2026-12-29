@@ -4,7 +4,7 @@
 //
 // The decisions themselves live in core/decide.ts (pure); this file gathers observations and carries out actions.
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
-import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken } from './core/types.ts';
+import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken, neverEntered } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { JournalNotReadError, listAll } from './core/again.ts';
@@ -1345,7 +1345,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const noUse = new Set<string>(); // entry ids whose carried bytes turned out to be unreadable, or not this call's: nobody is told to press for them again
   const canCarryOn = (e: JournalEntry) => holdUntold && !noUse.has(e.id) && !!e.carriedTx && !!e.req && eraOf(e) === ERA && (!sdk || (typeof sdk.fromBytes === 'function' && typeof sdk.txBytes === 'function'));
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
-    d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? 'node-refused'
+    d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? (outside(e) ? 'node-refused' : d.reason) /* (a copy: still open, I405) */
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused'
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && canCarryOn(e) ? 'carried-unsent' : d.reason;
 
@@ -1469,12 +1469,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const refusedHere = (e: Pick<JournalEntry, 'id' | 'resent'>) => HAND_OVER_REFUSED.get(e.id) === (e.resent ?? 0);
   /** I110: the last answer was the node's, not the wallet's: a press must not hand the same bytes over again. */
   const byNode = (e: Pick<JournalEntry, 'id' | 'resent' | 'refusedBy'>) => e.refusedBy === 'node' || (refusedHere(e) && NODE_REFUSED.has(e.id));
+  /** I405: and that was its first hand-over: a new transaction may take its place. */
+  const outside = (e: Pick<JournalEntry, 'id' | 'resent' | 'refusedBy'>) => byNode(e) && neverEntered({ refusedBy: 'node', resent: e.resent });
   /**
-   * I174: the wallet may have taken these bytes before it refused them (wasTaken), and they can land until their TTL. Not once the node
-   * refused them (I110): it had these very bytes before it, and turns down neither a copy of what it holds (1012, 1013) nor of what
-   * landed (244) in the words turnedAway() reads.
+   * I174: the wallet may have taken these bytes before it refused them (wasTaken), and they can land until their TTL. Not one that
+   * never entered (I405).
    */
-  const tookOnce = (e: JournalEntry) => wasTaken(e) && !byNode(e);
+  const tookOnce = (e: JournalEntry) => wasTaken(e) && !outside(e);
   const noteNo = (id: string, nth: number, node = false) => {
     if (node) NODE_REFUSED.add(id); else NODE_REFUSED.delete(id);
     noteRefused(id, clock.mono(), nth); HAND_OVER_REFUSED.set(id, Math.max(nth, HAND_OVER_REFUSED.get(id) ?? 0));
@@ -1495,7 +1496,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const write = async (held: () => boolean) => {
         const cur = await journal.get(e.key);
         if (!cur || cur.id !== e.id || isPreSubmit(cur) || cur.refused || isLandedMark(cur) || stuckReason(cur) !== null || !held()) return; // (a damaged entry is a person's, I21)
-        if (no ? !cur.noResend && (cur.resent ?? 0) === nth : !cur.txIds?.includes(id!)) await update(cur, node ? { noResend: heard, refusedBy: 'node', ...(opts.nodeRefusalTold ? { refused: heard } : {}) } : no ? { noResend: heard } : { txIds: [id!, ...(cur.txIds ?? [])] });
+        if (no ? !cur.noResend && (cur.resent ?? 0) === nth : !cur.txIds?.includes(id!)) await update(cur, node ? { noResend: heard, refusedBy: 'node', ...(opts.nodeRefusalTold && !nth ? { refused: heard } : {}) } : no ? { noResend: heard } : { txIds: [id!, ...(cur.txIds ?? [])] });
       };
       let r: unknown = await lockAfterOwn(e.key, write); const until = validTtl(e.ttl) ? Date.parse(e.ttl) + margin : 0, more = () => r === BUSY && clock.wall() < until;
       while (more()) {
@@ -1837,7 +1838,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
       // I110: not one the node refused. It is marked (it is never saved by itself, and its landing is shown), so a stored state that
       // is this call's candidate is this call's own save: a page that died right after saving needs no person
-      if (s.refusedBy !== 'node') ids.push(s.id);
+      if (!neverEntered(s)) ids.push(s.id); // (I405: one whose copy the node refused can still land)
     }
     return ids;
   }
@@ -2085,7 +2086,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
       const mine = healed !== undefined && healed.entry?.id === other.id;
       const waits = mine && !!aside && eraOf(other) === ERA && healed!.outcome === 'pending';
-      if (waits && !other.refused && refusedLast(other) && (byNode(other) || healed!.sameRequest === false) && ['hand-over-refused', 'node-refused', 'not-on-chain', 'fail-entirely-until-ttl'].includes(healed!.reason!)) {
+      if (waits && !other.refused && refusedLast(other) && (outside(other) || healed!.sameRequest === false) && ['hand-over-refused', 'node-refused', 'not-on-chain', 'fail-entirely-until-ttl'].includes(healed!.reason!)) {
         await passOver(other, held);
         const { retryAfterMs: _again, ...was } = healed!;
         // (I110, the same request again: this press makes it, so there is nothing to say about the first one)

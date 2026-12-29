@@ -248,6 +248,7 @@ const MUTATIONS: Mutation[] = [
   one('UF2', 'I404', '다른 기기의 결제가 들어올 수 있는데 이 기기의 것을 보냄', ['test/parted.unit.ts I404'], 'start/transfer.ts', "if (was?.also?.length) return no(", "if (was?.also?.length && false) return no("),
   one('UF3', 'I399', '결제가 끝난 것을 본 쪽이 가는 중이던 기록을 다 가졌다고 보지 않음', ['test/parted.unit.ts the other device saw'], 'start/transfer.ts', "sents(part).some((g) => g.txIds.includes(all.done!))", "false"),
   one('UF4', 'I403', '앞선 다른 요청이 들어갔다는 말을 이번 요청의 것처럼 함', ['test/say.unit.ts 6'], 'start/advice.ts', "s.sameRequest === false ? saying(show('double-landing', c), 'twiceOther', c)", "false ? saying(show('double-landing', c), 'twiceOther', c)"),
+  one('VF1', 'I405', '노드가 뒤 사본을 거절하면 앞 사본도 못 들어간다고 보고 새 거래를 만듦', ['test/noderefused.unit.ts I405', 'test/taken.unit.ts'], 'src/core/types.ts', "e.refusedBy === 'node' && !e.resent", "e.refusedBy === 'node'"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];

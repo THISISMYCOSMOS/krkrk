@@ -1056,7 +1056,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         if (gone && x.slot !== undefined && x.passedBy !== e?.id) count('I35/S8 a call went out beside a refused call that can no longer land (not marked)');
         if (x.slot !== undefined && e && !gone) {
           if (x.passedBy !== e.id) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag}, which is not marked passed by it (passedBy ${x.passedBy})`);
-          if (x.refusedBy === 'node') count('I110 went past one the node refused'); else if (!e.passedRefused?.includes(x.id)) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag} without journaling it (passedRefused)`);
+          if (x.refusedBy === 'node' && !x.resent) count('I110 went past one the node refused'); else if (!e.passedRefused?.includes(x.id)) bad(`I35/S8 ${tx.tag} went out beside the refused call ${xt.tag} without journaling it (passedRefused)`);
           count('I35/S8 a call went out beside a refused call (both marked)');
         }
       }
@@ -1489,7 +1489,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // landed, cannot be judged here (another era or network, damaged, unreadable) or the indexer cannot say
       if (slot0?.noResend && !slot0.refused && !slot0.landed && r.e instanceof PendingCallError && !(r.e instanceof RefusedCallLandedError) && r.e.settled?.entry?.id === slot0.id && r.e.settled.outcome === 'pending') {
         const x = W.byId.get(slot0.txIds?.[0] ?? ''); const same = x?.req === undefined ? undefined : sameReq(reqName(reqOf(s)), x.req);
-        if ((same === false || slot0.refusedBy === 'node') && !s.cut && !s.sw && !W.down && eraOf(slot0) === W.era) bad(`I47 ${reqName(reqOf(s))} was held up by ${x!.tag} (${x!.req}), whose last hand-over the wallet refused: ${r.e.settled.reason}`);
+        if ((same === false || (slot0.refusedBy === 'node' && !slot0.resent)) && !s.cut && !s.sw && !W.down && eraOf(slot0) === W.era) bad(`I47 ${reqName(reqOf(s))} was held up by ${x!.tag} (${x!.req}), whose last hand-over the wallet refused: ${r.e.settled.reason}`);
         count(`I47 refused late, held: ${same === undefined ? 'cannot be compared' : same ? 'the same request' : 'another one (cut, down or another era)'}`);
       }
       if (legacy) { count('upgrade:blocked'); if (r.v || W.txs.filter((t) => t.arrived && !(t as any).viaResend).length !== sentBefore) bad('I6/I27 a scoped call went out beside an unscoped (legacy) entry of the same pair'); }

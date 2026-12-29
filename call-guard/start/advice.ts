@@ -642,13 +642,13 @@ export const SAY = {
   },
   /** I174: the same request, that the wallet had taken before it refused it; another one went past it since, so it cannot be sent on. */
   refusedMayLand: {
-    ko: '앞서 누른 같은 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
-    en: 'The wallet took this same request before and refused it later, so it can still get onto the chain. This one was not sent, so it is not done twice; please press again once the check is done (about {min} minutes at most, until {at}).',
+    ko: '앞서 누른 같은 요청은 한 번 나간 뒤에 거절돼서, 그 요청이 아직 체인에 들어갈 수 있어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
+    en: 'This same request went out once before and was refused later, so it can still get onto the chain. This one was not sent, so it is not done twice; please press again once the check is done (about {min} minutes at most, until {at}).',
   },
   /** The same, but not known whether it had the same arguments. */
   refusedMayLandUnknown: {
-    ko: '앞서 누른 비슷한 요청을 지갑이 받았다가 나중에 거절해서, 그 요청이 아직 체인에 들어갈 수 있어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
-    en: 'The wallet took a similar request before and refused it later, so it can still get onto the chain. It is not known whether it was this same one, so this one was not sent; please press again once the check is done (about {min} minutes at most, until {at}).',
+    ko: '앞서 누른 비슷한 요청은 한 번 나간 뒤에 거절돼서, 그 요청이 아직 체인에 들어갈 수 있어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
+    en: 'A similar request went out once before and was refused later, so it can still get onto the chain. It is not known whether it was this same one, so this one was not sent; please press again once the check is done (about {min} minutes at most, until {at}).',
   },
   /** `earlier`: the wallet had refused that one after this page answered (I47), and a different request was pressed: it was not sent on for it. */
   earlierGivenUp: {
@@ -1416,11 +1416,11 @@ export interface OutcomeDetail { reason?: string; refused?: boolean; aside?: boo
 /** SettleResult.fault as an error again: "Name", or "Name(reason)" for one whose reason decides (I242). */
 const faultError = (fault: string) => { const m = /^([^()]+)(?:\(([^()]*)\))?$/.exec(fault); return { name: m?.[1] ?? fault, ...(m?.[2] ? { reason: m[2] } : {}) }; };
 /** The detail of a SettleResult (reconcile() row, PendingCallError.settled). */
-export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; refusedBy?: unknown; slot?: unknown; privateStateId?: unknown; passedBy?: unknown } }): OutcomeDetail => ({
+export const detailOf = (r: Pick<SettleResult, 'key' | 'reason' | 'fault'> & { entry?: { refused?: unknown; refusedBy?: unknown; resent?: unknown; slot?: unknown; privateStateId?: unknown; passedBy?: unknown } }): OutcomeDetail => ({
   ...(r.reason !== undefined ? { reason: r.reason } : {}),
   ...(r.fault !== undefined ? { fault: r.fault } : {}),
   ...(r.entry?.refused ? { refused: true } : {}),
-  ...(r.entry?.refusedBy === 'node' ? { node: true } : {}),
+  ...(r.entry?.refusedBy === 'node' && !r.entry.resent ? { node: true } : {}), // (I405: not of a copy)
   ...(r.entry?.privateStateId === '' ? { plain: true } : {}),
   ...(r.entry?.passedBy ? { passed: true } : {}),
   ...(isSideKey(r.key) || (typeof r.entry?.slot === 'string' && r.entry.slot !== '') ? { aside: true } : {}),
