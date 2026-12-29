@@ -162,8 +162,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The earlier request that was refused never got onto the chain. The request made after it is not affected.',
   },
   'double-landing': {
-    ko: '거절됐다던 앞 요청과 그 뒤 요청이 둘 다 체인에 들어갔을 수 있어서, 이 기기의 값을 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
-    en: 'Both the request that was said to be refused and the one after it may have got onto the chain, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
+    ko: '이 요청은 체인에 들어갔어요. 비슷한 때에 누른 다른 요청도 들어갔을 수 있어서(지갑은 하나를 거절했다고 했어요), 이 기기의 값은 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 이 요청의 데이터도 따로 남겨 둬요.',
+    en: 'This request got onto the chain. Another one pressed around the same time may have got there too (the wallet said it refused one of them), so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What this request made is kept aside too.',
   },
   'done-elsewhere': {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다른 기기에서 했다면 이 기기의 데이터가 예전 것일 수 있으니, 거기서 만든 백업으로 복구해 주세요.',
@@ -798,6 +798,11 @@ export const SAY = {
   refusedLandedPlain: {
     ko: '거절됐다던 요청이 결국 체인에 들어갔어요. 다시 보내지 않아도 돼요.',
     en: 'The request that was said to be refused got onto the chain after all. There is no need to send it again.',
+  },
+  /** 'double-landing' of an earlier request, told to the press of another one (I403). */
+  twiceOther: {
+    ko: '이번 요청은 보내지 않았어요. 앞서 누른 다른 요청이 체인에 들어갔고, 그 무렵 지갑이 거절했다던 요청도 들어갔을 수 있어서, 이 기기의 값은 바꾸지 않았어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 그 요청의 데이터도 따로 남겨 둬요.',
+    en: 'This request was not sent. Another request, pressed earlier, got onto the chain, and one that the wallet said it refused around then may have got there too, so this device\'s value was not changed. Please do not clear this device\'s data and tell the app\'s team. If there is no team, press "OK" to go on with the data of this device. What that request made is kept aside too.',
   },
   /** 'double-landing': the refused one landed after the person had pressed the same request again. */
   twicePlain: {
@@ -1536,7 +1541,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
   }
   if (e instanceof PendingCallError) {
     const s: SettleResult | undefined = e.settled;
-    if (s?.reason === 'double-landing') return pick({ advice: show('double-landing', c), sendAgain: false });
+    if (s?.reason === 'double-landing') return pick({ advice: s.sameRequest === false ? saying(show('double-landing', c), 'twiceOther', c) : show('double-landing', c), sendAgain: false }); // I403
     // I50: the same request landed before and nobody was told: held, once
     if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.more ? 'earlierLandedMore' : s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
     // I47: only the press of that very request sends it on; one that cannot be compared waits like any other

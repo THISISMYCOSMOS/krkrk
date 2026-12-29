@@ -90,7 +90,7 @@ export class Teller {
       if (r.circuitId && xs.length > 1) xs = xs.filter((x) => x.labels.map((l) => l.split('(')[0]).join('+') === r.circuitId || x.labels.some((l) => l.startsWith(`${r.circuitId}(`)));
       if (r.steps && r.steps.done < r.steps.of) continue;
       if (r.outcome === 'stored' || DONE.has(code)) { if (xs.length && !xs.some((x) => this.count(x).some((c) => c > 0))) w.wrong(`a row says "${code}" of ${xs.map((x) => x.id)}, and the chain has none of it`); for (const x of xs) if (this.count(x).every((c) => c > 0)) { x.told ??= `row ${code}`; } }
-      if (['double-landing', 'landed-but-changed', 'partly-landed'].includes(code)) { for (const x of xs) { this.conflicts.set(x.id, code); if (code === 'landed-but-changed' && this.count(x).every((c) => c > 0)) x.told ??= `row ${code}`; } if (!xs.length) this.conflicts.set('?', code); }
+      if (['double-landing', 'landed-but-changed', 'partly-landed'].includes(code)) { for (const x of xs) { this.conflicts.set(x.id, code); if (code !== 'partly-landed' && this.count(x).every((c) => c > 0)) x.told ??= `row ${code}`; /* (both say of this request that it got onto the chain: I403) */ } if (!xs.length) this.conflicts.set('?', code); }
       if (code === 'double-landing' || code === 'refused-landed') for (const x of mine) (x as any).both = true;
     }
   }
@@ -189,15 +189,15 @@ export class Teller {
   /** Rows that ask for an OK get it. */
   async oks(tab: Tab) { for (const y of tab.open) if (y.acknowledge && /press "OK"/.test(y.advice.text)) await this.ask(tab, 'OK', () => y.acknowledge!()); }
   /**
-   * "The two are apart" is said only of two that are (I399): read off what this device and the backup hold (sides.ts). since: how many envelopes the store had seen when it was asked; the
-   * others may have written while it looked, so any of them counts. text: of a file.
+   * "The two are apart" is said only of two that are (I399): read off what this device and the backup hold (sides.ts). since: how many backups this device had read when it was asked; what
+   * it read since is what it can have compared itself with (not what is there afterwards: by then this device has written its own). text: of a file.
    */
   async parted(tab: Tab, since = this.seenBy(tab), text?: string) {
-    const { who } = tab.box, texts = text !== undefined ? [text] : who.place === 'store' ? who.shelf.past.slice(Math.max(0, since - 1)) : [...tab.box.paper.files.values()]; this.conflicts.set(`parted ${who.n}`, 'P6'); if (tab.dead) return; if (who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device');
+    const { who } = tab.box, texts = text !== undefined ? [text] : [...new Set(tab.box.read.slice(since))]; this.conflicts.set(`parted ${who.n}`, 'P6'); if (tab.dead) return; if (who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device');
     try { const mine = await deviceSide(tab), why: string[] = []; let read = 0; for (const t of texts) { const its = await backupSide(t, [...new Set([...who.codes, ...who.files.map((f) => f.code)])]); if (its) { read++; why.push(...apart(this.w, mine, its)); } } this.w.say(`   (apart: ${why.join('; ') || `nothing, in ${read}`})`); if (read && !why.length && !tab.dead) this.w.wrong('"backup-parted", and nothing went two ways'); }
     catch (e: any) { if (!tab.dead) this.w.say(`   (apart? ${String(e?.message).slice(0, 120)})`); }
   }
-  seenBy(tab: Tab) { return tab.box.who.shelf.past.length; }
+  seenBy(tab: Tab) { return tab.box.read.length; }
   forget(tab: Tab) { tab.joined.clear(); }
   async restore(tab: Tab, old?: string, not?: string): Promise<boolean> {
     const { box } = tab, { who } = box; if (!who.codes.length || !await this.opened(tab)) return false; const file = old ?? (who.place === 'file' ? who.files.at(-1)?.text : undefined); if (!old && who.place === 'file' && !file) return false; this.w.seen.add('restore');

@@ -88,7 +88,7 @@ export class Shelf {
       return tab.do_('shelf', kind, () => { const r = fn(); if (kind === 'write' && w.take('shelf-lost', tab)) throw new Error('connection reset'); return r; });
     };
     return {
-      get: (id: string) => go('read', () => { const x = this.data.get(id); return x ? { ...x } : null; }),
+      get: (id: string) => go('read', () => { const x = this.data.get(id); if (x) tab.box.read.push(x.text); return x ? { ...x } : null; }),
       put: (id: string, text: string, o?: { ifVersion?: string | null }) => go('write', () => { const x = this.data.get(id); if (o?.ifVersion !== undefined && (x?.version ?? null) !== o.ifVersion) return { ok: false as const, conflict: true as const }; const version = `v${++this.n}`; this.data.set(id, { text, version }); if (!/"try":/.test(text)) this.past.push(text); return { ok: true as const, version }; }),
       delete: (id: string, o?: { ifVersion?: string }) => go('write', () => { const x = this.data.get(id); if (x && o?.ifVersion !== undefined && x.version !== o.ifVersion) return { ok: false as const, conflict: true as const }; this.data.delete(id); }),
     };
@@ -106,12 +106,13 @@ export class Person {
   constructor(world: World, n: number, place: Place, strict?: boolean, byScreen?: boolean) { this.byScreen = byScreen; this.world = world; this.n = n; this.place = place; this.strict = strict; this.account = `c${n}`.repeat(32); this.other = `d${n}`.repeat(32); }
 }
 export class Box {
+  /** The backups this device was given to read, as they were, oldest first. */ read: string[] = [];
   n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldApp; version = 0; memory: MemoryJournalStore[] = [];
   /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** It was brought here with a file, and no folder was picked: its backups are saved by hand. */ byHand?: boolean; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number; /** The person has joined here once. */ been = false;
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };
-    this.copies = idb ? () => idbCopies('copies', PW, idb) : () => memoryCopies(this.copied); void this.rows.open(); this.paper.files = who.world.files(); who.world.node?.box(this);
+    this.copies = idb ? () => idbCopies('copies', PW, idb) : () => memoryCopies(this.copied); void this.rows.open(); { const f = this.paper.files = who.world.files(), get = f.get.bind(f); f.get = (k) => { const x = get(k); if (x) this.read.push(x); return x; }; } who.world.node?.box(this);
   }
   snap() { if (this.rows.status !== 'open') return; this.snaps.push(this.rows.snapshot()); if (this.snaps.length > 12) void this.snaps.shift().close(); }
   /** The power is cut: every tab dies, and the last writes of the store are gone. The journal and the second place asked for their writes to be on the disk. */
