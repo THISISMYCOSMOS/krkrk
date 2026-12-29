@@ -27,7 +27,7 @@ async function vote(choice: number) {
 }
 ```
 
-`providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `log`는 앱 것이에요.
+`providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `log`는 앱 것이에요. 문장은 이 컴퓨터의 언어가 한국어면 한국어, 아니면 영어예요. 서버는 영어인 때가 많으니, 정해 두려면 `lang: 'ko'`를 함께 주세요.
 
 ## 처음 한 번
 
@@ -42,7 +42,7 @@ async function vote(choice: number) {
 
 - 프로세스가 어느 순간에 죽어도, 다시 켜면 체인을 보고 끊긴 요청을 마저 저장해요.
 - 결과를 못 들은 요청을 다시 부르면 한 번 멈추고 말해요(`already-done`).
-- 백업이 `backupDir`에 있기 전에는 비공개 상태를 쓰는 요청을 보내지 않아요. 준비는 스스로 해요. 묻지 않아요. 폴더에는 `dir`마다 파일이 하나씩 생기고, 남의 파일은 읽기만 해요. 그래서 기계 여럿이 한 폴더를 쓰거나 동기화 프로그램이 폴더를 날라도 서로 덮어쓰지 않아요(I290). 안 쓰는 기계의 파일은 스스로 지우지 않아요.
+- 백업이 `backupDir`에 있기 전에는 어떤 요청도 보내지 않아요. 준비는 스스로 해요. 묻지 않아요. 폴더에는 `dir`마다 파일이 하나씩 생기고, 남의 파일은 읽기만 해요. 그래서 기계 여럿이 한 폴더를 쓰거나 동기화 프로그램이 폴더를 날라도 서로 덮어쓰지 않아요(I290). 안 쓰는 기계의 파일은 스스로 지우지 않아요.
 - 배포(`cg.deploy`), 관리 키 바꾸기(`replaceAuthority`), 이체(`transfer`), 여러 단계(`steps`)가 브라우저와 같아요. 쓰는 법은 [START-DETAILS](START-DETAILS.md)에 있어요.
 
 ## 다시 부르는 코드

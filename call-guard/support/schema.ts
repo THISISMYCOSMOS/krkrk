@@ -1,7 +1,8 @@
 // Support bundle schema (FINAL-PLAN 3 6, A3): ONE shape for `doctor --bundle` (producer 'cli') and the Lace test page's
 // "export log" (producer 'browser'). Pure TypeScript, no node:/DOM imports, so the browser page bundles it as is.
-// Nothing here can hold a password, a key or plaintext private state: entries are EntryInfo (no nextPrivateState),
-// and build() removes any forbidden key name and refuses a value that contains a caller-given secret string.
+// No password, key or plaintext private state is put in: entries are EntryInfo (no nextPrivateState), build() removes any forbidden key name, takes the
+// login and the query off the indexer's address, and refuses a text that holds a secret string the caller gave. What the caller puts into `extra` under
+// another name, and has not named as a secret, is not recognised.
 export const FORMAT = 'call-guard-support/1';
 
 const str = { type: 'string' } as const;
@@ -99,7 +100,9 @@ export function redact<T>(v: T): { value: T; dropped: number } {
 }
 
 /** Secret strings (the journal password, test markers) that appear anywhere in the text: [] means clean. */
-export const findSecrets = (text: string, secrets: readonly string[]): string[] => secrets.filter((s) => s.length > 0 && text.includes(s));
+export const findSecrets = (text: string, secrets: readonly string[]): string[] => secrets.filter((s) => s.length > 0 && (text.includes(s) || text.includes(JSON.stringify(s).slice(1, -1)))); // (as JSON writes it: a quote, a backslash)
+/** Web addresses in a text without what can be a secret in them: the login, the query, the fragment. For a message before it is cut: half an address is not recognised. */
+export const plainAddresses = (text: string): string => text.replace(/\b(?:https?|wss?):\/\/[^\s"'<>]+/gi, (a) => { try { const u = new URL(a); return `${u.protocol}//${u.host}${u.pathname}`; } catch { return '[an address]'; } });
 
 export interface BundleInput {
   producer: 'cli' | 'browser';
@@ -127,7 +130,7 @@ export function pickEntryInfo(e: any): Record<string, unknown> {
 export function buildBundle(i: BundleInput) {
   const { value: extra, dropped } = redact(i.extra ?? {});
   const out: Record<string, unknown> = {
-    format: FORMAT, producer: i.producer, exportedAt: (i.now ?? new Date()).toISOString(), version: i.version, network: i.network,
+    format: FORMAT, producer: i.producer, exportedAt: (i.now ?? new Date()).toISOString(), version: i.version, network: { ...i.network, ...(typeof i.network.indexer === 'string' ? { indexer: plainAddresses(i.network.indexer) } : {}) },
     entries: i.entries.map(pickEntryInfo), unreadable: (i.unreadable ?? []).map(({ key, error }) => ({ key, error })), environment: { checks: [...i.checks] }, redactions: dropped,
   };
   if (i.vault) out.vault = i.vault;

@@ -87,8 +87,15 @@ async function main() {
       for (const [what, f] of [['journal', () => j.get('k')], ['copies', () => c.get('k')], ['auto', () => a.get()]] as const) await assert.rejects(limit(f(), what), /did not open within/, what);
       silent = false; assert.equal(await limit(j.get('k'), 'journal'), null); assert.equal(await limit(c.get('k'), 'copies'), null);
       (await (j as any).db).close(); silent = true; await assert.rejects(limit(j.get('k'), 'journal again'), /did not open within/); silent = false; assert.equal(await limit(j.get('k'), 'journal again'), null);
+      const had = (globalThis as any).indexedDB; (globalThis as any).indexedDB = idb; const { deviceSecret } = await import('../vault/secret.ts'), { adviceForFailure, SAY, textOf } = await import('../start/advice.ts'); silent = true;
+      try {
+        const secret = deviceSecret('s'); for (const [what, f] of [['device secret', secret], ['journal', () => new IndexedDbJournalStore('j2', PW, idb).get('k')]] as const) {
+          const e = await limit(Promise.resolve().then(f as () => Promise<unknown>), what).then(() => assert.fail(what), (x) => x); for (const l of ['ko', 'en'] as const) assert.deepEqual([adviceForFailure(e, 'storage-unavailable', l).code, adviceForFailure(e, 'storage-unavailable', l).text], ['storage-unavailable', SAY.storeFailed[l]], `${what}: ${e}`);
+        }
+        silent = false; assert.equal(typeof await limit(Promise.resolve(secret()), 'the secret later'), 'string'); assert.equal(adviceForFailure(new Error('IndexedDB is not available'), 'storage-unavailable', 'en').text, textOf('storage-unavailable', 'en'), 'a window that keeps nothing: as before');
+      } finally { (globalThis as any).indexedDB = had; }
     } finally { globalThis.setTimeout = timers; }
-    ok('I432: a database that never answers is given up on after 10 s, in the journal, the copies and the record of the backup; the next use asks again; one that comes late is closed');
+    ok('I432: a database that never answers is given up on after 10 s, in the journal, the copies, the device secret and the record of the backup, and the person is told to reload, not to leave a private window; the next use asks again; one that comes late is closed');
   }
   process.exit(0);
 }

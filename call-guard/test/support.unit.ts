@@ -97,6 +97,15 @@ ok(validate({ ...cli, password: PW }).length > 0, 'unknown top-level key rejecte
 assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [], checks: [{ name: 'x', status: 'ok', detail: `leak ${M[0]}` }], secrets: M }), /forbidden string/); checks++;
 assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [], checks: [{ name: 'x', status: 'meh' as any, detail: '' }] }), /does not match/); checks++;
 
+// --- what else could be a secret: the login or the key in the indexer's address (also in the words of the error), a password with a quote in it
+{
+  const url = 'http://user:S3CRET-TOKEN@127.0.0.1:9/api/v4/graphql?apikey=S3CRET-KEY#S3CRET-END', b = await collectBundle({ journalDir: dir, password: PW, indexer: url }), text = JSON.stringify(b);
+  ok(!text.includes('S3CRET') && !text.includes('user:') && (b as any).network.indexer === 'http://127.0.0.1:9/api/v4/graphql', `no login, no query: ${JSON.stringify((b as any).network)}`);
+  const w = await browserBundle({ g: globalThis, callGuardVersion: 'x', entries: [], indexer: url }); ok((w as any).network.indexer === 'http://127.0.0.1:9/api/v4/graphql', 'the same from the page');
+  const plain = await collectBundle({ journalDir: dir, password: PW, indexer: 'http://127.0.0.1:9/api' }); ok((plain as any).network.indexer === 'http://127.0.0.1:9/api', 'an address without them stays as it is');
+  for (const pw of ['a "quoted" password 1', 'back\\slash password 1']) assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [], checks: [], extra: { config: { journalPass: pw } }, secrets: [pw] }), /forbidden string/, pw); checks++;
+}
+
 // --- end to end: the CLI script writes a file that validates and is clean
 const outFile = path.join(dir, 'bundle.json');
 const r = spawnSync(process.execPath, [path.join(here, '../support/cli.ts'), '--journal', dir, '--out', outFile], { env: { ...process.env, CALL_GUARD_PASSWORD: PW }, encoding: 'utf8' });

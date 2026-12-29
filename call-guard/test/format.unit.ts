@@ -33,6 +33,12 @@ test('what is written carries its number: the store, a journal entry and its tex
   assert.deepEqual([box.v, box.kdf], [3, 'pbkdf2-sha256']); assert.match(await seal.unseal(await seal.deriveKey(PW, readFileSync(path.join(dir, 'salt'), 'utf8').trim()), JSON.stringify(box)), /^cg2:/); rmSync(dir, { recursive: true, force: true });
   const f = await p.s.makeBackup(); assert.ok(f.ok); const outer = JSON.parse(await f.file.text()); assert.deepEqual([outer.format, outer.v, JSON.parse(outer.box).v], ['call-guard-backup', 2, 3]); const { payload } = await openBox(await f.file.text(), w.code) as any; assert.equal(payload.v, 2); assert.ok(payload.contracts.every((c: any) => c.points.every((x: any) => x.v === 2))); assert.match(payload.source.callGuard, /0\.2\.0$/); w.stop();
 });
+test('a journal entry of another form: the developer reads that another version wrote it, not that the password is wrong, and is not sent to discard()', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'cg-form-')), files = new FileJournalStore(dir, PW), key = 'k'.repeat(64); await files.create({ key, id: 'one', phase: 'built' } as any);
+  const f = path.join(dir, readdirSync(dir).find((x) => readFileSync(path.join(dir, x), 'utf8').startsWith('{'))!), k = await seal.deriveKey(PW, readFileSync(path.join(dir, 'salt'), 'utf8').trim()), text = await seal.unseal(k, readFileSync(f, 'utf8')); assert.match(text, /^cg2:/);
+  for (const other of [text.replace(/^cg2:/, 'cg9:'), text.replace(/^cg2:/, '')]) { writeFileSync(f, await seal.seal(k, other)); await assert.rejects(files.get(key), (e: any) => e instanceof JournalUnreadableError && /written by another version of call-guard/.test(e.message) && /password is right/.test(e.message) && !/wrong password|damaged file|removed with/.test(e.message)); }
+  await assert.rejects(new FileJournalStore(dir, `${PW} other`).get(key), /wrong password or damaged file/); rmSync(dir, { recursive: true, force: true });
+});
 test('a store of another form: the page does not start, and a page that is open stops at its next request; not one row changes', async () => {
   for (const v of [1, 3, 99, '2', undefined]) {
     const { w, p, scope } = await used(); await still(w, p.d); const h = await rows(p.d, scope).get('cg~vault'); await rows(p.d, scope).set('cg~vault', { ...h, v }); const was = await disk(w, p.d), n = w.all().length;
