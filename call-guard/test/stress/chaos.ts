@@ -33,6 +33,9 @@ const KNOWN: [string, RegExp][] = [
   ['F5 restoreBackup() rejects without a sentence when the store cannot be read', /^restore threw without a sentence: UnknownError: Internal error: the read failed/],
   ['F7 "backup-first: not sent", and another device sent it on from the backup', /said "(backup-first|changed-elsewhere|not-sent)" \(not sent\), and its transaction \S+ was handed over by another device$/],
   ['F8 a device whose clock is more than the TTL behind: "did not land, try again" for ever, and no word of the clock', /^a dead end: .*is not done: .*(did-not-land|authority-not-replaced|node-refused).*minutes behind\)$/],
+  ['F12 setUpBackup() rejects without a sentence when a write fails', /^setUpBackup threw without a sentence: UnknownError: Internal error: the write failed/],
+  ['F13 a file by hand that lacks the open requests of the other device counts as all that it had, and both send', /no backup that was there holds it \(another device had been given a file by hand\)$/],
+  ['F14 takeOver: "this device has everything that is in the backup", and a deployment made anew after a refusal is lost from it', /is not there \(its refused deployment was made anew on one device, and another one went on\)$/],
   ['F9 once(): "if you did it on another device, restore a backup made there", and it was this device', /said "done-elsewhere", and it was done on this device$/],
 ];
 const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)

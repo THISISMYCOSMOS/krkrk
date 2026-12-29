@@ -52,8 +52,9 @@ export class LockTable {
   private pump() { const shut = new Set<string>(); for (const q of [...this.queue]) { if (shut.has(q.name) || !this.fits(q.name, q.mode)) { shut.add(q.name); continue; } this.queue.splice(this.queue.indexOf(q), 1); q.go(); if (q.mode === 'exclusive') shut.add(q.name); } }
   gone(tab: Tab) { for (const [n, h] of this.names) { const left = h.filter((x) => x.tab !== tab); if (left.length) this.names.set(n, left); else this.names.delete(n); } this.queue = this.queue.filter((q) => q.tab !== tab); this.pump(); }
   for(tab: Tab): LockManagerLike {
-    return {
+    const locks: LockManagerLike = {
       request: async (name: string, o: any, cb: any): Promise<any> => {
+        if (here.getStore()?.tab !== tab) return here.run({ tab }, () => (locks as any).request(name, o, cb)); // (the story read an answer, and the page goes on from there: it is that page's work)
         if (tab.dead) return never(); const mode = o.mode ?? 'exclusive'; let lose!: (e: Error) => void; const lost = new Promise<never>((_, no) => { lose = no; }); lost.catch(() => {}); const me = { tab, mode, lose };
         const take = () => { this.names.set(name, [...this.names.get(name) ?? [], me]); };
         if (o.steal) { for (const x of this.names.get(name) ?? []) x.lose(Object.assign(new Error('The lock was stolen by another request.'), { name: 'AbortError' })); this.names.delete(name); take(); }
@@ -63,7 +64,7 @@ export class LockTable {
         try { return await Promise.race([cb({ name, mode }), lost]); } finally { if (!tab.dead) { const h = (this.names.get(name) ?? []).filter((x) => x !== me); if (h.length) this.names.set(name, h); else this.names.delete(name); this.pump(); } }
       },
       query: async () => ({ held: [...this.names].flatMap(([name, h]) => h.map(({ mode }) => ({ name, mode }))) }),
-    } as LockManagerLike;
+    } as LockManagerLike; return locks;
   }
 }
 
@@ -121,6 +122,7 @@ export class Tab {
   kill(why = 'closed') { if (this.dead) return; this.dead = true; void why; this.box.locks.gone(this); this.box.tabs = this.box.tabs.filter((t) => t !== this); try { void this.s?.stop(); } catch { /* it is dead */ } this.death(); }
   /** One await that reaches the outside. look: it reads nothing that can fail. */
   async do_<T>(place: string, kind: 'read' | 'write' | 'look', fn: () => T | Promise<T>, what = place): Promise<T> {
+    if (here.getStore()?.tab !== this) return here.run({ tab: this }, () => this.do_(place, kind, fn, what));
     await this.step(`${what}`); const w = this.world;
     const slow = kind !== 'look' && place !== 'shelf' ? w.take('io-slow', this, place) : undefined; if (slow) { await wait(slow.x!); if (this.dead) await never(); }
     if (kind === 'read' && w.take('io-read', this, place)) throw eio('read');
