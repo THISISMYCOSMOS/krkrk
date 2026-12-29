@@ -25,7 +25,7 @@ interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
 const G = 'src/guard.ts', Q = 'src/core/request.ts', P = 'src/patch.ts', X = 'start/index.ts', S = 'start/steps.ts';
-const A = 'src/core/account.ts', H = 'start/spelling.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts', K = 'src/core/codec.ts';
+const A = 'src/core/account.ts', E = 'portable/import.ts', C = 'src/core/decide.ts', D = 'start/deploy.ts', V = 'vault/vault.ts', N = 'start/version.ts', K = 'src/core/codec.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -67,8 +67,6 @@ const MUTATIONS: Mutation[] = [
     "H(['call-guard steps', accountText(vault.scope),", "H(['call-guard steps', vault.scope,"),
   one('S9', 'I232', 'spelling.unit open', "비공개 상태 없는 요청을 표기가 다르다고 남의 것으로 봄", C,
     " && !(e.privateStateId === '' && sameScope(e.scope, scope))", ""),
-  one('S10', 'I180', 'situations.more.unit b.adopt.p-spell', "예전 저장소를 지금 표기로만 찾음", 'start/adopt.ts',
-    "for (const accountId of d.accountIds)", "for (const accountId of d.accountIds.slice(0, 1))"),
   one('A1', 'I233', 'given.unit I233', "계약을 세션의 키로 찾음", X,
     "find({ ...ofContract(providers, spec.providers),", "find({ ...providers,"),
   one('A2', 'I233', 'given.unit I233', "요청을 세션의 키로 만듦", G,

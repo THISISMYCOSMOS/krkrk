@@ -1,6 +1,6 @@
 // I248, I249: as it comes, a request goes only once the place of the backups has taken the envelope that holds it, also the hundredth on one contract. What it costs, what
 // a person reads and presses when the place takes nothing, and that nobody is stopped for a reason that is not one. (strict: false, the store down in each step: backup-first.unit.ts M4,
-// together.unit.ts 8 and 10; random histories: backup-two.prop.ts g.)
+// together.unit.ts 8 and 9; random histories: backup-two.prop.ts g.)
 //   node test/strict.unit.ts
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';

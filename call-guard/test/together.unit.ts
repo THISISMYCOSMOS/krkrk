@@ -1,4 +1,4 @@
-// The features of 0.2.0 together, with backup: 'first' (I160-I166 with I171-I173, I180-I189): a payment, steps, adopted data, a deployment and a key change whose
+// The features of 0.2.0 together, with backup: 'first' (I160-I166 with I171-I173, I180-I189): a payment, steps, a deployment and a key change whose
 // envelope has to be in its place before the wallet has the bytes. What is asked every time: did anything go that was in no envelope, did anybody get a thing
 // twice, and does a sentence say more than what happened? Scene by scene, then the process killed before every one of its writes with the device lost after it.
 //   node test/together.unit.ts [<n> | <from>-<to>]   (some of the scenes; npm test runs the last two, which cut at every write, in processes of their own)
@@ -176,17 +176,8 @@ await scene(async () => {
   return 'steps while the store does not answer: the first one is not sent and is not taken for one that is on its way; with private state and strict: false they go as any later request does, and the notice says what is missing';
 });
 
-// ---- 9. data moved from the store the app used before, then the first call
-await scene(async () => {
-  const w = new Together(), s = await w.open(), key = { tag: 'schnorr', value: 'ab'.repeat(32) }; let asked = 0; const j = await s.join(SPEC, { adopt: async () => { asked++; return { state: { votes: 41, secret: 'old' }, signingKey: key, journal: null }; } }); assert.ok(j.ok); if (!j.ok) throw 0; await until('the notice', () => s.notices.at(-1) === 'backup-missing');
-  const c = j.contract, r = plain(await c.callTx.reveal(1n)); assert.equal(said(r), STOPPED); assert.equal(sent(w.io).length, 0); const code = await w.p.ready(s); assert.equal(said(await c.callTx.reveal(1n)), 'ok'); const [{ text }] = w.went; s.stop();
-  w.p.shelf.data.set([...w.p.shelf.data.keys()][0], { text, version: 'then' }); const b = await w.other(code); assert.ok(b.r.ok); const bs: any = await b.s.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId); assert.deepEqual([bs.votes, bs.secret, asked], [42, 'old', 2], 'asked at the join, and once by the press that went (I344)'); assert.deepEqual(await b.s.vault.getSigningKey(SPEC.contractAddress as any), key); b.s.stop();
-  // moved on two devices, each from the old store: one history
-  const v = new Together(), adopt = async () => ({ state: { votes: 7, secret: 'x' }, signingKey: key, journal: null }), one = await v.open(), c1 = await one.join(SPEC, { adopt }), vcode = await v.p.ready(one); assert.ok(c1.ok); if (!c1.ok) throw 0; assert.equal(said(await c1.contract.callTx.reveal(1n)), 'ok'); await wait(30); const two = await v.open(new (v.d.constructor as any)(v.bank)); assert.ok((await two.join(SPEC, { adopt })).ok); const back = await two.restoreBackup(null, vcode); assert.ok(back.ok, back.advice.code); assert.equal(((await two.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId)) as any).votes, 8); one.stop(); two.stop();
-  return 'data that was moved in: the first call waits for its backup, and the envelope brings the moved state and signing key to another device; moved on two devices, the backup of the one that went on is newer';
-});
 
-// ---- 10. the wallet's one line, with everything in it
+// ---- 9. the wallet's one line, with everything in it
 await scene(async () => {
   for (const [mode, all5] of [['up', true], ['goes away', true], ['away', true], ['goes away', false], ['away', false]] as const) { // goes away: while the first window is open; all5: every one waits for its envelope, else (strict: false) the call goes
     const w = new Together(); if (!all5) w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, waitMs: 3_000, fileMs: 3_000 } }; const keys = new Contracts(w.io), signing = { tag: 'schnorr', value: 'fe'.repeat(32) }; keys.at.set(SPEC.contractAddress, { key: nameOf(signing), counter: 0n }); const windows = new Windows();
@@ -203,7 +194,7 @@ await scene(async () => {
   return 'a payment, a call, a deployment, a key change and another payment pressed at once: one window at a time, all five go; when the store goes away meanwhile all five (strict: false: all but the call) end at their envelope, the line goes on, and each goes when it is pressed again; away before: those open no window';
 });
 
-// ---- 11. which sentence comes first: the backup, then the wallet
+// ---- 10. which sentence comes first: the backup, then the wallet
 await scene(async () => {
   for (const what of ['call', 'deploy'] as const) {
     const w = new Together(); let dust = 0n, asked = 0, built = 0; const wallet = { getConnectionStatus: async () => ({ status: 'connected', networkId: 'undeployed' }), getDustBalance: async () => { asked++; return { balance: dust, cap: dust }; } }; const s = await w.open(undefined, { opts: { wallet: wallet as any }, hooks: { nextState: (x: any) => { built++; return { ...x, votes: x.votes + 1 }; } } }), c = await room(s, { fresh: true }), press = (): Promise<any> => (what === 'call' ? c.callTx.reveal(1n) : s.deploy(DEPLOY)), n = w.a.made.size;
@@ -213,7 +204,7 @@ await scene(async () => {
   return 'no backup and no DUST: a call and a deployment say first that a backup is needed, with its button, then (before the proof) that the wallet has no DUST, and then go; never both, and never the button for what the wallet lacks';
 });
 
-// ---- 12. the signing key of a contract
+// ---- 11. the signing key of a contract
 await scene(async () => {
   const w = new Together(); w.more = QUICK; const keys = new Contracts(w.io), signing = { tag: 'schnorr', value: 'fe'.repeat(32) }; keys.at.set(SPEC.contractAddress, { key: nameOf(signing), counter: 0n }); const s = await w.open(undefined, { more: { authority: keys.tools() } }), spec = { contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract }; await room(s, { fresh: true });
   const first = plain(await s.replaceAuthority(spec)); assert.equal(said(first), STOPPED); assert.ok(first.setUp); assert.equal(keys.made.size, 0, 'nothing was made'); const code = await w.p.ready(s); await wait(30); const nexts = async () => (await s.vault.list()).entries.filter((e) => e.privateStateId.startsWith(NEXT_KEY)).length;
@@ -223,7 +214,7 @@ await scene(async () => {
   return 'replaceAuthority(): stopped without a backup, not sent while the store is away and nothing said to be on its way; the envelope at the hand-over brings the new key to another device';
 });
 
-// ---- 13. a payment and steps under way, taken over
+// ---- 12. a payment and steps under way, taken over
 await scene(async () => {
   for (const plainly of [false, true]) for (const lands of [true, false]) {
     const w = new Together(); const s = await w.open(undefined, { more: { timing: { waitMs: 60 } } }), code = await w.p.ready(s), c = await room(s, { fresh: true, plain: plainly }); await assert.rejects(c.steps(NAME, { ...THREE, claimItem: async () => { throw new Error('stop'); } })); w.later(); assert.equal(said(await pay(s)), 'waiting checking again'); assert.equal(said(await c.steps(NAME, THREE)), '2: waiting checking'); await wait(40); s.stop();
@@ -240,7 +231,7 @@ await scene(async () => {
   return 'a payment and steps under way: the device that goes on tells of both and finishes each once, and so does the first one when it takes over again; also through setUpBackup(), and when only a part of a backup came in';
 });
 
-// ---- 14. killed before every one of its writes, and the device is lost
+// ---- 13. killed before every one of its writes, and the device is lost
 await scene(async () => {
   const lines: string[] = [];
   for (const paper of [false, true]) for (const when of ['now', 'never'] as const) {

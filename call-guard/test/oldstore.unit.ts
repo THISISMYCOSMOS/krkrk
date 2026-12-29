@@ -1,38 +1,21 @@
-// I347: this device's store has the contract, or does not, and the store of the app before (join({ adopt })) was never looked at: a restore, a key replacement or a
-// backup came first. Nothing of the old store is passed over without a word, and no sentence sends the person to another device for what lies on this one.
+// I347: a key replacement of a contract this device never had says so, and does not name another device that would have replaced the key. A backup before the first join says to open the data first.
 // And a backup file the app made with the pieces, under a password of its own, is opened by that password.
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { Device, chainOf, memoryWorld } from './deploy.fixture.ts';
-import { Contracts, nameOf } from './authority.fixture.ts';
+import { Contracts, drawKey, nameOf } from './authority.fixture.ts';
 import { ADDR } from './start.fixture.ts';
-import { OF, oldApp } from './oldapp.fixture.ts';
 import { exportBackup, fromVault } from '../portable/index.ts';
 
+const OF = { contractAddress: ADDR, privateStateId: 'voter', compiledContract: {} } as any;
 let red = 0; const scene = async (run: () => Promise<void>) => { try { await run(); } catch (e) { red++; console.log(`RED ${String((e as Error).stack).split('\n').filter((l) => l.trim()).slice(0, 14).join('\n    ')}`); } };
 let n = 0; const ok = (what: string) => { n++; console.log(`ok  ${what}`); };
 const votes = async (s: any) => (await s.vault.forContract(ADDR).get('voter'))?.votes, keyOf_ = async (s: any) => nameOf(await s.vault.getSigningKey(ADDR));
 
 await scene(async () => {
-  const io = memoryWorld(), o = oldApp(io), chain = new Contracts(io); chain.at.set(ADDR, { key: nameOf(o.key), counter: 0n }); const s: any = await new Device(io).open({}, { authority: chain.tools() } as any), spec = { contractAddress: ADDR, compiledContract: {} } as any;
-  const r = await s.replaceAuthority(spec); assert.equal(r.ok, false); assert.equal(r.advice.code, 'authority-elsewhere'); assert.match(r.advice.text, /open it first|먼저 열고/); assert.match(String(r.error), /adopt/); assert.equal(chain.now(ADDR).key, nameOf(o.key));
-  assert.ok((await s.join(OF, { adopt: o.adopt })).ok); assert.ok((await s.replaceAuthority(spec)).ok); s.stop(); ok('replaceAuthority() before the first join says to open the contract first, and works after it');
-});
-
-for (const which of ['here', 'old'] as const) await scene(async () => {
-  const io = memoryWorld(), a: any = await new Device(io).open(), j = await a.joinAsNew(OF, { votes: 0, secret: 's' }); await j.contract.callTx.vote(1n); const b = await a.makeBackup(); a.stop();
-  const o = oldApp(io); await o.call('vote', [2n]); await o.call('vote', [3n]); const chain = new Contracts(io); chain.at.set(ADDR, { key: nameOf(o.key), counter: 0n });
-  const d = new Device(io), s: any = await d.open({}, { authority: chain.tools() } as any); assert.ok((await s.restoreBackup(b.file, b.code)).ok); const k = await s.join(OF, { adopt: o.adopt });
-  assert.equal(k.ok, false, 'the old store was passed over without a word'); assert.equal(k.advice.code, 'changed-elsewhere'); assert.equal(await votes(s), 1);
-  const c = await k.choose(which); assert.ok(c.ok, c.advice?.text); assert.equal(await votes(s), which === 'old' ? 2 : 1); assert.equal(await keyOf_(s), nameOf(o.key), 'the key the contract takes'); s.stop();
-  const again: any = await (await d.died()).open({}, { authority: chain.tools() } as any); assert.ok((await again.join(OF, { adopt: o.adopt })).ok, 'asked once'); assert.equal(await votes(again), which === 'old' ? 2 : 1); again.stop();
-  ok(`restored before the first join({ adopt }): the two are shown, the person says '${which}', once`);
-});
-
-await scene(async () => {
-  const io = memoryWorld(), a: any = await new Device(io).open(), j = await a.joinAsNew(OF, { votes: 0, secret: 's' }); await j.contract.callTx.vote(1n); const b = await a.makeBackup(); a.stop();
-  const o = oldApp(io); o.state = await (async () => ({ votes: 1, secret: 's' }))(); const s: any = await new Device(io).open(); assert.ok((await s.restoreBackup(b.file, b.code)).ok);
-  assert.ok((await s.join(OF, { adopt: o.adopt })).ok); s.stop(); ok('the same data in both: nothing is asked');
+  const io = memoryWorld(), chain = new Contracts(io), had = drawKey(); chain.at.set(ADDR, { key: nameOf(had), counter: 0n }); const s: any = await new Device(io).open({}, { authority: chain.tools() } as any), spec = { contractAddress: ADDR, compiledContract: {} } as any;
+  const r = await s.replaceAuthority(spec); assert.equal(r.ok, false); assert.equal(r.advice.code, 'authority-elsewhere'); assert.match(r.advice.text, /restore a backup file made on the device/); assert.equal(chain.now(ADDR).key, nameOf(had)); assert.equal(await s.vault.getSigningKey(ADDR), null);
+  s.stop(); ok('replaceAuthority() of a contract this device never had says to restore a backup, and changes nothing');
 });
 
 await scene(async () => {

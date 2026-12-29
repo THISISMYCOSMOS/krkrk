@@ -156,18 +156,6 @@
   ]
  },
  {
-  "id": "Z8",
-  "rule": "I344",
-  "name": "예전 앱의 잠금을 잡지 않음",
-  "patches": [
-   {
-    "file": "start/beside.ts",
-    "from": "if (i === all.length) {",
-    "to": "if (i >= 0) {"
-   }
-  ]
- },
- {
   "id": "Z12",
   "rule": "I346",
   "name": "참여가 읽기 실패를 문장 없이 던짐",

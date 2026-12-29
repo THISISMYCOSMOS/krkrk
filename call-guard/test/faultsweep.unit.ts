@@ -18,7 +18,6 @@ import { rawVault } from './start.fixture.ts';
 import { Paper } from './backup-first.fixture.ts';
 import { ACTS, KEY, OTHER, PLAIN, PayDevice, SPEC, block, codeOf, edit, expire, sentence, textCode, until, wait, type Act, type Page } from './situations.fixture.ts';
 import { X } from './situations.x.ts';
-import { adopting, oldAppOf } from './situations.old.ts';
 import { bare, fakeFind } from './start.fixture.ts';
 
 const [side = 'browser', ...words] = process.argv.slice(2), asked = words.join(' '), CASE = process.env.CASE ?? (/ \| \d+$/.test(asked) ? asked : undefined), ONLY = CASE ? '' : asked, NODE = side === 'node', ALL = !!process.env.ALL, SEED = Number(process.env.SEED ?? 1), FEW = Number(process.env.FEW ?? (!ONLY ? 1 : process.env.MUTANT ? 1e6 : 2));
@@ -101,10 +100,6 @@ const OPS: Op[] = [
     const key = await x.key(); x.p = await x.w.again(x.p); const j = await x.p.s.join(SPEC); assert.ok(j.ok, `join after it: ${(j as any).advice?.code}`); if (j.ok) x.p.c = j.contract; if (key) assert.equal(await x.key(), key, 'the signing key is another one');
     x.w.code = await x.w.p.ready(x.p.s); assert.equal((await x.press()).ok, true); await x.end();
   } },
-  { name: 'adopt', prep: async (x) => { x.p = await x.w.page(undefined, {}); x.w.code = await x.w.p.ready(x.p.s); return { state: { votes: 0, secret: 's' }, signingKey: KEY, journal: null }; }, run: async (x, old) => { const j = await x.p.s.join(SPEC, { adopt: async () => old }); if (!j.ok) sentence(j.advice); return j; }, after: async (x, _r, old) => {
-    x.calm(); const j = await x.p.s.join(SPEC, { adopt: async () => old }); assert.ok(j.ok, `once more: ${(j as any).advice?.code}`); x.p = await x.w.again(x.p); const k = await x.p.s.join(SPEC, { adopt: async () => old }); assert.ok(k.ok, `next page: ${(k as any).advice?.code}`); if (k.ok) x.p.c = k.contract;
-    assert.equal(await x.key(), KEY.value, 'the signing key is another one than the old one'); assert.equal((await x.press()).ok, true); await x.end();
-  } },
   { name: 'exportBackup', prep: async (x) => { await x.start(); await x.press(); }, run: (x) => x.p.s.makeBackup(), after: async (x, r) => {
     x.calm(); if (!r.ok) r = await x.p.s.makeBackup(); assert.ok(r.ok, `once more: ${r.advice.code}`); const key = await x.key(), d = new PayDevice(x.w.bank), q = await x.w.page(d, {}), b = await q.s.restoreBackup(await r.file.text(), r.code); assert.ok(b.ok, `the file on another device: ${b.advice.code}`);
     assert.equal((await x.secret(q))?.votes, 1, 'the state in the file'); assert.equal(await x.key(q), key, 'the key in the file');
@@ -131,10 +126,6 @@ const OPS: Op[] = [
   } },
   { name: 'setUpBackup', prep: async (x) => { x.p = await x.w.page(undefined, {}); await x.a.prep(x.w, x.p, true); }, run: (x) => x.p.s.setUpBackup(), after: async (x, r) => { x.calm(); if (r.ok) assert.ok(x.w.p.shelf.text, 'said to be ready, and nothing is there'); x.w.code = await x.w.p.ready(x.p.s); await getsOn(x, { ok: false, opened: true }); } },
   // ---- what two of the rules have to do with each other (docs/fixes/merge3.md)
-  // I344: the app as it was before is open beside this page and has sent this very request: under way, or done and gone from its journal
-  ...(['under way', 'done'] as const).map((is): Op => ({ name: `press beside the old app, ${is}`, row: 'call', prep: async (x) => {
-    x.p = await x.w.page(undefined, {}); x.w.code = await x.w.p.ready(x.p.s); const o = await oldAppOf(x, KEY); await o.call('vote', [9n]); adopting(x, o); await x.a.prep(x.w, x.p, false); if (is === 'done') await o.call('reveal', [1n]); else await o.lose('reveal', [1n]);
-  }, run: pressed, true: ['changed-elsewhere'], after: async (x, r) => { assert.equal(r.ok, false, 'it went a second time'); await wait(50); assert.equal(x.sum(), 1); x.calm(); const again = await pressed(x); assert.equal(again.ok, false); assert.equal(x.sum(), 1, 'at the next press'); } })),
   // I352: the same request in two tabs; the second one is told how the first one ended, also when the disk did not answer meanwhile, and gets on by what it hears
   ...['call', 'plain', 'batch', 'deploy', 'key', 'steps', 'pay'].map((row): Op => ({ name: `two tabs ${row}`, row, prep: async (x) => { await x.start(); const b = await x.w.page(x.p.d, {}); await x.a.prep(x.w, b, false); let go!: () => void; x.f.prove = new Promise<void>((r) => { go = r; }); const first = x.a.press(x.w, x.p, 1); await wait(20); return { b, go, first, n: b.s.rows.length }; },
     run: async (x, c) => { const r = await x.a.press(x.w, c.b, 1); c.go(); x.f.prove = undefined; const f = await c.first; if (f.advice) sentence(f.advice); await wait(400); return r; }, true: row === 'pay' ? ['previous-done', 'did-not-land' /* nothing of it went: after() counts */, 'wallet-refused' /* payRefused: "… or it was stopped right before it went" */] : ['previous-done'],

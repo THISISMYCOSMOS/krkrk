@@ -24,7 +24,7 @@ interface Mutation { id: string; name: string; rule: string; patches: Patch[]; t
 
 const G = 'src/guard.ts', NEVER = 'src/chain/never.ts', IX = 'src/chain/indexer.ts', CON = 'start/connect.ts', ACC = 'start/account.ts', NODE = 'start/nodesays.ts', B = 'start/backup.ts', P = 'start/place.ts', F = 'start/autofile.ts', S = 'start/index.ts', M = 'portable/import.ts', T = 'start/transfer.ts';
 const one = (id: string, rule: string, name: string, tests: string[], file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.map((t) => `test/${t.includes('.') ? t : `${t}.unit`}.ts`), patches: [{ file, from, to }] });
-const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'], OLDJ = ['oldjournal'], AD = 'start/adopt.ts';
+const REPLICAS = ['replicas'], SHAPES = ['lace-shapes'], LATE = ['lace-late'], NEXT = ['next'], ASK = ['unanswered'], READY = ['ready'];
 const STILL = ['still'], OLDER = ['older'], IN = 'src/chain/still.ts';
 const CORE = ['core'], IDB = 'src/journal/indexeddb.ts';
 
@@ -76,14 +76,6 @@ const MUTATIONS: Mutation[] = [
   // I260: one press tells of one landing
   one('L40', 'I260', '남은 착지가 몇인지 안 말함', ['told'], G, "?? newest[0];\n    if (s && held()) {", "?? newest[0]; newest.length = 0;\n    if (s && held()) {"),
   // I280: the journal of the app before
-  one('L41', 'I280', '옛 일지를 빠뜨린 것을 그냥 지나감', OLDJ, AD, "if (!('journal' in old) || (", "if ('journal' in old && ("),
-  one('L42', 'I280', '못 읽는 옛 항목을 지나감', OLDJ, AD, "if (!n && !bad) return null;", "if (!n) return null;"),
-  one('L43', 'I280', '다른 이름(scope)으로 적힌 옛 요청을 말없이 지나감', OLDJ, AD, "l.entries.filter((e) => e.contractAddress.toLowerCase() === address)", "l.entries.filter((e) => e.contractAddress.toLowerCase() === address && (e.scope === undefined || d.accountIds.includes(e.scope)))"),
-  one('L44', 'I280', '데이터를 옮긴 다음에야 옛 요청을 봄', OLDJ, AD, "const no = none && !old.journal ? null : await inTheWay(d, address, old, d.waitMs); if (no) return no;", ""),
-  one('L45', 'I280', '옛 일지를 못 읽었는데 비었다고 봄', OLDJ, AD, "return gone ? null : no(true, 'the old journal cannot be read', error);", "void gone; void error; return null;"),
-  one('L46', 'I280', '옛 요청이 남았는데 "처음 참여"로 지나감', OLDJ, S, "      initialPrivateState = asPressed(initialPrivateState); const open = untaken.get(whose(spec)) ?? await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {", "      const open = await deploying(spec); if (open) return open;\n      if (spec.privateStateId === undefined) {"),
-  one('L47', 'I280', '비공개 상태 없는 계약의 옛 요청을 안 봄', OLDJ, S, "if (spec.privateStateId === undefined) { const no = await inOld(); if (no) return no;", "if (spec.privateStateId === undefined) {"),
-  one('L48', 'I280', '다음에 열 때는 옛 일지를 안 봄 (그사이 예전 앱을 썼어도)', OLDJ, S, "      { const no = await inOld(); if (no) return no; }\n", ""),
   // I262, I263, I264: the pieces, and a folder that computers share
   one('L49', 'I262', 'scopeNow가 없는 것을 말하지 않음 (Node)', ['pieces'], 'src/index.ts', "  sayNoScopeNow(opts);\n", ""),
   one('L50', 'I262', 'scopeNow가 없는 것을 말하지 않음 (브라우저)', ['pieces'], 'src/browser.ts', "  sayNoScopeNow(opts);\n", ""),
@@ -227,12 +219,6 @@ const MUTATIONS: Mutation[] = [
     'opts.chain ? limited(opts.chain, Math.max(lookupMs, CHAIN_MS))', 'opts.chain ? opts.chain'),
   one('Z5', 'I343', '앞에서 기다린 동안 줄이 안 옴', ['noanswer'], 'start/waits.ts',
     '}, d.stallMs); (t as', '}, 1e9); (t as'),
-  one('Z6', 'I344', '누를 때 예전 앱의 일지를 다시 보지 않음', ['beside'], 'start/beside.ts',
-    'const n = await open(at, old); if (n) throw inTheWay(n); };', 'const n = await open(at, old); void n; };'),
-  one('Z7', 'I344', '바이트를 넘기기 바로 전에는 예전 일지를 안 봄', ['beside'], 'src/guard.ts',
-    'if (opts.lastLook) await before.or(opts.lastLook(entry));', 'if (opts.lastLook) void 0;'),
-  one('Z8', 'I344', '예전 앱의 잠금을 잡지 않음', ['beside'], 'start/beside.ts',
-    'if (i === all.length) {', 'if (i >= 0) {'),
   one('Z9', 'I345', '단계 안에서 다른 계약을 부르는 것을 막지 않음', ['steps.two.unit'], 'start/steps.ts',
     'if (own || !turns.size) return null; if (inside)', 'if (own || turns.size >= 0) return null; if (inside)'),
   one('Z10', 'I346', '앱의 처리 함수가 거절한 Promise를 받지 않음', ['quiet'], 'start/soon.ts',
@@ -241,10 +227,26 @@ const MUTATIONS: Mutation[] = [
     'const add: News[\'gone\'] = [...owedNews, ', 'const add: News[\'gone\'] = ['),
   one('Z12', 'I346', '참여가 읽기 실패를 문장 없이 던짐', ['quiet'], 'start/index.ts',
     'return await kept().catch((error): JoinResult => ({ ok: false, advice: joinAdvice(error), error })) ??', 'return await kept() ??'),
-  one('Z13', 'I347', '복구를 먼저 한 기기에서 예전 저장소를 말없이 지나감', ['oldstore'], 'start/adopt.ts',
-    'if (!taken && m.root.startsWith(`${vault.vaultId}.`)) return null;', 'if (!taken) return null;'),
   one('Z14', 'I347', '파일의 비밀번호를 복구 코드의 오타라고 함', ['oldstore'], 'start/backup.ts',
     'own = drawn === null && !opened &&', 'own = false && drawn === null && !opened &&'),
+  one('Z15', 'I388', '예전 저장소를 보고도 시작함 (브라우저)', ['before'], 'start/index.ts',
+    'if (old.length) throw', 'if (false) throw'),
+  one('Z16', 'I388', '예전 저장소를 보고도 시작함 (Node)', ['before'], 'start/node.ts',
+    'if (names.length) {', 'if (false) {'),
+  one('Z17', 'I388', 'midnight-js가 스스로 쓰는 이름을 안 봄', ['before'], 'start/older.ts',
+    '...new Set([MIDNIGHT, ...(o.oldStores ?? [])])', '...new Set([...(o.oldStores ?? [])])'),
+  one('Z18', 'I389', 'startAsNewBeside에 무엇이든 있으면 다 지나감', ['before'], 'start/older.ts',
+    '!o.startAsNewBeside?.includes(n)', '!o.startAsNewBeside?.length'),
+  one('Z19', 'I389', '이름 목록이 아닌 값을 말없이 받음', ['before'], 'start/older.ts',
+    "if (o[k] !== undefined && !(Array", "if (false && !(Array"),
+  one('Z20', 'I390', '답이 없는 예전 저장소를 비었다고 봄', ['before'], 'start/older.ts',
+    'timer = setTimeout(() => end(true), LOOK_MS)', 'timer = setTimeout(() => end(false), LOOK_MS)'),
+  one('Z21', 'I390', '열리지 않는 예전 저장소를 비었다고 봄', ['before'], 'start/older.ts',
+    'r.onerror = () => end(there);', 'r.onerror = () => end(false);'),
+  one('Z22', 'I390', '보기만 한 사람도 막음 (암호의 메모를 데이터로 셈)', ['before'], 'start/older.ts',
+    'q.result.some((k) => !NO_DATA.test(text(k)))', 'q.result.length > 0'),
+  one('Z23', 'I390', 'Node: 읽을 수 없는 폴더를 없다고 봄', ['before'], 'start/files.ts',
+    "return e?.code !== 'ENOENT';", 'return false;'),
 ];
 
 

@@ -50,10 +50,9 @@ ok('an app that keeps the keys it got first: the wallet itself is asked, before 
   await assert.rejects(accountNow({ scope: ACCOUNT, networkId: 'x', provider: { getCoinPublicKey: () => OTHER } })('start'), AccountChangedError); assert.equal(await accountNow({ scope: ACCOUNT, networkId: 'x', provider: { getCoinPublicKey: () => ShieldedCoinPublicKey.codec.encode('x', new ShieldedCoinPublicKey(Buffer.from(ACCOUNT, 'hex'))).asString() } })('hand-over'), ACCOUNT, 'the same key written the other way');
   ok('one question in vain a press, and none for the store');
 }
-{ // what is no request: joining, moving in, the app's own transactions; and what was under way for the old account ends there
+{ // what is no request: joining, the app's own transactions; and what was under way for the old account ends there
   const w = new World(), p = await w.page(undefined, fixed); p.f.account = OTHER; for (const j of [await p.s.join(SPEC), await p.s.joinAsNew(SPEC, { votes: 0, secret: 's' })]) { assert.ok(!j.ok); assert.equal(j.advice.code, 'other-account'); } p.f.account = ACCOUNT;
-  const j = await p.s.join(SPEC, { adopt: async () => { p.f.account = OTHER; return { state: { votes: 9, secret: 'of the other account' }, signingKey: null, journal: null }; } }); assert.ok(!j.ok); assert.equal(j.advice.code, 'other-account', 'switched while the app read its old store'); assert.equal((await p.s.vault.list()).entries.length, 0);
-  await assert.rejects(async () => p.s.providers.walletProvider.balanceTx({}), AccountChangedError); w.stop();
-  const x = await start(); x.w.waitMs = 60; await x.cut('after'); x.p = await x.w.again(x.p, fixed); x.f.account = OTHER; await x.p.s.recover(); await x.end(); x.w.stop(); ok('joining, moving in and the app\'s own transactions are stopped too; what is under way is settled for its own account');
+  p.f.account = OTHER; await assert.rejects(async () => p.s.providers.walletProvider.balanceTx({}), AccountChangedError); w.stop();
+  const x = await start(); x.w.waitMs = 60; await x.cut('after'); x.p = await x.w.again(x.p, fixed); x.f.account = OTHER; await x.p.s.recover(); await x.end(); x.w.stop(); ok('joining and the app\'s own transactions are stopped too; what is under way is settled for its own account');
 }
 console.log(`account: ${passed} ok`); process.exit(0);

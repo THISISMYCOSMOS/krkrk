@@ -39,7 +39,6 @@ const OPS: Record<string, Op> = {
   pay: { points: ['getShieldedAddresses', 'makeTransfer', 'submitTransaction', 'paidIn', 'observe', 'genesis'], press: ({ s }) => s.transfer({ paymentId: 'order-1', outputs: [{ kind: 'unshielded', type: NIGHT, value: 5n, recipient: 'mn_addr_undeployed1bob' }] }), adds: 1 },
   key: { points: ['getShieldedAddresses', 'now', 'nameOf', 'draw', 'replace', 'balanceTx', 'submitTx', 'observe', 'genesis'], prep: async (p, x) => { await joined(p, x); x.chain.at.set(ADDR, { key: nameOf(await p.s.vault.getSigningKey(ADDR as any)), counter: 0n }); }, press: ({ s }) => s.replaceAuthority({ compiledContract: {}, contractAddress: ADDR }), adds: 1 },
   join: { points: ['find', 'queryContractState', 'getShieldedAddresses', 'genesis'], prep: joined, press: ({ s }) => s.join(J), adds: 0, ends: true },
-  'join({ adopt })': { points: ['adopt', 'find'], press: (p) => p.s.join(J, { adopt: p.via('adopt', async () => ({ state: { votes: 0, secret: 's' }, signingKey: null, journal: null })) }), adds: 0, ends: true },
   'join({ migrate })': { points: ['migrate'], prep: joined, press: (p) => p.s.join(J, { version: 1, migrate: p.via('migrate', async (v: any) => v) }), adds: 0, ends: true },
   recover: { points: ['observe', 'getShieldedAddresses'], prep: async (p, x) => { await joined(p, x); edit(x.io, (w) => { w.landOnSubmit = false; }); assert.equal((await x.c.callTx.vote(1n)).advice.code, 'checking'); edit(x.io, (w) => { w.landOnSubmit = true; }); }, press: async ({ s }) => ({ ok: true, rows: await s.recover() }), adds: 0, ends: true },
 };

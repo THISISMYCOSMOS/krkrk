@@ -121,10 +121,6 @@ test('a deployment: the first state has the number, also when another page or an
   }
   const w = new World(), p = await w.page(undefined, { opts: { backup: 'remind' } }), d = await p.s.deploy({ ...DEPLOY, version: 2 } as any); assert.ok(d.ok); works(p, 0); p.f.nextState = (x: any) => x; assert.ok((await d.contract.callTx.reveal(1n)).ok, 'the page that made it works with it'); w.stop();
 });
-test('an old store of the app is moved in as version 0, now and when it changed later', async () => {
-  const w = new World(), p = works(await w.page(undefined, { opts: { backup: 'remind' } }), 2), seen: string[] = []; let theirs: any = { state: { votes: 4, secret: 's' }, signingKey: { tag: 'schnorr', value: 'fe'.repeat(32) }, journal: null }; const adopt = async () => theirs, j = await p.s.join(SPEC, { adopt, ...opts(2, seen) } as any); assert.ok(j.ok, String((j as any).error)); assert.deepEqual([seen, (await fits(p)).votes], [['0>2'], 4]); leave(p);
-  theirs = { ...theirs, state: { votes: 6, secret: 's' } }; const q = works(await w.page(p.d, { opts: { backup: 'remind' } }), 2), k: any = await q.s.join(SPEC, { adopt, ...opts(2, seen) } as any); assert.ok(!k.ok && k.choose); const l = await k.choose('old'); assert.ok(l.ok, String(l.error)); assert.deepEqual([seen, (await fits(q)).votes], [['0>2', '0>2'], 6]); w.stop();
-});
 test('work in steps that the old version began goes on in the new one, and nothing goes twice', async () => {
   const { w, p } = await used(0), work = { a: (c: any) => c.callTx.reveal(11n), b: (c: any) => c.callTx.claimItem(12n) }; const seen: string[] = []; let n = 0; p.f.submit = () => { if (++n === 2) w.later(); }; const r: any = await p.c!.steps('settle', work); assert.deepEqual([r.ok, r.step], [false, 2]); leave(p);
   block(w.io); w.later(false); const q = await w.page(p.d); await okay(q, 2, seen); const s: any = await q.c!.steps('settle', work); assert.ok(s.ok, codeOf(s)); assert.deepEqual([w.landed('reveal(11)').length, w.landed('claimItem(12)').length, seen, (await fits(q)).votes], [1, 1, ['0>2'], 3]); w.stop();

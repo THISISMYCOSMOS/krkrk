@@ -1,9 +1,9 @@
-// Mutants of the 0.2.0 parts that move a person's data, send a payment once, and go on with steps (INVARIANTS I180-I189). Same harness
+// Mutants of the 0.2.0 parts that send a payment once and go on with steps (INVARIANTS I183-I189). Same harness
 // and rules as test/once.mutants.ts: each one is applied to a TEMPORARY COPY and is caught when a test fails there.
 //
 //   node test/move.mutants.ts                          # copy the working tree
 //   node test/move.mutants.ts --ref HEAD --log test/logs/move-mutants.txt
-//   node test/move.mutants.ts --only M1,M3 | --check-sites | --jobs 1 | --all | --tests a.unit,b.unit
+//   node test/move.mutants.ts --only M16,M18 | --check-sites | --jobs 1 | --all | --tests a.unit,b.unit
 import { mkdtempSync, cpSync, readFileSync, writeFileSync, symlinkSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -22,46 +22,15 @@ const JOBS = Math.max(1, Number(opt('--jobs') ?? 2));
 const TIMEOUT_MS = Number(opt('--timeout') ?? 120_000);
 
 // fastest first
-const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/adopt.unit.ts', 'test/transfer.unit.ts', 'test/steps.same.unit.ts', 'test/steps.unit.ts'];
+const TESTS = opt('--tests')?.split(',').map((x) => `test/${x}.ts`) ?? ['test/transfer.unit.ts', 'test/steps.same.unit.ts', 'test/steps.unit.ts'];
 
 interface Patch { file: string; from: string; to: string }
 interface Mutation { id: string; name: string; rule: string; patches: Patch[]; note?: string }
 
-const A = 'start/adopt.ts', I = 'start/index.ts', T = 'start/transfer.ts', S = 'start/steps.ts';
+const I = 'start/index.ts', T = 'start/transfer.ts', S = 'start/steps.ts';
 const one = (id: string, rule: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
-  one('M1', 'I180', "두 탭이 함께 예전 저장소에 물음", A,
-    "{ mode: 'exclusive' }, () => d.during(async (): Promise<Adoption>", "{ mode: 'shared' }, () => d.during(async (): Promise<Adoption>"),
-  one('M2', 'I180', "복구가 도는 동안에 옮김", A,
-    "() => d.during(async (): Promise<Adoption> => {", "() => (<T>(f: () => Promise<T>) => f())(async (): Promise<Adoption> => {"),
-  one('M3', 'I180', "끊긴 복구의 자리를 예전 값이 차지함", A,
-    "if (await d.cut()) return 'cut';", ""),
-  one('M4', 'I180', "앱이 지운 데이터의 자리를 있다고 말함", A,
-    "return m.stateHash === ABSENT ? 'none' : 'there';", "return 'there';"),
-  one('M5', 'I180', "읽기 실패를 데이터 없음으로 읽음 (처음 참여를 권함)", A,
-    "return { advice: adoptFailed(d.ctx), error };", "void error; return 'none';"),
-  one('M6', 'I180', "답이 없는 예전 저장소를 끝없이 기다림", A,
-    "timer = setTimeout(() => no(", "timer = setTimeout(() => void (no, "),
-  one('M7', 'I180', "계약이 그 주소에 있는지 모르는데 예전 저장소에 물음", I,
-    "if (adopt || codeOfCause(other) === 'wrong-contract')", "if (codeOfCause(other) === 'wrong-contract')"),
-  { id: 'M8', rule: 'I181', name: "상태가 먼저, 서명 키가 나중 (끊기면 키를 잃음)", patches: [
-    { file: A, from: "    if (signingKey !== null && signingKey !== undefined) {\n", to: "    await vault.importRecord({ contractAddress: address, privateStateId }, state, point(H(state)), null, 'copy');\n    if (signingKey !== null && signingKey !== undefined) {\n" },
-    { file: A, from: "    await vault.importRecord({ contractAddress: address, privateStateId }, state, point(H(state)), null, 'copy'); // null: only where nothing ever was\n", to: "" }] },
-  one('M9', 'I181', "빠뜨린 서명 키를 없는 것으로 읽음", A,
-    " || !('signingKey' in old)", ""),
-  one('M10', 'I181', "정확히 담지 못하는 값을 그대로 옮김", A,
-    "assertJournalable(state, 'the old private state'); ", ""),
-  one('M11', 'I181', "이 기기의 서명 키를 묻지 않고 덮음", A,
-    "(had.stateHash !== h && await better(d, address, signingKey))", "had.stateHash !== h"),
-  one('M12', 'I181', "계약이 안 받는 키가 있어도 예전 키로 안 바꿈", A,
-    " || (had.stateHash !== h && await better(d, address, signingKey))", ""),
-  one('M13', 'I181', "두 키를 다 받는 계약에서도 바꿈", A,
-    " && !keys.includes(await d.tools.nameOf(ours))", " && ours !== undefined"),
-  one('M14', 'I182', "옮길 때마다 새 자리 (다시 옮기면 제 백업이 갈라진 것으로 보임)", A,
-    "root: `adopted.${address}.${h}`, lineage: `adopted.${address}.${h}`", "root: crypto.randomUUID(), lineage: crypto.randomUUID()"),
-  one('M15', 'I181', "잊은 서명 키의 자리에 예전 키를 안 적음", A,
-    "else if (had.stateHash === ABSENT || ", "else if ("),
   one('M16', 'I183', "기록보다 먼저 넘김", T,
     "await (unprovenTx as Made).last(f); return p.midnightProvider.submitTx(f);", "const id = await p.midnightProvider.submitTx(f); await (unprovenTx as Made).last(f); return id;"),
   one('M17', 'I183', "자동 백업 파일보다 먼저 넘김", T,
@@ -187,7 +156,7 @@ function makeCopy(): string {
   else {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
-    for (const f of [...TESTS, 'test/adopt.cells.ts', 'test/transfer.fixture.ts', 'test/steps.fixture.ts', 'test/together.fixture.ts', 'test/backup-first.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts', 'test/virtual-clock.ts', 'test/virtual-level.ts']) cpSync(join(PKG, f), join(dir, f));
+    for (const f of [...TESTS, 'test/transfer.fixture.ts', 'test/steps.fixture.ts', 'test/together.fixture.ts', 'test/backup-first.fixture.ts', 'test/deploy.fixture.ts', 'test/start.fixture.ts', 'test/fast-kdf.ts', 'test/virtual-clock.ts', 'test/virtual-level.ts']) cpSync(join(PKG, f), join(dir, f));
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;

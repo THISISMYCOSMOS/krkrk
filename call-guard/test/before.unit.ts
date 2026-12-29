@@ -50,6 +50,9 @@ test('I389 browser: only the names in startAsNewBeside are passed over; then it 
   const s = await b.start({ oldStores: [own], startAsNewBeside: [MIDNIGHT, own] }); await b.ready(s); assert.ok((await (await fresh(s)).vote(1n)).ok); await s.close(); assert.equal(sent(b.io).length, 1); assert.deepEqual([await rows(DB), await rows(`level-js-${own}`)], was);
   await (await b.start()).close(); await forget(DB);
 });
+test('I389: join(spec, { adopt }) of the versions tried before 0.2.0 is an error of the code, and not a silent "no data here"', async () => {
+  const s = await new Browser(memoryWorld()).start(); await assert.rejects(s.join({ contractAddress: ADDR, privateStateId: PSID, compiledContract: {} } as any, { adopt: async () => null } as any), /adopt.* is not in this version/); await s.close();
+});
 test('I390 browser: a visitor who never took part (a store that is empty, or was only looked at) begins', async () => {
   const l = new BrowserLevel(MIDNIGHT); await l.open(); await l.close(); await (await new Browser(memoryWorld()).start()).close(); await forget(DB);
   assert.equal(await official().get(PSID), null); await official().set('x', 1); await official().remove('x'); assert.notEqual(await rows(DB), '[],[]', 'only the note of its encryption is left'); await (await new Browser(memoryWorld()).start()).close(); await forget(DB);
