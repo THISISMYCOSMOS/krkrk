@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
 import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } from './together.fixture.ts';
-import { further, nothingSince, onlyConverted } from '../portable/relation.ts';
+import { apart } from './stress/sides.ts';
+import { further, nothingSince, onlyPrepared, onlyConverted } from '../portable/relation.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -117,6 +118,17 @@ test('I411, I412 the rule by itself: when one of two has nothing of its own, and
   const same: [string, string][] = [...one, ['b', 'q1'], ['c', 'q2']]; assert.deepEqual(both(m('A', [...same, ['d', 'version 0 1']]), m('B', [...same, ['e', 'q3']], ['A', 1])), ['newer', 'older'], 'the last step both went through is where they parted');
   const was = m('A', [...one, ['b', 'q1']]), conv = m('A', [...one, ['b', 'q1'], ['c', 'version 0 1']]); assert.equal(onlyConverted(conv, was), true); assert.equal(onlyConverted(m('A', [...one, ['b', 'q1'], ['c', 'q2']]), was), false); assert.equal(onlyConverted(was, was), false);
   return Promise.resolve();
+});
+test('I427 the rule by itself: a value that a press only prepared (patchState) and that never went is nothing of its own, where the rest was taken back; what a request did is', () => {
+  const h = (c: string) => c.repeat(64), m = (lineage: string, l: [string, string][], from?: number): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage, generation: last.n, stateHash: h(l.at(-1)![0]), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: from === undefined ? [] : [{ lineage: 'A', generation: from }] }; };
+  const b = m('B', [['a', ''], ['p', 'patch q9']], 1); assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['p', 'patch q9']]), b), true);
+  assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'q1'], ['p', 'patch q9']]), b), false, 'it did not come back'); assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['p', 'q3']]), b), false, 'a request made it'); assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['z', 'patch q8']]), b), false, 'another value');
+  const far = m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['p', 'patch q9']]); far.past = []; assert.equal(onlyPrepared(far, b), false, 'the steps are not known'); return Promise.resolve();
+});
+test('I426 the judge: a request that landed and cannot come into a value the app changed meanwhile is something the other side has; where the value stayed, it is nothing', () => {
+  const at = 'aa me', tx = { labels: ['claim(w)'], who: '1', at: 'aa', height: 3, status: 'SUCCESS' }, w: any = { chain: { txs: new Map([['t1', tx]]), live: () => false, landed: () => [tx], now: () => 0 }, presses: [] };
+  const side = (note: string, leads: boolean): any => ({ states: new Map([[at, { log: [], note, secret: 's' }]]), open: new Map([[at, ['t1']]]), leads: new Map(leads ? [[at, ['t1']]] : []), keys: new Map() });
+  assert.equal(apart(w, side('n', false), side('', true)).length, 1, 'the note here, the request there'); assert.deepEqual(apart(w, side('', true), side('', true)), []); assert.deepEqual(apart(w, side('', false), side('', true)), [], 'one side has all'); return Promise.resolve();
 });
 test('I418 the rule by itself: what this device did since the backup was taken back, so the request that the backup carries is all there is', () => {
   const h = (c: string) => c.repeat(64), m = (l: [string, string][]): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage: 'A', generation: last.n, stateHash: h(l.at(-1)![0]), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: [] }; };

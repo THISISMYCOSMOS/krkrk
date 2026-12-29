@@ -102,6 +102,14 @@ export function further(d: PortMeta, b: PortMeta): 'newer' | 'older' | null {
   const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; if (from === undefined) return null;
   const mine = cameBack(d, b, from), its = cameBack(b, d, from); return mine === its ? (mine ? 'older' : null) : mine ? 'newer' : 'older';
 }
+/**
+ * I427: the two have the same value and parted before it. d's last step is only the value that a press put there for its request (patchState), whose bytes were stopped, and before that step d had come back to
+ * the very data the two had where they parted: d has nothing of its own. b, with the request it carries, is then the later of the two.
+ */
+export function onlyPrepared(d: PortMeta, b: PortMeta): boolean {
+  const from = d.root === b.root && d.stateHash === b.stateHash && / patch /.test(d.by ?? '') ? partedAt(d, b) : undefined, was = d.past?.[0]?.split(' '); if (from === undefined || !was || Number(was[0]) !== d.generation - 1) return false;
+  return cameBack({ ...d, generation: d.generation - 1, stateHash: was[1], by: was.slice(1).join(' '), past: d.past!.slice(1) } as PortMeta, b, from);
+}
 /** I412: b is a point of d's own past, and since then only the app's version changed what d has. */
 export const onlyConverted = (d: PortMeta, b: PortMeta): boolean => { const e = dataOf(d); return d.root === b.root && e.n === b.generation && e.n < d.generation && (e.hash === undefined ? d.lineage === b.lineage : e.hash === b.stateHash.slice(0, 22)); };
 /** I418: the same where what d did since b was taken back: d has the very data of b, and had another one in between. b, with the request it carries, is then the later of the two. Not known (a step too far back): no. */
