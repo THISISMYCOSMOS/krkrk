@@ -29,12 +29,13 @@ const compiledContract = { name: 'Claims' };
 
 /** Devices on one chain and one contract. */
 function world() {
-  const io = memoryWorld(), base = chainOf(io), wrote = new Map<string, string>(), set = { down: false, rule: true, reads: 0, /** The list of transactions is behind the ledger until then (performance.now()). */ behind: 0 };
+  const io = memoryWorld(), began = Date.now(), base = chainOf(io), wrote = new Map<string, string>(), set = { down: false, rule: true, reads: 0, /** The list of transactions is behind the ledger until then (performance.now()). */ behind: 0 };
+  edit(io, (q) => { q.chainTime = began; });
   const order = () => Object.entries(io.read().landed).sort((a, b) => a[1] - b[1]).map(([id]) => id);
   /** The transactions that did it: with the contract's rule the first one of each id. */
   const did = () => order().filter((x, i, all) => !set.rule || all.findIndex((y) => wrote.get(y) === wrote.get(x)) === i);
   const ids = () => new Set(did().map((x) => wrote.get(x)!));
-  const chain = { ...base, observe: async (t: string[]) => { const a = await base.observe(t); if (performance.now() < set.behind) return { ...a, found: null }; return a.found && !did().includes(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' as const } } : a; } };
+  const chain = { ...base, observe: async (t: string[]) => { const a = await base.observe(t); if (performance.now() < set.behind) return { ...a, time: new Date(began - 1_000), found: null }; a.time = new Date(a.time.getTime() + Date.now() - began); /* (a chain that is not behind has a block of now) */ return a.found && !did().includes(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' as const } } : a; } };
   const queryContractState = async (_address: string) => { set.reads++; if (set.down) throw new Error('fetch failed'); return { contractState: { deserialize: () => ({ data: { ids: ids() } }) } }; };
   const once: OnceSpec = { ledger: (state) => ({ onceUsed: { member: (id) => state.ids.has(hex(id)) } }), circuits: { claim: byName } };
   /** A page on a device. late: runs while the circuit is built, after the ledger was looked at. wrong: the circuit writes another id than the page names. */
@@ -130,6 +131,19 @@ for (const how of ['the connection was lost', 'the wallet said it refused']) for
   assert.notEqual(r.advice?.code, 'done-elsewhere', `${how}, ${again}`); await new Promise((x) => setTimeout(x, 50)); assert.equal((await a.held()).votes, 1, 'its result is saved'); assert.equal(sent(w.io).length, 1); a.cg.stop();
 }
 ok('I366: the ledger shows a request of this very device before the list of transactions does: nobody hears of another device, and its result is saved (cut off, refused, and refused and pressed again)');
+{ // I395: another device is named only when everything this device knows of the request has been answered
+  const w = world(), a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: 200 }); edit(w.io, (q) => { q.landOnSubmit = false; });
+  a.hooks.afterSubmit = (tx) => { w.set.behind = performance.now() + 60_000; edit(w.io, (q) => { q.landed[tx] = 1; delete q.mempool[tx]; }); throw new Error('the connection was lost'); };
+  const r = await a.claim('claim'); delete a.hooks.afterSubmit; assert.deepEqual([r.status, r.advice.code], ['waiting', 'checking'], 'its own transaction is still looked for: nobody else is named');
+  w.set.behind = 0; const row = (await a.cg.recover())[0]; assert.deepEqual([row.outcome, (await a.held()).votes], ['stored', 1], 'and it is told as its own'); a.cg.stop();
+
+  const v = world(), d = new Device(v.io), b = await v.page(d, { state: STATE }, { nextState: NEXT, settleMs: 200 }); edit(v.io, (q) => { q.landOnSubmit = false; });
+  b.hooks.afterSubmit = () => { throw new Error('the connection was lost'); }; assert.equal((await b.claim('claim')).advice.code, 'checking'); delete b.hooks.afterSubmit; block(v.io);
+  d.life.on = () => { throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); };
+  const x = await b.claim('claim'); d.life.on = undefined; assert.deepEqual([x.status, x.sendAgain, x.advice.code, x.advice.text], ['already-done', false, 'done-elsewhere', SAY.doneSomewhere.en], 'done, and it cannot know by whom');
+  assert.equal((await b.cg.recover())[0].outcome, 'stored'); assert.equal((await b.held()).votes, 1); b.cg.stop();
+}
+ok('I395: what this device knows of the request has not been answered: no word of another device, and once it is answered its result is saved');
 { // only the ledger says "done"
   const w = world(), d = new Device(w.io), a = await w.page(d, { state: STATE }, { nextState: NEXT }); w.set.down = true;
   const r = await a.claim('claim'); assert.ok(r.ok, 'an unreadable ledger holds nothing back'); assert.equal(a.n.proved, 1);

@@ -837,6 +837,11 @@ export const SAY = {
     ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 다시 하지 않아도 돼요.',
     en: 'This request is already done, so it was not done a second time. There is no need to make it again.',
   },
+  /** 'done-elsewhere' while this device could not find out whether it was its own request (I395). */
+  doneSomewhere: {
+    ko: '이 요청은 이미 끝나 있어서 이번 것은 반영되지 않았어요. 이 기기에서 한 것인지 다른 기기에서 한 것인지는 지금 확인하지 못했어요. 잠시 뒤 앱을 다시 열어 주세요. 이 기기에서 한 것이면 그때 결과를 저장하고 알려 드려요.',
+    en: 'This request is already done, so it was not done a second time. Whether it was done on this device or on another one could not be checked now. Please open the app again in a moment: if it was this device, its result is saved and shown then.',
+  },
   // transfer() (I183-I186): 'saved' twice, 'checking', 'previous-call-open', 'wallet-refused', 'node-refused', 'did-not-land', 'partly-landed', 'app-bug'
   payAlready: {
     ko: '이 결제는 이미 보냈어요. 두 번 나가지 않게 이번에는 보내지 않았으니, 더 하실 일은 없어요.',
@@ -1596,7 +1601,10 @@ export const newStored = (a: Advice, c: AdviceContext): Advice => ({ ...a, text:
 export const otherTabDone = (c: AdviceContext, landed: boolean, same?: boolean): Advice => (landed ? saying(show('saved', c), same ? 'sameElsewhere' : 'earlierLandedUnknown', c) : show('previous-done', c));
 
 /** I71: the ledger has this request, and this device has no record of having done it (start/once.ts). plain: without private state. */
-export const doneElsewhere = (c: AdviceContext, plain: boolean): Advice => plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);
+export const doneElsewhere = (c: AdviceContext, plain: boolean, unsure = false): Advice => unsure && !plain ? saying(show('done-elsewhere', c), 'doneSomewhere', c) : plain ? saying(show('done-elsewhere', c), 'donePlain', c) : show('done-elsewhere', c);
+
+/** I395: it says that it may have been this device. */
+export const maybeHere = (a: Advice): boolean => a.text === SAY.doneSomewhere.ko || a.text === SAY.doneSomewhere.en;
 
 /** A sentence about the maintenance signing key of a contract (start/authority.ts). Its own check is not one a button waits for: always 'show'. */
 export const authorityAdvice = (code: AdviceCode, c: AdviceContext): Advice => show(code, c);

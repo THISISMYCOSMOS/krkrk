@@ -47,6 +47,8 @@ export async function onceId(contractAddress: string, { secret, name }: OnceRequ
   return r.persistentHash(new r.CompactTypeVector(4, new r.CompactTypeBytes(32)), [pad('call-guard:once:v1'), Uint8Array.from(contractAddress.match(/../g)!, (x) => parseInt(x, 16)), secret, n]);
 }
 
+/** Is a request that failed here done, by somebody else? */
+type Elsewhere = false | 'sure' | 'unsure';
 interface Call { contractAddress: string; privateStateId?: string; circuitId: string; args?: readonly unknown[]; requestId?: string }
 interface Deps {
   /** publicDataProvider of the app. */
@@ -99,18 +101,21 @@ export function createOnce(d: Deps) {
    * I366: what this device knows of its own requests by now, once the ledger has shown the id: `own` and every other one of its that is this very request (another tab, one the wallet
    * said it refused). The ledger can be ahead of the list of transactions (two answers of one indexer, or two indexers), so "not on chain" says that it was another device
    * only when it is about a time after the ledger was read; asked until then, a while at the most.
+   * sure (I395): each of them has been answered, and none is what the ledger shows. A store that cannot be written, a chain that is behind or an entry that another tab took out answers nothing.
    */
-  async function ours(c: Call, own?: string): Promise<{ rs: SettleResult[]; landed: boolean }> {
-    const ids = new Set((await d.mine(c)).filter((id) => !lost.has(id))); if (own !== undefined) ids.add(own); if (!ids.size) return { rs: [], landed: false };
+  async function ours(c: Call, own?: string): Promise<{ rs: SettleResult[]; landed: boolean; sure: boolean }> {
+    const ids = new Set((await d.mine(c)).filter((id) => !lost.has(id))); if (own !== undefined) ids.add(own); if (!ids.size) return { rs: [], landed: false, sure: true };
     for (const read = Date.now(), end = performance.now() + (d.settleMs ?? 30_000); ;) {
       const rs = await d.guard().reconcile({ deadlineMs: 20_000 }), its = rs.filter((r) => ids.has(r.entry?.id ?? '')), landed = its.some((r) => r.outcome === 'stored');
-      const open = its.some((r) => (r.outcome === 'pending' && !(Date.parse(r.chainTime ?? '') >= read)) || (r.outcome === 'busy' && r.entry!.id !== own)); if (landed || !open || performance.now() >= end) return { rs, landed };
+      const open = its.some((r) => (r.outcome === 'pending' && !(Date.parse(r.chainTime ?? '') >= read)) || (r.outcome === 'busy' && r.entry!.id !== own)); if (landed || !open || performance.now() >= end) return { rs, landed, sure: [...ids].every((id) => { const r = its.find((x) => x.entry!.id === id); return !!r && notIt(r, read); }) };
       await nap();
     }
   }
 
-  /** Another request of this device wrote the id: then that is told, and nothing says "another device". */
-  const found = async (c: Call): Promise<boolean> => { const { rs, landed } = await ours(c); if (landed) setTimeout(() => d.told?.(rs), 0); return landed; };
+  /** The chain, asked about a time after `read`, does not have it, or has it without effect. */
+  const notIt = (r: SettleResult, read: number) => r.outcome === 'dropped' || (r.outcome === 'pending' && Date.parse(r.chainTime ?? '') >= read) || (r.outcome === 'undecidable' && r.reason === 'fail-fallible');
+  /** Another request of this device wrote the id: then that is told, and nothing says "another device" (false). */
+  const found = async (c: Call): Promise<Elsewhere> => { const x = await ours(c).catch(() => null); if (!x) return 'unsure'; if (x.landed) setTimeout(() => d.told?.(x.rs), 0); return x.landed ? false : x.sure ? 'sure' : 'unsure'; };
 
   return {
     /** The same press once more, after this page saw it lost: its open record would be handed over again first, for nothing. */
@@ -136,11 +141,12 @@ export function createOnce(d: Deps) {
     }),
     /**
      * A press that failed: is this very request done, by somebody else? Then what is left of this press here is over. False: what the error says stands
-     * (also when the ledger cannot be read, or the transaction of this device landed: its own result then follows, I50).
+     * (also when the ledger cannot be read, or the transaction of this device landed or may have: its own result then follows, I50).
+     * 'unsure': it is done, and whether it was this device that did it could not be told now (I395).
      */
-    async elsewhere(c: Call, error: unknown): Promise<boolean> {
+    async elsewhere(c: Call, error: unknown): Promise<Elsewhere> {
       const w = requestOf(c); if (!w) return false;
-      for (let x = error as { name?: unknown; cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) { if (x instanceof OnceUsedError) return !await found(c); if (x instanceof OnceConfigError) return false; }
+      for (let x = error as { name?: unknown; cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) { if (x instanceof OnceUsedError) return found(c); if (x instanceof OnceConfigError) return false; }
       if (error instanceof InvariantError || error instanceof RefusedCallLandedError) return false;
       let own: string | undefined; // the entry of this request that was handed over, if there is one
       if (error instanceof PendingCallError) { if (error.settled?.outcome === 'stored') return false; if (error.settled?.sameRequest !== false) own = error.entry.id; }
@@ -154,14 +160,15 @@ export function createOnce(d: Deps) {
         for (const end = performance.now() + (d.settleMs ?? 30_000); done !== true && performance.now() < end;) { await nap(); done = await used(w.s, c.contractAddress, id); }
       }
       if (done !== true) return false;
-      if (own === undefined) return !await found(c);
+      if (own === undefined) return found(c);
       // Is it this device's own transaction that wrote it? Asked after the ledger was: one that wrote it shows by now
-      const { rs, landed } = await ours(c, own), r = rs.find((x) => x.entry?.id === own); if (landed) { setTimeout(() => d.told?.(rs), 0); return false; }
-      if (r?.outcome === 'pending' || r?.outcome === 'dropped') { lost.set(own, c.privateStateId === undefined); lostIds.add(String(id)); return true; }
+      const { rs, landed, sure } = await ours(c, own), r = rs.find((x) => x.entry?.id === own); if (landed) { setTimeout(() => d.told?.(rs), 0); return false; }
+      if (r?.outcome === 'pending' && !sure) return false; // I395: it is looked for on, and its row says what became of it
+      if (r?.outcome === 'pending' || r?.outcome === 'dropped') { if (!sure) return 'unsure'; lost.set(own, c.privateStateId === undefined); lostIds.add(String(id)); return 'sure'; }
       if (r?.outcome !== 'undecidable' || r.reason !== 'fail-fallible') { setTimeout(() => d.told?.(rs), 0); return false; }
       // in a block, and refused by the contract: nothing of it is on the ledger, so its record goes and the stored state stays
       await d.guard().resolve(r.key, 'drop', { id: own, storedHash: r.storedHash });
-      return true;
+      return sure ? 'sure' : 'unsure';
     },
   };
 }

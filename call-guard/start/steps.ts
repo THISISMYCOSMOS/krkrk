@@ -17,7 +17,7 @@ import { asPressed, requestOf, sameRequest, type Request } from '../src/core/req
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { NotNotedError, otherTabDone, adviceForError, adviceForOutcome, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { NotNotedError, otherTabDone, adviceForError, adviceForOutcome, maybeHere, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import type { CallOutcome, Joined, Recovery } from './index.ts';
 import type { Waits } from './waits.ts';
 
@@ -239,7 +239,7 @@ export function createSteps(d: StepsDeps) {
   function landed(run: Run, r: CallOutcome): Done | null {
     if (r.ok) { const txId = (r.result as { txId?: string }).txId; return { ...(txId ? { txId } : {}), result: recordResult(r.result.result) }; }
     if (r.status !== 'already-done') return null;
-    if (r.advice.code === 'done-elsewhere') return { elsewhere: true };
+    if (r.advice.code === 'done-elsewhere') { const id = maybeHere(r.advice) ? run.going.at(-1)?.id : undefined; return { ...(id === undefined ? {} : { id }), elsewhere: true }; } // (I395: its mark goes with the step, marks())
     const s = r.error instanceof PendingCallError || r.error instanceof RefusedCallLandedError ? r.error.settled : undefined, by = s?.entry && s.outcome === 'stored' && run.going.find((g) => about(s.entry!, g)); if (!by) return null; // another request, told now: the next press goes on
     return doneBy(by, s.entry, by.result ?? (r.earlier && 'result' in r.earlier ? recordResult(r.earlier.result) : undefined));
   }

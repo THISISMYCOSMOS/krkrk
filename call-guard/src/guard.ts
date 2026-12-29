@@ -1291,7 +1291,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const again = await resend(e, held, o.chain.answer.time, mayResend);
       if (again && again.left > 0) {
         const k = await readBack(e); // I31
-        return { ...afterResend({ outcome: 'pending', detail: d.detail + k.note, journal: k.journal, retryAfterMs: d.retryAfterMs, reason: reasonNow(e, d) }, again.note()), ...(again.sent || mayResend !== 'after' ? { wait: { ms: again.left, note: again.note } } : {}) };
+        return { ...afterResend({ outcome: 'pending', detail: d.detail + k.note, journal: k.journal, retryAfterMs: d.retryAfterMs, reason: reasonNow(e, d) }, again.note()), ...((t) => (t === undefined ? {} : { chainTime: t }))(isoOf(o.chain.answer.time)), ...(again.sent || mayResend !== 'after' ? { wait: { ms: again.left, note: again.note } } : {}) };
       }
       if (again) { pre = `${again.note()}; `; unsure = !!again.fault; }
     }

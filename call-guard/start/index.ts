@@ -865,7 +865,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     } catch (thrown) {
       telling.add(clears(thrown));
       const error = begun ? thrown : unsent(thrown);
-      if (await once.elsewhere(press, error).catch(() => false)) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined), error };
+      const done = await once.elsewhere(press, error).catch(() => false as const); if (done) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined, done === 'unsure'), error };
       const said = error instanceof OldAppError ? { status: statusOf(error.advice.code), sendAgain: false, advice: error.advice } : adviceForError(error, ctx), past = settledOf(error); if (past?.outcome === 'stored') await keepNews([past]); // I317
       const other = said.advice.code === 'node-refused' ? await keysChanged(ofContract(given, own), press.contractAddress, circuits) : undefined; if (other) { said.advice = joinAdvice(other); said.sendAgain = false; } // I246
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
