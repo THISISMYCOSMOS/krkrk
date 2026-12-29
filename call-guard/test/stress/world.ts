@@ -200,7 +200,10 @@ export class World {
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {
-    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x);
+    await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`);
+    // I424: what another device made goes from here only when its person presses it here
+    const by = this.presses[x.press]; if (by && by.tab.box !== tab.box && !this.presses.some((p) => p.tab.box === tab.box && p.wish === by.wish)) this.wrong(`${x.labels.join('+')} was made on d${by.tab.box.n}, and goes from d${tab.box.n}, where nobody pressed it`);
+    this.envelope(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) { (x as any).no ??= now(); throw NODE[k](); } this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';

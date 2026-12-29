@@ -39,6 +39,29 @@ test('I415 a deployment that came with the backup waits for this device to write
   const r = await b.deploy(DEPLOY); assert.match(said(r), /^waiting previous-call-open|^not-sent changed-elsewhere/); assert.equal(ids(io), n, 'it went, and no backup holds it'); let t = await b.takeOver(); for (let i = 0; i < 3 && !t.ok; i++) t = await b.takeOver(); assert.ok(t.ok, t.advice.text);
   let x = await b.deploy(DEPLOY); for (let i = 0; i < 12 && !/deployed|^ok/.test(said(x)); i++) { await wait(5_000); x = await b.deploy(DEPLOY); } assert.match(said(x), /^ok|deployed/); assert.equal(ids(io), n + 1, 'one deployment'); await p.allHeld(); a2.stop(); b.stop();
 });
+test('I424 a file restored by hand, with a deployment that was made anew on the other device since: it does not go by itself, and pressed here it is stopped, for the store says so', async () => {
+  const { io, p, d } = world(), a = await p.open(d, here()), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+  p.shelf.mode = 'lost answers'; assert.equal(said(await a.deploy(DEPLOY)), 'not-sent backup-first again'); a.stop(); p.shelf.mode = 'up'; const old = [...p.shelf.data][0][1].text;
+  const a2 = await p.open(d, here()); await until('without it', () => p.shelf.text !== old); await wait(50); let x = await a2.deploy(DEPLOY); for (let i = 0; i < 3 && !x.ok; i++) { await wait(500); x = await a2.deploy(DEPLOY); } assert.ok(x.ok); await p.allHeld(); await wait(200); const n = ids(io);
+  // B: the store is not reached, so it knows only what the file says
+  const b = await p.open(new Device(io), here()); p.shelf.mode = 'error'; assert.ok((await b.restoreBackup(new File([old], 'old.cgbackup'), code)).ok); for (let i = 0; i < 6; i++) { await wait(3_000); await b.recover(); } assert.equal(ids(io), n, 'it went, and nobody pressed anything');
+  const row = (await b.recover()).find((r) => r.deployment)!; assert.equal(row.reason, 'carried-unsent'); assert.equal(row.sendAgain, true); assert.equal(row.advice.kind, 'show'); assert.match(plain(row.advice.text), /not known whether .* went.*press deploy again on this device/i);
+  assert.match(said(await b.deploy(DEPLOY)), /^not-sent backup-/); assert.equal(ids(io), n, 'it went without the store'); p.shelf.mode = 'up'; const r = await b.deploy(DEPLOY); assert.match(said(r), /^not-sent (changed-elsewhere|backup-first)/); assert.equal(ids(io), n, 'two deployments of one press');
+  const t = await b.restoreBackup(null, code); assert.ok(t.ok, t.advice.text); assert.equal((await b.recover()).filter((r) => r.deployment).length, 0, 'I425: it asks for a press of what was given up'); a2.stop(); b.stop();
+});
+test('I425 the file by hand and the store at once: what the device of the file gave up since goes no more from here, and no sentence waits for it', async () => {
+  const { io, p, d } = world(), a = await p.open(d, here()), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+  p.shelf.mode = 'lost answers'; assert.equal(said(await a.deploy(DEPLOY)), 'not-sent backup-first again'); a.stop(); p.shelf.mode = 'up'; const old = [...p.shelf.data][0][1].text, n = ids(io);
+  const a2 = await p.open(d, here()); await until('without it', () => p.shelf.text !== old); await wait(50); await p.allHeld();
+  const b = await p.open(new Device(io), here()), r = await b.restoreBackup(new File([old], 'old.cgbackup'), code); assert.ok(r.ok, r.advice.text); assert.doesNotMatch(plain(r.advice.text), /under way/); assert.equal((await b.recover()).filter((x) => x.deployment).length, 0);
+  const x = await b.deploy(DEPLOY); assert.equal(said(x), 'ok', 'it waits for what will never come'); assert.equal(ids(io), n + 1); a2.stop(); b.stop();
+});
+test('I424 the device that made a deployment is gone: where its backup was restored the deployment waits for its person, and pressed there that same one goes, once', async () => {
+  const { io, p, d } = world(), a = await p.open(d, here()), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+  p.shelf.mode = 'lost answers'; assert.equal(said(await a.deploy(DEPLOY)), 'not-sent backup-first again'); a.stop(); p.shelf.mode = 'up'; const n = ids(io);
+  const b = await p.open(new Device(io), here()); assert.ok((await b.restoreBackup(null, code)).ok); for (let i = 0; i < 6; i++) { await wait(3_000); await b.recover(); } assert.equal(ids(io), n, 'it went by itself');
+  const row = (await b.recover()).find((r) => r.deployment)!, r = await b.deploy(DEPLOY); assert.equal(said(r), 'ok'); assert.equal(r.contractAddress, row.deployment!.contractAddress, 'another contract'); assert.equal(ids(io), n + 1); await p.allHeld(); b.stop();
+});
 test('I368 a file is restored, and the store has something that went another way: restored once more, it switches, as the sentence says', async () => {
   const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await a.makeBackup()).ok); const f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; await wait(50);
   // the device of the file goes on without a backup, and the one from the store goes on with it

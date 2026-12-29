@@ -605,7 +605,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
   }, { first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
-  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: () => backups.carry() } : {}), beforeHandOver: async (e: JournalEntry) => { // I162
+  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: (e: JournalEntry) => backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) }) } : {}), beforeHandOver: async (e: JournalEntry) => { // I162
     const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined;
     try {
       if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
@@ -696,7 +696,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   const tools = env.authority ?? authorityTools(() => given.publicDataProvider), keyTools: AuthorityTools = Object.assign(Object.create(tools), { now: (address: string) => reads.ask(() => tools.now(address)) }); // (I300)
   const deploys = createDeploys({
-    ...release, ...holding(true), ...(backupFirst ? { beforeAgain: (e: JournalEntry) => backups.carried(e.contractAddress) } : {}), notGone: (id) => backups.notGone(id),
+    ...release, ...holding(true), notGone: (id) => backups.notGone(id),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: { chain },
     journal: deploysHere, exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, liveness,

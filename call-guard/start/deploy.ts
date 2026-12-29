@@ -87,8 +87,8 @@ export interface DeployDeps {
   same: SameDeploy;
   /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
-  /** GuardOptions.beforeAgain (I415): one that came with a backup goes from here only once this device has written there. */
-  beforeAgain?: (entry: JournalEntry) => Promise<boolean>;
+  /** GuardOptions.beforeCarried (I424): the same, for one that came with a backup and is pressed here. */
+  beforeCarried?: (entry: JournalEntry) => Promise<void>;
   /** I320: a press that goes on with the record of a refused deployment (its id) ended; when it did not go, the backup must not say that it does. */
   notGone?: (id: string) => Promise<unknown>;
   timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
@@ -125,6 +125,8 @@ export function createDeploys(d: DeployDeps) {
   const scoped = (address: string, id: string) => keyOf(address, id, vault.scope);
   /** The deployment this page is making now, by slot (its journal entry can be wiped with the site data while it runs). */
   const making = new Map<string, DeploymentState>();
+  /** The one that came here and is being sent on by a press of this page, by slot (I424). */
+  const sending = new Set<string>();
   /** When the wallet refused one in this page (monotonic). */
   const refusedAt = new Map<string, number>();
   const rows = new WeakSet<SettleResult>();
@@ -214,7 +216,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, toldLog: d.told, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeAgain ? { beforeAgain: d.beforeAgain } : {}),
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeCarried ? { beforeCarried: d.beforeCarried } : {}), pressedById: true,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });
@@ -234,7 +236,7 @@ export function createDeploys(d: DeployDeps) {
   }
   let running = 0;
   /** What this page is making right now says itself how it ends. */
-  const quiet = (r: SettleResult) => (r.entry !== undefined && making.has(r.entry.key)) || (running > 0 && givenUp(r)) /* the press that runs now speaks: an older refusal is not the last word */ || (r.outcome === 'pending' && r.entry !== undefined && passed.has(r.entry.id));
+  const quiet = (r: SettleResult) => (r.entry !== undefined && (making.has(r.entry.key) || sending.has(r.entry.key))) || (running > 0 && givenUp(r)) /* the press that runs now speaks: an older refusal is not the last word */ || (r.outcome === 'pending' && r.entry !== undefined && passed.has(r.entry.id));
   function look(): void {
     if (watch || stopped || !made) return;
     watch = made.watch({
@@ -265,6 +267,8 @@ export function createDeploys(d: DeployDeps) {
    * Refused by the wallet, and not on chain: a new deployment may go past it once it had the time to show up (I63). Not when only
    * sending the same bytes AGAIN was refused ('hand-over-refused'): the wallet took them once, so they can be on their way.
    */
+  /** I424: a press of deploy() for the same contract hands over the very bytes of this one. */
+  const forPress = (r: SettleResult) => !r.entry?.refused && (r.reason === 'carried-unsent' || r.reason === 'hand-over-refused');
   const givenUp = (r: SettleResult) => r.outcome === 'pending' && !!r.entry?.refused;
   const doneAt = (at: string): No => no({ advice: deploymentAdvice('deployed', ctx, at, 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at}; this one was not sent. Call deploy() again to deploy one more`), at);
   /** Why no new deployment goes now, from the ones before it; null: none is in the way. */
@@ -317,7 +321,15 @@ export function createDeploys(d: DeployDeps) {
     try {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
-      await Promise.all(oks); const before = await settle(), way = await inTheWay(before, id);
+      await Promise.all(oks); let before = await settle();
+      // I424: this press is the one that a deployment from a backup waits for (or one whose last hand-over the wallet refused): that very one goes, and no new one is made
+      const waits = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && r.outcome === 'pending' && forPress(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
+      if (waits) {
+        const { id: its, contractAddress } = waits.entry!; address = contractAddress; let r: SettleResult | null; sending.add(waits.key); try { r = await g.sendOn(its); } finally { sending.delete(waits.key); }
+        if (r) { tag([r]); await refresh(); if (r.outcome === 'stored') return await given(spec, address, waits.key, journal); return { ...no(adviceForDeployment(factsOf(r), ctx), named('DeploymentOpenError', `the deployment that waited for this press was sent on, and is not settled yet (${r.outcome}${r.reason ? `, ${r.reason}` : ''})`)), ...ending(r) }; }
+        address = ''; before = await settle();
+      }
+      const way = await inTheWay(before, id);
       if (way) return way;
       const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === id); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
       const refused = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
@@ -386,10 +398,14 @@ export function createDeploys(d: DeployDeps) {
       return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}) };
     }
 
-    // I61, I65: on chain, and its key and state are stored. The marker stays until this page has the contract in its hands
+    return given(spec, address, begun.slot, journal);
+  }
+  /** I61, I65: on chain, and its key and state are stored. The marker stays until this page has the contract in its hands. */
+  async function given(spec: DeploySpec, address: string, slot: string, journal: JournalStore): Promise<DeployOutcome> {
+    const plain = spec.privateStateId === undefined, id = idOf(spec);
     const j = await d.attach({ contractAddress: address, ...(plain ? {} : { privateStateId: id }), compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(spec.once ? { once: spec.once } : {}), ...(spec.providers ? { providers: spec.providers } : {}) }, spec.version).catch((error): Extract<JoinResult, { ok: false }> => ({ ok: false, advice: deploymentAdvice('join-failed', ctx), error })); // (a circuit name in `once` that is not there: it is deployed all the same)
     if (!j.ok) return no({ advice: deploymentAdvice('deployed', ctx, address, 'deployNotJoined'), sendAgain: false }, j.error, address);
-    const mark = await journal.get(begun.slot).catch(() => null);
+    const mark = await journal.get(slot).catch(() => null);
     if (mark) tell(mark.key, mark.id);
     return { ok: true, contractAddress: address, contract: j.contract };
   }

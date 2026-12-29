@@ -310,7 +310,7 @@ export class Teller {
       case 'byFile': { // a file made on another device a moment ago, and restored here, although the backups go to a store or a folder
         const from = who.boxes.filter((b) => b !== box).map((b) => b.tabs.find((t) => t.s && !t.dead)).find((t) => t); if (!from) return; const b: any = await this.ask(from, 'makeBackup', () => from.s!.makeBackup()); if (!b?.ok) return; this.said(from, 'makeBackup', b.advice); const text = await b.file.text(); this.saved(who, text, b.code); if (!who.codes.includes(b.code)) this.coded(from.box, b.code); await wait(500); await this.restore(tab, text); return;
       }
-      case 'restoreOld': { const all = [...who.files.map((f) => f.text), ...who.shelf.past], old = all[Math.floor((ev.x ?? 0) * all.length)]; if (old) await this.restore(tab, old); return; }
+      case 'restoreOld': { const all = [...who.files.map((f) => f.text), ...who.shelf.past], old = (ev.x ?? 0) < 0 ? all[Math.max(0, all.length + ev.x!)] /* (so many from the newest) */ : all[Math.floor((ev.x ?? 0) * all.length)]; if (old) await this.restore(tab, old); return; }
       case 'takeOver': if (box.code && who.place !== 'file') await this.takeOver(tab); return;
       case 'setup': await this.ready(tab); return;
       case 'without': { this.without.add(who); for (let i = 0; i < 2; i++) { const a = await this.ask(tab, 'continueWithout', () => s.continueWithout()); if (a) this.said(tab, 'continueWithout', a); } return; }

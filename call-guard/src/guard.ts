@@ -567,10 +567,10 @@ export interface GuardOptions {
    * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
    */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
-  /** @internal ./start (I367): awaited right before the bytes of a request that came with a backup go from here for the first time (I152). What it throws ends the press: not sent, and the entry stays as it is. */
+  /** @internal ./start (I424): awaited right before the bytes of a request that came with a backup go from here for the first time, on its press (I152). What it throws ends the press: not sent, and the entry stays as it is. */
   beforeCarried?: (entry: JournalEntry) => Promise<void>;
-  /** @internal ./start (I415): awaited right before journaled bytes go again. false: not now (nothing is counted, and a later look asks again). */
-  beforeAgain?: (entry: JournalEntry) => Promise<boolean>;
+  /** @internal ./start, for deployments (I424): an entry does not say which request it was (no `req`): a press of it is sendOn(). */
+  pressedById?: boolean;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
   beforeState?: (at: { contractAddress: string; privateStateId: string }, lock: StateLock) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
@@ -1343,10 +1343,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * stopped once they landed, and would send its own new transaction too. Then it waits for its TTL, as an entry without bytes does.
    */
   const noUse = new Set<string>(); // entry ids whose carried bytes turned out to be unreadable, or not this call's: nobody is told to press for them again
-  const canCarryOn = (e: JournalEntry) => holdUntold && !noUse.has(e.id) && !!e.carriedTx && !!e.req && eraOf(e) === ERA && (!sdk || (typeof sdk.fromBytes === 'function' && typeof sdk.txBytes === 'function'));
+  const known = (e: JournalEntry) => !!e.req || !!opts.pressedById; // is there a press that is known to be this very request?
+  const canCarryOn = (e: JournalEntry) => holdUntold && !noUse.has(e.id) && !!e.carriedTx && known(e) && eraOf(e) === ERA && (!sdk || (typeof sdk.fromBytes === 'function' && typeof sdk.txBytes === 'function'));
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }): SettleReason | undefined =>
     d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? (outside(e) ? 'node-refused' : d.reason) /* (a copy: still open, I405) */
-    : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && !!e.req ? 'hand-over-refused'
+    : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && eraOf(e) === ERA && known(e) ? 'hand-over-refused'
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && canCarryOn(e) ? 'carried-unsent' : d.reason;
 
   /** I47: the result once the wait after a send again is over: still not on chain -> 'resent', and when to look again. */
@@ -1582,7 +1583,6 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
     try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX, back }); }
     catch (err) { if (e.carriedTx) noUse.add(e.id); throw err; }
-    if (opts.beforeAgain) { if (!(await opts.beforeAgain(e))) return not('no backup of this device holds it yet, so its journaled transaction was not sent again'); if (!held()) return null; }
     if (e.carriedTx && opts.beforeCarried) { try { await opts.beforeCarried(e); } catch (err) { carriedNo.set(e.id, err); throw err; } if (!held()) return null; }
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined, ...(back ? { refused: undefined } : {}) }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
@@ -2582,13 +2582,19 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** I371: how many entries the chain is asked about at once, and how long such an answer counts. */
   const ASK_AHEAD = 8, ASKED_MS = 5_000;
   async function reconcile(o: ReconcileOptions = {}): Promise<SettleResult[]> { return reconcileFor(o, null); }
+  /** @internal ./start (I424): a person presses the request of entry `id`, whose own bytes are all there is to send (a deployment): that one is settled as by a press of it. null: it is not there any more. Throws what beforeCarried threw. */
+  async function sendOn(id: string): Promise<SettleResult | null> {
+    const rs = await reconcileFor({}, null, id);
+    if (carriedNo.has(id)) { const no = carriedNo.get(id); carriedNo.delete(id); throw no; }
+    return rs.find((r) => r.entry?.id === id) ?? null;
+  }
   /** from: the watch whose own pass this is (it schedules itself); every other running watch is told the results (B1). */
-  async function reconcileFor(o: ReconcileOptions, from: Watcher | null): Promise<SettleResult[]> {
+  async function reconcileFor(o: ReconcileOptions, from: Watcher | null, press?: string): Promise<SettleResult[]> {
     const stop = stopper(o);
     try {
       const listed = await Promise.race([journal.list(), stop.at.then(() => null)]);
       if (listed === null) throw new Error(`call-guard: the journal did not list its entries before ${stop.reason()}; nothing was settled`);
-      const { entries, unreadable } = listed;
+      const { unreadable } = listed, entries = press === undefined ? listed.entries : listed.entries.filter((x) => x.id === press);
       const out: SettleResult[] = [];
       for (const u of unreadable) {
         // nothing was removed, but an entry that cannot be read back is not 'kept' (I31, ACCEPTANCE-RC3 #7)
@@ -2623,20 +2629,21 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // I35: an entry moved aside out of a slot is settled under that slot's lock (lockKeyOf). I47: reconcile() may send
         // a sent call's journaled bytes again (mayResend).
         let read = false; let joined = false;
-        const once = async (ans: Parameters<typeof settle>[2], mayResend: false | 'after') => {
+        const once = async (ans: Parameters<typeof settle>[2], mayResend: false | 'after' | 'press'): Promise<Settled | null | typeof BUSY> => {
           if (inFlight.has(e.id)) return BUSY; // I49: this guard's own callTx is waiting for it, and settles it as soon as the chain shows it
           const x = await ownSettle(e, () => stop.reason() !== null, async (held) => {
             const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
             if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here
             try { return await reopened(cur, await settle(cur, held, ans ?? await fresh(cur), mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
           });
+          if (x.joined && mayResend === 'press' && stop.reason() === null) return once(ans, mayResend); // (a look that nobody pressed for does not send it)
           joined = x.joined; return x.v;
         };
         // I47 / ACCEPTANCE-RC3 caution 2: its bytes were just sent again: wait for them to land with the lock released, so
         // meanwhile another pass, tab or call is not 'busy' for up to waitMs. Stopped during that wait: `sentAgain` stands.
         let sentAgain: Settled | null = null;
         const run = (async () => {
-          const first = await once(undefined, 'after');
+          const first = await once(undefined, press === undefined ? 'after' : 'press');
           if (first === null || first === BUSY || !first.wait) return first;
           sentAgain = { ...first, wait: undefined }; if (o.wait === false) return sentAgain;
           const ans = await waitAfterResend(e, first.wait.ms, () => stop.reason() !== null);
@@ -3295,5 +3302,5 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   };
 
-  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf };
+  return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal */ sendOn, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf };
 }

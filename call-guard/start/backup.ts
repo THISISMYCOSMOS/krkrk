@@ -55,6 +55,8 @@ interface Kept {
   took?: string[];
   /** I271: ids of requests that hold() stopped, although a file that has them may be out (the store took it, and its answer was lost): a restore of that file here does not bring them back. */
   stopped?: string[];
+  /** I425: requests that came here with a backup and were never sent from here, by entry id: the device that wrote that backup, and the number of it. */
+  came?: Record<string, { device: string; n: number }>;
   /** Set right before a restore writes; still there when no restore runs: it was cut off. The code goes with it, so that the device does not draw another one after such a cut; keys: what it was about to write. */
   restoring?: { code: string; keys: string[] };
   /** I161: where the backups go. window, store: written by themselves; hand: files the person saves. */
@@ -669,10 +671,11 @@ export function createBackups(d: BackupDeps) {
    * I162: a request is about to be journaled as sent (GuardOptions.beforeHandOver), or a new signing key to be handed over: the envelope that
    * holds it is written first, and must be there: else nothing goes (I248). With strict: false only the first envelope of a contract, or with a new signing key, must; a later one is
    * waited for LATER at most; then the request goes, its result says 'behind', and the write is tried again. Throws BackupFirstError.
+   * I424: the same gate for one that came with a backup, whatever it is and wherever from: the device that made it may have given it up since, and made it anew.
    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
    */
   const mayHave = new Set<string>(); // I367: private states ('': what has none, and all that is new) whose request may be in an envelope since its press began
-  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true }): Promise<void> {
+  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true }): Promise<void> {
     if (!d.first) return;
     const plain = entry?.privateStateId === '' && !at.steps && !at.deploy, slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
     const k = (await read())!, fresh = !entry || !!at.deploy, why = await notReady(at.address, fresh || !!at.steps || plain, k); if (why) throw stop(why, why.what !== 'notWritten');
@@ -680,9 +683,9 @@ export function createBackups(d: BackupDeps) {
     if (k.without) return;
     const byItself = k.place !== 'hand', must = (byItself ? d.strict !== false : !!d.strict) || fresh || !!at.steps || (plain ? !(byItself ? k.auto : k.holds) : byItself && lacks(k.auto, await stored(), at.address)), leads = at.steps || plain ? undefined : at.deploy ? `signing-key:${at.address.toLowerCase()}` : entry?.key;
     if (!byItself && !must) return;
-    if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }
-    const off = async () => { if (!entry || (at.deploy && await notGone(entry.id))) return; going.delete(entry.id); unheld.delete(entry.id); await keep((c) => ({ ...c, stopped: [entry.id, ...(c.stopped ?? [])].slice(0, 16) })); };
-    const inIt = async (b: Extract<Built, { ok: true }>) => (!entry || Object.hasOwn(b.going, entry.id)) /* (as it goes: its place, its key and what it leads to can be there from an earlier transaction, I320) */ && !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
+    if (entry && !at.came) { going.set(entry.id, entry); unheld.add(entry.id); }
+    const off = async () => { if (!entry || at.came || (at.deploy && await notGone(entry.id))) return; going.delete(entry.id); unheld.delete(entry.id); await keep((c) => ({ ...c, stopped: [entry.id, ...(c.stopped ?? [])].slice(0, 16) })); };
+    const inIt = async (b: Extract<Built, { ok: true }>) => (!entry || (at.came ? b.open.includes(entry.id) : Object.hasOwn(b.going, entry.id))) /* (as it goes: its place, its key and what it leads to can be there from an earlier transaction, I320) */ && !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
     if (!byItself) for (;;) {
       let how: Given; try { how = await byHand(); } catch (error) { await off(); throw error; }
       if (how === 'moved') return hold(entry, at);
@@ -690,7 +693,7 @@ export function createBackups(d: BackupDeps) {
       if (await inIt(how)) return; // (else one that was made before this request came)
     }
     let w: Promise<Built | null>, b: Built | null, said: Kept | null; const its: Where[] = must ? [whereOf(k)] : [], left = patience(must ? FILE_MS : LATER_MS, ...its);
-    mayHave.add(fresh || at.steps || plain ? '' : slot!);
+    if (!at.came) mayHave.add(fresh || at.steps || plain ? '' : slot!);
     for (let round = 0; ; round++) {
       w = writeAuto(); b = await within(w, () => null, Math.max(0, left()), ...its); said = await read();
       if (!said?.other && b?.ok && await inIt(b)) return;
@@ -699,23 +702,6 @@ export function createBackups(d: BackupDeps) {
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
     if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
-  }
-  /**
-   * I367: a request that came with a backup is about to go from here. The device that made it may have given it up since, and made it anew: so this device's own envelope is written first.
-   * The store takes it only while nobody else wrote there, and the other device, which finds it before anything new goes from there, gets the request back with it. Throws BackupFirstError.
-   */
-  async function carry(): Promise<void> {
-    if (!d.first) return; const k = await read(), why = k && elsewhere(k); if (why) throw stop(why); if (!k?.place || k.place === 'hand' || k.without) return;
-    const at = whereOf(k), b = await within(writeAuto(), () => null, FILE_MS, at), said = await read(); if (said?.other) throw stop(elsewhere(said)!); if (!b?.ok && d.strict !== false) throw await notThere(k);
-  }
-  /**
-   * I415: the same for a deployment, which nobody presses again: it goes by itself, so it waits instead of ending a press. true: an envelope of this device holds it (it was made
-   * here, or was written now), or none is kept. Not while a restore runs: what this device writes then is not what it will have.
-   */
-  async function carried(address: string): Promise<boolean> {
-    if (!d.first) return true; const k = await read(); if (restoringHere || k?.restoring) return false;
-    if (Object.hasOwn(k?.auto ?? {}, `signing-key:${address.toLowerCase()}`)) return true;
-    try { await carry(); return true; } catch { return false; }
   }
   /**
    * I320: a deployment that goes on with the record of a refused one was stopped before it went. That record stays what it was: its transaction did go, so a restore must not
@@ -1002,11 +988,12 @@ export function createBackups(d: BackupDeps) {
    */
   async function restoreBackup(file: Blob | string | null, typed: string): Promise<RestoreResult> {
     if (file !== null || !(stock || d.auto?.able)) {
-      const asked_ = toldParted, r = await restore(file as Blob, typed); if (r.ok && asked_?.what === 'store') toldParted ??= asked_; // I368: the question was about the store: the file, given once more, brings nothing new and does not take it back
+      gaveUp = false; const asked_ = toldParted, r = await restore(file as Blob, typed); if (r.ok && asked_?.what === 'store') toldParted ??= asked_; // I368: the question was about the store: the file, given once more, brings nothing new and does not take it back
       // an app with a store: this device writes there from now on, after what is there already. Not reached: its next request asks for the backup
       if (r.ok && stock && d.first) try {
         const k = await read(); // (I332: asked again when a write failed in it, or the other device of the store would be found by the next request, which stops for it)
         const newer = k?.confirmed && !k.place ? await reads(async () => (await into('store') === OTHER ? restoreFrom('store', k.code!, 'backup', 1, true) : null)) : null; if (newer && !newer.ok) return newer;
+        if (newer && gaveUp && !(await pendingAll()).entries.length && !((await recordedAll())?.entries ?? []).some((e) => e.landed === undefined)) r.advice = { ...r.advice, text: r.advice.text.replace(` ${NOTE.underWay[d.ctx.lang]}`, '') }; // I425: nothing of the file is under way any more
       } catch { /* as if it was not reached */ } finally { told = '\0'; look(); }
       return r;
     }
@@ -1058,6 +1045,20 @@ export function createBackups(d: BackupDeps) {
     if ((await read())?.other === its && turn < (folder_ ? 9 : 3)) { if (choice) toldParted ??= { ...choice, more: choice.more || came(r) }; earlier ||= came(r); await settledNow(); /* a request the first one brought is looked at now: what the other device wrote since is on top of it */ const newer = await restoreFrom(at, code, side, turn + 1); if (newer.advice.code !== 'previous-call-open' && (newer.ok ? came(newer) : newer.report || newer.error === undefined || !came(r))) return newer; /* (still open, or not read (I355: "nothing was changed" would be untrue by now): this much is restored, and the next press hears of the rest) */ }
     return r;
   }
+  /**
+   * I425: a request came here with a backup, and what its device wrote later does not have it: that device gave it up (and may have made it anew), or it was settled there. It never went from here, so
+   * it goes from here no more, and no row asks for a press of it. Only by an envelope that is whole. (One that has a private state never gets this far: the newer state takes its place.)
+   */
+  let gaveUp = false;
+  async function overThere(p: BackupPayload, whole: boolean): Promise<void> {
+    const w = p.writer; if (!w) return; const had = (await read())?.came ?? {}, inIt = new Set([...p.deployments ?? [], ...p.requests ?? []].map((e) => e.id)), came: NonNullable<Kept['came']> = {};
+    for (const j of [d.journal, await d.deploys.recorded()]) for (const e of j ? (await listAll(j)).entries : []) {
+      if (!e.carriedTx || otherScope(e, vault.scope) || (j === d.journal && e.privateStateId !== '')) continue;
+      const x = had[e.id], later = x && (w.device === x.device ? w.n > x.n : (w.past?.[x.device] ?? -1) >= x.n);
+      if (whole && later && !inIt.has(e.id)) { await j!.remove(e.key, e.id); gaveUp = true; } else if (inIt.has(e.id) && (!x || later)) came[e.id] = { device: w.device, n: w.n }; else if (x) came[e.id] = x;
+    }
+    if (Object.keys(came).length || Object.keys(had).length) await keep((c) => ({ ...without(c, 'came'), ...(Object.keys(came).length ? { came } : {}) }));
+  }
   const settledNow = () => within(Promise.resolve(d.guard.reconcile()).catch(() => null), () => null, LATER_MS);
   async function restore(file: Blob | string, typed: string, side: Side | null = 'backup', opened?: Keys, from?: Writer & { hash: string; at: Where; noted?: string }, turn = 1): Promise<RestoreResult> {
     let writes = false;
@@ -1105,6 +1106,7 @@ export function createBackups(d: BackupDeps) {
             await again(picked);
           }
           for (const r of report.rows) delete r.verify;
+          if (report.applied === 'all') await overThere(inside ?? (await openBox(text, code, keys)).payload, !!from && !report.missing);
           // what took the place of a first state nothing was ever done with came in as onto an empty device; and what the person chose is no question any more
           const over_ = new Set([...stay, ...Object.keys(anew), ...Object.keys(back.choices), ...back.put, ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
           const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate, !!from);
@@ -1158,7 +1160,7 @@ export function createBackups(d: BackupDeps) {
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
     makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
-    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, carry, carried, beside,
+    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
 /** For takeOver(): '' when there is none. */
     /** null: this device has no code. Thrown (I335): it cannot be read now. */
     code: async (): Promise<string | null> => (await read())?.code ?? null,

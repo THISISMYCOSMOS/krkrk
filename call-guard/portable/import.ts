@@ -56,6 +56,8 @@ const besideOn = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: Reado
 /** I151: every one of them is a call the backup carries too (an import of this file that was cut off left them, or it is the same device). */
 const allCarried = (dev: DeviceEntry[] | null, asides: readonly JournalEntry[]) => !!dev && dev.every((e) => { const x = asides.find((a) => a.id === e.id); return !!x && sameCall(e, x); });
 const HEX_BYTES = /^(?:[0-9a-f]{2})+$/;
+/** I424: a deployment as it is journaled here: its bytes go from here only when its person presses it here (what a refused one had is read, and never sent: start/again.ts). */
+const asCarried = (e: JournalEntry): JournalEntry => { const { tx, carriedTx, ...x } = e, bytes = tx || carriedTx; return e.refused || e.landed !== undefined || !bytes ? e : { ...x, carriedTx: bytes } as JournalEntry; };
 /** How the guard gets a carried entry (guard.open()): what an entry with and one without private state have in common. */
 const specOf = (e: JournalEntry) => ({ contractAddress: e.contractAddress.toLowerCase(), circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, id: e.id, phase: 'submitted' as const, era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
   ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused ? { refused: e.refused, ...(wasTaken(e) ? { taken: true as const } : e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
@@ -186,7 +188,7 @@ function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
   const ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0, from = (x: JournalEntry) => x.since ?? x.createdAt;
   // (the one that nobody refused holds the next press up: I63; one that landed has no state in it any more)
   const [on, other] = e.landed === undefined && (!dev.refused === !e.refused ? ends(e) > ends(dev) : !e.refused) ? [e, dev] : [dev, e], ids = new Set((on.txIds ?? []).map(bare));
-  return { ...on, txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since: from(on) < from(other) ? from(on) : from(other) };
+  return { ...(on === e ? asCarried(e) : on), txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since: from(on) < from(other) ? from(on) : from(other) };
 }
 interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[]; /** I242: what this device has cannot be opened. */ damaged?: true }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
@@ -370,7 +372,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     if (both) { row.leadsTo = leadsTo(both); row.detail = 'this device has this deployment with other transactions than the source device: its record gets those as well'; deployed.push({ row, entry: both, journal, was: dev! }); continue; }
     if (dev || settled) { row.verdict = 'same'; row.detail = 'this device already has this deployment: nothing to write'; continue; }
     if (e.landed !== undefined && !c.signing.has(e.contractAddress)) { rows.pop(); continue; } // a marker whose key is not in the file: nothing to tell
-    deployed.push({ row, entry: e, journal });
+    deployed.push({ row, entry: asCarried(e), journal });
   }
   // I200: a call without private state: journaled here unless this device has that very call, or had it before and knows how it ended
   const asked: Asked[] = [];

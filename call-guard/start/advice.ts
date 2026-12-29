@@ -683,6 +683,15 @@ export const SAY = {
     ko: '배포가 체인에 들어갔는지 확인하고 있어요. 다시 배포하지 말고 기다려 주세요. 화면을 닫아도 다음에 열 때 이어서 확인하고 계약 주소를 알려 드려요.',
     en: 'Checking whether the deployment got onto the chain. Please wait and do not deploy again; if you close this page, the check goes on next time you open it and you are told the contract address.',
   },
+  /** I424: it was in the backup, and this device has not sent it. */
+  deployCarried: {
+    ko: '백업에 있던 배포가 나갔는지는 알 수 없고, 아직 체인에는 보이지 않아요. 계속하려면 이 기기에서 배포를 다시 눌러 주세요. 새로 만들지 않고 그 배포를 이어서 보내요.',
+    en: 'It is not known whether the deployment in the backup went out, and it is not on the chain yet. To go on, press deploy again on this device; that same deployment is sent on, and no new one is made.',
+  },
+  deployHandOverRefused: {
+    ko: '지갑이 잠겨 있거나 승인하지 않아서, 앞서 누른 배포가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 배포를 다시 눌러 주세요. 새로 만들지 않고 그 배포를 이어서 보내요.',
+    en: 'The wallet is locked or did not approve, so the deployment you started before is not on the chain yet. To go on, open your wallet and press deploy again; that same deployment is sent on, and no new one is made.',
+  },
   deployOpen: {
     ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
     en: 'The deployment you started before is still being checked, so this one was not sent. You are told how the earlier one ended once it is done.',
@@ -1613,6 +1622,9 @@ export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { adv
     if (d.passed) return say('checking', 'refusedAside');
     if (d.node || d.reason === 'node-refused') return say('node-refused', 'deployNodeRefused', true);
     if (d.refused) return say('wallet-refused', d.reason === undefined ? 'deployRefused' : 'deployRefusedOrStopped', true); // (not 'hand-over-refused': it was taken before, and can land)
+    // I424: its bytes wait for a press, and the same deployment goes on with it
+    if (d.reason === 'carried-unsent') return { advice: saying(show('checking', c), 'deployCarried', c), sendAgain: true };
+    if (d.reason === 'hand-over-refused') return { advice: saying(show('wallet-refused', c), 'deployHandOverRefused', c), sendAgain: true };
     return say('checking', d.reason === 'no-wallet-answer' ? 'walletSilent' : 'deployChecking');
   }
   return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });

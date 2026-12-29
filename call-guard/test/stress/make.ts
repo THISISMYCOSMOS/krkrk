@@ -89,6 +89,13 @@ export function make(seed: number, aim: Aim = {}): Story {
     if (b === 0 && aim.does) events.push({ t: at + int(0, 15 * S), d: dev, b: int(0, tabs - 1), k: 'do', what: aim.does as any, x: d() }); if (chance(0.45)) events.push({ t: at + int(0, 30 * S), d: chance(0.6) ? dev : int(0, all - 1), b: int(0, tabs - 1), k: 'do', what: pick(DOES.filter((x) => (x !== 'without' && x !== 'stopKeeping' && x !== 'forget' && x !== 'restoreOld') || chance(0.3))), x: d() });
     if (chance(0.6)) close(at); t += chance(0.5) ? int(1, 20) * S : int(20, 120) * S;
   }
+  // I424: a request whose envelope came through and whose answer was lost, so it is made anew; and an envelope from then is restored by hand on another device, where nobody presses it.
+  // (dice of its own: every other story stays what its number says)
+  const own = dice(seed ^ 0x2f6e2b1), among = (a: number, b: number) => a + Math.floor(own() * (b - a + 1)), k = crowd.findIndex((p) => p.place === 'store' && p.devices > 1);
+  if (k >= 0 && own() < 0.12) {
+    const from = crowd.slice(0, k).reduce((m, p) => m + p.devices, 0), a = from, b = from + among(1, crowd[k].devices - 1), t2 = t + among(5, 30) * S, f = own() < 0.6 ? 'deploy' : (['call', 'pay', 'plain'] as const)[among(0, 2)];
+    events.push({ t: t2, d: a, b: 0, k: 'fault', f: 'shelf-lost', ms: 20 * S, n: among(1, 3) }, { t: t2 + 100, d: a, b: 0, k: 'press', w: `w${++n}`, f, at: 0 }, { t: t2 + among(30, 60) * S, d: b, b: 0, k: 'do', what: 'restoreOld', x: -among(2, 7) });
+  }
   if (chance(0.3)) for (const e of events) if (e.k === 'press' && e.f === 'steps') e.at = 2; // steps on the contract without private state: only their own record and the envelope know of them (I383)
   return { ...(aim.node ? { node: true as const } : {}), seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
 }
