@@ -32,9 +32,9 @@ export const isKey = (r: ImportRow) => r.target?.signingKey === true;
 export const hashesOf = (r: ImportRow) => [...(r.carriedHash ? [r.carriedHash] : []), ...(r.asideHashes ?? [])];
 /**
  * The requests of the backup whose result this device may lack although its data is newer than the backup's. Not: the file is this device's own, it holds just that
- * result, or it settled the request itself after an earlier restore (took).
+ * result, or went on from it (I401), or it settled the request itself after an earlier restore (took).
  */
-export const lacks = (report: Pick<ImportReport, 'ownFile'>, r: ImportRow, took: (hash: string) => boolean) => (report.ownFile || r.verdict !== 'older' ? [] : hashesOf(r).filter((h) => h !== r.device?.stateHash && !took(h)));
+export const lacks = (report: Pick<ImportReport, 'ownFile'>, r: ImportRow, took: (hash: string) => boolean) => (report.ownFile || r.verdict !== 'older' ? [] : hashesOf(r).filter((h) => h !== r.device?.stateHash && !r.passedHashes?.includes(h) && !took(h)));
 /** I384: the requests of the backup that lead to the very data this device has, which got there by one of its own: the two would be the same request, made on both devices. Nothing is missing here, and it counts twice. */
 export const alike = (report: Pick<ImportReport, 'ownFile'>, r: ImportRow, took: (hash: string) => boolean) => (report.ownFile ? [] : (r.alikeHashes ?? []).filter((h) => !took(h)));
 /** How one key of the two stands: 'apart', 'waits', or as portable says. fate: of the hashes lacks() gives. */

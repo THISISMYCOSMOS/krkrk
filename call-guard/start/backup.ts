@@ -22,6 +22,7 @@ import { pick as metaOf } from '../portable/vault-port.ts';
 import { bringBack, onlyRemoved } from './removed.ts';
 import { keyOf, lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
+import { STEPS } from './steps.ts';
 import { unreadStore } from './unread.ts';
 import { again as reads, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
@@ -153,6 +154,8 @@ export interface BackupDeps {
   yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
   /** I383: the other way round: the one here has all that the backup's has: it stays. */
   keeps: (privateStateId: string, here: unknown, there: unknown) => boolean | Promise<boolean>;
+  /** I400: the record of steps here stays, by the person's choice of a side: what is on its way in the other one is noted in it. */
+  beside: (address: string, there: unknown) => Promise<void>;
   /** I323: a private state that is only a note of the start path, removed by it when it is done with (a key on its way). Never one of the app. */
   isNote: (privateStateId: string) => boolean;
   /** I244, I271 (start/sides.ts). */
@@ -1087,6 +1090,7 @@ export function createBackups(d: BackupDeps) {
             picked = await choicesFor(side, apart, (at, id) => ({ ...sides.get(`${at} ${id}`), ...((n) => (n === undefined ? {} : { shape: n }))(shape(at, id)) }), inside!.journal.filter((e) => fates.get(e.nextHash!) !== 'gone').map((e) => ({ address: e.contractAddress, id: e.privateStateId, value: e.nextPrivateState })),
               { counts: d.counts, aside: d.aside, read: (at, id) => vault.forContract(at).get(id) as Promise<unknown> });
             await again(picked);
+            for (const r of apart) if (r.target?.privateStateId === STEPS && !r.changed && !report.rows.some((x) => x.key === r.key && x.changed)) await d.beside(r.target.contractAddress, sides.get(`${r.target.contractAddress} ${STEPS}`)?.backup);
           }
           for (const r of report.rows) delete r.verify;
           // what took the place of a first state nothing was ever done with came in as onto an empty device; and what the person chose is no question any more

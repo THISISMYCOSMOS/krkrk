@@ -672,6 +672,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     asks: async (slots) => { const l = [...await settleAll(), ...await deploys.settle()].filter((r) => r.entry && forPerson(r) && slots.some((k) => r.key === k || r.key.startsWith(`${k}.`) || k === `signing-key:${r.entry!.contractAddress.toLowerCase()}`)); for (const r of l) sayAgain(r.key, r.entry!.id); return l[0]?.entry!.createdAt; },
     isNote: (id) => id.startsWith(NEXT_KEY),
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here, there) : steps.yields(contractAddress, here, there)),
+    beside: (address, there) => steps.beside(address, there),
     keeps: (id, here, there) => (id === PAYMENT ? transfers.keeps(here, there) : id === STEPS && steps.keeps(here, there)),
     aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },

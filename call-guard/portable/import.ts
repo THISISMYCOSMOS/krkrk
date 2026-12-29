@@ -146,6 +146,8 @@ export interface ImportRow {
   sideBySide?: true;
   /** I384: the backup is the earlier point, and of the calls it carries these lead to the very value this device has by a request of its own: the next-state hashes. */
   alikeHashes?: readonly string[];
+  /** I401: the backup is the earlier point, and this device went on from there by these calls that it carries, and further since: the next-state hashes. */
+  passedHashes?: readonly string[];
   /** The state holds a call that landed and nobody had been told of when the file was made (BackupPayload.untold). */
   untold?: true;
   /** I151: all that is carried on this key are calls the wallet (or the node) refused: nothing waits for them, they are watched. */
@@ -310,6 +312,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     if (d && slot.kind === 'state') {
       const steps = [d.by, ...(d.past ?? [])], beside = (d.past?.length ?? 0) < 16 ? [...asides, ...(entry ? [entry] : [])].filter((e) => e.nextHash === d.stateHash && !steps.some((x) => x?.endsWith(` ${e.id}`))) : [];
       if (verdict === 'same' && d.root === b.root && stepHere(d) !== undefined && stepHere(b) !== undefined && !oneStep(d, b) && position(d, b) === 'diverged') row.sideBySide = true;
+      const passed = [...asides, ...(entry ? [entry] : [])].filter((e) => steps.some((x) => x?.endsWith(` ${e.id}`))); if (verdict === 'older' && passed.length) row.passedHashes = passed.map((e) => e.nextHash!);
       if (verdict === 'older' && beside.length) row.alikeHashes = beside.map((e) => e.nextHash!);
     }
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }

@@ -1,9 +1,9 @@
-// Two devices "parted" only when each has something the other one lacks (INVARIANTS I398-I400, docs/fixes/t-fix.md). Found by test/stress/chaos.ts (test/stress/found.json F30).      node test/parted.unit.ts [part of a name]
+// Two devices "parted" only when each has something the other one lacks (INVARIANTS I398-I401, docs/fixes/t-fix.md). Found by test/stress/chaos.ts (test/stress/found.json F30-F32).      node test/parted.unit.ts [part of a name]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { sent } from './deploy.fixture.ts';
+import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
-import { NAME, THREE, Together, record, room, said, type Opened } from './together.fixture.ts';
+import { NAME, THREE, Together, record, room, said, SPEC, type Opened } from './together.fixture.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -46,6 +46,19 @@ test('I399 a step that the wallet refused is known to both devices, and one of t
     assert.match(await press(a), /^1: not-sent changed-elsewhere/, `plain ${plain}`); assert.match(theirs, /^1: waiting/); const t = await a.takeOver(); assert.ok(t.ok, `plain ${plain}: ${t.advice.code}`);
     w.lands(); await wait(300); for (let i = 0; i < 4 && await press(a) !== 'ok'; i++) await a.takeOver(); assert.deepEqual(w.a.times(), [1, 1, 1], `plain ${plain}`); a.stop(); b.stop();
   }
+});
+test('I400 each of two devices has a call for the same step that may have gone: however often the person presses and takes over, the step goes in once', async () => {
+  const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const hooks: Hooks = { bytes: true }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), { shelf } = w.p; await room(a, { fresh: true }); await wait(40);
+  const press = async (s: Opened) => said(await after(async () => (await room(s, { plain: true })).steps(NAME, THREE)) as any), put = (l: [string, any][]) => { shelf.data.clear(); for (const [k, v] of l) shelf.data.set(k, v); };
+  let go!: () => void; hooks.balance = new Promise<void>((r) => { go = r; }); setTimeout(() => { shelf.mode = 'lost answers'; hooks.balance = undefined; go(); }, 200); assert.match(await press(a), /^1: not-sent backup-first/); const text = [...shelf.data]; shelf.mode = 'up'; await wait(1_000); const now = [...shelf.data];
+  put(text); const b = (await w.other(code, { hooks: { bytes: true } })).s; await wait(200); assert.equal((await going(b)).length, 1); put(now); assert.match(await press(a), /^1: waiting/); assert.equal(sent(w.io).length, 1); await wait(200);
+  for (let i = 0; i < 4; i++) { const t = await b.takeOver(); await wait(100); const r = await press(b); assert.equal(sent(w.io).length, 1, `it went twice: ${t.advice.code}, ${r}`); }
+  w.lands(); await wait(300); let r = ''; for (let i = 0; i < 8 && r !== 'ok'; i++) { await b.takeOver(); if (i === 4) edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); r = await press(b); await wait(100); } assert.equal(r, 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); a.stop(); b.stop();
+});
+test('I401 a request of this device is saved here, and the app wrote the state since; another device took the envelope in which it was under way: this device has it all, and nobody is asked', async () => {
+  const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(undefined, { hooks: { bytes: true } }), code = await w.p.ready(a), ca = await room(a, { fresh: true }); await wait(40);
+  assert.match(said(await ca.callTx.reveal(9n) as any), /^waiting/); await wait(100); const b = (await w.other(code, { hooks: { bytes: true } })); assert.ok(b.r.ok); b.s.stop(); w.lands(); await a.recover(); await wait(100);
+  const at = a.vault.forContract(SPEC.contractAddress), id = SPEC.privateStateId!, x: any = await at.get(id); assert.equal(x.votes, 1); await at.set(id, { ...x, note: 'mine' }); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code); assert.equal((await at.get(id) as any).note, 'mine'); a.stop();
 });
 
 let failed = 0; for (const [name, fn] of tests) if (!process.argv[2] || name.includes(process.argv[2])) try { await fn(); console.log(`ok ${name}`); } catch (e: any) { failed++; console.log(`RED ${name}: ${String(e?.stack ?? e).slice(0, 700)}`); }

@@ -42,7 +42,7 @@ function lacks(w: World, at: string, a: Side, b: Side): string[] {
     else if (x && JSON.stringify(x, big) !== JSON.stringify(y, big)) out.push('another note');
   } else if (x) {
     const after = [...y?.log ?? [], ...(b.open.get(at) ?? []).flatMap((t) => labels(w, t))]; more(x.log ?? [], after);
-    if (x.amount && x.amount !== y?.amount && !after.includes(`patched(${x.amount})`)) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
+    if (x.amount && (x.log.includes(`patched(${x.amount})`) ? x.amount !== y?.amount && !after.includes(`patched(${x.amount})`) : x.amount !== y?.amount || `${x.log}` !== `${y.log}`) /* (put there for a request that did not go, I231: which of two histories it belongs to nobody can tell from the outside) */) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
   }
   for (const t of a.open.get(at) ?? []) if (counts(w, t) && !b.open.get(at)?.includes(t) && !(w.chain.txs.get(t)!.height !== undefined && labels(w, t).every((l) => y?.log?.includes(l)))) out.push(`open ${labels(w, t)} ${t.slice(0, 6)}`);
   return out;

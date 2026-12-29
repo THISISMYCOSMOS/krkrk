@@ -274,6 +274,11 @@ export function createSteps(d: StepsDeps) {
    * sends it again or goes past it as it would have on the other device. It is done at a press: the arguments name its place (they are not kept).
    */
   async function another(me: Press, args: readonly unknown[], requestId?: string): Promise<Failure | null> {
+    // I400: two devices each made this step, and nobody refused either of them: whichever is sent on, the other one can land beside it. The chain decides, or their time
+    if (me.run.privateStateId === undefined) {
+      let l: readonly JournalEntry[]; try { l = await d.entries(); } catch (error) { return unsent(error); }
+      const both = me.run.going.filter((g) => { const e = l.find((x) => x.id === g.id) ?? g.entry; return !!g.txIds?.length && !e?.refused; }); if (both.length > 1) return stop({ id: both[0].id, circuitId: me.call!.circuitId }, 'two devices each made this step, and either call can still land; not sent');
+    }
     // (a refused one that a later one went past comes first, as when a backup carries them: I151)
     for (const g of me.run.privateStateId !== undefined ? [] : [...me.lost ?? []].sort((a, b) => Number(!!b.entry?.slot) - Number(!!a.entry?.slot))) {
       const e = g.entry, bytes = e?.tx ?? e?.carriedTx; if (!e || sameRequest(e, me.call!) !== true) return stop(e ?? { id: g.id, circuitId: me.call!.circuitId }, 'this step was sent before, on another device, and it is not known yet whether it landed; not sent');
@@ -414,6 +419,15 @@ export function createSteps(d: StepsDeps) {
     async keeps(here: unknown, there: unknown): Promise<boolean> {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1) return false;
       return covers(a, b, (g) => !g.txIds && a.done.length > b.done.length); // (none of it had gone when that was written, and that step is done here)
+    },
+    /**
+     * I400: the person chose a side, and this record stays with as many steps done as the other one: what is on its way there can land all the same. It is under way here too from now on, so the
+     * next press asks about it first, and makes nothing beside it.
+     */
+    async beside(address: string, there: unknown): Promise<void> {
+      const b = there as Run | null, a = await read(address); if (b?.v !== 1 || !a || a.done.length !== b.done.length) return;
+      const more = b.going.filter((g) => g.txIds?.length && !a.going.some((x) => x.id === g.id && x.txIds?.length)); if (!more.length) return; for (const g of more) over.delete(g.id);
+      await save(address, { ...a, going: [...a.going.filter((x) => !more.some((g) => g.id === x.id)), ...more] });
     },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },
