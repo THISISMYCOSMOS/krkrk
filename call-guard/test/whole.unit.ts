@@ -73,6 +73,14 @@ test('I383 the same, and it presses once more before it takes over; and a device
     const first = c.steps('settle', THREE); await until('the second one is on its way', () => sent(w.io).length === 2); w.d.life.on = undefined; const o = await w.other(code); assert.ok(o.r.ok, o.r.advice.text); const oc = await room(o.s, { plain: true }), theirs = oc.steps('settle', THREE); await wait(300); w.lands();
     const mine = await first; void (await theirs); const t = await s.takeOver(); assert.ok(t.ok, `${told(mine)}, ${t.advice.code} ${t.advice.text}`); let r = await c.steps('settle', THREE); for (let i = 0; i < 3 && !r.ok; i++) r = await c.steps('settle', THREE); assert.equal(told(r), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop(); o.s.stop(); }
 });
+test('I393 the same patchState on two devices, and the later one is stopped for the backup: it takes over without being asked which side goes on; another patch there is asked about as before', async () => {
+  for (const same of [true, false]) {
+    const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(50);
+    const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const full = async (s: any) => { const j = await s.join(SPEC); assert.ok(j.ok); return j.contract; }, cb = await full(b), ca = await full(a), patch = (votes: number) => ({ patchState: (s: any) => ({ ...s, votes }) }); edit(io, (w) => { w.landOnSubmit = false; });
+    const one = after(() => cb.callTxWith(patch(41)).vote('x')); await until('it went', () => sent(io).length === 2); assert.match(said(await after(() => ca.callTxWith(patch(same ? 41 : 42)).vote('x'))), /^not-sent changed-elsewhere/);
+    const t = await a.takeOver(); assert.equal(t.ok ? 'ok' : t.advice.code, same ? 'ok' : 'backup-parted', t.advice.text); assert.equal(sent(io).length, 2); block(io); await one; a.stop(); b.stop();
+  }
+});
 test('I384 a program carries the backup folder late, and the same request was made on both devices: when the files meet it is said, before or after the other one is decided', async () => {
   for (const early of [false, true]) {
     const { io, p, d } = world(), pa = new Paper(), pb = new Paper(), carry = (x: Paper, y: Paper) => { for (const [n, t] of x.files) y.files.set(n, t); }, a = await p.open(d, { paper: pa }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(50); carry(pa, pb);

@@ -2201,6 +2201,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (r === BUSY) throw new PendingCallError(UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)');
     return r.v;
   }
+  /** I393: the step (I167) that a patch is, for the vault: the same value made of the same value is one step, whichever device wrote it, and no word that the two went separate ways. */
+  const patchStep = (from: string, to: string) => `${to.slice(0, 22)} patch ${from.slice(0, 22)}`;
   /**
    * I231: patchState on the stored value, before anything of this call is built. The slot is this call's by now, so no earlier call is open that was
    * built on the value as it is. I363: but for one the wallet refused, which may have gone out all the same: its settling window is waited out here (settled), not
@@ -2218,7 +2220,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       still();
       if (typeof store.update !== 'function') { await before.or(ps(contractAddress).set(privateStateId, next)); return; }
       let moved = false;
-      try { await before.or(store.update(contractAddress, privateStateId, (now) => { still(); if (stateHash(now) !== was) { moved = true; throw new Error('changed meanwhile'); } return next; }, { mustExist: true, keep: true })); return; }
+      try { await before.or(store.update(contractAddress, privateStateId, (now) => { still(); if (stateHash(now) !== was) { moved = true; throw new Error('changed meanwhile'); } return next; }, { mustExist: true, keep: true, by: patchStep(was, stateHash(next)) })); return; }
       catch (err) { if (!moved) throw err; if (!again) throw new NotSentError('call-guard: the private state was changed again and again while patchState ran (does it write the state itself?); not sent'); }
     }
   }
