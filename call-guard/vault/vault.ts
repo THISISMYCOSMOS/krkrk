@@ -430,7 +430,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const fresh = (h: string): KeyMeta => { const l = newLineage(); return withHash({ v: 2, root: l, lineage: l, generation: 1, ancestry: [], stateHash: h, updatedAt: '' }, h); };
   /** One generation on, by this request (I167); the last one goes among the past ones. */
   const after = (m: KeyMeta, by?: string): KeyMeta => {
-    const { by: _b, past, ...o } = m, was = stepHere(m), all = [...(was ? [`${m.generation} ${was}`] : []), ...(past ?? [])].slice(0, ANCESTRY_MAX);
+    const { by: _b, past, ...o } = m, was = stepHere(m), all = [...(m.tombstone && !was ? [] : [`${m.generation} ${was ?? stepOf(m.stateHash, '')}`]), ...(past ?? [])].slice(0, ANCESTRY_MAX);
     return { ...o, generation: m.generation + 1, ...(by ? { by } : {}), ...(all.length ? { past: all } : {}) };
   };
   const split = (m: KeyMeta, by?: string): KeyMeta => ({ ...after(m, by), ancestry: [{ lineage: m.lineage, generation: m.generation, ...(by ? { to: by } : {}) }, ...m.ancestry].slice(0, ANCESTRY_MAX), lineage: newLineage() });

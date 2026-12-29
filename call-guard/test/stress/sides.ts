@@ -8,22 +8,22 @@ import { here, nameOf, type Tab, type World } from './world.ts';
 import type { Tx } from './chain.ts';
 
 /** What one side has. states: "<address> <private state id>"; open: ids of the transactions its journal carries for that place. */
-interface Side { states: Map<string, any>; open: Map<string, string[]>; keys: Map<string, string> }
+interface Side { states: Map<string, any>; open: Map<string, string[]>; /** Those of them that lead on from the state it has: one that was refused, and that another went past, does not (I414). */ leads: Map<string, string[]>; keys: Map<string, string> }
 const MARGIN = 11 * 60_000;
 const place = (e: any) => `${e.contractAddress.toLowerCase()} ${e.privateStateId ?? ''}`;
-const opens = (l: readonly any[]) => { const out = new Map<string, string[]>(); for (const e of l) if (e.landed === undefined && e.txIds?.length) out.set(place(e), [...out.get(place(e)) ?? [], ...e.txIds]); return out; };
+const opens = (l: readonly any[], of?: Map<string, string>) => { const out = new Map<string, string[]>(); for (const e of l) if (e.landed === undefined && e.txIds?.length && (!of || e.prevHash === undefined || e.prevHash === of.get(place(e)))) out.set(place(e), [...out.get(place(e)) ?? [], ...e.txIds]); return out; };
 
 export async function deviceSide(tab: Tab): Promise<Side> {
   const was = tab.world.healed; tab.world.healed = true; try { return await here.run({ tab }, async () => {
-    const v = rawVault(tab.s!.vault), out: Side = { states: new Map(), open: opens((await tab.s!.guard.pending()).entries), keys: new Map() };
-    for (const e of (await tab.s!.vault.list()).entries) { out.states.set(place(e), await v.forContract(e.contractAddress as any).get(e.privateStateId)); const k = await v.getSigningKey(e.contractAddress as any); if (k) out.keys.set(e.contractAddress.toLowerCase(), nameOf(k as any)); }
-    return out;
+    const v = rawVault(tab.s!.vault), out: Side = { states: new Map(), open: new Map(), leads: new Map(), keys: new Map() }, at = new Map<string, string>(), l = (await tab.s!.guard.pending()).entries;
+    for (const e of (await tab.s!.vault.list()).entries) { const m = await tab.s!.vault.meta(e.contractAddress, e.privateStateId); if (m) at.set(place(e), m.stateHash); out.states.set(place(e), await v.forContract(e.contractAddress as any).get(e.privateStateId)); const k = await v.getSigningKey(e.contractAddress as any); if (k) out.keys.set(e.contractAddress.toLowerCase(), nameOf(k as any)); }
+    out.open = opens(l); out.leads = opens(l, at); return out;
   }); } finally { tab.world.healed = was; }
 }
 /** null: none of these codes opens it. */
 export async function backupSide(text: string, codes: string[]): Promise<Side | null> {
   const keys = keyring(); for (const code of codes) { let o: any; try { o = await openBox(text, code); } catch { continue; }
-    const { payload: p, password } = o, out: Side = { states: new Map(), open: opens([...p.journal, ...p.deployments ?? [], ...p.requests ?? []]), keys: new Map() };
+    const { payload: p, password } = o, l = [...p.journal, ...p.deployments ?? [], ...p.requests ?? []], at = new Map<string, string>(p.contracts.flatMap((c: any) => c.points.map((m: any) => [place({ contractAddress: c.contractAddress, privateStateId: m.privateStateId }), m.stateHash]))), out: Side = { states: new Map(), open: opens(l), leads: opens(l, at), keys: new Map() };
     for (const c of p.contracts) if (c.export) for (const [id, v] of (await readStates(c.export, password, keys))!) out.states.set(place({ contractAddress: c.contractAddress, privateStateId: id }), v);
     if (p.signingKeys) for (const [at, k] of (await readSigningKeys(p.signingKeys.export, password, keys))!) out.keys.set(at.toLowerCase(), nameOf(k as any));
     return out; }
@@ -43,7 +43,7 @@ function lacks(w: World, at: string, a: Side, b: Side): string[] {
     else if (x?.v === 1 && ('paymentId' in x || 'going' in x || 'done' in x)) { if (x.done !== undefined && y?.done !== x.done) out.push(`paid ${x.done.slice(0, 6)}`); for (const t of x.going?.txIds ?? []) if (counts(w, t) && y?.done !== t && !y?.going?.txIds?.includes(t)) out.push(`on its way: ${t.slice(0, 6)}`); }
     else if (x && JSON.stringify(x, big) !== JSON.stringify(y, big)) out.push('another note');
   } else if (x) {
-    const after = [...y?.log ?? [], ...((x.note ?? '') === (y?.note ?? '') ? (b.open.get(at) ?? []).filter((t) => inState(w, t, x)) : []).flatMap((t) => labels(w, t))]; /* (a call that was built before the app wrote its note leads to a state without it: L20) */ more(x.log ?? [], after);
+    const held = (b.leads.get(at) ?? []).filter((t) => inState(w, t, x)), after = [...y?.log ?? [], ...((x.note ?? '') === (y?.note ?? '') ? held : []).flatMap((t) => labels(w, t))]; /* (a call that was built before the app wrote its note leads to a state without it: L20) */ more(x.log ?? [], after); /* the same thing done by two transactions is in each of the two once, and it is two values (I414) */ for (const t of x.ids ?? []) if (!y?.ids?.includes(t) && !held.includes(t) && !out.length) out.push(`${labels(w, t)} by ${t.slice(0, 6)}`);
     if (x.amount && (x.log.includes(`patched(${x.amount})`) ? x.amount !== y?.amount && !after.includes(`patched(${x.amount})`) : x.amount !== y?.amount || `${x.log}` !== `${y.log}`) /* (put there for a request that did not go, I231: which of two histories it belongs to nobody can tell from the outside) */) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
   }
   for (const t of a.open.get(at) ?? []) if (counts(w, t) && !b.open.get(at)?.includes(t) && !inState(w, t, y)) out.push(`open ${labels(w, t)} ${t.slice(0, 6)}`);
@@ -55,3 +55,15 @@ export function apart(w: World, a: Side, b: Side): string[] {
   const out: string[] = []; for (const at of new Set([...a.states.keys(), ...a.open.keys()])) { const x = lacks(w, at, a, b), y = lacks(w, at, b, a); if (x.length && y.length) out.push(`${at.slice(0, 4)} ${at.split(' ')[1]}: ${x} / ${y}`); }
   for (const [at, k] of a.keys) if (b.keys.has(at) && b.keys.get(at) !== k) out.push(`${at.slice(0, 4)}: another key`); return out;
 }
+/**
+ * I414: nothing is apart as far as the data shows, and yet the ledger has the same thing twice while each of the two has it once: each device did it by itself, and came to an equal value. The
+ * product sees two requests and one value, and cannot know whether that is one too few: it asks. The place; undefined: there is no such reason.
+ */
+export function twiceAlike(w: World, a: Side, b: Side): string | undefined {
+  for (const [at, x] of a.states) { const y = b.states.get(at), n = (s: any, l: string) => (s?.log ?? []).filter((m: string) => m === l).length, [addr, id] = at.split(' '); if (id.startsWith('(')) continue;
+    for (const l of new Set<string>(x?.log ?? [])) if (n(y, l) && w.chain.landed((t) => t.at.toLowerCase() === addr && t.labels.includes(l)).length > Math.max(n(x, l), n(y, l))) return `${addr.slice(0, 4)}: ${l}`; }
+  return undefined;
+}
+/** What was in the state of `was` and is nowhere now: not in the state, not in a request under way, not among what was put aside. */
+export const gone = (w: World, was: Side, now: Side, aside: readonly any[]): string[] => [...was.states].flatMap(([at, x]) => { if (at.split(' ')[1].startsWith('(') || !x) return []; const has = (v: any) => (x.log ?? []).every((l: string) => v?.log?.includes(l)) && (!x.amount || v?.amount === x.amount || v?.log?.length > x.log.length) && (!x.note || v?.note === x.note);
+  const y = now.states.get(at), led = (now.open.get(at) ?? []).flatMap((t) => labels(w, t)); return has(y) || has({ ...y, log: [...y?.log ?? [], ...led] }) || aside.some(has) ? [] : [`${at.slice(0, 4)}: ${x.log} ${x.amount} ${x.note}`]; });

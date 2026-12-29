@@ -236,7 +236,7 @@ export class World {
         if (has && calls[0][0] === 'patched' && cur.amount !== String(calls[0][1][0])) w.wrong(`patchState: the request ${labels[0]} was made from a state without its patch (${cur.amount})`);
         const once = calls[0][0] === 'claim' ? Buffer.from(await onceId(o.contractAddress, { secret: SECRET, name: String(calls[0][1][0]) })).toString('hex') : undefined; if (once && w.chain.top && w.chain.once.has(once)) throw new Error('failed assert: some words');
         const t = w.tx(tab, { kind: 'call', labels, at: o.contractAddress, ...(once ? { once } : {}) }); w.say(`${T(tab)} makes ${labels.join('+')} ${t.id.slice(0, 6)}`);
-        return { private: { ...(has ? { nextPrivateState: { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
+        return { private: { ...(has ? { nextPrivateState: { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id, ids: [...cur.ids ?? [], t.id] }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
       },
       async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(await p.proofProvider.proveTx(o.unprovenTx))); },
     };

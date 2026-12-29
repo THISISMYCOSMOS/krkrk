@@ -35,7 +35,7 @@ export const oneStep = (d: PortMeta, b: PortMeta): boolean => d.root === b.root 
 const forked = (x: PortMeta, y: PortMeta): boolean => {
   const [a, b] = x.generation <= y.generation ? [x, y] : [y, x], by = stepHere(a); if (by === undefined) return false;
   if (a.generation === b.generation) return stepHere(b) !== undefined && stepHere(b) !== by;
-  const there = b.past?.find((p) => p.startsWith(`${a.generation} `)); return there !== undefined && there !== `${a.generation} ${by}`;
+  const there = b.past?.find((p) => p.startsWith(`${a.generation} `)); return there !== undefined && !there.endsWith(' ') && there !== `${a.generation} ${by}`;
 };
 
 export function relation(d: PortMeta | null, b: PortMeta): Relation {
@@ -66,3 +66,37 @@ export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | '
   }
   return 'unknown';
 }
+
+/** The values of m, the present one first, as far back as each step is known: the number of the point, the beginning of the hash, and whether only the app's version made it of the one before (I234). */
+const valuesOf = (m: PortMeta): { n: number; hash: string; converted: boolean }[] => {
+  const out = [{ n: m.generation, hash: m.stateHash.slice(0, 22), converted: / version \d+ \d+$/.test(stepHere(m) ?? '') }];
+  for (const x of m.past ?? []) { const [n, hash] = x.split(' '); if (Number(n) !== out.at(-1)!.n - 1) break; out.push({ n: Number(n), hash, converted: / version \d+ \d+$/.test(x) }); }
+  return out;
+};
+/** The value of m before the app's version put it into another shape: the same data. hash absent: not known any more. */
+const dataOf = (m: PortMeta): { n: number; hash?: string } => { const l = valuesOf(m); let i = 0; while (l[i]?.converted) i++; return l[i] ?? { n: l[i - 1].n - 1 }; };
+/** The number of the point two of one root parted at. */
+const partedAt = (d: PortMeta, b: PortMeta): number | undefined => {
+  const p = at(b.ancestry, d.lineage) ?? at(d.ancestry, b.lineage); if (p) return p.generation;
+  for (const { lineage } of b.ancestry) { const x = at(d.ancestry, lineage); if (x) return Math.min(x.generation, at(b.ancestry, lineage)!.generation); }
+  return undefined;
+};
+/**
+ * x has the very data the two had where they parted: it only took on the shape of the app's version since, or what it did was taken back (undoChange()). At least one value between was
+ * another one: a request that left the data as it was is something that x did.
+ */
+const cameBack = (x: PortMeta, m: PortMeta, from: number): boolean => {
+  const e = dataOf(x), l = valuesOf(x), was = [...l, ...valuesOf(m)].find((v) => v.n === from)?.hash; if (e.n <= from) return true;
+  return was !== undefined && e.hash === was && l.some((v) => v.n > from && v.n < e.n && v.hash !== was);
+};
+/**
+ * I411: of two that parted by their steps one has nothing of its own: the other one is the later of the two, and nothing is lost with it. Both, or neither: a person says; so too where
+ * each came by a request of its own to an equal value and one went on (I167: two votes are two, and the value does not say it). Of a private state only: a signing key that came back
+ * can be the one the contract takes.
+ */
+export function further(d: PortMeta, b: PortMeta): 'newer' | 'older' | null {
+  const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; if (from === undefined) return null;
+  const mine = cameBack(d, b, from), its = cameBack(b, d, from); return mine === its ? null : mine ? 'newer' : 'older';
+}
+/** I412: b is a point of d's own past, and since then only the app's version changed what d has. */
+export const onlyConverted = (d: PortMeta, b: PortMeta): boolean => { const e = dataOf(d); return d.root === b.root && e.n === b.generation && e.n < d.generation && (e.hash === undefined ? d.lineage === b.lineage : e.hash === b.stateHash.slice(0, 22)); };

@@ -8,7 +8,7 @@ import { VaultUnreadOverwriteError } from '../../vault/index.ts';
 import { rawVault } from '../start.fixture.ts';
 import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldApp, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
-import { apart, backupSide, deviceSide } from './sides.ts';
+import { apart, gone, twiceAlike, backupSide, deviceSide } from './sides.ts';
 
 export const FEATURES = ['call', 'fresh', 'patch', 'batch', 'steps', 'once', 'plain', 'pay', 'deploy', 'key'] as const; export type Feature = (typeof FEATURES)[number];
 /** What a person or the app does besides. */ export const DOES = ['recover', 'backup', 'restore', 'restoreOld', 'takeOver', 'undo', 'over', 'setup', 'without', 'ack', 'oldapp', 'upgrade', 'open', 'cancel', 'stopKeeping', 'forget', 'byFile'] as const;
@@ -18,8 +18,8 @@ export type Ev = { /** ms after the one before it in time began: absolute. */ t:
   | { k: 'kill'; in?: number; what?: string; nth?: number; back: number }
   | { k: 'power'; back: number } | { k: 'leftover'; x: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
 export interface Who { place: Place; devices: number; tabs: number; /** Node: see Person.byScreen. */ screen?: true; strict?: boolean; old?: true; idb?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
-export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true }
-export interface Result { bad: string[]; allowed: Record<string, number>; hits: Map<string, number>; log: string[]; presses: number; minutes: number }
+export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** What the person answers to a question that was needless (I414); left out: the backup, and then the story is told once more with the other answer (chaos.ts). */ pick?: 'here' | 'backup'; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true }
+export interface Result { bad: string[]; allowed: Record<string, number>; hits: Map<string, number>; log: string[]; presses: number; minutes: number; /** How often a side was asked for although both would do (I414). */ needless?: number }
 
 /**
  * What the documents say can happen, by its name in docs/status/not-done.ts (P..) or docs/LIMITS.md (L..). Each is counted wherever it is taken for an excuse.
@@ -194,8 +194,21 @@ export class Teller {
    */
   async parted(tab: Tab, since = this.seenBy(tab), text?: string) {
     const { who } = tab.box, texts = text !== undefined ? [text] : [...new Set(tab.box.read.slice(since))]; this.conflicts.set(`parted ${who.n}`, 'P6'); if (tab.dead) return; if (who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device');
-    try { const mine = await deviceSide(tab), why: string[] = []; let read = 0; for (const t of texts) { const its = await backupSide(t, [...new Set([...who.codes, ...who.files.map((f) => f.code)])]); if (its) { read++; why.push(...apart(this.w, mine, its)); } } this.w.say(`   (apart: ${why.join('; ') || `nothing, in ${read}`})`); if (read && !why.length && !tab.dead) this.w.wrong('"backup-parted", and nothing went two ways'); }
+    try { const mine = await deviceSide(tab), why: string[] = []; let read = 0; for (const t of texts) { const its = await backupSide(t, [...new Set([...who.codes, ...who.files.map((f) => f.code)])]); if (its) { read++; why.push(...apart(this.w, mine, its)); } } this.w.say(`   (apart: ${why.join('; ') || `nothing, in ${read}`})`); if (read && !why.length && !tab.dead) await this.needlessly(tab, mine, texts, text); }
     catch (e: any) { if (!tab.dead) this.w.say(`   (apart? ${String(e?.message).slice(0, 120)})`); }
+  }
+  needless = 0;
+  /** I414: a question that no side needs, with a reason (else it is wrong): counted, and answered. Whichever it is, it is carried out, and nothing of either side is lost. */
+  async needlessly(tab: Tab, mine: Awaited<ReturnType<typeof deviceSide>>, texts: string[], file?: string) {
+    const { w } = this, { who } = tab.box, all = [...new Set([...who.codes, ...who.files.map((f) => f.code)])], its = (await Promise.all(texts.map((t) => backupSide(t, all)))).filter((x) => x !== null), why = its.map((x) => twiceAlike(w, mine, x)).find((x) => x); if (!why) return w.wrong('"backup-parted", and nothing went two ways');
+    this.needless++; const here_ = this.story.pick === 'here', code = who.files.find((f) => f.text === file)?.code ?? tab.box.code ?? who.codes[0]; w.say(`   (needless question: ${why} is there twice, and each side has it once; the person takes ${here_ ? 'this device' : 'the backup'})`);
+    for (let i = 0; i < 3 && !tab.dead; i++) {
+      const since = this.seenBy(tab), r: any = await this.ask(tab, 'the answer', () => (here_ ? tab.s!.setUpBackup() : file !== undefined ? tab.s!.restoreBackup(file, code) : tab.s!.takeOver()), 420_000); if (!r || tab.dead) return; this.said(tab, 'the answer', r.advice);
+      if (r.ok) { if (here_ && r.code) this.coded(tab.box, r.code); const now_ = await deviceSide(tab), was = w.healed; w.healed = true; let aside: any[]; try { aside = await here.run({ tab }, async () => Object.values(((await rawVault(tab.s!.vault).record('closed')) as any)?.by ?? {}).flat().map((x: any) => x.value)); } finally { w.healed = was; }
+        const newer = tab.box.read.slice(since).some((t) => !texts.includes(t)), lost = (newer ? [mine] : [mine, ...its]).flatMap((x) => gone(w, x!, now_, aside)); w.say(`   (after the answer: ${lost.length ? `lost ${lost.join('; ')}` : 'nothing is lost'})`); if (lost.length && !tab.dead) w.wrong(`a needless question, answered with ${here_ ? 'this device' : 'the backup'}: lost ${lost.join('; ')}`); return; }
+      if (r.advice.code !== 'backup-parted') return; /* (a fault: the loop that asked goes on) */ await wait(2_000);
+    }
+    if (!tab.dead) w.wrong('a needless question, and its answer cannot be carried out');
   }
   seenBy(tab: Tab) { return tab.box.read.length; }
   forget(tab: Tab) { tab.joined.clear(); }
@@ -325,7 +338,7 @@ export class Teller {
     // the story is over when everybody has an answer, or has waited long enough: then everything is well again
     const later = new Promise<void>((r) => { setTimeout(r, 150_000); }); await Promise.race([(async () => { while (this.running.size) await Promise.all([...this.running]); })(), later]);
     this.ended = true; w.healed = true; w.faults = []; for (const s of this.syncs) s(); if (!w.bad.length) await this.finish();
-    await Promise.all(this.envelopes); for (const t of w.tabs) t.kill(); for (const p of w.people) for (const b of p.boxes) b.old?.tab.kill(); w.node?.over(w); return { bad: w.bad, allowed: this.allowed, hits: w.hits, log: w.log, presses: w.presses.length, minutes: (now() - t0) / 60_000 };
+    await Promise.all(this.envelopes); for (const t of w.tabs) t.kill(); for (const p of w.people) for (const b of p.boxes) b.old?.tab.kill(); w.node?.over(w); return { bad: w.bad, allowed: this.allowed, hits: w.hits, log: w.log, presses: w.presses.length, minutes: (now() - t0) / 60_000, ...(this.needless ? { needless: this.needless } : {}) };
   }
   /** All is well: every person goes on with the device used last, loads the page again, and does what the sentences say until every wish has its end. */
   async finish() {

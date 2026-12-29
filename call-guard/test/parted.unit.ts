@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
 import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } from './together.fixture.ts';
+import { further, onlyConverted } from '../portable/relation.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -80,6 +81,35 @@ test('I404 the other one can never land any more: this device pays, once', async
 test('I399, I404 the other device saw its transaction for that payment land: this one, which knew of it, takes that over and nobody is asked', async () => {
   const { w, a, b, press, back } = await twoPay(); assert.ok((await a.takeOver()).ok); await wait(200); back(); w.lands(); await b.recover(); await wait(300); assert.ok((await record(b, '(payment)') as any).done, 'it saw it'); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code);
   assert.ok((await record(a, '(payment)') as any).done); assert.match(await press(a), /^already-done/); assert.equal(w.bob(), 5n); a.stop(); b.stop();
+});
+
+/** Two devices with one contract; a writes something of its own there (the app does), and b makes a request that lands. back: a takes its own back again. */
+async function apartAt(back: boolean) {
+  const w = new Together(); w.more = QUICK; const a = await w.open(undefined, { hooks: { bytes: true } }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(100); const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.ok((await a.takeOver()).ok); await wait(100);
+  const at = SPEC.contractAddress, id = SPEC.privateStateId!, get = async (s: Opened) => (await s.vault.forContract(at).get(id)) as any; await b.takeOver(); assert.equal(said(await (await room(b)).callTx.reveal(9n) as any), 'ok'); await wait(100);
+  const was = await get(a); await a.vault.forContract(at).set(id, { ...was, note: 'mine' }); if (back) await a.vault.forContract(at).set(id, was); /* (what undoChange() does; it needs a second copy, which this device has not) */ return { a, b, get };
+}
+test('I411 what the app wrote here was taken back: this device has nothing of its own, the other one went on, and nobody is asked', async () => {
+  const { a, b, get } = await apartAt(true), t = await a.takeOver(); assert.ok(t.ok, t.advice.code); assert.deepEqual(await get(a), await get(b)); assert.equal((await get(a)).votes, 1); a.stop(); b.stop();
+});
+test('I411 what the app wrote here is still here: a person is asked, and either answer keeps both', async () => {
+  for (const pick of ['here', 'backup'] as const) { const { a, b, get } = await apartAt(false), t = await a.takeOver(); assert.equal(t.advice.code, 'backup-parted'); assert.equal((await get(a)).note, 'mine');
+    const r: any = pick === 'here' ? await a.setUpBackup() : await a.takeOver(); assert.ok(r.ok, r.advice.code); const kept = Object.values((await record(a, 'closed') as any ?? (await (a.vault as any).record('closed')))?.by ?? {}).flat().map((x: any) => x.value); const [now, aside] = [await get(a), kept[0] as any]; assert.deepEqual([now.note, now.votes], pick === 'here' ? ['mine', 0] : [undefined, 1]); assert.deepEqual([aside.note, aside.votes], pick === 'here' ? [undefined, 1] : ['mine', 0]); a.stop(); b.stop(); }
+});
+test('I411, I412 the rule by itself: when one of two has nothing of its own, and when nobody can know', () => {
+  const h = (c: string) => c.repeat(64), by = (c: string, id: string) => `${c.repeat(22)} ${id}`, m = (lineage: string, l: [string, string][], from?: [string, number]): any => { const [last, ...past] = l.map(([c, id], i) => ({ n: i + 1, c, id })).reverse(); return { root: 'r', lineage, generation: last.n, stateHash: h(last.c), by: by(last.c, last.id), past: past.map((x) => `${x.n} ${by(x.c, x.id)}`), ancestry: from ? [{ lineage: from[0], generation: from[1] }] : [] }; };
+  const both = (x: any, y: any) => [further(x, y), further(y, x)], on = m('B', [['a', ''], ['b', 'q1']], ['A', 1]), one: [string, string][] = [['a', '']];
+  assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), on), ['newer', 'older'], 'taken back'); assert.deepEqual(both(m('A', [...one, ['c', 'version 0 1']]), on), ['newer', 'older'], 'only the version'); assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y'], ['d', 'version 0 1']]), on), ['newer', 'older'], 'both');
+  assert.deepEqual(both(m('A', [...one, ['c', 'x']]), on), [null, null], 'it has something'); assert.deepEqual(both(m('A', [...one, ['a', 'x']]), on), [null, null], 'a request that left the data as it was'); assert.deepEqual(both(m('A', [...one, ['b', 'x']]), m('B', [...one, ['b', 'q1'], ['c', 'q2']], ['A', 1])), [null, null], 'two requests that came to one value (I167)');
+  assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), m('B', [...one, ['d', 'x'], ['a', 'y']], ['A', 1])), [null, null], 'both took it back'); const far = m('A', [...one, ['c', 'x'], ['a', 'y']]); far.past = far.past.slice(0, 1); far.past[0] = `1 ${by('a', '')}`; assert.equal(further(far, on), null, 'a step is not known');
+  const was = m('A', [...one, ['b', 'q1']]), conv = m('A', [...one, ['b', 'q1'], ['c', 'version 0 1']]); assert.equal(onlyConverted(conv, was), true); assert.equal(onlyConverted(m('A', [...one, ['b', 'q1'], ['c', 'q2']]), was), false); assert.equal(onlyConverted(was, was), false);
+  return Promise.resolve();
+});
+test('I413 a request that the wallet refused, that another press went past, and that landed all the same is that request on every device: its step has its id', async () => {
+  const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const hooks: Hooks = { bytes: true, refuse: 'after-relay' }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true }); await wait(40);
+  assert.match(said(await ca.callTx.reveal(1n) as any), /^refused/); const id = (await a.guard.pending()).entries[0].id; await wait(100); hooks.refuse = undefined; const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.ok((await a.takeOver()).ok); await wait(100);
+  let go!: () => void; hooks.balance = new Promise<void>((r) => { go = r; }); setTimeout(async () => { await b.takeOver(); hooks.balance = undefined; go(); }, 200); assert.match(said(await ca.callTx.reveal(2n) as any), /changed-elsewhere/); assert.ok((await a.guard.pending()).entries.every((e) => e.key.includes('.r.')), 'it is beside the slot');
+  w.lands(); await a.recover(); await wait(200); const m = await a.vault.meta(SPEC.contractAddress, SPEC.privateStateId!) as any; assert.ok(m.by?.endsWith(` ${id}`), `${m.by} is not ${id}`); a.stop(); b.stop();
 });
 
 let failed = 0; for (const [name, fn] of tests) if (!process.argv[2] || name.includes(process.argv[2])) try { await fn(); console.log(`ok ${name}`); } catch (e: any) { failed++; console.log(`RED ${name}: ${String(e?.stack ?? e).slice(0, 700)}`); }
