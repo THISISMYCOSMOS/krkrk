@@ -224,5 +224,18 @@
    }
   ],
   "with": "--devices 1,2 --faults io-read,io-write --at store"
+ },
+ {
+  "id": "R1",
+  "rule": "I332-I335",
+  "name": "못 읽은 파일을 없는 것으로 봄 (k-io.md의 4, 5번과 같은 원인을 파일 한 곳에)",
+  "patches": [
+   {
+    "file": "src/lock/lockfile.ts",
+    "from": "if (err?.code === 'ENOENT') return null; throw err; } };",
+    "to": "return null; } };"
+   }
+  ],
+  "with": "--devices 1 --faults io-read --at journal"
  }
 ]

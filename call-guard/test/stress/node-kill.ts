@@ -9,7 +9,9 @@ import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CODE, SPEC, dirWorld, openNode } from '../node.fixture.ts';
-import { dice } from './make.ts';
+
+/** As in make.ts (which brings the virtual clock with it). */
+const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const HERE = fileURLToPath(import.meta.url), sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), args = process.argv.slice(2), num = (n: string, d: number) => { const i = args.indexOf(n); return i < 0 ? d : Number(args[i + 1]); };
 interface Job { at: string; dir: string; jobs: string[]; /** Killed before its so many-th fs call that changes something (0: not so). */ nth: number }
