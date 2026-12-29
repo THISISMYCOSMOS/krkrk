@@ -28,7 +28,6 @@ export async function tell(s: Story): Promise<Result> { const t = current = new 
 const KNOWN: [string, RegExp][] = [
   ['F1 takeOver() without a readable code: "the recovery code has a typing mistake"', /^takeOver: "backup-code-typo"/],
   ['F3 steps: "already done" of one step, and the others are not', /^steps \S+ \(\d+\) said "\S+" \(already done\)/],
-  ['F4 takeOver: a time that slides on, while a request waits for an OK', /was to be decided by a time that is over/],
   ['F5 restoreBackup() rejects without a sentence when the store cannot be read', /^restore threw without a sentence: UnknownError: Internal error: the read failed/],
   ['F8 a device whose clock is more than the TTL behind: "did not land, try again" for ever, and no word of the clock', /^a dead end: .*is not done: .*(did-not-land|authority-not-replaced|node-refused).*minutes behind\)$/],
   ['F12 setUpBackup() rejects without a sentence when a write fails', /^setUpBackup threw without a sentence: UnknownError: Internal error: the write failed/],

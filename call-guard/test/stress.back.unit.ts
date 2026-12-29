@@ -2,13 +2,15 @@
 // node test/stress.back.unit.ts [part of a name]: only those.
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { memoryWorld, sent } from './deploy.fixture.ts';
-import { Device, Person, QUICK, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
+import type { Recovery } from '../start/index.ts';
+import { block, memoryWorld, sent } from './deploy.fixture.ts';
+import { Device, Person, QUICK, SPEC, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
 const world = () => { const io = memoryWorld(), p = new Person(io), d = new Device(io); return { io, p, d }; };
 const here = () => ({ more: QUICK, hooks: { bytes: true as const } }); // (open() adds to its hooks)
+const rows: Recovery[] = [], QUICK_ROWS = { opts: { onChange: (l: Recovery[]) => { rows.push(...l); } } };
 const ids = (io: ReturnType<typeof memoryWorld>) => new Set(sent(io)).size;
 
 test('I367 the store took the envelope and its answer was lost: "not sent" says where to look, another device sends that request on, and pressed here again it is that same one', async () => {
@@ -34,6 +36,14 @@ test('I368 a file is restored, and the store has something that went another way
   for (let i = 0; i < 3 && (await a.continueWithout()).code !== 'backup-without'; i++); assert.equal(said(await ca.vote('a')), 'ok'); assert.equal(said(await ca.vote('a2')), 'ok'); const g = await a.makeBackup(); assert.ok(g.ok); if (!g.ok) throw 0; a.stop();
   const c = await p.open(new Device(io)), one = await c.restoreBackup(g.file, code); assert.equal(one.advice.code, 'backup-parted', one.advice.text); assert.match(one.advice.text, /restore it once more/); assert.equal((await state(c)).votes, 3);
   const two = await c.restoreBackup(g.file, code); assert.ok(two.ok, two.advice.text); plain(two.advice.text); assert.equal((await state(c)).votes, 2, 'the data of the store'); assert.match(said(await after(async () => (await join(c)).vote('c'))), /^ok/); b.stop(); c.stop();
+});
+test('I369 a request that ends only with the OK of its person: takeOver() says so, shows its row once more, and names no time that slides on', async () => {
+  const { io, p, d } = world(), a = await p.open(d, QUICK_ROWS), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+  const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await after(async () => (await join(b)).vote('b'))), 'ok'); await wait(50); for (let i = 0; i < 3 && (await a.continueWithout()).code !== 'backup-without'; i++);
+  edit(io, (w) => { w.landOnSubmit = false; }); const r = await ca.vote('2'); assert.match(said(r), /^waiting/);
+  await a.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId!); await a.vault.forContract(SPEC.contractAddress).set(SPEC.privateStateId!, { votes: 70, secret: 's' } as any); block(io); edit(io, (w) => { w.landOnSubmit = true; }); await a.recover(); await wait(30); const n = rows.length;
+  const t = await a.takeOver(); assert.ok(!t.ok); assert.match(plain(t.advice.text), /waits for your answer.*press "OK" there/); assert.doesNotMatch(t.advice.text, /minutes/); await until('its row is there again', () => rows.slice(n).some((x) => x.acknowledge));
+  for (let i = 0, ok = false; !ok; i++) { assert.ok(i < 4, 'no way on'); await rows.filter((x) => x.acknowledge).at(-1)!.acknowledge!(); ok = (await a.takeOver()).ok; } assert.match(said(await after(() => ca.vote('3'))), /ok|saved/); a.stop(); b.stop();
 });
 
 const only = process.argv[2]; let bad = 0;

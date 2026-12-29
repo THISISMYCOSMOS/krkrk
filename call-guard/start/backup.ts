@@ -146,6 +146,8 @@ export interface BackupDeps {
   ctx: AdviceContext;
   /** Acknowledges the refused calls that landed on these slots (I35): the result of this restore tells the person. */
   tell: (slots: string[]) => Promise<void>;
+  /** I369: when the first request on these slots was pressed that ends only with its person's OK; its row is shown once more. */
+  asks: (slots: string[]) => Promise<string | undefined>;
   /** This device and the backup each went on with a record the start path keeps (a payment, steps). true: the one here has nothing the other lacks but what never went out: that one is taken. */
   yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
   /** I323: a private state that is only a note of the start path, removed by it when it is done with (a key on its way). Never one of the app. */
@@ -1082,6 +1084,7 @@ export function createBackups(d: BackupDeps) {
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
           if (!s.what && !chosen && (s.code === 'backup-parted' || s.code === 'backup-older')) { const other = from ? 'device' : (await known(LATER_MS))?.other; if (other) { if (s.code === 'backup-parted') { s.what = 'partedStopped'; warned = (await read())?.other ?? warned; } else if (!from) s.what = 'olderStopped'; } }
           if (from && s.ok && !s.what && s.code !== 'restored') s.what = from.device === (await read())?.device ? 'sameKept' : 'sameTaken'; // (nobody gave a file, and who goes on has changed: "nothing was changed" would be untrue)
+          if (s.what === 'restoreWaits') { const when = await d.asks(report.rows.filter((r) => r.verdict === 'busy' && r.key).map((r) => r.key!)).catch(() => undefined); if (when) Object.assign(s, { what: 'restoreAsks', when }); } // I369
           if (s.what === 'refusedLandedFirst') await d.tell(report.rows.filter((r) => r.why === 'tell-first').map((r) => r.here ?? r.key!));
           const brought = report.applied === 'all' && report.rows.some((r) => r.changed);
           if (!s.ok && !brought) return { ok: false, advice: say(s), report };

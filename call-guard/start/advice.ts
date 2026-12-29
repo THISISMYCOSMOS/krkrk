@@ -705,6 +705,11 @@ export const SAY = {
     ko: '이 기기에서 아직 끝나지 않은 요청이 있어서 다 복구하지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
     en: 'A request on this device is not finished yet, so the backup was not fully restored. It is decided in about {min} minutes at most (until {at}); please press again after that.',
   },
+  /** I369: no time ends that one. */
+  restoreAsks: {
+    ko: '이 기기에 사람의 확인을 기다리는 요청이 있어서({when}에 누른 요청) 다 복구하지 않았어요. 그 요청의 안내를 읽고 "확인"을 누른 뒤에 다시 눌러 주세요.',
+    en: 'A request on this device (made {when}) waits for your answer, so the backup was not fully restored. Read what is said of that request, press "OK" there, and then press here again.',
+  },
   restoreHeld: {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
     en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',
