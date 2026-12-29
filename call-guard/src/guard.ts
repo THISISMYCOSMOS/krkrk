@@ -556,6 +556,8 @@ export interface GuardOptions {
    * the bytes go (./start). Not asked for the same bytes handed over again (I47). A cancel() during it wins (I54).
    */
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  /** @internal ./start (I367): awaited right before the bytes of a request that came with a backup go from here for the first time (I152). What it throws ends the press: not sent, and the entry stays as it is. */
+  beforeCarried?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I344): the last look at what this guard's journal does not hold (another journal), right before the account is looked at for the last time. What it throws ends the call: not sent. */
   lastLook?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
@@ -1527,6 +1529,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const RESEND_MAX = 3;
   const RESEND_GAP_MS = Math.max(0, waitMs - pollMs); // waitFor() ends no sooner than this
   const sentAgainAt = new Map<string, number>(); // entry id -> performance.now() of this guard's last send again
+  const carriedNo = new Map<string, unknown>(); // I367: entry id -> what beforeCarried threw: the press of that request ends with it
   const AGAIN = new Map<string, Promise<void>>(); // entry id -> its last send again: answered, and the answer journaled
   /**
    * The wait after a send again, the lock released: until the chain shows it, ms passed, or the wallet refused it (nothing is
@@ -1567,6 +1570,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
     try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX, back }); }
     catch (err) { if (e.carriedTx) noUse.add(e.id); throw err; }
+    if (e.carriedTx && opts.beforeCarried) { try { await opts.beforeCarried(e); } catch (err) { carriedNo.set(e.id, err); throw err; } if (!held()) return null; }
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined, ...(back ? { refused: undefined } : {}) }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
     const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press ${no ? 'after the wallet had refused it' : 'of the request that came with a backup'}` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
@@ -2042,6 +2046,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const r = await reopened(other, await settleOrKeep(other, async () => {
           return again ? afterResend(await settle(other, held, again.ans, false, told && !past.told), again.note()) : settle(other, held, undefined, same === true ? 'press' : 'call', told && !past.told);
         }));
+        if (carriedNo.has(other.id)) { const no = carriedNo.get(other.id); carriedNo.delete(other.id); throw no; }
         if (told) heard(past, other, r);
         if (r.wait) { past.wait = { entry: other, ms: r.wait.ms, note: r.wait.note, held }; return 'wait'; }
         healed = beside(resultOf(other, r, performance.now() - t), other, next);

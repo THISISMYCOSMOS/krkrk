@@ -270,7 +270,9 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     try { return await ctx.verify!(st, about); } catch (err) { return { error: nameOf(err) }; }
   };
   const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target'], asides: JournalEntry[] = []) => {
-    const calls = !!entry || asides.length > 0;
+    /** I367: a call that is open here, while the backup is of this very point and brings no call that is not here: nothing is written, and the call goes on from here. */
+    const goesOn = (r: Relation) => r === 'same' && !toldAside.has(slot.key) && !!open.get(slot.key) && open.get(slot.key)!.landed === undefined && !entry && asides.every((e) => besideOn(pend, slot.key)?.some((x) => x.id === e.id));
+    let calls = !!entry || asides.length > 0;
     // I242: what is damaged here cannot be compared with anything, and nobody can read it any more: a value the backup has comes in as on a device without one
     let damaged = false; const d = await vault.meta(slot).catch((err) => { if (!isDamaged(err) || !vault.dropDamaged || state === null || state === undefined) throw err; damaged = true; return null; }); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
     // N3 (가), 3.3 row 2 per key: the slot is the backup's own contract slot, and one the app imports into
@@ -286,7 +288,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     // unknown there, and the carried call would move this device's own history. Same hash + carried entry is carried
     // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
     const r: Relation = calls && r0 === 'same' && d ? carriedOnSame(d, b) : r0;
-    const busy = busyWhy(slot.key, pair, entry, asides);
+    const still = goesOn(r0), busy = still && !away ? null : busyWhy(slot.key, pair, entry, asides); if (still) { calls = false; asides = []; }
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }

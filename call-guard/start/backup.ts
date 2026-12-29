@@ -657,6 +657,7 @@ export function createBackups(d: BackupDeps) {
    * waited for LATER at most; then the request goes, its result says 'behind', and the write is tried again. Throws BackupFirstError.
    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
    */
+  const mayHave = new Set<string>(); // I367: private states ('': what has none, and all that is new) whose request may be in an envelope since its press began
   async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true }): Promise<void> {
     if (!d.first) return;
     const plain = entry?.privateStateId === '' && !at.steps && !at.deploy, slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
@@ -675,6 +676,7 @@ export function createBackups(d: BackupDeps) {
       if (await inIt(how)) return; // (else one that was made before this request came)
     }
     let w: Promise<Built | null>, b: Built | null, said: Kept | null; const its: Where[] = must ? [whereOf(k)] : [], left = patience(must ? FILE_MS : LATER_MS, ...its);
+    mayHave.add(fresh || at.steps || plain ? '' : slot!);
     for (let round = 0; ; round++) {
       w = writeAuto(); b = await within(w, () => null, Math.max(0, left()), ...its); said = await read();
       if (!said?.other && b?.ok && await inIt(b)) return;
@@ -683,6 +685,14 @@ export function createBackups(d: BackupDeps) {
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
     if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
+  }
+  /**
+   * I367: a request that came with a backup is about to go from here. The device that made it may have given it up since, and made it anew: so this device's own envelope is written first.
+   * The store takes it only while nobody else wrote there, and the other device, which finds it before anything new goes from there, gets the request back with it. Throws BackupFirstError.
+   */
+  async function carry(): Promise<void> {
+    if (!d.first) return; const k = await read(), why = k && elsewhere(k); if (why) throw stop(why); if (!k?.place || k.place === 'hand' || k.without) return;
+    const at = whereOf(k), b = await within(writeAuto(), () => null, FILE_MS, at), said = await read(); if (said?.other) throw stop(elsewhere(said)!); if (!b?.ok && d.strict !== false) throw await notThere(k);
   }
   /**
    * I320: a deployment that goes on with the record of a refused one was stopped before it went. That record stays what it was: its transaction did go, so a restore must not
@@ -709,7 +719,11 @@ export function createBackups(d: BackupDeps) {
   /** The person has it, or chose a place that the page writes to. A task later: the caller has had the file by then. */
   const given = (how: Given) => { const ends = atHand?.ends; if (ends) setTimeout(() => { if (typeof how === 'object') handedOut(how.code, how.holds, how.was); for (const f of [...ends]) f(how); }, 0); };
   /** What a result carries beside its advice: for a request that was stopped here, what opens the app's backup screen; for one that went without its envelope, that it did. */
-  function beside(error: unknown, slot = '', of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind' } {
+  function beside(error: unknown, slot = '', of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind'; mayBeSent?: true } {
+    const may = mayHave.delete(slot) && wasNotSent(error); if (may) return { ...besides(error, slot, of), mayBeSent: true };
+    return besides(error, slot, of);
+  }
+  function besides(error: unknown, slot: string, of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind' } {
     if (error instanceof BackupFirstError) {
       if (!error.needs) return {};
       const need = { advice: error.advice }, setUp = () => { try { d.onNeeded?.(need); } catch { /* an app handler must not stop this */ } };
@@ -1030,9 +1044,12 @@ export function createBackups(d: BackupDeps) {
         restoringHere = true;
         let mark: 'none' | 'stays' | 'before' = 'stays'; // thrown: a restore that had begun is marked as cut off, any other left no mark
         try {
-          const { took: settledHere, stopped } = await read() ?? {}, took = new Set(settledHere);
+          const { took: settledHere, stopped, device: me } = await read() ?? {}, took = new Set(settledHere);
           const sides = new Map<string, Values>(); // of what parted, for yields() and for what is put aside: nothing of it stays in the report
-          const keys = opened ?? await ring(code), context: ImportContext = { password: code, keys, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, knows: (key) => took.has(key), stopped: (id) => !!stopped?.includes(id), networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
+          const keys = opened ?? await ring(code);
+          // I367: what this device stopped stays out only while nobody else has it: another device that took the envelope over may have sent it
+          const writer_ = from ?? (stopped?.length ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined), own_ = !writer_ || writer_.device === me;
+          const context: ImportContext = { password: code, keys, vault: port, guard: d.guard, deploys: { journal: d.deploys.journal, reconcile: d.deploys.reconcile, unfinished: (key) => !!before?.keys.includes(key) }, knows: (key) => took.has(key), stopped: (id) => own_ && !!stopped?.includes(id), networkId: d.networkId, ...d.anchor, ...(d.era ? { era: d.era } : {}),
             // nothing is marked for a file that does not open, or that holds nothing to write
             beforeWrite: async (keys) => { await keep((k) => ({ ...k, restoring: { code: under, keys } })); },
             verify: async (state, at) => { const slot = `${at.contractAddress} ${at.privateStateId}`; if (at.privateStateId !== undefined) sides.set(slot, { ...sides.get(slot), [at.side]: state }); } };
@@ -1105,7 +1122,7 @@ export function createBackups(d: BackupDeps) {
   return {
     /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
     makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
-    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
+    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, carry, beside,
 /** For takeOver(): '' when there is none. */
     /** null: this device has no code. Thrown (I335): it cannot be read now. */
     code: async (): Promise<string | null> => (await read())?.code ?? null,
