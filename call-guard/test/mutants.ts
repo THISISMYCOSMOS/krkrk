@@ -719,7 +719,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X193', name: 'I47: 앞 전달에 온 늦은 거절을 마지막 전달의 답으로 봄', inv: 'I47', patches: [
     { file: G, from: 'HAND_OVER_REFUSED.get(e.id) === (e.resent ?? 0);', to: 'HAND_OVER_REFUSED.has(e.id);' }, { file: G, from: '!cur.noResend && (cur.resent ?? 0) === nth', to: '!cur.noResend' }] },
   { id: 'X194', name: "I47: 지갑이 거절한 다시 보내기를 말하지 않음 ('hand-over-refused' 없음: 지갑을 열라는 말이 안 나옴)", inv: 'I47', patches: [
-    { file: G, from: "eraOf(e) === ERA && !!e.req ? 'hand-over-refused'", to: 'eraOf(e) === ERA && !!e.req ? d.reason' }] },
+    { file: G, from: "eraOf(e) === ERA && known(e) ? 'hand-over-refused'", to: 'eraOf(e) === ERA && known(e) ? d.reason' }] },
   { id: 'X195', name: 'I18 R5: 옛 판 탭이 옆으로 옮긴 자기 항목이 있는데 자리에 하나 더 만듦', inv: 'I18/I35', patches: [
     { file: G, from: 'mine = await movedAside(entry) ?? entry;', to: 'mine = entry;' }] },
   { id: 'X196', name: "기다리는 사이 사라졌고 아직 안 보이는 앞 호출을 '버려짐'이라 하고 새 호출을 보냄", inv: 'I1/I22', patches: [
@@ -754,7 +754,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X210', name: "watch(): 늦은 거절을 onChange가 말하지 않음 ('다시 눌러 주세요'가 안 보임)", inv: 'I47', patches: [
     { file: G, from: "r.journal, r.reason === 'hand-over-refused' || r.reason === 'carried-unsent']).sort()", to: "r.journal]).sort()" }] },
   { id: 'X211', name: "'hand-over-refused'(같은 것을 다시 누르세요)를 누름으로 이어 보낼 수 없는 옛 항목에도 말함", inv: 'I47', patches: [
-    { file: G, from: "eraOf(e) === ERA && !!e.req ? 'hand-over-refused'", to: "eraOf(e) === ERA ? 'hand-over-refused'" }] },
+    { file: G, from: "eraOf(e) === ERA && known(e) ? 'hand-over-refused'", to: "eraOf(e) === ERA ? 'hand-over-refused'" }] },
   // start/: what START.md's 20 lines show of it
   { id: 'X212', name: '시작 길: onChange가 이미 말한 결과를 되풀이함 (새 요청 위에 옛 결과가 마지막 말로 남음)', inv: 'I50', tests: START_TESTS, patches: [
     { file: SI, from: "r.advice.kind === 'auto' || !heard.has(name)", to: "true || !heard.has(name)" }] },

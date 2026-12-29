@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createCallGuard, MemoryJournalStore, keyOf, stateHash } from '../src/index.ts';
 import type { Recovery } from '../start/index.ts';
 import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
-import { pay, Together } from './together.fixture.ts';
+import { pay, PayDevice, Together } from './together.fixture.ts';
 import { Device, Person, QUICK, SPEC, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
@@ -61,6 +61,12 @@ test('I424 the device that made a deployment is gone: where its backup was resto
   p.shelf.mode = 'lost answers'; assert.equal(said(await a.deploy(DEPLOY)), 'not-sent backup-first again'); a.stop(); p.shelf.mode = 'up'; const n = ids(io);
   const b = await p.open(new Device(io), here()); assert.ok((await b.restoreBackup(null, code)).ok); for (let i = 0; i < 6; i++) { await wait(3_000); await b.recover(); } assert.equal(ids(io), n, 'it went by itself');
   const row = (await b.recover()).find((r) => r.deployment)!, r = await b.deploy(DEPLOY); assert.equal(said(r), 'ok'); assert.equal(r.contractAddress, row.deployment!.contractAddress, 'another contract'); assert.equal(ids(io), n + 1); await p.allHeld(); b.stop();
+});
+test('I424 a payment too: pressed where a file with it was restored by hand, it goes only once the store was asked and has the envelope of this device; and it is that same transaction', async () => {
+  const w = new Together({ later: true }), { p } = w, a = await w.open(), code = await p.ready(a), handed = () => w.went.filter((x) => x.what === 'payment').map((x) => x.id); assert.match(said(await pay(a) as any), /^waiting/); await wait(50); const old = p.shelf.text, went = handed(); assert.equal(went.length, 1); a.stop();
+  const b = await w.open(new PayDevice(w.bank)); p.shelf.mode = 'error'; assert.ok((await b.restoreBackup(new File([old], 'old.cgbackup'), code)).ok); const no = await pay(b); assert.match(said(no as any), /^not-sent backup-/, 'the store was not asked'); assert.equal(handed().length, 1);
+  p.shelf.mode = 'up'; let r = await pay(b); for (let i = 0; i < 3 && /^not-sent/.test(said(r as any)); i++) { const t = await b.restoreBackup(null, code); assert.ok(t.ok, t.advice.text); r = await pay(b); } assert.match(said(r as any), /^waiting/); assert.deepEqual(handed(), [went[0], went[0]], 'another transaction');
+  p.shelf.mode = 'error'; await pay(b); assert.equal(handed().length, 3, 'what went from here before waits for no backup'); p.shelf.mode = 'up'; b.stop();
 });
 test('I368 a file is restored, and the store has something that went another way: restored once more, it switches, as the sentence says', async () => {
   const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await a.makeBackup()).ok); const f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; await wait(50);

@@ -141,7 +141,7 @@ const MUTATIONS: Mutation[] = [
   one('D49', 'I65', "없어진 배포를 다시 해도 된다고 말하지 않음", A,
     ": say('did-not-land', 'deployGone', true);", ": say('did-not-land', 'deployGone', false);"),
   one('D50', 'I65', "이 페이지가 지금 하고 있는 배포를 onChange로도 알림", S,
-    "(r.entry !== undefined && making.has(r.entry.key)) || ", ""),
+    "(r.entry !== undefined && (making.has(r.entry.key) || sending.has(r.entry.key))) || ", ""),
   one('D51', 'I65', "거절이라고 했는데 올라간 배포를 그냥 배포라고만 말함", A,
     "d.refused || d.reason === 'refused-landed' ? 'deployRefusedLanded' : undefined", "undefined"),
   one('D52', 'I54', "멈춘 배포를 말하지 않음 (그만둘 수 없음)", X,

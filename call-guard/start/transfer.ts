@@ -113,7 +113,7 @@ const sents = (p: Payment): Sent[] => [...(p.going ? [p.going] : []), ...(p.also
  * place, the transaction that was made here and is with nobody yet: written down before the payment's record names it, and taken out
  * as the very last thing before the wallet has it (I319). So what is in it was never handed over from here, whenever the page died.
  */
-interface Gone { v: 1; gone: { address: string; id: string }[]; unsent?: Record<string, string> }
+interface Gone { v: 1; gone: { address: string; id: string }[]; unsent?: Record<string, string>; /** I424: by the address of a payment, the transaction that this device gave to the wallet. */ sent?: Record<string, string> }
 /** What the guard takes for the private state after a payment: that it is made. The payment itself is in the vault. */
 const MADE = { v: 1, paid: true };
 type No = Extract<TransferOutcome, { ok: false }>;
@@ -182,8 +182,8 @@ export function createTransfers(d: TransferDeps) {
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });
   }
-  /** Right before the bytes go. What was with the wallet before waits for no backup: the envelope of its first time held it, and nobody else sends it on (I185). */
-  const held = async ({ id, contractAddress: address }: JournalEntry): Promise<void> => { if (await unsentAt(address) === id) await d.hold?.(address); };
+  /** Right before the bytes go. What this device gave the wallet before waits for no backup: the envelope of its first time held it. One that came with a backup passes the gate of any press here (I424). */
+  const held = async ({ id, contractAddress: address }: JournalEntry): Promise<void> => { const k = await own(); if (k?.unsent?.[address] === id || k?.sent?.[address] !== id) await d.hold?.(address); };
   /** The guard, when there can be a payment to settle on this device; else null. */
   const known = async () => { const j = made || await d.exists() ? d.journal() : null; return j ? guardOf(j) : null; };
   async function reconcile(g: ReturnType<typeof guardOf>): Promise<SettleResult[]> {
@@ -208,6 +208,8 @@ export function createTransfers(d: TransferDeps) {
   };
   const unsentAt = async (address: string) => (await own())?.unsent?.[address];
   /** With an id: this one is made and with nobody. Without: it goes now. */
+  /** I424: this device gives it to the wallet now; of the payments before, only those that are still in the journal are kept in mind. */
+  const wentHere = async (address: string, id: string) => { const there = new Set((await d.journal()!.list()).entries.map((e) => e.contractAddress)); return own((k) => { const { [address]: _, ...others } = k.unsent ?? {}; return { ...k, unsent: others, sent: { ...Object.fromEntries(Object.entries(k.sent ?? {}).filter(([a]) => there.has(a))), [address]: id } }; }); };
   const unsent = (address: string, id?: string) => own((k) => { if (k.unsent?.[address] === id) return undefined; const { [address]: _, ...others } = k.unsent ?? {}; return { ...k, unsent: { ...others, ...(id === undefined ? {} : { [address]: id }) } }; });
   /** One press at a time for each payment, in all tabs. */
   const alone = <T>(key: string, fn: (lock: unknown) => Promise<T>): Promise<T> => d.locks.request(`call-guard-start:${d.name}:payment:${key}`, { mode: 'exclusive', ifAvailable: true }, fn);
@@ -304,7 +306,7 @@ export function createTransfers(d: TransferDeps) {
         });
       };
       /** The very last thing before the wallet has it. Not written: it does not go, or the next start would say that it never went (and another device's record would count, yields()). */
-      const goes = () => going = (async () => { try { await d.beforeHandOver(); await unsent(address); } catch (e) { throw ended = new NotSentError('call-guard/start: that this payment goes could not be written down; not sent', { cause: e }); } })();
+      const goes = () => going = (async () => { try { await d.beforeHandOver(); await wentHere(address, (await seen!.journal.get(key))!.id); } catch (e) { throw ended = new NotSentError('call-guard/start: that this payment goes could not be written down; not sent', { cause: e }); } })();
       const facts = new WeakMap<object, { txIds: string[]; ttl: number; era: string; fallibleIn?: number[] }>();
       const sdk = d.sdk ?? await or(d.loadSdk());
       const note = (f: object) => { const i = sdk.inspect(f), at = segments.get(f); facts.set(f, { txIds: i.txIds.map((x) => x.toLowerCase().replace(/^0x/, '')), ttl: i.ttl!, era: eraOf({ era: sdk.era } as any), ...(at ? { fallibleIn: at } : {}) }); };
