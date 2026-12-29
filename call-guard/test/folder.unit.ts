@@ -115,6 +115,14 @@ for (const how of ['half of it', 'nothing yet', 'locked', 'of a later version'] 
   }
   void whole; s.stop();
 });
+test('I433: a write that failed leaves no empty file: another device hears nothing of a file it cannot read, and what was there stays', async () => {
+  for (const broken of ['full', 'dies'] as const) {
+    const io = memoryWorld(), p = new Person(io), A = new Device(io), f = new Paper(), a = await p.open(A, { paper: f }); f.broken = broken; const r = await a.setUpBackup(); void r; const c = await fresh(a); await c.vote('1'); const b = await a.setUpBackup(); assert.ok(!b.ok, broken); assert.deepEqual([...f.files], [], broken);
+    f.broken = undefined; const code = await p.ready(a); assert.equal(said(await c.vote('1')), 'ok'); await quiet(p, f); const was = [...f.files]; assert.equal(was.length, 1); f.broken = broken; await c.vote('2'); assert.deepEqual([...f.files], was, `${broken}: the good one stays`);
+    const n = await p.open(new Device(io), { paper: f }); assert.equal(show(await n.restoreBackup(null, code)), 'true restored', broken); n.stop(); a.stop();
+    f.files.set(was[0][0], ''); const b2 = await p.open(A, { paper: f }); const c2 = await join(b2); await c2.vote('3'); assert.ok(f.files.has(was[0][0]), `${broken}: an empty file that was there before is not taken away`); b2.stop();
+  }
+});
 test('I293: the unread file turns out to be newer: heard at the next request', async () => {
   const { io, p, a, b, ca, cb, pa, pb } = await two({ apart: true }); assert.ok((await a.takeOver()).ok); assert.equal(said(await after(() => ca.vote('3'))), 'ok'); await quiet(p, pa); const its = pa.last, text = pa.text; a.stop(); pb.files.set(its, text.slice(0, 900)); // (a folder each: in one folder B may see it while it is whole)
   assert.equal(said(await cb.vote('x')), STOP.gap); assert.equal(said(await cb.vote('4')), 'ok', 'the person goes on without it'); const n = sent(io).length; pb.files.set(its, text); assert.equal(said(await cb.vote('x')), STOP.other); assert.equal(sent(io).length, n); b.stop();

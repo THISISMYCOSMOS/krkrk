@@ -20,7 +20,7 @@ const MODELS: Model[] = [
   { file: 'start.backup.prop.ts', env: { FC_RUNS: '80', FC_SEED: '7' }, what: 'an older file is said to be the same as what is here', patches: [["start/backup.ts", "(r) => r.verdict === 'older') ? 'backup-older' : 'backup-same';", "(r) => r.verdict === 'older') ? 'backup-same' : 'backup-same';"]], finds: /"(older|same)"/ },
   { file: 'backup-two.prop.ts', env: { FC_RUNS: '60', FC_SEED: '7' }, what: 'a request goes before the envelope that has it is written', patches: [
     // (written, and not waited for: neither before the wallet's bytes go nor right at the hand-over, and nothing says so)
-    ['start/backup.ts', 'if (entry) { going.set(entry.id, entry); unheld.add(entry.id); }\n', 'if (entry) { going.set(entry.id, entry); unheld.add(entry.id); } if (!fresh) { void writeAuto(); return; }\n'],
+    ['start/backup.ts', 'if (entry && !at.came) { going.set(entry.id, entry); unheld.add(entry.id); }\n', 'if (entry && !at.came) { going.set(entry.id, entry); unheld.add(entry.id); } if (!fresh) { void writeAuto(); return; }\n'],
     ['start/backup.ts', 'if ((!folder && !stock) || cutNow) return;', 'if ((!folder && !stock) || cutNow || d.first) return;']], finds: /\b[cg]: it went (without|before) its envelope/ },
 ];
 /** This package in a folder of its own; what is heavy and not needed (logs, builds) stays out. */
@@ -39,6 +39,10 @@ const run = (dir: string, m: Model) => new Promise<{ code: number | null; out: s
   for (const s of [c.stdout, c.stderr]) s.on('data', (x) => { out += x; }); c.on('exit', (code) => { clearInterval(look); ok({ code, out }); });
 });
 
+if (process.argv.includes('--check-sites')) { // (test/sites.check.ts: only whether the places of the defects are there)
+  let bad = 0; for (const m of MODELS) for (const [f, from] of m.patches) { const n = readFileSync(path.join(PKG, f), 'utf8').split(from).length - 1; if (n !== 1) bad++; console.log(`${m.file}: ${n === 1 ? 'ok' : `ERROR found ${n} times in ${f}: ${from.slice(0, 120)}`}`); }
+  process.exit(bad ? 1 : 0);
+}
 const only = process.argv[2];
 for (const m of MODELS.filter((x) => !only || x.file.includes(only))) {
   const bad = copy(m.file, m.patches), [good, red] = await Promise.all([run(PKG, m), run(bad, m)]);

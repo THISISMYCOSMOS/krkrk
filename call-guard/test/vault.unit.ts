@@ -588,6 +588,11 @@ await check('createVault refuses a bad config before writing anything; environme
   assert.equal(typeof v.vaultId, 'string'); assert.equal(v.scope, 'acct-1');
   await assert.rejects(open(e, { accountId: 'acct-1', password: () => PW }).then(async (x) => { await x.forContract(ADDR_A).set('k', 1); return x; }).then(() => { throw new Error('ok'); }), /ok/);
 });
+await check('I434: environment() of a store with one damaged row answers for the rest; list() names the damaged one', async () => {
+  const e = env(), v = await open(e), A = v.forContract(ADDR_A); await A.set('bad', { a: undefined }); await A.set('good', { a: undefined });
+  const [k, x] = [...await rawRows(e)].find(([n]) => n.endsWith(`cg~m~${key(ADDR_A, 'bad')}`))!; if (e.db.status !== 'open') await e.db.open(); await e.db.put(k, `${x.slice(0, 60)}${x[60] === 'A' ? 'B' : 'A'}${x.slice(61)}`); await e.db.close();
+  assert.deepEqual((await v.environment()).opaqueKeys, [key(ADDR_A, 'good')]); assert.deepEqual((await v.list()).unreadable, [key(ADDR_A, 'bad')]);
+});
 await check('changePassword: delegated under the exclusive lock; meta rows move with the states (one sub-store); old password then refused', async () => {
   const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('k', { n: 1n });
   const NEW = 'Brand-New!Passw0rd-x'; let cur = PW;

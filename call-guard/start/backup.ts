@@ -1047,7 +1047,7 @@ export function createBackups(d: BackupDeps) {
   }
   /**
    * I425: a request came here with a backup, and what its device wrote later does not have it: that device gave it up (and may have made it anew), or it was settled there. It never went from here, so
-   * it goes from here no more, and no row asks for a press of it. Only by an envelope that is whole. (One that has a private state never gets this far: the newer state takes its place.)
+   * it goes from here no more, and no row asks for a press of it. Only by an envelope that is whole. (One that has a private state is not looked at here: made anew there, the newer state takes its place; only given up there, the state is the same and it stays, for a press: I367.)
    */
   let gaveUp = false;
   async function overThere(p: BackupPayload, whole: boolean): Promise<void> {

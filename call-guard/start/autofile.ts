@@ -110,8 +110,14 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
       }
     },
     async write(name, text) {
-      const w = await (await (await at()).getFileHandle(name, { create: true })).createWritable();
-      try { await w.write(text); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; } // (beside the file: only close() puts it in its place)
+      const dir = await at(), fresh = await dir.getFileHandle(name).then(() => false, gone), h = await dir.getFileHandle(name, { create: true });
+      try {
+        const w = await h.createWritable(); try { await w.write(text); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; } // (beside the file: only close() puts it in its place)
+      } catch (e) {
+        // I433: `create` made an empty file at once. It would lie there for good, as a backup that nobody can read. (Only one made here, and only while nothing is in it)
+        if (fresh) try { if (await (await h.getFile()).text() === '') await dir.removeEntry(name); } catch { /* the folder is gone, or somebody took it away */ }
+        throw e;
+      }
     },
     async remove(name) { await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; }); },
   };

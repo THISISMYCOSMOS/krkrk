@@ -126,7 +126,7 @@ const MUTATIONS: Mutation[] = [
   one('L95', 'I84', '디스크가 옛 파일을 안 줄 때 간직한 값을 말없이 잃음', ['node.files.unit'], 'start/files.ts', "if (e?.name !== 'CopyDamagedError') throw e;", ""),
   // I319: a payment the wallet never had
   one('L96', 'I319', '지갑에 준 적 없는 결제를 확인 중이라고 함', ['transfer'], T, "adviceForPayment(never ? { outcome: 'dropped' } : {", "adviceForPayment({"),
-  one('L97', 'I319', '지갑에 준 결제를 준 적 없다고 함', ['transfer'], T, "await d.beforeHandOver(); await unsent(address); }", "await d.beforeHandOver(); }"),
+  one('L97', 'I319', '지갑에 준 결제를 준 적 없다고 함', ['transfer'], T, "return { ...k, unsent: others, sent: {", "void others; return { ...k, sent: {"),
   one('L98', 'I319', '간다고 적지 못했는데 보냄', ['transfer'], T, "catch (e) { throw ended = new NotSentError('call-guard/start: that this", "catch (e) { if (e) return; throw ended = new NotSentError('call-guard/start: that this"),
   one('L99', 'I319', '다른 탭이 지금 보내는 결제를 안 보냈다고 함', ['transfer'], T, "&& await alone(r.key, async (lock) => !!lock);", ";"),
   one('L100', 'I319', '지갑에 닿기 전의 누름이 끝난 것으로 봄', ['transfer'], T, "over = true; await going?.catch(() => {});", "over = true;"),

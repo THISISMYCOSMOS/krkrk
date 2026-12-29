@@ -1022,7 +1022,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       try { const p = await (globalThis as any).navigator?.storage?.persisted?.(); if (typeof p === 'boolean') persisted = p; } catch { /* unknown */ }
       const opaqueKeys = await allShared(async () => {
         const out: string[] = [];
-        for (const e of (await readIndex()).keys) { const m = await readRow<AnyMeta>(ROW.m(e.key)); if (m && !isProv(m) && m.stateHash === OPAQUE) out.push(e.key); }
+        for (const e of (await readIndex()).keys) { const m = await readRow<AnyMeta>(ROW.m(e.key)).catch((x) => { if (!isDamaged(x)) throw x; return null; }); /* I434: one damaged row is no reason to say nothing of the store; list() names it */ if (m && !isProv(m) && m.stateHash === OPAQUE) out.push(e.key); }
         return out;
       });
       return { persisted, webLocks: usingWebLocks, indexedDB: typeof (globalThis as any).indexedDB !== 'undefined', signingKeys: signingMode, network: netState(), passwordSource, opaqueKeys };
