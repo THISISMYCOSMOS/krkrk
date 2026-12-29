@@ -144,21 +144,31 @@ export class Tab {
   }
 }
 
-/** A browser in which the person used the app before call-guard/start, with midnight-js alone: its store under the name midnight-js gives it. The new version of the app is opened over it (I388-I390). */
+/** A browser with the store of midnight-js under the name it gives it: of the app before call-guard/start (theirs: of another app at the same address, with the same private state id). The new version of the app is opened there (I388-I390). */
 export class OldData {
-  idb = newIdb(); secret: string; static DB = 'midnight-level-db';
-  constructor(secret: string) { this.secret = secret; }
-  private async open(): Promise<any> { return new Promise((ok, no) => { const r = this.idb.open(`level-js-${OldData.DB}`, 1); r.onupgradeneeded = () => { r.result.createObjectStore(OldData.DB).put(new TextEncoder().encode(this.secret), new TextEncoder().encode('!private-states:ab!a1:me')); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
-  /** Refused, with its sentence, and nothing made, changed or handed over. Something else may have stopped it before that (a locked wallet). */
-  async refused(w: World, tab: Tab): Promise<void> {
-    (await this.open()).close(); const look = async () => { const db = await this.open(), all = db.transaction(OldData.DB).objectStore(OldData.DB); const rows = await new Promise((ok) => { const r = all.getAll(); r.onsuccess = () => ok(JSON.stringify(r.result.map((x: Uint8Array) => [...x]))); }); db.close(); return JSON.stringify([rows, (await this.idb.databases()).map((x: any) => x.name).sort()]); }, was = await look();
-    const no = () => { w.wrong('a start over the data of the app before wrote or sent something'); throw new Error('no'); }, providers = w.providers(tab); providers.midnightProvider = { submitTx: no };
-    await here.run({ tab, idb: this.idb }, () => startCallGuard({ providers, name: 'before', indexerUri: URI, lang: 'en', onBackupNeeded: () => {} }, { locks: tab.box.locks.for(tab), levelFactory: no })).then((s) => { w.wrong('the app began beside the data of the app before, and nobody had decided that'); s.stop(); }, (e: any) => {
-      if (tab.dead) return; if (e?.advice?.code === 'unreadable') { w.hit('oldapp'); if (e.advice.text !== SAY.oldStore.en || e.setAside) w.wrong(`over the data of the app before it says: ${e.advice.text}`); } else if (!e?.advice) w.wrong(`the start threw: ${e}`); });
-    if (await look() !== was) w.wrong('the data of the app before was changed, or something was made beside it');
+  idb = newIdb(); secret: string; address: string; theirs: boolean; levels = new Map<string, MemoryLevel<string, string>>(); static DB = 'midnight-level-db';
+  constructor(secret: string, address: string, theirs: boolean) { this.secret = secret; this.address = address; this.theirs = theirs; }
+  private async open(): Promise<any> { return new Promise((ok, no) => { const r = this.idb.open(`level-js-${OldData.DB}`, 1), text = new TextEncoder(); r.onupgradeneeded = () => { r.result.createObjectStore(OldData.DB).put(text.encode(this.secret), text.encode(`!private-states:ab!${this.theirs ? 'e7'.repeat(32) : this.address}:${PSID}`)); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+  /** Its own data: join() and joinAsNew() are refused with the sentence. Another app's: nobody is told of it. In both nothing is changed or handed over. Something else may have stopped it before that (a locked wallet, no network). */
+  async opened(w: World, tab: Tab): Promise<void> {
+    const look = async () => { const db = await this.open(), all = db.transaction(OldData.DB).objectStore(OldData.DB); const rows = await new Promise((ok) => { const r = all.getAll(); r.onsuccess = () => ok(JSON.stringify(r.result.map((x: Uint8Array) => [...x]))); }); db.close(); return rows; }, was = await look();
+    const providers = w.providers(tab), name = this.theirs ? 'oldapp-theirs' : 'oldapp'; providers.midnightProvider = { submitTx: async () => { w.wrong('beside the data of the app before something was sent'); throw new Error('no'); } };
+    const level = (n: string) => { let l = this.levels.get(n); if (!l) this.levels.set(n, l = new MemoryLevel<string, string>()); return l; }, spec = { contractAddress: this.address, privateStateId: PSID, compiledContract: { name: 'Stress' } };
+    await here.run({ tab, idb: this.idb }, async () => {
+      const locks = tab.box.locks.for(tab), s = await startCallGuard({ providers, name: 'before', indexerUri: URI, lang: 'en', onBackupNeeded: () => {} }, { locks, liveness: pageLiveness(locks), levelFactory: level, sdk: w.sdk(tab) as any }).catch((e: any) => { if (!tab.dead && !e?.advice) w.wrong(`the start threw: ${e}`); return null; }); if (!s) return;
+      try {
+        for (const [what, go] of [['join', () => s.join(spec)], ...(this.theirs ? [] : [['joinAsNew', () => s.joinAsNew(spec, { log: [] })]])] as [string, () => Promise<any>][]) {
+          const j = await go(); if (tab.dead) return; if (j.ok) { w.wrong(`${what}: the contract was joined beside the data of the app before, and nobody had decided that`); return; }
+          const { code, text } = j.advice, unread = text === SAY.oldStoreUnread.en; w.say(`${name}: ${what} says ${code}`);
+          if (this.theirs ? code === 'unreadable' && !unread : code === 'state-missing' || (code === 'unreadable' && !unread && text !== SAY.oldStore.en)) w.wrong(`${name}: ${what} says ${code}: ${text}`); else if (code === (this.theirs ? 'state-missing' : 'unreadable')) w.hit(name);
+        }
+        if ((await s.vault.list().catch(() => ({ entries: [] }))).entries.length) w.wrong('something was stored beside the data of the app before');
+      } finally { s.stop(); }
+    });
+    if (await look() !== was) w.wrong('the data of the app before was changed');
   }
 }
-/** The browser's databases, for the one start of OldData. */
+/** The browser's databases, where OldData is opened. */
 Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => here.getStore()?.idb });
 /** What once() goes by: the same on every device of everybody (their contracts are not the same). */ export const SECRET = new Uint8Array(32).fill(7);
 export const URI = 'http://indexer.test/api/v4/graphql';

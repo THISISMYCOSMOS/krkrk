@@ -38,7 +38,7 @@ import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
-import { oldNames, olderStores, OldStoreError, oldStoresHere } from './older.ts';
+import { oldNames, olderStores, OldStoreError, oldStoresHere, type OldAt, type OldFound } from './older.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
@@ -146,11 +146,11 @@ export interface StartOptions {
   wallet?: WalletToAsk & Partial<TransferWallet>;
   /**
    * I388-I390: names of the stores this app used before call-guard/start, when it gave them names of its own (midnightDbName of levelPrivateStateProvider, the name of the journal of
-   * createCallGuard). 'midnight-level-db', the name midnight-js uses by itself, is always looked for. Where one of them holds data and this version has not begun on this device yet, the start is
-   * refused before anything is written or sent: this version does not bring that data over. Node: names of folders (looked for in dir, one below it, and where the program was started) or paths.
+   * createCallGuard). 'midnight-level-db', the name midnight-js uses by itself, is always looked for. Where one of them holds something of a contract
+   * of which this version holds nothing, or cannot be read enough to say, join() and joinAsNew() of that contract are refused before anything is written or sent for it: this version does not bring that data over. Node: names of folders (looked for in dir, one below it, and where the program was started) or paths.
    */
   oldStores?: readonly string[];
-  /** Only when the data in exactly these stores may stay unused: the app begins as new beside them, and does not touch them. Whoever has such data loses the use of it in this version (state and signing key). There is no "all". */
+  /** Only when the data in exactly these stores may stay unused: join() and joinAsNew() go on beside them as if they were not there, and do not touch them. Whoever has such data loses the use of it in this version (state and signing key). There is no "all". */
   startAsNewBeside?: readonly string[];
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
@@ -191,6 +191,8 @@ export interface StartEnvironment {
   autoFile?: AutoFolder;
   /** Which set of stores counts (start/aside.ts, I245; default: an IndexedDB of its own). Whoever gives it gives the stores of that set too. */
   aside?: AsideStore;
+  /** I388: what the app kept before call-guard/start, of this contract (default: the databases of the browser; with `journal` and without it: not looked for). */
+  older?: (at: OldAt) => Promise<OldFound>;
   /** ./node: a program, with nobody at a button: what a few sentences say then. */
   program?: Program;
   /** ./node: runs `then` once the app has the session (default: right after startCallGuard() returned it). I302: `recovered` speaks before onChange. silent: it started without an answer of the network (I301). */
@@ -503,8 +505,6 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
   asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${baseOf(name, networkId)}-aside`, accountId)); const older = env.journal ? null : await stage('storage-unavailable', () => olderStores(name, networkId, (globalThis as any).indexedDB));
   where = older && !older.aside ? null : await stage('storage-unavailable', async () => await asides?.get() ?? null); // (not asked where it would be made by asking: nothing is written before the person has decided)
-  const old = env.journal ? [] : await stage('storage-unavailable', () => oldStoresHere(before, [baseOf(name, networkId), baseOf(name, networkId, where?.now)].map((b) => `${b}-journal`), (globalThis as any).indexedDB));
-  if (old.length) throw new StartError({ ...show('unreadable'), text: SAY.oldStore[lang] }, new OldStoreError(old)); // I388: no "OK" here: whether that data may stay behind is not for a person to press
   if (older && !where) throw new StartError({ ...show('unreadable'), text: `${SAY.olderStore[lang]} ${(asides ? NOTE.asideOlder : NOTE.asideTeam)[lang]}` }, new Error('a version before 0.2.0 has left its stores on this device'), asides && leave(asides, null).go); // I331
   const base = baseOf(name, networkId, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
   const password = env.password ?? deviceSecret(base);
@@ -1007,6 +1007,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     try { const r = await deploys.before(spec.contractAddress); return r && { ok: false, ...r }; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
   };
 
+  /** I388: this version holds nothing of this contract. Does a store of the app before it? No "OK" here: whether that data may stay behind is not for a person to press. */
+  const inOld = async (spec: JoinSpec): Promise<Extract<JoinResult, { ok: false }> | null> => {
+    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB)), found = await look?.(spec); if (!found?.here.length && !found?.unsure.length) return null;
+    return { ok: false, advice: { ...show('unreadable'), text: found.text ?? SAY[found.here.length ? 'oldStore' : 'oldStoreUnread'][lang] }, error: new OldStoreError(found) };
+  };
+
   const stop = () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
   const session: StartSession = {
     async join(spec, options = {}) {
@@ -1017,7 +1023,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const there = spec.privateStateId === undefined ? undefined : contractThere(spec.contractAddress);
       /** What this device keeps, before midnight-js is asked. null: nothing in the way. */
       const kept = async (): Promise<JoinResult | null> => {
-        if (spec.privateStateId === undefined) return null; // I56: nothing is stored for it
+        if (spec.privateStateId === undefined) return inOld(spec); // I56: nothing is stored for it
         const down = await there!.then(() => undefined, (error: unknown) => (error instanceof NoAnswerError ? error : undefined)); if (down) return { ok: false, advice: joinAdvice(down), error: down }; // I301: nothing below is asked of a network that does not answer
         try { await vault.open(spec.contractAddress, spec.privateStateId); }
         catch (error) {
@@ -1027,6 +1033,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
             catch (other) { if (codeOfCause(other) === 'wrong-contract') return { ok: false, advice: joinAdvice(other), error: other }; }
             missing.add(spec.contractAddress.toLowerCase());
             if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
+            const no = await inOld(spec); if (no) return no;
           }
           return { ok: false, ...await removedOne(spec.contractAddress, spec.privateStateId, error) ?? { advice: joinAdvice(error) }, error };
         }
@@ -1042,9 +1049,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       initialPrivateState = asPressed(initialPrivateState); const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
+        try { const no = await inOld(spec); if (no) return no; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
         return attach(spec);
       }
-      try { await contractThere(spec.contractAddress); } // no first state is stored for an address nobody deployed at
+      try { // no first state is stored for an address nobody deployed at, nor beside one that the app kept before (I388)
+        await contractThere(spec.contractAddress); if (await vault.open(spec.contractAddress, spec.privateStateId).then(() => false, (e) => e instanceof VaultStateMissingError)) { const no = await inOld(spec); if (no) return no; }
+      }
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
       let made = false; try { await backups.startingAnew(spec.contractAddress, spec.privateStateId, initialPrivateState); await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); made = true; await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
       catch (error) {

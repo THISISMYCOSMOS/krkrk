@@ -1,6 +1,8 @@
 // call-guard/start: data that a version before 0.2.0 left on this device (INVARIANTS I331). Its stores have other names (one set for every network: `<name>-call-guard`), so nothing here would open them, and a
 // person who has used the app for months would read "this device holds no data" and "join as new". So the start looks for these names, opens none of them, and stops with a sentence until the person decides.
 // Whose they are is not asked (the account stands in no name): one more account on the same browser is asked as well, once.
+import { keyOf } from '../src/core/hash.ts';
+import { lockKeyOf } from '../src/core/types.ts';
 import { baseOf } from './aside.ts';
 
 /** What 0.1.x called its stores: the official state store and the journal (what a request was written to first). */
@@ -20,7 +22,8 @@ export async function olderStores(name: string, networkId: string, idb: IDBFacto
 export const olderFolders = (name: string, dirs: readonly string[], join: (...p: string[]) => string): string[] => dirs.map((d) => join(d, LEVEL(name)));
 
 // ---- G1 (I388-I390): the store of an app that used midnight-js alone, or call-guard's pieces with names of its own. This version does not bring such data over, so it does not begin beside it by itself: without
-// this a person who has taken part for months would read "this device holds no data", and be told to join as new. Whether anything is in it is all that is looked at: no password, no row is opened, nothing is made.
+// this a person who has taken part for months would read "this device holds no data", and be told to join as new. It is looked for when a contract is joined of which this version holds nothing, and it stops
+// that join only: the same store can be that of another app at the same place (localhost). midnight-js seals the values and not the names of the rows, and those say the contract: no password, no value is read.
 /** What midnight-js-level-private-state-provider 6.0.0 calls its database when the app says nothing (MN_LDB_DEFAULT_DB_NAME); in a browser browser-level puts "level-js-" in front. */
 export const MIDNIGHT = 'midnight-level-db';
 /** Rows that are there after a look at an empty store: what the official store notes of its encryption, and the salt of a journal. */
@@ -31,30 +34,51 @@ export function oldNames(o: OldStoreOptions): string[] {
   for (const k of ['oldStores', 'startAsNewBeside'] as const) if (o[k] !== undefined && !(Array.isArray(o[k]) && o[k].every((x) => typeof x === 'string' && x.trim() !== ''))) throw new Error(`call-guard/start: ${k} is a list of names, for example ${k}: ['${MIDNIGHT}']`);
   return [...new Set([MIDNIGHT, ...(o.oldStores ?? [])])].filter((n) => !o.startAsNewBeside?.includes(n));
 }
-/** The start stops here. names: which stores were found. */
+/** What a join is of. */
+export interface OldAt { contractAddress: string; privateStateId?: string }
+/** here: names of the stores that hold something of this contract. unsure: those of which nobody can say it. text: ./node: its own words, with the folders. */
+export interface OldFound { here: string[]; unsure: string[]; text?: string }
+/** The join stops here. names: which stores it was. sure: that data of this contract is in one of them; else none of them could be read enough to say. */
 export class OldStoreError extends Error {
-  readonly names: readonly string[];
-  constructor(names: readonly string[]) { super(`call-guard/start: this device has data in ${names.map((n) => `"${n}"`).join(', ')}, which the app (or another app at the same place) used without call-guard/start. This version does not bring it over: nothing was opened with a password, written or sent. Keep the app as it was for whoever has such data. Only if that data may stay unused: startAsNewBeside: ${JSON.stringify(names)}`); this.name = 'OldStoreError'; this.names = names; }
+  readonly names: readonly string[]; readonly sure: boolean;
+  constructor({ here, unsure }: OldFound) {
+    const names = [...here, ...unsure], list = names.map((n) => `"${n}"`).join(', '), sure = here.length > 0;
+    super(`call-guard/start: ${sure ? `this device has data of this contract in ${here.map((n) => `"${n}"`).join(', ')}, which the app used without call-guard/start` : `this device has a store ${list}, which the app or another app at the same place used, and it cannot be told whether data of this contract is in it (it did not open, or its rows do not say)`}. This version does not bring such data over: nothing was opened with a password, written or sent for this contract. Keep the app as it was for whoever has such data. Only if what is in there may stay unused: startAsNewBeside: ${JSON.stringify(names)}`);
+    this.name = 'OldStoreError'; this.names = names; this.sure = sure;
+  }
 }
-/** Whether a database holds a row that is data. One that does not open or answer (locked, damaged) counts as data: nobody can say that it is empty. */
-const holds = (idb: IDBFactory, name: string) => new Promise<boolean>((ok) => {
-  let db: IDBDatabase | undefined, over = false; const end = (x: boolean) => { if (over) return; over = true; clearTimeout(timer); try { db?.close(); } catch { /* closed already */ } ok(x); }, timer = setTimeout(() => end(true), LOOK_MS);
+/**
+ * What the names of the rows of one store say (null: they could not be read). The rows of midnight-js are "!<store>!<contract>:<private state id>" and "!<store>!<contract>" for a signing key; versions that kept no
+ * contract in the name have the id alone. A row that names another contract is not this one's, whatever its id. A journal of createCallGuard names its rows by a hash: this contract's can be recognised, and any other
+ * may be this contract's under a scope of the app, so nobody can say.
+ */
+export function rowsSay(rows: readonly string[] | null, at: OldAt): 'none' | 'here' | 'unsure' {
+  if (!rows) return 'unsure'; const address = at.contractAddress.toLowerCase().replace(/^0x/, ''), id = at.privateStateId, slots = id === undefined ? [] : [keyOf(at.contractAddress, id), keyOf(address, id)]; let unsure = false;
+  for (const k of rows) {
+    if (NO_DATA.test(k)) continue; const m = /^!([^!]+)!([^]*)$/.exec(k);
+    if (!m) { if (slots.includes(lockKeyOf(k.replace(/#id$/, '')))) return 'here'; unsure = true; continue; }
+    const row = m[2].replace(/^0x/, ''), low = row.toLowerCase(); if (low === address || low.startsWith(`${address}:`) || m[2] === id) return 'here';
+  }
+  return unsure ? 'unsure' : 'none';
+}
+/** The names of all rows of a database. null: it does not open or answer (locked, damaged), or has names that are no text. */
+const rowsOf = (idb: IDBFactory, name: string) => new Promise<string[] | null>((ok) => {
+  let db: IDBDatabase | undefined, over = false; const out: string[] = [], end = (x: string[] | null) => { if (over) return; over = true; clearTimeout(timer); try { db?.close(); } catch { /* closed already */ } ok(x); }, timer = setTimeout(() => end(null), LOOK_MS);
   try {
-    const r = idb.open(name); let there = true; r.onupgradeneeded = () => { there = false; r.transaction?.abort(); }; r.onerror = () => end(there); r.onblocked = () => end(true);
+    const r = idb.open(name); let there = true; r.onupgradeneeded = () => { there = false; r.transaction?.abort(); }; r.onerror = () => end(there ? null : []); r.onblocked = () => end(null);
     r.onsuccess = () => {
       db = r.result; if (over) return db.close(); db.onversionchange = () => db!.close(); // (never in the way of the app's own)
       try {
-        const all = Array.from(db.objectStoreNames); if (!all.length) return end(false); const t = db.transaction(all), text = (k: unknown) => (typeof k === 'string' ? k : k instanceof ArrayBuffer || ArrayBuffer.isView(k) ? new TextDecoder().decode(k as ArrayBuffer) : '');
-        t.onerror = t.onabort = () => end(true); t.oncomplete = () => end(false);
-        for (const n of all) { const q = t.objectStore(n).getAllKeys(undefined, 1_000); q.onsuccess = () => { if (q.result.length === 1_000 || q.result.some((k) => !NO_DATA.test(text(k)))) end(true); }; }
-      } catch { end(true); }
+        const all = Array.from(db.objectStoreNames); if (!all.length) return end([]); const t = db.transaction(all), text = (k: unknown) => (typeof k === 'string' ? k : k instanceof ArrayBuffer || ArrayBuffer.isView(k) ? new TextDecoder().decode(k as ArrayBuffer) : '');
+        t.onerror = t.onabort = () => end(null); t.oncomplete = () => end(out);
+        for (const n of all) { const q = t.objectStore(n).getAllKeys(); q.onsuccess = () => { for (const k of q.result) out.push(text(k)); }; }
+      } catch { end(null); }
     };
-  } catch { end(true); }
+  } catch { end(null); }
 });
-/** Browser: which of these names hold data here. begun: the journals of the first set and of the one this account goes on with: where one is there, this version has begun on this device, and nobody is asked again. */
-export async function oldStoresHere(names: readonly string[], begun: readonly string[], idb: IDBFactory): Promise<string[]> {
-  if (!names.length) return []; let has: ((n: string) => boolean) | undefined; try { const all = new Set((await idb.databases()).map((x) => x.name)); has = (n) => all.has(n); } catch { /* asked one by one */ }
-  for (const b of begun) if (has ? has(b) : await isThere(idb, b)) return [];
-  const out: string[] = []; for (const n of names) for (const db of new Set([`level-js-${n}`, n])) if ((!has || has(db)) && await holds(idb, db)) { out.push(n); break; }
+/** Browser: what the stores of these names hold of this contract. */
+export async function oldStoresHere(names: readonly string[], at: OldAt, idb: IDBFactory): Promise<OldFound> {
+  const out: OldFound = { here: [], unsure: [] }; if (!names.length) return out; let has: ((n: string) => boolean) | undefined; try { const all = new Set((await idb.databases()).map((x) => x.name)); has = (n) => all.has(n); } catch { /* asked one by one */ }
+  for (const n of names) { const says = []; for (const db of new Set([`level-js-${n}`, n])) if (has ? has(db) : await isThere(idb, db)) says.push(rowsSay(await rowsOf(idb, db), at)); if (says.includes('here')) out.here.push(n); else if (says.includes('unsure')) out.unsure.push(n); }
   return out;
 }

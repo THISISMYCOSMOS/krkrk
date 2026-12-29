@@ -19,10 +19,10 @@ import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNe
 import { textOf } from './advice.ts';
 import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
-import { freshSalt, hasCopies, levelLock, putBeside, readLevel } from './damage.ts';
+import { freshSalt, hasCopies, levelLock, oldRows, putBeside, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, holdsData, levelIn, WrongPasswordError } from './files.ts';
-import { oldNames, olderFolders, OldStoreError } from './older.ts';
+import { oldNames, olderFolders, rowsSay, type OldAt, type OldFound } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { quietly } from './soon.ts';
 import { terminalScreen } from './terminal.ts';
@@ -122,8 +122,13 @@ const SAYS = {
   },
   /** I388: with the folder. */
   oldStore: {
-    ko: '이 앱이 call-guard 없이 쓰던 데이터가 있는데, 이 판은 그 데이터를 옮겨 오지 못해서 시작하지 않았어요. 보낸 것도 바꾸거나 지운 것도 없고, 앱의 예전 판은 그 데이터를 그대로 쓸 수 있어요. 그 데이터를 안 써도 되는 것이 분명할 때만 startAsNewBeside에 그 이름을 적고 다시 켜세요. 그러면 그 폴더는 그대로 두고 처음부터 시작해요:',
-    en: 'There is data here that this app used without call-guard, and this version cannot bring it over, so it did not start. Nothing was sent, changed or removed, and the older version of the app can still use that data. Only when it is certain that the data may stay unused, give its name in startAsNewBeside and start again: the folder stays as it is and the app starts afresh:',
+    ko: '이 앱이 call-guard 없이 이 계약에 쓰던 데이터가 있는데, 이 판은 그 데이터를 옮겨 오지 못해서 계약에 연결하지 않았어요. 보낸 것도 바꾸거나 지운 것도 없고, 앱의 예전 판은 그 데이터를 그대로 쓸 수 있어요. 그 데이터를 안 써도 되는 것이 분명할 때만 startAsNewBeside에 그 이름을 적고 다시 켜세요. 그러면 그 폴더는 그대로 두고, 이 계약에는 처음부터 참여하게 돼요:',
+    en: 'There is data here that this app used with this contract without call-guard, and this version cannot bring it over, so it did not connect to the contract. Nothing was sent, changed or removed, and the older version of the app can still use that data. Only when it is certain that the data may stay unused, give its name in startAsNewBeside and start again: the folder stays as it is, and the contract is joined from nothing:',
+  },
+  /** I390: with the folder. */
+  oldStoreUnread: {
+    ko: '이 앱(또는 다른 앱)이 call-guard 없이 쓰던 저장소가 있는데, 이 계약의 데이터가 거기 있는지 확인하지 못해서 계약에 연결하지 않았어요. 보낸 것도 바꾸거나 지운 것도 없어요. 그 저장소가 이 앱의 것이 아니거나 그 데이터를 안 써도 되는 것이 분명할 때만 startAsNewBeside에 그 이름을 적고 다시 켜세요. 그 폴더는 그대로 둬요:',
+    en: 'There is a store here that this app (or another one) used without call-guard, and it could not be checked whether data of this contract is in it, so it did not connect to the contract. Nothing was sent, changed or removed. Only when it is certain that the store is not this app\'s, or that its data may stay unused, give its name in startAsNewBeside and start again. The folder stays as it is:',
   },
   /** I331: with the folder it was found in, and how to go on. */
   older: {
@@ -185,11 +190,15 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
 
   const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? unusable(dir, e) : no('whichFolder', e.message, 'unreadable', e); });
   const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
-  const before = oldNames(opts); if (!existsSync(root) && !existsSync(path.join(path.resolve(dir), baseOf(opts.name, networkId)))) { // I331, I388
-    const top = path.resolve(dir), inside = (() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })();
-    const places = [top, ...inside, process.cwd()], names = before.filter((n) => [...new Set(path.isAbsolute(n) ? [n] : places.map((p) => path.join(p, n)))].some(holdsData));
-    if (names.length) { const at = names.map((n) => (path.isAbsolute(n) ? n : places.map((p) => path.join(p, n)).find(holdsData)!)); throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.oldStore[lang]} ${at.join(', ')}` }, new OldStoreError(names)); }
-    const old = was ? undefined : olderFolders(opts.name, places, path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
+  const before = oldNames(opts), cwd = process.cwd(), top = path.resolve(dir), places = () => [top, ...(() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })(), cwd];
+  /** I388: the folders of the app before this version: what they hold of this contract. */
+  const older = async (of: OldAt): Promise<OldFound> => {
+    const found: OldFound = { here: [], unsure: [] }, dirs = { here: [] as string[], unsure: [] as string[] }, all = places();
+    for (const n of before) { const says: string[] = []; for (const f of new Set(path.isAbsolute(n) ? [n] : all.map((p) => path.join(p, n)))) if (holdsData(f)) { const s = rowsSay(await oldRows(f), of); says.push(s); if (s !== 'none') dirs[s].push(f); } if (says.includes('here')) found.here.push(n); else if (says.includes('unsure')) found.unsure.push(n); }
+    const which = found.here.length ? 'here' : 'unsure'; return found[which].length ? { ...found, text: `${SAYS[which === 'here' ? 'oldStore' : 'oldStoreUnread'][lang]} ${dirs[which].join(', ')}` } : found;
+  };
+  if (!existsSync(root) && !existsSync(path.join(path.resolve(dir), baseOf(opts.name, networkId)))) { // I331
+    const old = was ? undefined : olderFolders(opts.name, places(), path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
@@ -223,7 +232,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   const journal = (x: string) => new FileJournalStore(at(x), password, { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) }); // I282: one lock counts, the system's
   const made: StartEnvironment = {
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
-    copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: code && store ? WITH_CODE : PROGRAM, ...(code ? { code } : {}), ...own,
+    older, copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: code && store ? WITH_CODE : PROGRAM, ...(code ? { code } : {}), ...own,
   };
   const pieces = wrap ? wrap(made) : made;
 

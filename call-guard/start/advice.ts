@@ -828,10 +828,15 @@ export const SAY = {
     ko: '이 기기에는 이 앱의 예전 판이 저장한 데이터가 있는데, 지금 판은 그 데이터를 읽을 수 없어요. 보낸 것도 바꾸거나 지운 것도 없어요.',
     en: 'This device holds data that an older version of this app saved, and the version you have now cannot read it. Nothing was sent, changed or removed.',
   },
-  /** I388: the app used midnight-js alone before (or the pieces of call-guard), and its data is here. */
+  /** I388: the app used midnight-js alone before (or the pieces of call-guard), and its data of this contract is here. */
   oldStore: {
-    ko: '이 기기에는 이 앱의 예전 판(또는 같은 주소의 다른 앱)이 저장한 데이터가 있어요. 지금 판은 그 데이터를 옮겨 오지 못해서 시작하지 않았어요. 보낸 것도 바꾸거나 지운 것도 없고, 그 데이터는 예전 판에서 그대로 쓸 수 있어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
-    en: 'This device holds data that an older version of this app (or another app at the same address) saved. The version you have now cannot bring it over, so it did not start. Nothing was sent, changed or removed, and that data still works in the older version. Please do not clear this device\'s data, and tell the app\'s team.',
+    ko: '이 기기에는 이 앱의 예전 판이 이 계약에 쓰던 데이터가 있어요. 지금 판은 그 데이터를 옮겨 오지 못해서 계약에 연결하지 않았어요. 보낸 것도 바꾸거나 지운 것도 없고, 그 데이터는 예전 판에서 그대로 쓸 수 있어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device holds data that an older version of this app used with this contract. The version you have now cannot bring it over, so it did not connect to the contract. Nothing was sent, changed or removed, and that data still works in the older version. Please do not clear this device\'s data, and tell the app\'s team.',
+  },
+  /** I390: there is such a store, and it did not open, or its rows do not say whose they are. */
+  oldStoreUnread: {
+    ko: '이 기기에는 이 앱의 예전 판이나 같은 주소의 다른 앱이 쓰던 저장소가 있는데, 이 계약의 데이터가 거기 있는지 확인하지 못했어요. 그래서 계약에 연결하지 않았고, 보낸 것도 바꾸거나 지운 것도 없어요. 이 페이지를 새로 열어 보세요. 그래도 같으면 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This device has a store that an older version of this app, or another app at the same address, used, and it could not be checked whether data of this contract is in it. So this page did not connect to the contract, and nothing was sent, changed or removed. Please reload this page. If it says the same again, do not clear this device\'s data, and tell the app\'s team.',
   },
   networkReset: {
     ko: '앱이 연결된 네트워크가 새로 만들어졌거나 바뀌었어요. 이 기기의 데이터는 예전 네트워크의 것이라 새 네트워크에서 쓸 수 없고, 아무것도 지우지 않았어요.',

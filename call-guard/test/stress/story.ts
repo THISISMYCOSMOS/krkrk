@@ -45,7 +45,7 @@ export class Teller {
       const who = new Person(w, w.people.length + 1, p.place, p.strict, p.screen); w.people.push(who); this.born.set(who, new Set()); const at = [hex32(), hex32()]; this.addresses.set(who, at); for (const a of at) w.chain.keys.set(a, { key: nameOf(KEY0(who.n)), counter: 0n }); const files = w.files();
       for (let i = 0; i < p.devices; i++) { const box = new Box(who, n++, p.idb ? newIdb() : undefined); box.paper.files = p.sync ? w.files() : files; } if (p.devices > 1) w.seen.add('two'); this.last.set(who, who.boxes[0]);
       if (p.sync && p.place === 'folder') this.syncs.push(this.syncing(who, p.sync));
-      if (p.old) who.boxes[0].old = new OldData(`${MARK}-${who.n}`);
+      if (p.old) who.boxes[0].old = new OldData(`${MARK}-${who.n}`, at[0], story.seed % 3 === 0);
     }
     w.heard = (tab, rows) => this.heard(tab, rows); w.envelope = (tab, x) => this.envelope(tab, x);
   }
@@ -300,7 +300,7 @@ export class Teller {
   moved(box: Box) { const l = this.last.get(box.who)!; return box !== l && box.who.boxes.indexOf(box) < box.who.boxes.indexOf(l); }
   async does(ev: Extract<Ev, { k: 'do' }>, box: Box) {
     const { w } = this, { who } = box; if (ev.what === 'upgrade') { box.version++; w.seen.add('upgrade'); w.hit('upgrade'); w.say(`d${box.n} has version ${box.version} of the app from now on`); return; }
-    if (ev.what === 'oldapp') { const { old } = box; if (!old || this.ended) return; w.seen.add('oldapp'); const tab = new Tab(box, 99); box.tabs = box.tabs.filter((t) => t !== tab); await old.refused(w, tab); tab.kill(); return; } // (another browser of this device: here the new version had begun)
+    if (ev.what === 'oldapp') { const { old } = box; if (!old || this.ended) return; w.seen.add('oldapp'); const tab = new Tab(box, 99); box.tabs = box.tabs.filter((t) => t !== tab); await old.opened(w, tab); tab.kill(); return; } // (another browser of this device: in this one the new version has its data)
     if (who.place === 'file' && this.moved(box)) return; const tab = this.tab(ev.d, ev.b); if (!await this.opened(tab).catch(() => false)) return; w.hit(`do-${ev.what}`); const s = tab.s!;
     switch (ev.what) {
       case 'open': await this.joined(tab, 0); return;
