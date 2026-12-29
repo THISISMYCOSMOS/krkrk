@@ -613,6 +613,14 @@ export const SAY = {
     ko: '앞서 누른 비슷한 요청이 이미 반영됐어요. 방금 누른 것과 같은 요청인지 알 수 없어서 이번 것은 보내지 않았으니, 다른 요청이거나 하나 더 하려면 다시 눌러 주세요.',
     en: 'A similar request you made before is already done. It is not known whether it was this same one, so this one was not sent; press again if it is a different request or you want one more.',
   },
+  /**
+   * I396: the record of a request that did not go. What stops one between its journal entry and the wallet (its step or its backup could not be written down) leaves the
+   * same record as a refusal of the wallet: only the press itself knows which it was.
+   */
+  refusedOrStopped: {
+    ko: '지갑이 승인하지 않았거나 보내기 직전에 멈춰서, 이 요청은 보내지 않은 것으로 보여요. 이 기기에서 다시 누르면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고, 들어갔으면 두 번 보내지 않아요.',
+    en: 'The wallet did not approve this request, or it was stopped right before it went, so it does not seem to have been sent. If you press again on this device, it first checks whether the earlier request got onto the chain after all, and does not send it twice if it did.',
+  },
   handOverRefused: {
     ko: '지갑이 잠겨 있거나 승인하지 않았거나 보내기 직전에 멈춰서, 앞서 누른 요청이 아직 체인에 들어가지 않았어요. 그 요청을 계속하려면 지갑을 열고 같은 것을 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 반영되지 않아요.',
     en: 'The wallet is locked or did not approve, or it was stopped right before it went, so the request you made before is not on the chain yet. To go on with it, open your wallet and press the same thing again; the same transaction is sent on, so it is not done twice.',
@@ -695,6 +703,11 @@ export const SAY = {
   deployRefused: {
     ko: '지갑에서 배포를 승인하지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
     en: 'The wallet did not approve the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
+  },
+  /** I396: the same of a deployment. */
+  deployRefusedOrStopped: {
+    ko: '지갑이 배포를 승인하지 않았거나 보내기 직전에 멈춰서, 배포는 보내지 않은 것으로 보여요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
+    en: 'The wallet did not approve the deployment, or it was stopped right before it went, so it does not seem to have been sent. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
   },
   deployChanged: {
     ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 계약 주소: {address}',
@@ -1414,7 +1427,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
     // moved aside and gone: the later call stands; sending "the same request" again would be a second one
     if (outcome === 'dropped' && d.aside) return { advice: show('refused-gone', c), sendAgain: false };
     // still in its slot, not on the chain yet: the next call is not blocked; this guard's callTx checks it first
-    if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: show(d.node ? 'node-refused' : 'wallet-refused', c), sendAgain: true };
+    if (outcome === 'pending' && d.reason === 'refused-until-ttl' && !d.aside) return { advice: d.node ? show('node-refused', c) : saying(show('wallet-refused', c), 'refusedOrStopped', c), sendAgain: true };
     if (outcome === 'pending' && d.aside) return { advice: saying(auto('checking', c), 'refusedAside', c), sendAgain: false };
   }
   // I110: the node refused it: pressing it again makes a new transaction, after the chain was asked about this one
@@ -1625,7 +1638,7 @@ export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { adv
   if (d.outcome === 'pending' || d.outcome === 'busy') {
     if (d.passed) return say('checking', 'refusedAside');
     if (d.node || d.reason === 'node-refused') return say('node-refused', 'deployNodeRefused', true);
-    if (d.refused) return say('wallet-refused', 'deployRefused', true); // (not 'hand-over-refused': it was taken before, and can land)
+    if (d.refused) return say('wallet-refused', d.reason === undefined ? 'deployRefused' : 'deployRefusedOrStopped', true); // (not 'hand-over-refused': it was taken before, and can land)
     return say('checking', d.reason === 'no-wallet-answer' ? 'walletSilent' : 'deployChecking');
   }
   return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });

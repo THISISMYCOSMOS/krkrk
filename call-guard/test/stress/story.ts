@@ -185,8 +185,10 @@ export class Teller {
   }
   /** Rows that ask for an OK get it. */
   async oks(tab: Tab) { for (const y of tab.open) if (y.acknowledge && /press "OK"/.test(y.advice.text)) await this.ask(tab, 'OK', () => y.acknowledge!()); }
+  /** Two devices were pressed with patches of different values: each keeps its own, sent or not (I231), so the two did go two ways (I393 asks nothing only of the same one). */
+  patchedApart(who: Person): boolean { const l = this.w.presses.filter((p) => p.feature === 'patch' && p.tab.box.who === who); return l.some((a) => l.some((b) => a.tab.box !== b.tab.box && a.wish !== b.wish && this.wishes.get(a.wish)!.at === this.wishes.get(b.wish)!.at)); }
   parted(tab: Tab) { if (tab.box.who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device'); const { who } = tab.box; // I383: over one store every request waits for its envelope: the two part only where one of them could not know what became of the other's
-    if (who.place === 'store' && who.strict !== false && !this.without.has(who) && who.codes.length < 2 && ![...this.w.seen].some((f) => /reject|^node|^shelf|byFile|restoreOld|old|undo|over$|clock|^io|disk|power|pool|upgrade|land|stopKeeping|forget/.test(f))) this.w.wrong('"backup-parted", and nothing went two ways'); this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); }
+    if (who.place === 'store' && who.strict !== false && !this.without.has(who) && who.codes.length < 2 && !this.patchedApart(who) && ![...this.w.seen].some((f) => /reject|^node|^shelf|byFile|restoreOld|old|undo|over$|clock|^io|disk|power|pool|upgrade|land|stopKeeping|forget/.test(f))) this.w.wrong('"backup-parted", and nothing went two ways'); this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); }
   forget(tab: Tab) { tab.joined.clear(); }
   async restore(tab: Tab, old?: string, not?: string): Promise<boolean> {
     const { box } = tab, { who } = box; if (!who.codes.length || !await this.opened(tab)) return false; const file = old ?? (who.place === 'file' ? who.files.at(-1)?.text : undefined); if (!old && who.place === 'file' && !file) return false; this.w.seen.add('restore');

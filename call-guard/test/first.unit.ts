@@ -23,7 +23,7 @@ const TABLE: Record<string, First | 'again'> = {
   'storage-full/fullNotSent': 'space',
   'previous-done': 'again', // (a row of onChange)
   // of the wallet
-  'wallet-refused': 'wallet', 'wallet-refused/notApproved': 'wallet', 'wallet-refused/handOverRefused': 'wallet', 'wallet-locked/lockedNotSent': 'wallet', 'wallet-locked/lockedRefused': 'wallet',
+  'wallet-refused': 'wallet', 'wallet-refused/notApproved': 'wallet', 'wallet-refused/handOverRefused': 'wallet', 'wallet-refused/refusedOrStopped': 'wallet', 'wallet-locked/lockedNotSent': 'wallet', 'wallet-locked/lockedRefused': 'wallet',
   'wallet-locked/accountUnknown': 'wallet', 'wallet-disconnected': 'wallet', 'wallet-disconnected/connectAgain': 'wallet', 'wallet-permission/siteRemoved': 'wallet', 'not-enough-funds': 'wallet', 'not-enough-funds/noDustNow': 'wallet',
   'other-account/accountChanged': 'wallet', 'other-network/walletNetwork': 'wallet', 'other-network/walletOtherNetwork': 'wallet',
   // of the backup
@@ -32,7 +32,7 @@ const TABLE: Record<string, First | 'again'> = {
   'changed-elsewhere/otherDevice': 'takeOver', 'changed-elsewhere/apart': 'takeOver', 'changed-elsewhere/otherLost': 'takeOver',
   // of steps, a deployment, a payment, a change of the authority key
   'steps-left': 'again',
-  'did-not-land/deployGone': 'again', 'node-refused/deployNodeRefused': 'again', 'wallet-refused/deployRefused': 'wallet',
+  'did-not-land/deployGone': 'again', 'node-refused/deployNodeRefused': 'again', 'wallet-refused/deployRefused': 'wallet', 'wallet-refused/deployRefusedOrStopped': 'wallet',
   'did-not-land/payGone': 'again', 'node-refused/payNodeRefused': 'again', 'wallet-refused/payRefused': 'wallet', 'checking/paySendOn': 'again', // the same transaction is sent on
   'authority-not-replaced': 'again', 'authority-refused': 'person',
 };
