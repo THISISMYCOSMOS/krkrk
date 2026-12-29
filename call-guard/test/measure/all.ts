@@ -10,7 +10,7 @@ import path from 'node:path';
 import { PKG, WORK } from './lib.ts';
 const args = process.argv.slice(2), smoke = args.includes('--smoke'), only = args.filter((a) => !a.startsWith('--')), part = (k: number) => ['--part', `${k}/3`];
 const m = (n: string, ...a: string[]) => [`test/measure/c${n}.ts`, ...a, ...(smoke ? ['--smoke'] : [])];
-const wallet = (k: number, more: string[][]) => [m('04', ...part(k)), m('05', 'feature:transfer', 'feature:steps', 'feature:adopt', ...part(k)), ...more], cpu = (k: number, more: string[][]) => [...more, m('11', 'npm-test', ...part(k)), m('13', ...part(k)), m('16', ...part(k)), m('11', 't3', ...part(k)), m('11', 'long-properties', ...part(k)), m('05', 'mutants', ...part(k)), m('11', 'mutants', ...part(k))];
+const wallet = (k: number, more: string[][]) => [m('04', ...part(k)), m('05', 'feature:transfer', 'feature:steps', ...part(k)), ...more], cpu = (k: number, more: string[][]) => [...more, m('11', 'npm-test', ...part(k)), m('13', ...part(k)), m('16', ...part(k)), m('11', 't3', ...part(k)), m('11', 'long-properties', ...part(k)), m('05', 'mutants', ...part(k)), m('11', 'mutants', ...part(k))];
 const LANES: Record<string, { seed?: string; steps: string[][] }> = {
   quiet: { steps: [m('02')] },
   wallet1: { seed: '1', steps: wallet(1, [m('12', 'install'), ['test/measure/lace.ts', 'empty'], m('05', 'feature:wallet-window', 'feature:precheck')]) }, wallet2: { seed: '2', steps: wallet(2, [m('07', 'app:bboard')]) }, wallet3: { seed: '3', steps: wallet(3, [m('07', 'app:battleship'), m('07', 'devnet')]) },

@@ -55,6 +55,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요 |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
 | `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
+| `oldStores` | 이 앱이 전에 쓰던 저장소의 이름들. midnight-js의 기본 이름은 안 적어도 봐요. 거기 데이터가 있으면 시작하지 않아요(I388, [자세히](START-DETAILS.md#이미-쓰던-앱에-넣을-때)) |
+| `startAsNewBeside` | 데이터가 있어도 그 옆에서 새로 시작할 저장소의 이름들. 그 데이터는 옮겨 오지 않아요(I389) |
 
 멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청(`strict: false`)에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
 
@@ -84,7 +86,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `steps-left` | `contract.steps()`로 하던 일이 도중까지 됨(`Recovery.steps`). 다시 누르면 다음 단계부터(I187–I191) | `show` | 예 |
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
-| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음. `join({ adopt })`이면 예전 앱의 일지에 이 계약의 요청이 남아 있음(I280): 아무것도 쓰지 않고, 예전 앱에서 먼저 끝내요 | `auto` | 아니요 |
+| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음. | `auto` | 아니요 |
 | `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 또는 그 창을 다른 요청이 가져감. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
 | `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 (`person`) |
 | `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
@@ -93,7 +95,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `other-account` | 다른 계정의 요청이 남아 있음(`foreign`) | `show` | 아니요 |
 | `other-account` | 누를 때 지갑이 다른 계정임(I199): 보내지 않았고, 필요한 계정의 주소 앞부분을 말해요 | `show` | 예 (`wallet`) |
 | `other-network` | 다른 망의 요청이 남아 있음(`foreign`). 또는 지갑이 앱과 다른 망에 있어 보내지 않음(`wallet`을 준 때, I173: `status: 'not-sent'`, 다시 눌러도 됨) | `show` | 아니요 |
-| `unreadable` | 일지나 저장된 데이터가 깨져 읽을 수 없고, 둘째 사본도 없음(`unreadable`, I242) | `show` | 아니요 |
+| `unreadable` | 일지나 저장된 데이터가 깨져 읽을 수 없고, 둘째 사본도 없음(`unreadable`, I242). 시작할 때는 앱이 전에 쓰던 데이터가 있음(I388) | `show` | 아니요 |
 | `app-outdated` | 네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜(프로토콜 판, 증명 자료의 판, 모양이 다른 인덱서. I240, I241). 보내기 전이면 보내지 않았고, 보낸 뒤면 앱을 올린 다음 확인해요 | `show` | 아니요 |
 | `app-outdated` | 이 페이지가 앱의 예전 판이에요: 더 새 판이 이 기기의 데이터를 이미 바꿨거나(`join(spec, { version, migrate })`, I234), 백업 파일이 더 새 판의 것이에요. 보내지 않고 바꾸지 않아요. 새로 고치면 돼요 | `show` | 아니요 |
 | `app-bug` | 앱이 일지에 못 적는 값을 넘김(`JournalValueError`), 보내지 않음. 회로가 받는 것과 종류나 개수가 다른 인자(예: `Uint`에 `number`), 보내지 않음(I329). `cg.join<Contract>(spec)`처럼 `compactc`가 만든 `Contract` 타입을 주면 이런 인자는 컴파일에서 걸려요. 또는 지갑이 거래를 `InvalidRequest`라고 답함: 잔액 맞추기면 보내지 않았고, 제출이면 체인을 보고 정해요(`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | 아니요 |
@@ -111,7 +113,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | 그 주소에 계약이 없거나 앱과 안 맞음. 노드가 거절한 뒤 계약의 검증 키가 이 페이지의 것과 다르면 "페이지를 새로 고쳐 주세요"예요(I246) | `show` | – |
-| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 폴더), 또는 앱의 예전 판을 그 뒤에 씀(`join({ adopt })`, `choose`가 있음. `first`는 `person`). 다른 탭이면 `first`가 없어요: 다시 하면 돼요. `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 (`takeOver`) |
+| `changed-elsewhere` | 다른 탭이 방금 저장소를 바꿈(`VaultRaceError`), 또는 다른 기기가 같은 백업으로 이어 쓰고 있음(`backupStore`, 고른 백업 폴더). 다른 탭이면 `first`가 없어요: 다시 하면 돼요. `takeOver`·`setUpBackup`·`continueWithout`·`forgetBackup`의 결과로도 와요: 그 문장을 보이고, 같은 버튼을 한 번 더 누르면 이어 가요(`forgetBackup`은 빼고) | `show` | 예 (`takeOver`) |
 | `network-down` | 보내거나 붙기 전에 네트워크·지갑·증명 서버·인덱서에 못 닿음. 증명 서버나 인덱서면 문장이 그것을 말해요 | `show` | 예 |
 | `app-config` | 앱 설정 오류(`VaultConfigError` 등). 다시 해도 같음 | `show` | 아니요 |
 | `recipient-key-missing` | 비공개 코인을 받을 사람의 암호화 키를 앱이 주지 않음(`callTxWith()`). 보내지 않았고, 키를 줄 때까지 같음 | `show` | 아니요 |

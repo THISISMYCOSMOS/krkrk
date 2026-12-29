@@ -1,13 +1,11 @@
-// contract.steps() and join(spec, { adopt }) on a real devnet (INVARIANTS I180-I182, I187-I189); results: test/logs/move-devnet.txt.
+// contract.steps() on a real devnet (INVARIANTS I187-I189); results: test/logs/move-devnet.txt.
 // The example counter: three increments as three equal steps, so the chain's own count shows a step that was made twice or not at all.
 //
-//   node test/devnet/move.ts run [--rounds 2] [--scenes steps,adopt] [--cuts 3:landed,...] [--log test/logs/move-devnet.txt]      env: as start-backup.ts
+//   node test/devnet/move.ts run [--rounds 2] [--cuts 3:landed,...] [--log test/logs/move-devnet.txt]      env: as start-backup.ts
 //
 // This process holds the wallet and the chain's count; a page is a process with a folder of its own, killed with SIGKILL. Per round:
 //   steps     nine cuts: before the wallet has the bytes of step 1, 2, 3; right after; when it is in a block and the page does not know.
 //             Opened again, the same button is pressed until it says done                       -> the chain has 3 more, the device has 3
-//   adopt     the app without call-guard (official Level store) deploys and calls once; the new version moves the data and the signing key
-//             (cut: killed right after the old store was read, and opened again), calls once, and replaces the maintenance key with it
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -49,7 +47,6 @@ async function page(dir: string, wallet: string, address: string, todo: string[]
     } };
   const base = { zkConfigProvider: P.zk, publicDataProvider: P.pdp, proofProvider: P.proof, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } }, levels = new Map<string, unknown>(); fs.mkdirSync(dir, { recursive: true });
   const { setNetworkId } = await import('@midnightntwrk/midnight-js-network-id' as string).catch(() => ({})) as any; setNetworkId?.('undeployed');
-  const old = () => levelPrivateStateProvider({ midnightDbName: path.join(dir, 'old'), privateStateStoreName: 'old-app', signingKeyStoreName: 'old-app-keys', accountId: k.coin, privateStoragePasswordProvider: () => 'Old-App-Store-Pass#2026!x' }) as any;
   if (todo[0] === 'old') { // the app before call-guard: midnight-js as its docs show it
     const { deployContract } = await import('@midnightntwrk/midnight-js-contracts') as any, s = old(), providers = { ...base, privateStateProvider: s };
     const d = await deployContract(providers, { compiledContract: P.compiledContract, privateStateId: PSID, initialPrivateState: { privateCounter: 0 } }), at = d.deployTxData.public.contractAddress;
@@ -62,7 +59,6 @@ async function page(dir: string, wallet: string, address: string, todo: string[]
     const [what, arg] = x.split('=');
     if (what === 'new') { j = await cg.joinAsNew(spec, { privateCounter: 0 }); say('new', j.ok || j.advice.code); }
     else if (what === 'join') { j = await cg.join(spec); say('join', j.ok || j.advice.code); }
-    else if (what === 'adopt') { let asked = 0; j = await cg.join(spec, { adopt: async () => { asked++; const s = old(); s.setContractAddress?.(address); const r = { state: await (s.forContract?.(address) ?? s).get(PSID), signingKey: await s.getSigningKey(address), journal: null }; if (arg === 'cut') { say('cut', true); setTimeout(die, 40); } return r; } }); say('adopt', [j.ok || j.advice.code, asked]); }
     else if (what === 'steps') {
       if (arg) { const [step, at] = arg.split(':'); kill = { step: Number(step), at }; } const said: string[] = [];
       for (let i = 0; i < 60; i++) { const r = await j.contract.steps('three', { first: (c: any) => c.callTx.increment(), second: (c: any) => c.callTx.increment(), third: (c: any) => c.callTx.increment() }); said.push(r.ok ? 'done' : `${r.advice.code} at ${r.step}`); if (r.ok) break; await sleep(3000); }
@@ -106,16 +102,11 @@ async function run(rounds: number, scenes: string[]) {
         const b = await dev(d, address, 'join', 'steps', 'value'); await sleep(8_000); const more = await P.round(address) - c0;
         check(a.exit === 'SIGKILL' && b.steps?.at(-1) === 'done' && more === 3 && b.value === 3, `${d}: chain +${more}, device ${b.value}, opened with ${b.opened}, ${b.steps?.length} press(es)`);
       }
-      if (scenes.includes('adopt')) for (const how of ['plain', 'cut']) {
-        const d = `adopt${i}-${how}`, o = await dev(d, '-', 'old'); let cut: any; if (how === 'cut') cut = await dev(d, o.deployed, 'adopt=cut', 'value');
-        const b = await dev(d, o.deployed, 'adopt', 'key', 'call', 'value', 'replace'), c = await dev(d, o.deployed, 'adopt', 'value');
-        check((!cut || cut.exit === 'SIGKILL') && b.key === o.key && b.value === 2 && c.value === 2 && c.adopt?.[0] === true && /* (the old store is looked at again at every opening since I210: nothing of it is taken) */ b.replace?.[0] === true && await P.round(o.deployed) === 2, `${d}: same signing key ${b.key === o.key}, it replaced the maintenance key ${b.replace?.[0]}, device ${b.value}, chain ${await P.round(o.deployed)}, asked ${b.adopt?.[1]} then ${c.adopt?.[1]}`);
-      }
     }
   } finally { server.close(); fs.rmSync(root, { recursive: true, force: true }); }
-  log(`steps and adopt on a devnet: ${n} run(s), ${bad} failed`); const file = opt('--log'); if (file) fs.writeFileSync(file, `${out.join('\n')}\n`); process.exit(bad ? 1 : 0);
+  log(`steps on a devnet: ${n} run(s), ${bad} failed`); const file = opt('--log'); if (file) fs.writeFileSync(file, `${out.join('\n')}\n`); process.exit(bad ? 1 : 0);
 }
 
 if (args[0] === 'page') await page(args[1], args[2], args[3], args.slice(4));
-else if (args[0] === 'run') await run(Number(opt('--rounds') ?? 2), (opt('--scenes') ?? 'steps,adopt').split(','));
-else { console.error('usage: node test/devnet/move.ts run [--rounds 2] [--scenes steps,adopt] [--log FILE]'); process.exit(2); }
+else if (args[0] === 'run') await run(Number(opt('--rounds') ?? 2), (opt('--scenes') ?? 'steps').split(','));
+else { console.error('usage: node test/devnet/move.ts run [--rounds 2] [--log FILE]'); process.exit(2); }

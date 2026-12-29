@@ -30,7 +30,7 @@ const START = ['README.md', 'README.en.md', 'docs/START.md', 'docs/START.en.md',
 const DOCS = [...START, 'DESIGN.md', 'docs/LIMITS.md', 'docs/LIMITS.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md', 'docs/EVIDENCE.md', 'docs/EVIDENCE.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md', 'docs/TRY.md', 'docs/TRY.en.md', 'docs/WHEN-NOT.md', 'docs/INVARIANTS.md', 'docs/DECISIONS.md', 'docs/BACKUP-FORMAT.md', 'docs/JOURNAL-FORMAT.md', 'docs/CHANGES.md', 'vault/README.md', 'flow/README.md', 'lab/README.md', 'audit/RULES.md'];
 /** The tests of the situation table run the examples of these pages: `code:` counts only what stands in their code blocks. */
 const EXAMPLES = ['code:README.md', 'code:docs/START.md', 'code:docs/START-DETAILS.md', 'code:docs/TOOLS.md', 'code:docs/REFERENCE.md'], cellDeps = (test: string) => (['test/docs.check.ts', 'test/docs.run.unit.ts'].includes(test) ? [...PRODUCT, ...DOCS] : [...PRODUCT, ...EXAMPLES]);
-const EYES = ['break', 'accept', 'review'] as const, FEATURES = ['wallet-window', 'precheck', 'adopt', 'transfer', 'steps'];
+const EYES = ['break', 'accept', 'review'] as const, FEATURES = ['wallet-window', 'precheck', 'transfer', 'steps'];
 
 export const CRITERIA: Criterion[] = [
   { n: 1, name: '백업이 먼저 있다', deps: PRODUCT, needs: [

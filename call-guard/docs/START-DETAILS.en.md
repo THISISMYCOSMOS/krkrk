@@ -294,31 +294,20 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 - **Coins the wallet holds.** When the tab closes right after the wallet gave the transaction, that transaction is lost. The wallet may hold its coins until its time to live is over, and the connector has no way to let them go.
 - **What was checked.** On a local devnet, ten kinds of cut, three times each: 30 payments, judged by the recipient's balance. In all 30 one transaction landed and the amount was right. One more press after the cut was enough; only where the person kept pressing every few seconds while nothing answered was it 6 or 7 (`test/logs/transfer-devnet.txt`). The wallet was the official testkit's adapter with a `makeTransfer` that takes the steps of Lace 2.5.3. The real Lace extension has not been tried yet.
 
-## Moving the data people already have: `adopt`
+## An app that has users already
 
-When an app that has users adds call-guard, their private data is still in the old store. With `adopt`, `join` asks for it, only when this device never held that data, and moves it. `old` is the store the app used (here the `levelPrivateStateProvider` of midnight-js 6).
+**0.2.0 does not bring over the data an app kept before.** That is the private data and signing keys in midnight-js's `levelPrivateStateProvider`, and the journal of `createCallGuard`. If your app has users already, the start path of this version is not for it yet.
+
+- **On such a device it does not start (I388).** Where the old store holds data and this version has never begun on the device, `startCallGuard` stops with a `StartError` (`unreadable`). Nothing is written or sent, and nothing in the old store is decrypted. The person reads: "This device holds data that an older version of this app (or another app at the same address) saved. The version you have now cannot bring it over, so it did not start. …" Leave the app on what it uses now.
+- **What is looked at.** The name midnight-js uses by itself, `midnight-level-db`, always. If your app chose a name (`midnightDbName`, the name of the journal given to `createCallGuard`), put it in `oldStores`. **Without that it cannot be recognised, and the person reads that this device holds no data (`state-missing`).** On Node these are names of folders or paths. A bare name is looked for in `dir`, one level below it, and where the program was started.
+- **An empty store stops nobody.** Whoever only looked at the app begins as usual. A store that is locked, cannot be read, or does not answer within 5 seconds counts as data. Whether it belongs to another app at the same address (`localhost`, for example) cannot be told, so that stops it too.
+- **Only when that data may certainly stay unused**, put its name in `startAsNewBeside`. The app then begins from nothing beside it and leaves the old store as it is. Whoever has that data **cannot use the old private state, or the signing key that manages a contract, in this version.** Requests the older version had under way are not known either, so pressing the same thing again can do it twice. Only the names you list are passed over; there is no value for "all".
 
 ```ts
-const voting = await cg.join(spec, {
-  adopt: async ({ accountId }) => {
-    const at = old.forContract(spec.contractAddress);
-    return { state: await at.get('voter'), signingKey: await old.getSigningKey(spec.contractAddress), journal: null }; // an app that used createCallGuard: its journal
-  },
-});
+await startCallGuard({ /* … */ oldStores: ['my-dapp-states'], startAsNewBeside: ['midnight-level-db'] }); // stops for the first, leaves the second and begins
 ```
 
-- **When it is moved.** Only when this device never held data for that contract and name, and no restore was cut off. With two tabs open, one asks; while a restore runs, it waits ([INVARIANTS](INVARIANTS.md) I180, Korean). Whether the contract is at that address is looked at first.
-- **What it gives.** `{ state, signingKey, journal }`. When the old store has no signing key, say so with `signingKey: null`; left out, it stops with `app-config`: moved without it, the deployer would lose the key that maintains the contract. When there is no data, return `null`, and `state-missing` stays as it is.
-- **An app that used `createCallGuard` gives its journal too.** `journal` is the store that was given to `createCallGuard`, opened with the same folder (name) and password: `new FileJournalStore(folder, password)` in Node, `new IndexedDbJournalStore(name, password)` in a browser. Say `null` if the app never used it. Left out, it stops with `app-config`: moved without it, a request that is in a block could be sent a second time (I261).
-- **Requests are not brought over: end them in the old app first (I280).** While the old journal has anything of this contract (a request that is not finished, one that landed and nobody was told of, an entry that cannot be read; under whatever `scope`), it stops with `previous-call-open` or `join-failed`, and nothing is written or sent; `joinAsNew()` does not go past it on that page either. Before the new version goes out, call `reconcile()` in the old app until `pending()` is empty, and `acknowledge()`. `error` says what is left. For a contract without private state, `{ journal }` is all there is to give. The old journal is only read. Keep giving `adopt` after the move: when something sent from the older version in between is left, the next start says so. **While the older app is still open in another tab** (I344), every press looks at its journal and its store: a request under way there is `previous-call-open`, data that went on there is `changed-elsewhere`, and nothing is sent. What cannot be stopped is a request that is done in the new page and pressed again in the old tab ([LIMITS](LIMITS.en.md) 32 (g)): have the old tabs closed when you release.
-- **`accountId`.** The coin public key of the wallet account in use. If the old store did not keep accounts apart, check here that the data is this person's.
-- **When reading fails.** If it throws, or gives no answer in 30 s, that is `join-failed` and nothing is written. The person is not told to join as new. It is asked again the next time.
-- **When a person types the password of the old store.** Accented and Korean letters arrive in one of two forms (NFC, NFD) depending on the keyboard, so the official store may stay shut for the right password. Inside `adopt`, try it as typed, then `normalize('NFC')`, then `normalize('NFD')`. If none opens it, throw: that is `join-failed`, and nothing is written.
-- **Order of writing.** The signing key, then the state. A tab closed in between asks again and ends the same. A different signing key already on this device is replaced only when the chain takes the old one and not this one (I181).
-- **`joinAsNew(spec, <the old value>)` does not do it.** The signing key does not come along (the official SDK draws a new one), restoring a backup can replace the moved data without a word, and data the app removed comes back. In 20 rounds in real Chromium `joinAsNew` lost the signing key 20 times; with `adopt` it was there 20 times (10 of them with the browser killed, `test/logs/adopt-browser.txt`).
-- **The old store is not touched.** Removing it is the app's decision; do it once there is a backup. Left there, a device whose storage was cleared starts again from the value before the move (a backup file can still be restored over it, I182).
-- **After the app was rolled back to its older version, the person is asked (I210).** Once in each page, `join` of the newer version reads the old store again. If it changed since the move, the result is `ok: false` (`changed-elsewhere`) and nothing is changed. It has `choose`, so show two buttons: `r.choose('old')` goes on with the data of the older version, `r.choose('here')` with what is here; both give the result of `join`. `cg.undoChange(spec)` takes `'old'` back. An old store that is gone or does not answer: joined as before.
-- **If `state` is given in another shape** than the old store has it, put the old value into `raw` as it is (`{ state: convert(s), signingKey, raw: s }`). Then a later version of the app that changes the shape is not taken for a change of the old store. Only a hash is kept.
+- **Do not move data with `joinAsNew(spec, <the old value>)`.** The signing key does not come along: the official SDK draws a new one, and whoever deployed the contract can no longer manage it.
 
 ## Not losing the secrets your app makes
 
@@ -373,12 +362,12 @@ const enter = async (room) => {
 };
 ```
 
-**The contract was deployed anew and has another address.** The person's secret is under the old address. Move it with `adopt`; the old one stays as it is. The signing key belongs to the old contract, so it is `null`.
+**The contract was deployed anew and has another address.** The person's secret is under the old address. Only when nothing is stored for the new address yet, give that value as the first one; the old one stays as it is. The signing key belongs to the old contract and is not moved. Someone who already used the new address on another device should restore that backup first.
 
 ```ts
 // recipe: redeployed
-const moved = await cg.join({ contractAddress: NEW, privateStateId: 'voter', compiledContract },
-  { adopt: async () => ({ state: await cg.vault.forContract(OLD).get('voter'), signingKey: null, journal: null }) });
+const next = { contractAddress: NEW, privateStateId: 'voter', compiledContract }, had = await cg.vault.forContract(OLD).get('voter'), j = await cg.join(next);
+const moved = j.ok || j.advice.code !== 'state-missing' || had === null ? j : await cg.joinAsNew(next, had);
 ```
 
 The ledger of the new contract is empty, so what has to agree with the ledger (a mark like "has voted") must be given as its first value by the app.
@@ -531,7 +520,7 @@ All this path knows is that a file with everything stored now was made on this d
    - When a refused one is deployed again with other data, arguments, code or key and lands more than 30 s later, there are two contracts. Both addresses are told. Pressed again as it was, there is one (I73).
    - A deployment record that cannot be read blocks new deployments; the app's team has to look at it through `cg.deployGuard`.
 2. **The device secret gives no protection against code or people on this device.** Whoever can run code on this site or read this browser profile can read the private data and the recovery code. Clearing browser data removes the private state, the journal, the secret and the recovery code together; only the backup file is left. Private windows are cleared on close; Safari can clear storage of sites not used for a while.
-3. **Private state in another store (e.g. the app's own `levelPrivateStateProvider`) is not looked for.** The start path shows `state-missing`. To move it, give `join` an [`adopt`](#moving-the-data-people-already-have-adopt).
+3. **Private state in another store (e.g. the app's own `levelPrivateStateProvider`) is not looked for.** Under the name midnight-js uses by itself, or a name in `oldStores`, the start stops and says so. Under any other name it shows as `state-missing`. This version does not bring it over ([An app that has users already](#an-app-that-has-users-already)).
 4. **A person's decision is not made for them.** It gets a sentence and "go on with this device's data" (`acknowledge()`); changing the data to what the chain has (`cg.guard.resolve`) is outside the start path. From `device-secret-changed`, and from the `store-other-network` of a network that was made anew, the person goes on with `setAside()` (above, "When it cannot start"). On a network that was made anew an old backup cannot be used.
 5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
 6. **One page is one account.** When the wallet was switched, a press sends nothing and says which account to go back to (`other-account`, `sendAgain: true`). To go on with the new account, reload or call `startCallGuard` again. A wallet does not announce a switch, so it is asked: without `wallet`, and with a `walletProvider` that keeps the keys it got first, there is no telling. Several circuits in one transaction are not sent (`not-sent`).

@@ -55,6 +55,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()` |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
+| `oldStores` | Names of the stores this app used before. The default name of midnight-js is looked at without being named. Where one holds data, the start is refused (I388, [details](START-DETAILS.en.md#an-app-that-has-users-already)) |
+| `startAsNewBeside` | Names of stores to start new beside, although they hold data. That data is not brought over (I389) |
 
 The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup (`strict: false`) has `backup: 'behind'`. So does the result of `steps`.
 
@@ -84,7 +86,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `steps-left` | work done with `contract.steps()` got part of the way (`Recovery.steps`); pressed again it goes on from the next step (I187-I191) | `show` | yes |
 | `checking` | sent, not known yet (`pending`, `busy`) | `auto` | no |
 | `offline` | the chain cannot be asked (`offline`) | `auto` | no |
-| `previous-call-open` | an earlier request on the same state is still open, so this one was not sent. From `join({ adopt })`: the journal of the older app still has a request of this contract (I280); nothing is written, and the older app ends it first | `auto` | no |
+| `previous-call-open` | an earlier request on the same state is still open, so this one was not sent. | `auto` | no |
 | `not-sent-yet` | the proof, or the wallet's balancing, has not answered for a minute (`timing.stallMs`). Nothing was sent yet. The `Recovery` in `onChange` has `cancel()` (I54). Also while it waits for a wallet window of another request of this site (I171, told after 0.7 s), and when another request took its window | `show` | no |
 | `cancelled` | the person cancelled it, it was not sent (`CallCancelledError`, I54) | `show` | yes (`person`) |
 | `cancel-too-late` | the wallet already had it when it was to be cancelled; the request goes on (I54) | `show` | no |
@@ -93,7 +95,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `other-account` | a request of another account is open (`foreign`) | `show` | no |
 | `other-account` | the wallet is on another account at a press (I199): nothing was sent, and the sentence gives the beginning of the address of the account that is needed | `show` | yes (`wallet`) |
 | `other-network` | a request of another network is open (`foreign`). Or the wallet is on another network than the app, not sent (with `wallet`, I173: `status: 'not-sent'`, press again after switching) | `show` | no |
-| `unreadable` | the journal or the stored data is damaged and there is no second copy (`unreadable`, I242) | `show` | no |
+| `unreadable` | the journal or the stored data is damaged and there is no second copy (`unreadable`, I242). At the start: there is data the app used before (I388) | `show` | no |
 | `app-outdated` | the network is on a version this app's parts do not know (protocol, proving data, an indexer of another shape; I240, I241). Before the hand-over nothing was sent; after it, the updated app finds out | `show` | no |
 | `app-outdated` | this page is an older version of the app: a newer one has already changed the data on this device (`join(spec, { version, migrate })`, I234), or a newer one made the backup file. Nothing is sent and nothing changes; loading the page again helps | `show` | no |
 | `app-bug` | the app passed a value the journal cannot hold (`JournalValueError`); not sent. An argument of another type or number than the circuit takes (a `number` for a `Uint`); not sent (I329). With the `Contract` type that `compactc` writes, `cg.join<Contract>(spec)`, such an argument does not compile. Or the wallet answered `InvalidRequest`: at balancing it was not sent, at submitting the chain decides (`status: 'waiting'`, `kind: 'auto'`, I172) | `show` | no |
@@ -111,7 +113,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app. After a refusal of the node, when the contract's verifier keys are not the ones of this page any more: "reload this page" (I246) | `show` | – |
-| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup folder), or the older version of the app was used since (`join({ adopt })`, it has `choose`; `first` is `person`). For another tab there is no `first`: just make it again. Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes (`takeOver`) |
+| `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup folder). For another tab there is no `first`: just make it again. Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence; the same button once more goes on (not `forgetBackup`) | `show` | yes (`takeOver`) |
 | `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |

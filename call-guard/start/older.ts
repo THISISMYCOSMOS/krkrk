@@ -40,7 +40,7 @@ export class OldStoreError extends Error {
 const holds = (idb: IDBFactory, name: string) => new Promise<boolean>((ok) => {
   let db: IDBDatabase | undefined, over = false; const end = (x: boolean) => { if (over) return; over = true; clearTimeout(timer); try { db?.close(); } catch { /* closed already */ } ok(x); }, timer = setTimeout(() => end(true), LOOK_MS);
   try {
-    const r = idb.open(name); let there = true; r.onupgradeneeded = () => { there = false; r.transaction!.abort(); }; r.onerror = () => end(there); r.onblocked = () => end(true);
+    const r = idb.open(name); let there = true; r.onupgradeneeded = () => { there = false; r.transaction?.abort(); }; r.onerror = () => end(there); r.onblocked = () => end(true);
     r.onsuccess = () => {
       db = r.result; if (over) return db.close(); db.onversionchange = () => db!.close(); // (never in the way of the app's own)
       try {

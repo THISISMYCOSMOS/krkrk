@@ -202,7 +202,7 @@ const MUTATIONS: Mutation[] = [
   one('K128', 'I331', '이 판의 데이터가 있어도 예전 판 때문에 멈춤', OLDER, 'start/older.ts', "NAMES(name).some(has) && !has(`${first}-journal`)", "NAMES(name).some(has)"),
   one('K129', 'I331', '저장소 목록을 못 주는 브라우저에서 못 찾음', OLDER, 'start/older.ts', "for (const n of all) if (await isThere(idb, n)) names.add(n); has", "void isThere; has"),
   one('K130', 'I331', '있는지 보면서 저장소를 만듦', OLDER, 'start/older.ts', "there = false; r.transaction!.abort();", "there = false;"),
-  one('K131', 'I331', 'Node에서 예전 판의 폴더를 찾지 않음', OLDER, 'start/node.ts', "if (!was && !existsSync(root)) {", "if (false as boolean) {"),
+  one('K131', 'I331', 'Node에서 예전 판의 폴더를 찾지 않음', OLDER, 'start/node.ts', "const old = was ? undefined : olderFolders(", "const old = (true as boolean) ? undefined : olderFolders("),
   one('K132', 'I331', 'Node에서 아직 없는 dir 때문에 새로 시작하지 못함', OLDER, 'start/node.ts', "() => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }", "leave(aside, null).go"),
   one('K133', 'I331', '예전 판의 백업을 깨진 파일이라고 함', OLDER, 'portable/inner.ts', "form === 'older' || form === 'newer' ? { why: form } : {}", "{}"),
   one('K134', 'I331', '폴더에 있는 예전 판의 백업을 없다고 함', OLDER, B, "if (!there && await olderIn(at, code, keys))", "if (!there && (false as boolean))"),
