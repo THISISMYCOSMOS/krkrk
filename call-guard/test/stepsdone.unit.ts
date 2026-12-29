@@ -39,14 +39,14 @@ test('I372 the page dies when the last step is written down as done and the guar
     const t = await w.again(); await wait(50); const r: any = await after(async () => (await room(t, { plain })).callTx.reveal(9n)); assert.ok(r.ok, r.advice?.text); assert.equal(r.earlier, undefined, `plain ${plain}: ${r.earlier?.advice.text}`); assert.deepEqual(w.a.times(), [2, 1, 1]); t.stop();
   }
 });
-test('I394 the wallet refused a step, and each of two devices made it anew without the other one: once the chain says that none of them can land, nobody is asked which side goes on; while one still can, it is asked', async () => {
+test('I394 the wallet refused a step, and each of two devices made it anew without the other one: once the chain says that none of them can land, nobody is asked which side goes on; while one still can, it is asked where there is a private state, and without one both are known here (I421)', async () => {
   for (const plain of [true, false]) for (const refuse of ['before', undefined] as const) for (const late of [true, false]) {
     const w = new Together(), what = `plain ${plain}, ${refuse ?? 'taken'}, late ${late}`; w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 0 } }; const hooks: Hooks = {}, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true, plain }); await wait(40);
     const press = async (s: typeof a) => said(await after(async () => (await room(s, { plain })).steps(NAME, THREE)) as any), { data } = w.p.shelf, put = (l: [string, any][]) => { data.clear(); for (const [k, v] of l) data.set(k, v); };
     w.later(); hooks.refuse = 'before'; assert.equal(said(await after(() => ca.steps(NAME, THREE)) as any), '1: refused wallet-refused again'); await wait(200); hooks.refuse = refuse;
     const b = await w.other(code, { hooks: { refuse } }); assert.ok(b.r.ok); await wait(200); const before = [...data]; await press(b.s); await wait(200); const theirs = [...data];
     put(before); assert.ok((await a.takeOver()).ok, what); await press(a); await wait(200); put(theirs); // (a store that shows each device the other one's envelope late)
-    if (late) edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); const t = await a.takeOver(); assert.equal(t.ok, late, `${what}: ${t.advice.code}`);
+    if (late) edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); const t = await a.takeOver(); assert.equal(t.ok, late || plain, `${what}: ${t.advice.code}`);
     if (late) { hooks.refuse = undefined; w.later(false); assert.equal(await press(a), 'ok', what); assert.deepEqual(w.a.times(), [1, 1, 1], what); } a.stop(); b.s.stop();
   }
 });

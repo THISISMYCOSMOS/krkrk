@@ -66,9 +66,13 @@ export function twiceAlike(w: World, a: Side, b: Side): string | undefined {
 }
 /**
  * I420: a payment that is made here, while the backup says that another transaction for it is on its way: its maker was stopped before that one went, and only the maker knows. The product
- * cannot tell it from a second payment, and says so. The place; undefined: there is no such payment.
+ * cannot tell it from a second payment, and says so. The place; undefined: there is no such payment. I422: the same for a step that is done here, by another call than one that the backup has
+ * under way: this device stopped that one itself, but whether the other device sent it since only that one knows.
  */
 export function neverWent(w: World, a: Side, b: Side): string | undefined {
+  const still = (t: string) => w.chain.txs.has(t) && !w.chain.txs.get(t)!.handed.length;
+  for (const [at, x] of a.states) { const y = b.states.get(at); if (!at.includes(' (steps)') || !x?.done || !y?.done) continue;
+    for (const [one, other] of [[x, y], [y, x]]) { const left = (other.going ?? []).flatMap((g: any) => g.txIds ?? []).filter((t: string) => !one.done.some((d: any) => d.txId === t)); if (one.done.length > other.done.length && left.length && left.every(still)) return `${at.slice(0, 4)}: a step that never went`; } }
   for (const [at, x] of a.states) { const y = b.states.get(at); if (!at.endsWith(' (payment)') || !x || !y) continue;
     for (const [one, other] of [[x, y], [y, x]]) if (one.done !== undefined && other.done === undefined && other.going?.txIds?.length && other.going.txIds.every((t: string) => t !== one.done && w.chain.txs.has(t) && !w.chain.txs.get(t)!.handed.length)) return `${at.slice(0, 4)}: a payment that never went`; }
   return undefined;
