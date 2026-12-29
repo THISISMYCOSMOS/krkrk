@@ -35,10 +35,12 @@ export const hashesOf = (r: ImportRow) => [...(r.carriedHash ? [r.carriedHash] :
  * result, or it settled the request itself after an earlier restore (took).
  */
 export const lacks = (report: Pick<ImportReport, 'ownFile'>, r: ImportRow, took: (hash: string) => boolean) => (report.ownFile || r.verdict !== 'older' ? [] : hashesOf(r).filter((h) => h !== r.device?.stateHash && !took(h)));
+/** I384: the requests of the backup that lead to the very data this device has, which got there by one of its own: the two would be the same request, made on both devices. Nothing is missing here, and it counts twice. */
+export const alike = (report: Pick<ImportReport, 'ownFile'>, r: ImportRow, took: (hash: string) => boolean) => (report.ownFile ? [] : (r.alikeHashes ?? []).filter((h) => !took(h)));
 /** How one key of the two stands: 'apart', 'waits', or as portable says. fate: of the hashes lacks() gives. */
 export function standOf(report: Pick<ImportReport, 'ownFile'>, r: ImportRow, took: (hash: string) => boolean, fate: (hash: string) => Fate): 'apart' | 'waits' | 'settled' {
   if (r.verdict === 'diverged' || r.verdict === 'unknown' || r.verdict === 'foreign' || r.needs === 'allowDelete') return 'apart';
-  const of = lacks(report, r, took).map(fate); return of.includes('landed') ? 'apart' : of.includes('open') ? 'waits' : 'settled';
+  const of = lacks(report, r, took).map(fate); if (alike(report, r, took).map(fate).includes('open')) return 'waits'; return of.includes('landed') ? 'apart' : of.includes('open') ? 'waits' : 'settled';
 }
 
 /** The two values of one key while a restore looks at them (nothing of them stays in a report). */

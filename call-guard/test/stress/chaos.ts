@@ -25,10 +25,8 @@ process.on('warning', () => {});
 /** A story that does not end in ten hours of its own time does not end. */
 export async function tell(s: Story): Promise<Result> { const t = current = new Teller(s); let x: any; const r = await Promise.race([t.run(), new Promise<Result>((ok) => { x = setTimeout(() => { t.w.wrong(`the story does not end: ${t.w.log.slice(-6).join(' | ')}`); ok({ bad: t.w.bad, allowed: t.allowed, hits: t.w.hits, log: t.w.log, presses: t.w.presses.length, minutes: 600 }); }, 36_000_000); })]); clearTimeout(x); return r; }
 /** Defects of the product that were found by this and are not mended yet: counted by name, so that a run shows what is new. --strict: red as any other. Whoever mends one takes it out here. */
-// (gone, and kept in found.json as they were: all but F6, F13 and F14)
+// (none now: what found.json has is gone, and is kept as it was)
 const KNOWN: [string, RegExp][] = [
-  ['F13 a file by hand that lacks the open requests of the other device counts as all that it had, and both send', /(no backup that was there holds it|, which the chain has) \(another device had been given a file by hand\)$/],
-  ['F14 takeOver: "this device has everything that is in the backup", and a deployment made anew after a refusal is lost from it', /(is not there|took effect .*) \(its refused deployment was made anew on one device, and another one went on\)$/],
 ];
 const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)
 /** The kind of what is wrong: without names, numbers and times. */

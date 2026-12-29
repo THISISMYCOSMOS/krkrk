@@ -65,11 +65,12 @@ export class Teller {
   /** I322: a press began while the first was about to be answered, and the store is slow. */
   close(x: Wish) { if (x.f === 'deploy' && x.refused && x.boxes.size > 1) return ' (its refused deployment was made anew on one device, and another one went on)'; if (this.landed(x).some((t: any) => { const p = this.w.presses[t.press] as any; return p?.notSent && t.boxes?.[0] !== undefined && t.boxes[0] !== p.tab.box.n; })) return ' (one was "not sent", and another device sent it on)'; const l = this.landed(x).map((t: any) => this.w.presses[t.press] as any).filter(Boolean).sort((a, b) => a.at - b.at), gap = l.length > 1 && l[0].over ? l[0].over - l[1].at : 0; return gap > 0 && gap < 3_000 && [...this.w.seen].some((f) => f.startsWith('io-slow')) ? ` (the second press began ${gap} ms before the first was answered)` : ''; }
   said(tab: Tab, what: string, a: any, sendAgain?: boolean) {
+    if (/went on side by side, unknown to one another/.test(a.text)) this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); // I384
     if (/already gone through when the backup was made/.test(a.text)) for (const x of this.wishes.values()) if (x.who === tab.box.who && x.presses && this.count(x).every((c) => c > 0)) x.told ??= 'untold there'; // (it says: look first at what you have now, and the person does)
     const { w } = this, code = a?.code; if (!a || !ADVICE_CODES.includes(code) || !(a.text?.length > 10) || /[\n{}]|undefined|NaN|\[object/.test(a.text)) { w.wrong(`${what}: no whole sentence: ${JSON.stringify(a)}`); return; }
     w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
   }
-  landed(x: Wish): Tx[] { return this.w.chain.landed((t) => t.who === `${x.who.n}` && t.labels.some((l) => x.labels.includes(l)) && (x.f !== 'plain' || t.at === PLAIN) && (x.f === 'plain' || t.at !== PLAIN)); }
+  landed(x: Wish): Tx[] { return this.w.chain.landed((t) => t.who === `${x.who.n}` && t.labels.some((l) => x.labels.includes(l)) && (t.at === PLAIN) === (x.at === 2)); }
   /** How often each part of it took effect. */
   count(x: Wish): number[] { const l = this.landed(x); if (x.f === 'deploy') return [new Set(l.map((t) => t.address)).size]; return x.labels.map((y) => l.filter((t) => t.labels.includes(y)).length); }
   open(x: Wish) { return [...this.w.chain.txs.values()].filter((t) => t.who === `${x.who.n}` && t.labels.some((l) => x.labels.includes(l)) && this.w.chain.live(t)); }
@@ -184,7 +185,8 @@ export class Teller {
   }
   /** Rows that ask for an OK get it. */
   async oks(tab: Tab) { for (const y of tab.open) if (y.acknowledge && /press "OK"/.test(y.advice.text)) await this.ask(tab, 'OK', () => y.acknowledge!()); }
-  parted(tab: Tab) { if (tab.box.who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device'); this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); }
+  parted(tab: Tab) { if (tab.box.who.boxes.length < 2) this.w.wrong('"backup-parted", and there is one device'); const { who } = tab.box; // I383: over one store every request waits for its envelope: the two part only where one of them could not know what became of the other's
+    if (who.place === 'store' && who.strict !== false && !this.without.has(who) && who.codes.length < 2 && ![...this.w.seen].some((f) => /reject|^node|^shelf|byFile|restoreOld|old|undo|over$|clock|^io|disk|power|pool|upgrade|land|stopKeeping|forget/.test(f))) this.w.wrong('"backup-parted", and nothing went two ways'); this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); }
   forget(tab: Tab) { tab.joined.clear(); }
   async restore(tab: Tab, old?: string, not?: string): Promise<boolean> {
     const { box } = tab, { who } = box; if (!who.codes.length || !await this.opened(tab)) return false; const file = old ?? (who.place === 'file' ? who.files.at(-1)?.text : undefined); if (!old && who.place === 'file' && !file) return false; this.w.seen.add('restore');

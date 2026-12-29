@@ -29,7 +29,7 @@ node test/stress/chaos.ts --story '<json>' --verbose                    # 하나
 node test/stress/chaos.ts --found                                       # 찾은 결함이 아직 있는지
 ```
 
-찾았지만 아직 고치지 않은 제품 결함은 `test/stress/found.json`에 줄인 이야기로 있고, `chaos.ts`의 `KNOWN`이 이름(F1~F20)으로 세요. 이 이름은 한계가 아니라 고칠 목록이에요. F3, F8, F9, F18, F19는 고쳤고(`docs/fixes/p-press.md`), 그 이야기는 `--found`에서 `gone`이어야 해요. 고치면 `KNOWN`에서 그 줄을 지워 주세요. `--strict`는 이것도 빨강으로 쳐요.
+찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F21b)로 있어요. 지금은 모두 `--found`에서 `gone`이에요(`docs/fixes/p-press.md`, `p-back.md`, `q-dev.md`). F6만은 막은 것이 아니라 말해 주는 것이에요(I384). 고치지 못한 것을 찾으면 `chaos.ts`의 `KNOWN`에 이름을 적어 세고, 고치면 그 줄을 지워 주세요. `--strict`는 그것도 빨강으로 쳐요.
 
 ## 이 시험이 볼 줄 아는지 (`plants.ts`)
 

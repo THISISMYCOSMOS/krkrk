@@ -173,6 +173,8 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
 
   // I200: calls without private state: no key of the vault leads to them. One that nothing was handed over of yet (reserved, built) has nothing to carry
   const requests: JournalEntry[] = o.keys ? [] : (first?.plain ?? []).filter((e) => !otherScope(e, scope)).map((e) => ({ ...e, scope })).filter((e) => !requestFault(e, scope, network.genesis));
+  /** I380: those are no part of the file either, and the next file of this device can have them: whoever restores this one does not have all that this device has. */
+  const begun = o.includeStarting || o.keys ? 0 : (first?.plain ?? []).filter((e) => !otherScope(e, scope) && (e.phase === 'reserved' || e.phase === 'built')).length;
   if (!o.keys) for (const key of first?.bad ?? ['requests']) if (!targets.some((t) => t.key === lockKeyOf(key) || keyOf(t.contractAddress, t.privateStateId) === key)) skipped.push({ key, reason: first ? 'unreadable' : 'busy', ...(first ? {} : { retry: true }) }); // (it may be one)
 
   const got_ = (key: string) => again(() => o.journal.get(key), (e) => e instanceof JournalUnreadableError);
@@ -258,7 +260,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     contracts, ...(signingKeys ? { signingKeys } : {}), journal,
     ...(deployments.length ? { deployments } : {}), ...(requests.length ? { requests } : {}),
     ...(taken.some((t) => landed.has(t.slot.key)) ? { untold: taken.map((t) => t.slot.key).filter((k) => landed.has(k)) } : {}),
-    ...(skipped.length ? { missing: skipped.length } : {}), ...(o.writer ? { writer: o.writer } : {}),
+    ...(skipped.length + begun ? { missing: skipped.length + begun } : {}), ...(o.writer ? { writer: o.writer } : {}),
   };
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password, keys); }

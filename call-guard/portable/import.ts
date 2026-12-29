@@ -15,7 +15,7 @@
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { again, listAll } from '../src/core/again.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { H, ADDRESS, FINGERPRINT, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
@@ -142,6 +142,10 @@ export interface ImportRow {
   carriedHash?: string;
   /** I151: the same of the refused calls the backup carries beside the slot. */
   asideHashes?: readonly string[];
+  /** I384: this device and the source device each went on from one point by a request of its own, and both came to the same value: verdict 'same'. */
+  sideBySide?: true;
+  /** I384: the backup is the earlier point, and of the calls it carries these lead to the very value this device has by a request of its own: the next-state hashes. */
+  alikeHashes?: readonly string[];
   /** The state holds a call that landed and nobody had been told of when the file was made (BackupPayload.untold). */
   untold?: true;
   /** I151: all that is carried on this key are calls the wallet (or the node) refused: nothing waits for them, they are watched. */
@@ -169,7 +173,18 @@ export interface ImportReport {
 }
 
 interface Asked { row: ImportRow; entry: JournalEntry }
-interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore }
+interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore; /** I380: this device's record of the same deployment, which `entry` takes the place of. */ was?: JournalEntry }
+/**
+ * I380: one refused deployment keeps its record when it is made once more (./start, I73), so the two devices can each have it with transactions the other one knows nothing of. One record with all of
+ * them, on every device: it landed when any of them did, and it is over only when none of them can land any more. null: this device's has them all, or it saw the deployment land.
+ */
+function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
+  const bare = (x: string) => x.toLowerCase().replace(/^0x/, ''), has = new Set((dev.txIds ?? []).map(bare)); if (dev.landed !== undefined || !(e.txIds ?? []).some((x) => !has.has(bare(x)))) return null;
+  const ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0, from = (x: JournalEntry) => x.since ?? x.createdAt;
+  // (the one that nobody refused holds the next press up: I63; one that landed has no state in it any more)
+  const [on, other] = e.landed === undefined && (!dev.refused === !e.refused ? ends(e) > ends(dev) : !e.refused) ? [e, dev] : [dev, e], ids = new Set((on.txIds ?? []).map(bare));
+  return { ...on, txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since: from(on) < from(other) ? from(on) : from(other) };
+}
 interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[]; /** I242: what this device has cannot be opened. */ damaged?: true }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
@@ -291,6 +306,12 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     const still = goesOn(r0), busy = still && !away ? null : busyWhy(slot.key, pair, entry, asides); if (still) { calls = false; asides = []; }
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };
+    // I384: an equal value is no word that it was the same request (I167): the id of the call says that. (Of more than 16 steps nobody here knows the first ones: nothing is said)
+    if (d && slot.kind === 'state') {
+      const steps = [d.by, ...(d.past ?? [])], beside = (d.past?.length ?? 0) < 16 ? [...asides, ...(entry ? [entry] : [])].filter((e) => e.nextHash === d.stateHash && !steps.some((x) => x?.endsWith(` ${e.id}`))) : [];
+      if (verdict === 'same' && d.root === b.root && stepHere(d) !== undefined && stepHere(b) !== undefined && !oneStep(d, b) && position(d, b) === 'diverged') row.sideBySide = true;
+      if (verdict === 'older' && beside.length) row.alikeHashes = beside.map((e) => e.nextHash!);
+    }
     if (verdict === 'carried') { row.base = r as 'same' | 'fresh' | 'newer'; row.detail = `a call pending on the source device is carried (${r}); it is journaled here first and settled from the chain`; }
     if (calls && verdict !== 'carried' && verdict !== 'busy') { row.carriedEntry = 'not-written'; row.detail += '; the carried call is not journaled unless the backup side is taken'; }
     if (verdict === 'older') row.needs = 'allowRollback';
@@ -338,6 +359,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     const key = await vault.meta({ kind: 'signing', key: `signing-key:${e.contractAddress}`, contractAddress: e.contractAddress });
     // the key goes last into the vault (I61): with it here, this device has settled the deployment, or imported its result
     const settled = !!key && key.stateHash !== 'absent' && (e.landed !== undefined ? !ctx.deploys?.unfinished?.(row.key!) : (isDeploymentState(e.nextPrivateState) && key.stateHash === H(e.nextPrivateState.signingKey)));
+    const both = dev ? bothOf(dev, e) : null;
+    if (both) { row.leadsTo = leadsTo(both); row.detail = 'this device has this deployment with other transactions than the source device: its record gets those as well'; deployed.push({ row, entry: both, journal, was: dev! }); continue; }
     if (dev || settled) { row.verdict = 'same'; row.detail = 'this device already has this deployment: nothing to write'; continue; }
     if (e.landed !== undefined && !c.signing.has(e.contractAddress)) { rows.pop(); continue; } // a marker whose key is not in the file: nothing to tell
     deployed.push({ row, entry: e, journal });
@@ -495,7 +518,8 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     for (const x of list) {
       if (failed || lost) { x.row.outcome = 'not-written'; x.row.carriedEntry = 'not-written'; x.row.detail += NOT_WRITTEN; continue; }
       try {
-        if (!await x.journal.create(x.entry)) throw new PortRaceError('another entry is there now');
+        if (x.was) { const now = await x.journal.get(x.was.key); if (now?.id !== x.was.id || now.landed !== undefined || now.updatedAt !== x.was.updatedAt) throw new PortRaceError('the record of this deployment changed'); await x.journal.put(x.entry); }
+        else if (!await x.journal.create(x.entry)) throw new PortRaceError('another entry is there now');
         x.row.changed = true; x.row.carriedEntry = 'written'; written.push(x);
       } catch (err) { lost = true; x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error'; x.row.carriedEntry = 'not-written'; x.row.detail += `; it could not be journaled here (${nameOf(err)}): nothing written`; }
     }
@@ -524,7 +548,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   await place(deployed.filter((x) => x.entry.landed !== undefined));
   // N3 (나): put back what this import wrote, newest first, each only while it still holds the backup's value
   if (failed || lost) for (const x of written) {
-    try { await x.journal.remove(x.entry.key, x.entry.id); x.row.outcome = 'undone'; x.row.changed = false; x.row.carriedEntry = 'not-written'; x.row.detail += '; taken back (all or nothing: another key failed)'; }
+    try { if (x.was) await x.journal.put(x.was); else await x.journal.remove(x.entry.key, x.entry.id); x.row.outcome = 'undone'; x.row.changed = false; x.row.carriedEntry = 'not-written'; x.row.detail += '; taken back (all or nothing: another key failed)'; }
     catch (err) { x.row.outcome = 'undo-failed'; x.row.detail += `; could not be taken back (${nameOf(err)}): it stays journaled here`; stays = true; }
   }
   if (failed || lost) {
