@@ -696,7 +696,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   const tools = env.authority ?? authorityTools(() => given.publicDataProvider), keyTools: AuthorityTools = Object.assign(Object.create(tools), { now: (address: string) => reads.ask(() => tools.now(address)) }); // (I300)
   const deploys = createDeploys({
-    ...release, ...holding(true), notGone: (id) => backups.notGone(id),
+    ...release, ...holding(true), ...(backupFirst ? { beforeAgain: (e: JournalEntry) => backups.carried(e.contractAddress) } : {}), notGone: (id) => backups.notGone(id),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: { chain },
     journal: deploysHere, exists: () => there(deploysName, deployJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, liveness,

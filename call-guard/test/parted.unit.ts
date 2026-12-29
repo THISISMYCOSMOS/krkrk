@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
 import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } from './together.fixture.ts';
-import { further, onlyConverted } from '../portable/relation.ts';
+import { further, nothingSince, onlyConverted } from '../portable/relation.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -101,10 +101,25 @@ test('I411, I412 the rule by itself: when one of two has nothing of its own, and
   const both = (x: any, y: any) => [further(x, y), further(y, x)], on = m('B', [['a', ''], ['b', 'q1']], ['A', 1]), one: [string, string][] = [['a', '']];
   assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), on), ['newer', 'older'], 'taken back'); assert.deepEqual(both(m('A', [...one, ['c', 'version 0 1']]), on), ['newer', 'older'], 'only the version'); assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y'], ['d', 'version 0 1']]), on), ['newer', 'older'], 'both');
   assert.deepEqual(both(m('A', [...one, ['c', 'x']]), on), [null, null], 'it has something'); assert.deepEqual(both(m('A', [...one, ['a', 'x']]), on), [null, null], 'a request that left the data as it was'); assert.deepEqual(both(m('A', [...one, ['b', 'x']]), m('B', [...one, ['b', 'q1'], ['c', 'q2']], ['A', 1])), [null, null], 'two requests that came to one value (I167)');
-  assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), m('B', [...one, ['d', 'x'], ['a', 'y']], ['A', 1])), [null, null], 'both took it back'); const far = m('A', [...one, ['c', 'x'], ['a', 'y']]); far.past = far.past.slice(0, 1); far.past[0] = `1 ${by('a', '')}`; assert.equal(further(far, on), null, 'a step is not known');
+  assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), m('B', [...one, ['d', 'x'], ['a', 'y']], ['A', 1])), ['older', 'older'], 'neither has anything: each stays as it is (I418)'); const far = m('A', [...one, ['c', 'x'], ['a', 'y']]); far.past = far.past.slice(0, 1); far.past[0] = `1 ${by('a', '')}`; assert.equal(further(far, on), null, 'a step is not known');
   const same: [string, string][] = [...one, ['b', 'q1'], ['c', 'q2']]; assert.deepEqual(both(m('A', [...same, ['d', 'version 0 1']]), m('B', [...same, ['e', 'q3']], ['A', 1])), ['newer', 'older'], 'the last step both went through is where they parted');
   const was = m('A', [...one, ['b', 'q1']]), conv = m('A', [...one, ['b', 'q1'], ['c', 'version 0 1']]); assert.equal(onlyConverted(conv, was), true); assert.equal(onlyConverted(m('A', [...one, ['b', 'q1'], ['c', 'q2']]), was), false); assert.equal(onlyConverted(was, was), false);
   return Promise.resolve();
+});
+test('I418 the rule by itself: what this device did since the backup was taken back, so the request that the backup carries is all there is', () => {
+  const h = (c: string) => c.repeat(64), m = (l: [string, string][]): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage: 'A', generation: last.n, stateHash: h(l.at(-1)![0]), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: [] }; };
+  const b = m([['a', ''], ['b', 'q1']]), on = (...l: [string, string][]) => m([['a', ''], ['b', 'q1'], ...l]);
+  assert.equal(nothingSince(on(['c', 'x'], ['b', 'y']), b), true, 'taken back'); assert.equal(nothingSince(on(['c', 'version 0 1'], ['d', 'x'], ['c', 'y']), b), true, 'back to the same data in the later shape'); assert.equal(nothingSince(on(['c', 'version 0 1']), b), true, 'only the version (I412)');
+  assert.equal(nothingSince(on(['c', 'x']), b), false, 'it has something'); assert.equal(nothingSince(on(['b', 'x']), b), false, 'a request that left the data as it was'); assert.equal(nothingSince(on(['c', 'x'], ['c', 'y']), b), false); assert.equal(nothingSince(b, b), false);
+  const far = on(['c', 'x'], ['b', 'y']); far.past = far.past.slice(0, 1); assert.equal(nothingSince(far, b), false, 'a step is not known'); return Promise.resolve();
+});
+test('I418 the backup was made while a request was under way, which landed; what this device did since was taken back: nobody is asked, and it has the request', async () => {
+  for (const back of [true, false]) {
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(undefined, { hooks: { bytes: true } }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(100); const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.ok((await a.takeOver()).ok); await wait(100); await b.takeOver();
+    assert.match(said(await (await room(b)).callTx.reveal(9n) as any), /^waiting/); await wait(200); b.stop(); w.lands(); await wait(50);
+    const at = a.vault.forContract(SPEC.contractAddress), id = SPEC.privateStateId!, was: any = await at.get(id); await at.set(id, { ...was, note: 'mine' }); if (back) await at.set(id, was);
+    const t = await a.takeOver(); await a.recover(); await wait(100); if (back) { assert.ok(t.ok, t.advice.code); assert.equal((await at.get(id) as any).votes, 1); } else { assert.equal(t.advice.code, 'backup-parted'); assert.equal((await at.get(id) as any).note, 'mine'); } a.stop();
+  }
 });
 test('I413 a request that the wallet refused, that another press went past, and that landed all the same is that request on every device: its step has its id', async () => {
   const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const hooks: Hooks = { bytes: true, refuse: 'after-relay' }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true }); await wait(40);

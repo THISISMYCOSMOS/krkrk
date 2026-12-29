@@ -8,7 +8,7 @@ import { VaultUnreadOverwriteError } from '../../vault/index.ts';
 import { rawVault } from '../start.fixture.ts';
 import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldData, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
-import { apart, gone, twiceAlike, backupSide, deviceSide } from './sides.ts';
+import { apart, gone, twiceAlike, neverWent, backupSide, deviceSide } from './sides.ts';
 
 export const FEATURES = ['call', 'fresh', 'patch', 'batch', 'steps', 'once', 'plain', 'pay', 'deploy', 'key'] as const; export type Feature = (typeof FEATURES)[number];
 /** What a person or the app does besides. */ export const DOES = ['recover', 'backup', 'restore', 'restoreOld', 'takeOver', 'undo', 'over', 'setup', 'without', 'ack', 'oldapp', 'upgrade', 'open', 'cancel', 'stopKeeping', 'forget', 'byFile'] as const;
@@ -194,8 +194,8 @@ export class Teller {
   needless = 0;
   /** I414: a question that no side needs, with a reason (else it is wrong): counted, and answered. Whichever it is, it is carried out, and nothing of either side is lost. */
   async needlessly(tab: Tab, mine: Awaited<ReturnType<typeof deviceSide>>, texts: string[], file?: string) {
-    const { w } = this, { who } = tab.box, all = [...new Set([...who.codes, ...who.files.map((f) => f.code)])], its = (await Promise.all(texts.map((t) => backupSide(t, all)))).filter((x) => x !== null), why = its.map((x) => twiceAlike(w, mine, x)).find((x) => x); if (!why) return w.wrong('"backup-parted", and nothing went two ways');
-    this.needless++; const here_ = this.story.pick === 'here', code = who.files.find((f) => f.text === file)?.code ?? tab.box.code ?? who.codes[0]; w.say(`   (needless question: ${why} is there twice, and each side has it once; the person takes ${here_ ? 'this device' : 'the backup'})`);
+    const { w } = this, { who } = tab.box, all = [...new Set([...who.codes, ...who.files.map((f) => f.code)])], its = (await Promise.all(texts.map((t) => backupSide(t, all)))).filter((x) => x !== null), why = its.map((x) => twiceAlike(w, mine, x) ?? neverWent(w, mine, x)).find((x) => x); if (!why) return w.wrong('"backup-parted", and nothing went two ways');
+    this.needless++; const here_ = this.story.pick === 'here', code = who.files.find((f) => f.text === file)?.code ?? tab.box.code ?? who.codes[0]; w.say(`   (needless question: ${why}; the person takes ${here_ ? 'this device' : 'the backup'})`);
     for (let i = 0; i < 3 && !tab.dead; i++) {
       const since = this.seenBy(tab), r: any = await this.ask(tab, 'the answer', () => (here_ ? tab.s!.setUpBackup() : file !== undefined ? tab.s!.restoreBackup(file, code) : tab.s!.takeOver()), 420_000); if (!r || tab.dead) return; this.said(tab, 'the answer', r.advice);
       if (r.ok) { if (here_ && r.code) this.coded(tab.box, r.code); const now_ = await deviceSide(tab), was = w.healed; w.healed = true; let aside: any[]; try { aside = await here.run({ tab }, async () => Object.values(((await rawVault(tab.s!.vault).record('closed')) as any)?.by ?? {}).flat().map((x: any) => x.value)); } finally { w.healed = was; }

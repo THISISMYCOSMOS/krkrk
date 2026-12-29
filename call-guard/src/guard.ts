@@ -569,6 +569,8 @@ export interface GuardOptions {
   beforeHandOver?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start (I367): awaited right before the bytes of a request that came with a backup go from here for the first time (I152). What it throws ends the press: not sent, and the entry stays as it is. */
   beforeCarried?: (entry: JournalEntry) => Promise<void>;
+  /** @internal ./start (I415): awaited right before journaled bytes go again. false: not now (nothing is counted, and a later look asks again). */
+  beforeAgain?: (entry: JournalEntry) => Promise<boolean>;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
   beforeState?: (at: { contractAddress: string; privateStateId: string }, lock: StateLock) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
@@ -1580,6 +1582,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!asked && refusedLast(e)) return null; // (it came while this was being prepared)
     try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX, back }); }
     catch (err) { if (e.carriedTx) noUse.add(e.id); throw err; }
+    if (opts.beforeAgain) { if (!(await opts.beforeAgain(e))) return not('no backup of this device holds it yet, so its journaled transaction was not sent again'); if (!held()) return null; }
     if (e.carriedTx && opts.beforeCarried) { try { await opts.beforeCarried(e); } catch (err) { carriedNo.set(e.id, err); throw err; } if (!held()) return null; }
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined, ...(back ? { refused: undefined } : {}) }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }

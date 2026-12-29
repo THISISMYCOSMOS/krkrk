@@ -61,7 +61,16 @@ export function apart(w: World, a: Side, b: Side): string[] {
  */
 export function twiceAlike(w: World, a: Side, b: Side): string | undefined {
   for (const [at, x] of a.states) { const y = b.states.get(at), n = (s: any, l: string) => (s?.log ?? []).filter((m: string) => m === l).length, [addr, id] = at.split(' '); if (id.startsWith('(')) continue;
-    for (const l of new Set<string>(x?.log ?? [])) if (n(y, l) && w.chain.landed((t) => t.at.toLowerCase() === addr && t.labels.includes(l)).length > Math.max(n(x, l), n(y, l))) return `${addr.slice(0, 4)}: ${l}`; }
+    for (const l of new Set<string>(x?.log ?? [])) if (n(y, l) && w.chain.landed((t) => t.at.toLowerCase() === addr && t.labels.includes(l)).length > Math.max(n(x, l), n(y, l))) return `${addr.slice(0, 4)}: ${l} is there twice, and each side has it once`; }
+  return undefined;
+}
+/**
+ * I420: a payment that is made here, while the backup says that another transaction for it is on its way: its maker was stopped before that one went, and only the maker knows. The product
+ * cannot tell it from a second payment, and says so. The place; undefined: there is no such payment.
+ */
+export function neverWent(w: World, a: Side, b: Side): string | undefined {
+  for (const [at, x] of a.states) { const y = b.states.get(at); if (!at.endsWith(' (payment)') || !x || !y) continue;
+    for (const [one, other] of [[x, y], [y, x]]) if (one.done !== undefined && other.done === undefined && other.going?.txIds?.length && other.going.txIds.every((t: string) => t !== one.done && w.chain.txs.has(t) && !w.chain.txs.get(t)!.handed.length)) return `${at.slice(0, 4)}: a payment that never went`; }
   return undefined;
 }
 /** What was in the state of `was` and is nowhere now: not in the state, not in a request under way, not among what was put aside. */

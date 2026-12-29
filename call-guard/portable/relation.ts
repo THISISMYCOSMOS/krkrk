@@ -83,22 +83,30 @@ const partedAt = (d: PortMeta, b: PortMeta): number | undefined => {
   if (from === undefined) for (const { lineage } of b.ancestry) { const x = at(d.ancestry, lineage); if (x) { from = Math.min(x.generation, at(b.ancestry, lineage)!.generation); break; } }
   const its = new Set(stepsOf(b)), last = stepsOf(d).find((x) => its.has(x)); return last === undefined || from === undefined ? from : Math.max(from, Number(last.split(' ')[0]));
 };
+/** The value of point n, and that very data in the later shapes the app's version gave it right after (I418). */
+const sameData = (l: ReturnType<typeof valuesOf>, n: number, hash: string): Set<string> => { const out = new Set([hash]); for (let k = n + 1, v; (v = l.find((x) => x.n === k))?.converted; k++) out.add(v.hash); return out; };
 /**
  * x has the very data the two had where they parted: it only took on the shape of the app's version since, or what it did was taken back (undoChange()). At least one value between was
  * another one: a request that left the data as it was is something that x did.
  */
 const cameBack = (x: PortMeta, m: PortMeta, from: number): boolean => {
   const e = dataOf(x), l = valuesOf(x), was = [...l, ...valuesOf(m)].find((v) => v.n === from)?.hash; if (e.n <= from) return true;
-  return was !== undefined && e.hash === was && l.some((v) => v.n > from && v.n < e.n && v.hash !== was);
+  if (was === undefined || e.hash === undefined) return false; const its = sameData(l, from, was); return its.has(e.hash) && l.some((v) => v.n > from && v.n < e.n && !its.has(v.hash));
 };
 /**
- * I411: of two that parted by their steps one has nothing of its own: the other one is the later of the two, and nothing is lost with it. Both, or neither: a person says; so too where
+ * I411: of two that parted by their steps one has nothing of its own: the other one is the later of the two, and nothing is lost with it. Neither has (I418: one of them only took on another version): this device stays as it is. Both have: a person says; so too where
  * each came by a request of its own to an equal value and one went on (I167: two votes are two, and the value does not say it). Of a private state only: a signing key that came back
  * can be the one the contract takes.
  */
 export function further(d: PortMeta, b: PortMeta): 'newer' | 'older' | null {
   const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; if (from === undefined) return null;
-  const mine = cameBack(d, b, from), its = cameBack(b, d, from); return mine === its ? null : mine ? 'newer' : 'older';
+  const mine = cameBack(d, b, from), its = cameBack(b, d, from); return mine === its ? (mine ? 'older' : null) : mine ? 'newer' : 'older';
 }
 /** I412: b is a point of d's own past, and since then only the app's version changed what d has. */
 export const onlyConverted = (d: PortMeta, b: PortMeta): boolean => { const e = dataOf(d); return d.root === b.root && e.n === b.generation && e.n < d.generation && (e.hash === undefined ? d.lineage === b.lineage : e.hash === b.stateHash.slice(0, 22)); };
+/** I418: the same where what d did since b was taken back: d has the very data of b, and had another one in between. b, with the request it carries, is then the later of the two. Not known (a step too far back): no. */
+export const nothingSince = (d: PortMeta, b: PortMeta): boolean => {
+  if (onlyConverted(d, b)) return true; const e = dataOf(d), l = valuesOf(d), was = b.stateHash.slice(0, 22);
+  if (d.root !== b.root || e.n <= b.generation || e.hash === undefined || !l.some((v) => v.n === b.generation && v.hash === was)) return false;
+  const its = sameData(l, b.generation, was); return its.has(e.hash) && l.some((v) => v.n > b.generation && v.n < e.n && !its.has(v.hash));
+};

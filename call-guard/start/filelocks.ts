@@ -101,6 +101,8 @@ export function fileLocks(dir: string): LockManagerLike {
 /** The rules without the sharing (tests give their own presence). */
 export function locksIn(dir: string, presence: Presence): LockManagerLike {
   const q = path.join(dir, 'q'); mkdirSync(q, { recursive: true });
+  // I416: a half made name (`*.tmp`) is no place in line and holds nobody up; one that is a day old is of a process that was cut there, or of a disk that did not let it go
+  try { for (const f of readdirSync(q)) if (f.endsWith('.tmp') && Date.now() - statSync(path.join(q, f)).mtimeMs > 86_400_000) gone(path.join(q, f)); } catch { /* the next start */ }
   // who waits looks again and again; somebody of this very thread who lets go says so at once
   const wakes = new Set<() => void>(), nap = (ms: number) => new Promise<void>((r) => { const up = () => { clearTimeout(t); wakes.delete(up); r(); }; const t = setTimeout(up, ms); wakes.add(up); }), leave = (file: string) => { drop(path.join(q, file)); for (const up of [...wakes]) up(); };
   /**
