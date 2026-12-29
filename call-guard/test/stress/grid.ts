@@ -1,6 +1,7 @@
 // Every story of a kind instead of random ones: a cell is a story, and its name says all of it (docs/STRESS.md). The stories are told and judged by story.ts as those of chaos.ts are.
 // Nothing here is random: where something has to be chosen (which place of a disk, how many times it goes well first), the hash of the cell's name chooses.
 //   node test/stress/grid.ts --set G1|G2|G3|G4 [--part i/n] [--only <text in the cell's name>] [--count] [--jobs 2] [--log file.jsonl] [--long] [--sample 60] [--minutes 5]
+// --late (G1): the fault comes with what is done after the press, not with the press.
 //   node test/stress/grid.ts --map [--log map.jsonl]            which cell has the shape of each story in found.json and found-node.json
 //   node test/stress/grid.ts --set G1 --plant F7 [...]          the same over a copy of the product with one defect of plants.json put back; each red is told again without it
 //   node test/stress/grid.ts --report file.jsonl                what a log says
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const { Teller, FEATURES, DOES } = await import('./story.ts'), { FAULTS, WHERE } = await import('./make.ts'), { World, Tab, PLACES, now } = await import('./world.ts');
 const args = process.argv.slice(2), has = (n: string) => args.includes(n), val = (n: string) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
-const LONG = has('--long'), S = 1_000, /** When the press of a story comes: what has to be open before is open by then. */ P = 20 * S;
+const LONG = has('--long'), LATE = has('--late'), S = 1_000, /** When the press of a story comes: what has to be open before is open by then. */ P = 20 * S;
 type Place = 'store' | 'folder'; type Kind = (typeof FAULTS)[number]; type Press = Extract<Ev, { k: 'press' }>;
 
 // ---------------------------------------------------------------- what is seen of a story while it is told (nothing of it is changed)
@@ -28,7 +29,8 @@ let last: Told | undefined, hits: { f: string; t: number; n: number }[] = [], st
   const hit = World.prototype.hit; World.prototype.hit = function (this: any, f: string, tab?: any) { if (this === last?.w && !f.startsWith('paper')) hits.push({ f, t: now(), n: tab?.box.n ?? -1 }); return hit.call(this, f, tab); };
   const step = Tab.prototype.step; Tab.prototype.step = function (this: any, what: string) { if (!this.dead && steps && this.box.n === 0 && this.n === 0) steps.at.push(now()); return step.call(this, what); };
   // the folder: that it is broken is no proof that anybody wrote there meanwhile, so it is seen who looks
-  const event = Teller.prototype.event; Teller.prototype.event = function (this: Told, ev: Ev) { if (ev.k === 'fault' && ev.f.startsWith('paper') && ev.d >= 0) { const p: any = this.box(ev.d).paper; for (const [k, ok] of [['broken', undefined], ['permission', 'granted']] as const) { let v = p[k]; Object.defineProperty(p, k, { configurable: true, get: () => { if (v !== ok && !last?.ended) hits.push({ f: ev.f, t: now(), n: ev.d }); return v; }, set: (x) => { v = x; } }); } } return event.call(this, ev); };
+  const event = Teller.prototype.event; Teller.prototype.event = function (this: Told, ev: Ev) { if (ev.k === 'fault' && ev.f.startsWith('paper') && ev.d >= 0) { const p: any = this.box(ev.d).paper; for (const [k, ok] of [['broken', undefined], ['permission', 'granted']] as const) { let v = p[k]; Object.defineProperty(p, k, { configurable: true, get: () => { if (v !== ok && !last?.ended) hits.push({ f: ev.f, t: now(), n: ev.d }); return v; }, set: (x) => { v = x; } }); } }
+    if (ev.k === 'freeze' && this.w.presses.some((p: any) => !p.tab.dead && p.tab.box.n === ev.d && p.tab.n === ev.b && p.over === undefined)) hits.push({ f: 'freeze', t: now(), n: ev.d }); /* (its timers wait too, so it seldom gets to an await where the harness would see it) */ return event.call(this, ev); };
 }
 /** Where the press w1 was at that time: read off the ledger afterwards. */
 type Moment = 'before' | 'flight' | 'landed' | 'after' | 'no press';
@@ -57,7 +59,8 @@ const HAPPEN: What[] = [
   { name: 'power', not: () => undefined, events: (_, long) => [{ t: P + 3 * S, d: 0, b: 0, k: 'power', back: long ? 10 : 2 }], fired: byName('power') }, { name: 'freeze', not: () => undefined, events: (_, long) => [{ t: P + 1 * S, d: 0, b: 0, k: 'freeze', ms: (long ? 900 : 30) * S }], fired: byName('freeze') },
   { name: 'clock', not: () => undefined, events: (_, long) => [{ t: P - 10, d: 0, b: 0, k: 'clock', x: long ? 60 * 60 * S : -20 * 60 * S }], fired: byName('clock') }, { name: 'app-wipe', wipe: true, not: (f) => (['batch', 'pay', 'deploy', 'key'].includes(f) ? undefined : 'app-wipe: the app gives nothing that it could wipe'), events: () => [], fired: byName('app-wipe') },
 ];
-const names = [...new Set(FAULTS.map((k) => k.f))], ONE: What[] = [...names.flatMap((n) => (FAULTS.find((k) => k.f === n)!.p ? PLACES.map((p) => faultOf(n, p)) : [faultOf(n)])), ...HAPPEN, ...WHERE.map(killAt)];
+/** The journal has no 'prepared' (WHERE is older than that): an entry begins as 'reserved'. */ const PLACES_TO_DIE = WHERE.map((w) => (w === 'create prepared' ? 'create reserved' : w));
+const names = [...new Set(FAULTS.map((k) => k.f))], ONE: What[] = [...names.flatMap((n) => (FAULTS.find((k) => k.f === n)!.p ? PLACES.map((p) => faultOf(n, p)) : [faultOf(n)])), ...HAPPEN, ...PLACES_TO_DIE.map(killAt)];
 /** What is done after it. In a page that died the same press is heard again some seconds later; what looks at the backup comes when an undisturbed press would be over. */
 export const AFTER = ['reopen', 'again', 'otherTab', 'otherDevice', 'restore', 'restoreOld', 'undo', 'takeOver'] as const; type After = (typeof AFTER)[number];
 const after = (a: After, f: Feature, place: Place, dead: boolean): { before: Ev[]; then: Ev[]; devices: number; tabs: number } => {
@@ -69,15 +72,15 @@ const after = (a: After, f: Feature, place: Place, dead: boolean): { before: Ev[
   }
 };
 const reachedBy = (l: What[]) => () => { const fired: Record<string, string> = {}, missing: string[] = []; for (const x of l) { const h = x.fired()[0]; if (h) fired[x.name] = momentAt(h.t); else missing.push(x.name); } return { fired, missing }; };
-const faulted = (cell: string, l: What[], f: Feature, place: Place, a: After): Story => { const dead = l.some((x) => x.name.startsWith('kill') || x.name === 'power'), then = after(a, f, place, dead); return story(cell, place, then.devices, then.tabs, [...then.before, ...l.flatMap((x) => x.events(cell, LONG)), press(P, f, l.some((x) => x.wipe) ? { wipe: true } : {}), ...then.then]); };
+const faulted = (cell: string, l: What[], f: Feature, place: Place, a: After, late = false): Story => { const dead = !late && l.some((x) => x.name.startsWith('kill') || x.name === 'power'), then = after(a, f, place, dead); return story(cell, place, then.devices, then.tabs, [...then.before, ...l.flatMap((x) => x.events(cell, LONG)).map((e) => (late ? { ...e, t: e.t - P + then.then[0].t } : e)), press(P, f, l.some((x) => x.wipe) ? { wipe: true } : {}), ...then.then]); };
 const TAG = LONG ? ' long' : '';
 
-function g1(): Cell[] { const out: Cell[] = []; for (const f of FEATURES) for (const x of ONE) for (const place of ['store', 'folder'] as const) { const no = x.not(f, place); if (no) { skip(no, AFTER.length); continue; } for (const a of AFTER) { const cell = `G1/${f}/${x.name}/${a}/${place}${TAG}`; out.push({ cell, story: () => faulted(cell, [x], f, place, a), reached: reachedBy([x]) }); } } return out; }
+function g1(late = LATE): Cell[] { const out: Cell[] = []; for (const f of FEATURES) for (const x of ONE) for (const place of ['store', 'folder'] as const) { const no = x.not(f, place) ?? (x.name === 'kill at put refused' ? 'kill at put refused: nothing is refused where this is the only fault (G3 has it)' : late && x.wipe ? 'app-wipe is of the press itself' : undefined); if (no) { skip(no, AFTER.length); continue; } for (const a of AFTER) { const cell = `G1/${f}/${x.name}/${a}/${place}${TAG}${late ? ' late' : ''}`; out.push({ cell, story: () => faulted(cell, [x], f, place, a, late), reached: reachedBy([x]) }); } } return out; }
 
 /** 25 x 14 of the design: names of make.ts, all of them checked to be there. */
 const SECOND = ['window-lost', 'window-late', 'submit-lost', 'submit-reject', 'relay-reject', 'relay-lost', 'relay-late', 'node-1010', 'node-1013', 'node-1014', 'pool-slow', 'pool-drop', 'idx-lag', 'idx-never'], STORAGE = names.filter((n) => /^(io|disk|shelf)-/.test(n)), AFTER3: After[] = ['again', 'otherTab', 'otherDevice', 'restore'];
 for (const n of SECOND) if (!names.includes(n)) throw new Error(`make.ts has no fault ${n}`);
-const FIRST: What[] = [...WHERE.map(killAt), ...STORAGE.map((n) => faultOf(n, undefined, 'hash'))];
+const FIRST: What[] = [...PLACES_TO_DIE.map(killAt), ...STORAGE.map((n) => faultOf(n, undefined, 'hash'))];
 function g3(): Cell[] { const out: Cell[] = []; for (const f of FEATURES) for (const x of FIRST) for (const n of SECOND) { const no = x.not(f, 'store'); if (no) { skip(no, AFTER3.length); continue; } const y = faultOf(n); for (const a of AFTER3) { const cell = `G3/${f}/${x.name}+${n}/${a}/store${TAG}`; out.push({ cell, story: () => faulted(cell, [x, y], f, 'store', a), reached: reachedBy([x, y]) }); } } return out; }
 
 // G2: when a press that nothing disturbs is handed over, lands and is answered is measured first, so that the other thing comes at the moment that is meant
@@ -137,9 +140,9 @@ function mapOf(s: Story, cells: Set<string>): { cell: string; match: 'same' | 'n
   const main = ps[0], then = [...ps.slice(1).map((p) => ({ t: p.t, d: p.d, b: p.b, what: p.w === main?.w ? 'the same' : p.f as string })), ...ds.map((d) => ({ t: d.t, d: d.d, b: d.b, what: d.what as string }))].sort((a, b) => a.t - b.t);
   if (!main) return none(`${parts}: nothing is pressed`); if (then.length > 1) return none(`${parts}: ${then.length + 1} things are done, a cell has two`);
   const x = then[0], find = (cell: string, more: string[] = []) => { const l = [...off, ...more]; return cells.has(cell) ? { cell, match: l.length ? 'near' as const : 'same' as const, why: l.join('; ') || 'the same shape; the times are the grid\'s' } : none(`${parts}: ${cell} is no cell`); };
-  if (!faults.length) { if (!x) return none(`${parts}: one press alone`); const r = x.d !== main.d ? (x.d % 3 === 2 || main.d % 3 === 2 ? 'ownBackup' : 'shares') : x.b !== main.b ? 'otherTab' : 'sameTab', dt = x.t - main.t; const early = dt < 0; return find(`G2/${main.f}/${x.what}/${r}/${dt < 2_200 ? 'before' : dt < 7_000 ? 'flight' : dt < 10_000 ? 'landed' : 'after'}`, [...(early ? ['the other thing comes first'] : []), ...(place === 'folder' ? ['the backups are in a folder'] : [])]); }
-  const a: After | undefined = !x ? 'reopen' : x.what === 'the same' ? (x.d !== main.d ? 'otherDevice' : x.b !== main.b ? 'otherTab' : 'again') : (AFTER as readonly string[]).includes(x.what) ? x.what as After : x.what === 'open' || x.what === 'recover' ? 'reopen' : undefined; if (!a) return none(`${parts}: after a fault the grid does not have "${x!.what}" (another request, or this action)`); const more = !x ? ['nothing is done after it: the grid opens the page again'] : [];
-  if (faults.length === 1) { if (faults[0] === 'kill at an await') return a === 'again' || a === 'reopen' ? find(`G4/${main.f}/${place}/${(bad[0] as any).in}`, more) : none(`${parts}: a page that dies at any await is only followed by the same press`); return find(`G1/${main.f}/${faults[0]}/${a}/${place}`, [...more, ...(bad.length > 1 ? ['the fault comes more than once'] : [])]); }
+  if (!faults.length) { if (!x) return none(`${parts}: one press alone`); const r = x.d !== main.d ? (x.d % 3 === 2 || main.d % 3 === 2 ? 'ownBackup' : 'shares') : x.b !== main.b ? 'otherTab' : 'sameTab', dt = x.t - main.t, early = dt < 0, long = main.f === 'steps' ? 25_000 : 0; return find(`G2/${main.f}/${x.what}/${r}/${dt < 2_200 ? 'before' : dt < 7_000 + long ? 'flight' : dt < 10_000 + long ? 'landed' : 'after'}`, [...(early ? ['the other thing comes first'] : []), ...(place === 'folder' ? ['the backups are in a folder'] : [])]); }
+  const a: After | undefined = !x ? 'reopen' : x.what === 'the same' ? (x.d !== main.d ? 'otherDevice' : x.b !== main.b ? 'otherTab' : 'again') : (AFTER as readonly string[]).includes(x.what) ? x.what as After : x.what === 'open' || x.what === 'recover' ? 'reopen' : undefined; if (!a) return none(`${parts}: after a fault the grid does not have "${x!.what}" (another request, or this action)`); const more = !x ? ['nothing is done after it: the grid opens the page again'] : x.d !== main.d && a !== 'otherDevice' ? ['it is done on another device: the grid does it on the same one'] : [], late = !!x && bad.every((e) => e.t >= main.t + 3_000) && bad.every((e) => e.t >= x.t - 3_000);
+  if (faults.length === 1) { if (faults[0] === 'kill at an await') return a === 'again' || a === 'reopen' ? find(`G4/${main.f}/${place}/${(bad[0] as any).in}`, more) : none(`${parts}: a page that dies at any await is only followed by the same press`); return find(`G1/${main.f}/${faults[0]}/${a}/${place}${late ? ' late' : ''}`, [...(!late && bad[0].t > main.t + 3_000 ? ['the fault comes later'] : []), ...more, ...(bad.length > 1 ? ['the fault comes more than once'] : [])]); }
   if (faults.length === 2) { const plain = faults.map((f) => f.replace(/@.*/, '')), i = plain.findIndex((f) => SECOND.includes(f)), y = plain[1 - i]; if (i >= 0 && FIRST.some((f) => f.name === y)) return find(`G3/${main.f}/${y}+${plain[i]}/${a}/store`, [...more, ...(place === 'folder' ? ['the backups are in a folder'] : [])]); return none(`${parts}: this pair of faults is not in the grid`); }
   return none(`${parts}: ${faults.length} faults`);
 }
@@ -149,7 +152,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const SET = val('--set') ?? '', LOG = val('--log'), JOBS = Number(val('--jobs') ?? 1), t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
   if (has('--report')) { report(readLog(val('--report')!)); process.exit(0); }
   if (has('--map')) {
-    const cells = new Set((await Promise.all(['G1', 'G2', 'G3', 'G4'].map(cellsOf))).flat().map((c) => c.cell)), n = { same: 0, near: 0, none: 0 };
+    const cells = new Set([...g1(false), ...g1(true), ...g2(), ...g3(), ...await g4()].map((c) => c.cell)), n = { same: 0, near: 0, none: 0 };
     for (const file of ['found.json', 'found-node.json']) for (const [id, s] of Object.entries(JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')) as Record<string, Story>)) { const m = mapOf(s, cells); n[m.match]++; console.log(`${id.padEnd(5)} ${m.match.padEnd(5)} ${m.cell}${m.why ? `  (${m.why})` : ''}`); if (LOG) appendFileSync(LOG, `${JSON.stringify({ id, ...m })}\n`); }
     console.log(`map: ${n.same} same, ${n.near} near, ${n.none} none. By reading the events, not by putting the defect back: "same" is a cell of that shape, no proof that the cell turns red.`); process.exit(0);
   }
