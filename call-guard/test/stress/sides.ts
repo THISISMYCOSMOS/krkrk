@@ -33,7 +33,7 @@ export async function backupSide(text: string, codes: string[]): Promise<Side | 
 /** It landed, or a device can still have it land. One that its maker stopped before it went, and that nobody handed over, is over. */
 const counts = (w: World, id: string): boolean => { const t = w.chain.txs.get(id) as Tx | undefined; if (!t) return false; w.chain.live(t); if (t.height !== undefined) return true; if (t.ttl + MARGIN < w.chain.now()) return false; return t.handed.length > 0 || (w.presses[t.press] as any)?.over === undefined; };
 /** It landed, and that is in the state y: as often as the chain has the same thing (two devices can each have done it). */
-const inState = (w: World, id: string, y: any): boolean => { const t = w.chain.txs.get(id)!; return t.height !== undefined && t.labels.every((l) => w.chain.landed((z) => z.who === t.who && z.at === t.at && z.labels.includes(l)).length <= (y?.log ?? []).filter((m: string) => m === l).length); };
+const inState = (w: World, id: string, y: any): boolean => { const t = w.chain.txs.get(id)!; return t.status === 'SUCCESS' && t.labels.every((l) => w.chain.landed((z) => z.who === t.who && z.at === t.at && z.labels.includes(l)).length <= (y?.log ?? []).filter((m: string) => m === l).length); };
 const labels = (w: World, id: string): string[] => w.chain.txs.get(id)?.labels ?? [];
 /** Everything `a` has at this place that `b` lacks. */
 function lacks(w: World, at: string, a: Side, b: Side): string[] {
@@ -43,7 +43,7 @@ function lacks(w: World, at: string, a: Side, b: Side): string[] {
     else if (x?.v === 1 && ('paymentId' in x || 'going' in x || 'done' in x)) { if (x.done !== undefined && y?.done !== x.done) out.push(`paid ${x.done.slice(0, 6)}`); for (const t of x.going?.txIds ?? []) if (counts(w, t) && y?.done !== t && !y?.going?.txIds?.includes(t)) out.push(`on its way: ${t.slice(0, 6)}`); }
     else if (x && JSON.stringify(x, big) !== JSON.stringify(y, big)) out.push('another note');
   } else if (x) {
-    const after = [...y?.log ?? [], ...((x.note ?? '') === (y?.note ?? '') ? b.open.get(at) ?? [] : []).flatMap((t) => labels(w, t))]; /* (a call that was built before the app wrote its note leads to a state without it: L20) */ more(x.log ?? [], after);
+    const after = [...y?.log ?? [], ...((x.note ?? '') === (y?.note ?? '') ? (b.open.get(at) ?? []).filter((t) => inState(w, t, x)) : []).flatMap((t) => labels(w, t))]; /* (a call that was built before the app wrote its note leads to a state without it: L20) */ more(x.log ?? [], after);
     if (x.amount && (x.log.includes(`patched(${x.amount})`) ? x.amount !== y?.amount && !after.includes(`patched(${x.amount})`) : x.amount !== y?.amount || `${x.log}` !== `${y.log}`) /* (put there for a request that did not go, I231: which of two histories it belongs to nobody can tell from the outside) */) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
   }
   for (const t of a.open.get(at) ?? []) if (counts(w, t) && !b.open.get(at)?.includes(t) && !inState(w, t, y)) out.push(`open ${labels(w, t)} ${t.slice(0, 6)}`);
