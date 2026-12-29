@@ -381,8 +381,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The recovery code is typed correctly but does not open this file. Each wallet account has its own code, so check that it is the one shown when this file was made; if it is, the file is damaged, so please use another backup file.',
   },
   'backup-other-account': {
-    ko: '이 백업 파일은 다른 지갑 계정의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 계정으로 바꾸고 이 페이지를 다시 열어 복구해 주세요.',
-    en: 'This backup file belongs to another wallet account, so nothing was changed. Please switch the wallet to that account, open this page again and restore it there.',
+    ko: '이 백업 파일은 다른 계정의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 계정으로 바꾸고 이 페이지를 다시 열어 복구해 주세요. 지갑 없이 쓰는 앱이면 백업을 만든 기기의 계정 키를 먼저 이 앱에 넣어야 해요.',
+    en: 'This backup file belongs to another account, so nothing was changed. Please switch the wallet to that account, open this page again and restore it there. In an app that works without a wallet, the account key of the device that made the backup has to be put into this app first.',
   },
   'backup-other-network': {
     ko: '이 백업 파일은 다른 네트워크의 것이라 아무것도 바꾸지 않았어요. 지갑을 그 네트워크로 바꾸고 이 페이지를 다시 열어 복구해 주세요.',

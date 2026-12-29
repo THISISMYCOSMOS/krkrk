@@ -78,7 +78,7 @@ async function main() {
   }
   if (want('I432')) { // a browser's database that says nothing, then answers
     const { default: _, ...fake } = await import('fake-indexeddb'), real = new (fake as any).IDBFactory(), { inTime } = await import('../src/core/opening.ts');
-    let closed = 0; await assert.rejects(inTime(sleep(80).then(() => 1), 'x', () => { closed++; }, 5), /did not open within/); await sleep(100); assert.equal(closed, 1, 'one that comes late is closed'); assert.equal(await inTime(sleep(20).then(() => 1), 'x', () => {}, 5), 1);
+    let closed = 0; await assert.rejects(inTime(sleep(80).then(() => 1), 'x', () => { closed++; }, undefined, 5), /did not open within/); await sleep(100); assert.equal(closed, 1, 'one that comes late is closed'); assert.equal(await inTime(sleep(20).then(() => 1), 'x', () => {}, undefined, 5), 1);
     const timers = globalThis.setTimeout; (globalThis as any).setTimeout = (f: any, ms: number, ...a: any[]) => timers(f, ms === 1_000 ? 5 : ms, ...a);
     try {
       const { IndexedDbJournalStore } = await import('../src/journal/indexeddb.ts'), { idbCopies } = await import('../start/copies.ts'), { idbAuto } = await import('../start/autofile.ts'); let silent = true;
@@ -87,8 +87,16 @@ async function main() {
       for (const [what, f] of [['journal', () => j.get('k')], ['copies', () => c.get('k')], ['auto', () => a.get()]] as const) await assert.rejects(limit(f(), what), /did not open within/, what);
       silent = false; assert.equal(await limit(j.get('k'), 'journal'), null); assert.equal(await limit(c.get('k'), 'copies'), null);
       (await (j as any).db).close(); silent = true; await assert.rejects(limit(j.get('k'), 'journal again'), /did not open within/); silent = false; assert.equal(await limit(j.get('k'), 'journal again'), null);
+      // the states: midnight-js opens browser-level anew at each visit; and the look for older stores, with and without databases()
+      const { createVault } = await import('../vault/index.ts'), { olderStores } = await import('../start/older.ts'), { BrowserLevel } = await import('browser-level'), { memoryLocks } = await import('../vault/locks.ts'), had = (globalThis as any).indexedDB; let asked = 0; (globalThis as any).indexedDB = { open: (...a: any[]) => { asked++; return idb.open(...a); } };
+      try {
+        const open = () => createVault({ name: 'v', accountId: 'me', password: () => PW, networkId: 'undeployed', chain: { genesis: async () => 'ab'.repeat(32) } as any, signingKeys: 'include', copies: idbCopies('copies', PW, real), locks: memoryLocks(), levelFactory: (n: string) => new BrowserLevel(n) as any });
+        const v = await limit(open(), 'states') as Awaited<ReturnType<typeof open>>, at = v.forContract('a1'.repeat(32)); await at.set('x', { n: 1 }); silent = true; asked = 0; await assert.rejects(limit(at.get('x'), 'states, a page that is open'), (e: any) => /did not open within/.test(String(e.cause?.cause?.message ?? e.cause?.message ?? e.message))); assert.equal(asked, 1); silent = false; assert.deepEqual(await limit(at.get('x'), 'states again'), { n: 1 });
+        silent = true; asked = 0; await assert.rejects(limit(open(), 'states, at the start')); assert.equal(asked, 1, 'one limit, and not one for every form of the password');
+      } finally { (globalThis as any).indexedDB = had; }
+      for (const databases of [undefined, async () => { throw new Error('not here'); }, () => new Promise(() => {})]) await assert.rejects(limit(olderStores('app', 'undeployed', { ...idb, databases }), 'the look for older stores'), /did not open within/);
     } finally { globalThis.setTimeout = timers; }
-    ok('I432: a database that never answers is given up on after 10 s, in the journal, the copies and the record of the backup; the next use asks again; one that comes late is closed');
+    ok('I432: a database that never answers is given up on after 10 s, in the journal, the copies, the record of the backup, the states and the look for older stores; the next use asks again; one that comes late is closed');
   }
   process.exit(0);
 }

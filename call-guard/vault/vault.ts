@@ -16,6 +16,7 @@ import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
 import { graphqlError, httpError } from '../src/chain/schema.ts';
 import { again } from '../src/core/again.ts';
+import { inTime } from '../src/core/opening.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { seal, deriveKey, newSalt, encode, decode } from '../src/seal.ts';
 import { useBuffer } from '../src/core/codec.ts';
@@ -202,8 +203,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * I304: midnight-js' own record of a store (its salt, and a check of the key). Damaged, it hides every value of the store, and there is no copy of it. But each value carries the
    * salt, and where that record is not found midnight-js takes it from there, sees that the password opens the value, and only then writes the record anew. So it is not found.
    */
-  let unfound = false; const OWN = '__midnight_encryption_metadata__';
-  const anew = async <T>(ask: () => Promise<T>): Promise<T> => { try { return await ask(); } catch (e) { unfound = true; try { return await ask(); } catch { throw e; } finally { unfound = false; } } };
+  let unfound = false, shut = false; /* it did not open in time (I432): asked again, it would take as long again */ const OWN = '__midnight_encryption_metadata__';
+  const anew = async <T>(ask: () => Promise<T>): Promise<T> => { try { return await ask(); } catch (e) { if (shut) throw e; unfound = true; try { return await ask(); } catch { throw e; } finally { unfound = false; } } };
   /** I283: the header as it lay there at the last visit to the store, sealed, and the one that was opened and is ours. midnight-js reads its own record first at each visit: the header comes along, in one go. */
   const HEADER = `${META}:${ROW.header}`; let lies: string | undefined, ours: string | undefined;
   const naming = (make: NonNullable<VaultOptions['levelFactory']>): NonNullable<VaultOptions['levelFactory']> => (db) => {
@@ -218,7 +219,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       sub.open = async (...a: unknown[]) => { const r = await open(...a); try { if (names && !names.has(name)) names.set(name, await sub.keys().all()); } catch { /* a store that lists nothing: export says when it finds nothing */ } return r; };
       return sub;
     };
-    return new Proxy(level, { get: (o, k) => (k === 'sublevel' ? sublevel : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) }); // (what was given stays as it is: it may be the same one each time)
+    const open = async () => { shut = false; await inTime(level.open() as Promise<void>, db, () => { void level.close().catch(() => {}); }, () => { shut = true; }); }; // I432: midnight-js opens it for each visit. (Only what is over IndexedDB: a folder waits for other processes, which may take long)
+    return new Proxy(level, { get: (o, k) => (k === 'sublevel' ? sublevel : k === 'open' && level.type === 'browser-level' ? open : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) }); // (what was given stays as it is: it may be the same one each time)
   };
   // V-I22: the same password can be typed in two forms (Korean or accented letters: NFC, NFD). As it was given first; the other two only where that opens nothing.
   let form: (p: string) => string = (p) => p, before: typeof form | undefined; // before: until the last changePassword(); the store of the signing keys is changed by a call of its own
@@ -227,7 +229,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   /** The form this store was made with. Its canary cannot be read with any: the first error, and nothing is written. */
   const findForm = async (): Promise<unknown> => {
     const typed = await opts.password(), tried = new Set<string>(); let first: unknown;
-    for (const f of FORMS) { if (tried.has(f(typed))) continue; tried.add(f(typed)); form = f; try { return await anew(() => readRow(ROW.canary)); } catch (e) { first ??= e; } }
+    for (const f of FORMS) { if (tried.has(f(typed))) continue; tried.add(f(typed)); form = f; try { return await anew(() => readRow(ROW.canary)); } catch (e) { if (shut) throw e; first ??= e; } }
     form = FORMS[0]; if (isDamaged(first)) return null; /* I242: it holds nothing; it is written anew, which midnight-js refuses with a wrong key */ throw first;
   };
   /** A password given for the store as it is now, in the form it was made with. */

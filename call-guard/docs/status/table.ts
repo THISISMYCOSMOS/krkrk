@@ -15,17 +15,17 @@ export const COLS: Record<string, [string, string]> = {
   't-late': ['때', '늦게 온 옛 답'], 't-both': ['때', '두 작업이 동시에'], 't-frozen': ['때', '멈췄다 깬 탭이나 프로세스'], 't-over': ['때', '약속한 기다림을 넘김'],
   'a-types': ['앱', 'Map·Set·Date 같은 값'], 'a-over': ['앱', '앱이 상태를 새 값으로 덮어씀'], 'a-nfc': ['앱', '비밀번호의 NFC·NFD'],
 };
+/** What can strike a hand-over. A joining makes one only for an open deployment of the contract: test/situations.old.unit.ts has the scenes. */
+const HANDED = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'w-lied-other', 'c-node', 'c-part'];
 /** Which test prints the line of a cell. */
-export const testOf = (id: string) => { const [p, row] = id.split('.'); return p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
-const NOTHING_SENT = ['cut-after', 'cut-landed', 'w-lied', 'w-lied-late', 'w-lied-other', 'c-node', 'c-part', 'v-silent', 'v-dust'], REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
+export const testOf = (id: string) => { const [p, row, col] = id.split('.'); return p !== 'x' && (col === 's-old' || (row === 'first' && HANDED.includes(col))) ? 'test/situations.old.unit.ts' : p === 'n' ? 'test/situations.node.unit.ts' : p === 'x' ? '' : ['backup', 'restore', 'first', 'recover', 'result', 'cancel'].includes(row) ? 'test/situations.more.unit.ts' : 'test/situations.unit.ts'; };
+const REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first'], cols: NOTHING_SENT, why: '참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/index.ts :: async joinAsNew(spec' },
-  { path: 'n', rows: ['first'], cols: NOTHING_SENT, why: '참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 "거절", "답 없음", "연결 끊김" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 "넘기기 전에 끊김" 칸이 쓰기마다 봐요', at: 'start/index.ts :: async joinAsNew(spec' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 "복구" 줄에서 봐요).', at: 'start/index.ts :: deviceSecret' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/index.ts :: new OldStoreError(found)' },
-  { path: 'n', rows: [...REQUESTS, 'backup', 'restore', 'first', 'recover', 'result', 'cancel'], cols: ['s-old'], why: '앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요', at: 'start/index.ts :: new OldStoreError(found)' },
+  { path: 'b', rows: ['first'], cols: ['v-silent', 'v-dust'], why: '참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요)', at: 'start/index.ts :: await deploys.before(spec.contractAddress)' },
+  { path: 'n', rows: ['first'], cols: ['v-silent', 'v-dust'], why: '참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요)', at: 'start/index.ts :: await deploys.before(spec.contractAddress)' },
+  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요', at: 'start/index.ts :: env.password ?? deviceSecret(base)' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {

@@ -14,12 +14,12 @@ import { block } from './deploy.fixture.ts';
 import { memoryCopies } from '../start/copies.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 import { rejected } from './transfer.fixture.ts';
-import { ADDR, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
+import { ADDR, fakeProviders, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
 
 const only = process.argv[2], Fn = Object.getPrototypeOf(async () => {}).constructor, read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); let passed = 0;
 const pages = ['docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'], found = (f: string) => new Map([...read(f).matchAll(/```ts\n\/\/ recipe: ([a-z-]+)\n([\s\S]*?)```/g)].map((m) => [m[1], m[2]]));
 const strip = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022, removeComments: true }).replace(/'[^'\n]*[가-힣ㄱ-ㅎ][^'\n]*'|'I am new in[^']*'/g, "''").replace(/\s+/g, ' ');
-const NEW = ['one-session', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed'];
+const NEW = ['one-session', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed', 'no-wallet'];
 { const [ko, en] = pages.map(found); assert.deepEqual([...ko.keys()], NAMES); assert.deepEqual([...en.keys()], NAMES); for (const n of NAMES) assert.equal(strip(ko.get(n)!), strip(en.get(n)!), `${n}: the two languages differ`); }
 const nodePages = ['docs/START-NODE.md', 'docs/START-NODE.en.md']; { const [ko, en] = nodePages.map(found); assert.deepEqual([...ko.keys()], ['job-again']); assert.equal(strip(ko.get('job-again')!), strip(en.get('job-again')!)); }
 
@@ -164,5 +164,13 @@ await recipe('redeployed', 'the secret moves from the old address to the new one
   const { moved } = await run(page, 'redeployed', ['moved'], { cg: w.s, OLD, NEW, compiledContract }); assert.ok(moved.ok, moved.advice?.text); assert.ok((await moved.contract.callTx.vote(2n)).ok); const now = await state(w.s, SPEC2); assert.deepEqual([now.secret, now.votes], ['mine', 2]); assert.deepEqual(await state(w.s), old); w.s.stop();
   const u = await w.me.open(await w.d.died()), again = await run(page, 'redeployed', ['moved'], { cg: u, OLD, NEW, compiledContract }); assert.ok(again.moved.ok); assert.deepEqual(await state(u, SPEC2), now, 'the next page takes what is there'); u.stop();
   const t = await another(w); await join(t, SPEC2); assert.deepEqual(await state(t, SPEC2), now); t.stop();
+});
+await recipe('no-wallet', 'the app keeps the account key: with it another device restores; a new key is told so, and nothing changes', async (page) => {
+  const io = memoryWorld(), me = new Person(io), shown: string[] = []; let made = 0, say = 'new', given = '';
+  const device = async () => { const d = new Device(io), kept = new Map<string, string>(); return run(page, 'no-wallet', ['opened', 'key'], { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }, askNewOrBefore: async () => say, newAccountKey: () => `c${++made}`.repeat(32), askAccountKey: async () => given, showAccountKey: async (k: string) => { shown.push(k); },
+    optionsFor: (k: string) => { const p: any = fakeProviders(io); p.walletProvider.getCoinPublicKey = () => k; return { providers: p }; }, startCallGuard: (opts: any) => me.open(d, { opts }) }); };
+  const a = await device(), code = await me.ready(a.opened), j = await a.opened.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1n)).ok); await a.opened.makeBackup(); a.opened.stop(); given = shown[0];
+  const b = await device(), no = await b.opened.restoreBackup(null, code); assert.ok(!no.ok); assert.equal(no.advice.code, 'backup-other-account'); assert.match(no.advice.text, /without a wallet, the account key of the device that made the backup|지갑 없이 쓰는 앱이면/); assert.deepEqual((await b.opened.vault.list()).entries, []); b.opened.stop();
+  say = 'before'; const c = await device(), r = await c.opened.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); assert.equal((await state(c.opened)).secret, 'mine'); assert.ok((await c.opened.join(SPEC)).ok); c.opened.stop();
 });
 console.log(`recipes unit: ${passed} ok`);

@@ -3,19 +3,21 @@
 // Whose they are is not asked (the account stands in no name): one more account on the same browser is asked as well, once.
 import { keyOf } from '../src/core/hash.ts';
 import { lockKeyOf } from '../src/core/types.ts';
+import { inTime } from '../src/core/opening.ts';
 import { baseOf } from './aside.ts';
 
 /** What 0.1.x called its stores: the official state store and the journal (what a request was written to first). */
 const LEVEL = (name: string) => `${name}-call-guard`, NAMES = (name: string) => [`level-js-${LEVEL(name)}`, `${LEVEL(name)}-journal`];
-/** For a browser without indexedDB.databases(): opened without making it. */
-const isThere = (idb: IDBFactory, name: string) => new Promise<boolean>((ok) => {
+/** For a browser without indexedDB.databases(): opened without making it. Throws when there is no answer (I432). */
+const isThere = (idb: IDBFactory, name: string) => inTime(new Promise<boolean>((ok) => {
   let there = true; const r = idb.open(name); r.onupgradeneeded = () => { there = false; r.transaction!.abort(); }; r.onerror = () => ok(there); r.onsuccess = () => { r.result.close(); ok(there); }; r.onblocked = () => ok(true);
-});
+}), name, () => {});
+/** The names of all databases. null: this browser does not list them. Throws when there is no answer (I432). */
+export const namesOf = async (idb: IDBFactory): Promise<string[] | null> => { let all; try { all = idb.databases(); } catch { return null; } return inTime(all.then((l) => l.map((x) => x.name ?? ''), () => null), 'list', () => {}); };
 
 /** null: nothing of an older version, or this version has begun beside it already. aside: somebody pressed "OK" here (it says for which account). Nothing is made or changed by looking. */
 export async function olderStores(name: string, networkId: string, idb: IDBFactory): Promise<{ aside: boolean } | null> {
-  const first = baseOf(name, networkId), all = [...NAMES(name), `${first}-journal`, `${first}-aside`]; let has: (n: string) => boolean;
-  try { const names = new Set((await idb.databases()).map((x) => x.name)); has = (n) => names.has(n); } catch { const names = new Set<string>(); for (const n of all) if (await isThere(idb, n)) names.add(n); has = (n) => names.has(n); }
+  const first = baseOf(name, networkId), all = [...NAMES(name), `${first}-journal`, `${first}-aside`], names = new Set(await namesOf(idb) ?? (await Promise.all(all.map(async (n) => (await isThere(idb, n) ? n : '')))).filter(Boolean)), has = (n: string) => names.has(n);
   return NAMES(name).some(has) && !has(`${first}-journal`) ? { aside: has(`${first}-aside`) } : null;
 }
 /** Node: the folders in which 0.1.x's state store would be: 0.1.x had no start path for Node, so the app put it there, or left it where the program was started. */
@@ -76,13 +78,18 @@ const rowsOf = (idb: IDBFactory, name: string, most?: number) => new Promise<str
     };
   } catch { end(null); }
 });
-/** The sets of this version and of 0.1.x: those are looked for elsewhere (olderStores). */
-export const OURS = /-call-guard(@.*|-journal)?$/;
-/** Browser: what the stores of these names hold of this contract. passed: the names of startAsNewBeside. A store of any other name counts only where a row of it names this contract (the app gave it a name and did not say so in oldStores). */
-export async function oldStoresHere(names: readonly string[], at: OldAt, idb: IDBFactory, passed: readonly string[] = []): Promise<OldFound> {
-  const out: OldFound = { here: [], unsure: [] }; let all: string[] = [], has: ((n: string) => boolean) | undefined; try { all = (await idb.databases()).map((x) => x.name ?? ''); const set = new Set(all); has = (n) => set.has(n); } catch { /* asked one by one */ }
-  for (const n of names) { const says = []; for (const db of new Set([`level-js-${n}`, n])) if (has ? has(db) : await isThere(idb, db)) says.push(rowsSay(await rowsOf(idb, db), at)); if (says.includes('here')) out.here.push(n); else if (says.includes('unsure')) out.unsure.push(n); }
-  const known = new Set([...names, ...passed].flatMap((n) => [n, `level-js-${n}`])), others = all.filter((n) => n && !known.has(n) && !OURS.test(n));
+/**
+ * I460: which names need no look: those this version gave this app here (each time it began anew has its own: aside.ts), and those 0.1.x gave to an app of this very name, for which the start stopped already
+ * (olderStores). Another name that only looks like them says nothing: an app may have called its own store "votes-call-guard".
+ */
+export const ownNames = (name: string, networkId: string) => { const old = [LEVEL(name), `${LEVEL(name)}-journal`], now = baseOf(name, networkId); return (given: string): boolean => { const n = given.replace(/^level-js-/, ''); return old.includes(n) || (n.startsWith(now) && /^(@\d+)?(-[a-z]+)?$/.test(n.slice(now.length))); }; };
+/** I460: a set this version made for another app at the same place, or for another network: it has the secret of the device and a journal, by the names that only the start path gives them. */
+const otherSet = (n: string, all: ReadonlySet<string>) => { const m = /^level-js-(.+-call-guard@.+)$/.exec(n); return !!m && all.has(`call-guard-vault-secret:${m[1]}`) && all.has(`${m[1]}-journal`); };
+/** Browser: what the stores of these names hold of this contract. passed: the names of startAsNewBeside. own: ownNames(). A store of any other name counts only where a row of it names this contract (the app gave it a name and did not say so in oldStores). */
+export async function oldStoresHere(names: readonly string[], at: OldAt, idb: IDBFactory, passed: readonly string[] = [], own: (n: string) => boolean = () => false): Promise<OldFound> {
+  const out: OldFound = { here: [], unsure: [] }; const listed = await namesOf(idb), all = listed ?? [], set = new Set(all), has = async (n: string) => (listed ? set.has(n) : isThere(idb, n).catch(() => true)); // (not listed: asked one by one)
+  for (const n of names) { const says = []; for (const db of new Set([`level-js-${n}`, n])) if (await has(db)) says.push(rowsSay(await rowsOf(idb, db), at)); if (says.includes('here')) out.here.push(n); else if (says.includes('unsure')) out.unsure.push(n); }
+  const known = new Set([...names, ...passed].flatMap((n) => [n, `level-js-${n}`])), others = all.filter((n) => n && !known.has(n) && !own(n) && !otherSet(n, set));
   for (const n of await Promise.all(others.map(async (n) => (rowsSay(await rowsOf(idb, n, SOME), at) === 'here' ? n.replace(/^level-js-/, '') : '')))) if (n && !out.here.includes(n)) out.here.push(n);
   return out;
 }
