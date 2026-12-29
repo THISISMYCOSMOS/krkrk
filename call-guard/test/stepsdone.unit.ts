@@ -26,6 +26,13 @@ test('I392 a request that is the same as the next step, of other work, had lande
   }
 });
 
+test('I392 this step\'s own call, that the wallet said it refused, lands while the step is made anew: the step is done by it, and the same press goes on', async () => {
+  for (const plain of [true, false]) {
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, refusedSettleMs: 5 } }; const hooks: Hooks = { refuse: 'after-relay' }, a = await w.open(undefined, { hooks }), ca = await room(a, { fresh: true, plain }); await w.p.ready(a);
+    assert.equal(said(await ca.steps(NAME, THREE)), '1: refused wallet-refused again'); hooks.refuse = undefined; await wait(100); let on = false; Object.defineProperty(hooks, 'balance', { get: () => { if (!on) { on = true; w.lands(); } return undefined; } });
+    const r: any = await after(() => ca.steps(NAME, THREE)); assert.ok(on, 'it was made anew'); assert.equal(said(r), 'ok', `plain ${plain}: ${r.advice?.text}`); assert.deepEqual(w.a.times(), [1, 1, 1]); a.stop();
+  }
+});
 test('I394 the wallet refused a step, and each of two devices made it anew without the other one: once the chain says that none of them can land, nobody is asked which side goes on; while one still can, it is asked', async () => {
   for (const plain of [true, false]) for (const refuse of ['before', undefined] as const) for (const late of [true, false]) {
     const w = new Together(), what = `plain ${plain}, ${refuse ?? 'taken'}, late ${late}`; w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 5 } }; const hooks: Hooks = {}, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true, plain }); await wait(40);
