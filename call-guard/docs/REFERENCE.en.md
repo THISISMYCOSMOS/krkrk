@@ -46,7 +46,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | Option | What |
 |---|---|
 | `providers`, `name`, `indexerUri` | Required. The midnight-js providers, the app's name (letters, digits, `.`, `_`, `-`; at most 64), the indexer's http address |
-| `onChange(rows)` | What became of requests that were waited for (`Recovery[]`). The row of a call has `circuitId` and `contractAddress`, and `txId` once the chain has it ([after a request](START-DETAILS.en.md#what-the-app-does-after-a-request)) |
+| `onChange(rows)` | What became of requests that were waited for (`Recovery[]`). The row of a call has `circuitId` and `contractAddress`, and `txId` once it succeeded on chain (`landed-but-changed` too) ([after a request](START-DETAILS.en.md#what-the-app-does-after-a-request)) |
 | `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Requests on a contract with private data, deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
 | `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()`. In a browser where the file is saved by hand, a deployment, a payment, steps and a key replacement call it right before they are sent, and wait until the file is saved (5 minutes). `need.cancel` is there then: calling it ends the request without sending |
 | `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a folder or a file |

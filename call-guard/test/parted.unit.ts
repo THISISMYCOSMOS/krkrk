@@ -7,6 +7,7 @@ import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } fro
 import { apart } from './stress/sides.ts';
 import { addsNothing, further, nothingSince, onlyConverted } from '../portable/relation.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
+import { ACTS, World, block as blockOf, codeOf, rawVault } from './situations.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
 const going = async (s: Opened): Promise<unknown[]> => ((await record(s, '(steps)')) as any)?.going ?? [];
@@ -158,6 +159,21 @@ test('I446 the rule by itself: only what the app wrote can be taken back; a requ
   const on = pointOf('B', [['a', ''], ['b', 'q1']], ['A', 1]), b = pointOf('A', [['a', '']]), m = (...l: [string, string][]) => pointOf('A', [['a', ''], ...l]);
   for (const [l, back] of [[[['n', 'app x'], ['a', 'app y']], true], [[['a', 'app x']], true], [[['n', 'app x'], ['a', 'app y'], ['a', 'q5']], false], [[['c', 'q5'], ['a', 'q6']], false], [[['c', 'q5'], ['a', 'app y']], false], [[['n', 'app x'], ['a', '']], false]] as [[string, string][], boolean][]) { assert.equal(further(m(...l), on), back ? 'newer' : null, `${l}`); assert.equal(nothingSince(m(...l), b), back, `since: ${l}`); }
   return Promise.resolve();
+});
+test('I472 the rule by itself: a request that removed the private state is a step of this device, as any other request; only what the app removed itself can be taken back', () => {
+  const on = pointOf('B', [['a', ''], ['b', 'q1']], ['A', 1]), m = (id: string): any => { const x = pointOf('A', [['a', ''], ['z', id], ['a', 'app y']]); return { ...x, past: x.past.map((p: string) => p.replace('z'.repeat(22), 'absent')) }; };
+  assert.equal(further(m('app x'), on), 'newer'); assert.equal(further(m(''), on), 'newer', 'nobody is named: what the app did, as before'); assert.equal(further(m('q7'), on), null, 'the request of this device is counted as nothing'); assert.equal(nothingSince(m('q7'), pointOf('A', [['a', '']])), false); return Promise.resolve();
+});
+for (const what of ['removes the state (I472)', 'is settled by resolve({ set }) (I473)'] as const) test(`I472 I473 a request that ${what}: the step is that of the request, so that the old value written back later by the app is not "nothing happened here"`, async () => {
+  const a = ACTS[0], w = new World(), p = await w.page(undefined, { opts: { lang: 'en' } }); w.code = await w.p.ready(p.s); await a.prep(w, p, true); const at = SPEC.contractAddress, id = SPEC.privateStateId!, states = p.s.vault.forContract(at as any) as any, old = await states.get(id), first = (await p.s.vault.meta(at, id))!; let of = '';
+  if (what.startsWith('removes')) { p.f.nextState = () => null as any; const r = await a.press(w, p, 1); assert.ok(r.ok); assert.equal(await states.get(id), null); }
+  else {
+    edit(w.io, (x) => { x.landOnSubmit = false; }); assert.equal(codeOf(await a.press(w, p, 1)), 'waiting checking'); await rawVault(p.s.vault).update(at, id, (x: any) => ({ ...x, note: 'mine' })); blockOf(w.io); assert.match(codeOf(await a.press(w, p, 1)), /landed-but-changed/);
+    const r: any = (await p.s.guard.reconcile()).find((x) => x.outcome === 'conflict'); of = r.entry.id; await p.s.guard.resolve(r.key, { set: { ...old, merged: 1 } }, { id: of, storedHash: r.storedHash }); assert.equal((await states.get(id)).merged, 1);
+  }
+  const by = (await p.s.vault.meta(at, id))!.by!; assert.ok(!/ app /.test(by), `written down as what the app wrote: ${by}`); if (of) assert.ok(by.endsWith(` ${of}`), by);
+  await p.s.vault.update(at, id, () => old); const now = (await p.s.vault.meta(at, id))!;
+  assert.equal(now.stateHash, first.stateHash, 'the old value is back'); assert.equal(nothingSince(now as any, first as any), false); w.stop();
 });
 test('I445 a took something back before its request, and b had taken that request over without it: then a goes on, and b is not asked for a side; with a note of its own it is', async () => {
   for (const [mine, going] of [[false, false], [true, false], [false, true], [true, true]]) { // going: the next request of a is still under way when b takes the envelope over: the data of the two is equal

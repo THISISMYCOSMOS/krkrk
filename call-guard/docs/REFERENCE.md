@@ -46,7 +46,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | 옵션 | 무엇 |
 |---|---|
 | `providers`, `name`, `indexerUri` | 꼭 있어야 해요. midnight-js providers, 앱 이름(영문·숫자·`.`·`_`·`-`, 64자까지), 인덱서 http 주소 |
-| `onChange(rows)` | 기다리던 요청의 결과(`Recovery[]`). 호출의 줄에는 `circuitId`와 `contractAddress`가 있고, 체인에 들어갔으면 `txId`도 있어요([요청이 끝난 뒤](START-DETAILS.md#요청이-끝난-뒤에-앱이-할-일)) |
+| `onChange(rows)` | 기다리던 요청의 결과(`Recovery[]`). 호출의 줄에는 `circuitId`와 `contractAddress`가 있고, 체인에서 성공했으면(`landed-but-changed`도) `txId`도 있어요([요청이 끝난 뒤](START-DETAILS.md#요청이-끝난-뒤에-앱이-할-일)) |
 | `backup` | `'first'`(기본) 백업이 준비된 뒤에만 보내요(I161·I162). 비공개 데이터가 있는 계약의 요청, 배포, 키 교체, `transfer()`, `steps()`가 기다려요. `'remind'` 알리기만 해요 |
 | `onBackupNeeded(need)` | `'first'`면 꼭 있어야 해요. 백업이 없어서 멈춘 누름마다 한 번. `need.advice.text`와 `setUpBackup()`을 부르는 버튼을 보여요. 파일을 손으로 받는 브라우저에서는 배포, 결제, 단계, 키 교체가 보내기 직전에 이것을 부르고 파일을 받을 때까지(5분) 기다려요. 이때 `need.cancel`이 있어요: 부르면 보내지 않고 끝나요 |
 | `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 폴더나 파일이에요 |
