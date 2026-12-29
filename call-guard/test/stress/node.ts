@@ -3,15 +3,36 @@
 // ENOSPC), do half of what it was asked (a short write), find the folder gone for a while, or be the last thing that process did. A dead process touches no file any more: what it had
 // open is closed, and its locks stay lying there. What only real processes have (the open database that says who lives, SIGKILL) is in node-kill.ts.
 import '../virtual-clock.ts';
-import '../virtual-level.ts';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
+import { AbstractIterator } from 'abstract-level';
 import { Level } from 'level';
 import { Box, here, now, side, Tab, wait, World, type Person } from './world.ts';
 
 process.removeAllListeners('warning'); process.on('warning', () => {}); // (one disk for all, and each start says so)
-const SHM = '/dev/shm', real: any = { ...fs }, ALL: string = real.mkdtempSync(path.join(real.existsSync(SHM) ? SHM : '/tmp', 'cg-chaos-')); process.on('exit', () => { try { real.rmSync(ALL, { recursive: true, force: true }); } catch { /* in use */ } });
+const levelErr = (what: string) => Object.assign(new Error(`IO error: 000005.log: ${what}`), { code: 'LEVEL_IO_ERROR' });
+/**
+ * The files themselves. DISK=1: real ones, in a folder of /dev/shm. By default they are played in memory as Linux has them (the calls and the errors of them that the start path uses), since the
+ * system's calls are half of the time of a story: test/stress/node-kill.ts and DISK=1 have the real ones.
+ */
+class Mem {
+  dirs = new Map<string, Map<string, { data: Buffer; ms: number } | 'dir'>>([['/', new Map()]]); fds = new Map<number, { file: { data: Buffer; ms: number } | 'dir' }>(); fd = 1e6;
+  no(code: string, call: string, f: string): never { throw err(code, call, f); } up = (f: string) => { const i = f.lastIndexOf('/'); return [i ? f.slice(0, i) : '/', f.slice(i + 1)] as const; };
+  at(f: string) { if (this.dirs.has(f)) return 'dir' as const; const [d, n] = this.up(f); return this.dirs.get(d)?.get(n); } set(f: string, x: { data: Buffer; ms: number }, call: string) { const [d, n] = this.up(f), l = this.dirs.get(d); if (!l) this.no('ENOENT', call, f); if (l!.get(n) === 'dir') this.no('EISDIR', call, f); l!.set(n, x); }
+  mkdirSync(f: string, o?: any) { if (this.dirs.has(f)) { if (o?.recursive) return undefined; this.no('EEXIST', 'mkdir', f); } const [d, n] = this.up(f); if (!this.dirs.has(d)) { if (!o?.recursive) this.no('ENOENT', 'mkdir', f); this.mkdirSync(d, o); } this.dirs.get(d)!.set(n, 'dir'); this.dirs.set(f, new Map()); return f; }
+  existsSync(f: string) { return this.at(f) !== undefined; } statSync(f: string) { const x = this.at(f); if (!x) this.no('ENOENT', 'stat', f); return { dev: 1, mtimeMs: x === 'dir' ? 0 : (x as any).ms, isDirectory: () => x === 'dir', isFile: () => x !== 'dir', size: x === 'dir' ? 0 : (x as any).data.length }; } realpathSync(f: string) { if (!this.at(f)) this.no('ENOENT', 'realpath', f); return f; }
+  readdirSync(f: string, o?: any) { const l = this.dirs.get(f); if (!l) this.no('ENOENT', 'scandir', f); return o?.withFileTypes ? [...l!].map(([name, x]) => ({ name, isDirectory: () => x === 'dir', isFile: () => x !== 'dir' })) : [...l!.keys()]; }
+  readFileSync(f: string, o?: any) { const x = this.at(f); if (!x) this.no('ENOENT', 'open', f); if (x === 'dir') this.no('EISDIR', 'read', f); const how = typeof o === 'string' ? o : o?.encoding, { data } = x as any; return how ? data.toString(how) : Buffer.from(data); }
+  writeFileSync(f: string, t: any, o?: any) { if (o?.flag === 'wx' && this.at(f)) this.no('EEXIST', 'open', f); this.set(f, { data: Buffer.from(t), ms: Date.now() }, 'open'); } truncateSync(f: string) { const x = this.at(f); if (!x || x === 'dir') this.no('ENOENT', 'open', f); (x as any).data = Buffer.alloc(0); }
+  openSync(f: string, how: any = 'r') { let x = this.at(f); if (how === 'r') { if (!x) this.no('ENOENT', 'open', f); } else { if (how === 'wx' && x) this.no('EEXIST', 'open', f); this.set(f, x = { data: Buffer.alloc(0), ms: Date.now() }, 'open'); } this.fds.set(++this.fd, { file: x as any }); return this.fd; }
+  writeSync(fd: number, b: any, off = 0, len?: number) { const x = this.fds.get(fd)!.file as any, y = (typeof b === 'string' ? Buffer.from(b) : b).subarray(off, len === undefined ? undefined : off + len); x.data = Buffer.concat([x.data, y]); return y.length; } fsyncSync() { /* kept by the harness: loose, undo */ } closeSync(fd: number) { this.fds.delete(fd); }
+  renameSync(a: string, b: string) { const x = this.at(a); if (!x) this.no('ENOENT', 'rename', a); if (x === 'dir') { for (const [k, l] of [...this.dirs]) if (k === a || k.startsWith(`${a}/`)) { this.dirs.delete(k); this.dirs.set(b + k.slice(a.length), l); } const [d, n] = this.up(b); this.dirs.get(d)!.set(n, 'dir'); } else this.set(b, x as any, 'rename'); const [d, n] = this.up(a); if (a !== b) this.dirs.get(d)!.delete(n); }
+  linkSync(a: string, b: string) { const x = this.at(a); if (!x || x === 'dir') this.no('ENOENT', 'link', a); if (this.at(b)) this.no('EEXIST', 'link', b); this.set(b, x as any, 'link'); } unlinkSync(f: string) { const x = this.at(f); if (!x) this.no('ENOENT', 'unlink', f); if (x === 'dir') this.no('EISDIR', 'unlink', f); const [d, n] = this.up(f); this.dirs.get(d)!.delete(n); }
+  rmSync(f: string, o?: any) { const x = this.at(f); if (!x) { if (o?.force) return; this.no('ENOENT', 'rm', f); } if (x !== 'dir') return this.unlinkSync(f); if (!o?.recursive) this.no('EISDIR', 'rm', f); for (const k of [...this.dirs.keys()]) if (k === f || k.startsWith(`${f}/`)) this.dirs.delete(k); const [d, n] = this.up(f); this.dirs.get(d)!.delete(n); }
+}
+const SHM = '/dev/shm', DISK = !!process.env.DISK || process.env.LEVEL === 'disk', disk: any = { ...fs }, real: any = { ...fs }, ALL: string = DISK ? disk.mkdtempSync(path.join(disk.existsSync(SHM) ? SHM : '/tmp', 'cg-chaos-')) : '/cg-chaos'; if (DISK) process.on('exit', () => { try { disk.rmSync(ALL, { recursive: true, force: true }); } catch { /* in use */ } });
+if (!DISK) { const m = new Mem() as any; m.mkdirSync(ALL); for (const k of Object.getOwnPropertyNames(Mem.prototype)) if (k.endsWith('Sync')) real[k] = (f: any, ...a: any[]) => (typeof f === 'number' ? f > 1e6 : String(f).startsWith(ALL)) ? m[k](f, ...a) : disk[k](f, ...a); }
 let made = 0; const folder = (what: string) => { const f = path.join(ALL, `${what}-${++made}`); real.mkdirSync(f); return f; };
 
 // ---------------------------------------------------------------- the disk
@@ -28,7 +49,8 @@ export class Files extends Map<string, string> {
 }
 const fds = new Map<number, string>(), DEAD = () => new Error('this process is dead');
 const placeOf = (f: string) => { const m = /\/(journal|deploys|payments|copies|locks|level)(?=\/|$)/.exec(f.slice(ALL.length)); return f.startsWith(`${ALL}/backups-`) ? 'shelf' : !m ? 'root' : m[1] === 'level' ? 'store' : m[1] === 'copies' || m[1] === 'locks' ? m[1] : 'journal'; };
-const err = (code: string, call: string, f: string) => Object.assign(new Error(`${code}: ${({ EIO: 'i/o error', EACCES: 'permission denied', EMFILE: 'too many open files', ENOSPC: 'no space left on device', ENOENT: 'no such file or directory', EROFS: 'read-only file system', ESTALE: 'stale file handle' } as any)[code]}, ${call} '${f}'`), { code, syscall: call, path: f, errno: -5 });
+function err(code: string, call: string, f: string) { const n = Error.stackTraceLimit; Error.stackTraceLimit = 0; /* (thousands of them) */ try { return failed(code, call, f); } finally { Error.stackTraceLimit = n; } }
+function failed(code: string, call: string, f: string) { return Object.assign(new Error(`${code}: ${({ EIO: 'i/o error', EACCES: 'permission denied', EMFILE: 'too many open files', ENOSPC: 'no space left on device', ENOENT: 'no such file or directory', EROFS: 'read-only file system', EEXIST: 'file already exists', EISDIR: 'illegal operation on a directory', ESTALE: 'stale file handle' } as any)[code]}, ${call} '${f}'`), { code, syscall: call, path: f, errno: -5 }); }
 const OPENS = new Set(['open', 'readdir']);
 /** What goes wrong at this call: an error before it, after it, or half of it. */
 function wrongOf(tab: Tab, f: string, kind: Kind, call: string): { code: string; after?: true } | 'short' | undefined {
@@ -44,9 +66,9 @@ function wrongOf(tab: Tab, f: string, kind: Kind, call: string): { code: string;
 function call<T>(name: string, kind: Kind, f: string, run: (short: boolean) => T): T {
   const tab = here.getStore()?.tab; if (!tab || !f.startsWith(ALL)) return run(false); if (tab.dead) throw DEAD();
   const w = tab.world; if (!w.healed) { tab.steps++; const at = `fs ${placeOf(f)} ${name}`; if (--tab.killIn <= 0 || (tab.killAt && at.includes(tab.killAt.what) && --tab.killAt.nth <= 0)) { w.hit('kill', tab); w.say(`(it dies at ${at} ${path.basename(f).slice(0, 60)})`); tab.kill(); throw DEAD(); } }
-  const x = wrongOf(tab, f, kind, name); if (w.trace && x) w.say(`   ${name} ${f.slice(ALL.length)}: ${x === 'short' ? x : x.code}`); if (x && x !== 'short' && !x.after) throw err(x.code, name, f); const r = run(x === 'short'); if (x && x !== 'short') { if (name === 'open') { try { real.closeSync(r); fds.delete(r as any); } catch { /* */ } } throw err(x.code, name, f); } return r;
+  let x = wrongOf(tab, f, kind, name); if (x && x !== 'short' && (name === 'mkdir' || name === 'link') && ['ENOSPC', 'EROFS', 'EACCES'].includes(x.code) && real.existsSync(f)) x = undefined; /* (the system says that it is there before it says that) */ if (w.trace && x) w.say(`   ${name} ${f.slice(ALL.length)}: ${x === 'short' ? x : x.code}`); if (x && x !== 'short' && !x.after) throw err(x.code, name, f); const r = run(x === 'short'); if (x && x !== 'short') { if (name === 'open') { try { real.closeSync(r); fds.delete(r as any); } catch { /* */ } } throw err(x.code, name, f); } return r;
 }
-const mine = (): Disk | undefined => { const t = here.getStore()?.tab; return t && disks.get(t.box); }, textOf = (f: string): Buffer | null => { try { return real.readFileSync(f); } catch { return null; } }, KEEP = /\.tmp$/;
+const mine = (): Disk | undefined => { const t = here.getStore()?.tab; return t && disks.get(t.box); }, textOf = (f: string): Buffer | null => { try { return real.readFileSync(f); } catch { return null; } }, KEEP = /\.tmp$|\/locks\//; /* (their folder is never synced) */ const away = (f: string, o: any) => { try { real.unlinkSync(f); } catch (e: any) { if (o?.recursive && e.code !== 'ENOENT') real.rmSync(f, o); else if (!o?.force || e.code !== 'ENOENT') throw e; } };
 /** The name `f` was given or taken: until its folder is synced a power cut takes that back. */
 const named = (f: string, was: Buffer | null) => { const d = mine(); if (d && !KEEP.test(f)) d.undo.push({ dir: path.dirname(f), back: () => { if (was === null) real.rmSync(f, { force: true }); else real.writeFileSync(f, was); } }); };
 const F = fs as any, S = String;
@@ -59,15 +81,34 @@ F.openSync = (f: any, how: any = 'r', mode: any) => call('open', how === 'r' ? '
 F.closeSync = (fd: number) => { fds.delete(fd); real.closeSync(fd); };
 F.writeSync = (fd: number, b: any, off = 0, ...rest: any[]) => { const f = fds.get(fd); return f === undefined ? real.writeSync(fd, b, off, ...rest) : call('write', 'write', f, (short) => (short && !rest.length && b.length - off > 1 ? real.writeSync(fd, b, off, (b.length - off) >> 1) : real.writeSync(fd, b, off, ...rest))); };
 F.fsyncSync = (fd: number) => { const f = fds.get(fd); if (f === undefined) return real.fsyncSync(fd); return call('fsync', 'write', f, () => { const d = mine(); if (d) { d.loose.delete(f); d.undo = d.undo.filter((u) => u.dir !== f); } }); };
-F.renameSync = (a: any, b: any) => call('rename', 'write', S(b), () => { const dir = !S(b).startsWith(ALL) || real.statSync(a).isDirectory(), was = dir ? null : textOf(b); real.renameSync(a, b); if (dir) return; const d = mine(); if (d) { if (d.loose.delete(S(a))) d.loose.add(S(b)); else d.loose.delete(S(b)); } named(S(b), was); if (placeOf(S(b)) === 'shelf') { const t = here.getStore()?.tab, x = textOf(b)?.toString(); if (t && x && !/"try":/.test(x)) t.box.who.shelf.past.push(x); } });
+F.renameSync = (a: any, b: any) => call('rename', 'write', S(b), () => { const dir = !S(b).startsWith(ALL) || (!S(a).endsWith('.tmp') && real.statSync(a).isDirectory()), was = dir || KEEP.test(S(b)) ? null : textOf(b); real.renameSync(a, b); if (dir) return; const d = mine(); if (d) { if (d.loose.delete(S(a))) d.loose.add(S(b)); else d.loose.delete(S(b)); } named(S(b), was); if (placeOf(S(b)) === 'shelf') { const t = here.getStore()?.tab, x = textOf(b)?.toString(); if (t && x && !/"try":/.test(x)) t.box.who.shelf.past.push(x); } });
 F.linkSync = (a: any, b: any) => call('link', 'write', S(b), () => { real.linkSync(a, b); const d = mine(); if (d) { if (d.loose.has(S(a))) d.loose.add(S(b)); const m = /\/q\/([0-9a-f]{32})\./.exec(S(b)); if (m) d.lines.add(m[1]); } named(S(b), null); });
 F.unlinkSync = (f: any) => call('unlink', 'write', S(f), () => { const was = KEEP.test(S(f)) ? null : textOf(f); real.unlinkSync(f); mine()?.loose.delete(S(f)); if (was) named(S(f), was); });
-F.rmSync = (f: any, o: any) => call('unlink', 'write', S(f), () => { const was = KEEP.test(S(f)) || o?.recursive ? null : textOf(f); real.rmSync(f, o); mine()?.loose.delete(S(f)); if (was) named(S(f), was); });
+F.rmSync = (f: any, o: any) => call('unlink', 'write', S(f), () => { const was = KEEP.test(S(f)) || o?.recursive ? null : textOf(f); away(S(f), o); mine()?.loose.delete(S(f)); if (was) named(S(f), was); });
 syncBuiltinESMExports();
 
 // ---------------------------------------------------------------- the databases a process has open: the system closes them when it ends
-for (const k of ['_open', '_close'] as const) { const was = (Level.prototype as any)[k]; (Level.prototype as any)[k] = function (...a: unknown[]) { const t = here.getStore()?.tab; if (t) { let s = bases.get(t); if (!s) bases.set(t, s = new Set()); if (k === '_open') s.add(this); else s.delete(this); } return was.apply(this, a); }; }
-const levelErr = (what: string) => Object.assign(new Error(`IO error: 000005.log: ${what}`), { code: 'LEVEL_IO_ERROR' }), opened = (e: Error) => Object.assign(new Error('Database failed to open'), { code: 'LEVEL_DATABASE_NOT_OPEN', cause: e });
+/**
+ * What LevelDB keeps of each folder. Its threads and its files are most of the time a story takes, so that part is played here (one opens it at a time, a write without sync is lost with the
+ * power); all that start/files.ts and start/damage.ts do with it is as it is. LEVEL=disk: the real one. node-kill.ts has it always.
+ */
+const stores = new Map<string, { rows: Map<string, Buffer>; by?: object; tab?: Tab }>(), at = Symbol('store'), str = (k: any) => (typeof k === 'string' ? k : Buffer.from(k.buffer, k.byteOffset, k.length).toString()), buf = (v: any) => (typeof v === 'string' ? Buffer.from(v) : Buffer.from(v)), as = (v: Buffer | undefined, how: string) => (v === undefined ? undefined : how === 'utf8' ? v.toString() : v);
+class Rows extends (AbstractIterator as any) {
+  left: [string, Buffer][]; o: any; constructor(db: any, o: any, rows: Map<string, Buffer>) { super(db, o); this.o = o; const x = (k: string) => (o[k] === undefined ? undefined : str(o[k])), gt = x('gt'), gte = x('gte'), lt = x('lt'), lte = x('lte'); this.left = [...rows].filter(([k]) => (gt === undefined || k > gt) && (gte === undefined || k >= gte) && (lt === undefined || k < lt) && (lte === undefined || k <= lte)).sort((a, b) => (a[0] < b[0] ? -1 : 1)); if (o.reverse) this.left.reverse(); }
+  row = ([k, v]: [string, Buffer]) => [this.o.keyEncoding === 'utf8' ? k : Buffer.from(k), as(v, this.o.valueEncoding)]; async _next() { const x = this.left.shift(); return x && this.row(x); } async _nextv(n: number) { return this.left.splice(0, n).map(this.row); } async _all() { return this.left.splice(0).map(this.row); } _seek(t: any) { const k = str(t); while (this.left.length && (this.o.reverse ? this.left[0][0] > k : this.left[0][0] < k)) this.left.shift(); }
+}
+if (process.env.LEVEL === 'disk') await import('../virtual-level.ts');
+else {
+  const P = Level.prototype as any, set = (db: any, k: string, v: Buffer | undefined, o: any) => { const { rows } = db[at], was = rows.get(k); if (!o?.sync) mine()?.undo.push({ dir: db.location, back: () => { if (was) rows.set(k, was); else rows.delete(k); } }); if (v) rows.set(k, v); else rows.delete(k); };
+  Object.assign(P, {
+    async _open(o: any) { const f = this.location; let s = stores.get(f); if (!s) { if (o.createIfMissing === false) throw levelErr(`${f}: No such file or directory`); stores.set(f, s = { rows: new Map() }); } if (s.by) throw Object.assign(new Error('Database failed to open'), { cause: Object.assign(new Error('already held by process'), { code: 'LEVEL_LOCKED' }) , code: 'LEVEL_LOCKED' }); s.by = this; s.tab = here.getStore()?.tab; this[at] = s; },
+    async _close() { if (this[at]?.by === this) this[at].by = this[at].tab = undefined; }, async _get(k: any, o: any) { return as(this[at].rows.get(str(k)), o.valueEncoding); }, _getSync(k: any, o: any) { return as(this[at].rows.get(str(k)), o.valueEncoding); }, async _getMany(ks: any[], o: any) { return ks.map((k) => as(this[at].rows.get(str(k)), o.valueEncoding)); },
+    async _has(k: any) { return this[at].rows.has(str(k)); }, async _hasMany(ks: any[]) { return ks.map((k) => this[at].rows.has(str(k))); }, async _put(k: any, v: any, o: any) { set(this, str(k), buf(v), o); }, async _del(k: any, o: any) { set(this, str(k), undefined, o); }, async _batch(ops: any[], o: any) { for (const x of ops) set(this, str(x.key), x.type === 'put' ? buf(x.value) : undefined, o); },
+    async _clear(o: any) { for (const [k] of new (Rows as any)(this, { ...o, keyEncoding: 'utf8', valueEncoding: 'utf8' }, this[at].rows).left) set(this, k, undefined, { sync: true }); }, _iterator(o: any) { return new Rows(this, o, this[at].rows); },
+  });
+}
+for (const k of ['_open', '_close'] as const) { const was = (Level.prototype as any)[k]; (Level.prototype as any)[k] = function (...a: unknown[]) { const t = here.getStore()?.tab; if (t?.dead && k === '_open') return Promise.reject(DEAD()); if (t) { let s = bases.get(t); if (!s) bases.set(t, s = new Set()); if (k === '_open') s.add(this); else s.delete(this); } return was.apply(this, a); }; }
+const opened = (e: Error) => Object.assign(new Error('Database failed to open'), { code: 'LEVEL_DATABASE_NOT_OPEN', cause: e });
 /** One operation of the official store: LevelDB works past the fs of Node, so its errors are made here, as it gives them. */
 async function levelOp(tab: Tab, kind: Kind | 'open', run: () => any): Promise<any> {
   await tab.step('store'); const w = tab.world, slow = w.take('io-slow', tab, 'store'); if (slow) { await wait(slow.x!); if (tab.dead) await new Promise(() => {}); }
@@ -90,7 +131,7 @@ side.node = {
   box(b) {
     disks.set(b, { dir: folder('device'), undo: [], loose: new Set(), lines: new Set(), closing: [] }); if (codeOf(b.who)) { b.code = codeOf(b.who); if (!b.who.codes.length) b.who.codes = [b.code!]; }
   },
-  dead(tab) { const d = disks.get(tab.box), s = [...bases.get(tab) ?? []]; if (d) for (const x of s) d.closing.push(here.run({ tab }, () => x.close()).catch(() => {})); },
+  dead(tab) { const d = disks.get(tab.box), s = [...bases.get(tab) ?? []]; for (const x of stores.values()) if (x.tab === tab) x.by = x.tab = undefined; if (d && process.env.LEVEL === 'disk') for (const x of s) d.closing.push(here.run({ tab }, () => x.close()).catch(() => {})); },
   async cut(box, back) {
     const d = diskOf(box); await Promise.all(d.closing.splice(0)); for (const u of d.undo.splice(0).slice(-back).reverse()) try { u.back(); } catch { /* its folder is gone */ }
     for (const f of d.loose) try { if (!f.endsWith('.tmp')) real.truncateSync(f, 0); } catch { /* it is gone */ } d.loose.clear();
@@ -100,8 +141,8 @@ side.node = {
     const q = locksDir(box); if (!q) return; const l = [...diskOf(box).lines], h = l[x % Math.max(1, l.length)]; if (!h) return; const gone = 'f'.repeat(32), any = (++made).toString(16).padStart(32, 'a');
     const put = (f: string, t: string) => { try { real.writeFileSync(path.join(q, f), t, { flag: 'wx' }); } catch { /* it is held: then not */ } }, k = x % 5; if (k === 0) put(`${h}.gate`, ''); else if (k === 1) put(`${h}.gate`, '{"run":'); else if (k === 2) put(`${h}.gate`, JSON.stringify({ run: gone, n: any })); else if (k === 3) put(`${h}.00000000000001.exclusive.${gone}.${any}`, JSON.stringify({ name: 'left' })); else { put(`${h}.gate`, JSON.stringify({ run: gone, n: any })); put(`${h}.gate.${any}.brk`, JSON.stringify({ run: gone, n: `${any}b` })); }
   },
-  text(box) { let all = ''; const walk = (d: string) => { for (const f of real.readdirSync(d, { withFileTypes: true })) { const at = path.join(d, f.name); if (f.isDirectory()) walk(at); else all += `${f.name}\n${real.readFileSync(at, 'latin1')}\n`; } }; walk(diskOf(box).dir); return all; },
-  over(w) { for (const p of w.people) for (const b of p.boxes) { const d = diskOf(b); void Promise.all(d.closing).then(() => real.rmSync(d.dir, { recursive: true, force: true })).catch(() => {}); try { real.rmSync((b.paper.files as Files).dir, { recursive: true, force: true }); } catch { /* */ } } for (const [r, t] of runs) if (t.world === w) runs.delete(r); },
+  text(box) { let all = ''; const walk = (d: string) => { for (const f of real.readdirSync(d, { withFileTypes: true })) { const at = path.join(d, f.name); if (f.isDirectory()) walk(at); else all += `${f.name}\n${real.readFileSync(at, 'latin1')}\n`; } }; walk(diskOf(box).dir); for (const [f, s] of stores) if (f.startsWith(`${diskOf(box).dir}/`)) for (const [k, v] of s.rows) all += `${k}\n${v}\n`; return all; },
+  over(w) { for (const p of w.people) for (const b of p.boxes) { const d = diskOf(b); void Promise.all(d.closing).then(() => { real.rmSync(d.dir, { recursive: true, force: true }); for (const f of stores.keys()) if (f.startsWith(`${d.dir}/`)) stores.delete(f); }).catch(() => {}); try { real.rmSync((b.paper.files as Files).dir, { recursive: true, force: true }); } catch { /* */ } } for (const [r, t] of runs) if (t.world === w) runs.delete(r); },
   async open(tab, opts, env) {
     const { box } = tab, { who } = box, d = diskOf(box); if (d.closing.length) await Promise.all(d.closing.splice(0)); const inTab = <A extends any[], R>(f: (...a: A) => R) => (...a: A): R => (here.getStore()?.tab === tab ? f(...a) : here.run({ tab }, () => f(...a)));
     const { journal: _j, deployJournal: _d, transferJournal: _t, copies: _c, liveness: _l, locks: _k, levelFactory: _f, password: _p, keys: _y, autoFile: _a, ...own } = env, { onBackupNeeded, ...rest } = opts;
