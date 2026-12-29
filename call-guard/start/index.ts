@@ -211,7 +211,7 @@ export interface Recovery {
   key: string; circuitId?: string; outcome: Outcome; detail: string;
   /** Of a call: the contract it is on. */
   contractAddress?: string;
-  /** Of a call the chain has (outcome 'stored', and one that this device cannot finish by itself: 'landed-but-changed', 'double-landing', 'partly-landed' where the chain has it in part): its transaction, as `result.txId` of a press that heard the end: for what the app looks up after a request. */
+  /** Of a call that succeeded on chain (outcome 'stored', and 'landed-but-changed' and 'double-landing', which this device cannot finish by itself, I474): its transaction, as `result.txId` of a press that heard the end: for what the app looks up after a request. Not on one that landed in part: an app takes it for a success. */
   txId?: string;
   /** Why, machine-readable (SettleReason), when the guard gave one: e.g. 'double-landing', 'refused-until-ttl', 'resent'. */
   reason?: string;
@@ -525,7 +525,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     name: base, accountId, password, networkId,
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
     finished: isPaid, signingKeys: 'include', because: async (key, hash) => { // I167; I413: one that was refused can have been moved beside the slot before it landed, and is that request all the same
-      const none = hash === 'absent' ? [stateHash(null), stateHash(undefined)] : [hash], fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash !== undefined && none.includes(e.nextHash) && (e.phase === 'submitting' || e.phase === 'submitted'), by = guard.decided(key, none); if (by !== undefined) return by; const e = await journal.get(key); if (fits(e)) return e!.id;
+      const want = hash === 'absent' ? stateHash(null) : hash /* I472 */, fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash === want && (e.phase === 'submitting' || e.phase === 'submitted'), by = guard.decided(key, want); if (by !== undefined) return by; const e = await journal.get(key); if (fits(e)) return e!.id;
       const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => null))), of = beside.filter(fits); return of.length > 1 ? null : of[0]?.id; },
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
@@ -745,7 +745,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
     const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     const pressedAt = r.entry?.pressedAt ?? r.entry?.createdAt; // I372
-    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(r.entry?.contractAddress ? { contractAddress: r.entry.contractAddress } : {}), ...((r.outcome === 'stored' || r.outcome === 'conflict' || r.reason === 'double-landing' || r.reason === 'fail-fallible') && r.entry?.txIds?.length ? { txId: r.entry.txIds[0] } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
+    return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(r.entry?.contractAddress ? { contractAddress: r.entry.contractAddress } : {}), ...((r.outcome === 'stored' || r.outcome === 'conflict' || r.reason === 'double-landing') && r.entry?.txIds?.length ? { txId: r.entry.txIds[0] } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
       ...(advice.code === 'restore-unfinished' ? {} : ending(r)),
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { others.acked(r.entry!.id); try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
   };

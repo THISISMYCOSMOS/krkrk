@@ -2864,7 +2864,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   }
   /** I473: what a decision about a request that landed writes right now: that value is of the request, whatever the person made of it. */
   let ruling: { key: string; id: string; hash: string } | undefined;
-  const decided = (key: string, hashes: readonly string[]): string | undefined => (ruling?.key === key && hashes.includes(ruling.hash) ? ruling.id : undefined);
+  const decided = (key: string, hash: string): string | undefined => (ruling?.key === key && ruling.hash === hash ? ruling.id : undefined);
   async function resolveLocked(key: string, action: 'store' | 'drop' | { set: unknown }, seen: Seen, held: () => boolean, allowLanded: boolean, knew: Press): Promise<ResolveRecord> {
     const e = await journal.get(key);
     if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen, { id: e?.id }, e ? `the journal entry of this private state is another call now (${String(e.id).slice(0, 8)}, shown: ${seen.id.slice(0, 8)})` : 'the journal entry that was shown is gone');
