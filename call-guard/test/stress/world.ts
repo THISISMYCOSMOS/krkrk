@@ -95,11 +95,15 @@ export class Shelf {
   }
 }
 
+/** startCallGuardNode() over real folders instead (node.ts, loaded where a story is told that says so). */
+export interface NodeSide { files(): Map<string, string>; box(b: Box): void; dead(t: Tab): void; cut(b: Box, back: number): Promise<void>; held(b: Box): string[]; leftover(b: Box, x: number): void; text(b: Box): string; over(w: World): void; open(t: Tab, opts: any, env: any): Promise<StartSession> }
+export const side: { node?: NodeSide } = {};
+
 // ---------------------------------------------------------------- people, devices, tabs
 export type Place = 'store' | 'folder' | 'file';
 export class Person {
-  n: number; account: string; other: string; place: Place; shelf = new Shelf(); files: { text: string; at: number; votes: number; code: string }[] = []; /** The recovery codes on this person's paper, the newest first. */ codes: string[] = []; keyed = new Set<string>(); boxes: Box[] = []; world: World; strict: boolean | undefined;
-  constructor(world: World, n: number, place: Place, strict?: boolean) { this.world = world; this.n = n; this.place = place; this.strict = strict; this.account = `c${n}`.repeat(32); this.other = `d${n}`.repeat(32); }
+  n: number; account: string; other: string; place: Place; shelf = new Shelf(); files: { text: string; at: number; votes: number; code: string }[] = []; /** The recovery codes on this person's paper, the newest first. */ codes: string[] = []; keyed = new Set<string>(); boxes: Box[] = []; world: World; strict: boolean | undefined; /** Node: no recoveryCode is given, the app shows the code itself. */ byScreen?: boolean;
+  constructor(world: World, n: number, place: Place, strict?: boolean, byScreen?: boolean) { this.byScreen = byScreen; this.world = world; this.n = n; this.place = place; this.strict = strict; this.account = `c${n}`.repeat(32); this.other = `d${n}`.repeat(32); }
 }
 export class Box {
   n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldApp; version = 0; memory: MemoryJournalStore[] = [];
@@ -107,11 +111,13 @@ export class Box {
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };
-    this.copies = idb ? () => idbCopies('copies', PW, idb) : () => memoryCopies(this.copied); void this.rows.open();
+    this.copies = idb ? () => idbCopies('copies', PW, idb) : () => memoryCopies(this.copied); void this.rows.open(); this.paper.files = who.world.files(); who.world.node?.box(this);
   }
   snap() { if (this.rows.status !== 'open') return; this.snaps.push(this.rows.snapshot()); if (this.snaps.length > 12) void this.snaps.shift().close(); }
   /** The power is cut: every tab dies, and the last writes of the store are gone. The journal and the second place asked for their writes to be on the disk. */
-  async cut(back: number) { for (const t of [...this.tabs]) t.kill(); const s = this.snaps.at(-Math.min(back, this.snaps.length)); if (!s) return; if (this.rows.status !== 'open') await this.rows.open(); const all: any[] = []; for await (const [k, v] of this.rows.iterator({ snapshot: s, keyEncoding: 'buffer', valueEncoding: 'buffer' } as any)) all.push({ type: 'put', key: k, value: v }); await this.rows.clear(); await this.rows.batch(all, { keyEncoding: 'buffer', valueEncoding: 'buffer' } as any); this.snaps = []; }
+  async cut(back: number) { for (const t of [...this.tabs]) t.kill(); if (this.who.world.node) return this.who.world.node.cut(this, back); const s = this.snaps.at(-Math.min(back, this.snaps.length)); if (!s) return; if (this.rows.status !== 'open') await this.rows.open(); const all: any[] = []; for await (const [k, v] of this.rows.iterator({ snapshot: s, keyEncoding: 'buffer', valueEncoding: 'buffer' } as any)) all.push({ type: 'put', key: k, value: v }); await this.rows.clear(); await this.rows.batch(all, { keyEncoding: 'buffer', valueEncoding: 'buffer' } as any); this.snaps = []; }
+  /** The locks that somebody who lives has, or waits for. */
+  held(): string[] { return this.who.world.node ? this.who.world.node.held(this) : [...[...this.locks.names].filter(([, h]) => h.some((y) => y.mode === 'exclusive')).map(([n]) => n), ...this.locks.queue.map((q) => q.name)]; }
   get alive() { return this.tabs.filter((t) => !t.dead && t.s); }
 }
 export const PW = 'Stress-Test-Pass!x9Q', MARK = 'the-private-word-of-this-person';
@@ -119,7 +125,7 @@ export const CONTRACTS = ['a1'.repeat(32), 'b2'.repeat(32)], PLAIN = 'cc'.repeat
 export class Tab {
   box: Box; world: World; n: number; dead = false; /** So many more awaits, or at the next one of this name. */ killIn = Infinity; killAt?: { what: string; nth: number }; frozen = 0; steps = 0; s?: StartSession; joined = new Map<string, Joined>(); rows: (Recovery & { heard: number })[] = []; open: Recovery[] = []; notices: string[] = []; version: number; opening?: Promise<boolean>; death!: () => void; died = new Promise<void>((r) => { this.death = r; }); needs = 0; level: any; asked = 0; lost = false;
   constructor(box: Box, n: number) { this.box = box; this.world = box.who.world; this.n = n; this.version = box.version; box.tabs.push(this); this.world.tabs.push(this); }
-  kill(why = 'closed') { if (this.dead) return; this.dead = true; void why; this.box.locks.gone(this); this.box.tabs = this.box.tabs.filter((t) => t !== this); try { void this.s?.stop(); } catch { /* it is dead */ } this.death(); }
+  kill(why = 'closed') { if (this.dead) return; this.dead = true; void why; this.box.locks.gone(this); this.world.node?.dead(this); this.box.tabs = this.box.tabs.filter((t) => t !== this); try { void this.s?.stop(); } catch { /* it is dead */ } this.death(); }
   /** One await that reaches the outside. look: it reads nothing that can fail. */
   async do_<T>(place: string, kind: 'read' | 'write' | 'look', fn: () => T | Promise<T>, what = place): Promise<T> {
     if (here.getStore()?.tab !== this) return here.run({ tab: this }, () => this.do_(place, kind, fn, what));
@@ -159,7 +165,7 @@ export const URI = 'http://indexer.test/api/v4/graphql';
 export interface Said { at: number; tab: Tab; code: string; text: string; what: string }
 
 export class World {
-  start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; /** The next state says only what was done, so two devices that do the same come to the same state. */ alike = false; asks = 0; payments = new Map<string, Tx>(); trace = !!process.env.TRACE; /** Every fault that really happened. */ seen = new Set<string>();
+  start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; /** The next state says only what was done, so two devices that do the same come to the same state. */ alike = false; asks = 0; payments = new Map<string, Tx>(); trace = !!process.env.TRACE; node?: NodeSide; files() { return this.node?.files() ?? new Map<string, string>(); } /** Every fault that really happened. */ seen = new Set<string>();
   say(s: string) { const x = `${((now() - this.start) / 1000).toFixed(1)}s ${s}`; this.log.push(x); if (this.trace) console.log('   ', x); }
   wrong(s: string) { this.say(`WRONG ${s}`); this.bad.push(s); }
   hit(f: string, tab?: Tab) { this.seen.add(f); const p = here.getStore()?.press, k = `${p?.feature ?? '-'}|${f}`; this.hits.set(k, (this.hits.get(k) ?? 0) + 1); void tab; }
@@ -236,7 +242,7 @@ export class World {
   }
   async open(tab: Tab): Promise<StartSession> {
     const w = this, { box } = tab, who = box.who, person = who; const mine = (r: any) => { if (tab.dead) return; const t = now(); tab.open = r; for (const x of r) tab.rows.push(Object.assign(Object.create(x), { heard: t })); this.heard(tab, r); };
-    const folder = who.place === 'folder' ? box.paper.file({ live() {}, step() {} } as any, box) : undefined, env: any = {
+    const folder = who.place === 'folder' && !this.node ? box.paper.file({ live() {}, step() {} } as any, box) : undefined, env: any = {
       journal: journalOf(tab, box.journals.calls()), deployJournal: journalOf(tab, box.journals.deploys()), transferJournal: journalOf(tab, box.journals.pays()), transferTools: { paidIn: async () => [1], sameAccount },
       copies: ((c) => ({ get: (k: string) => tab.do_('copies', 'read', () => c.get(k)), kept: (k: string) => tab.do_('copies', 'read', () => c.kept(k)), put: (...a: any[]) => tab.do_('copies', 'write', () => (c.put as any)(...a)) }))(box.copies()),
       liveness: pageLiveness(box.locks.for(tab)), locks: box.locks.for(tab), levelFactory: () => new TabLevel(tab) /* as the default does: each errand opens its own */, password: () => PW, sdk: this.sdk(tab),
@@ -261,7 +267,8 @@ export class World {
       keys: { get: () => tab.do_('keys', 'read', () => box.key), set: (k: KeptKey) => tab.do_('keys', 'write', () => { box.key = k; }) }, ...(folder ? { autoFile: folder } : {}),
     };
     let s: StartSession | undefined; const need = async (n: any) => { tab.needs++; if (tab.dead || !s) return; if (n.cancel) { this.say(`${T(tab)} saves the file a request waits for`); void s.setUpBackup({ saveFile: async (f: File) => { if (!tab.dead) person.files.push({ text: await f.text(), at: now(), votes: 0 }); } }).catch((e: any) => { if (!tab.dead) this.wrong(`setUpBackup threw: ${e?.message}`); }); } };
-    s = await startCallGuard({ backup: 'first', providers: this.providers(tab), name: 'stress', indexerUri: URI, lang: 'en', wallet: this.wallet(tab) as any, onChange: mine, onBackup: (a) => { tab.notices.push(a?.code ?? '-'); }, onBackupNeeded: (n) => { void need(n); }, ...(who.place === 'store' ? { backupStore: who.shelf.for(tab) as any } : {}), ...(who.strict === undefined ? {} : { strict: who.strict }) }, env);
+    const start = this.node ? (o: any, e: any) => this.node!.open(tab, o, e) : startCallGuard;
+    s = await start({ backup: 'first', providers: this.providers(tab), name: 'stress', indexerUri: URI, lang: 'en', wallet: this.wallet(tab) as any, onChange: mine, onBackup: (a: any) => { tab.notices.push(a?.code ?? '-'); }, onBackupNeeded: (n: any) => { void need(n); }, ...(who.place === 'store' ? { backupStore: who.shelf.for(tab) as any } : {}), ...(who.strict === undefined ? {} : { strict: who.strict }) }, env);
     return s;
   }
   heard: (tab: Tab, rows: Recovery[]) => void = () => {}; deployed = new Map<string, { address: string; key: any; state: any }>();
@@ -271,5 +278,5 @@ export const T = (t: Tab) => `d${t.box.n}.${t.n}${t.dead ? '(dead)' : ''}`, CIRC
 globalThis.fetch = (async (u: any, i: any) => { const t = here.getStore()?.tab; if (!t) throw new TypeError('fetch failed: nobody asks'); return t.world.fetch(String(u), i); }) as any;
 /** BroadcastChannel of the one browser a tab is in, on the virtual clock. */
 const channels = new Map<string, Set<any>>();
-(globalThis as any).BroadcastChannel = class { onmessage: any = null; of = { tab: here.getStore()?.tab }; key: string; constructor(name: string) { this.key = `${here.getStore()?.tab?.box.n}:${name}`; let s = channels.get(this.key); if (!s) channels.set(this.key, s = new Set()); s.add(this); } postMessage(data: unknown) { for (const c of channels.get(this.key) ?? []) if (c !== this) setTimeout(() => here.run(c.of, () => c.onmessage?.({ data })), 0); /* (it runs in the tab that hears it) */ } close() { const s = channels.get(this.key); s?.delete(this); if (!s?.size) channels.delete(this.key); } };
+(globalThis as any).BroadcastChannel = class { onmessage: any = null; of = { tab: here.getStore()?.tab }; key: string; constructor(name: string) { const t = here.getStore()?.tab; this.key = `${t?.box.n}${t?.world.node ? `.${t.world.tabs.indexOf(t)}` : ''}:${name}`; /* (processes do not hear one another so) */ let s = channels.get(this.key); if (!s) channels.set(this.key, s = new Set()); s.add(this); } postMessage(data: unknown) { for (const c of channels.get(this.key) ?? []) if (c !== this) setTimeout(() => here.run(c.of, () => c.onmessage?.({ data })), 0); /* (it runs in the tab that hears it) */ } close() { const s = channels.get(this.key); s?.delete(this); if (!s?.size) channels.delete(this.key); } };
 export const newIdb = () => { const { IDBFactory } = createRequire(import.meta.url)('fake-indexeddb'); return new IDBFactory(); };

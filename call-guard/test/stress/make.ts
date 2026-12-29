@@ -19,14 +19,22 @@ export const FAULTS: Kind[] = [
   { f: 'shelf-error', ms: [3 * S, 60 * S], n: 'all', at: 'store' }, { f: 'shelf-silent', ms: [3 * S, 60 * S], n: 'all', at: 'store' }, { f: 'shelf-lost', ms: [10 * S, 60 * S], n: few, at: 'store' }, { f: 'shelf-slow', ms: [10 * S, 60 * S], n: 'all', x: [500, 8 * S], at: 'store' },
   { f: 'paper-perm', ms: [10 * S, 60 * S], n: 'all', at: 'folder' }, { f: 'paper-full', ms: [5 * S, 60 * S], n: 'all', at: 'folder' }, { f: 'paper-loses', ms: [5 * S, 30 * S], n: 'all', at: 'folder' }, { f: 'paper-hang', ms: [5 * S, 30 * S], n: 'all', at: 'folder' }, { f: 'paper-write', ms: [5 * S, 60 * S], n: 'all', at: 'folder' },
 ];
-export const HAPPENS = ['kill', 'power', 'freeze', 'clock', 'app-wipe'] as const, NAMES = [...new Set([...FAULTS.map((x) => x.f), ...HAPPENS])];
+/** Only of the disk under Node (node.ts). io-gone: the folder is away for a while (a share, a disk that was taken off). */
+const NP = ['store', 'journal', 'copies', 'locks', 'shelf', 'root'] as const;
+export const NODE_FAULTS: Kind[] = [
+  ...FAULTS.filter((x) => x.p && x.f !== 'disk-full').map((x) => ({ ...x, p: NP })), { f: 'io-emfile', ms: [20 * S, 60 * S], n: few, p: NP }, { f: 'io-emfile', ms: [1 * S, 20 * S], n: 'all', p: NP }, { f: 'io-eacces', ms: [20 * S, 60 * S], n: few, p: NP }, { f: 'io-eacces', ms: [2 * S, 30 * S], n: 'all', p: NP },
+  { f: 'io-short', ms: [20 * S, 90 * S], n: 'all', p: NP }, { f: 'io-short', ms: [20 * S, 90 * S], n: few, p: NP }, { f: 'io-gone', ms: [100, 2 * S], n: 'all' }, { f: 'io-gone', ms: [2 * S, 40 * S], n: 'all' },
+];
+export const HAPPENS = ['kill', 'power', 'freeze', 'clock', 'app-wipe'] as const, NAMES = [...new Set([...FAULTS.map((x) => x.f), ...HAPPENS])], NAMES_ = NAMES;
 /** Where a page dies: at the hand-over, right after it, at a write or a read of a place, in the middle of a proof. */
 const WHERE = ['hand over', 'answered', 'store', 'create prepared', 'put submitting', 'put submitted', 'put landed', 'put refused', 'remove', 'copies', 'shelf', 'keys', 'prove', 'wallet asked', 'fetch', 'build'];
-export interface Aim { feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
+const WHERE_NODE = ['fs journal link', 'fs journal rename', 'fs journal unlink', 'fs journal fsync', 'fs copies', 'fs copies rename', 'fs locks link', 'fs locks unlink', 'fs locks', 'fs shelf', 'fs shelf rename', 'fs root'], ON_DISK = ['io-read', 'io-write', 'io-after', 'io-emfile', 'io-eacces', 'io-short', 'io-gone', 'disk-full', 'leftover', 'power', 'kill'];
+/** What can go wrong with a program: the disk of a browser is another one. */ export const NODE_NAMES = [...new Set([...NAMES, ...NODE_FAULTS.map((x) => x.f), 'leftover'])];
+export interface Aim { node?: true; feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
 export function make(seed: number, aim: Aim = {}): Story {
-  const d = dice(seed), int = (a: number, b: number) => a + Math.floor(d() * (b - a + 1)), pick = <T>(l: readonly T[]) => l[Math.floor(d() * l.length)], chance = (p: number) => d() < p, kind = FAULTS.find((x) => x.f === aim.fault);
+  const d = dice(seed), int = (a: number, b: number) => a + Math.floor(d() * (b - a + 1)), pick = <T>(l: readonly T[]) => l[Math.floor(d() * l.length)], chance = (p: number) => d() < p, ALL = aim.node ? [...FAULTS.filter((x) => !x.p), ...NODE_FAULTS] : FAULTS, NAMES = aim.node ? NODE_NAMES : NAMES_, kind = ALL.find((x) => x.f === aim.fault);
   const devices = aim.devices ?? (chance(0.45) ? 1 : chance(0.6) ? 2 : int(3, 4)), tabs = aim.tabs ?? (chance(0.35) ? 1 : chance(0.6) ? 2 : int(3, 4)), people = devices > 1 && chance(0.2) ? 2 : 1;
-  const place = (n: number): Who['place'] => kind?.at ?? (n > 1 ? (chance(0.65) ? 'store' : 'folder') : chance(0.5) ? 'store' : chance(0.6) ? 'folder' : 'file'), who = (n: number): Who => { const p = place(n); return { place: p, devices: n, tabs, ...(chance(0.06) ? { strict: false } : {}), ...(aim.does === 'oldapp' || chance(0.12) ? { old: true as const } : {}), ...(chance(0.12) ? { idb: true as const } : {}), ...(p === 'folder' && n > 1 && chance(0.5) ? { sync: { ms: int(2, 40) * S, one: chance(0.5) } } : {}) }; };
+  const place = (n: number): Who['place'] => kind?.at ?? (n > 1 ? (chance(0.65) ? 'store' : 'folder') : chance(0.5) ? 'store' : chance(0.6) ? 'folder' : 'file'), who = (n: number): Who => { const p = place(n); return { place: p, devices: n, tabs, ...(chance(0.06) ? { strict: false } : {}), ...(aim.does === 'oldapp' || chance(0.12) ? { old: true as const } : {}), ...(chance(0.12) ? (aim.node ? { screen: true as const } : { idb: true as const }) : {}), ...(p === 'folder' && n > 1 && chance(0.5) ? { sync: { ms: int(2, 40) * S, one: chance(0.5) } } : {}) }; };
   const crowd = people === 2 ? [who(Math.ceil(devices / 2)), who(Math.max(1, Math.floor(devices / 2)))] : [who(devices)], events: Ev[] = [], all = crowd.reduce((n, p) => n + p.devices, 0), warm = chance(0.75);
   // presses come in bunches, so that they lie over one another, in all the tabs
   const bunches = int(1, 3); let t = warm ? 0 : int(0, 3) * S, n = 0; const names: { w: string; f: Feature; at: number; who: number }[] = [], whoOf = (dev: number) => { let k = 0; for (let i = 0; i < crowd.length; i++) { k += crowd[i].devices; if (dev < k) return i; } return 0; }, keyed = new Set<string>();
@@ -42,9 +50,10 @@ export function make(seed: number, aim: Aim = {}): Story {
   };
   const fault = (name: string, at: number, dev: number) => {
     const b = chance(0.5) ? -1 : int(0, tabs - 1);
-    if (name === 'kill') { const back = chance(0.5) ? int(100, 3 * S) : int(3 * S, 60 * S); events.push({ t: Math.max(0, at - int(0, 200)), d: dev, b: b < 0 ? 0 : b, k: 'kill', back, ...(chance(0.6) ? { what: pick(WHERE), nth: chance(0.7) ? 1 : int(2, 6) } : { in: int(1, 220) }) }); }
+    if (name === 'kill') { const back = chance(0.5) ? int(100, 3 * S) : int(3 * S, 60 * S); events.push({ t: Math.max(0, at - int(0, 200)), d: dev, b: b < 0 ? 0 : b, k: 'kill', back, ...(aim.node && chance(0.6) ? { what: pick(WHERE_NODE), nth: chance(0.4) ? 1 : int(2, 60) } : chance(0.6) ? { what: pick(WHERE), nth: chance(0.7) ? 1 : int(2, 6) } : { in: int(1, aim.node ? 1500 : 220) }) }); }
+    else if (name === 'leftover') events.push({ t: Math.max(0, at + int(-1 * S, 8 * S)), d: dev, b: 0, k: 'leftover', x: int(0, 999) });
     else if (name === 'power') events.push({ t: at + int(500, 40 * S), d: dev, b: 0, k: 'power', back: int(1, 10) }); else if (name === 'freeze') events.push({ t: at + int(0, 20 * S), d: dev, b: b < 0 ? 0 : b, k: 'freeze', ms: chance(0.5) ? int(1, 60) * S : int(60, 900) * S }); else if (name === 'clock') events.push({ t: at + int(0, 5 * S), d: dev, b: 0, k: 'clock', x: chance(0.5) ? pick([-1, 1]) * int(1, 60) * S : chance(0.6) ? int(1, 60) * 60 * S : -int(1, chance(0.8) ? 7 : 60) * 60 * S });
-    else if (name === 'app-wipe') { /* on a press, above */ } else { const x = pick(FAULTS.filter((y) => y.f === name)); events.push({ t: Math.max(0, at + int(-1 * S, chance(0.7) ? 500 : 12 * S)), d: chance(0.6) ? dev : -1, b, k: 'fault', f: x.f, ms: int(...x.ms), n: x.n === 'all' ? 1e9 : int(...x.n), ...(x.p ? { p: pick(x.p) } : {}), ...(x.x ? { x: int(...x.x) } : {}), ...(x.n !== 'all' && x.p && chance(0.6) ? { skip: int(1, 25) } : {}) });
+    else if (name === 'app-wipe') { /* on a press, above */ } else { const x = pick(ALL.filter((y) => y.f === name)); events.push({ t: Math.max(0, at + int(-1 * S, chance(0.7) ? 500 : 12 * S)), d: chance(0.6) ? dev : -1, b, k: 'fault', f: x.f, ms: int(...x.ms), n: x.n === 'all' ? 1e9 : int(...x.n), ...(x.p ? { p: pick(x.p) } : {}), ...(x.x ? { x: int(...x.x) } : {}), ...(x.n !== 'all' && x.p && chance(0.6) ? { skip: int(1, aim.node ? 60 : 25) } : {}) });
       // the wallet says no, or nothing, and the transaction is under way all the same, for a while
       if (/^(relay|node)-/.test(name) && chance(0.5)) events.push({ t: Math.max(0, at - 1 * S), d: -1, b: -1, k: 'fault', f: 'pool-slow', ms: 60 * S, n: int(1, 3), x: int(15, 120) * S }); }
   };
@@ -74,12 +83,12 @@ export function make(seed: number, aim: Aim = {}): Story {
     else if (crowd[here_].old) events.push({ t: Math.max(0, e.t + int(-6 * S, 9 * S)), d: all - 1 >= 0 ? crowd.slice(0, here_).reduce((n_, p) => n_ + p.devices, 0) : 0, b: 0, k: 'do', what: 'oldapp', x: d() });
     else if (others.length) events.push({ t: e.t + int(0, 25 * S), d: pick(others), b: int(0, tabs - 1), k: 'do', what: pick(['restore', 'byFile', 'takeOver'] as const), x: d() });
   };
-  const fits = (f: string) => { const at = FAULTS.find((x) => x.f === f)?.at; return !at || crowd.some((p) => p.place === at); };
+  const fits = (f: string) => { const at = ALL.find((x) => x.f === f)?.at; return !at || crowd.some((p) => p.place === at); };
   for (let b = 0; b < bunches; b++) {
-    const { at, dev } = add(b); if (b === 0 && aim.fault) fault(aim.fault, at, dev); for (let i = int(b === 0 && aim.fault ? 0 : 0, 2); i > 0; i--) { let f = pick(NAMES); while (!fits(f)) f = pick(NAMES); fault(chance(0.2) ? 'kill' : f, at, dev); }
+    const { at, dev } = add(b); if (b === 0 && aim.fault) fault(aim.fault, at, dev); for (let i = int(b === 0 && aim.fault ? 0 : 0, 2); i > 0; i--) { let f = aim.node && chance(0.5) ? pick(ON_DISK) : pick(NAMES); while (!fits(f)) f = pick(NAMES); fault(chance(0.2) ? 'kill' : f, at, dev); }
     if (b === 0 && aim.does) events.push({ t: at + int(0, 15 * S), d: dev, b: int(0, tabs - 1), k: 'do', what: aim.does as any, x: d() }); if (chance(0.45)) events.push({ t: at + int(0, 30 * S), d: chance(0.6) ? dev : int(0, all - 1), b: int(0, tabs - 1), k: 'do', what: pick(DOES.filter((x) => (x !== 'without' && x !== 'stopKeeping' && x !== 'forget' && x !== 'restoreOld') || chance(0.3))), x: d() });
     if (chance(0.6)) close(at); t += chance(0.5) ? int(1, 20) * S : int(20, 120) * S;
   }
   if (chance(0.3)) for (const e of events) if (e.k === 'press' && e.f === 'steps') e.at = 2; // steps on the contract without private state: only their own record and the envelope know of them (I383)
-  return { seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
+  return { ...(aim.node ? { node: true as const } : {}), seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
 }
