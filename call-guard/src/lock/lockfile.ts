@@ -18,7 +18,7 @@ export function writeAll(fd: number, text: string): void {
 const quiet = (f: string) => { try { rmSync(f, { force: true }); } catch { /* a leftover under a name of its own; nothing reads it */ } };
 /** I332: `text`, whole, in a new file beside `f` under a name of its own. The one way a file is written here that somebody reads: it gets its name after this. */
 export function beside(f: string, text: string, sync = true, mode = 0o666): string {
-  const tmp = `${f}.${globalThis.crypto.randomUUID()}.tmp`, fd = openSync(tmp, 'wx', mode);
+  const tmp = `${f}.${globalThis.crypto.randomUUID()}.tmp`; let fd: number; try { fd = openSync(tmp, 'wx', mode); } catch (err) { quiet(tmp); throw err; } // (I416: it may have been made all the same, and the name is nobody else's)
   try { try { writeAll(fd, text); if (sync) fsyncSync(fd); } finally { closeSync(fd); } } catch (err) { quiet(tmp); throw err; }
   return tmp;
 }

@@ -2,6 +2,7 @@
 //   node test/io.unit.ts
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
@@ -86,6 +87,12 @@ await check('I337: what the app gave to set(), create(), update() and setSigning
 // ---------------------------------------------------------------- the locks of the Node start path
 /** (A .tmp is a leftover under a name of its own: nobody reads it.) */
 const files = (dir: string) => fs.readdirSync(path.join(dir, 'q')).filter((f) => !f.endsWith('.tmp'));
+await check('I416: a file is made and an error comes back all the same: no half made name stays, one that does holds nobody up, and one of long ago goes at the next start', async () => {
+  const dir = tempDir('io-'), q = path.join(dir, 'q'), run = 'a'.repeat(32), who = { me: async () => run, isGone: async () => false }, locks = locksIn(dir, who), got = () => locks.request('x', {}, async () => 'in'), tmps = () => fs.readdirSync(q).filter((f) => f.endsWith('.tmp')); await got();
+  let n = 0; await with_('openSync', (real) => (f: any, ...a: any[]) => { const fd = real(f, ...a); if (String(f).endsWith('.tmp') && !n++) { fs.closeSync(fd); throw EIO('open'); } return fd; }, async () => { await got().catch(() => {}); }); assert.ok(n > 0); assert.deepEqual(tmps(), []);
+  const lock = createHash('sha256').update('x').digest('hex').slice(0, 32), name = (i: number) => path.join(q, `${lock}.${String(1e12 - i).padStart(14, '0')}.exclusive.${run}.${'b'.repeat(32)}.${i}.tmp`); for (const i of [1, 2]) fs.writeFileSync(name(i), '{}'); assert.equal(await Promise.race([got(), wait(3_000).then(() => 'waits')]), 'in');
+  const t = new Date(Date.now() - 2 * 86_400_000); fs.utimesSync(name(1), t, t); locksIn(dir, who); assert.deepEqual(tmps(), [path.basename(name(2))]);
+});
 await check('I338: the folder of the locks is away while one is let go: its file is taken away when the folder is back, and the next one gets the lock', async () => {
   const dir = path.join(tempDir('io-'), 'locks'), away = `${dir}-away`, l = locksIn(dir, { me: async () => '1'.repeat(32), isGone: async () => false });
   await l.request('a', { mode: 'exclusive' }, async () => { fs.renameSync(dir, away); }); fs.renameSync(away, dir); assert.equal(files(dir).length, 1); await wait(600); assert.deepEqual(files(dir), []);
