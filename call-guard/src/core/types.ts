@@ -111,6 +111,7 @@ export interface JournalEntry {
   cancelled?: string;      // I54: ISO time a person stopped this call before anything was handed over (only ever on 'reserved' / 'built'). From then on it can never be handed over; whoever runs it lets go, and the entry goes
   result?: RecordedResult; // I55: what the circuit returned, journaled with the candidate state ('built') and kept on the marker of a landed call until it is told. PRIVATE like nextPrivateState: never in EntryInfo, events, errors or the support bundle; only guard.circuitResult() gives it. Absent: open() without it
   createdAt: string;
+  pressedAt?: string;      // I372: ISO time the press that made this call began, by this device's clock, when that was before createdAt: it waited (a call before it, a slow store). Only what a person is told goes by it
   updatedAt: string;
 }
 
@@ -131,7 +132,7 @@ export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner'
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   const out: Record<string, unknown> = {};
-  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
+  for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'pressedAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
   if (e.carriedTx) out.carried = true;

@@ -167,6 +167,9 @@
           "createdAt": {
             "type": "string"
           },
+          "pressedAt": {
+            "type": "string"
+          },
           "updatedAt": {
             "type": "string"
           },

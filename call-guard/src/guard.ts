@@ -370,6 +370,8 @@ export interface OpenSpec {
   req?: string;
   /** Only with phase 'submitted' (I144): when the carried request was made (JournalEntry.createdAt; default now). */
   createdAt?: string;
+  /** Only with phase 'submitted' (I372): JournalEntry.pressedAt of the carried entry. */
+  pressedAt?: string;
   /**
    * 'submitting' (default: the bytes go next) or 'submitted' (a carried entry whose tx was already sent). I42 ③:
    * 'submitted' needs prevHash or prevPrivateState (the state the carried call was built on); without either it is
@@ -2237,6 +2239,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       key, id: globalThis.crypto.randomUUID(), contractAddress, privateStateId, circuitId, phase: 'reserved', network, ...originField(here), ...(Number.isSafeInteger(here.height) ? { since: here.height } : {}),
       ...(scope !== undefined ? { scope } : {}), era: eraNow(), ...(req !== undefined ? { req } : {}), mayCancel: true, owner: live.me(), createdAt: iso(), updatedAt: iso(),
     };
+    if (past.pressed && past.pressed.at < Date.parse(entry.createdAt)) entry.pressedAt = new Date(past.pressed.at).toISOString(); // I372
     const waited = past.waits?.take() ?? 0, taken = clock.mono(); // I343: from here on every wait has a limit, or the row of untilHandOver()
     if (privateStateId === '') await bringHere(key, contractAddress, request, held);
     await legacyBlocks(contractAddress, privateStateId, request, request);
@@ -3112,6 +3115,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           ...(none ? {} : { nextPrivateState: nextState }), txIds: ids as string[], ttl, ...(req !== undefined ? { req } : {}), ...(spec.result !== undefined ? { result: takeResult(spec.result) } : {}),
           ...(spec.fallibleIn?.length ? { fallibleIn: [...spec.fallibleIn] } : {}), ...(refused !== undefined ? { refused: new Date(refused).toISOString(), ...(refusedBy ? { refusedBy } : {}), ...(taken ? { noResend: new Date(refused).toISOString() } : {}) } : {}), ...(wentPast?.length ? { passedRefused: [...wentPast] } : {}), ...(spec.tx !== undefined ? { carriedTx: spec.tx } : {}),
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
+          ...(phase === 'submitted' && validTtl(spec.pressedAt) ? { pressedAt: new Date(spec.pressedAt!).toISOString() } : {}), // I372
           ...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}), // I250: it goes after this moment, whatever the clock of this device says
           ...(phase === 'submitted' && spec.createdAt === undefined ? { since: new Date(Math.min(Date.parse(ttl), Date.now()) - 2 * 3_600_000).toISOString() } : {}), // I250: it went at a time nobody named
         };

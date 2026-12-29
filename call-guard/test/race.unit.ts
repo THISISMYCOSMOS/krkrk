@@ -195,5 +195,24 @@ for (const row of ROWS) test(`a page listens to its window as often as when it w
   } finally { Object.assign(g, { addEventListener: add, removeEventListener: rem }); }
 });
 
+// ---------------------------------------------------------------- I372
+const clockOf = (iso: string) => new Date(iso).toTimeString().slice(0, 8);
+test('I372: a press that waited is told of by the time it was pressed, here and on the device its entry is carried to', async () => {
+  const w = bare(), a = w.page(), before = a.log.press(); await wait(31_000); assert.ok((await w.press(a, before)).e);
+  const [e] = (await w.j.list()).entries, at = new Date(before.at).toISOString(); assert.equal(e.pressedAt, at); assert.ok(Date.parse(e.createdAt) - before.at >= 31_000);
+  const v = bare(), b = v.page(); await b.open({ phase: 'submitted', id: e.id, contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', txIds: e.txIds, ttl: e.ttl, era: 'v9', prevHash: e.prevHash, nextPrivateState: e.nextPrivateState, createdAt: e.createdAt, pressedAt: e.pressedAt } as any);
+  const [x] = await b.reconcile(); assert.deepEqual([x.entry!.pressedAt, x.entry!.createdAt], [at, e.createdAt]);
+});
+test('I372: one the wallet refused and that landed after all, found by the press of another request: both rows name it by the time it was pressed', async () => {
+  const x = await begin('call'), { w } = x; w.later(); x.f.relayed = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.calm();
+  const j = x.p.d.journal, [e] = (await j.list()).entries, at = new Date(Date.parse(e.createdAt) - 31_000).toISOString(); await j.put({ ...e, pressedAt: at }); block(w.io); w.later(false);
+  const r: any = await x.a.press(w, x.p, 2); assert.equal(r.advice.code, 'refused-landed', codeOf(r)); assert.equal(r.earlier.pressedAt, at); assert.ok(r.earlier.advice.text.includes(clockOf(at)), r.earlier.advice.text);
+  await x.again(); const row = x.p.s.recovered.find((y) => y.circuitId)!; assert.ok(row, 'its row'); assert.equal(row.pressedAt, at); assert.ok(row.advice.text.includes(clockOf(at)), row.advice.text); w.stop();
+});
+test('I372: a payment that waited for a slow store is told of by the time it was pressed', async () => {
+  const x = await begin('pay'), { w } = x, { pays } = x.p.d; w.later(); const real = pays.list.bind(pays); let first = true; pays.list = async () => { if (first) { first = false; await wait(3_000); } return real(); }; /* (a slow store) */ const t0 = Date.now(), r: any = await x.press(); assert.equal(r.ok, false, codeOf(r));
+  await x.again(); const rows = await x.p.s.recover(), row = rows.find((y) => y.payment)!; assert.ok(row, 'its row'); assert.ok(Math.abs(Date.parse(row.pressedAt!) - t0) < 500, `${row.pressedAt} for ${new Date(t0).toISOString()}`); w.stop();
+});
+
 let failed = 0; for (const [name, f] of tests) try { await f(); console.log(`ok   ${name}`); } catch (e: any) { failed++; console.log(`FAIL ${name}\n     ${String(e.message ?? e).split('\n').slice(0, 12).join('\n     ')}`); if (process.env.TRACE) console.log(e.stack, e.cause?.stack ?? ''); }
 console.log(`race: ${tests.length - failed} of ${tests.length}`); process.exit(failed || !tests.length ? 1 : 0);

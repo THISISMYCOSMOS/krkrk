@@ -251,7 +251,7 @@ export function createTransfers(d: TransferDeps) {
   }
 
   // ---- transfer()
-  async function run(spec: { paymentId: string; outputs: TransferOutput[] }, journal: JournalStore, address: string, w?: Waits): Promise<TransferOutcome> {
+  async function run(spec: { paymentId: string; outputs: TransferOutput[] }, journal: JournalStore, address: string, pressedAt: string, w?: Waits): Promise<TransferOutcome> {
     const { paymentId, outputs } = spec, key = keyAt(address), g = guardOf(journal);
     const no = (r: { advice: Advice; sendAgain: boolean }, error: unknown, txId?: string): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error, ...(txId ? { txId } : {}) });
     const paid = (p: Payment): No => ({ ...no({ advice: paymentAdvice('saved', ctx, 'payAlready'), sendAgain: false }, named('PaidBeforeError', `the payment with this paymentId is on chain already (${p.done}); this one was not sent`), p.done), status: 'already-done' });
@@ -286,7 +286,7 @@ export function createTransfers(d: TransferDeps) {
         await vault.update<Payment>(address, PAYMENT, (p) => {
           // cancelled meanwhile, or another device's record came in: that one counts (I183: only what is written here is handed over)
           if (over || H(p) !== H(was)) throw new NotSentError('call-guard/start: this press has ended, or the record of this payment changed; not sent');
-          return on ? p! : { v: 1, paymentId, outputs, at: entry.createdAt, going: { id: entry.id, tx: info.hex, ...facts.get(f)! } };
+          return on ? p! : { v: 1, paymentId, outputs, at: pressedAt /* I372 */, going: { id: entry.id, tx: info.hex, ...facts.get(f)! } };
         });
       };
       /** The very last thing before the wallet has it. Not written: it does not go, or the next start would say that it never went (and another device's record would count, yields()). */
@@ -324,7 +324,7 @@ export function createTransfers(d: TransferDeps) {
     yields: async (address: string, here: unknown): Promise<boolean> => { const p = here as Payment | null; return p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id; },
     async transfer(spec: TransferSpec, w?: Waits): Promise<TransferOutcome> {
       check(spec);
-      const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address);
+      const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address), pressedAt = new Date().toISOString();
       const stop = (r: { advice: Advice; sendAgain: boolean }, error: unknown): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error });
       const mine = !making.has(key);
       try {
@@ -333,7 +333,7 @@ export function createTransfers(d: TransferDeps) {
         return await d.during(() => alone(key, async (lock) => {
           if (!lock) return stop({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, elsewhereError('this payment is being made right now (this page or another tab); this press sent nothing', 'PaymentOpenError'));
           making.add(key); waiting = waiting.filter((r) => r.key !== key);
-          return run({ paymentId, outputs }, journal, address, w);
+          return run({ paymentId, outputs }, journal, address, pressedAt, w);
         }));
       } catch (error) { return stop(adviceForPaymentError(new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }), ctx), error); }
       finally {

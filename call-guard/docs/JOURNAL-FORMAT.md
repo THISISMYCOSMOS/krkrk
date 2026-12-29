@@ -2,7 +2,7 @@
 
 이 문서는 call-guard가 호출마다 남기는 일지 항목의 구조와 저장 방식을 적어요. 기준은 코드예요: 항목 필드는 `src/core/types.ts`의 `JournalEntry`, 암호화 봉투는 `src/core/seal.ts`, 저장소는 `src/journal/file.ts`(Node)·`src/journal/indexeddb.ts`(브라우저)·`src/journal/memory.ts`(시험용)예요. 코드와 이 문서가 다르면 코드가 맞고, 이 문서를 고쳐야 해요.
 
-지금은 33필드예요(I250에서 `since`를 더함; 그 앞 32필드는 I152에서 `carriedTx`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 다른 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
+지금은 34필드예요(I372에서 `pressedAt`을 더함; 그 앞 33필드는 I250에서 `since`를 더함; 그 앞 32필드는 I152에서 `carriedTx`를 더함; 그 앞 31필드는 I110에서 `refusedBy`를 더함; 그 앞 30필드는 X2에서 `mayCancel`·`cancelled`·`result`를 더함). 앞선 기록: 27필드(R7에서 `req`를 더하고 `landed`·`refused`·`noResend`의 뜻을 넓힘; 다른 판과 섞어 쓰기는 2절 끝). 앞선 기록: 26필드(R5 `8e7bd6a`에서 `noResend`를 더함, 판 번호는 0.1.1-rc3 그대로). 앞선 기록: B 묶음 `3d364e0`(판 번호는 그때 0.1.1-rc1)에서 `era`를 더해 17필드예요. 앞선 대조: 0.1.0(코드는 0.1.0-rc5와 같음, `35958af` 위의 커밋, 16필드), `97965a6`(rc4에서 `scope`까지 16필드). Fable 검토 G 고침(`39b1e63`)은 필드를 바꾸지 않았어요(`JournalEntry` 그대로, 17필드). 새 `reason`은 결과·오류·사건에만 붙고 일지에는 적지 않아요. 바뀐 것은 `open()`이 무엇을 받아 적는지예요(아래 `era`, `ttl`, 3절).
 
 ## 1. 한눈에
 
@@ -49,6 +49,7 @@
 | `cancelled` | `string?` | 넘기기 전에 사람이 그만뒀을 때 | 그만둔 시각(ISO, I54, X2). `reserved`·`built`에만 있고, 지워지지 않고, 있으면 `submitting`으로 갈 수 없어요. 정리는 주인이 살아 있어도 `dropped`(보낸 적 없음)예요. |
 | `result` | `{ value? } \| { lost }`? | built | 회로가 돌려준 값(I55, X2). `{}`는 아무것도 안 돌려줌, `{ value }`는 그 값(`encode()`), `{ lost }`는 일지가 그대로 담지 못하는 값이었다는 것과 그 자리·종류(값과 열쇠 이름은 없음). 새 상태와 함께 한 번 적고 바뀌지 않아요. **비공개**: 봉투 안에만 있어요. `landed` 표시에도 남아요. 없으면 `result` 없는 `open()`이 적은 것이에요. |
 | `createdAt` | `string` | reserved | 항목을 만든 시각(ISO, 기기 시계). 목록 정렬에만 써요. |
+| `pressedAt` | `string?` | reserved | 누른 시각(ISO, 기기 시계, I372). 누름이 앞 요청이나 느린 저장소를 기다려 `createdAt`보다 앞설 때만 적어요. 사람에게 어느 요청인지 말할 때만 쓰고 판정에는 안 써요. |
 | `updatedAt` | `string` | 쓸 때마다 | 마지막으로 다시 쓴 시각(ISO, 기기 시계). Node에서 제출 전 항목이 `maxBuildMs`(기본 30분)보다 오래되면 주인이 버린 것으로 봐요. |
 
 `Owner`의 필드:
@@ -205,6 +206,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `landed` | 있음 | 예 |
 | `req` | 있음 | 예(열린 호출만, I144) |
 | `createdAt` | 있음 | 예 |
+| `pressedAt` | 있음 | 예 |
 | `updatedAt` | 있음 | 예 |
 
 27개 대 27개, 빠진 것과 더한 것 없음(R7에서 다시 셈).

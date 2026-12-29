@@ -19,7 +19,7 @@ const entryInfoSchema = {
     // I35 (S8): a refused call that a later one went past: the slot it was moved out of, the later call's id, and (on the later
     // call) the ids it went past. Without them a 'double-landing' cannot be explained from a bundle. (`req`, I50, never goes in.)
     slot: str, passedBy: str, passedRefused: { type: 'array', items: str },
-    createdAt: str, updatedAt: str,
+    createdAt: str, pressedAt: str, updatedAt: str,
     txIds: { type: 'array', items: str },
     owner: { type: 'object', additionalProperties: false, properties: { pid: { type: 'number' }, host: str, run: str } },
   },

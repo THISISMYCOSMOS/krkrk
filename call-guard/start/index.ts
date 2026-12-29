@@ -731,7 +731,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (deploys.mine(r)) return deploys.view(r);
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
     const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
-    const pressedAt = r.entry?.createdAt;
+    const pressedAt = r.entry?.pressedAt ?? r.entry?.createdAt; // I372
     return withResult<Recovery>({ key: r.key, ...(r.entry?.circuitId ? { circuitId: r.entry.circuitId } : {}), ...(pressedAt ? { pressedAt } : {}), outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice: here ? advice : aboutWhen(advice, pressedAt, lang),
       ...(advice.code === 'restore-unfinished' ? {} : ending(r)),
       ...((r.reason === 'refused-landed' || r.reason === 'landed-untold') && r.journal !== 'removed' && r.entry ? { acknowledge: async () => { others.acked(r.entry!.id); try { await guard.acknowledge(r.key, { id: r.entry!.id }); } catch { /* held by another tab: shown again, and the next press stops once */ } } } : {}) }, r);
@@ -749,7 +749,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const overtaken = (x: News['gone'][number], rs: SettleResult[]) => rs.some((r) => r.outcome === 'stored' && r.entry !== undefined && sameSlot(x, r) && (x.before ? !x.before.includes(r.entry.id) : r.entry.createdAt > x.r.entry!.createdAt));
   let owedNews: News['gone'] = []; // I346: what could not be written down (its journal entry is gone already): written at the next look
   const keepNews = async (rs: SettleResult[]): Promise<News['gone']> => {
-    const what = ({ id, key, contractAddress, privateStateId, circuitId, createdAt, scope }: NonNullable<SettleResult['entry']>) => ({ id, key, contractAddress, privateStateId, circuitId, createdAt, ...(scope !== undefined ? { scope } : {}) });
+    const what = ({ id, key, contractAddress, privateStateId, circuitId, createdAt, pressedAt, scope }: NonNullable<SettleResult['entry']>) => ({ id, key, contractAddress, privateStateId, circuitId, createdAt, ...(pressedAt !== undefined ? { pressedAt } : {}), ...(scope !== undefined ? { scope } : {}) });
     const add: News['gone'] = [...owedNews, ...rs.filter(isNews).filter((r) => !owedNews.some((x) => x.r.entry!.id === r.entry!.id)).map((r) => ({ r: { key: r.key, entry: what(r.entry!), outcome: r.outcome, detail: r.detail, ms: 0, journal: 'removed', ...(r.reason !== undefined ? { reason: r.reason } : {}) } as SettleResult, ...(deploys.mine(r) ? { deploy: true as const } : {}) })).map((x) => ({ ...x, before: rs.filter((r) => r.outcome === 'stored' && r.entry !== undefined && (sameSlot(x, r) || (!x.deploy && !deploys.mine(r) && r.entry.contractAddress === x.r.entry!.contractAddress && r.entry.privateStateId === x.r.entry!.privateStateId))).map((r) => r.entry!.id) }))].filter((x) => !overtaken(x, rs)); owedNews = add;
     const kept = await vault.record<News>('news', (n) => { const more = add.filter((x) => !n?.gone.some((y) => y.r.entry!.id === x.r.entry!.id)), gone = [...(n?.gone ?? []), ...more].filter((x) => !overtaken(x, rs)); return more.length || gone.length !== (n?.gone.length ?? 0) ? { v: 1, gone: gone.slice(-20) } : undefined; }).then((k) => { owedNews = owedNews.filter((x) => !add.includes(x)); return k; }, () => null);
     const all = kept?.gone ?? add; for (const x of all) if (x.before) afterWhat.set(x.r.entry!.id, x.before); return all;
@@ -808,7 +808,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const beside = (x: SettleResult | undefined, ok = false) => {
     if (!x) return {};
     const r = view(x, true); if (ok) heard.add(nameOf(view(x), x)); // said with this result: onChange does not say it again
-    return { earlier: withResult({ ...r, ...adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key), ok) }, x) };
+    const said = adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key), ok);
+    return { earlier: withResult({ ...r, ...said, ...(x.sameRequest === true ? {} : { advice: aboutWhen(said.advice, r.pressedAt, lang) }) }, x) }; // I372: another request than the one just pressed: which one
   };
   // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
   // journal on this device is looked at until that request is out of it (nothing goes over the network for this).
