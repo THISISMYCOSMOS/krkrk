@@ -293,14 +293,14 @@ const MUTATIONS: Mutation[] = [
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
-  // I460-I462: what the documents and the messages say
-  one('GE1', 'I460', '손으로 받는 자리에서 보통 호출도 파일을 기다림: 문서가 말하는 것과 다름', ['test/sentences.unit.ts'], B, "if (!byItself && !must) return;", ""),
-  one('GE2', 'I460', '문서가 비공개 데이터가 없는 계약은 백업을 기다리지 않는다고 말함', ['test/sentences.unit.ts'], 'docs/START.md', "비공개 데이터가 없는 계약도 같아요.", "비공개 데이터가 없는 계약은 기다리지 않아요."),
-  one('GE3', 'I460', '문서가 첫 요청은 그것을 담은 파일을 받아야 나간다고 말함', ['test/sentences.unit.ts'], 'docs/START.md', "보통 호출은 첫 호출도 누르기 전에 받은 파일만 있으면 나가요", "계약마다 첫 요청, 그리고 보통 호출은 그것을 담은 파일을 받아야 나가요"),
-  one('GE4', 'I461', '지원 묶음에 인덱서 주소의 로그인이 들어감', ['test/support.unit.ts'], 'support/schema.ts', "{ indexer: plainAddresses(i.network.indexer) }", "{ indexer: i.network.indexer }"),
-  one('GE5', 'I461', '지원 묶음의 오류 문장에 인덱서 주소의 로그인이 들어감', ['test/support.unit.ts'], 'support/bundle.ts', "plainAddresses(String((e as Error)?.message ?? e))", "String((e as Error)?.message ?? e)"),
-  one('GE6', 'I461', '따옴표가 든 비밀번호를 묶음에서 못 찾음', ['test/support.unit.ts'], 'support/schema.ts', " || text.includes(JSON.stringify(s).slice(1, -1))", ""),
-  one('GE7', 'I462', '다른 판이 쓴 일지를 비밀번호가 틀렸다고 말함', ['test/format.unit.ts a journal entry'], 'src/core/types.ts', "form = why.startsWith('codec: written')", "form = false as boolean"),
+  // I495-I497: what the documents and the messages say
+  one('GE1', 'I495', '손으로 받는 자리에서 보통 호출도 파일을 기다림: 문서가 말하는 것과 다름', ['test/sentences.unit.ts'], B, "if (!byItself && !must) return;", ""),
+  one('GE2', 'I495', '문서가 비공개 데이터가 없는 계약은 백업을 기다리지 않는다고 말함', ['test/sentences.unit.ts'], 'docs/START.md', "비공개 데이터가 없는 계약도 같아요.", "비공개 데이터가 없는 계약은 기다리지 않아요."),
+  one('GE3', 'I495', '문서가 첫 요청은 그것을 담은 파일을 받아야 나간다고 말함', ['test/sentences.unit.ts'], 'docs/START.md', "보통 호출은 첫 호출도 누르기 전에 받은 파일만 있으면 나가요", "계약마다 첫 요청, 그리고 보통 호출은 그것을 담은 파일을 받아야 나가요"),
+  one('GE4', 'I496', '지원 묶음에 인덱서 주소의 로그인이 들어감', ['test/support.unit.ts'], 'support/schema.ts', "{ indexer: plainAddresses(i.network.indexer) }", "{ indexer: i.network.indexer }"),
+  one('GE5', 'I496', '지원 묶음의 오류 문장에 인덱서 주소의 로그인이 들어감', ['test/support.unit.ts'], 'support/bundle.ts', "plainAddresses(String((e as Error)?.message ?? e))", "String((e as Error)?.message ?? e)"),
+  one('GE6', 'I496', '따옴표가 든 비밀번호를 묶음에서 못 찾음', ['test/support.unit.ts'], 'support/schema.ts', " || text.includes(JSON.stringify(s).slice(1, -1))", ""),
+  one('GE7', 'I497', '다른 판이 쓴 일지를 비밀번호가 틀렸다고 말함', ['test/format.unit.ts a journal entry'], 'src/core/types.ts', "form = why.startsWith('codec: written')", "form = false as boolean"),
   one('GE8', 'I432', '답 없는 데이터베이스를 두고 시크릿 창이 아닌 창에서 열라고 함', ['test/lockend.unit.ts I432'], AD, "x?.silent === true", "x?.silent === 1"),
 ];
 
