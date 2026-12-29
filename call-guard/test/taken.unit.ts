@@ -107,10 +107,10 @@ class Odd { a = 1; }
   const w = world(); w.result = () => new Odd(); const g = await taken(w); await PAST['ended before it was sent'](w, g); const { e } = await g.press(); assert.ok(e instanceof PendingCallError && e.settled?.outcome === 'stored' && e.settled.sameRequest === true, String(e)); assert.deepEqual([w.made(), w.done(), w.state.total], [1, 1, 1n]);
   ok(`${Object.keys(scenes).length} ways it cannot go again: held; without its return value it goes, and the press says it is done`);
 }
-{ // what the wallet refused each time, and what the node refused, is gone past as before: a new transaction once the window is over
-  const w = world(); const g = w.guard(); w.wallet = 'locked'; assert.ok(wasRefused((await g.press()).e)); assert.ok(wasRefused((await g.press()).e), 'and once more (I170)'); w.wallet = 'ok'; await PAST['ended before it was sent'](w, g); w.skew += W; const { v } = await g.press(); assert.deepEqual([w.made(), w.done(), v?.txId === 'ab0001'], [2, 1, false], 'refused twice, told twice');
+{ // what the wallet refused each time goes on with its own bytes (I402); what the node refused is gone past as before
+  const w = world(); const g = w.guard(); w.wallet = 'locked'; assert.ok(wasRefused((await g.press()).e)); assert.ok(wasRefused((await g.press()).e), 'and once more (I170)'); w.wallet = 'ok'; await PAST['ended before it was sent'](w, g); w.skew += W; const { v } = await g.press(); assert.deepEqual([w.made(), w.done(), v?.txId === 'ab0001', new Set(w.sent).has('ab0001')], [1, 1, true, true], 'refused twice, told twice: its own bytes, from aside too (I402)');
   const x = world(); const h = await taken(x, x.guard(), 'gone'); x.onSubmit = () => { x.wallet = x.sent.length === 3 ? 'node' : 'ok'; }; const r = await h.press(); assert.ok(r.v, String(r.e)); assert.deepEqual([x.sent, x.made(), x.done()], [['ab0001', 'ab0001', 'ab0001', 'ab0002'], 2, 1], 'sent on, and the node will not take these bytes');
-  ok('refused at every hand-over, or by the node: a new transaction as before');
+  ok('refused at every hand-over: the same transaction (I402); by the node: a new one as before');
 }
 { // the one that had gone past it was refused, and the wallet had it all the same: both land. Their next states are equal, so only the marks tell: never "already saved" in silence (S8)
   for (const order of [['ab0001', 'ab0002'], ['ab0002', 'ab0001']]) { const w = world(); const g = await taken(w); w.wallet = 'relays'; assert.ok(wasRefused((await g.press(['no'])).e)); w.wallet = 'takes'; const p = await g.press(); assert.ok(p.e?.settled?.sameRequest, String(p.e));

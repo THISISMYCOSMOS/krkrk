@@ -59,7 +59,7 @@ async function pieces(f: string, at: string, hooks: Hooks) {
   const store: any = { forContract: () => ({ get: async () => (existsSync(state) ? JSON.parse(readFileSync(state, 'utf8')) : { votes: 0, secret: 'mine' }), set: async (_: string, v: any) => { writeFileSync(state, JSON.stringify(v)); } }), setContractAddress() {} };
   const names: Record<string, unknown> = {
     ...core, FileJournalStore: class extends core.FileJournalStore { constructor(_dir: string, pw: string) { super(path.join(at, 'journal'), pw); } },
-    createCallGuard: (_: any, o: any) => { assert.equal(typeof o.indexerUri, 'string'); return core.createCallGuard({ ...fakeProviders(io, hooks), privateStateProvider: store } as any, { ...o, indexerUri: undefined, chain: chainOf(io), sdk: sdkOf(io, hooks), waitMs: 200, pollMs: 2, ttlMarginMs: 1_000, refusedSettleMs: 5 } as any); },
+    createCallGuard: (_: any, o: any) => { assert.equal(typeof o.indexerUri, 'string'); return core.createCallGuard({ ...fakeProviders(io, hooks), privateStateProvider: store } as any, { ...o, indexerUri: undefined, chain: chainOf(io), sdk: sdkOf(io, hooks), waitMs: 200, pollMs: 2, ttlMarginMs: 1_000, refusedSettleMs: 0 /* (a new transaction after a refusal: I402 sends the first one's bytes else) */ } as any); },
     password: PW, compiledContract: {}, contractAddress: ADDR, circuitId: 'reveal', privateStateId: 'voter', args: [1n], log: () => {}, ...Object.fromEntries(SHOWS.map((x) => [x, () => { showed.push(x); }])),
   };
   await new Fn(...Object.keys(names), js(body).replace(/const providers = \{[^\n]*\n/, "const providers = { walletProvider: { getCoinPublicKey: () => 'c0'.repeat(32) } };\n"))(...Object.values(names));

@@ -70,18 +70,21 @@ for (const where of ['the same tab', 'after a reload'] as const) {
   const y = world(); const i = await refused(y, 'relayed'); const late = await i.press(); y.land('ab0001'); assert.ok(late.v); await i.reconcile(); assert.deepEqual([y.books(), await y.entries()], [[1, 1], []]);
   ok('it had been relayed after all, and lands before, during or after the press: applied once, stored once');
 }
-{ // refused again and again: told as the first time, and the same bytes each time while the window runs; past it a new transaction (a wallet may never take these bytes)
+{ // refused again and again: told as the first time, and the same bytes each time, until their time is over (I402)
   const w = world(); const g = await refused(w);
   for (let i = 0; i < 5; i++) { w.wallet = 'locked'; const { e } = await g.press(); assert.ok(wasRefused(e) && !wasNotSent(e), String(e)); assert.equal(e.refusedEntry.id, (await w.entries())[0].id); assert.match(String(e.cause.message), /locked/); const [x] = await w.entries(); assert.deepEqual([typeof x.refused, x.noResend, x.resent, x.key], ['string', undefined, i + 1, K], 'told each time, never taken in between (I174)'); }
   assert.deepEqual([[...new Set(w.sent)], w.sent.length, w.builds, w.books()], [['ab0001'], 6, 1, [0, 0]]);
-  w.skew += W; w.slept = 0; w.wallet = 'ok'; const { v } = await g.press(); assert.deepEqual([v?.txId, w.slept, w.books(), (await w.entries()).map((x) => [x.key, x.passedBy !== undefined])], ['ab0002', 0, [1, 1], [[sideKey(K, (await w.entries())[0].id), true]]]);
-  ok('refused 6 times: 6 x "refused", one transaction; the window over: a new one, the old one aside');
+  // I402: past the window as well, and one that the wallet had relayed all the same lands whenever it likes: once
+  w.skew += W; w.wallet = 'relayed'; assert.ok(wasRefused((await g.press()).e)); w.skew += 5 * W; w.slept = 0; w.wallet = 'ok'; const { v } = await g.press(); w.land('ab0001'); await g.reconcile();
+  assert.deepEqual([v?.txId, w.slept, w.builds, w.books(), await w.entries()], ['ab0001', 0, 1, [1, 1], []], 'it went as a second transaction');
+  // its time is over: it can land no more, and a new one goes
+  const x = world(); const h = await refused(x); x.skew += 3_600_000; const r = await h.press(); assert.deepEqual([r.v?.txId, x.books()], ['ab0002', [1, 1]]);
+  ok('refused 7 times, some of them long after the window: one transaction, done once (I402); its time over: a new one');
 }
 { // whatever is not clearly this request, or cannot be done with the same bytes, goes the way it went: aside, the window, a new transaction
   const scenes: Record<string, { args?: unknown; circuit?: string; extra?: Record<string, unknown>; before?: (w: World) => void | Promise<void>; wait: boolean; refuse?: (w: World) => Promise<any> }> = {
     'other arguments': { args: ['no'], wait: true }, 'another circuit': { circuit: 'reveal', wait: true }, 'arguments that cannot be compared': { args: [new Date(0)], wait: true },
     'without holdUntold': { extra: { holdUntold: false }, wait: true }, 'no window': { extra: { refusedSettleMs: 0 }, wait: false },
-    'the window is over': { before: (w) => { w.skew += W; }, wait: false },
     'the stored state changed meanwhile': { before: (w) => { w.state = { total: 0n, note: 'changed by the app' }; }, wait: true },
     'a return value the journal could not carry': { refuse: async (w) => { w.result = () => ({ a: undefined }); const g = await refused(w); w.result = () => 1; return g; }, wait: true },
     'an SDK that cannot read bytes back': { refuse: async (w) => { const g = await refused(w); const [x] = await w.entries(); await w.j.put({ ...x, tx: undefined }); return g; }, wait: true },

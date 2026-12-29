@@ -1746,7 +1746,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (r.outcome === 'stored') throw new RefusedCallLandedError(s, x);
       // I37: one written for another ledger era stays in the way (this era's code may not see it land)
       if (r.outcome === 'pending' && eraOf(s) === ERA && (r.reason === 'refused-until-ttl' || r.reason === 'fail-entirely-until-ttl')) {
-        if (!tookOnce(s) || x.sameRequest === false) keys.push(s.key);
+        if (x.sameRequest === false || (!tookOnce(s) && !(await canTakeBack(s, x, past)))) keys.push(s.key); // (I402: this very request, and its bytes can go: they do, not a new transaction)
         else if (x.sameRequest === true) past.twins.unshift({ s, x }); else past.twins.push({ s, x }); // (one that can be sent on comes first)
         continue;
       }
@@ -1972,8 +1972,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * wallet refused to send this call, and the person presses that very request again while the window still runs. A NEW
    * transaction has to wait it out (recheckAside: the first may have been relayed all the same, and both would land). The SAME
    * bytes have not: they carry the same transaction ids, and the ledger applies one id once, so whichever copy arrives, and
-   * whenever, it is done once. So they go again now, and this press ends with their result. Only then: past the window a
-   * new transaction is as fast, and it is built on what the chain shows by now. One durable write takes the refusal back and
+   * whenever, it is done once. So they go again now, and this press ends with their result. I402: past the window too, until their TTL:
+   * a wallet that says "refused" and relays them all the same may do so later than any window. One durable write takes the refusal back and
    * counts the send (I13): from there it is a sent call like any other (cut off, refused again, silent: I47 / I49).
    * Not for one the node refused (I110), arguments that are not known to be the same (I50), a stored state that is no longer the
    * one it was built on, a return value the journal could not carry, a deployment, or without holdUntold (another tab
@@ -1984,7 +1984,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const hasResult = (e: JournalEntry) => !!e.result && e.result.lost === undefined;
   async function canTakeBack(other: JournalEntry, was: SettleResult, past: Past): Promise<boolean> {
     if (past.began === undefined || !holdUntold || !other.tx || was.reason !== 'refused-until-ttl' || was.sameRequest !== true || byNode(other) || (!hasResult(other) && !tookOnce(other))) return false;
-    if (!tookOnce(other) && settleLeft(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime(), refusedSettleMs) <= 0) return false;
+    if (!tookOnce(other) && !(refusedSettleMs > 0 && new Date(was.chainTime ?? NaN).getTime() < Date.parse(other.ttl!))) return false; // I402
     if (stateless(other)) return true;
     const st = await readStored(other, 'sending it on'); if (!st.ok || st.shown !== undefined || st.hash !== other.prevHash) return false;
     return !past.patch || stateHash(await patchOf(past.patch, await ps(other.contractAddress).get(other.privateStateId))) === st.hash; // I231: with other inputs it is another transaction, unless the app gave both one requestId

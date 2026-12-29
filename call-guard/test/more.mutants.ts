@@ -110,8 +110,8 @@ const MUTATIONS: Mutation[] = [
     "past.began === undefined || !holdUntold || !other.tx || was.reason", "past.began === undefined || !other.tx || was.reason"),
   one("Y2", "I170", "같은 요청인지 알 수 없어도 같은 바이트를 다시 보냄", G,
     "was.sameRequest !== true || byNode(other) || (!hasResult(other)", "was.sameRequest === false || byNode(other) || (!hasResult(other)"),
-  one("Y3", "I170", "지켜보는 시간이 지난 뒤에도 같은 바이트를 고집함 (지갑이 끝내 안 받으면 영영 못 보냄)", G,
-    "    if (!tookOnce(other) && settleLeft(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime(), refusedSettleMs) <= 0) return false;\n", ""),
+  one("Y3", "I402", "지켜보는 시간이 지나면 같은 요청을 새 거래로 보냄 (거절됐다던 것이 늦게 들어가면 둘)", G,
+    "!(refusedSettleMs > 0 && new Date(was.chainTime ?? NaN).getTime() < Date.parse(other.ttl!))", "settleLeft(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime(), refusedSettleMs) <= 0"),
   one("Y4", "I170", "저장된 상태가 그사이 바뀌었어도 옛 상태로 만든 바이트를 보냄", G,
     "if (!st.ok || st.shown !== undefined || st.hash !== other.prevHash) return false;", "if (!st.ok) return false;"),
   one("Y5", "I170", "결과를 일지에 못 담는 요청도 이어 보냄 (누름이 값을 못 줌)", G,
@@ -123,7 +123,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'H1', rule: 'I174', name: '지갑이 받았던 같은 요청을 다른 요청이 지나간 뒤 새 거래로 또 보냄 (실행 중 검사도 뺌)', patches: [
     { file: G, from: "const tookOnce = (e: JournalEntry) => wasTaken(e) && !byNode(e);", to: "const tookOnce = (e: JournalEntry) => false && wasTaken(e) && !byNode(e);" }, NO_CHECK_TAKEN] },
   { id: 'H2', rule: 'I174', name: '같은 요청인지 알 수 없으면 새 거래로 보냄 (실행 중 검사도 뺌)', patches: [
-    { file: G, from: "if (!tookOnce(s) || x.sameRequest === false) keys.push(s.key);", to: "if (!tookOnce(s) || x.sameRequest !== true) keys.push(s.key);" }, NO_CHECK_TAKEN] },
+    { file: G, from: "if (x.sameRequest === false || (!tookOnce(s) && ", to: "if (x.sameRequest !== true || (!tookOnce(s) && " }, NO_CHECK_TAKEN] },
   one("H3", "I174", "저장된 상태가 그대로여도 같은 바이트를 넘기지 않고 붙들어 둠", G,
     "if (!(await canTakeBack(s, x, past))) throw canStillLand(s, x);", "if (true) throw canStillLand(s, x);"),
   one("H4", "I174", "넘길 때마다 거절됐다고 알린 요청도 지갑이 받았던 것으로 봄 (새 거래가 유효 시간까지 못 나감)", G,

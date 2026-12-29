@@ -40,7 +40,7 @@ test('I398 the store took the envelope with the step and its answer was lost: wh
 });
 test('I399 a step that the wallet refused is known to both devices, and one of them went on: the other one has nothing that is not there, and nobody is asked', async () => {
   for (const plain of [true, false]) {
-    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 5 } }; const hooks: Hooks = { bytes: true, refuse: 'before' }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(40);
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60, refusedSettleMs: 0 } }; const hooks: Hooks = { bytes: true, refuse: 'before' }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a); await room(a, { fresh: true }); await wait(40);
     const press = async (s: Opened) => said(await after(async () => (await room(s, { plain })).steps(NAME, THREE)) as any); assert.equal(await press(a), '1: refused wallet-refused again'); await wait(200); hooks.refuse = undefined;
     const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.ok((await a.takeOver()).ok); await wait(100); let go!: () => void, theirs = ''; hooks.balance = new Promise<void>((r) => { go = r; }); setTimeout(async () => { await b.takeOver(); theirs = await press(b); hooks.balance = undefined; go(); }, 200);
     assert.match(await press(a), /^1: not-sent changed-elsewhere/, `plain ${plain}`); assert.match(theirs, /^1: waiting/); const t = await a.takeOver(); assert.ok(t.ok, `plain ${plain}: ${t.advice.code}`);
