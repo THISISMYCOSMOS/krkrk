@@ -970,7 +970,7 @@ export function createBackups(d: BackupDeps) {
    */
   async function restoreBackup(file: Blob | string | null, typed: string): Promise<RestoreResult> {
     if (file !== null || !(stock || d.auto?.able)) {
-      const r = await restore(file as Blob, typed);
+      const asked_ = toldParted, r = await restore(file as Blob, typed); if (r.ok && asked_?.what === 'store') toldParted ??= asked_; // I368: the question was about the store: the file, given once more, brings nothing new and does not take it back
       // an app with a store: this device writes there from now on, after what is there already. Not reached: its next request asks for the backup
       if (r.ok && stock && d.first) try {
         const k = await read(); // (I332: asked again when a write failed in it, or the other device of the store would be found by the next request, which stops for it)

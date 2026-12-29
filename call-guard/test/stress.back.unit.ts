@@ -27,6 +27,14 @@ test('I367 the device that made it gave it up and wrote that into the store: the
   const cb = await join(b), r = await cb.vote('2'); if (!r.ok) { assert.equal(said(r), 'not-sent changed-elsewhere again'); assert.equal(ids(io), 1); const t = await b.takeOver(); assert.ok(t.ok, `the two are the same but for that request: ${t.advice.text}`); await after(() => cb.vote('2')); }
   assert.equal(ids(io), 2); await p.allHeld(); assert.match(said(await (await join(a2)).vote('2')), /^not-sent changed-elsewhere/, 'and the first device hears of it before it makes it anew'); a2.stop(); b.stop();
 });
+test('I368 a file is restored, and the store has something that went another way: restored once more, it switches, as the sentence says', async () => {
+  const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await until('quiet', async () => (await a.makeBackup()).ok); const f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; await wait(50);
+  // the device of the file goes on without a backup, and the one from the store goes on with it
+  const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal(said(await after(async () => (await join(b)).vote('b'))), 'ok'); await wait(50);
+  for (let i = 0; i < 3 && (await a.continueWithout()).code !== 'backup-without'; i++); assert.equal(said(await ca.vote('a')), 'ok'); assert.equal(said(await ca.vote('a2')), 'ok'); const g = await a.makeBackup(); assert.ok(g.ok); if (!g.ok) throw 0; a.stop();
+  const c = await p.open(new Device(io)), one = await c.restoreBackup(g.file, code); assert.equal(one.advice.code, 'backup-parted', one.advice.text); assert.match(one.advice.text, /restore it once more/); assert.equal((await state(c)).votes, 3);
+  const two = await c.restoreBackup(g.file, code); assert.ok(two.ok, two.advice.text); plain(two.advice.text); assert.equal((await state(c)).votes, 2, 'the data of the store'); assert.match(said(await after(async () => (await join(c)).vote('c'))), /^ok/); b.stop(); c.stop();
+});
 
 const only = process.argv[2]; let bad = 0;
 for (const [name, fn] of tests) { if (only && !name.includes(only)) continue; try { await fn(); console.log(`ok ${name}`); } catch (e) { bad++; console.log(`RED ${name}\n    ${String((e as Error)?.stack ?? e).split('\n').filter(Boolean).slice(0, 9).join(' | ').slice(0, 1200)}`); } }
