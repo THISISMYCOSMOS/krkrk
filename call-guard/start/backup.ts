@@ -101,7 +101,7 @@ type Going = Record<string, Partial<JournalEntry> & { without?: string[] }>;
 /** What is stored here: by key, the hash, the generation and the contract (lower case). */
 type Now = Map<string, { hash: string; n: number; at: string }>;
 type Held = Record<string, string[]>;
-type Say = { code: AdviceCode; what?: keyof typeof SAY; notes?: (keyof typeof NOTE)[]; /** {n}, {nth} and {when} (ISO) of a text. */ n?: number; nth?: number; when?: string };
+type Say = { code: AdviceCode; what?: keyof typeof SAY; notes?: (keyof typeof NOTE)[]; /** {n}, {nth} and {when} (ISO) of a text. */ n?: number; nth?: number; when?: string; /** {min} (I462). */ min?: number };
 
 /** What setUpBackup() used. store: the app's own; window: a folder in which the browser keeps a file of this device by itself; share: the phone's share sheet; file: `file` is to be saved by the app. */
 export type BackupPlace = 'store' | 'window' | 'share' | 'file';
@@ -160,6 +160,7 @@ export interface BackupDeps {
   /** I323: a private state that is only a note of the start path, removed by it when it is done with (a key on its way). Never one of the app. */
   isNote: (privateStateId: string) => boolean;
   /** I244, I271 (start/sides.ts). */
+  /** I462: in how many minutes these are over at the latest. */ minutes: (es: readonly { readonly txIds?: readonly string[]; readonly ttl?: string }[]) => Promise<number>;
   aside: SidesDeps['aside']; counts: SidesDeps['counts']; /** What became of a request that was under way when a backup was made. Throws when the chain cannot be read. */ fate: (e: JournalEntry) => Promise<Fate>;
   /** Contracts (lower-case addresses) this page asked for and found no state of. */
   missing: ReadonlySet<string>;
@@ -872,6 +873,11 @@ export function createBackups(d: BackupDeps) {
     return say(there === 'other' ? { code: 'changed-elsewhere', what: 'notYours' } : there === 'gone' ? { code: 'backup-not-found', what: 'nothingStored' } : { code: 'backup-forgotten' });
   }
 
+  /** The requests that hold these keys, deployments too. A signing key has the slots of its contract. */
+  async function openOn(keys: ReadonlySet<string>, calls: readonly EntryInfo[]): Promise<EntryInfo[]> {
+    const more = (await (await d.deploys.recorded())?.list())?.entries ?? [], on = (e: EntryInfo) => keys.has(e.key) || keys.has(lockKeyOf(e.key)) || keys.has(`signing-key:${e.contractAddress.toLowerCase()}`);
+    return [...calls, ...more].filter((e) => e.landed === undefined && on(e));
+  }
   /** What to say about keys that are not in the file: a call that settles by itself, or something that waiting does not end. */
   async function whyLeftOut(skipped: ExportResult['skipped']): Promise<Say & { forGood: boolean }> {
     const deployments = new Set(skipped.map((s) => s.deployment)); // I64
@@ -882,7 +888,7 @@ export function createBackups(d: BackupDeps) {
     if (!left.size || (await vault.list()).unreadable.some((k) => left.has(k))) return { code: 'backup-failed', what: 'notForBackup', forGood: true };
     const here = (await vault.network()).current?.genesis;
     if (here && p.entries.some((e) => left.has(e.key) && typeof e.network === 'string' && e.network.toLowerCase().replace(/^0x/, '') !== here)) return { code: 'other-network', forGood: true };
-    return { code: 'previous-call-open', what: 'backupHeld', forGood: false };
+    return { code: 'previous-call-open', what: 'backupHeld', forGood: false, min: await d.minutes(await openOn(left, p.entries)) };
   }
 
   /**
@@ -939,7 +945,7 @@ export function createBackups(d: BackupDeps) {
       const file = await fileOf(b);
       const open = (await d.guard.pending()).entries;
       const notes = open.some((e) => e.landed !== undefined && b.held.includes(lockKeyOf(e.key))) ? ['untold' as const] : [];
-      return { ok: true, file, b, notes, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), notes }) };
+      return { ok: true, file, b, notes, advice: say({ code: b.left ? 'backup-partial' : 'backup-made', ...(b.left?.forGood ? { what: 'partialForGood' as const } : {}), ...(b.left?.min ? { min: b.left.min } : {}), notes }) };
   }
   /** joinAsNew() is about to make this first state where nothing is stored: noted before it is there, for the page can die between the two (I358). */
   async function startingAnew(address: string, id: string, state: unknown): Promise<void> {
@@ -1117,6 +1123,8 @@ export function createBackups(d: BackupDeps) {
           if (!s.what && !chosen && (s.code === 'backup-parted' || s.code === 'backup-older')) { const other = from ? 'device' : (await known(LATER_MS))?.other; if (other) { if (s.code === 'backup-parted') { s.what = 'partedStopped'; warned = (await read())?.other ?? warned; } else if (!from) s.what = 'olderStopped'; } }
           if (from && s.ok && !s.what && s.code !== 'restored') s.what = from.device === (await read())?.device ? 'sameKept' : 'sameTaken'; // (nobody gave a file, and who goes on has changed: "nothing was changed" would be untrue)
           if (s.what === 'restoreWaits') { const when = await d.asks(report.rows.filter((r) => r.verdict === 'busy' && r.key).map((r) => r.key!)).catch(() => undefined); if (when) Object.assign(s, { what: 'restoreAsks', when }); } // I369
+          if (s.what === 'olderCall') s.min = await d.minutes(inside!.journal.filter((e) => fates.get(e.nextHash!) === 'open'));
+          if (s.what === 'restoreWaits') s.min = await d.minutes(await openOn(new Set(report.rows.filter((r) => r.verdict === 'busy').flatMap((r) => [r.key!, ...(r.here ? [r.here] : [])])), (await d.guard.pending()).entries).catch(() => []));
           if (s.what === 'refusedLandedFirst') await d.tell(report.rows.filter((r) => r.why === 'tell-first').map((r) => r.here ?? r.key!));
           const brought = report.applied === 'all' && report.rows.some((r) => r.changed);
           if (!s.ok && !brought) return { ok: false, advice: say(s), report };

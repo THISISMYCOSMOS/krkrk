@@ -27,6 +27,18 @@ export async function fateOf(chain: ChainReader, e: JournalEntry, o: { marginMs:
   return outcome === 'dropped' ? 'gone' : outcome === 'pending' ? 'open' : 'landed';
 }
 
+/**
+ * I462: in how many minutes the last of these requests is over at the latest: what their own transactions say (another device, another setting, a clock that was wrong, the wallet's own hour), by the
+ * chain's clock. usual: what the app's setting gives, for one that has no transaction yet. The chain does not say what time it is: by this device's clock, and never less than usual.
+ */
+export async function minutesLeft(chain: ChainReader, es: readonly { readonly txIds?: readonly string[]; readonly ttl?: string }[], o: { marginMs: number; usual: number }): Promise<number> {
+  const sent = es.filter((e) => e.txIds?.length && Number.isFinite(Date.parse(e.ttl ?? ''))); if (!sent.length) return o.usual;
+  const now = await inTime(chain.observe([...sent[0].txIds!]).then((a) => a.time.getTime()).catch(() => NaN)), last = Math.max(...sent.map((e) => Date.parse(e.ttl!))) + o.marginMs;
+  const left = Math.max(1, Math.ceil((last - (Number.isFinite(now) ? now : Date.now())) / 60_000)); return Number.isFinite(now) && sent.length === es.length ? left : Math.max(o.usual, left);
+}
+/** A sentence waits this long for the chain's clock, no longer. */
+const inTime = (p: Promise<number>): Promise<number> => { let t: ReturnType<typeof setTimeout>; return Promise.race([p, new Promise<number>((r) => { t = setTimeout(() => r(NaN), 3_000); })]).finally(() => clearTimeout(t)); };
+
 export const isKey = (r: ImportRow) => r.target?.signingKey === true;
 /** The next-state hash of every request the backup carries on this key, in the slot and beside it. */
 export const hashesOf = (r: ImportRow) => [...(r.carriedHash ? [r.carriedHash] : []), ...(r.asideHashes ?? [])];

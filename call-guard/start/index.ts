@@ -52,7 +52,7 @@ import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './ve
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, isPaid, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
-import { fateOf } from './sides.ts';
+import { fateOf, minutesLeft } from './sides.ts';
 import { createClosing, forPerson, type ClosingGuard } from './closing.ts';
 import { createDeploys, idOf, type DeployOutcome, type DeploySpec } from './deploy.ts';
 import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
@@ -661,6 +661,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const pendingAll = () => listAll({ list: () => guard.pending() }); // (I334: for whoever concludes something from an entry that is not there)
   const openOn = async (address: string, id: string) => (await pendingAll()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
   const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60), ...(env.program ? { program: env.program } : {}) };
+  /** I462. */ const minutesOfThese = (es: readonly { readonly txIds?: readonly string[]; readonly ttl?: string }[]) => minutesLeft(chain, es, { marginMs: t.ttlMarginMs ?? 120_000, usual: ctx.minutes });
   const settleAll = async (o?: { wait: false }): Promise<SettleResult[]> => {
     try { return await guard.reconcile({ deadlineMs: 20_000, ...o }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
@@ -682,7 +683,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     yields: ({ contractAddress, privateStateId }, here, there) => (privateStateId === PAYMENT ? transfers.yields(contractAddress, here, there) : steps.yields(contractAddress, here, there)),
     keeps: (id, here, there) => (id === PAYMENT ? transfers.keeps(here, there) : id === STEPS && steps.keeps(here, there)),
     both: async ({ contractAddress, privateStateId }, here, there, held) => privateStateId === PAYMENT ? transfers.both(contractAddress, here, there) : privateStateId === STEPS && !held && steps.both(contractAddress, here, there),
-    aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
+    minutes: minutesOfThese, aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
     counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}),
@@ -959,7 +960,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           if (performance.now() >= end) throw error; await new Promise((r) => setTimeout(r, Math.min(500, t.contractWaitMs ?? 500)));
         }
       }
-    } catch (error) { return { ok: false, advice: error instanceof PendingCallError ? versionWaits(ctx) : joinAdvice(error), error }; }
+    } catch (error) { return { ok: false, advice: error instanceof PendingCallError ? versionWaits(ctx, await minutesOfThese((await pendingAll().catch(() => ({ entries: [] }))).entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id))) : joinAdvice(error), error }; }
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? adviceForFailure(error, 'join-failed', lang));

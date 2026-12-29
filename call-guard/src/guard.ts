@@ -1403,14 +1403,15 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
   /**
    * I440: a wait that is promised has one end, whatever the chain does. An indexer that takes the question and says nothing costs lookupMs each time, so
-   * looks one after the other went on past the end of the wait. LAST_MS: what a look (or a read) still gets that begins right at the end; REST_MS: for all
-   * together that is asked after the wait. What did not answer by then is "no answer" (offline, or the last explicit answer stands), never "not on chain".
+   * looks one after the other went on past the end of the wait. LAST_MS: what the last look of the wait still gets that begins right at its end; REST_MS: for all
+   * together that is asked after the wait (no question has a time of its own there: with twelve refused calls beside it that was 13 s). What did not answer by
+   * then is "no answer" (offline, or the last explicit answer stands), never "not on chain".
    */
   const LAST_MS = Math.min(1_000, lookupMs), REST_MS = lookupMs * 3 / 4;
   const untilOf = new WeakMap<object, number>(); // what a press threw -> until when it may still ask (performance.now()): start/once.ts asks the ledger after it
-  /** A look that gets `ms`, or what is left of its press's time. */
-  const lookFor = async (e: JournalEntry, ms: number): Promise<Look> => await within(Math.max(LAST_MS, ms), look(e)) ?? { ok: false, why: 'no answer from the chain before the wait ended' };
-  const lookIn = (e: JournalEntry, past: Past): Promise<Look> => (past.until === undefined ? look(e) : lookFor(e, past.until - performance.now()));
+  /** A look of a wait, that gets `ms` (a moment always). lookIn: one after it, in what is left of its press's time; nothing left: not asked. */
+  const lookFor = async (e: JournalEntry, ms: number, least = LAST_MS): Promise<Look> => (Math.max(least, ms) > 0 ? await within(Math.max(least, ms), look(e)) : undefined) ?? { ok: false, why: 'no answer from the chain before the wait ended' };
+  const lookIn = (e: JournalEntry, past: Past): Promise<Look> => (past.until === undefined ? look(e) : lookFor(e, past.until - performance.now(), 0));
   /** Ask the chain every pollMs until the tx shows up, forMs passes (the SDK waits forever) or halt() says so; the last answer. silent: the last look had none. */
   async function waitFor(e: JournalEntry, forMs = waitMs, halt: () => boolean = () => false): Promise<{ last: Look; silent: boolean }> {
     const end = performance.now() + forMs;
@@ -1458,7 +1459,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!answer.ok || !(await accepted(answer.id))) return { answer, end };
         end = Math.max(end, performance.now() + waitMs);
       }
-      const c: Look = await lookFor(e, end - performance.now() + REST_MS);
+      const c: Look = await lookFor(e, end - performance.now());
       if (c.ok || !last?.ok || c.fault) last = c; // keep the latest explicit answer over a later failure, except one that no waiting ends (I241)
       if (c.ok && c.answer.found) return { seen: c, answer, end };
       if (performance.now() + pollMs >= end && (told || !answer)) return { seen: last, answer, end };
@@ -1679,13 +1680,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function identifyIn(past: Past, next: Request | null): Promise<ChainIdentity> {
     if (past.until === undefined) return identify(true);
     try {
-      const x = await within(Math.max(LAST_MS, past.until - performance.now()), identify(true));
+      const x = await within(past.until - performance.now(), identify(true));
       if (x === undefined) throw new Error('call-guard: the network gave no answer before the time of this press was over', { cause: new TypeError('fetch failed') });
       return x;
     } catch (err) { throw await stillOpen(past, next) ?? err; }
   }
   /** I440: until when such a press waits for this page's own work on the lock (clock.mono()). */
-  const endIn = (past: Past) => clock.mono() + Math.max(LAST_MS, Math.min(OWN_SETTLE_MS, past.until! - performance.now()));
+  const endIn = (past: Past) => clock.mono() + Math.max(0, Math.min(OWN_SETTLE_MS, past.until! - performance.now()));
   /** I14: the origin a new entry records: block 1's hash when the reader gave a well-formed one. */
   const originField = (id: ChainIdentity) => (id.origin && typeof id.origin.hash === 'string' && id.origin.hash ? { origin: id.origin.hash } : {});
 
@@ -1816,11 +1817,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const at = clock.mono(), wall = clock.wall();
       const open: string[] = [];
       let left = 0; let noAnswer: string | undefined, fault: string | undefined;
-      for (const k of keys) {
-        const s = await journal.get(k);
+      const all = (await Promise.all(keys.map((k) => journal.get(k)))).map((s, i) => ({ s, k: keys[i], c: s && look(s) })); // (asked at once: one after the other, an indexer that says nothing cost lookupMs for each)
+      for (const x of all) x.c?.catch(() => {});
+      for (const { s, k, c: asked } of all) {
         if (!s) continue;
         open.push(k);
-        const c = await look(s);
+        const c = await asked!;
         left = Math.max(left, settleLeft(s, began, at, wall, c.ok ? c.answer.time?.getTime() : undefined, refusedSettleMs)); // I373
         if (!c.ok) { noAnswer = c.why; fault = c.fault; continue; }
         if (!landedShown(s, c.answer.found)) continue;
@@ -2083,7 +2085,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (!held()) throw new PendingCallError(entry, `${LOST}; nothing journaled, not sent (I34)`);
     for (let attempt = 0; ; attempt++) {
       if (past.twins?.length && aside) { if (await bringBack(past.twins, held, past, aside)) return 'wait'; } // I174: no slot for a new transaction
-      else if (await journal.create(entry)) { past.wait = undefined; break; } // (what fails from here on is about this call's own transaction)
+      else if (await journal.create(entry)) { past.wait = past.until = undefined; break; } // (what fails from here on is about this call's own transaction, and it has a wait of its own)
       const other = await journal.get(entry.key); // throws JournalUnreadableError: blocked until fixed or discarded
       // Gone again (settled meanwhile) or provable debris the store did not clear yet: try again a few times. Never
       // removed here without an id: a file that reads as none may be another process's create() in progress (I9).
@@ -2546,7 +2548,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           return { r, refusal };
         };
         // The lock cannot be taken at all (the journal folder is gone): nothing is written, and what the chain says is still told
-        const settled = await retake(key, conclude, cleanup, failed || !w.seen || (w.seen.ok && w.seen.answer.found) ? RETAKE_MS : Math.min(RETAKE_MS, Math.max(LAST_MS, past.until! - performance.now()))) /* (I440: nothing seen, nothing to save: the entry says it all) */.catch((err) => { if (entered) throw err; journalFault ??= { err }; return conclude(() => false); });
+        const settled = await retake(key, conclude, cleanup, failed || !w.seen || (w.seen.ok && w.seen.answer.found) ? RETAKE_MS : Math.min(RETAKE_MS, Math.max(0, past.until! - performance.now()))) /* (I440: nothing seen, nothing to save: the entry says it all) */.catch((err) => { if (entered) throw err; journalFault ??= { err }; return conclude(() => false); });
         if (settled !== BUSY && 'refused' in settled) { REFUSED_PUB.set(entry.id, built?.pub ?? {}); if (REFUSED_PUB.size > 16) REFUSED_PUB.delete(REFUSED_PUB.keys().next().value!); throw settled.refused; }
         const no = failed && (turnedAway(failed.err) ? 'the node' : walletRefused(failed.err) ? 'the wallet' : null);
         const { r, refusal } = settled !== BUSY ? settled : { r: { outcome: 'busy', detail: 'another tab or process is settling this private state and has not finished; reconcile() or watch() gives this call\'s result', journal: 'unknown' } as Settled, refusal: no ? `; ${no} refused it: that is journaled as soon as the lock is free, and nothing sends it again by itself (I310)` : '' };

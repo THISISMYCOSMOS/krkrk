@@ -96,8 +96,8 @@ export function createOnce(d: Deps) {
     return has(s, state, id);
   }
 
-  /** I440: what a press that has waited still has for all it asks here; a moment always. Infinity: it did not wait. */
-  const left = (by: number) => Math.max(1_000, by - performance.now());
+  /** I440: what a press that has waited still has for all it asks here. Infinity: it did not wait. */
+  const left = (by: number) => Math.max(0, by - performance.now());
   const nap = () => new Promise((r) => setTimeout(r, d.pollMs ?? 1_000));
   /**
    * I366: what this device knows of its own requests by now, once the ledger has shown the id: `own` and every other one of its that is this very request (another tab, one the wallet
@@ -147,7 +147,7 @@ export function createOnce(d: Deps) {
      * 'unsure': it is done, and whether it was this device that did it could not be told now (I395).
      */
     async elsewhere(c: Call, error: unknown): Promise<Elsewhere> {
-      const w = requestOf(c), by = d.guard().until?.(error) ?? Infinity; if (!w) return false;
+      const w = requestOf(c), by = Math.max(d.guard().until?.(error) ?? Infinity, performance.now() + 1_000) /* (a moment always, for all of it together) */; if (!w) return false;
       for (let x = error as { name?: unknown; cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) { if (x instanceof OnceUsedError) return found(c, by); if (x instanceof OnceConfigError) return false; }
       if (error instanceof InvariantError || error instanceof RefusedCallLandedError) return false;
       let own: string | undefined; // the entry of this request that was handed over, if there is one

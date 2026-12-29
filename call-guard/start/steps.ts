@@ -207,8 +207,9 @@ export function createSteps(d: StepsDeps) {
       if (rs.some((x) => !x.entry && x.outcome === 'offline')) { left.add('unread'); continue; } // I334: an entry could not be read now, and it may be this one (I442: this device's own record, not the network)
       if (!by.txIds) { over.add(by.id); continue; } // the journal has let go of it, and it had not been handed over
       // it landed and the page died before that was written here, its time is over, or it came with a backup without its entry
+      await vault.checkNetwork(); // (I461: read from this device: when that throws, it is not that the chain is away, and waiting does not end it)
       try {
-        await vault.checkNetwork(); const { found, time, pruned } = await d.chain.observe(by.txIds, { until: by.ttl! + d.ttlMarginMs, since: by.since ?? by.entry?.createdAt }); // (I250)
+        const { found, time, pruned } = await d.chain.observe(by.txIds, { until: by.ttl! + d.ttlMarginMs, since: by.since ?? by.entry?.createdAt }); // (I250)
         if (found?.status === 'SucceedEntirely') return { is: 'landed', by, run };
         if (found?.status === 'FailFallible' && !by.entry) left.add('part'); // (with its entry the guard says what became of it)
         else if (pruned) left.add('offline'); // (it has no history to say "never" from: decide())

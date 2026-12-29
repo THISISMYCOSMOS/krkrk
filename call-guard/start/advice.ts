@@ -1336,7 +1336,7 @@ const STAYS = new Set<AdviceCode>(['store-other-network', 'device-secret-changed
 export const textOf = (code: AdviceCode, lang: Lang) => T[code][lang];
 export const ADVICE_CODES = Object.keys(T) as AdviceCode[];
 
-/** minutes: how long an open call can last at most (its TTL and the margin after it); the {min} of a text. Default 12 (600 s + 120 s). */
+/** minutes: how long an open call can last at most (its TTL and the margin after it); the {min} of a text where no open request says it itself (I462). Default 12 (600 s + 120 s). */
 export interface AdviceContext { lang: Lang; scope: string; recover: () => Promise<unknown>; minutes?: number; /** ./node: the sentences about the backup that name a button, for who has none (by their key in SAY, or the code). */ program?: Program }
 /** passes: here it is seen to by itself, so nothing has to come first. */
 export type Program = Partial<Record<string, Record<Lang, string> & { passes?: true }>>;
@@ -1363,9 +1363,9 @@ export const inMinutes = (text: string, minutes: number, now = new Date()): stri
 /** Until when an open request can still land (I174), in minutes, by the chain's clock (I303); undefined: its entry does not say, or the chain was not heard. */
 export const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): number | undefined => { const left = Date.parse(s.settlesAfter ?? '') - Date.parse(s.chainTime ?? ''); return Number.isFinite(left) ? Math.max(1, Math.ceil(left / 60_000)) : undefined; };
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
-export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number; when?: string } = {}): Advice => {
+export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number; when?: string; min?: number } = {}): Advice => {
   const own = code === 'previous-call-open' ? auto(code, c) : show(code, c), p = c.program?.[what ?? code], { first, ...a } = what ? saying(own, what, c) : own;
-  return { ...a, ...(first && !p?.passes ? { first } : {}), text: inMinutes([p?.[c.lang] ?? a.text, ...notes.map((n) => (c.program?.[n] ?? NOTE[n])[c.lang])].join(' '), c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : dayAndTime(new Date(num.when), c.lang)) };
+  return { ...a, ...(first && !p?.passes ? { first } : {}), text: inMinutes([p?.[c.lang] ?? a.text, ...notes.map((n) => (c.program?.[n] ?? NOTE[n])[c.lang])].join(' '), num.min ?? c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : dayAndTime(new Date(num.when), c.lang)) };
 };
 /** For a person who has to remember what they did when: the day always, and the year where it is another one. */
 const dayAndTime = (d: Date, lang: Lang, now = new Date()): string => {
@@ -1586,7 +1586,7 @@ export function adviceForVersion(error: unknown, c: AdviceContext): Advice | und
   return undefined;
 }
 /** I234: a request that was made from the old state can still land. */
-export const versionWaits = (c: AdviceContext): Advice => { const a = saying(show('previous-call-open', c), 'versionWaits', c); return { ...a, text: inMinutes(a.text, c.minutes ?? 12) }; };
+export const versionWaits = (c: AdviceContext, minutes = c.minutes ?? 12): Advice => { const a = saying(show('previous-call-open', c), 'versionWaits', c); return { ...a, text: inMinutes(a.text, minutes) }; };
 
 
 /** I356: nothing is stored for it because it was removed. here: and it can be put back. */
