@@ -2,6 +2,7 @@
 // node test/stress.back.unit.ts [part of a name]: only those.
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
+import { createCallGuard, MemoryJournalStore, keyOf, stateHash } from '../src/index.ts';
 import type { Recovery } from '../start/index.ts';
 import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
 import { Device, Person, QUICK, SPEC, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
@@ -50,6 +51,14 @@ test('I370 a request waits for its file, and the backup button finds another dev
   p.saves = false; const b = await p.open(new Device(io), { paper: pa }); assert.ok((await b.restoreBackup(f.file, code)).ok); const deploy = () => b.deploy(DEPLOY); let r: any = null, q = deploy().then((x) => { r = x; }); await wait(300); if (r) { r = null; q = deploy().then((x) => { r = x; }); }
   await until('it waits for its file', () => b.needs.some((x) => x.cancel)); const n = sent(io).length, t = performance.now(), s = await b.setUpBackup(); assert.ok(s.ok, s.advice.text); await q; assert.ok(performance.now() - t < 20_000, 'they waited for each other');
   assert.equal(said(r), 'not-sent backup-first again'); assert.equal(sent(io).length, n); r = await deploy(); if (!r.ok) r = await deploy(); assert.ok(r.ok, r.advice?.text); b.stop();
+});
+test('I371 many open records: the chain is asked about several at once, each still settled for itself', async () => {
+  const T0 = Date.UTC(2026, 0, 1, 12), N = 60, box = new Map<string, unknown>(), j = new MemoryJournalStore(); let now = 0, most = 0, asked = 0; const v = { votes: 1 }, next = { votes: 2 };
+  const chain = { genesis: async () => 'g', observe: async (ids: string[]) => { asked++; most = Math.max(most, ++now); await wait(30); now--; const n = Number.parseInt(ids[0].slice(2), 16); return { time: new Date(T0), network: 'g', found: n % 2 ? { txId: ids[0], status: 'SucceedEntirely' as const, blockHeight: 4 } : null }; } };
+  const g = createCallGuard({ privateStateProvider: { forContract: () => ({ get: async (k: string) => box.get(k) ?? null, set: async (k: string, x: unknown) => { box.set(k, x); } }) } } as any, { journal: j, chain: chain as any, sdk: {} as any });
+  for (let i = 0; i < N; i++) { const id = `p${i}`; box.set(id, v); await j.put({ key: keyOf('ch', id), id, contractAddress: 'ch', privateStateId: id, circuitId: 'x', phase: 'submitted', owner: { pid: 1, host: 'h', run: 'gone' }, prevHash: stateHash(v), nextHash: stateHash(next), nextPrivateState: next, txIds: [`aa${i.toString(16).padStart(4, '0')}`], ttl: new Date(T0 + 3_600_000).toISOString(), network: 'g', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as any); }
+  const t = performance.now(), r = await g.reconcile(), ms = performance.now() - t; assert.deepEqual([r.filter((x) => x.outcome === 'stored').length, r.filter((x) => x.outcome === 'pending').length], [N / 2, N / 2]); assert.equal(asked, N, 'asked once for each'); assert.ok(most > 1 && most <= 8, `${most} at once`); assert.ok(ms < N * 30 / 3, `${Math.round(ms)} ms, as one after the other`);
+  for (let i = 0; i < N; i++) assert.deepEqual(box.get(`p${i}`), i % 2 ? next : v);
 });
 
 const only = process.argv[2]; let bad = 0;

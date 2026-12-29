@@ -2560,6 +2560,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * the journal itself does not list its entries in time (nothing settled), and, after every entry was tried, an
    * InvariantError of one entry (I23), carrying the pass's results in err.results.
    */
+  /** I371: how many entries the chain is asked about at once, and how long such an answer counts. */
+  const ASK_AHEAD = 8, ASKED_MS = 5_000;
   async function reconcile(o: ReconcileOptions = {}): Promise<SettleResult[]> { return reconcileFor(o, null); }
   /** from: the watch whose own pass this is (it schedules itself); every other running watch is told the results (B1). */
   async function reconcileFor(o: ReconcileOptions, from: Watcher | null): Promise<SettleResult[]> {
@@ -2583,8 +2585,14 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         : { outcome: 'offline', detail: `not settled this time (${err instanceof InvariantError ? 'invariant' : 'error'}): ${String((err as Error)?.message ?? err).slice(0, 120)}`, journal: read ? 'kept' : 'unknown', ...(err instanceof InvariantError ? { reason: 'invariant' as const } : faultOf(err)) };
       // I35 (S8): a slot's own entry is settled before the refused calls moved aside out of it, so a side entry's conflict
       // shows the stored state after its slot's call was stored (its storedHash is current when reconcile() returns)
-      for (const e of [...entries.filter((x) => !isSideKey(x.key)), ...entries.filter((x) => isSideKey(x.key))]) {
-        const t = performance.now();
+      const all = [...entries.filter((x) => !isSideKey(x.key)), ...entries.filter((x) => isSideKey(x.key))];
+      // I371: settled one after the other, but the chain is asked about the next few at the same time: with hundreds open the round trips alone took longer than a start waits.
+      // An answer counts only for the very ids and TTL it was asked for, and only while it is fresh: else settle() asks for itself
+      const asked = new Map<string, { of: string; at: number; ans: ReturnType<typeof look> }>(), of = (x: JournalEntry) => JSON.stringify([x.id, x.txIds, x.ttl, x.phase, x.landed]);
+      const askAhead = (from: number) => { if (all.length > ASK_AHEAD) for (const x of all.slice(from, from + ASK_AHEAD)) if (!asked.has(x.key) && !isPreSubmit(x) && !otherScope(x, scope) && x.landed === undefined && !inFlight.has(x.id) && x.txIds?.length && validTtl(x.ttl)) asked.set(x.key, { of: of(x), at: clock.mono(), ans: look(x) }); };
+      const fresh = (x: JournalEntry) => { const a = asked.get(x.key); return a && a.of === of(x) && clock.mono() - a.at < ASKED_MS ? a.ans : undefined; };
+      for (const [nth, e] of all.entries()) {
+        const t = performance.now(); if (stop.reason() === null) askAhead(nth);
         const info = entryInfo(e);
         const late = stop.reason();
         if (late !== null) { // B1 / I40: not looked at: nothing read or written for it, so nothing is claimed about its entry (I31)
@@ -2601,7 +2609,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           const x = await ownSettle(e, () => stop.reason() !== null, async (held) => {
             const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
             if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here
-            try { return await reopened(cur, await settle(cur, held, ans, mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
+            try { return await reopened(cur, await settle(cur, held, ans ?? await fresh(cur), mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
           });
           joined = x.joined; return x.v;
         };

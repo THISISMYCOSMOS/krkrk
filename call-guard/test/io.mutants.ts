@@ -31,6 +31,7 @@ const MUTATIONS: Mutation[] = [
   one('SB2', 'I368', 'stress.back.unit I368', '파일을 다시 복구하면 저장소에 대한 물음을 잊음', B, "if (r.ok && asked_?.what === 'store') toldParted ??= asked_;", ''),
   one('SB3', 'I369', 'stress.back.unit I369', '확인을 기다리는 요청에도 시각을 말함', B, "if (when) Object.assign(s, { what: 'restoreAsks', when });", ''),
   one('SB4', 'I370', 'stress.back.unit I370', '파일을 기다리는 요청과 백업 단추가 서로 기다림', B, "if (atHand) { for (const f of [...atHand.ends]) f('no');", "if (atHand) {"),
+  one('SB5', 'I371', 'stress.back.unit I371', '열린 기록을 하나씩 차례로 물음', 'src/guard.ts', 'const ASK_AHEAD = 8,', 'const ASK_AHEAD = 1,'),
   one('SB1', 'I367', 'stress.back.unit I367', '다른 기기가 이어받은 봉투에서도 이 기기가 멈춘 요청을 빼고 들임', B, 'stopped: (id) => own_ && ', 'stopped: (id) => '),
   one('W1', 'I332', 'io.unit', "디스크가 일부만 받았는데 다 적은 것으로 침", L, "'write' }); i += n; }", "'write' }); break; }"),
   one('W2', 'I332', 'io.unit', "디스크가 하나도 안 받았는데 적은 것으로 침", L, "if (!(n > 0)) throw", "if (!(n > 0)) return; if (0) throw"),
