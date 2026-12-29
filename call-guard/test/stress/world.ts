@@ -186,7 +186,7 @@ export class World {
   async hand(tab: Tab, id: string): Promise<string> {
     await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`); this.envelope(tab, x); this.beside(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
-    for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) { (x as any).no = true; throw NODE[k](); } this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
+    for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) { (x as any).no ??= now(); throw NODE[k](); } this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
     this.chain.relay(x, 400 + (slow?.x ?? 0)); await tab.step('answered');
     if (this.take('relay-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('relay-lost', tab)) throw api('Disconnected', 'the connection was lost'); if (this.take('node-1013', tab)) throw NODE['node-1013'](); if (this.take('relay-error', tab)) throw new Error('Transaction submission failed');
