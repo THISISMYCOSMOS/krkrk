@@ -1,7 +1,7 @@
 // A stress test of the start path (docs/STRESS.md): people with several devices and tabs do everything the start path can do, one over another, while whatever is not ours fails at
 // random, and tabs die at any await. After every story all is made well, the person does what the sentences say, and it is judged: the ledger is the private state, nothing took effect
 // twice, nothing that was said was untrue, nobody is left without a way on.
-//   node test/stress/chaos.ts [--stories 300] [--seed 1] [--minutes 5] [--workers 2] [--features call,pay] [--faults kill,idx-lag] [--table] [--no-shrink] [--until-red]
+//   node test/stress/chaos.ts [--stories 300] [--seed 1] [--minutes 5] [--workers 2] [--features call,pay] [--faults kill,idx-lag] [--devices 2,3,4] [--table] [--no-shrink] [--until-red]
 //   node test/stress/chaos.ts --seed 17 --aim '{"feature":"call"}' --verbose        that story alone, told event by event
 //   node test/stress/chaos.ts --story '<json>' [--verbose]                          the story as it was printed
 //   node test/stress/chaos.ts --found                                               the defects it found (found.json), told again: which of them are still there
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const { Teller, FEATURES, DOES } = await import('./story.ts'), { make, NAMES } = await import('./make.ts');
 const args = process.argv.slice(2), has = (n: string) => args.includes(n), val = (n: string) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; }, num = (n: string, d: number) => Number(val(n) ?? d);
-const SEED = num('--seed', 1), MINUTES = num('--minutes', 0), STORIES = val('--stories') === undefined ? (MINUTES ? Infinity : 300) : num('--stories', 300), WORKERS = num('--workers', 1), feats = (val('--features')?.split(',') ?? FEATURES) as readonly (typeof FEATURES)[number][], faults = val('--faults')?.split(',') ?? NAMES, SHAPES = [1, 2, 3, 4].flatMap((d) => [1, 2, 3, 4].map((t) => [d, t] as const));
+const SEED = num('--seed', 1), MINUTES = num('--minutes', 0), STORIES = val('--stories') === undefined ? (MINUTES ? Infinity : 300) : num('--stories', 300), WORKERS = num('--workers', 1), feats = (val('--features')?.split(',') ?? FEATURES) as readonly (typeof FEATURES)[number][], faults = val('--faults')?.split(',') ?? NAMES, SHAPES = (val('--devices')?.split(',').map(Number) ?? [1, 2, 3, 4]).flatMap((d) => [1, 2, 3, 4].map((t) => [d, t] as const));
 const real = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - real) / 1e9;
 
 let current: Told | undefined; const ours = (e: any) => /this process is dead|the harness/.test(String(e?.message));
