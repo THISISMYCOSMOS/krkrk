@@ -126,7 +126,7 @@ export const wasTaken = (e: Pick<JournalEntry, 'noResend' | 'refusedBy'>): boole
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
  * Nor `tx`, nor `req` (I50), nor `result` (I55). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'carriedTx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[] }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'carriedTx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[]; /** I367: it came with a backup, and nothing of it was sent from this device. */ carried?: true }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
@@ -134,6 +134,7 @@ export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   for (const k of ['key', 'id', 'contractAddress', 'privateStateId', 'circuitId', 'phase', 'prevHash', 'nextHash', 'ttl', 'network', 'origin', 'scope', 'era', 'refused', 'refusedBy', 'slot', 'resent', 'noResend', 'passedBy', 'landed', 'mayCancel', 'cancelled', 'createdAt', 'updatedAt'] as const) {
     if (e[k] !== undefined && !(k === 'refused' && e[k] === '')) out[k] = e[k];
   }
+  if (e.carriedTx) out.carried = true;
   if (e.txIds) out.txIds = Object.freeze(e.txIds.map(String));
   if (Array.isArray(e.passedRefused)) out.passedRefused = Object.freeze(e.passedRefused.map(String));
   if (e.owner) out.owner = Object.freeze({ pid: e.owner.pid, host: e.owner.host, run: e.owner.run });

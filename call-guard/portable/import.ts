@@ -39,7 +39,7 @@ export type ImportWhy = 'file' | 'password' | 'contents' | 'newer' | 'older' | '
 export interface PointView { lineage: string; generation: number; stateHash: string }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
-export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string; refused?: string; landed?: string }
+export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string; refused?: string; landed?: string; carried?: true }
 /** I50: a call nobody refused that landed and is saved, only not told yet: nothing open is left of it, so it holds up no import. */
 const untold = (e: DeviceEntry) => e.landed !== undefined && !e.refused;
 /** I35 S8 (FIX12): the slot keys that have a refused call moved aside (<slot>.r.<id>), readable or not. */
@@ -270,8 +270,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     try { return await ctx.verify!(st, about); } catch (err) { return { error: nameOf(err) }; }
   };
   const judgeOne = async (slot: Slot, b: PortMeta, state: unknown, entry: JournalEntry | undefined, pair: string | null, target: ImportRow['target'], asides: JournalEntry[] = []) => {
-    /** I367: a call that is open here, while the backup is of this very point and brings no call that is not here: nothing is written, and the call goes on from here. */
-    const goesOn = (r: Relation) => r === 'same' && !toldAside.has(slot.key) && !!open.get(slot.key) && open.get(slot.key)!.landed === undefined && !entry && asides.every((e) => besideOn(pend, slot.key)?.some((x) => x.id === e.id));
+    /** I367: a call that is open here, and that the backup knows too or that never went from here, while the backup is of this very point and brings no call that is not here: nothing is written, and the call goes on from here. */
+    const goesOn = (r: Relation) => r === 'same' && !toldAside.has(slot.key) && !!open.get(slot.key) && open.get(slot.key)!.landed === undefined && !entry && (open.get(slot.key)!.carried || asides.some((e) => e.id === open.get(slot.key)!.id)) && asides.every((e) => besideOn(pend, slot.key)?.some((x) => x.id === e.id));
     let calls = !!entry || asides.length > 0;
     // I242: what is damaged here cannot be compared with anything, and nobody can read it any more: a value the backup has comes in as on a device without one
     let damaged = false; const d = await vault.meta(slot).catch((err) => { if (!isDamaged(err) || !vault.dropDamaged || state === null || state === undefined) throw err; damaged = true; return null; }); // 1.2.2 + 1.2.5 under the key lock first (3.2.2, V-I11)
