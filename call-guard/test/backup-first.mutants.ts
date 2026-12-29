@@ -54,7 +54,7 @@ const MUTATIONS: Mutation[] = [
   one('F25', 'I169', "끝난 요청을 봉투에서 빼지 않음", B, "return k.open.some((id) => !now.has(id));", "return false;"),
   one('F26', 'I169', "빼는 쓰기가 늦으면 백업이 밀렸다고 말함", B, "const tidy = code === null && ", "if (code === null && await leftover(k)) code = 'backup-stale';\n          const tidy = false && "),
   one('F27', 'I163', "읽는 사이 다른 기기가 쓴 것을 가져오지 않음", B, "if ((await read())?.other === its && turn <", "if ((false as boolean) && turn <"),
-  one('F28', 'I167', "vault가 어느 요청에서 온 값인지 적지 않음", V, "id && stepOf(h, id)", "undefined"),
+  one('F28', 'I167', "vault가 어느 요청에서 온 값인지 적지 않음", V, "id === undefined ? undefined : stepOf(h, id ??", "true ? undefined : stepOf(h, id ??"),
   one('F29', 'I160', "멈춘 화면이 계속 저장소를 읽음 (다음 화면의 열쇠를 자꾸 밀어냄)", B, "stored(() => stopped)", "stored()"),
   // two devices, two tabs, a store that loses things (I195-I198)
   one('F30', 'I195', "'백업 없이 계속'이 다른 기기가 이어 쓰는 것보다 먼저임", B, "if (k?.other) { if (k.other === 'gone') await heardGone(); return", "if (k?.other && !k.without) { if (k.other === 'gone') await heardGone(); return"),

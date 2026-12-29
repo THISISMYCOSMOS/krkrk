@@ -526,7 +526,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
     finished: isPaid, signingKeys: 'include', because: async (key, hash) => { // I167; I413: one that was refused can have been moved beside the slot before it landed, and is that request all the same
       const fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash === hash && (e.phase === 'submitting' || e.phase === 'submitted'), e = await journal.get(key); if (fits(e)) return e!.id;
-      const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => null))), of = beside.filter(fits); return of.length === 1 ? of[0]!.id : undefined; },
+      const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => null))), of = beside.filter(fits); return of.length > 1 ? null : of[0]?.id; },
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),

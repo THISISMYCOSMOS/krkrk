@@ -74,6 +74,8 @@ export function H(s: unknown): string {
 export const sameHash = (a: string, b: string) => a === b && a !== 'opaque';
 /** I167: a value and the request that led to it: enough of the hash to know it again, and the id of the journal entry, which a backup carries as it is. */
 export const stepOf = (hash: string, id: string) => `${hash.slice(0, 22)} ${id}`;
+/** I446: a value that no request made, but the app itself (a write, undoChange()): any id, with a word before it that no journal entry has. back: it went back to a point of the other side (I447). */
+export const appStep = (hash: string, how: 'app' | 'back' = 'app') => stepOf(hash, `${how} ${globalThis.crypto.randomUUID()}`);
 /** The step a record or point is at: one that names another value is none. */
 export const stepHere = (m: { by?: string; stateHash: string }): string | undefined => (typeof m.by === 'string' && m.by.startsWith(`${m.stateHash.slice(0, 22)} `) ? m.by : undefined);
 /** CONTRACTS 0.5: genesis in lower case without 0x (= the journal's network). */

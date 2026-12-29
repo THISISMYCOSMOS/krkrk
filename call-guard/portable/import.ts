@@ -23,7 +23,7 @@ import { keyring, type Keys } from './official.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { leadsTo, refusedOnly, requestKey } from './export.ts';
 import { anchorOf, type AnchorRead, type AnchorReader } from './anchor.ts';
-import { relation, oneStep, position, further, nothingSince, onlyPrepared, type Relation } from './relation.ts';
+import { addsNothing, relation, oneStep, position, further, nothingSince, type Relation } from './relation.ts';
 import { ImportOfflineError, StaleImportChoiceError, PortRaceError, PortableConfigError } from './errors.ts';
 import { pointFields, type Expect, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
 
@@ -308,16 +308,16 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     // unknown there, and the carried call would move this device's own history. Same hash + carried entry is carried
     // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
     const data = slot.kind === 'state' && !slot.privateStateId.startsWith('(') && d !== null, ahead = data && r0 === 'diverged' ? further(d, b) : null; // (I411; a record of the start path says itself which of the two has all: start/backup.ts)
-    const r1 = calls && r0 === 'same' && d ? carriedOnSame(d, b) : ahead ?? r0;
-    // I412, I418, I427 (not where one of those requests, or one that came to the same value, was a step of this device)
-    const r: Relation = data && !ahead && entry && !open.has(slot.key) && ((r1 === 'older' && nothingSince(d, b)) || (r1 === 'diverged' && onlyPrepared(d, b))) && ![entry, ...asides].some((e) => d.past?.some((x) => x.endsWith(` ${e.id}`) || x.split(' ')[1] === e.nextHash?.slice(0, 22))) ? 'newer' : r1;
+    const on = calls && r0 === 'same' && d ? carriedOnSame(d, b) : null, r1 = on === 'diverged' && data && addsNothing(d, b) ? 'same' /* I445, I427: the points have other numbers, and this device has nothing else */ : on ?? ahead ?? r0;
+    // I412, I418 (not where one of those requests, or one that came to the same value, was a step of this device)
+    const r: Relation = data && !ahead && entry && !open.has(slot.key) && r1 === 'older' && nothingSince(d, b) && ![entry, ...asides].some((e) => d.past?.some((x) => x.endsWith(` ${e.id}`) || x.split(' ')[1] === e.nextHash?.slice(0, 22))) ? 'newer' : r1;
     const still = goesOn(r0), busy = still && !away ? null : busyWhy(slot.key, pair, entry, asides); if (still) { calls = false; asides = []; }
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };
     // I384: an equal value is no word that it was the same request (I167): the id of the call says that. (Of more than 16 steps nobody here knows the first ones: nothing is said)
     if (d && slot.kind === 'state') {
       const steps = [d.by, ...(d.past ?? [])], beside = (d.past?.length ?? 0) < 16 ? [...asides, ...(entry ? [entry] : [])].filter((e) => e.nextHash === d.stateHash && !steps.some((x) => x?.endsWith(` ${e.id}`))) : [];
-      if (verdict === 'same' && d.root === b.root && stepHere(d) !== undefined && stepHere(b) !== undefined && !oneStep(d, b) && position(d, b) === 'diverged') row.sideBySide = true;
+      if (verdict === 'same' && d.root === b.root && stepHere(d) !== undefined && stepHere(b) !== undefined && !oneStep(d, b) && position(d, b) === 'diverged' && !addsNothing(d, b) && !addsNothing(b, d)) row.sideBySide = true;
       const passed = [...asides, ...(entry ? [entry] : [])].filter((e) => steps.some((x) => x?.endsWith(` ${e.id}`)) || besideOn(pend, slot.key)?.some((x) => x.id === e.id)) /* (I419: or it is beside the slot here as well, and what becomes of it is told here) */; if (verdict === 'older' && passed.length) row.passedHashes = passed.map((e) => e.nextHash!);
       if (verdict === 'older' && beside.length) row.alikeHashes = beside.map((e) => e.nextHash!);
     }
