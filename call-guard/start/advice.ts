@@ -879,6 +879,11 @@ export const SAY = {
     ko: '{of}단계가 모두 끝났어요. 다시 하지 않아도 돼요.',
     en: 'All {of} steps are done. There is no need to do them again.',
   },
+  /** I392: 'steps-left' from a press: another request like the next step (another button, other work) landed before and nobody had been told. */
+  stepsOther: {
+    ko: '다음 단계와 같아 보이는 요청이 앞서 이미 반영돼 있었어요. 그래서 그 단계는 보내지 않았고, 이 일은 {of}단계 가운데 {done}단계까지 됐어요. 그 단계를 한 번 더 해서 이어 가려면 다시 눌러 주세요.',
+    en: 'An earlier request that looks the same as the next step was already done, so that step was not sent this time. {done} of {of} steps of this are done. To make that step once more and go on, press again.',
+  },
   stepsChanged: {
     ko: '하던 일의 단계가 앱에서 바뀌어서 이어 하지 않았어요. 앱 운영자에게 알려 주세요.',
     en: 'The app changed the steps of this piece of work, so it did not go on. Please tell the app\'s team.',
@@ -1627,8 +1632,8 @@ export function adviceForDeployError(e: unknown, c: AdviceContext, address: stri
 }
 
 /** contract.steps() (I187-I189): how far they are, or why they are not gone on with. */
-export const stepsAdvice = (c: AdviceContext, what: 'left' | 'done' | 'changed', done = 0, of = 0): Advice => {
-  const a = what === 'left' ? show('steps-left', c) : what === 'done' ? saying(show('saved', c), 'stepsDone', c) : saying(show('app-bug', c), 'stepsChanged', c);
+export const stepsAdvice = (c: AdviceContext, what: 'left' | 'other' | 'done' | 'changed', done = 0, of = 0): Advice => {
+  const a = what === 'left' ? show('steps-left', c) : what === 'other' ? saying(show('steps-left', c), 'stepsOther', c) : what === 'done' ? saying(show('saved', c), 'stepsDone', c) : saying(show('app-bug', c), 'stepsChanged', c);
   return { ...a, text: a.text.replaceAll('{done}', String(done)).replaceAll('{of}', String(of)) };
 };
 

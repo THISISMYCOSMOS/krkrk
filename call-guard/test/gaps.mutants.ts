@@ -228,7 +228,9 @@ const MUTATIONS: Mutation[] = [
   // I362-I366: what the stories of test/stress/chaos.ts found around a press (docs/fixes/p-press.md)
   one('G397', 'I362', '사람이 끝낸 충돌을 적지 않아, 그 전에 시작한 같은 누름이 한 번 더 감', ['test/race.unit.ts I362'], G, "log.told(e.id, knew); await log.keep(action === 'drop' ? { ...e, unsaved: true } : e);", "void knew;"),
   one('G398', 'I363', '거절됐다던 앞 요청을 기다리지 않고 patchState를 저장함', ['test/given.unit.ts I363'], G, "      await before.or(settled());\n", ""),
-  one('G399', 'I364', '포기했던 단계의 호출이 백업으로 돌아왔는데 그 단계로 안 봄', ['test/together.unit.ts 6'], 'start/steps.ts', "for (const e of es) if (e.txIds?.length) over.delete(e.id); return es;", "return es;"),
+  one('G399', 'I364', '포기했던 단계의 호출이 백업으로 돌아왔는데 그 단계로 안 봄', ['test/together.unit.ts 6'], 'start/steps.ts', "for (const g of (x as Run).going) over.delete(g.id);", "void 0;"),
+  one('RD1', 'I391', '포기했던 단계의 거래를 단계 기록에서만 듣고는 다시 보지 않음', ['test/stepsdone.unit.ts I391'], 'start/steps.ts', "(x as Run).going) over.delete(g.id);", "(x as Run).going) if (x.privateStateId !== undefined) over.delete(g.id);"),
+  one('RD2', 'I392', '같은 다른 요청이 들어간 것을 단계가 모두 됐다고 말함', ['test/stepsdone.unit.ts I392'], 'start/steps.ts', "{ status: 'not-sent', sendAgain: true,", "{ sendAgain: true, status: 'already-done',"),
   one('G400', 'I365', '기기 시계가 늦은 것을 안 봄', ['test/wallet-late.unit.ts'], 'src/core/time.ts', "return x >= 60_000 ? x : 0;", "return x * 0 || 0;"),
   one('G401', 'I366', '장부가 거래 목록보다 앞선 때 바로 "다른 기기에서 했다"고 함', ['test/once.unit.ts'], 'start/once.ts', "!(Date.parse(r.chainTime ?? '') >= read)", "read < 0"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
