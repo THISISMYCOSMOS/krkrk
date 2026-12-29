@@ -9,7 +9,8 @@
     "from": "'write' }); i += n; }",
     "to": "'write' }); break; }"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-short"
  },
  {
   "id": "J1",
@@ -21,7 +22,8 @@
     "from": "err instanceof JournalUnreadableError ? {} : { retry: true as const }",
     "to": "{}"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-read,io-emfile --at journal"
  },
  {
   "id": "V2",
@@ -33,7 +35,8 @@
     "from": "const c = await askCopy(copyKey(slot));\n    if (!c)",
     "to": "const c = await askCopy(copyKey(slot)).catch(() => null);\n    if (!c)"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-read --at copies"
  },
  {
   "id": "K1",
@@ -45,7 +48,8 @@
     "from": "owed.set(owes(f, holds), [f, holds]);",
     "to": "if (0) owed.set(owes(f, holds), [f, holds]);"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-write --at locks"
  },
  {
   "id": "K2",
@@ -57,7 +61,8 @@
     "from": ".filter((f) => !owed.has(owes(path.join(q, f))))",
     "to": ""
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-write --at locks"
  },
  {
   "id": "K3",
@@ -69,7 +74,8 @@
     "from": "dark = undefined; else stuck(owing); }",
     "to": "dark = undefined; }"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-write --at locks"
  },
  {
   "id": "K5",
@@ -81,7 +87,8 @@
     "from": "if (data !== '' && readFileSync(final, 'utf8') === data) return true;",
     "to": ""
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-after --at locks"
  },
  {
   "id": "N1",
@@ -93,7 +100,8 @@
     "from": "NOT_OURS.has(e?.code) ? no(",
     "to": "true ? no("
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-write,io-read,io-after"
  },
  {
   "id": "N6",
@@ -110,7 +118,8 @@
     "from": "import type { LockManagerLike, Vault } from '../vault/index.ts';",
     "to": "import { memoryLocks, type LockManagerLike, type Vault } from '../vault/index.ts';"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-slow"
  },
  {
   "id": "N7",
@@ -122,7 +131,8 @@
     "from": "&& !(x.mode === 'shared' && t.mode === 'shared'));",
     "to": "&& x.mode !== 'shared');"
    }
-  ]
+  ],
+  "with": "--devices 1"
  },
  {
   "id": "N10",
@@ -134,7 +144,8 @@
     "from": "try { writeAll(fd, text); if (sync) fsyncSync(fd); }",
     "to": "try { writeAll(fd, text); }"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults power"
  },
  {
   "id": "N11",
@@ -146,7 +157,8 @@
     "from": "async _put(k: any, v: any, o: any) { return super._put(k, v, { ...o, sync: true }); }",
     "to": "async _put(k: any, v: any, o: any) { return super._put(k, v, o); }"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults power"
  },
  {
   "id": "N15",
@@ -158,7 +170,8 @@
     "from": "`${id}-${by}.cgbackup`",
     "to": "`${id}${by && ''}.cgbackup`"
    }
-  ]
+  ],
+  "with": "--devices 2 --faults paper-write"
  },
  {
   "id": "N17",
@@ -170,7 +183,8 @@
     "from": "!!k?.other && k.confirmed === true;",
     "to": "!!k?.other;"
    }
-  ]
+  ],
+  "with": "--devices 2 --faults kill"
  },
  {
   "id": "N29",
@@ -182,6 +196,33 @@
     "from": "locks.request(`journal:${x}:${key}`, {}, fn) });",
     "to": "fn() });"
    }
-  ]
+  ],
+  "with": "--devices 1 --faults io-slow"
+ },
+ {
+  "id": "B2",
+  "rule": "I335",
+  "name": "이 기기의 저장소를 못 읽었는데 앱의 저장소가 답하지 않는다고 함",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "if (!(error instanceof StoreError)) throw error; /* (I335",
+    "to": "/* (I335"
+   }
+  ],
+  "with": "--devices 1,2 --faults io-read,io-write --at store"
+ },
+ {
+  "id": "B3",
+  "rule": "I335",
+  "name": "백업을 준비하다 이 기기에 못 적은 것을 앱의 저장소 탓으로 말함",
+  "patches": [
+   {
+    "file": "start/backup.ts",
+    "from": "if (e instanceof StoreError) return not(); throw e;",
+    "to": "return not();"
+   }
+  ],
+  "with": "--devices 1,2 --faults io-read,io-write --at store"
  }
 ]

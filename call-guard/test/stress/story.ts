@@ -33,7 +33,7 @@ const LEGIT: Record<string, RegExp> = { // a sentence that says why must have th
   'wallet-locked': /^(io|window|account|freeze)/, 'app-outdated': /^upgrade/, 'contract-refused': /^(once|restore|takeOver|do|land|key)/, 'landed-but-changed': /^(over|undo|restore|takeOver|power|two|oldapp|io|disk|upgrade)/, 'state-mismatch': /^$/, unreadable: /^$/, stopped: /^$/, 'app-bug': /^$/, 'app-config': /^$/, 'wrong-contract': /^$/, 'signing-keys-off': /^$/, 'device-secret-changed': /^$/, 'store-other-network': /^$/, 'other-network': /^$/, 'recipient-key-missing': /^$/, 'wallet-permission': /^$/, 'backup-other-account': /^$/, 'backup-other-network': /^$/, 'backup-code-typo': /^$/, 'backup-code-other': /^codes/, 'backup-unreadable': /^(io|paper|sync|shelf)/,
 };
 /** Beside those, in Node: a folder that was not there or not ours to write in is said as that, and nothing else is. */
-const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/ };
+const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/, 'backup-store-unreachable': /^(shelf|paper)|^io-.*:shelf/ };
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
 export class Teller {
@@ -323,6 +323,8 @@ export class Teller {
   /** All is well: every person goes on with the device used last, loads the page again, and does what the sentences say until every wish has its end. */
   async finish() {
     const { w } = this; (this as any).ending = true; w.say('--- everything is well again');
+    // a process that goes on for months: with nothing under way it holds no lock (a page is loaded again, and a program is not)
+    if (w.node && !this.running.size && !w.presses.some((p) => !p.tab.dead && (p as any).over === undefined) && !w.tabs.some((t) => !t.dead && (t.frozen > now() || t.open.some((y) => y.cancel)))) { await wait(20_000); const all = () => w.people.flatMap((p) => p.boxes).flatMap((b) => w.node!.held(b)), was = all(); if (was.length) { await wait(20_000); const now_ = all(), still = was.filter((x) => now_.includes(x)); if (still.length) { w.wrong(`a process that is at work on nothing holds a lock: ${still}`); return; } } }
     const people = [...w.people]; let again = false;
     for (let who = people.shift(); who; who = people.shift()) {
       for (const b of who.boxes) { for (const t of [...b.tabs]) t.kill(); await b.old?.end(); b.paper.permission = 'granted'; b.paper.broken = undefined; b.paper.away = false; } let tab = this.tab(this.last.get(who)!.n, 0); const box = tab.box, mine = () => [...this.wishes.values()].filter((x) => x.who === who && x.presses > 0 && !x.told && !x.closed), N = 14;
