@@ -1,6 +1,6 @@
 // The state relation R (CONTRACTS 3.5) between the device's settled meta D (after 1.2.2 / 1.2.5, V-I11) and a backup
 // point B. Pure. Rows are tried from the top; 'unknown' is left only for clone traces (3.6).
-import { sameHash, stepHere } from './format.ts';
+import { sameHash, stepHere, stepOf } from './format.ts';
 import type { PortMeta } from './vault-port.ts';
 
 export type Relation = 'same' | 'fresh' | 'newer' | 'older' | 'diverged' | 'unknown';
@@ -67,54 +67,65 @@ export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | '
   return 'unknown';
 }
 
-/** The values of m, the present one first, as far back as each step is known: the number of the point, the beginning of the hash, and whether only the app's version made it of the one before (I234). */
-const valuesOf = (m: PortMeta): { n: number; hash: string; converted: boolean }[] => {
-  const out = [{ n: m.generation, hash: m.stateHash.slice(0, 22), converted: / version \d+ \d+$/.test(stepHere(m) ?? '') }];
-  for (const x of m.past ?? []) { const [n, hash] = x.split(' '); if (Number(n) !== out.at(-1)!.n - 1) break; out.push({ n: Number(n), hash, converted: / version \d+ \d+$/.test(x) }); }
+/**
+ * The values of m, the present one first, as far back as each step is known: the number of the point, the beginning of the hash, whether only the app's version made it of the one before (I234), and whether
+ * no request made it (I446): the app wrote it (appStep()) or removed it, a press only prepared it, or it went back to a point of the other side.
+ */
+const valuesOf = (m: PortMeta): { n: number; hash: string; step: string; converted: boolean; written: boolean }[] => {
+  const of = (n: number, step: string) => { const [hash, kind, more] = step.split(' '); return { n, hash, step, converted: / version \d+ \d+$/.test(step), written: hash === 'absent' || (more !== undefined && ['app', 'patch', 'version', 'back'].includes(kind)) }; };
+  const out = [of(m.generation, stepHere(m) ?? stepOf(m.stateHash, ''))];
+  for (const x of m.past ?? []) { const i = x.indexOf(' '), n = Number(x.slice(0, i)); const last = out.at(-1)!; if (last.step.includes(' back ') ? n >= last.n : n !== last.n - 1) break; out.push(of(n, x.slice(i + 1))); } // (the point it went back to can have a lower number, and nothing lies between: I447)
   return out;
 };
 /** The value of m before the app's version put it into another shape: the same data. hash absent: not known any more. */
 const dataOf = (m: PortMeta): { n: number; hash?: string } => { const l = valuesOf(m); let i = 0; while (l[i]?.converted) i++; return l[i] ?? { n: l[i - 1].n - 1 }; };
-/** Where m has been, by step: `<number> <step>`. */
-const stepsOf = (m: PortMeta): string[] => { const by = stepHere(m); return [...(by === undefined ? [] : [`${m.generation} ${by}`]), ...(m.past ?? [])].filter((x) => !x.endsWith(' ')); };
-/** The number of the point two of one root parted at: where a lineage was left, or the last step both went through (each device can have settled the same requests in a lineage of its own). */
+/** The steps m went through, the latest first, also those of a side that was given up since. */
+const stepsOf = (m: PortMeta): string[] => [stepHere(m) ?? '', ...(m.past ?? []).map((x) => x.slice(x.indexOf(' ') + 1))].filter((x) => /\S \S/.test(x));
+/**
+ * The number of the point two of one root parted at: where a lineage was left, or the last step both went through (each device can have settled the same requests in a lineage of its own).
+ * I447: only a point both still stand on (the same step there). One that a device left by going back to a point of the other side is in its ancestry too, and what it has is not of there. None is known: undefined.
+ */
 const partedAt = (d: PortMeta, b: PortMeta): number | undefined => {
-  let from = (at(b.ancestry, d.lineage) ?? at(d.ancestry, b.lineage))?.generation;
-  if (from === undefined) for (const { lineage } of b.ancestry) { const x = at(d.ancestry, lineage); if (x) { from = Math.min(x.generation, at(b.ancestry, lineage)!.generation); break; } }
-  const its = new Set(stepsOf(b)), last = stepsOf(d).find((x) => its.has(x)); return last === undefined || from === undefined ? from : Math.max(from, Number(last.split(' ')[0]));
+  const l = valuesOf(b), both = valuesOf(d).filter((x) => l.some((v) => v.n === x.n && v.step === x.step)), points = (m: PortMeta) => [{ lineage: m.lineage, generation: m.generation }, ...m.ancestry], left = points(d).flatMap((p) => points(b).filter((q) => q.lineage === p.lineage).map((q) => Math.min(p.generation, q.generation)));
+  return left.length ? both.find((x) => left.includes(x.n) || /\S \S/.test(x.step))?.n : undefined;
 };
 /** The value of point n, and that very data in the later shapes the app's version gave it right after (I418). */
 const sameData = (l: ReturnType<typeof valuesOf>, n: number, hash: string): Set<string> => { const out = new Set([hash]); for (let k = n + 1, v; (v = l.find((x) => x.n === k))?.converted; k++) out.add(v.hash); return out; };
 /**
- * x has the very data the two had where they parted: it only took on the shape of the app's version since, or what it did was taken back (undoChange()). At least one value between was
- * another one: a request that left the data as it was is something that x did.
+ * x has the very data the two had where they parted: it only took on the shape of the app's version since, or what the app wrote was taken back (undoChange()). Only what the app wrote (I446): a request
+ * is something that x did, also where it left the data as it was, or another one brought the data back.
  */
-const cameBack = (x: PortMeta, m: PortMeta, from: number): boolean => {
-  const e = dataOf(x), l = valuesOf(x), was = [...l, ...valuesOf(m)].find((v) => v.n === from)?.hash; if (e.n <= from) return true;
-  if (was === undefined || e.hash === undefined) return false; const its = sameData(l, from, was); return its.has(e.hash) && l.some((v) => v.n > from && v.n < e.n && !its.has(v.hash));
+const cameBack = (x: PortMeta, from: number): boolean => {
+  const e = dataOf(x), l = valuesOf(x), was = l.find((v) => v.n === from)?.hash; if (e.n <= from) return true;
+  return was !== undefined && e.hash !== undefined && onlyWritten(l, from, e.n) && sameData(l, from, was).has(e.hash);
 };
+/** I446: each step between the two points is known, and none is a request. */
+const onlyWritten = (l: ReturnType<typeof valuesOf>, from: number, to: number): boolean => l.some((v) => v.n === from) && l.every((v) => v.n <= from || v.n > to || v.written);
+/**
+ * I445: x has nothing that m lacks. A request is saved only onto the value it was made of, so one id that led to one value is one step on both, whatever its number: one device can have written and taken back
+ * something before it. From the point they parted at, x is then a row of steps that m went through too, in that order, and between two of them (and after the last) only what came back, as in I411.
+ * its: the steps of the other one, m, that are left to look among, the latest first. Any other step of x, and any that is not known, is something of its own.
+ */
+const allIn = (x: PortMeta, from: number, its: string[]): boolean => {
+  const l = valuesOf(x), i = l.findIndex((v) => v.n > from && its.includes(v.step)); if (i < 0) return cameBack(x, from);
+  const { n, step } = l[i], was = l[i + 1]; if (!cameBack(x, n) || !was) return false; if (was.n <= from) return true; // (not known what was before that step: no)
+  return allIn({ ...x, generation: was.n, stateHash: was.hash, by: was.step, past: l.slice(i + 2).map((v) => `${v.n} ${v.step}`) }, from, its.slice(its.indexOf(step) + 1));
+};
+/** I445, for two whose points portable calls apart: d has nothing that b lacks. Not known: no. (I427: also where d's last step is only the value that a press put there for its request, patchState, and its bytes were stopped: both have that very step.) */
+export const addsNothing = (d: PortMeta, b: PortMeta): boolean => { const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; return from !== undefined && allIn(d, from, stepsOf(b)); };
 /**
  * I411: of two that parted by their steps one has nothing of its own: the other one is the later of the two, and nothing is lost with it. Neither has (I418: one of them only took on another version): this device stays as it is. Both have: a person says; so too where
  * each came by a request of its own to an equal value and one went on (I167: two votes are two, and the value does not say it). Of a private state only: a signing key that came back
- * can be the one the contract takes.
+ * can be the one the contract takes. I445: what both did is nobody's own, also where it has another number on each.
  */
 export function further(d: PortMeta, b: PortMeta): 'newer' | 'older' | null {
   const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; if (from === undefined) return null;
-  const mine = cameBack(d, b, from), its = cameBack(b, d, from); return mine === its ? (mine ? 'older' : null) : mine ? 'newer' : 'older';
-}
-/**
- * I427: the two have the same value and parted before it. d's last step is only the value that a press put there for its request (patchState), whose bytes were stopped, and before that step d had come back to
- * the very data the two had where they parted: d has nothing of its own. b, with the request it carries, is then the later of the two.
- */
-export function onlyPrepared(d: PortMeta, b: PortMeta): boolean {
-  const from = d.root === b.root && d.stateHash === b.stateHash && / patch /.test(d.by ?? '') ? partedAt(d, b) : undefined, was = d.past?.[0]?.split(' '); if (from === undefined || !was || Number(was[0]) !== d.generation - 1) return false;
-  return cameBack({ ...d, generation: d.generation - 1, stateHash: was[1], by: was.slice(1).join(' '), past: d.past!.slice(1) } as PortMeta, b, from);
+  const mine = allIn(d, from, stepsOf(b)), its = allIn(b, from, stepsOf(d)); return mine === its ? (mine ? 'older' : null) : mine ? 'newer' : 'older';
 }
 /** I412: b is a point of d's own past, and since then only the app's version changed what d has. */
 export const onlyConverted = (d: PortMeta, b: PortMeta): boolean => { const e = dataOf(d); return d.root === b.root && e.n === b.generation && e.n < d.generation && (e.hash === undefined ? d.lineage === b.lineage : e.hash === b.stateHash.slice(0, 22)); };
-/** I418: the same where what d did since b was taken back: d has the very data of b, and had another one in between. b, with the request it carries, is then the later of the two. Not known (a step too far back): no. */
+/** I418: the same where what the app wrote in d since b was taken back (I446): d has the very data of b. b, with the request it carries, is then the later of the two. Not known (a step too far back): no. */
 export const nothingSince = (d: PortMeta, b: PortMeta): boolean => {
   if (onlyConverted(d, b)) return true; const e = dataOf(d), l = valuesOf(d), was = b.stateHash.slice(0, 22);
-  if (d.root !== b.root || e.n <= b.generation || e.hash === undefined || !l.some((v) => v.n === b.generation && v.hash === was)) return false;
-  const its = sameData(l, b.generation, was); return its.has(e.hash) && l.some((v) => v.n > b.generation && v.n < e.n && !its.has(v.hash));
+  return d.root === b.root && e.n > b.generation && e.hash !== undefined && l.some((v) => v.n === b.generation && v.hash === was) && onlyWritten(l, b.generation, e.n) && sameData(l, b.generation, was).has(e.hash);
 };

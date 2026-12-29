@@ -5,7 +5,7 @@ import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
 import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } from './together.fixture.ts';
 import { apart } from './stress/sides.ts';
-import { further, nothingSince, onlyPrepared, onlyConverted } from '../portable/relation.ts';
+import { addsNothing, further, nothingSince, onlyConverted } from '../portable/relation.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -112,18 +112,18 @@ test('I411 what the app wrote here is still here: a person is asked, and either 
 test('I411, I412 the rule by itself: when one of two has nothing of its own, and when nobody can know', () => {
   const h = (c: string) => c.repeat(64), by = (c: string, id: string) => `${c.repeat(22)} ${id}`, m = (lineage: string, l: [string, string][], from?: [string, number]): any => { const [last, ...past] = l.map(([c, id], i) => ({ n: i + 1, c, id })).reverse(); return { root: 'r', lineage, generation: last.n, stateHash: h(last.c), by: by(last.c, last.id), past: past.map((x) => `${x.n} ${by(x.c, x.id)}`), ancestry: from ? [{ lineage: from[0], generation: from[1] }] : [] }; };
   const both = (x: any, y: any) => [further(x, y), further(y, x)], on = m('B', [['a', ''], ['b', 'q1']], ['A', 1]), one: [string, string][] = [['a', '']];
-  assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), on), ['newer', 'older'], 'taken back'); assert.deepEqual(both(m('A', [...one, ['c', 'version 0 1']]), on), ['newer', 'older'], 'only the version'); assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y'], ['d', 'version 0 1']]), on), ['newer', 'older'], 'both');
+  assert.deepEqual(both(m('A', [...one, ['c', 'app x'], ['a', 'app y']]), on), ['newer', 'older'], 'taken back'); assert.deepEqual(both(m('A', [...one, ['c', 'version 0 1']]), on), ['newer', 'older'], 'only the version'); assert.deepEqual(both(m('A', [...one, ['c', 'app x'], ['a', 'app y'], ['d', 'version 0 1']]), on), ['newer', 'older'], 'both');
   assert.deepEqual(both(m('A', [...one, ['c', 'x']]), on), [null, null], 'it has something'); assert.deepEqual(both(m('A', [...one, ['a', 'x']]), on), [null, null], 'a request that left the data as it was'); assert.deepEqual(both(m('A', [...one, ['b', 'x']]), m('B', [...one, ['b', 'q1'], ['c', 'q2']], ['A', 1])), [null, null], 'two requests that came to one value (I167)');
-  assert.deepEqual(both(m('A', [...one, ['c', 'x'], ['a', 'y']]), m('B', [...one, ['d', 'x'], ['a', 'y']], ['A', 1])), ['older', 'older'], 'neither has anything: each stays as it is (I418)'); const far = m('A', [...one, ['c', 'x'], ['a', 'y']]); far.past = far.past.slice(0, 1); far.past[0] = `1 ${by('a', '')}`; assert.equal(further(far, on), null, 'a step is not known');
+  assert.deepEqual(both(m('A', [...one, ['c', 'app x'], ['a', 'app y']]), m('B', [...one, ['d', 'app x'], ['a', 'app y']], ['A', 1])), ['older', 'older'], 'neither has anything: each stays as it is (I418)'); const far = m('A', [...one, ['c', 'app x'], ['a', 'app y']]); far.past = far.past.slice(0, 1); far.past[0] = `1 ${by('a', '')}`; assert.equal(further(far, on), null, 'a step is not known');
   const same: [string, string][] = [...one, ['b', 'q1'], ['c', 'q2']]; assert.deepEqual(both(m('A', [...same, ['d', 'version 0 1']]), m('B', [...same, ['e', 'q3']], ['A', 1])), ['newer', 'older'], 'the last step both went through is where they parted');
   const was = m('A', [...one, ['b', 'q1']]), conv = m('A', [...one, ['b', 'q1'], ['c', 'version 0 1']]); assert.equal(onlyConverted(conv, was), true); assert.equal(onlyConverted(m('A', [...one, ['b', 'q1'], ['c', 'q2']]), was), false); assert.equal(onlyConverted(was, was), false);
   return Promise.resolve();
 });
 test('I427 the rule by itself: a value that a press only prepared (patchState) and that never went is nothing of its own, where the rest was taken back; what a request did is', () => {
   const h = (c: string) => c.repeat(64), m = (lineage: string, l: [string, string][], from?: number): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage, generation: last.n, stateHash: h(l.at(-1)![0]), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: from === undefined ? [] : [{ lineage: 'A', generation: from }] }; };
-  const b = m('B', [['a', ''], ['p', 'patch q9']], 1); assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['p', 'patch q9']]), b), true);
-  assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'q1'], ['p', 'patch q9']]), b), false, 'it did not come back'); assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['p', 'q3']]), b), false, 'a request made it'); assert.equal(onlyPrepared(m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['z', 'patch q8']]), b), false, 'another value');
-  const far = m('A', [['a', ''], ['n', 'x'], ['a', 'y'], ['p', 'patch q9']]); far.past = []; assert.equal(onlyPrepared(far, b), false, 'the steps are not known'); return Promise.resolve();
+  const b = m('B', [['a', ''], ['p', 'patch q9']], 1); assert.equal(addsNothing(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'patch q9']]), b), true);
+  assert.equal(addsNothing(m('A', [['a', ''], ['n', 'q1'], ['p', 'patch q9']]), b), false, 'it did not come back'); assert.equal(addsNothing(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'q3']]), b), false, 'a request made it'); assert.equal(addsNothing(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['z', 'patch q8']]), b), false, 'another value');
+  const far = m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'patch q9']]); far.past = []; assert.equal(addsNothing(far, b), false, 'the steps are not known'); return Promise.resolve();
 });
 test('I426 the judge: a request that landed and cannot come into a value the app changed meanwhile is something the other side has; where the value stayed, it is nothing', () => {
   const at = 'aa me', tx = { labels: ['claim(w)'], who: '1', at: 'aa', height: 3, status: 'SUCCESS' }, w: any = { chain: { txs: new Map([['t1', tx]]), live: () => false, landed: () => [tx], now: () => 0 }, presses: [] };
@@ -133,9 +133,9 @@ test('I426 the judge: a request that landed and cannot come into a value the app
 test('I418 the rule by itself: what this device did since the backup was taken back, so the request that the backup carries is all there is', () => {
   const h = (c: string) => c.repeat(64), m = (l: [string, string][]): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage: 'A', generation: last.n, stateHash: h(l.at(-1)![0]), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: [] }; };
   const b = m([['a', ''], ['b', 'q1']]), on = (...l: [string, string][]) => m([['a', ''], ['b', 'q1'], ...l]);
-  assert.equal(nothingSince(on(['c', 'x'], ['b', 'y']), b), true, 'taken back'); assert.equal(nothingSince(on(['c', 'version 0 1'], ['d', 'x'], ['c', 'y']), b), true, 'back to the same data in the later shape'); assert.equal(nothingSince(on(['c', 'version 0 1']), b), true, 'only the version (I412)');
+  assert.equal(nothingSince(on(['c', 'app x'], ['b', 'app y']), b), true, 'taken back'); assert.equal(nothingSince(on(['c', 'version 0 1'], ['d', 'app x'], ['c', 'app y']), b), true, 'back to the same data in the later shape'); assert.equal(nothingSince(on(['c', 'version 0 1']), b), true, 'only the version (I412)');
   assert.equal(nothingSince(on(['c', 'x']), b), false, 'it has something'); assert.equal(nothingSince(on(['b', 'x']), b), false, 'a request that left the data as it was'); assert.equal(nothingSince(on(['c', 'x'], ['c', 'y']), b), false); assert.equal(nothingSince(b, b), false);
-  const far = on(['c', 'x'], ['b', 'y']); far.past = far.past.slice(0, 1); assert.equal(nothingSince(far, b), false, 'a step is not known'); return Promise.resolve();
+  const far = on(['c', 'app x'], ['b', 'app y']); far.past = far.past.slice(0, 1); assert.equal(nothingSince(far, b), false, 'a step is not known'); return Promise.resolve();
 });
 test('I418 the backup was made while a request was under way, which landed; what this device did since was taken back: nobody is asked, and it has the request', async () => {
   for (const back of [true, false]) {
@@ -143,6 +143,30 @@ test('I418 the backup was made while a request was under way, which landed; what
     assert.match(said(await (await room(b)).callTx.reveal(9n) as any), /^waiting/); await wait(200); b.stop(); w.lands(); await wait(50);
     const at = a.vault.forContract(SPEC.contractAddress), id = SPEC.privateStateId!, was: any = await at.get(id); await at.set(id, { ...was, note: 'mine' }); if (back) await at.set(id, was);
     const t = await a.takeOver(); await a.recover(); await wait(100); if (back) { assert.ok(t.ok, t.advice.code); assert.equal((await at.get(id) as any).votes, 1); } else { assert.equal(t.advice.code, 'backup-parted'); assert.equal((await at.get(id) as any).note, 'mine'); } a.stop();
+  }
+});
+/** The points of a device by hand: each value with the request (or the write of the app) that led to it. from: the lineage and the point it left. */
+const pointOf = (lineage: string, l: [string, string][], from?: [string, number]): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage, generation: last.n, stateHash: l.at(-1)![0].repeat(64), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: from ? [{ lineage: from[0], generation: from[1] }] : [] }; };
+test('I445 the rule by itself: a request that both saved is one step, whatever its number on each; anything else that a device did still counts', () => {
+  const both = (x: any, y: any) => [further(x, y), further(y, x)], on = pointOf('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['b', 'q1'], ['c', 'q2']]), m = (...l: [string, string][]) => pointOf('B', [['a', ''], ...l], ['A', 1]);
+  assert.deepEqual(both(m(['b', 'q1']), on), ['newer', 'older'], 'the other one wrote something and took it back before that request'); assert.deepEqual(both(m(['b', 'q1'], ['n', 'app z'], ['b', 'app w']), on), ['newer', 'older'], 'and this one after it'); assert.deepEqual(both(m(['b', 'q1'], ['c', 'q2'], ['d', 'q3']), on), ['older', 'newer'], 'two of them, and one more here');
+  assert.deepEqual(both(m(['b', 'q9']), on), [null, null], 'the same value by another request (I167)'); assert.deepEqual(both(m(['b', 'q1'], ['n', 'app z']), on), [null, null], 'a note is still here'); assert.deepEqual(both(m(['a', 'q8'], ['b', 'q1']), on), [null, null], 'a request of its own before it, which left the value as it was');
+  assert.deepEqual(both(m(['d', 'q7'], ['e', 'q6'], ['a', 'q8'], ['b', 'q1']), on), [null, null], 'some of its own before it, which brought the value back'); assert.deepEqual(both(m(['n', 'app z'], ['b', 'q1']), on), [null, null], 'a note that was not taken back before it');
+  const far = m(['n', 'app z'], ['a', 'app w'], ['n', 'app v'], ['a', 'app u'], ['b', 'q1']); assert.deepEqual(both(far, on), ['newer', 'older']); far.past = far.past.slice(0, 1); assert.deepEqual(both(far, on), [null, null], 'a step before it is not known'); assert.equal(addsNothing(on, on), false); return Promise.resolve();
+});
+test('I446 the rule by itself: only what the app wrote can be taken back; a request that left the value as it was, or two that brought it back, are something this device did', () => {
+  const on = pointOf('B', [['a', ''], ['b', 'q1']], ['A', 1]), b = pointOf('A', [['a', '']]), m = (...l: [string, string][]) => pointOf('A', [['a', ''], ...l]);
+  for (const [l, back] of [[[['n', 'app x'], ['a', 'app y']], true], [[['a', 'app x']], true], [[['n', 'app x'], ['a', 'app y'], ['a', 'q5']], false], [[['c', 'q5'], ['a', 'q6']], false], [[['c', 'q5'], ['a', 'app y']], false], [[['n', 'app x'], ['a', '']], false]] as [[string, string][], boolean][]) { assert.equal(further(m(...l), on), back ? 'newer' : null, `${l}`); assert.equal(nothingSince(m(...l), b), back, `since: ${l}`); }
+  return Promise.resolve();
+});
+test('I445 a took something back before its request, and b had taken that request over without it: then a goes on, and b is not asked for a side; with a note of its own it is', async () => {
+  for (const [mine, going] of [[false, false], [true, false], [false, true], [true, true]]) { // going: the next request of a is still under way when b takes the envelope over: the data of the two is equal
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const a = await w.open(undefined, { hooks: { bytes: true } }), code = await w.p.ready(a), ca = await room(a, { fresh: true }); await wait(100); const b = (await w.other(code, { hooks: { bytes: true } })).s; assert.ok((await a.takeOver()).ok); await wait(100);
+    const at = SPEC.contractAddress, id = SPEC.privateStateId!, va = a.vault.forContract(at), vb = b.vault.forContract(at), was: any = await va.get(id); await va.set(id, { ...was, note: 'x' }); await va.set(id, was);
+    assert.match(said(await ca.callTx.reveal(1n) as any), /^waiting/); await wait(200); assert.ok((await b.takeOver()).ok); w.lands(); await a.recover(); await b.recover(); await wait(200); w.later(false); const n = async (s: Opened) => ((await s.vault.meta(at, id)) as any).generation; assert.notEqual(await n(a), await n(b), 'the same request has two numbers'); assert.equal((await vb.get(id) as any).votes, 1);
+    await a.takeOver(); { const t = await b.takeOver(); assert.ok(t.ok, t.advice.code); await wait(200); assert.doesNotMatch(t.advice.text, /두 번 들어간|went through twice/, 'nobody says that it may have gone in twice (I384)'); }
+    await a.takeOver(); w.later(going); assert.match(said(await ca.callTx.reveal(2n) as any), going ? /^waiting/ : /^ok/); await wait(200); if (mine) await vb.set(id, { ...(await vb.get(id) as any), note: 'mine' });
+    if (going && mine) w.lands(); const t = await b.takeOver(); assert.equal(t.advice.code, mine ? 'backup-parted' : 'restored', `going ${going}`); if (going && !mine) { w.lands(); await b.recover(); await wait(200); } assert.deepEqual([(await vb.get(id) as any).votes, (await vb.get(id) as any).note], mine ? [1, 'mine'] : [2, was.note]); a.stop(); b.stop();
   }
 });
 test('I413 a request that the wallet refused, that another press went past, and that landed all the same is that request on every device: its step has its id', async () => {

@@ -7,7 +7,8 @@ import { MemoryJournalStore, createCallGuard, keyOf, stateHash } from '../src/in
 import { deriveKey, unseal, decode } from '../src/seal.ts';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { META, H, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, type Vault, type KeyMeta } from '../vault/index.ts';
-import { relation } from '../portable/relation.ts';
+import { further, relation } from '../portable/relation.ts';
+import { stepOf } from '../portable/format.ts';
 import { PW, ADDR_A, ADDR_B, G1, G2, env, open, bare, metaRow, indexRow, rawRows, metaRowNames, orderedLocks, check, summary, CrashLevel, fakeChain, type Env } from './vault.helpers.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
@@ -223,6 +224,13 @@ await check('V-I22: the password typed in the other Unicode form opens the store
     const n = (await rawRows(e)).size; await assert.rejects(o(typed + 'x')); assert.equal((await rawRows(e)).size, n);
     const NEW = 'Another-Pass-2026!x'; let cur = typed.normalize(then); const x = await open(e, { password: () => cur, signingKeys: 'include', signingKeyDelegate: undefined }); await x.changePassword(() => typed.normalize(then), () => NEW); await x.changeSigningKeysPassword(() => typed.normalize(then), () => NEW); cur = NEW; assert.deepEqual(await x.open(ADDR_A, 'k'), { n: 2n }); assert.deepEqual(await (await o(NEW)).getSigningKey(ADDR_A as any), SK1);
   }
+});
+
+await check('I447: a device that went back to a point of the other side stands there: what it does then is its own, and where it does nothing, it has nothing', async () => {
+  const k = { contractAddress: ADDR_A, privateStateId: 'k' }, [a, b] = [await open(env()), await open(env())], at = async (x: Vault) => (await x.meta(ADDR_A, 'k'))! as any, does = (x: Vault, n: bigint, id: string) => (x as any).update(ADDR_A, 'k', () => ({ n }), { by: stepOf(H({ n }), id) }), put = async (x: Vault, n: bigint, m: any, mode: 'copy' | 'rollback') => { const d = await x.meta(ADDR_A, 'k'); await x.importRecord(k, { n }, m, d && { generation: d.generation, stateHash: d.stateHash }, mode); };
+  await a.create(ADDR_A, 'k', { n: 0n }); const first = await at(a); await put(b, 0n, first, 'copy'); await does(a, 1n, 'q1'); await does(b, 1n, 'q1'); await does(a, 2n, 'q2'); // (both saved q1)
+  await put(b, 0n, first, 'rollback'); assert.equal((await at(b)).generation, 3); assert.equal(further(await at(b), await at(a)), 'newer', 'it has nothing'); await does(b, 1n, 'q9'); assert.equal(further(await at(b), await at(a)), null, 'q9 is its own, although q1 came to the same value'); assert.equal(further(await at(a), await at(b)), null);
+  const [c, d] = [await open(env()), await open(env())]; await put(c, 0n, first, 'copy'); await does(c, 5n, 'q5'); await put(d, 0n, first, 'copy'); for (const n of [6n, 7n, 8n, 9n]) await does(d, n, `q${n}`); const far = await at(d); await put(c, 9n, far, 'rollback'); assert.equal((await at(c)).generation, 6, 'its numbers go on after both'); await does(d, 10n, 'q10'); assert.equal(further(await at(c), await at(d)), 'newer'); await does(c, 11n, 'q11'); assert.equal(further(await at(c), await at(d)), null, 'q11 is its own');
 });
 
 await check('V-I23: a store that was copied whole: what the app wrote in the two is told apart, whichever is further; one that only went on is newer or older', async () => {
@@ -525,7 +533,7 @@ for (const c of [
       assert.equal(m?.stateHash ?? 'absent', H(key), `cut ${k}: H(key) = meta.stateHash`);
       const isAfter = H(key) === H(c.after), isBefore = H(key) === H(c.before);
       assert.ok(isAfter || isBefore, `cut ${k}: the key is the one before or after`);
-      const gAfter = c.mode === 'copy' ? 7 : gBefore + 1;
+      const gAfter = c.mode === 'copy' ? 7 : Math.max(7, gBefore) + 1; // (I447: after both)
       assert.equal(m?.generation ?? 0, isAfter ? gAfter : gBefore, `cut ${k}: generation`);
       if (isAfter && c.mode === 'rollback') assert.ok(m!.lineage.startsWith(v2.vaultId + '.') && m!.ancestry[1]?.lineage === 'other.l1', `cut ${k}: rollback lineage + ancestry (1.3.2)`);
       assert.ok(!e.events.some((x) => x.code === 'outside-write'), `cut ${k}: not an outside write`);

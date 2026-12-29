@@ -92,8 +92,8 @@ export interface VaultOptions {
   indexerUri?: string;
   chain?: ChainReader & { anchor?: () => Promise<{ height: number; blockHash: string; chainTime: string }> };
   /** 'off' (default): the six signing-key members go to `signingKeyDelegate` (required; `null` = this DApp never deploys). */
-  /** I167: which request of the journal leads this key to this value: its id. Read only, under the key lock of a write. */
-  because?: (key: string, hash: string) => Promise<string | undefined>;
+  /** I167: which request of the journal leads this key to this value: its id; undefined: none, the app wrote it; null: more than one can have (I446). Read only, under the key lock of a write. */
+  because?: (key: string, hash: string) => Promise<string | null | undefined>;
   signingKeys?: 'off' | 'include';
   signingKeyDelegate?: SigningKeyMembers | null;
   /** Outside a browser: `() => new Level(folder)`. Any abstract-level store; a fresh object for each call may open the same folder, one after another. */

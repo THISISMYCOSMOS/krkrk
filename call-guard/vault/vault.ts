@@ -26,7 +26,7 @@ import { webLocks } from './locks.ts';
 import { withStage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
-import { entryFault, stepOf, stepHere } from '../portable/format.ts';
+import { appStep, entryFault, stepOf, stepHere } from '../portable/format.ts';
 import { VaultOlderError, type KnownNetwork, VaultConfigError, VaultNetworkError, VaultRaceError, VaultSigningKeysOffError, VaultOfflineError, VaultStaleDecisionError, VaultStateMissingError, VaultStateExistsError, VaultStateMismatchError, VaultUnreadOverwriteError, VaultOutdatedError } from './errors.ts';
 import type { VaultOptions, VaultHeader, KeyMeta, ProvisionalMeta, Point, Via, NetworkIdentity, IndexEntry, KeyRef, LockManagerLike, VaultEvent, PasswordSource, SigningKeyMembers, JournalEntry, StateCopy } from './types.ts';
 
@@ -442,7 +442,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     return o;
   };
   /** by: the request; a write of the app gets a random one, so that two copies of one store are told apart by it (V-I23). */
-  const nextOf = (m: KeyMeta | null, h: string, by: string = stepOf(h, globalThis.crypto.randomUUID())) => (m ? bump(m, h, false, by) : fresh(h));
+  const nextOf = (m: KeyMeta | null, h: string, by: string = appStep(h)) => (m ? bump(m, h, false, by) : fresh(h));
 
   /**
    * 1.2.2 + 1.2.5 for one slot. Caller holds the slot's key lock (or all-exclusive). Returns the settled meta (null =
@@ -604,8 +604,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     return withKey(slot, async () => {
       await assertNetwork(); let meta: KeyMeta | null;
       try { ({ meta } = await settle(slot)); } catch (e) { if (!isDamaged(e)) throw e; meta = (await pointsOf(slot))?.[0] ?? null; emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'the stored value could not be opened (damaged); the new one is written over it' }); } // I242
-      const h = H(value), id = meta && opts.because ? await opts.because(slot.key, h).catch(() => undefined) : undefined;
-      return writeSettled(slot, meta, nextOf(meta, h, id && stepOf(h, id)), via, value);
+      const h = H(value), id = meta && opts.because ? await opts.because(slot.key, h).catch(() => null) : null; // null: it can be of a request, and nobody can say of which (I446)
+      return writeSettled(slot, meta, nextOf(meta, h, id === undefined ? undefined : stepOf(h, id ?? globalThis.crypto.randomUUID())), via, value);
     });
   };
 
@@ -713,7 +713,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       } else {
         if (!d) throw new InvalidArgumentError(`call-guard vault: ${what} 'rollback' needs a device record`);
         const ancestry: Point[] = [{ lineage: d.lineage, generation: d.generation }, { lineage: point.lineage, generation: point.generation }, ...(point.ancestry ?? [])].slice(0, ANCESTRY_MAX);
-        const nx = shaped(withHash({ ...after(d), ancestry, lineage: newLineage(), root: d.root }, h), point.shape ?? 0);
+        // I447: from here on this device stands on the other one's way: that way comes first, and its numbers go on after both (else a point of this device could have the number of one of the other's)
+        const past = [`${point.generation} ${stepHere(point) ?? stepOf(h, '')}`, ...(point.past ?? []), ...(after(d).past ?? [])].slice(0, ANCESTRY_MAX);
+        const nx = shaped(withHash({ ...after(d, appStep(h, 'back')), past, generation: Math.max(d.generation, point.generation) + 1, ancestry, lineage: newLineage(), root: d.root }, h), point.shape ?? 0);
         delete nx.outsideWrites;
         await writeSettled(slot, d, nx, 'rollback', state);
       }
