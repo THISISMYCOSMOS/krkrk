@@ -567,8 +567,9 @@ export function createBackups(d: BackupDeps) {
     const s = await d.auto.choose(broke); if (s === 'on') { broke = false; return null; }
     return s === null ? { code: 'backup-first', what: 'noFolderChosen' } : { code: 'auto-backup-paused' };
   }
+  let offs = 0; // I417
   async function stopKeeping(): Promise<Advice> {
-    const stored = (await read().catch(() => null))?.place === 'store';
+    offs++; const stored = (await read().catch(() => null))?.place === 'store';
     try { await keep((k) => placed(k)); await within(leave(), () => null, LATER_MS); } catch { return say({ code: 'backup-failed', what: 'stillOn' }); } finally { told = '\0'; look(); }
     return say({ code: 'auto-backup-off', ...(stored ? { what: 'storeOff' as const } : {}) });
   }
@@ -793,12 +794,12 @@ export function createBackups(d: BackupDeps) {
       const k = (await keep((c) => without(c, 'without')))!, confirmed = !!k.confirmed;
       return { ok: true, how, code: k.code!, confirmed, ...(file ? { file } : {}), advice: advice ?? say({ code: 'backup-ready', ...(confirmed ? {} : { what: how === 'store' ? 'writeDownStore' as const : how === 'window' ? 'writeDownWindow' as const : file ? 'writeDown' as const : 'writeDownNoFile' as const }) }) };
     };
-    let how = o.with; try {
+    const o_ = offs; let how = o.with; try {
       const here = await read(); how ??= (here?.other === 'folder' ? 'window' : stock ? 'store' : d.auto?.able ? 'window' : d.share?.phone ? 'share' : 'file');
       if (how === 'store' && !stock) return no({ code: 'app-config' });
       if (how === 'store' || how === 'window') {
         if (how === 'window') { const first = here?.other === 'folder' ? null : await warn(await known(1_000)), not = first ?? await pick(); if (not) return no(not); } // (not longer: the browser opens the window only right after the press)
-        const code = await ownCode(), why = await into(how); if (!why) return await yes(how);
+        const code = await ownCode(), why = await into(how, o_); if (!why) return await yes(how);
         if (why !== OTHER) return no(why);
         // I370: a request of this device waits for its file, and holds up the restore: it cannot go beside the other device, so it ends as not sent, and the restore goes on
         if (atHand) { for (const f of [...atHand.ends]) f('no'); await within(locks.request(LOCK, { mode: 'exclusive' }, async () => {}), () => {}, LATER_MS); }
@@ -824,18 +825,22 @@ export function createBackups(d: BackupDeps) {
     }
   }
   /** The store, or the folder that was picked, takes this device's envelopes from now on; null. Else why not, and the place is what it was. */
-  async function into(at: Where): Promise<Say | null> {
+  async function into(at: Where, /** offs, when this was pressed. */ o = offs): Promise<Say | null> {
     const f = fileAt(at)!, not = (): Say => (at === 'window' ? { code: 'backup-failed' } : f.unfit() ? { code: 'app-config' } : { code: 'backup-store-unreachable' });
     /** The folder is let go when nothing of this device is known to be in it; else only the next press asks for another one. */
     const letGo = async (was: Kept['place']) => { if (at !== 'window') return; if (was === at) broke = true; else await d.auto!.off(); };
+    // I417: it is turned off meanwhile, in this page or another one: what was pressed last counts, and the place neither is ready nor failed
+    const off: Say = { code: 'auto-backup-off', ...(at === 'store' ? { what: 'storeOff' } : {}) };
     let s: StoreState; try { s = await askStore(at); } catch (e) { if (at === 'store') { if (e instanceof StoreError) return not(); throw e; /* (I335: it is this device that cannot be read or written, not the store) */ } await letGo((await read())?.place); throw e; }
     if (s === 'other') return OTHER;
-    const k = await read(), was = k?.place, first = await warn(k, k?.other === (at === 'store' ? 'device' : 'folder')); if (first) return first;
+    const k = await read(), was = k?.place, first = await warn(k, k?.other === (at === 'store' ? 'device' : 'folder')); if (first) return first; if (offs !== o) { if (was !== at && !k?.leaves) await letGo(was); return off; }
     if (was !== at || k?.other || (s === 'empty' && at === 'store')) await keep((c) => placed(decided(c), at)); // nothing of this device is known to be there
     // I256: ready is what took a write and gave it back. Nothing is stored here yet: tried beside the place of the backup, so that no device ever finds an empty one
     const any = (await stored()).size > 0; if (!any && at === 'store' && isThere(await read())) return null;
     const b = any ? await written(at) : null, late = new StoreError('the first backup was not written');
-    const no = any ? (b ? undefined : whyNot ?? late) : await within(alone(() => f.tries(), at).then(() => undefined, (e: unknown) => e), () => late); if (any ? b?.ok : no === undefined) { await within(leave(), () => null, LATER_MS); return null; }
+    const no = any ? (b ? undefined : whyNot ?? late) : await within(alone(() => f.tries(), at).then(() => undefined, (e: unknown) => e), () => late);
+    const then = await read(); if (then && !then.other && !then.place) return off;
+    if (any ? b?.ok : no === undefined) { await within(leave(), () => null, LATER_MS); return null; }
     if (was !== at) await keep((c) => without(placed(c, was), ...(at === 'window' ? ['leaves' as const] : []))); await letGo(was);
     const now = await read(); if (!now?.other && !b && !f.unfit()) throw no; // (setUp() gives it to the app beside its sentence; I335: also what the disk of this device said)
     return now?.other ? elsewhere(now) : b && !b.ok ? b.why : not();
