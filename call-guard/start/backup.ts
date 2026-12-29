@@ -762,7 +762,7 @@ export function createBackups(d: BackupDeps) {
   const setUpBackup = (o: { with?: BackupPlace } & BackupScreen = {}): Promise<SetUpResult> => setting ??= through(o).finally(() => { setting = null; told = '\0'; look(); });
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
   async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
-    const w = atHand, { other } = (await read().catch(() => null)) ?? {}; let b = await setUp(o, o.ask ? null : 'here');
+    const from = offs, w = atHand, { other } = (await read().catch(() => null)) ?? {}; let b = await setUp(o, o.ask ? null : 'here', from);
     // I271: this device and the backup are apart: the person says which one goes on. Asked again when either of them changed meanwhile
     while (!b.ok && b.advice.code === 'backup-parted' && o.ask) { const typed = numberOf(await o.ask(say({ code: 'backup-parted', what: 'whichSide' }).text) ?? ''); if (typed !== '1' && typed !== '2') return b; b = await setUp(o, typed === '1' ? 'here' : 'backup'); }
     if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;
@@ -788,13 +788,13 @@ export function createBackups(d: BackupDeps) {
   }
   /** I255: a sheet that never says how it ended does not keep the button for ever: the app is given the file then. */
   const shared = async (file: File) => (d.share ? within(d.share.send(file), () => 'no' as const, d.handMs ?? 300_000) : 'no' as const);
-  async function setUp(o: { with?: BackupPlace }, /** Where this device and the store are apart (restoreBackup()): the backup button, pressed again, keeps this device's data; null: a question comes first. */ side: Side | null): Promise<SetUpResult> {
+  async function setUp(o: { with?: BackupPlace }, /** Where this device and the store are apart (restoreBackup()): the backup button, pressed again, keeps this device's data; null: a question comes first. */ side: Side | null, o_ = offs): Promise<SetUpResult> {
     const no = (s: Say): SetUpResult => ({ ok: false, advice: say(s), ...(s.code === 'app-config' && stock?.unfit() ? { error: stock.unfit() } : {}) });
     const yes = async (how: BackupPlace, advice?: Advice, file?: File): Promise<SetUpResult> => {
       const k = (await keep((c) => without(c, 'without')))!, confirmed = !!k.confirmed;
       return { ok: true, how, code: k.code!, confirmed, ...(file ? { file } : {}), advice: advice ?? say({ code: 'backup-ready', ...(confirmed ? {} : { what: how === 'store' ? 'writeDownStore' as const : how === 'window' ? 'writeDownWindow' as const : file ? 'writeDown' as const : 'writeDownNoFile' as const }) }) };
     };
-    const o_ = offs; let how = o.with; try {
+    let how = o.with; try {
       const here = await read(); how ??= (here?.other === 'folder' ? 'window' : stock ? 'store' : d.auto?.able ? 'window' : d.share?.phone ? 'share' : 'file');
       if (how === 'store' && !stock) return no({ code: 'app-config' });
       if (how === 'store' || how === 'window') {
