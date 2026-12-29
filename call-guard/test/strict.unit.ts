@@ -83,7 +83,7 @@ const newKey = async (s: Page, key: string) => { await s.vault.getSigningKey(ADD
 }
 
 // ---------------------------------------------------------------- I417: turned off while it was being set up
-for (const ms of [0, 30, 60]) {
+for (const ms of [0, 30, 90]) {
   const { p, d } = world(), a = await p.open(d), code = await p.ready(a); assert.equal(said(await (await fresh(a)).vote('1')), 'ok'); await wait(50); p.shelf.slowMs = 60; const on = a.setUpBackup(); await wait(ms); assert.equal((await a.stopKeepingBackup()).code, 'auto-backup-off');
   const r = await on; assert.equal(r.advice.code, 'auto-backup-off', `turned off after ${ms} ms: ${r.advice.text}`); p.shelf.slowMs = 0; const again = await a.setUpBackup(); assert.ok(again.ok, again.ok ? '' : again.advice.text); assert.equal(again.ok && again.code, code); assert.equal(said(await (await join(a)).vote('2')), 'ok'); a.stop();
 }
