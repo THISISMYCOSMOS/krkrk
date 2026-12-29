@@ -129,7 +129,7 @@ const MUTATIONS: Mutation[] = [
     "=> locks.request(LOCK, { mode: 'shared' }, fn),",
     "=> fn(),"),
   one('B31', 'I53', "복구 중이라는 표시를 안 남김 (끊겨도 모름)", S,
-    "await keep((k) => ({ ...k, restoring: { code: under, keys } })); ",
+    "await keep((k) => ({ ...k, restoring: { code: under, keys, ...(w ? { of: { device: w.device, n: w.n, ...(w.place ? { place: w.place } : {}), ids: box!.journal.map((e) => e.id) } } : {}) } })); ",
     ""),
   one('B32', 'I53', "일부만 복구되고도 표시를 지움", S,
     "if (mark !== 'stays') await keep(",
