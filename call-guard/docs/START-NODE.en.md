@@ -27,7 +27,7 @@ async function vote(choice: number) {
 }
 ```
 
-`providers` (your midnight-js providers as they are), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data) and `log` are the app's.
+`providers` (your midnight-js providers as they are), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data) and `log` are the app's. Sentences come in Korean when this computer's language is Korean, else in English; give `lang: 'en'` (or `'ko'`) to fix it.
 
 When the wallet SDK pays inside this program, wrap the `balanceTx` of your `walletProvider` in `onlyBalances(…)` (from `@proof-kit/call-guard/start/node`). It says "this only pays, it never sends". Without it, a request whose program died while it was being paid for counts as one that may have been sent, and the next one waits until its validity + 2 minutes are over. Do not wrap it when a server that pays also sends the transaction (I460).
 
@@ -44,7 +44,7 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 
 - Whenever the process dies, the next start looks at the chain and finishes the request that was cut off.
 - A request whose result nobody heard is stopped once when it is made again, and says so (`already-done`).
-- No request on private state is sent before a backup is in `backupDir`. It prepares that by itself, without asking. Each `dir` has one file of its own in that folder and only reads the others, so several machines, or a sync program between them, never write over each other's backup (I290). The file of a machine that is not used any more is not removed by itself.
+- No request is sent before a backup is in `backupDir`. It prepares that by itself, without asking. Each `dir` has one file of its own in that folder and only reads the others, so several machines, or a sync program between them, never write over each other's backup (I290). The file of a machine that is not used any more is not removed by itself.
 - Deployments (`cg.deploy`), replacing the authority key (`replaceAuthority`), payments (`transfer`), and several steps (`steps`) are the same as in the browser: see [START-DETAILS](START-DETAILS.en.md).
 
 ## Code that tries again

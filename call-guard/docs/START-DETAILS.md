@@ -16,7 +16,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 - 결과는 둘 중 하나예요. `ok: true`면 끝. `ok: false`면 `advice`가 꼭 하나 있어요.
   - `advice.kind === 'show'`: 사람에게 보일 문장 하나(`advice.text`).
   - `advice.kind === 'auto'`: 앱이 묻지 않고 해도 되는 일(`advice.run()`: 체인을 다시 봄). 시작 길이 켠 감시(`watch`)가 이미 같은 일을 하니 안 불러도 돼요. `text`는 그동안 보일 문장이에요.
-  - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`. 앞서 거절된 **다른** 요청이 뒤늦게 들어가서 이번 것을 보내지 않은 때도 이것이에요) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 그리고 지갑이 거절했을 때(`wallet-refused`)만 참이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`). `already-done`은 거짓이에요: 이미 반영됐으니 앱이 스스로 다시 보내면 안 돼요. 하지만 사람이 하나 더 원할 수 있으니 버튼은 켜 둬요(START.md 코드의 `sendButton.disabled` 줄).
+  - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`. 앞서 거절된 **다른** 요청이 뒤늦게 들어가서 이번 것을 보내지 않은 때도 이것이에요) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 지갑이나 노드가 거절했을 때(`wallet-refused`, `node-refused`), 단계가 남았을 때(`steps-left`), 다시 눌러도 **같은 거래**가 나가는 때(확인 중인 결제, 다른 기기에서 이어받은 요청)에 참이에요. 보내지 않았어도 사람이 먼저 읽어야 하거나(`backup-gap`) 앱이나 지갑의 허락을 고쳐야 하면(`app-config`, `app-bug`, `wallet-permission`) 거짓이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`). `already-done`은 거짓이에요: 이미 반영됐으니 앱이 스스로 다시 보내면 안 돼요. 하지만 사람이 하나 더 원할 수 있으니 버튼은 켜 둬요(START.md 코드의 `sendButton.disabled` 줄).
   - `advice.first`(있을 때만): 다시 보내기 전에 먼저 있어야 하는 일이에요(`backup`, `takeOver`, `wallet`, `space`, `person`). 사람은 문장을 읽고 하면 되고, 스스로 다시 부르는 프로그램은 이것이 있으면 멈춰야 해요([다시 부르는 코드](START-NODE.md#다시-부르는-코드), I297).
   - `status`(실패 때): `not-sent`, `refused`(지갑이 거절함), `already-done`(앞 요청이 이미 반영돼 있었고 아무도 그 말을 못 들었음: 끊긴 **같은 요청**, 또는 지갑이 거절됐다던 것. 이번 것은 안 보냄), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
   - `earlier`(있을 때만): 이번 누름이 같은 비공개 상태에서 아직 열려 있던 **앞 요청**을 만났고, 그것이 어떻게 됐는지(`Recovery` 하나). `ok: true`이고 `earlier.advice.code === 'saved'`면 앞 요청과 이번 요청이 **둘 다** 들어간 것이에요(이 길에서는 서로 다른 요청일 때만 그래요. 같은 요청이면 이번 것을 한 번 멈춰요). 앞 요청을 지갑이 거절했었다면 `earlier.advice.code === 'wallet-refused'`이고, 앞 요청은 다시 보내지 않아요. START.md의 20줄이 이미 보여 줘요.
@@ -33,10 +33,10 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 백업과 복구: `backup-missing`(아직 만든 파일이 없음)·`backup-stale`(마지막 파일에 지금 데이터가 다 없음)·`restore-unfinished`(복구가 도중에 끊김. 같은 파일로 한 번 더) 셋은 `onBackup`으로 와요. `backup-made`·`backup-partial`(일부는 못 담음)·`backup-failed`는 `makeBackup()`, `restored`·`backup-same`·`backup-older`·`backup-parted`·`backup-unreadable`·`backup-code-typo`·`backup-code-other`·`backup-other-account`·`backup-other-network`는 `restoreBackup()`의 결과예요(뜻은 아래 [복구 결과](#복구-결과)). 두 함수는 `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down`, `app-config`도 써요. 이때는 문장이 백업·복구에 맞게 달라요.
 
-백업 먼저(`backup: 'first'`, 기본): `backup-first`(준비가 안 됐거나 먼저 쓰지 못해서 보내지 않음)는 요청·배포·서명 키 바꾸기의 결과로 와요. 그 결과에는 백업 화면을 다시 여는 `setUp()`이 있어요. 저장소나 고른 폴더에 백업할 때는 요청이 늘 백업에 담긴 뒤에 나가요. 파일을 손으로 받을 때는 첫 요청, 배포, 결제, 이어지는 단계, 서명 키 바꾸기만 그래요. 앱이 `strict: false`를 적었으면 저장소와 고른 폴더에서도 첫 요청 뒤의 것이 먼저 나갈 수 있어요(I248). `backup-gap`은 그렇게 앞서간 요청이 빠져 있을 수 있는 백업으로 복구한 뒤 첫 요청의 결과예요: 보내지 않았고, 백업을 언제 만들었는지 말해요. 백업 폴더에 읽을 수 없는 파일이 있을 때도 한 번 와요(I293). 사람이 문장을 읽고 다시 누르면 나가요(I273). `sendAgain`은 거짓이에요. `backup-ready`·`backup-store-unreachable`은 `setUpBackup()`, `backup-code-wrong`은 `confirmCode()`, `backup-not-found`는 `restoreBackup(null, 코드)`, `backup-forgotten`은 `forgetBackup()`, `backup-without`은 `continueWithout()`의 결과예요. `onBackup`으로는 `backup-behind`(마지막 변경이 아직 백업에 없음)·`backup-code-unconfirmed`(0.2.0 전부터 쓰던 사람에게 코드를 물음)·`backup-without`이 와요. 다른 기기가 이어 쓰고 있으면 `changed-elsewhere`예요. 이 기기는 그것을 적어 두고, 사람이 백업 버튼이나 `takeOver()`를 누를 때까지 보내지 않아요. 올려 둔 백업이 저장소에서 없어졌으면 `backup-missing`(알림)과 `backup-first`(요청)가 와요: 그동안 다른 기기가 이어 썼는지 알 수 없어서, 백업 버튼을 한 번 눌러야 이어 가요([두 기기](BACKUP-STORE.md#기기가-둘일-때)).
+백업 먼저(`backup: 'first'`, 기본): `backup-first`(준비가 안 됐거나 먼저 쓰지 못해서 보내지 않음)는 요청·배포·서명 키 바꾸기의 결과로 와요. 그 결과에는 백업 화면을 다시 여는 `setUp()`이 있어요. 저장소나 고른 폴더에 백업할 때는 요청이 늘 백업에 담긴 뒤에 나가요. 파일을 손으로 받을 때는 배포, 결제, 이어지는 단계, 서명 키 바꾸기만 그래요. 보통 호출은 첫 호출도 누르기 전의 파일로 나가요: 새 파일을 받기 전에 기기를 잃으면 그 호출이 바꾼 것을 잃어요(`strict: true`면 호출마다 파일을 기다려요). 앱이 `strict: false`를 적었으면 저장소와 고른 폴더에서도 첫 요청 뒤의 것이 먼저 나갈 수 있어요(I248). `backup-gap`은 그렇게 앞서간 요청이 빠져 있을 수 있는 백업으로 복구한 뒤 첫 요청의 결과예요: 보내지 않았고, 백업을 언제 만들었는지 말해요. 백업 폴더에 읽을 수 없는 파일이 있을 때도 한 번 와요(I293). 사람이 문장을 읽고 다시 누르면 나가요(I273). `sendAgain`은 거짓이에요. `backup-ready`·`backup-store-unreachable`·`backup-code-unconfirmed`(코드를 되묻는 창을 닫음)는 `setUpBackup()`, `backup-code-wrong`은 `confirmCode()`, `backup-not-found`는 `restoreBackup(null, 코드)`, `backup-forgotten`은 `forgetBackup()`, `backup-without`은 `continueWithout()`의 결과예요. `onBackup`으로는 `backup-behind`(마지막 변경이 아직 백업에 없음)·`backup-without`이 와요. 다른 기기가 이어 쓰고 있으면 `changed-elsewhere`예요. 이 기기는 그것을 적어 두고, 사람이 백업 버튼이나 `takeOver()`를 누를 때까지 보내지 않아요. 올려 둔 백업이 저장소에서 없어졌으면 `backup-missing`(알림)과 `backup-first`(요청)가 와요: 그동안 다른 기기가 이어 썼는지 알 수 없어서, 백업 버튼을 한 번 눌러야 이어 가요([두 기기](BACKUP-STORE.md#기기가-둘일-때)).
 
-- **0.2.0 전부터 쓰던 사람:** 지금 데이터가 든 파일을 만들었거나 자동 백업을 켰으면 요청이 막히지 않고, 코드를 적었는지만 알림으로 물어요. 백업한 적이 없으면 다음 요청 전에 준비하라고 해요. 이미 보낸 요청을 확인하고 이어 가는 일은 막지 않아요.
-- **넘기기 전의 쓰기:** 계약의 첫 백업, 배포, 새 서명 키는 10초(`fileMs`)까지 기다리고 못 쓰면 보내지 않아요. 그 뒤의 요청은 3초예요.
+- **`backup: 'remind'`로 쓰다가 기본값으로 바꾼 앱:** 파일을 만들었거나 자동 백업을 켰던 사람도 다음 요청이 한 번 멈춰요. 백업 버튼을 눌러 코드를 적었는지 확인하면 이어져요. 이미 보낸 요청을 확인하고 이어 가는 일은 막지 않아요.
+- **넘기기 전의 쓰기:** 요청마다 10초(`fileMs`)까지 기다리고, 못 쓰면 보내지 않아요. 앱이 `strict: false`를 적었으면 계약의 첫 백업, 배포, 결제, 단계, 새 서명 키만 그렇고, 나머지는 3초 기다렸다 나가요.
 
 `not-sent-yet`인 `Recovery`에는 `cancel()`이 있어요: 버튼에 달면 돼요. 던지지 않아요. 그만두면 그 요청의 누름이 `cancelled`(`sendAgain: true`)로 끝나고, 이미 넘긴 뒤면 `onChange`가 `cancel-too-late`를 말해요.
 
@@ -128,6 +128,7 @@ const cg = await startCallGuard({ ...options, wallet });
 - **DUST 0은 아주 막지는 않아요.** 새로 만들거나 복구한 지갑은 맞추는 동안 0이라고 답할 수도 있어요. 30초 뒤에 다시 누르면 보내 보고 지갑이 정해요. 그렇게 나간 거래가 노드까지 가면 이 페이지는 그 0을 더 믿지 않아요.
 - 증명 서버는 미리 묻지 않아요. 못 닿으면 지갑 창이 뜨기 전에 `network-down`이 증명 서버라고 말해요.
 - 수수료를 다른 사람이 내면 `wallet`을 주지 마세요. 이 지갑의 DUST는 그때 상관이 없어요.
+- **지갑에 미리 허락을 받는 앱(`hintUsage`)이면** call-guard가 스스로 부르는 것도 넣으세요: `getShieldedAddresses`(누를 때마다 지금 계정), `getConnectionStatus`, `getDustBalance`, `getConfiguration`(노드가 거절했을 때), 그리고 `transfer()`를 쓰면 `makeTransfer`와 `submitTransaction`. `getShieldedAddresses`를 허락받지 못하면 요청이 `wallet-permission`으로 멈춰요. 메서드마다 허락을 받는 실제 지갑으로는 안 돌려 봤어요.
 - 앞 요청이 아직 열려 있으면 점검하지 않아요. 그 누름은 앞 결과를 듣거나 같은 거래를 이어 보내는 것이라 DUST가 새로 필요하지 않아요.
 
 ## 이어지는 여러 단계: `steps`
@@ -330,7 +331,7 @@ async function leave() {                           // 지갑 연결을 끊거나
 
 ### 요청이 끝난 뒤에 앱이 할 일
 
-성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요(줄에는 체인에 있는 것만). 한 함수에 모으세요.
+성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요(줄에는 들어가서 저장까지 된 것만. `landed-but-changed`의 줄에는 없어요). 한 함수에 모으세요.
 
 ```ts
 // recipe: after-success
@@ -343,7 +344,7 @@ async function after(r) {                          // r.result, r.earlier, 그�
 ```
 
 - `lookUp`은 앱 코드예요. 거래는 `providers.publicDataProvider.watchForTxData(txId)`로 찾아요. 두 번 불려도 결과가 같게 짜세요. 찾은 것을 비공개 상태에 적을 때는 `cg.vault.update(contractAddress, privateStateId, fn)`을 쓰세요. 그 계약에 확인 중인 요청이 없을 때 하세요: 있으면 그 요청이 `landed-but-changed`로 끝나요.
-- 줄은 확인(`acknowledge()`)을 누를 때까지 열 때마다 다시 와요. **성공을 들은 바로 뒤에 앱이 닫히면 다시 오지 않아요.** 꼭 해야 하는 일이면 그 호출을 단계 하나짜리 [`steps`](#이어지는-여러-단계-steps)로 부르세요: 같은 이름으로 다시 부르면 보내지 않고 `r.results[0]`에 `txId`와 결과를 다시 줘요.
+- 줄은 확인(`acknowledge()`)을 누를 때까지 열 때마다 다시 와요. **앱이 성공을 들었으면 다시 온다고 믿지 마세요.** 들은 바로 그때 닫히면 한 번 더 오기도 하고(시험에서는 0.2초 안), 그 뒤에 닫히면 오지 않아요. 꼭 해야 하는 일이면 그 호출을 단계 하나짜리 [`steps`](#이어지는-여러-단계-steps)로 부르세요: 같은 이름으로 다시 부르면 보내지 않고 `r.results[0]`에 `txId`와 결과를 다시 줘요.
 - 줄에는 `circuitId`와 `contractAddress`도 있어요. 어느 버튼의 요청인지 이것으로 맞춰요.
 
 ### 이 기기에 무엇이 있는지
@@ -379,7 +380,7 @@ async function erase(contractAddress, privateStateId) {
 
 ### 증인이 있는 계약을 비공개 상태 없이 부르기
 
-`privateStateId`를 빼고 `join`해도 돼요. **부르는 회로가 비공개 상태를 읽지 않을 때만**이에요(예: 증인을 쓰지 않는 발행 회로). 그러면 첫 요청에 백업을 묻지 않아요. 증인이 상태를 만들어 돌려주면 보내지 않고 `app-bug`로 멈춰요. 그 계약의 다른 회로가 비공개 상태를 쓰면 그쪽은 `privateStateId`를 주고 따로 `join`하세요. 이 조합은 실제 계약으로는 아직 안 돌려 봤어요.
+`privateStateId`를 빼고 `join`해도 돼요. **부르는 회로가 비공개 상태를 읽지 않을 때만**이에요(예: 증인을 쓰지 않는 발행 회로). 그래도 백업은 먼저 준비해야 해요: 보낸 요청의 기록이 이 기기에 있기 때문이에요. 증인이 상태를 만들어 돌려주면 보내지 않고 `app-bug`로 멈춰요. 그 계약의 다른 회로가 비공개 상태를 쓰면 그쪽은 `privateStateId`를 주고 따로 `join`하세요. 이 조합은 실제 계약으로는 아직 안 돌려 봤어요.
 
 ### 암호 화면이 있던 앱
 
@@ -552,7 +553,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 
 ## 백업과 복구
 
-`makeBackup()`은 `{ ok: true, file, code, advice }` 또는 `{ ok: false, advice }`, `restoreBackup(file, code)`는 `{ ok, advice, report? }`를 줘요. 둘 다 던지지 않고, 아무것도 서버로 보내지 않아요. `report`는 개발자 로그용이에요(키와 상태 해시, 데이터와 코드는 없음).
+`makeBackup()`은 `{ ok: true, file, code, advice }` 또는 `{ ok: false, advice }`, `restoreBackup(file, code)`는 `{ ok, advice, report? }`를 줘요. 둘 다 던지지 않아요. `makeBackup()`은 아무것도 서버로 보내지 않아요. `restoreBackup()`은 앱이 `backupStore`를 줬으면 되찾은 뒤에 이 기기의 백업을 그 저장소에 써요(암호화된 채로). `report`는 개발자 로그용이에요(키와 상태 해시, 데이터와 코드는 없음).
 
 ### 파일에 드는 것
 

@@ -151,7 +151,9 @@ export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
 export class JournalUnreadableError extends NotSentError { // I35: callTx is blocked before anything is sent
   key: string;
   constructor(key: string, cause: unknown) {
-    super(`call-guard: journal entry ${key.slice(0, 12)}… cannot be read (wrong password or damaged file): ${String((cause as Error)?.message ?? cause).slice(0, 120)}. Calls on this private state are blocked until it is fixed or removed with discard().`);
+    const why = String((cause as Error)?.message ?? cause).slice(0, 120), form = why.startsWith('codec: written'); // (it opened with this password, and is in a form this version does not know)
+    super(form ? `call-guard: journal entry ${key.slice(0, 12)}… was written by another version of call-guard (${why}); the password is right and it is not damaged. Calls on this private state are blocked: use the version that wrote it, and do not discard() it, it can be a request that is open.`
+      : `call-guard: journal entry ${key.slice(0, 12)}… cannot be read (wrong password or damaged file): ${why}. Calls on this private state are blocked until it is fixed or removed with discard().`);
     this.name = 'JournalUnreadableError'; this.key = key;
   }
 }

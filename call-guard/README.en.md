@@ -33,7 +33,7 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 - Needs Node 22.18 or later.
 - It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
 - `…level-private-state-provider` on the last line is the official private-state store. The start path below wraps it.
-- Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit.
+- Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit. **In an app on midnight-js 4.x npm installs it without a word** (seen with 4.1.1: the packages have other names, so both SDKs lie side by side). It does not work like that: move the app to 6.0 first.
 - The file is named `proof-kit-call-guard`, but you import `@proof-kit/call-guard`.
 
 ## Attach it
@@ -89,7 +89,7 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 - If something must not happen twice, make the contract refuse it too.
 
 **What the app does**
-- If the app overwrites a state that was already saved, it is not stopped (limit 24). Write a first value with `joinAsNew()`: it refuses when a state is there.
+- If the app reads a saved state and then overwrites it with a wrong value, it is not stopped (limit 24). Overwriting one it has not read is refused on the start path. Write a first value with `joinAsNew()`: it refuses when a state is there.
 - It does not redo screen updates or notices that follow a save.
 - A cut in the middle of deploying a contract is covered only when you deploy with `cg.deploy` of the start path.
 
@@ -99,12 +99,12 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 **Waiting**
 - When the proof server or the wallet does not answer for a minute, the person is told that nothing was sent yet and can cancel. A cancelled request is not sent. Nothing is cut off by itself (one line for the button: [START](docs/START.en.md), limit 8).
 - While the result of a sent request is unknown, the next request on the same state waits: up to the transaction's lifetime (10 minutes by default on the start path) plus 2 minutes, about 12 in all. It is measured in chain time, so it can take some tens of seconds more. Without a connection to the chain, it waits until there is one.
-- Rarely, the app cannot decide: only part of the transaction landed, or the saved value changed meanwhile. It removes nothing and stops, and the next request on that state stops too until the app's operator decides ([how](docs/REFERENCE.en.md#the-9-outcomes)).
+- Rarely, the app cannot decide: only part of the transaction landed, or the saved value changed meanwhile. It removes nothing and stops, and the next request on that state stops too until somebody decides (on the start path the "OK" beside the sentence, elsewhere the app's operator) ([how](docs/REFERENCE.en.md#the-9-outcomes)).
 
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down; from then on every request is in the backup before the wallet gets it. Payments (`cg.transfer`) too. The backup goes to a store of your app, a folder the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
+On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down. With a store of your app or a chosen folder every request is then in the backup before the wallet gets it. With files saved by hand that holds for deployments, payments (`cg.transfer`) and the like only; what an ordinary call changed is in none until a new file is made, and is lost with the device before that. The backup goes to a store of your app, a folder the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
 
 - **What cannot be brought back:** what was never backed up, and what went without being in the backup: with a downloaded file, everything after it; with a store that was down, the requests that went as `behind`.
 - **To have only a notice, as before,** write `backup: 'remind'`. With neither, it does not start and says `app-config`.

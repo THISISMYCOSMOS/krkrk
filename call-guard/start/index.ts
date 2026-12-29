@@ -103,10 +103,10 @@ export interface StartOptions {
    */
   onBackup?: (advice: Advice | null) => void;
   /**
-   * 'first' (default): a request on a contract with private state goes to the wallet only once a backup that holds that state
-   * is in its place and the person gave a part of the recovery code back; before that it ends as 'not-sent' ('backup-first',
-   * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it. A contract without
-   * private state waits as well: a request of it that is under way is lost with the device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup).
+   * 'first' (default): a request goes to the wallet only once a backup that holds the private state of its contract is in its place and the person gave a part of the recovery code back; before that it ends as 'not-sent' ('backup-first',
+   * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it; a contract without
+   * private state waits as well (I200: the record of what was sent is on this device), and so does a payment (transfer()). Where the person saves the
+   * file by hand, a call goes with the file from before the press: what it changes is lost with the device until a new file is saved (`strict: true`: every call waits). Needs onBackupNeeded. 'remind': only the notice (onBackup).
    */
   backup?: 'first' | 'remind';
   /**
@@ -123,7 +123,7 @@ export interface StartOptions {
   /**
    * Whether a request waits until the backup holds it. Without it (I248): always where the page writes the backup by itself (`backupStore`, a chosen folder): not
    * written, not sent, and the person is asked whether to wait, save a file, or go on without. true: also where the person saves a file by hand, every time.
-   * false: only the first request of a contract, deployments, payments; a later one waits 3 seconds and goes (`backup: 'behind'`), and can be lost with the device.
+   * false: only the first request of a contract, deployments, payments, steps, key replacements; a later one waits 3 seconds and goes (`backup: 'behind'`), and can be lost with the device.
    */
   strict?: boolean;
   /**

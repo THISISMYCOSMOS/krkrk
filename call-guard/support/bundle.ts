@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync, accessSync, constants } from 'node:
 import path from 'node:path';
 import { FileJournalStore, type EntryInfo } from '../src/journal.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
-import { buildBundle, vaultSection, type VaultProbe } from './schema.ts';
+import { buildBundle, plainAddresses, vaultSection, type VaultProbe } from './schema.ts';
 
 export interface BundleOptions { journalDir: string; password: string; indexer?: string; vault?: VaultProbe; now?: Date; networkId?: string }
 
@@ -36,7 +36,7 @@ export async function collectBundle(o: BundleOptions) {
   let genesis: string | null = null; let note: string | undefined;
   if (o.indexer) {
     try { genesis = await indexerChain(o.indexer).genesis(); checks.push({ name: 'indexer', status: 'ok', detail: 'answered' }); }
-    catch (e) { note = `indexer: ${String((e as Error)?.message ?? e).slice(0, 80)}`; checks.push({ name: 'indexer', status: 'fail', detail: note }); }
+    catch (e) { note = `indexer: ${plainAddresses(String((e as Error)?.message ?? e)).slice(0, 80)}`; checks.push({ name: 'indexer', status: 'fail', detail: note }); }
   }
   const vault = await vaultSection(o.vault);
   return buildBundle({

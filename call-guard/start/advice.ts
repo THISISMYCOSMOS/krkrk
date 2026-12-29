@@ -1310,7 +1310,7 @@ const OTHER_BYTES = /\bexpected header tag\b|\bunsupported (ledger|transaction|p
 /** A VaultNetworkError with one name on both sides: no wallet can be switched back to a network that was made anew (I245). NetworkChangedError (I330): seen while the request was made. */
 const sameName = (e: any): boolean => typeof e.storedNetwork?.networkId === 'string' && e.storedNetwork.networkId === e.currentNetwork?.networkId;
 export function whyOf(err: unknown): Why | 'again' | undefined {
-  let weak: Why | undefined;
+  let weak: Why | undefined; if (causesOf(err).some((x: any) => x?.silent === true)) return { code: 'storage-unavailable', say: 'storeFailed' }; // I432: a database that did not answer, whatever wraps it: not a window that keeps nothing
   for (const x of causesOf(err) as ({ name?: unknown; message?: unknown; code?: unknown; type?: unknown } | null | undefined)[]) { // (I251)
     if (!x || typeof x !== 'object') continue;
     const words = typeof x.message === 'string' ? x.message : '';
