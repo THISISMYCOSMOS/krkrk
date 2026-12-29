@@ -149,6 +149,7 @@ function mapOf(s: Story, cells: Set<string>): { cell: string; match: 'same' | 'n
 
 // ---------------------------------------------------------------- the run
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const main = async () => {
   const SET = val('--set') ?? '', LOG = val('--log'), JOBS = Number(val('--jobs') ?? 1), t0 = process.hrtime.bigint(), secs = () => Number(process.hrtime.bigint() - t0) / 1e9;
   if (has('--report')) { report(readLog(val('--report')!)); process.exit(0); }
   if (has('--map')) {
@@ -178,4 +179,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.send) { process.disconnect!(); process.exit(0); }
   }
   report(lines); const rate = lines.length / secs() * 60; console.log(`grid ${SET}: ${lines.length} cells in ${secs().toFixed(0)} s (${rate.toFixed(0)} a minute with ${JOBS}); the ${total} of the set: about ${(total / rate).toFixed(0)} minutes`); process.exit(lines.some((l) => l.outcome === 'red') ? 1 : 0);
+  };
+  try { await main(); } catch (e) { console.error(e); process.exit(2); /* (chaos.ts takes every error of this process for one of a story) */ }
 }
