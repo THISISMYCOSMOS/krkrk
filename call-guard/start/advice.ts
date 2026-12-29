@@ -1249,6 +1249,11 @@ export const NOTE = {
     en: 'If it says the same, please tell the app\'s team. (error: {name})',
   },
   /** restoreBackup(): the device has another signing key for the contract, which was not replaced. */
+  /** I384: two devices that did not know of one another (a folder that a sync program carries, a file by hand) each made a request, and the data after it is the same. */
+  sideBySide: {
+    ko: '이 기기와 다른 기기가 서로 모르는 채 따로 이어 갔는데 데이터는 같아요. 두 기기에서 같은 요청을 했다면 두 번 들어간 것이니 확인해 주세요.',
+    en: 'This device and the other one went on side by side, unknown to one another, and came to the same data. If you made the same request on both, it went through twice, so please check what you have now.',
+  },
   otherKey: {
     ko: '계약 관리용 서명 열쇠는 이 기기에 다른 것이 있어서 바꾸지 않았으니 백업 파일을 버리지 마세요.',
     en: 'A contract signing key was left as it is because this device has another one, so do not throw the backup file away.',

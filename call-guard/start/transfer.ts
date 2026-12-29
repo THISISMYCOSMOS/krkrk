@@ -321,6 +321,8 @@ export function createTransfers(d: TransferDeps) {
     /** There is a record of this payment here: it may be under way, or paid. (Or it was only made: then hold() stops it.) */
     begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
     /** Two devices each have a record of this payment. true: the one here is of a payment that never went, so the other one counts. */
+    /** I383: made here, and there it is the very transaction, not known yet to be made. */
+    keeps: (here: unknown, there: unknown): boolean => { const a = here as Payment | null, b = there as Payment | null; return a?.v === 1 && b?.v === 1 && a.done !== undefined && (b.done === a.done || (b.done === undefined && !!b.going?.txIds.includes(a.done))); },
     yields: async (address: string, here: unknown): Promise<boolean> => { const p = here as Payment | null; return p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id; },
     async transfer(spec: TransferSpec, w?: Waits): Promise<TransferOutcome> {
       check(spec);

@@ -396,6 +396,11 @@ export function createSteps(d: StepsDeps) {
       const same = (x: { step?: string }, y: { step?: string }) => (x.step === undefined || y.step === undefined ? a.of === b.of : x.step === y.step), next = b.done[a.done.length]; if (!a.done.every((x, i) => same(x, b.done[i]))) return false;
       const es = await entries(); return (await went(address, a)).going.every((g) => (next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)));
     },
+    /** I383: the other way round. true: every step that is done there is done here, and every call under way there is the one that did its step here, or under way here too: the backup's brings nothing. */
+    keeps(here: unknown, there: unknown): boolean {
+      const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.of !== b.of || b.done.length > a.done.length || !b.done.every((x, i) => x.step !== undefined && x.step === a.done[i].step)) return false;
+      return b.going.every((g) => (!g.txIds && a.done.length > b.done.length) /* (none of it had gone when that was written, and that step is done here) */ || a.done.slice(b.done.length).some((x) => about(g, x)) || a.going.some((x) => x.id === g.id && (g.txIds ?? []).every((t) => x.txIds?.includes(t)))); /* (another call for the step under way here is no such thing: it may have come into this journal, and only the backup's record knows it as the step) */
+    },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },
     /** A call that landed as one of these steps: told as "2 of 3", not once more by itself. (A refused one that landed beside the one that did the step is told.) */

@@ -30,7 +30,7 @@ import { H, OPAQUE, ABSENT, type LockManagerLike, type Vault } from '../vault/in
 import { adviceForFailure, backupAdvice, BackupFirstError, codeOfCause, NOTE, SAY, type Advice, type AdviceCode, type AdviceContext } from './advice.ts';
 import { folderStore, type AutoFolder, type AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
-import { choicesFor, hashesOf, isKey, lacks as lacksOf, standOf, type Fate, type Side, type SidesDeps, type Values } from './sides.ts';
+import { alike, choicesFor, hashesOf, isKey, lacks as lacksOf, standOf, type Fate, type Side, type SidesDeps, type Values } from './sides.ts';
 import { after, asked, hashIn, hashOf, knows, SENT, StoreError, storeFile, storeId, type BackupStore, type KeptKey, type KeyStore, type StoreFile, type StoreState } from './place.ts';
 
 /** ok: save `file` and show `code` to the person; `advice` says so. ok: false: no file, `advice` is what to do. */
@@ -151,6 +151,8 @@ export interface BackupDeps {
   asks: (slots: string[]) => Promise<string | undefined>;
   /** This device and the backup each went on with a record the start path keeps (a payment, steps). true: the one here has nothing the other lacks but what never went out: that one is taken. */
   yields: (at: { contractAddress: string; privateStateId: string }, here: unknown, there: unknown) => Promise<boolean>;
+  /** I383: the other way round: the one here has all that the backup's has: it stays. */
+  keeps: (privateStateId: string, here: unknown, there: unknown) => boolean;
   /** I323: a private state that is only a note of the start path, removed by it when it is done with (a key on its way). Never one of the app. */
   isNote: (privateStateId: string) => boolean;
   /** I244, I271 (start/sides.ts). */
@@ -183,15 +185,17 @@ async function contentOf(file: unknown): Promise<string | null | { unread: unkno
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash && !r.refusedOnly ? [r.carriedHash] : [])]])) });
 
+/** A record the start path keeps, and no data of the app: '(payment)', '(steps)', the note of a key. */
+const isOwn = (id: string | undefined) => id !== undefined && id.startsWith('(');
 /**
  * One recommendation for a whole import, the worst row first. The states decide; a signing key that was not replaced is
- * told beside it. took: whether this device settled a call itself that an earlier restore brought here (its next-state hash).
+ * told beside it (keys: of an envelope: it is a side as the states are, for this device is going to write over the only copy, I380). took: whether this device settled a call itself that an earlier restore brought here (its next-state hash).
  * fate: what the chain says of one that was under way when the backup was made (start/sides.ts).
  * mark: what becomes of the "restore is running" mark (Kept.restoring): 'none' the restore came to its end;
  * 'stays' a part of the backup is on the device and the rest is not; 'before' this file did nothing, so an earlier restore
  * that was cut off is still cut off.
  */
-export function sayOfReport(report: ImportReport, took: (hash: string) => boolean = () => false, fate: (hash: string) => Fate = () => 'open'): Say & { ok: boolean; mark: 'none' | 'stays' | 'before' } {
+export function sayOfReport(report: ImportReport, took: (hash: string) => boolean = () => false, fate: (hash: string) => Fate = () => 'open', keys = false): Say & { ok: boolean; mark: 'none' | 'stays' | 'before' } {
   let notes: (keyof typeof NOTE)[] = [];
   const no = (code: AdviceCode, what?: keyof typeof SAY, mark: 'none' | 'stays' | 'before' = 'before') => ({ ok: false, mark, code, ...(what ? { what } : {}), ...(notes.length ? { notes } : {}) });
   const whole = report.rows.find((r) => r.key === undefined);
@@ -213,6 +217,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
     ...(states.some((r) => r.verdict === 'carried' && !r.refusedOnly && r.outcome !== 'stored' && r.outcome !== 'dropped') ? ['underWay' as const] : []),
     ...(rows.some((r) => r.changed && r.untold) ? ['untoldThere' as const] : []),
     ...(report.missing && rows.some((r) => r.changed) ? ['notAllThere' as const] : []),
+    ...(states.some((r) => (r.sideBySide && !report.ownFile && !isOwn(r.target?.privateStateId)) || alike(report, r, took).map(fate).includes('landed')) ? ['sideBySide' as const] : []),
     ...(rows.some((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) ? ['otherKey' as const] : []),
   ];
   if (brought) notes = ['restRestored', ...about.filter((n) => n !== 'otherKey')];
@@ -222,7 +227,7 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
   if (busy.includes('era') || busy.includes('no-point') || busy.includes('no-deploys')) return no('app-config');
   if (busy.includes('tell-first')) return no('refused-landed', 'refusedLandedFirst');
   if (busy.length) return no('previous-call-open', 'restoreWaits');
-  const stands = judged.map((r) => standOf(report, r, took, fate));
+  const stands = [...judged, ...(keys && judged !== rows ? rows.filter((r) => isKey(r) && (r.verdict === 'diverged' || r.verdict === 'unknown')) : [])].map((r) => standOf(report, r, took, fate));
   if (stands.includes('apart')) return no('backup-parted', undefined, 'none');
   if (stands.includes('waits')) return no('backup-older', 'olderCall', 'none'); // nobody can say yet which of the two is newer
   const code = judged.some((r) => r.verdict === 'fresh' || r.verdict === 'newer' || r.verdict === 'carried') ? 'restored' : judged.some((r) => r.verdict === 'older') ? 'backup-older' : 'backup-same';
@@ -960,12 +965,15 @@ export function createBackups(d: BackupDeps) {
    * What parted and is taken from the backup all the same: a first state nobody used, a note of this path that the other device was done with (a key on its way that is in place
    * by now, I323: nobody here changed it since, and what it was for comes with the same backup), and a record of a payment or of steps in which nothing went out here that the other device does not know of.
    */
-  async function takeTheirs(report: ImportReport, sides: Map<string, Values>): Promise<Record<string, ImportChoice> | null> {
+  async function takeTheirs(report: ImportReport, sides: Map<string, Values>, /** What stays as it is here: the keys that the contract takes (I380), a record that has all of the other one (I383). */ stay: Set<string>): Promise<Record<string, ImportChoice> | null> {
     const out = { ...await neverUsed(report) };
+    // I380: of two signing keys the contract takes one, and nobody has to be asked which; the other one is of no use to anybody. Not to be told now: it is a side like any other
+    for (const r of report.rows) if (isKey(r) && r.key && r.seen && !Object.hasOwn(out, r.key) && (r.verdict === 'diverged' || r.verdict === 'unknown')) { const ours = await d.counts(r.target!.contractAddress).catch(() => undefined); if (ours) stay.add(r.key); else if (ours === false) out[r.key] = { take: 'backup', seen: r.seen }; }
     for (const r of report.rows) {
       if (r.needs === 'allowDelete' && r.verdict === 'newer' && r.key && r.seen && d.isNote(r.target?.privateStateId ?? '')) out[r.key] = { allowDelete: true, seen: r.seen };
       const id = r.target?.privateStateId, s = id === undefined ? undefined : sides.get(`${r.target!.contractAddress} ${id}`);
       if (s && r.key && r.seen && r.device && await d.yields({ contractAddress: r.target!.contractAddress, privateStateId: id! }, s.device, s.backup)) out[r.key] = { take: 'backup', seen: r.seen };
+      else if (s && r.key && !Object.hasOwn(out, r.key) && (r.verdict === 'diverged' || r.verdict === 'unknown') && d.keeps(id!, s.device, s.backup)) stay.add(r.key);
     }
     return Object.keys(out).length ? out : null;
   }
@@ -1064,14 +1072,14 @@ export function createBackups(d: BackupDeps) {
           let report = await importBackup(text, context);
           /** What an import of this press wrote stays written, whatever the next one says of that key. */
           const again = async (choices: Record<string, ImportChoice>) => { const was = report.rows.filter((r) => r.changed); report = await importBackup(text, context, choices); report.rows = report.rows.map((r) => (r.changed ? r : was.find((x) => x.key === r.key) ?? r)); };
-          const anew = await takeTheirs(report, sides) ?? {}; if (Object.keys(anew).length) await again(anew);
+          const stay = new Set<string>(), anew = await takeTheirs(report, sides, stay) ?? {}; if (Object.keys(anew).length) await again(anew);
           // I356: what the app removed here comes back
           const back = await bringBack(vault, report, { byHand: !from, missing: d.missing }); if (Object.keys(back.choices).length) await again(back.choices); report.rows = report.rows.map((r) => (r.key && back.put.has(r.key) ? { ...r, changed: true } : r));
           // I272: what became of the requests in the backup that this device knows nothing of
-          const settled = (hash: string) => took.has(hash), fates = new Map<string, Fate>(), missing = new Set(report.rows.flatMap((r) => lacksOf(report, r, settled)));
+          const settled = (hash: string) => took.has(hash), fates = new Map<string, Fate>(), missing = new Set(report.rows.flatMap((r) => [...lacksOf(report, r, settled), ...alike(report, r, settled)]));
           const inside = missing.size || report.rows.some((r) => r.needs) ? (await openBox(text, code, keys)).payload : undefined;
           for (const e of inside?.journal ?? []) if (e.nextHash && missing.has(e.nextHash)) fates.set(e.nextHash, await d.fate(e));
-          const fate = (hash: string): Fate => fates.get(hash) ?? 'landed', apart = report.rows.filter((r) => r.key && !Object.hasOwn(anew, r.key) && r.verdict !== 'foreign' && standOf(report, r, settled, fate) === 'apart');
+          const fate = (hash: string): Fate => fates.get(hash) ?? 'landed', apart = report.rows.filter((r) => r.key && !Object.hasOwn(anew, r.key) && !stay.has(r.key) && r.verdict !== 'foreign' && standOf(report, r, settled, fate) === 'apart');
           const which = { who: inside?.writer?.device ?? '', what: from ? 'store' : await hashOf(text), rows: JSON.stringify(apart.map((r) => [r.key, r.seen])) };
           const chosen = side !== null && apart.length > 0 && toldParted?.rows === which.rows && toldParted.who === which.who && (side === 'here' || toldParted.what === which.what), held = chosen && report.rows.some((r) => r.verdict === 'busy'); let picked: Record<string, ImportChoice> = {};
           if (chosen && !held) { // (all of it or nothing: while a request holds another contract of the two, the answer waits, and the sentence says what for)
@@ -1082,8 +1090,8 @@ export function createBackups(d: BackupDeps) {
           }
           for (const r of report.rows) delete r.verify;
           // what took the place of a first state nothing was ever done with came in as onto an empty device; and what the person chose is no question any more
-          const over_ = new Set([...Object.keys(anew), ...Object.keys(back.choices), ...back.put, ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
-          const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate);
+          const over_ = new Set([...stay, ...Object.keys(anew), ...Object.keys(back.choices), ...back.put, ...(chosen && !held ? apart.map((r) => r.key!) : [])]);
+          const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate, !!from);
           const more = report.rows.some((r) => r.changed && !isKey(r) && !back.put.has(r.key!)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
           if (from && earlier && s.code === 'backup-parted' && !s.notes?.includes('restRestored')) s.notes = ['restRestored', ...(s.notes ?? [])];
           mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null;
@@ -1100,8 +1108,11 @@ export function createBackups(d: BackupDeps) {
           const brings = s.ok && s.code === 'restored' && more, writer = brings && !from ? (await openBox(text, code, keys)).payload.writer : undefined, gap = brings ? (from ?? writer)?.gap ?? ((from ? from.left : !writer?.all) ? report.anchor?.chainTime ?? report.createdAt : undefined) : undefined,
             /** What the store holds now is here already: nothing is unknown any more. */ known_ = !!from && !from.left && !from.gap && s.ok && s.code === 'backup-same';
           // from the store: the code typed is the account's from now on, for it names the place. Else a device that has one of its own keeps it
-          const over = from && s.ok ? from : undefined,
-            /** By hand, from a file of the other device: this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? (own ? undefined : code); return { ...(s.ok ? without(gap ? unheard(c, gap) : c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || theirs ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), ...(its === undefined ? {} : { code: its }),
+          // I380, for the store, the folder and a file alike: `over`, or `whole` with the number of its writer, is this device's word that it has everything of that other device up to there, and the one thing that
+          // lets it write over what that one put anywhere. A file that lacks something of its device (a request under way, a value it could not read), or has a key this device did not take, gives no such word
+          const whole = s.ok && (!!from || (!report.missing && !s.notes?.includes('otherKey')));
+          const over = from && whole ? from : undefined,
+            /** By hand, from a file of the other device: with `whole` this one has what that one had. */ theirs = !from && s.ok && !report.ownFile && (s.code === 'restored' || s.code === 'backup-same'), by = theirs && whole ? await openBox(text, code, keys).then((o) => o.payload.writer, () => undefined) : undefined, k = (await keep((c) => { const its = over ? code : c.code ?? (own ? undefined : code); return { ...(s.ok ? without(gap ? unheard(c, gap) : c, 'restoring', ...(over && !(over.at === 'window' && c.code === code && knows(c, over, over.hash)) /* (else its own file is what it was, and nothing new: I291) */ ? ['auto' as const] : []), ...(over ? ['without' as const] : []), ...(over || (theirs && whole) ? ['other' as const] : []), ...(brings || known_ ? ['gap' as const] : [])) : c), ...(gap ? { gap } : {}), ...(its === undefined ? {} : { code: its }),
             ...(theirs && (c.other || (stock && d.first)) ? { there: isThere(c) && (!c.other || c.other === 'folder') ? true : !!stock && !!d.first && 'maybe' } : {}), ...(by && by.device !== c.device ? { past: after(c.past, by) } : {}),
             ...(over ? { place: over.at, ...(over.at === 'store' ? { there: true, ...(c.place === 'window' ? { leaves: c.auto ?? {} } : {}) } : {}), ...(over.noted ? { noted: over.noted } : {}), sent: [`${over.hash} 0`, ...(c.code === code ? c.sent ?? [] : []).filter((x) => hashIn(x) !== over.hash)].slice(0, SENT), past: over.device === c.device ? c.past ?? {} : after(c.code === code ? c.past : {}, over) } : d.first && !stock && !c.place && its === code ? { place: 'hand' as const } : {}), ...(its === code ? { confirmed: true as const } : {}), ...(own ? {} : { holds: !c.holds || holdsAll(holds, now) ? holds : c.holds }), ...(own || over || (c.file && !holdsAll(holds, now)) ? {} : { file: holds }), ...(came.length ? { took: [...came, ...(c.took ?? [])].slice(0, 64) } : {}) }; }))!;
           if (k.code === code) { const { salt } = JSON.parse(text) as { salt: string }; await setKey(code, { salt, key: await keys(code, salt) }).catch(() => {}); } // I160: what it writes next needs no key drawn

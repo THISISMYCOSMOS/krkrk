@@ -80,5 +80,6 @@ export function make(seed: number, aim: Aim = {}): Story {
     if (b === 0 && aim.does) events.push({ t: at + int(0, 15 * S), d: dev, b: int(0, tabs - 1), k: 'do', what: aim.does as any, x: d() }); if (chance(0.45)) events.push({ t: at + int(0, 30 * S), d: chance(0.6) ? dev : int(0, all - 1), b: int(0, tabs - 1), k: 'do', what: pick(DOES.filter((x) => (x !== 'without' && x !== 'stopKeeping' && x !== 'forget' && x !== 'restoreOld') || chance(0.3))), x: d() });
     if (chance(0.6)) close(at); t += chance(0.5) ? int(1, 20) * S : int(20, 120) * S;
   }
+  if (chance(0.3)) for (const e of events) if (e.k === 'press' && e.f === 'steps') e.at = 2; // steps on the contract without private state: only their own record and the envelope know of them (I383)
   return { seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
 }
