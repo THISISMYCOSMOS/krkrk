@@ -29,12 +29,12 @@ const compiledContract = { name: 'Claims' };
 
 /** Devices on one chain and one contract. */
 function world() {
-  const io = memoryWorld(), base = chainOf(io), wrote = new Map<string, string>(), set = { down: false, rule: true, reads: 0 };
+  const io = memoryWorld(), base = chainOf(io), wrote = new Map<string, string>(), set = { down: false, rule: true, reads: 0, /** The list of transactions is behind the ledger until then (performance.now()). */ behind: 0 };
   const order = () => Object.entries(io.read().landed).sort((a, b) => a[1] - b[1]).map(([id]) => id);
   /** The transactions that did it: with the contract's rule the first one of each id. */
   const did = () => order().filter((x, i, all) => !set.rule || all.findIndex((y) => wrote.get(y) === wrote.get(x)) === i);
   const ids = () => new Set(did().map((x) => wrote.get(x)!));
-  const chain = { ...base, observe: async (t: string[]) => { const a = await base.observe(t); return a.found && !did().includes(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' as const } } : a; } };
+  const chain = { ...base, observe: async (t: string[]) => { const a = await base.observe(t); if (performance.now() < set.behind) return { ...a, found: null }; return a.found && !did().includes(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' as const } } : a; } };
   const queryContractState = async (_address: string) => { set.reads++; if (set.down) throw new Error('fetch failed'); return { contractState: { deserialize: () => ({ data: { ids: ids() } }) } }; };
   const once: OnceSpec = { ledger: (state) => ({ onceUsed: { member: (id) => state.ids.has(hex(id)) } }), circuits: { claim: byName } };
   /** A page on a device. late: runs while the circuit is built, after the ledger was looked at. wrong: the circuit writes another id than the page names. */
@@ -122,6 +122,14 @@ for (const whose of ['another device', 'this one', 'nobody']) { // the node refu
   a.cg.stop();
 }
 ok('the node refused it before the other one is to be seen: the ledger is asked for a while, then done elsewhere, and nothing says "wait" or "again" after it; when it was this very transaction it is saved and told');
+for (const how of ['the connection was lost', 'the wallet said it refused']) for (const again of [false, true]) { // I366: the ledger shows what this device did before the list of transactions does
+  if (again && how === 'the connection was lost') continue; // (its own record holds the next press)
+  const w = world(), a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: 5_000 }); edit(w.io, (q) => { q.landOnSubmit = false; }); let tx = ''; const lands = () => { w.set.behind = performance.now() + 300; edit(w.io, (q) => { q.landed[tx] = 1; delete q.mempool[tx]; }); };
+  a.hooks.afterSubmit = (id) => { tx = id; if (!again) lands(); throw how.includes('refused') ? Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'User rejected' }) : new Error('the connection was lost'); };
+  let r = await a.claim('claim'); if (again) { assert.equal(r.status, 'refused'); lands(); r = await a.claim('claim'); } delete a.hooks.afterSubmit;
+  assert.notEqual(r.advice?.code, 'done-elsewhere', `${how}, ${again}`); await new Promise((x) => setTimeout(x, 50)); assert.equal((await a.held()).votes, 1, 'its result is saved'); assert.equal(sent(w.io).length, 1); a.cg.stop();
+}
+ok('I366: the ledger shows a request of this very device before the list of transactions does: nobody hears of another device, and its result is saved (cut off, refused, and refused and pressed again)');
 { // only the ledger says "done"
   const w = world(), d = new Device(w.io), a = await w.page(d, { state: STATE }, { nextState: NEXT }); w.set.down = true;
   const r = await a.claim('claim'); assert.ok(r.ok, 'an unreadable ledger holds nothing back'); assert.equal(a.n.proved, 1);

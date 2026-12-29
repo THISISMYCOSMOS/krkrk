@@ -25,24 +25,20 @@ process.on('warning', () => {});
 /** A story that does not end in ten hours of its own time does not end. */
 export async function tell(s: Story): Promise<Result> { const t = current = new Teller(s); let x: any; const r = await Promise.race([t.run(), new Promise<Result>((ok) => { x = setTimeout(() => { t.w.wrong(`the story does not end: ${t.w.log.slice(-6).join(' | ')}`); ok({ bad: t.w.bad, allowed: t.allowed, hits: t.w.hits, log: t.w.log, presses: t.w.presses.length, minutes: 600 }); }, 36_000_000); })]); clearTimeout(x); return r; }
 /** Defects of the product that were found by this and are not mended yet: counted by name, so that a run shows what is new. --strict: red as any other. Whoever mends one takes it out here. */
+// (gone, and kept in found.json as they were: F3, F8, F9, F18, F19)
 const KNOWN: [string, RegExp][] = [
   ['F1 takeOver() without a readable code: "the recovery code has a typing mistake"', /^takeOver: "backup-code-typo"/],
   ['F2 restore from a file, "restore it once more" never switches', /^the backup does not come back on a new device: backup-parted$/],
-  ['F3 steps: "already done" of one step, and the others are not', /^steps \S+ \(\d+\) said "\S+" \(already done\)/],
   ['F4 takeOver: a time that slides on, while a request waits for an OK', /was to be decided by a time that is over/],
   ['F5 restoreBackup() rejects without a sentence when the store cannot be read', /^restore threw without a sentence: UnknownError: Internal error: the read failed/],
   ['F7 "backup-first: not sent", and another device sent it on from the backup', /said "[a-z-]+" \(not sent\), and its transaction \S+ was handed over by another device$|holds it \(made on another device, which had given it up\)$|took effect .*\(one was "not sent", and another device sent it on\)$/],
-  ['F8 a device whose clock is more than the TTL behind: "did not land, try again" for ever, and no word of the clock', /^a dead end: .*is not done: .*(did-not-land|authority-not-replaced|node-refused).*minutes behind\)$/],
   ['F12 setUpBackup() rejects without a sentence when a write fails', /^setUpBackup threw without a sentence: UnknownError: Internal error: the write failed/],
   ['F13 a file by hand that lacks the open requests of the other device counts as all that it had, and both send', /(no backup that was there holds it|, which the chain has) \(another device had been given a file by hand\)$/],
   ['F14 takeOver: "this device has everything that is in the backup", and a deployment made anew after a refusal is lost from it', /(is not there|took effect .*) \(its refused deployment was made anew on one device, and another one went on\)$/],
   ['F15 a press just before the answer, with a slow store: sent again', /took effect [\d,]+ times .*\(the second press began \d+ ms before the first was answered\)$/],
   ['F16 the backup button: "the record cannot be read, tell the team", and the journal could not be read for a moment', /^backup button: "unreadable", .*io-read:journal/],
   ['F17 startCallGuard() rejects without a sentence when a read of the store fails at that moment', /^start threw without a sentence: UnknownError: Internal error: the read failed/],
-  ['F18 a press from before "it reached the chain, but the value here was changed" is sent again', /took effect [\d,]+ times \(.*landed-but-changed/],
-  ['F19 patchState after a refused request that landed all the same: "changed elsewhere, tell the team", and it was this app', /: "landed-but-changed", and nothing of that kind happened \(.*(relay|submit|node|window)-/],
   ['F20 a request waits for its backup file, and the backup button waits for that request: 5 minutes', /^key .*: 30\d s without an answer or a way to stop it$/],
-  ['F9 once(): "if you did it on another device, restore a backup made there", and it was this device', /said "done-elsewhere", and it was done on this device$/],
 ];
 const known = (bad: string[]) => (has('--strict') || !bad.length ? undefined : KNOWN.find(([, x]) => x.test(bad[0]))?.[0]); // (what is wrong after it comes of it)
 /** The kind of what is wrong: without names, numbers and times. */

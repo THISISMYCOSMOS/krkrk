@@ -28,25 +28,42 @@ export class TooLateError extends NotSentError {
   }
 }
 
+/**
+ * I365: midnight-js sets the TTL by this device's clock, and that is so far behind the chain's that the transaction would be past its TTL, or nearly. Pressing again
+ * does not help: the clock has to be set. Nothing was sent. behindMs: at least so much.
+ */
+export class ClockBehindError extends TooLateError {
+  readonly behindMs: number;
+  constructor(behindMs: number, left: number, before: 'wallet' | 'hand-over') {
+    super(left, before); this.name = 'ClockBehindError'; this.behindMs = behindMs;
+    this.message = `call-guard: the clock of this device is ${Math.round(behindMs / 60_000)} minutes or more behind the chain, and the TTL of a transaction is set by it: it would be over, or nearly; nothing was sent. Set the clock (I365)`;
+  }
+}
+/** How far this device's clock is behind the chain at the least (ms). time: of a block that is there, wall: this clock after it was read. Below a minute: nothing (a block may be made a few seconds ahead). */
+export const behindOf = (time: Date | undefined, wall: number): number => { const x = (time?.getTime() ?? NaN) - wall; return x >= 60_000 ? x : 0; };
+
 export type Timed = ReturnType<typeof timed>;
 /**
  * The time of one transaction from `began` on (now). inspect: Sdk.inspect. One whose TTL cannot be read before the wallet has it is not held to
  * it (start/transfer.ts: the wallet itself makes that transaction, and the same bytes may have been handed over before). ttlSeconds:
- * MidnightConfig.ttlSeconds. late: it was begun before this (nobody knows when), so one that is past its TTL now is past it.
+ * MidnightConfig.ttlSeconds. late: it was begun before this (nobody knows when), so one that is past its TTL now is past it. behind: behindOf().
  */
-export function timed(clock: { mono(): number; wall(): number }, inspect: (tx: any) => { ttl?: number }, ttlSeconds: unknown, late = false) {
+export function timed(clock: { mono(): number; wall(): number }, inspect: (tx: any) => { ttl?: number }, ttlSeconds: unknown, late = false, behind = 0) {
   const now = (): Began => ({ mono: clock.mono(), wall: clock.wall() }), began = now(), set = Number(ttlSeconds) > 0 ? Number(ttlSeconds) * 1000 : undefined; let life: number | undefined;
-  const need = (before: 'wallet' | 'hand-over') => needOf(set ?? life!, before), left = () => leftOf(life!, began, now()), check = (before: 'wallet' | 'hand-over') => { if (life !== undefined && left() < need(before)) throw new TooLateError(left(), before); };
+  const need = (before: 'wallet' | 'hand-over') => needOf(set ?? life!, before), left = () => leftOf(life!, began, now()), check = (before: 'wallet' | 'hand-over') => { if (life !== undefined && left() < need(before)) throw over(before); };
+  const over = (before: 'wallet' | 'hand-over') => (behind && left() + behind >= need(before) ? new ClockBehindError(behind, left(), before) : new TooLateError(left(), before)), lives = (ttl: unknown) => { const own = lifeOf(ttl, began); return own === undefined ? lifeOf(ttl, began, late ? 0 : set) : own - behind; };
   return {
     check,
+    /** Before anything is built or proved: midnight-js would give it the TTL that was set, from now on by this clock. */
+    start() { if (behind && set !== undefined && set - behind < need('wallet')) throw new ClockBehindError(behind, set - behind, 'wallet'); },
     /** The one the wallet gave back: its TTL may be shorter. */
-    final(ttl: unknown) { const own = life === undefined ? undefined : lifeOf(ttl, began, late ? 0 : set); if (own !== undefined) life = Math.min(life!, own); },
+    final(ttl: unknown) { const own = life === undefined ? undefined : lives(ttl); if (own !== undefined) life = Math.min(life!, own); },
     /** ask() asks the wallet about tx, unless too little is left. turn: in its turn (GuardOptions.walletTurn); one whose time runs out while it waits ends then, not when its turn comes, and leaves the line (over). */
     async wallet<T>(tx: unknown, ask: () => Promise<T>, turn?: (go: () => Promise<T>, over: Promise<unknown>) => Promise<T>): Promise<T> {
-      try { life = lifeOf(inspect(tx).ttl, began, late ? 0 : set); } catch { life = undefined; }
+      try { life = lives(inspect(tx).ttl); } catch { life = undefined; }
       let asked = false, timer: ReturnType<typeof setTimeout> | undefined; const go = async () => { check('wallet'); asked = true; return ask(); }; if (!turn) return go();
-      const end = new Promise<never>((_, no) => { if (life !== undefined) timer = setTimeout(() => { if (!asked) no(new TooLateError(left(), 'wallet')); }, Math.min(Math.max(0, left() - need('wallet')), 2 ** 31 - 1)); });
-      const over = end.catch(() => {}); try { return await Promise.race([turn(go, over), end]); } finally { clearTimeout(timer); }
+      const end = new Promise<never>((_, no) => { if (life !== undefined) timer = setTimeout(() => { if (!asked) no(over('wallet')); }, Math.min(Math.max(0, left() - need('wallet')), 2 ** 31 - 1)); });
+      const ended = end.catch(() => {}); try { return await Promise.race([turn(go, ended), end]); } finally { clearTimeout(timer); }
     },
   };
 }

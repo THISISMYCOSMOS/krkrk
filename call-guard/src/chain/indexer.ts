@@ -44,8 +44,9 @@ import { graphqlError, httpError, IndexerSchemaError } from './schema.ts';
  * I14: the network (genesis hash) and the chain instance (block 1; null: no block 1 yet; absent: not known).
  * pruned (REPORT §2 아): the indexer's head is past block 1 but it gives no block 1, so the instance cannot be told and its
  * history is not complete: callTx and open() send nothing then. height: the head the reader saw with it (when it gives it).
+ * time (I365): when that head was made, by the chain's clock: no later than now.
  */
-export interface ChainIdentity { network: string; origin?: ChainOrigin | null; pruned?: true; height?: number }
+export interface ChainIdentity { network: string; origin?: ChainOrigin | null; pruned?: true; height?: number; time?: Date }
 
 export interface ChainReader {
   /**
@@ -158,11 +159,11 @@ export function indexerChain(uri: string, timeoutMs = 10_000, fetchImpl: Fetch =
       // one request; it starts like genesis() so an indexer stand-in that only knows that query still answers block 0.
       // top (REPORT §2 아): the head, so "no block 1" can be told apart: a chain at height 0 (none yet) from an indexer
       // whose head is past it (pruned or broken: the instance cannot be told). A stand-in that leaves top out: not compared.
-      const d = await post('{ block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } top: block { height } }');
+      const d = await post('{ block(offset: { height: 0 }) { hash } b1: block(offset: { height: 1 }) { hash timestamp } top: block { height timestamp } }');
       const origin = originOf(d);
       const h = d?.top?.height;
       const height = Number.isSafeInteger(h) && h >= 0 ? (h as number) : undefined;
-      return { network: hashOf(d?.block, 'genesis'), ...(origin !== undefined ? { origin } : {}), ...(height !== undefined ? { height } : {}), ...(origin === null && height !== undefined && height >= 1 ? { pruned: true as const } : {}) };
+      return { network: hashOf(d?.block, 'genesis'), ...(origin !== undefined ? { origin } : {}), ...(height !== undefined ? { height } : {}), ...(d?.top?.timestamp !== undefined ? { time: timeOf(d.top.timestamp, 'head block') } : {}), ...(origin === null && height !== undefined && height >= 1 ? { pruned: true as const } : {}) };
     },
   };
 }

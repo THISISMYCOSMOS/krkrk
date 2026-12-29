@@ -7,7 +7,7 @@
 // bytes. sendAgain is still true there, but only for this start path's own callTx: it is the same guard over the same
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
-import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
+import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, ClockBehindError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
 import { causesOf } from '../src/core/errors.ts';
 import type { PrecheckStop } from './precheck.ts';
@@ -433,6 +433,11 @@ export const SAY = {
   tooLate: {
     ko: '준비하거나 지갑을 기다리는 동안 이 거래를 보낼 수 있는 시간이 지나서 보내지 않았어요. 다시 눌러 주세요.',
     en: 'Preparing this or waiting for the wallet took longer than the transaction is good for, so it was not sent. Please press again.',
+  },
+  /** I365: the TTL of a transaction is set by this device's clock. */
+  clockBehind: {
+    ko: '이 기기의 시계가 {behind}분쯤 늦어서, 지금 보내면 체인이 받지 않아요. 그래서 보내지 않았어요. 기기 설정에서 날짜와 시간을 자동으로 맞추고 다시 눌러 주세요.',
+    en: 'The clock of this device is about {behind} minutes behind, and the chain would not take what is sent now, so nothing was sent. Set the date and time to automatic in the settings of the device, then press again.',
   },
   /** 'not-enough-funds' before the proof (I173): the wallet says 0 DUST. True both ways: it has none, or it does not know yet. */
   noDustNow: {
@@ -1514,6 +1519,7 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     return pick({ advice: auto('previous-call-open', c), sendAgain: false });
   }
   if (e instanceof CallCancelledError) return pick({ advice: show('cancelled', c), sendAgain: true }); // I54: the person stopped it
+  if (e instanceof ClockBehindError) { const a = saying(show('not-sent', c), 'clockBehind', c); return pick({ advice: { ...a, text: a.text.replaceAll('{behind}', String(Math.round(e.behindMs / 60_000))) }, sendAgain: true }); } // I365
   if (e instanceof TooLateError) return pick({ advice: saying(show('not-sent', c), 'tooLate', c), sendAgain: true });
   if (e instanceof JournalValueError) return pick({ advice: show('app-bug', c), sendAgain: false });
   if (e instanceof JournalUnreadableError) return pick({ advice: show('unreadable', c), sendAgain: false });

@@ -95,6 +95,16 @@ await scene(async () => {
   return 'files saved by hand: a payment and each step go once the file that holds them is saved, and that file knows the payment; a file window whose permission ended is asked for by the press of a payment too';
 });
 
+// ---- 5b. a call of a step that this device had given up comes back with a backup (I364)
+await scene(async () => {
+  { // the page died between the envelope and the journal, and this one hears of that transaction again by takeOver()
+    const plainly = false, w = new Together(), s = await w.open(), code = await w.p.ready(s), c = await room(s, { fresh: true, plain: plainly }); await wait(40); w.d.life.on = (x) => { if (x === 'calls put submitting') { w.d.life.on = undefined; w.d.life.dead = true; throw new Error('killed'); } }; await c.steps(NAME, THREE); assert.ok(w.d.life.dead); s.stop();
+    const b = await w.other(code); assert.ok(b.r.ok); const t = await w.again(), tc = await room(t, { plain: plainly }); assert.equal(said(await pay(b.s)), 'ok'); assert.match(said(await tc.steps(NAME, THREE)), new RegExp(ELSEWHERE)); const back = await t.takeOver(); assert.ok(back.ok, back.advice.code);
+    const x: any = await (await room(t, { plain: plainly })).steps(NAME, THREE); assert.equal(said(x), 'ok', `plain ${plainly}`); assert.deepEqual(w.a.times(), [1, 1, 1]); t.stop(); b.s.stop();
+  }
+  return 'I364: a call of a step that never went from here, and comes back with a backup, is that step: the steps go on after it, and nobody hears that all of them are done';
+});
+
 // ---- 6. two devices
 await scene(async () => {
   { // the same payment on both, and another one

@@ -7,7 +7,9 @@ import type { JournalEntry } from './core/types.ts';
 export interface Press { n: number; at: number; /** @internal ./start (I343) */ waits?: PressWaits }
 /** I343: whoever waited with this press until the guard has a row of its own for it. take(): the guard goes on with it now; gives how long it waited (ms), or throws CallCancelledError when it was stopped meanwhile. */
 export interface PressWaits { take(): number }
-export interface ToldRow { page: string; at: number; e: JournalEntry }
+export interface ToldRow { page: string; at: number; e: Told }
+/** unsaved: a person decided to go on without the state it made (I362). */
+export type Told = JournalEntry & { unsaved?: true };
 /** Where the pages of one device tell each other. read(): what is there now. */
 export interface ToldStore { read(): Promise<readonly ToldRow[] | null | undefined>; add(row: ToldRow): Promise<unknown> }
 export type ToldLog = ReturnType<typeof toldLog>;
@@ -16,7 +18,7 @@ export const TOLD_ROWS = 64;
 
 /** before: what the store held when this page began: all of it was told before anybody pressed here, whatever the clocks say. */
 export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
-  const older = new Set(before.map((r) => r.e.id)), page = globalThis.crypto.randomUUID(), told = new Map<string, Press>(), here: JournalEntry[] = [], put = new Set<string>(); let n = 0;
+  const older = new Set(before.map((r) => r.e.id)), page = globalThis.crypto.randomUUID(), told = new Map<string, Press>(), here: Told[] = [], put = new Set<string>(); let n = 0;
   const now = (): Press => ({ n: ++n, at: Date.now() });
   const its = (id: string) => told.get(id);
   return {
@@ -28,15 +30,15 @@ export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
     /** Whoever pressed knew of it. */
     knew: (id: string, p: Press) => (its(id)?.n ?? Infinity) <= p.n,
     /** Its marker is about to go, and from then on this is what says that it was done. Throws when the other pages could not be told: then the marker stays. Once for each. */
-    async keep(e: JournalEntry): Promise<void> {
+    async keep(e: Told): Promise<void> {
       const { nextPrivateState: _state, tx: _tx, carriedTx: _carried, passedRefused: _passed, ...row } = e;
-      if (!here.some((x) => x.id === e.id)) { here.unshift(row as JournalEntry); here.length = Math.min(here.length, TOLD_ROWS); }
+      if (!here.some((x) => x.id === e.id)) { here.unshift(row as Told); here.length = Math.min(here.length, TOLD_ROWS); }
       if (!store || put.has(e.id)) return;
       const { result: _result, ...bare } = row; // (what a circuit returned is private, and only the page that has it gives it)
-      await store.add({ page, at: its(e.id)?.at ?? Date.now(), e: bare as JournalEntry }); put.add(e.id); if (put.size > 4 * TOLD_ROWS) put.delete(put.values().next().value!);
+      await store.add({ page, at: its(e.id)?.at ?? Date.now(), e: bare as Told }); put.add(e.id); if (put.size > 4 * TOLD_ROWS) put.delete(put.values().next().value!);
     },
     /** What landed and was told only after that press had begun, the newest first. */
-    async since(p: Press, which: (e: JournalEntry) => boolean): Promise<JournalEntry[]> {
+    async since(p: Press, which: (e: JournalEntry) => boolean): Promise<Told[]> {
       const mine = here.filter((e) => !((its(e.id)?.n ?? Infinity) <= p.n) && which(e));
       const other = ((await store?.read()) ?? []).filter((r) => r.page !== page && !older.has(r.e.id) && r.at >= p.at && !here.some((e) => e.id === r.e.id) && which(r.e)).map((r) => r.e);
       return [...mine, ...other].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));

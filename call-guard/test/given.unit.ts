@@ -113,6 +113,11 @@ test('I231 the app writes while the patch runs: made once more on the new value,
   assert.ok(r.ok, codeOf(r)); assert.deepEqual(await state(a.p), { votes: 1, secret: 's', note: 'mine', score: 1 });
   let k = 0; const q: any = await a.c.callTxWith({ patchState: async (s) => { await a.p.s.vault.update<any>(SPEC.contractAddress, SPEC.privateStateId!, (x) => ({ ...x, k: ++k })); return { ...s, score: 2 }; } }).reveal(2n); assert.ok(!q.ok && q.status === 'not-sent', codeOf(q)); a.w.stop();
 });
+test('I363 the wallet said it refused the request before, and it lands while patchState waits: its result is saved, nothing was "changed elsewhere", and the next press goes', async () => {
+  const a = await open(); a.w.settleMs = 3_000; a.p.s.stop(); a.p.closed = true; const x = await open(a.w, await a.w.page(a.p.d)); a.w.later(); x.p.f.relayed = () => { throw rejected(); }; const r: any = await x.c.callTx.reveal('one'); assert.equal(r.status, 'refused', codeOf(r)); x.p.f.relayed = undefined;
+  const press = () => x.c.callTxWith({ patchState: (s: any) => ({ ...s, note: 'mine' }) }).claimItem('two'), two: Promise<any> = press(); await wait(500); assert.equal((await state(x.p)).note, undefined, 'nothing is written while the other one can be on its way'); a.w.later(false); block(a.w.io);
+  const q = await two; assert.equal(q.advice?.code, 'refused-landed', codeOf(q)); assert.deepEqual([(await state(x.p)).votes, (await state(x.p)).note], [1, undefined]); const l: any = await press(); assert.ok(l.ok, codeOf(l)); assert.deepEqual([(await state(x.p)).votes, (await state(x.p)).note], [2, 'mine']); a.w.stop();
+});
 test('I231 a patch that does not end can be stopped', async () => {
   const w = new World(); w.stallMs = 10; const a = await open(w), p = a.c.callTxWith({ patchState: () => new Promise(() => {}) }).reveal(1n); let row: any; await until('a way to stop', () => !!(row = a.p.s.rows.findLast((r) => r.cancel))); await row.cancel(); const r: any = await p; assert.equal(codeOf(r), 'not-sent cancelled again', codeOf(r)); assert.ok((await a.c.callTx.reveal(1n)).ok); w.stop();
 });

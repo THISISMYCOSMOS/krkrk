@@ -180,7 +180,7 @@ const MUTATIONS: Mutation[] = [
   one("K2", "I192", "유효 시간이 거의 지난 거래를 넘김", G,
     "time.check('hand-over'); // I192", "// I192"),
   one("K3", "I192", "줄에서 기다리다 유효 시간이 다 돼도 차례가 올 때까지 말하지 않음", K,
-    "if (!asked) no(new TooLateError(left(), 'wallet'));", ""),
+    "if (!asked) no(over('wallet'));", ""),
   one("K4", "I192", "지갑이 준 거래의 더 짧은 유효 시간을 보지 않음", K,
     "life = Math.min(life!, own);", "life = life!;"),
   one("K5", "I192", "기기가 잠들어 멈춘 시계만 봄", K,

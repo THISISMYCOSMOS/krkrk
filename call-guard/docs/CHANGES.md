@@ -21,6 +21,10 @@
 
 **바뀐 동작과 새로 생긴 것**
 
+- **누름의 앞뒤 (I362–I366).** `docs/fixes/p-press.md`에 하나씩 있어요.
+  - 기기 시계가 늦어서 체인이 받지 않을 거래는 만들지 않고, 시계를 맞추라고 말해요(`not-sent`, 오류는 `ClockBehindError`). 직접 만든 `ChainReader`는 `identity()`에 `time`(머리 블록의 시각)을 주면 돼요.
+  - 충돌(`landed-but-changed`)을 끝낸 뒤에, 그 전에 시작한 같은 누름이 한 번 더 나가지 않아요.
+  - 거절된 요청 바로 뒤의 `patchState`는 그 요청이 들어올 시간(최대 30초)을 기다려요.
 - **사람에게 하는 말 (I352–I360).** `docs/fixes/k-say.md`에 하나씩 있어요.
   - 같은 요청을 두 탭에서 누르면 둘째 탭이 "이미 반영됐어요"를 들어요(`saved`, `sendAgain: false`). 전에는 다시 누르라고 했고, 그러면 두 번 들어갔어요.
   - 앱이 `cg.vault`로 지운 데이터는 `join()`의 `state-missing`에 붙은 `acknowledge()`나 백업 복구로 돌아와요.

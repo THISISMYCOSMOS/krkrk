@@ -6,7 +6,7 @@
 //   - An unreadable ledger says nothing: the request goes (null, never "done"), because the contract refuses a second one anyway.
 //   - After a failed call the ledger is read again. What the circuit's assert said is never read: only the ledger says "done".
 //   - The whole contract state is read, by address: the indexer never learns which id was asked for.
-import { InvariantError, RefusedCallLandedError, PendingCallError, CallNotStoredError, NotSentError, wasRefused, type Sdk, type SettleResult } from '../src/browser.ts';
+import { InvariantError, RefusedCallLandedError, PendingCallError, CallNotStoredError, NotSentError, wasRefused, type EntryInfo, type Sdk, type SettleResult } from '../src/browser.ts';
 
 /** What a circuit gives once(): the 32 random bytes this person has on every device, and the name of the request. */
 export interface OnceRequest {
@@ -52,7 +52,7 @@ interface Deps {
   /** publicDataProvider of the app. */
   data: () => { queryContractState?: (address: string) => Promise<any> } | undefined;
   state: (address: string, privateStateId: string) => Promise<unknown>;
-  guard: () => { reconcile(o: { deadlineMs: number }): Promise<SettleResult[]>; resolve(key: string, action: 'drop', seen: { id: string; storedHash?: string }): Promise<unknown> };
+  guard: () => { pending(): Promise<{ entries: readonly EntryInfo[] }>; reconcile(o: { deadlineMs: number }): Promise<SettleResult[]>; resolve(key: string, action: 'drop', seen: { id: string; storedHash?: string }): Promise<unknown> };
   readMs?: number;
   /** How long after a failed hand-over the ledger is asked again, and how often. */
   settleMs?: number; pollMs?: number;
@@ -92,6 +92,26 @@ export function createOnce(d: Deps) {
     return has(s, state, id);
   }
 
+  const nap = () => new Promise((r) => setTimeout(r, d.pollMs ?? 1_000));
+  /**
+   * I366: what this device knows of its own requests by now, once the ledger has shown the id. The ledger can be ahead of the list of transactions (two answers of one indexer, or two
+   * indexers), so "not on chain" says that it was another device only when it is about a time after the ledger was read; asked until then, a while at the most.
+   */
+  async function own_(which: (r: SettleResult) => boolean): Promise<{ rs: SettleResult[]; r: SettleResult | undefined }> {
+    for (const read = Date.now(), end = performance.now() + (d.settleMs ?? 30_000); ;) {
+      const rs = await d.guard().reconcile({ deadlineMs: 20_000 }), r = rs.find(which);
+      if (r?.outcome !== 'pending' || Date.parse(r.chainTime ?? '') >= read || performance.now() >= end) return { rs, r };
+      await nap();
+    }
+  }
+
+  /** A request of this circuit that the wallet said it refused, and that landed all the same: it may be what wrote the id. Then that is told (nothing says "another device"). */
+  async function mineAside(c: Call): Promise<boolean> {
+    const its = new Set((await d.guard().pending()).entries.filter((e) => e.refused && !lost.has(e.id) && e.contractAddress.toLowerCase() === c.contractAddress.toLowerCase() && (e.privateStateId || undefined) === c.privateStateId && e.circuitId === c.circuitId).map((e) => e.id)); if (!its.size) return false;
+    const { rs, r } = await own_((x) => its.has(x.entry?.id ?? ''));
+    if (r?.outcome !== 'stored') return false; setTimeout(() => d.told?.(rs), 0); return true;
+  }
+
   return {
     /** The same press once more, after this page saw it lost: its open record would be handed over again first, for nothing. */
     async again(c: Call): Promise<boolean> {
@@ -120,7 +140,7 @@ export function createOnce(d: Deps) {
      */
     async elsewhere(c: Call, error: unknown): Promise<boolean> {
       const w = requestOf(c); if (!w) return false;
-      for (let x = error as { name?: unknown; cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) { if (x instanceof OnceUsedError) return true; if (x instanceof OnceConfigError) return false; }
+      for (let x = error as { name?: unknown; cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) { if (x instanceof OnceUsedError) return !await mineAside(c); if (x instanceof OnceConfigError) return false; }
       if (error instanceof InvariantError || error instanceof RefusedCallLandedError) return false;
       let own: string | undefined; // the entry of this request that was handed over, if there is one
       if (error instanceof PendingCallError) { if (error.settled?.outcome === 'stored') return false; if (error.settled?.sameRequest !== false) own = error.entry.id; }
@@ -131,12 +151,12 @@ export function createOnce(d: Deps) {
       // Of two devices at once the node refuses the second at its door, long before the first one's block is to be seen
       // (devnet: 13 s): so after a failed hand-over the ledger is asked for a while
       if (error instanceof CallNotStoredError && error.outcome === 'pending' && error.cause !== undefined) {
-        for (const end = performance.now() + (d.settleMs ?? 30_000); done !== true && performance.now() < end;) { await new Promise((r) => setTimeout(r, d.pollMs ?? 1_000)); done = await used(w.s, c.contractAddress, id); }
+        for (const end = performance.now() + (d.settleMs ?? 30_000); done !== true && performance.now() < end;) { await nap(); done = await used(w.s, c.contractAddress, id); }
       }
       if (done !== true) return false;
       if (own === undefined) return true;
       // Is it this device's own transaction that wrote it? Asked after the ledger was: one that wrote it shows by now
-      const rs = await d.guard().reconcile({ deadlineMs: 20_000 }), r = rs.find((x) => x.entry?.id === own);
+      const { rs, r } = await own_((x) => x.entry?.id === own);
       if (r?.outcome === 'pending' || r?.outcome === 'dropped') { lost.set(own, c.privateStateId === undefined); lostIds.add(String(id)); return true; }
       if (r?.outcome !== 'undecidable' || r.reason !== 'fail-fallible') { setTimeout(() => d.told?.(rs), 0); return false; }
       // in a block, and refused by the contract: nothing of it is on the ledger, so its record goes and the stored state stays

@@ -40,7 +40,7 @@ const MUTATIONS: Mutation[] = [
   one('R5', 'I230', 'takeback.unit', "요청 이름이 SDK의 옵션으로 새어 나감", G,
     "sdk.createUnprovenCallTx(all, forSdk)", "sdk.createUnprovenCallTx(all, options)"),
   one('P1', 'I231', 'given.unit I231', "patchState의 결과를 저장하지 않음", G,
-    "if (patchState) await patchStored(entry, patchState, held, before);", "if (patchState) await patchOf(patchState, await ps(contractAddress).get(privateStateId));"),
+    "if (patchState) await patchStored(entry, patchState, held, before, () => recheckAside(aside, held, entry, began, request, past));", "if (patchState) await patchOf(patchState, await ps(contractAddress).get(privateStateId));"),
   one('P2', 'I231', 'given.unit I231', "그사이 앱이 쓴 값을 덮음", G,
     "if (stateHash(now) !== was) { moved = true;", "if (false) { moved = true;"),
   one('P3', 'I231', 'given.unit I231', "두 번 돌리면 달라지는 patchState를 받음", P,

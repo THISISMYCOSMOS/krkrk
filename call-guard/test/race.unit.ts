@@ -126,6 +126,16 @@ test('I322: that it was told cannot be written down: its marker stays, and a pre
   full = false; const c = w.page(), two = await w.press(c); heldBack(two); await c.told(two.e)!(); assert.equal(await w.left(), 0); assert.equal(rows.length, 1); heldBack(await w.press(b, before)); await wait(2); assert.ok((await w.press(b)).v);
 });
 
+// ---------------------------------------------------------------- I362
+for (const how of ['drop', 'store'] as const) test(`I362: it landed over a state that was changed, and a person decided (${how}): a press of the same request from before that hears that it is done, on every page; one after it goes`, async () => {
+  const rows: ToldRow[] = [], w = bare({ read: async () => rows, add: async (r) => { rows.unshift(r); } }); await w.cut(); const a = w.page(), b = w.page(), before = [a.log.press(), b.log.press()]; w.votes = 7n; await wait(2);
+  const [x] = await a.reconcile(); assert.equal(x.outcome, 'conflict'); await a.resolve(x.key, how, { id: x.entry!.id, storedHash: x.storedHash! }, how === 'drop' ? { allowLanded: true } : undefined); assert.equal(await w.left(), 0);
+  for (const [i, p] of [a, b].entries()) { const r = await w.press(p, before[i]); heldBack(r); assert.equal(/its private state is saved/.test(r.e.message), how === 'store'); } assert.equal(w.sent, 1); await wait(2); assert.ok((await w.press(b)).v); assert.equal(w.sent, 2);
+});
+test('I362: that it is over cannot be written down: nothing is decided, and the request is still in the way', async () => {
+  const w = bare({ read: async () => [], add: async () => { throw new Error('the disk is full'); } }); await w.cut(); w.votes = 7n; const a = w.page(), [x] = await a.reconcile(); await assert.rejects(a.resolve(x.key, 'drop', { id: x.entry!.id, storedHash: x.storedHash! }, { allowLanded: true }), /the disk is full/); assert.equal(await w.left(), 1); assert.ok((await w.press(w.page())).e); assert.equal(w.sent, 1);
+});
+
 // ---------------------------------------------------------------- I323
 /** The key of this contract is the one the chain takes, no key is on its way any more, and a new replacement can be made. */
 const keyIs = async (x: X, p: Page) => { assert.equal(nameOf(await p.s.vault.getSigningKey(SPEC.contractAddress as any)), x.w.keys.now(SPEC.contractAddress).key); for (const e of (await p.s.vault.list()).entries) if (e.privateStateId.startsWith(NEXT_KEY)) assert.equal(await p.s.vault.forContract(e.contractAddress).get(e.privateStateId), null, 'a key is noted as on its way, and it is in place'); };

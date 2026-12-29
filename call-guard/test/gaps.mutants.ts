@@ -225,6 +225,12 @@ const MUTATIONS: Mutation[] = [
   one('G394', 'I359', '끝까지 못 읽은 파일을 손상됐다고 함', SAYS('I359'), B, "catch (error) { return { unread: error }; }", "catch { return null; }"),
   one('G395', 'I359', '256 MB가 넘는 제 백업을 백업이 아니라고 함', SAYS('I359'), B, "if (typeof f?.text !== 'function' || typeof f.slice !== 'function') return null;", "if (typeof f?.text !== 'function' || typeof f.slice !== 'function' || (f.size ?? 0) > 256 * 1024 * 1024) return null;"),
   one('G396', 'I360', '문서의 비밀 레시피가 앞 요청의 비밀을 덮음', ['test/recipes.unit.ts secret-in-a-call'], 'docs/START-DETAILS.md', "bids: { ...s.bids, [String(sealed)]: next }", "bids: { [String(sealed)]: next }"),
+  // I362-I366: what the stories of test/stress/chaos.ts found around a press (docs/fixes/p-press.md)
+  one('G397', 'I362', '사람이 끝낸 충돌을 적지 않아, 그 전에 시작한 같은 누름이 한 번 더 감', ['test/race.unit.ts I362'], G, "log.told(e.id, knew); await log.keep(action === 'drop' ? { ...e, unsaved: true } : e);", "void knew;"),
+  one('G398', 'I363', '거절됐다던 앞 요청을 기다리지 않고 patchState를 저장함', ['test/given.unit.ts I363'], G, "      await before.or(settled());\n", ""),
+  one('G399', 'I364', '포기했던 단계의 호출이 백업으로 돌아왔는데 그 단계로 안 봄', ['test/together.unit.ts 6'], 'start/steps.ts', "for (const e of es) if (e.txIds?.length) over.delete(e.id); return es;", "return es;"),
+  one('G400', 'I365', '기기 시계가 늦은 것을 안 봄', ['test/wallet-late.unit.ts'], 'src/core/time.ts', "return x >= 60_000 ? x : 0;", "return x * 0 || 0;"),
+  one('G401', 'I366', '장부가 거래 목록보다 앞선 때 바로 "다른 기기에서 했다"고 함', ['test/once.unit.ts'], 'start/once.ts', "Date.parse(r.chainTime ?? '') >= read ||", "read > 0 ||"),
 ];
 
 

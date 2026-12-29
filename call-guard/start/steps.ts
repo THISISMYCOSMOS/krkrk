@@ -78,8 +78,10 @@ export function createSteps(d: StepsDeps) {
   /** The same on every device of this account, so that a backup carries it over; does not show the name. */
   const placeOf = (at: At, name: string) => H(['call-guard steps', accountText(vault.scope), at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
   const lockOf = (address: string) => `call-guard-start:${d.name}:steps:${vault.scope}:${address}`;
-  const active = new Set<Press>(), /** Entry ids of calls that can never land any more, or never went: no older copy of the record brings one back. */ over = new Set<string>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
+  const active = new Set<Press>(), /** Entry ids of calls that can never land any more, or never went: no older copy of the record brings one back (the journal does: entries()). */ over = new Set<string>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
 
+  /** What the journal has can land, whatever this page made of it before: a restore brings back the transaction of a call that never went from here, and another device may have sent it (I364). */
+  const entries = async () => { const es = await d.entries(); for (const e of es) if (e.txIds?.length) over.delete(e.id); return es; };
   /** Both are true: a step that is done stays done (I187), and a call that either of them knows of is under way until it is seen what became of it. */
   const merge = (p: Run | null | undefined, r: Run): Run => {
     if (!p) return r;
@@ -106,7 +108,7 @@ export function createSteps(d: StepsDeps) {
   /** What the journal has of the calls under way by now: the transactions they became (and how each stands, for the device a backup goes to). */
   async function filled(run: Run, next?: JournalEntry): Promise<Run> {
     if (!run.going.length) return run;
-    const es = next ? [next] : await d.entries(), going = run.going.map((g): Call => {
+    const es = next ? [next] : await entries(), going = run.going.map((g): Call => {
       const e = es.find((x) => x.id === g.id); if (!e?.txIds?.length || !e.ttl) return g;
       return { ...g, id: e.id, txIds: [...e.txIds], ttl: Date.parse(e.ttl), since: e.since ?? e.createdAt, ...(e.result ? { result: e.result } : {}), ...(run.privateStateId === undefined ? { entry: e } : {}) };
     });
@@ -138,7 +140,7 @@ export function createSteps(d: StepsDeps) {
   /** Without the call that never went from here: the page died, or it was stopped, while its envelope was being written. */
   async function went(address: string, run: Run): Promise<Run> {
     const id = run.going.length ? (await vault.record<Ahead>('steps'))?.at[address] : undefined;
-    if (id === undefined || !run.going.some((g) => g.id === id) || (await d.entries()).some((e) => e.id === id && e.txIds?.length)) return run;
+    if (id === undefined || !run.going.some((g) => g.id === id) || (await entries()).some((e) => e.id === id && e.txIds?.length)) return run;
     over.add(id); return { ...run, going: run.going.filter((g) => g.id !== id) };
   }
   /**
@@ -150,7 +152,7 @@ export function createSteps(d: StepsDeps) {
    */
   async function clear(next: JournalEntry): Promise<void> {
     for (const me of active) if (me.call && me.run.privateStateId === undefined && me.run.going.some((g) => g.id === next.id)) for (const call = me.call; ;) {
-      const at = performance.now(), wall = Date.now(), es = await d.entries(); let left = 0, silent: { e: unknown } | undefined;
+      const at = performance.now(), wall = Date.now(), es = await entries(); let left = 0, silent: { e: unknown } | undefined;
       for (const g of me.run.going) {
         const e = es.find((x) => x.id === g.id) ?? g.entry; if (!e?.txIds?.length || !e.refused || e.id === next.id || wasTaken(e) || sameRequest(e, call) === true) continue;
         const seen = await d.chain.observe(e.txIds).catch((e: unknown) => { silent = { e }; });
@@ -177,7 +179,7 @@ export function createSteps(d: StepsDeps) {
    * Written down first, because the guard tells of it only once. A call of other steps is not this one.
    */
   async function found(me: Press): Promise<void> {
-    const es = (await d.entries()).filter((e) => e.txIds?.length && e.ttl && here(e, me.run) && sameRequest(e, me.call!) === true && ![...me.run.done, ...me.run.going].some((x) => about(e, x))); if (!es.length) return;
+    const es = (await entries()).filter((e) => e.txIds?.length && e.ttl && here(e, me.run) && sameRequest(e, me.call!) === true && ![...me.run.done, ...me.run.going].some((x) => about(e, x))); if (!es.length) return;
     const others = (await Promise.all((await recorded()).filter((a) => a !== me.address).map(read))).filter((x): x is Run => !!x), mine: Call[] = [];
     for (const e of es) {
       const run = others.find((x) => [...x.done, ...x.going].some((y) => about(e, y)));
@@ -263,7 +265,7 @@ export function createSteps(d: StepsDeps) {
           ...(e.refused ? { refused: e.refused, ...(e.refusedBy ? { refusedBy: e.refusedBy } : {}), ...(wasTaken(e) ? { taken: true as const } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
       } catch (error) { return failed(error); }
     }
-    let es: readonly JournalEntry[]; try { es = await d.entries(); } catch (error) { return unsent(error); }
+    let es: readonly JournalEntry[]; try { es = await entries(); } catch (error) { return unsent(error); }
     const e = es.find((x) => (!x.refused || wasTaken(x)) && x.landed === undefined && me.run.going.some((g) => about(x, g)) && sameRequest(x, me.call!) === false);
     return e ? stop(e, 'this step was sent before with other arguments and is not settled; not sent') : null;
   }
@@ -318,7 +320,7 @@ export function createSteps(d: StepsDeps) {
       const me: Press = { address, run: run = { ...run, of: Math.max(names.length, run.done.length) }, since: 0 }; active.add(me);
       try {
         // a mark of a step that is done (the page died between the two writes of finish()): an equal step after it would be held for it
-        for (const e of await d.entries().catch(() => [])) if (e.landed !== undefined && run.done.some((x) => about(e, x))) await d.tell(e.key, e.id).catch(() => {});
+        for (const e of await entries().catch(() => [])) if (e.landed !== undefined && run.done.some((x) => about(e, x))) await d.tell(e.key, e.id).catch(() => {});
         for (;;) {
           const changed = other(); if (changed) return changed; if (run.done.length >= names.length) break; // (a call of the list before this one may have landed)
           let s: Awaited<ReturnType<typeof stand>>; try { s = await stand(address, run); } catch (error) { return no(unsent(error), error); } me.run = run = s.run;
@@ -392,7 +394,7 @@ export function createSteps(d: StepsDeps) {
     async yields(address: string, here: unknown, there: unknown): Promise<boolean> {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1 || a.done.length > b.done.length) return false;
       const same = (x: { step?: string }, y: { step?: string }) => (x.step === undefined || y.step === undefined ? a.of === b.of : x.step === y.step), next = b.done[a.done.length]; if (!a.done.every((x, i) => same(x, b.done[i]))) return false;
-      const es = await d.entries(); return (await went(address, a)).going.every((g) => (next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)));
+      const es = await entries(); return (await went(address, a)).going.every((g) => (next && same(g, next)) || (!g.txIds && !es.some((e) => e.id === g.id && e.txIds?.length)));
     },
     /** Rows of every piece of work that is not finished, or was with nobody looking. Asked twice at once (recover() and the watch): one after the other, or the second would pass over what the first one holds. */
     settleAll: (): Promise<Recovery[]> => { const mine = looking.then(lookAll); looking = mine.catch(() => {}); return mine; },

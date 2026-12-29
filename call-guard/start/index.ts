@@ -24,7 +24,7 @@
 import { batchName, CallNotStoredError, checkBatch, lockKeyOf, keyOf, CallCancelledError, createCallGuard, indexerChain, IndexedDbJournalStore, InvariantError, loadSdk, PendingCallError, NotSentError, wasNotSent, isSideKey, type CallStage, type CallResult, type GuardEvent, type ChainReader, type JournalEntry, type JournalStore, type Liveness, type Sdk, type SettleResult, type Outcome } from '../src/browser.ts';
 import { REAL_CLOCK, REFUSED_SETTLE_MS } from '../src/guard.ts';
 import { webLocksLiveness } from '../src/lock/weblocks.ts';
-import { timed } from '../src/core/time.ts';
+import { behindOf, timed } from '../src/core/time.ts';
 import { again, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { usual } from './spelling.ts';
@@ -595,7 +595,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const walletTurn = walletLine(env.locks ?? webLocks(), { ttlMs: config.ttlSeconds * 1000 }); // I171
   const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn };
   /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. began: when it was begun, if that is known (I192). */
-  const timing = async (late = false) => { const { inspect } = env.sdk ?? await loadSdk(); return timed(REAL_CLOCK, inspect, config.ttlSeconds, late); };
+  const timing = async (late = false) => { const { inspect } = env.sdk ?? await loadSdk(); return timed(REAL_CLOCK, inspect, config.ttlSeconds, late, await Promise.resolve(chain.identity?.()).then((x) => behindOf(x?.time, Date.now()), () => 0)); }; // (I365)
   const lined = (began?: ReturnType<typeof timing>) => inLine(given.walletProvider, walletTurn, (stage, cancel) => {
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };

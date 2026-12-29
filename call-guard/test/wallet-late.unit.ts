@@ -4,11 +4,11 @@
 //   node test/wallet-late.unit.ts
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
-import { SAY, textOf } from '../start/advice.ts';
+import { adviceForError, SAY, textOf } from '../start/advice.ts';
 import { HOLD_MS, WAIT_MS } from '../start/wallet.ts';
 import type { CallOutcome, Recovery, StartSession } from '../start/index.ts';
 import { createGuardCore } from '../src/guard.ts';
-import { TooLateError, wasNotSent } from '../src/index.ts';
+import { ClockBehindError, TooLateError, wasNotSent } from '../src/index.ts';
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { timed } from '../src/core/time.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
@@ -88,6 +88,25 @@ for (const lang of ['ko', 'en'] as const) {
     ['a TTL that cannot be read before the wallet has it', { unreadable: true, proof: 9.5 * M }, 'ok, wallet, sent'],
   ] as const) assert.equal(await run(o), is, what);
   ok('I192: with too little of its TTL left (the proof, the line, the person) a transaction is neither asked for in the wallet nor sent, nothing is left of it and the coins are released; before that all goes as ever (16 cases)');
+}
+{ // I365: this device's clock is behind the chain's, and midnight-js sets the TTL by it
+  const M = 60_000, run = async (o: { behind: number; proof?: number; blind?: boolean; made?: boolean }) => {
+    let skew = 0, state: any = { total: 0n }; const log: string[] = [], real = () => Date.now() + skew, wall = () => real() - o.behind;
+    const g = createGuardCore({ config: { ttlSeconds: 600 }, privateStateProvider: { get: async () => state, set: async (_k: string, x: any) => { state = x; } }, walletProvider: { balanceTx: async (tx: any) => { log.push('wallet'); return tx; } }, midnightProvider: { submitTx: async (f: any) => { log.push('sent'); return f.id; } } } as any, {
+      journal: new MemoryJournalStore(), liveness: nodeLiveness(), waitMs: 30, pollMs: 2, clock: { mono: () => performance.now() + skew, wall, sleep: async (ms: number) => { skew += ms; await sleep(0); } },
+      chain: { genesis: async () => 'g', identity: async () => ({ network: 'g', ...(o.blind ? {} : { time: new Date(real() - 5_000) }) }), observe: async (ids: string[]) => ({ time: new Date(real()), network: 'g', found: log.includes('sent') ? { txId: ids[0], status: 'SucceedEntirely', blockHeight: 1 } : null }) } as any,
+      sdk: { createUnprovenCallTx: async (_p: any, x: any) => { log.push('built'); return x.made ?? { public: {}, private: { result: 1, nextPrivateState: { total: 1n }, unprovenTx: { id: 'ab0001', ttl: wall() + 600_000 } } }; }, submitTxAsync: async (p: any, x: any) => { skew += o.proof ?? 0; return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)); }, inspect: (f: any) => { if (o.made && !log.includes('wallet')) throw new Error('not yet'); return { txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }; } } as any,
+    } as any);
+    const e: any = await g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], ...(o.made ? { made: { public: {}, private: { result: 1, nextPrivateState: { total: 1n }, unprovenTx: { id: 'ab0001', ttl: wall() + 600_000 } } } } : {}) } as any).then(() => null, (x: any) => x);
+    if (e) { assert.ok(wasNotSent(e)); assert.deepEqual((await g.pending()).entries, []); } return [e ? e.name : 'ok', ...log].join(', ');
+  };
+  for (const [what, o, is] of [
+    ['20 minutes', { behind: 20 * M }, 'ClockBehindError'], ['9.5 of the 10', { behind: 9.5 * M }, 'ClockBehindError'], ['5 minutes, all quick', { behind: 5 * M }, 'ok, built, wallet, sent'], ['5 minutes and a proof of 5', { behind: 5 * M, proof: 5 * M }, 'ClockBehindError, built'],
+    ['5 minutes and a proof of 11: that is too long on any clock', { behind: 5 * M, proof: 11 * M }, 'TooLateError, built'], ['right', { behind: 0 }, 'ok, built, wallet, sent'], ['20 minutes ahead', { behind: -20 * M }, 'ok, built, wallet, sent'], ['a reader that gives no time', { behind: 20 * M, blind: true }, 'ok, built, wallet, sent'],
+    ['a transaction the wallet makes, 20 minutes', { behind: 20 * M, made: true }, 'ClockBehindError, built, wallet'],
+  ] as const) assert.equal(await run(o), is, what);
+  for (const lang of ['ko', 'en'] as const) { const r = adviceForError(new ClockBehindError(20 * M, -10 * M, 'wallet'), { lang, scope: 's', recover: async () => [], minutes: 12 } as any); assert.deepEqual([r.status, r.sendAgain, r.advice.code], ['not-sent', true, 'not-sent']); assert.equal(r.advice.text, SAY.clockBehind[lang].replace('{behind}', '20')); }
+  ok('I365: a clock so far behind that the transaction would be past its TTL: nothing is built, proved or asked, and the sentence says that it is the clock; one that is behind by less goes');
 }
 { // the reckoning itself
   let mono = 0, wall = 5_000_000; const clock = { mono: () => mono, wall: () => wall }, begin = async (ttl: number) => { const t = timed(clock, (x) => x, 600); await t.wallet({ ttl: wall + ttl }, async () => 'asked'); return t; };
