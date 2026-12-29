@@ -891,7 +891,7 @@ export function createBackups(d: BackupDeps) {
    * was: what was written down when the file was made; a restore or another tab's file that wrote since says more than this one.
    */
   function handedOut(code: string, holds: Held, was: Held | undefined): void {
-    setTimeout(() => void keep((c) => (c.code === code && JSON.stringify(c.holds) === JSON.stringify(was) ? { ...c, holds, file: holds, ...(d.first && !c.place ? { place: 'hand' as const } : {}) } : undefined))
+    setTimeout(() => void keep((c) => (c.code === code && JSON.stringify(c.holds) === JSON.stringify(was) ? { ...c, holds, file: holds, ...(d.first && !stock && !c.place ? { place: 'hand' as const } : {}) } : undefined))
       .catch(() => { /* not written: the reminder stays */ }).then(look), 0);
   }
 

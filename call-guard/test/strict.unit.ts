@@ -71,5 +71,15 @@ const newKey = async (s: Page, key: string) => { await s.vault.getSigningKey(ADD
   paper.delay = 0; await until('that write came to its end', async () => said(await c.vote('2')) === 'ok', 5_000); await p.allHeld(); s.stop(); const t = await p.open(d, { paper, more: QUICK, opts: { strict: false } }), ct = await join(t); paper.delay = 2_000; assert.equal(said(await ct.vote('3')), 'ok behind'); t.stop();
   ok('the chosen file that takes too long: not sent; strict: false: it goes, and says so');
 }
+{ // I406 (seed 662944): the app has a store, and this device has not set its backups up yet (it came here with a file). A file made with makeBackup() is only a file: the store stays the place, and nothing goes without its envelope
+  for (const mode of ['error', 'silent'] as const) {
+    const w = await ready(), f = await w.s.makeBackup(); assert.ok(f.ok); w.s.stop(); const file = await f.file.text(), code = f.code;
+    const d = new Device(w.io), s = await w.p.open(d, { more: { timing: { ...QUICK.timing, retryMs: 40 } } }); w.p.shelf.mode = mode; assert.ok((await s.restoreBackup(file, code)).ok); const c = await join(s), n = sent(w.io).length;
+    assert.equal(said(await c.vote('2')).slice(0, 21), 'not-sent backup-first'); const g = await s.makeBackup(); assert.ok(g.ok, g.advice.code); await wait(50);
+    assert.equal(said(await c.vote('2')).slice(0, 21), 'not-sent backup-first', `${mode}: it went, and no backup holds it`); assert.equal(sent(w.io).length, n);
+    w.p.shelf.mode = 'up'; await w.p.ready(s); assert.ok((await s.restoreBackup(null, code)).ok); w.p.went.length = 0; if (said(await c.vote('2')) !== 'ok') assert.equal(said(await c.vote('2')), 'ok'); /* (asked once about what was made after that file) */ assert.equal(await w.p.allHeld(), 1); s.stop();
+  }
+  ok('I406: a file made by hand does not take the place of the store: nothing goes until the store has its envelope');
+}
 console.log(`strict unit: ${passed} ok`);
 process.exit(0); // (a store that never answers is still being waited for)
