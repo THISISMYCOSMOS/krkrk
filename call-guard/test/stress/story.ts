@@ -101,7 +101,7 @@ export class Teller {
   /** Whatever a person asks of a tab: it ends with an answer or with the end of the tab. */
   async ask<R>(tab: Tab, what: string, run: () => Promise<R>, limit = 240_000, press?: Press): Promise<R | undefined> {
     if (tab.dead) return undefined; let t: any; const late = new Promise<'late'>((r) => { t = setTimeout(() => r('late'), limit); });
-    try { const r = await Promise.race([here.run({ tab, press }, run), tab.died.then(() => undefined), late]); if (r === 'late') { if (!tab.dead && !tab.box.tabs.some((y) => !y.dead && y.frozen > now() - limit + 150_000)) this.w.wrong(`${what}: no answer in ${limit / 1000} s`); return undefined; } return tab.dead ? undefined : r as R; }
+    try { const r = await Promise.race([here.run({ tab, press }, run), tab.died.then(() => undefined), late]); if (r === 'late') { if (!tab.dead && !tab.box.tabs.some((y) => !y.dead && y.frozen > now() - limit + 150_000) && !(press && !press.handed.length && this.w.seen.has('build-never') && tab.open.some((y) => y.cancel)) /* (nothing is sent, and the screen says: wait, or cancel; nobody did) */) this.w.wrong(`${what}: no answer in ${limit / 1000} s`); return undefined; } return tab.dead ? undefined : r as R; }
     catch (e: any) { if (tab.dead) return undefined; if (e?.advice) { this.w.say(`(${what} threw: ${String(e?.message).slice(0, 200)} ${String(e?.cause?.stack ?? '').split('\n').slice(0, 5).join(' ')})`); this.said(tab, `${what} threw`, e.advice); if (what !== 'start') this.w.wrong(`${what} threw, and it promises an answer: ${e.advice.code}`); throw e; } this.w.wrong(`${what} threw without a sentence: ${String(e?.stack ?? e).split('\n').slice(0, 3).join(' ')}`); return undefined; } finally { clearTimeout(t); }
   }
   /** One tab, one errand at a time where the person would wait for the page (opening, joining, the backup screen). */
@@ -157,7 +157,7 @@ export class Teller {
     return this.turn(`backup ${who.n} ${tab.box.n}`, async () => {
       if (!tab.box.code && who.codes.length && tab.box.n % 3 !== 2) await this.restore(tab); // (most people have their code at hand on a second device; some begin another backup)
       for (let i = 0; i < 4 && !tab.dead; i++) {
-        const b: any = await this.ask(tab, 'setUpBackup', () => tab.s!.setUpBackup(), 420_000); if (!b) return false; this.said(tab, 'backup button', b.advice);
+        const b: any = await this.ask(tab, 'setUpBackup', () => tab.s!.setUpBackup(), 420_000); if (!b) return false; this.said(tab, 'backup button', b.advice); if (b.advice.code === 'backup-parted') this.parted(tab);
         if (b.ok) { if (b.file) this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); if (!b.confirmed) { const q = here.run({ tab }, () => tab.s!.codeQuestion()), c: any = await this.ask(tab, 'confirmCode', () => tab.s!.confirmCode(b.code.split('-')[q.group - 1])); if (!c) return false; this.said(tab, 'the code', c.advice); if (!c.ok) { await wait(2_000); continue; } } return true; }
         if (/press the backup button once more/.test(b.advice.text)) continue; if (b.advice.first === 'takeOver' || b.advice.code === 'changed-elsewhere') { await this.takeOver(tab); continue; } await wait(3_000);
       }
@@ -258,7 +258,8 @@ export class Teller {
 
   // ---------------------------------------------------------------- the story
   async event(ev: Ev): Promise<void> {
-    const { w } = this, box = this.box(ev.d); if (!box) return; if (box.gone) return; const who = box.who; w.order++; if (ev.k === 'press' || ev.k === 'do') { const t = box.tabs.find((x) => x.n === ev.b && !x.dead); if (t && t.frozen > now()) { await wait(t.frozen - now() + 50); if (this.ended) return; } } // (nobody presses anything in a page that stands still)
+    if (ev.k === 'fault' && ev.d < 0 && ev.f.startsWith('paper')) { await Promise.all(this.w.people.flatMap((p) => p.boxes).map((b) => this.event({ ...ev, d: b.n }))); return; }
+    const { w } = this, box = this.box(Math.max(0, ev.d)); if (!box) return; /* (d -1: a fault for all devices) */ if (box.gone) return; const who = box.who; w.order++; if (ev.k === 'press' || ev.k === 'do') { const t = box.tabs.find((x) => x.n === ev.b && !x.dead); if (t && t.frozen > now()) { await wait(t.frozen - now() + 50); if (this.ended) return; } } // (nobody presses anything in a page that stands still)
     switch (ev.k) {
       case 'fault': w.faults.push({ f: ev.f, d: ev.d, b: ev.b, from: now(), until: now() + ev.ms, left: ev.n, ...(ev.p ? { p: ev.p } : {}), ...(ev.x ? { x: ev.x } : {}), ...(ev.skip ? { skip: ev.skip } : {}) }); w.say(`fault ${ev.f}${ev.p ? ` ${ev.p}` : ''} d${ev.d} ${ev.n > 1e6 ? '' : `${ev.n}x `}${ev.ms / 1000}s${ev.x ? ` x${ev.x}` : ''}`); if (ev.f.startsWith('paper')) { w.hit(ev.f); const p = box.paper; if (ev.f === 'paper-perm') p.permission = 'prompt'; else { p.broken = ({ 'paper-full': 'full', 'paper-loses': 'loses', 'paper-hang': 'hangs', 'paper-write': 'write' } as any)[ev.f]; setTimeout(() => { p.broken = undefined; }, ev.ms); } } return;
       case 'kill': { const tab = this.tab(ev.d, ev.b); if (ev.what) tab.killAt = { what: ev.what, nth: ev.nth ?? 1 }; else tab.killIn = ev.in ?? 1; w.say(`${T(tab)} is to die ${ev.what ? `at "${ev.what}" ${ev.nth ?? 1}` : `in ${ev.in} awaits`}`); void tab.died.then(async () => { w.say(`d${ev.d}.${ev.b} died`); await wait(ev.back); if (!this.ended) await this.opened(this.tab(ev.d, ev.b)); }); return; }
