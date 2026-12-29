@@ -651,7 +651,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
-  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: (id) => steps.forget(id).then(() => backups.look()), again: (key, id) => sayAgain(key, id) }); // I244
+  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: async (id, hash) => { if (hash !== undefined) await backups.decided(hash).catch(() => {}); /* (else a restore asks once more) */ await steps.forget(id); backups.look(); }, again: (key, id) => sayAgain(key, id) }); // I244
   function sayAgain(key: string, id: string): void { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void looked().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); }
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
   const pendingAll = () => listAll({ list: () => guard.pending() }); // (I334: for whoever concludes something from an entry that is not there)

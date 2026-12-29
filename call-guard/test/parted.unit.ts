@@ -151,6 +151,14 @@ test('I413 a request that the wallet refused, that another press went past, and 
   let go!: () => void; hooks.balance = new Promise<void>((r) => { go = r; }); setTimeout(async () => { await b.takeOver(); hooks.balance = undefined; go(); }, 200); assert.match(said(await ca.callTx.reveal(2n) as any), /changed-elsewhere/); assert.ok((await a.guard.pending()).entries.every((e) => e.key.includes('.r.')), 'it is beside the slot');
   w.lands(); await a.recover(); await wait(200); const m = await a.vault.meta(SPEC.contractAddress, SPEC.privateStateId!) as any; assert.ok(m.by?.endsWith(` ${id}`), `${m.by} is not ${id}`); a.stop(); b.stop();
 });
+test('I436 a refused request landed beside the one after it, and its person said OK to that here: a backup from before that, which another device took over, has nothing else, and nobody is asked; without the OK it is still beside the slot, and is told there', async () => {
+  for (const ok of [true, false]) {
+    const w = new Together({ later: true }); w.more = { timing: { ...QUICK.timing, waitMs: 60 } }; const hooks: Hooks = { bytes: true, refuse: 'after-relay', nextState: (cur) => ({ ...cur, votes: cur.votes + 1, note: 'one' }) }, a = await w.open(undefined, { hooks }), code = await w.p.ready(a), ca = await room(a, { fresh: true }); await wait(40);
+    assert.match(said(await ca.callTx.reveal(1n) as any), /^refused/); hooks.refuse = undefined; hooks.nextState = (cur) => ({ ...cur, votes: cur.votes + 1, note: 'two' }); assert.match(said(await ca.callTx.reveal(2n) as any), /^waiting/); await wait(200); const b = (await w.other(code, { hooks: { bytes: true } })).s; await wait(100); b.stop(); w.lands();
+    const row = (await a.recover()).find((r) => r.advice.code === 'double-landing')!; assert.ok(row, 'both landed'); if (ok) await row.acknowledge!(); await wait(100); const at = a.vault.forContract(SPEC.contractAddress), was = await at.get(SPEC.privateStateId!);
+    const t = await a.takeOver(); assert.ok(t.ok || (!ok && t.advice.code === 'previous-call-open'), t.advice.code); assert.deepEqual(await at.get(SPEC.privateStateId!), was); a.stop();
+  }
+});
 
 let failed = 0; for (const [name, fn] of tests) if (!process.argv[2] || name.includes(process.argv[2])) try { await fn(); console.log(`ok ${name}`); } catch (e: any) { failed++; console.log(`RED ${name}: ${String(e?.stack ?? e).slice(0, 700)}`); }
 console.log(`parted unit: ${failed ? `${failed} RED` : 'all ok'}`); process.exit(failed ? 1 : 0);

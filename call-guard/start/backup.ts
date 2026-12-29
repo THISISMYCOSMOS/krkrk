@@ -52,7 +52,7 @@ interface Kept {
   /** The same, of the file that is written by itself (I90). */
   auto?: Record<string, string[]>;
   /** State hashes the calls lead to that a restore brought along and journaled here: this device settled them itself. Of one without private state (I200) the key of its row. */
-  took?: string[];
+  took?: string[]; // (I436: and of one that its person ended here with OK: a backup that has it has nothing this device does not know of)
   /** I271: ids of requests that hold() stopped, although a file that has them may be out (the store took it, and its answer was lost): a restore of that file here does not bring them back. */
   stopped?: string[];
   /** I425: requests that came here with a backup and were never sent from here, by entry id: the device that wrote that backup, and the number of it. */
@@ -1166,6 +1166,8 @@ export function createBackups(d: BackupDeps) {
     code: async (): Promise<string | null> => (await read())?.code ?? null,
     autoState: async (): Promise<AutoState | 'unavailable'> => { let k: Awaited<ReturnType<typeof read>>; try { k = await read(); } catch { return 'paused'; } const f = target(k); return f ? stateOf(f).catch(() => 'paused' as const) : d.auto?.able ? 'off' : 'unavailable'; },
     /** A call of this path: while it runs no restore starts, and it waits for one that is running. */
+    /** I436: the person said OK to a request that landed and is not in the data here: a backup from before that still has it, and is no other side for that. */
+    decided: (hash: string) => keep((c) => (c.code === undefined || c.took?.includes(hash) ? undefined : { ...c, took: [hash, ...(c.took ?? [])].slice(0, 64) })),
     during: <T>(fn: () => Promise<T>): Promise<T> => locks.request(LOCK, { mode: 'shared' }, fn),
     /** The person goes on without the cut-off restore (joinAsNew). */
     goOn: async () => { if (cutNow) { await keep((k) => (k.restoring ? { ...without(k, 'restoring'), code: k.code ?? k.restoring.code } : undefined)); cutNow = null; } },

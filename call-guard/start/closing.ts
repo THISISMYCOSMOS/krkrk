@@ -29,8 +29,8 @@ export interface ClosingDeps {
   open: (address: string, id: string) => Promise<boolean>;
   /** Nothing was ended: said once more. key, id: of its entry. */
   again: (key: string, id: string) => void;
-  /** It is over. */
-  over: (id: string) => Promise<unknown> | void;
+  /** It is over. hash: of the private state it would have led to (I436). */
+  over: (id: string, hash?: string) => Promise<unknown> | void;
 }
 /** The guard that has the entry (calls, deployments and payments have one each). */
 export interface ClosingGuard {
@@ -66,7 +66,7 @@ export function createClosing(d: ClosingDeps) {
       if (e && made !== undefined && made !== null) await put(keyOf(e.contractAddress, e.privateStateId, d.vault.scope), as(made, g().shape?.(e) ?? await shapeOf(e.contractAddress, e.privateStateId), id));
       if (r.outcome === 'conflict' || r.reason === 'fail-fallible') await g().resolve(key, 'drop', { id, storedHash: r.storedHash! }, { allowLanded: true });
       else await g().discard(key, { id, force: true, reason: 'the person goes on with the data of this device' });
-      await d.over(id);
+      await d.over(id, made === undefined ? undefined : e?.nextHash);
     } catch { d.again(key, id); } // held by another tab, or changed that very moment: nothing was ended
   };
 
