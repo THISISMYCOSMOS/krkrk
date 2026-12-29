@@ -34,6 +34,7 @@ const MUTATIONS: Mutation[] = [
   one('SB5', 'I371', 'stress.back.unit I371', '열린 기록을 하나씩 차례로 물음', 'src/guard.ts', 'const ASK_AHEAD = 8,', 'const ASK_AHEAD = 1,'),
   one('SB6', 'I371', 'stress.back.unit I371', '끝난 결제를 누를 때마다 다시 읽음', 'vault/vault.ts', 'const FINISHED_MS = 300_000,', 'const FINISHED_MS = 0,'),
   one('SB1', 'I367', 'stress.back.unit I367', '다른 기기가 이어받은 봉투에서도 이 기기가 멈춘 요청을 빼고 들임', B, 'stopped: (id) => own_ && ', 'stopped: (id) => '),
+  one('SB7', 'I367', 'together.unit', '이 기기에서 이미 나갔고 백업이 모르는 요청도 같은 기록으로 봄', 'portable/import.ts', '(open.get(slot.key)!.carried || asides.some((e) => e.id === open.get(slot.key)!.id)) && ', ''),
   one('W1', 'I332', 'io.unit', "디스크가 일부만 받았는데 다 적은 것으로 침", L, "'write' }); i += n; }", "'write' }); break; }"),
   one('W2', 'I332', 'io.unit', "디스크가 하나도 안 받았는데 적은 것으로 침", L, "if (!(n > 0)) throw", "if (!(n > 0)) return; if (0) throw"),
   one('W3', 'I332', 'io.unit', "동전 목록을 못 읽으면 빈 목록으로 봄", 'src/inflight.ts', "const raw = readOrNull(this.file); if (raw === null) return [];", "let raw: string | null = null; try { raw = readOrNull(this.file); } catch { /* */ } if (raw === null) return [];"),

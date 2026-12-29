@@ -1,6 +1,6 @@
 # 고친 기록: 스트레스 시험이 백업에서 찾은 것 (2026-12-29)
 
-규칙은 [INVARIANTS](../INVARIANTS.md) I367–I371, 시험은 `test/stress.back.unit.ts`, 변이는 `test/io.mutants.ts` SB1–SB6이에요. 줄인 이야기는 `test/stress/found.json`에 그대로 있고, `chaos.ts --found`가 여섯 모두 `gone`이라고 해요(F10, F11은 `load.ts`).
+규칙은 [INVARIANTS](../INVARIANTS.md) I367–I371, 시험은 `test/stress.back.unit.ts`, 변이는 `test/io.mutants.ts` SB1–SB7이에요. 줄인 이야기는 `test/stress/found.json`에 그대로 있고, `chaos.ts --found`가 여섯 모두 `gone`이라고 해요(F10, F11은 `load.ts`).
 
 ## F7, F7b. "보내지 않았어요"라고 한 요청이 백업을 연 다른 기기에서 나감 (I367)
 
@@ -9,6 +9,8 @@
 - **옆자리:** `Kept.stopped`를 읽는 곳, `beforeHandOver` 없이 나가는 바이트(`resend`), 봉투를 쓴 뒤에 멈추는 끝(`storage-full`, 체인에 못 물음, 배포, 단계, 키 교체). 문장은 한 곳(`beside`)에서 모두 덧붙여요. 결제는 기록 하나가 거래 하나라서, 어느 기기에서 다시 눌러도 같은 거래가 가요(I185, 바꾸지 않음). 고치면서 옆에서 하나 더 찾았어요: 이어받은 요청이 열려 있으면 `takeOver()`가 유효 시간 끝까지 막혔어요(I367 라).
 - **먼저 빨개지는 시험:** `stress.back.unit.ts` I367 둘. 고치기 전 코드에서 둘 다 빨갰어요.
 - **이 수정이 새로 만들 수 있는 문제:** 이어받은 기기가 보낼 때 저장소가 답해야 해요(안 하면 안 보냈다고 하고 다시 눌러요). 저장소가 그냥 꺼져 있어도 문장이 한 줄 길어요. `backup-two`, `backup-first`, `folder`, `portable.verdicts` 시험으로 봤어요. 시험 `story.ts`는 그 문장이 있는 누름을 거짓말로 치지 않게 바꿨어요. 두 번 들어간 것은 여전히 빨강이에요.
+
+- **고치다가 만든 문제:** 처음에는 이 기기에서 이미 나간 단계까지 "같은 기록"으로 보아, 두 기기에서 다 나간 단계를 갈라졌다고 말하지 않았어요. `together.unit`이 잡았어요. 이제 백업이 아는 요청이거나 이 기기에서 나간 적 없는 요청(`carried`)일 때만 이어 가요(변이 SB7).
 
 ## F2. "한 번 더 복구하면 바꿔요"를 따라도 바뀌지 않음 (I368)
 
