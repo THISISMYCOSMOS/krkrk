@@ -256,6 +256,7 @@ const MUTATIONS: Mutation[] = [
   one('YF1', 'I421', '같은 단계를 저마다 만든 두 기기에게 어느 쪽인지 물음', ['test/parted.unit.ts I421'], S, "privateStateId === STEPS && !held && steps.both(", "false && steps.both("),
   one('YF2', 'I422', '된 단계를 두고 백업이 아는 다른 호출 때문에 갈라졌다고 물음', ['test/parted.unit.ts I422'], 'start/steps.ts', "(g, next) => !!(next && same(a, b, g, next)) || (!g.txIds && a.done", "(g) => (!g.txIds && a.done"),
   one('YF3', 'I421', '이 기기의 요청이 복구를 붙들고 있는데도 상대의 호출을 담음', ['test/parted.unit.ts the store took'], S, "STEPS && !held && steps", "STEPS && steps"),
+  one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   one('QP1', 'I372', '기다린 누름을 누른 시각이 아니라 항목을 만든 시각으로 말함', ['test/race.unit.ts I372'], G, "if (now !== undefined && now < Date.parse(entry.createdAt)) entry.pressedAt", "if (now !== undefined && now < 0) entry.pressedAt"),
   one('QP2', 'I373', '인덱서가 뒤처져 있어도 30초만 지나면 거절된 요청이 안 들어갔다고 봄', ['test/settling.unit.ts'], G, "needs > 0 && needs <= 5 * settleMs", "needs < 0 && needs <= 5 * settleMs"),
 ];
@@ -276,6 +277,7 @@ function makeCopy(): string {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
     for (const f of readdirSync(join(PKG, 'test')).filter((x) => x.endsWith('.ts'))) cpSync(join(PKG, 'test', f), join(dir, 'test', f));
+    cpSync(join(PKG, 'test/stress'), join(dir, 'test/stress'), { recursive: true }); // (the stories of found.unit.ts)
     symlinkSync(join(PKG, 'test/lace'), join(dir, 'test/lace'), 'dir'); // (real circuit keys: say.unit.ts)
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');

@@ -73,6 +73,11 @@ export function neverWent(w: World, a: Side, b: Side): string | undefined {
     for (const [one, other] of [[x, y], [y, x]]) if (one.done !== undefined && other.done === undefined && other.going?.txIds?.length && other.going.txIds.every((t: string) => t !== one.done && w.chain.txs.has(t) && !w.chain.txs.get(t)!.handed.length)) return `${at.slice(0, 4)}: a payment that never went`; }
   return undefined;
 }
+/**
+ * I423: midnight-js makes a signing key of its own on a device that has none for a contract it joins. Whether another device has the right one it can only hear from a backup: here is one of `texts` that has it.
+ * Without one a wrong key is nothing that the product did, or could know.
+ */
+export async function toldOfKey(texts: string[], codes: string[], at: string, key: string): Promise<boolean> { for (const t of texts) if ((await backupSide(t, codes))?.keys.get(at.toLowerCase()) === key) return true; return false; }
 /** What was in the state of `was` and is nowhere now: not in the state, not in a request under way, not among what was put aside. */
 export const gone = (w: World, was: Side, now: Side, aside: readonly any[]): string[] => [...was.states].flatMap(([at, x]) => { if (at.split(' ')[1].startsWith('(') || !x) return []; const has = (v: any) => (x.log ?? []).every((l: string) => v?.log?.includes(l)) && (!x.amount || v?.amount === x.amount || v?.log?.length > x.log.length) && (!x.note || v?.note === x.note);
   const y = now.states.get(at), led = (now.open.get(at) ?? []).flatMap((t) => labels(w, t)); return has(y) || has({ ...y, log: [...y?.log ?? [], ...led] }) || aside.some(has) ? [] : [`${at.slice(0, 4)}: ${x.log} ${x.amount} ${x.note}`]; });
