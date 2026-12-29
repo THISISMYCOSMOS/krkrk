@@ -1,7 +1,7 @@
 // call-guard/start/node: what a browser keeps in IndexedDB, as files (INVARIANTS I223, I224): the second place of every stored value, the
 // official Level store in a folder, and a folder for the backups. Whatever is said to be written is on the disk by then: a file is
 // written beside its name, fsynced, given its name, and the folder is fsynced.
-import { mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal } from '../src/seal.ts';
@@ -99,3 +99,10 @@ export const folderStore = (dir: string): BackupStore => inFolder({
   async write(name, text) { put(path.join(dir, name), text); },
   async remove(name) { rmSync(path.join(dir, name), { force: true }); syncDir(dir); },
 });
+
+/** I390: whether a store the app had before call-guard/start holds anything, by its files alone: nothing is opened (another process may have it open), nothing is made. What cannot be read counts as data. */
+export function holdsData(at: string): boolean {
+  let of; try { of = readdirSync(at, { withFileTypes: true }); } catch (e: any) { return e?.code !== 'ENOENT'; } // (ENOTDIR: a file of that name)
+  const level = of.some((x) => x.name === 'CURRENT'), says = (x: string) => (level ? /\.(ldb|sst|log)$/.test(x) : !['salt', '.DS_Store'].includes(x)); // (LevelDB makes its log empty, and a table only of what was in one)
+  return of.some((x) => { if (!says(x.name)) return false; try { return x.isDirectory() || statSync(path.join(at, x.name)).size > 0; } catch { return true; } });
+}

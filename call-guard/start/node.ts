@@ -21,8 +21,8 @@ import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { freshSalt, hasCopies, levelLock, putBeside, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
-import { asideFile, fileCopies, folderStore, levelIn, WrongPasswordError } from './files.ts';
-import { olderFolders } from './older.ts';
+import { asideFile, fileCopies, folderStore, holdsData, levelIn, WrongPasswordError } from './files.ts';
+import { oldNames, olderFolders, OldStoreError } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { quietly } from './soon.ts';
 import { terminalScreen } from './terminal.ts';
@@ -120,6 +120,11 @@ const SAYS = {
     ko: '먼저 indexerUri가 맞는지 봐 주세요. 네트워크가 정말 새로 만들어졌으면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요(또는 dir을 새 폴더로 바꾸세요). 이 폴더는 그대로 두고 새로 시작해요.',
     en: 'First check indexerUri. If the network really was made anew, call setAside() of this error once and start the app again (or give a new folder as dir). This folder stays as it is, and the app starts afresh.',
   },
+  /** I388: with the folder. */
+  oldStore: {
+    ko: '이 앱이 call-guard 없이 쓰던 데이터가 있는데, 이 판은 그 데이터를 옮겨 오지 못해서 시작하지 않았어요. 보낸 것도 바꾸거나 지운 것도 없고, 앱의 예전 판은 그 데이터를 그대로 쓸 수 있어요. 그 데이터를 안 써도 되는 것이 분명할 때만 startAsNewBeside에 그 이름을 적고 다시 켜세요. 그러면 그 폴더는 그대로 두고 처음부터 시작해요:',
+    en: 'There is data here that this app used without call-guard, and this version cannot bring it over, so it did not start. Nothing was sent, changed or removed, and the older version of the app can still use that data. Only when it is certain that the data may stay unused, give its name in startAsNewBeside and start again: the folder stays as it is and the app starts afresh:',
+  },
   /** I331: with the folder it was found in, and how to go on. */
   older: {
     ko: '이 앱의 예전 판(0.2.0보다 앞선 call-guard)이 저장한 데이터가 있는데, 이 판은 그 데이터를 읽을 수 없어요. 보낸 것도 바꾸거나 지운 것도 없어요. 그 데이터의 일은 예전 판으로 끝내세요. 새로 시작해도 되면 이 오류의 setAside()를 한 번 부르고 앱을 다시 켜세요. 그 폴더는 그대로 둬요:',
@@ -180,9 +185,11 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
 
   const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? unusable(dir, e) : no('whichFolder', e.message, 'unreadable', e); });
   const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
-  if (!was && !existsSync(root)) { // I331
+  const before = oldNames(opts); if (!existsSync(root) && !existsSync(path.join(path.resolve(dir), baseOf(opts.name, networkId)))) { // I331, I388
     const top = path.resolve(dir), inside = (() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })();
-    const old = olderFolders(opts.name, [top, ...inside, process.cwd()], path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
+    const places = [top, ...inside, process.cwd()], names = before.filter((n) => [...new Set(path.isAbsolute(n) ? [n] : places.map((p) => path.join(p, n)))].some(holdsData));
+    if (names.length) { const at = names.map((n) => (path.isAbsolute(n) ? n : places.map((p) => path.join(p, n)).find(holdsData)!)); throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.oldStore[lang]} ${at.join(', ')}` }, new OldStoreError(names)); }
+    const old = was ? undefined : olderFolders(opts.name, places, path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()

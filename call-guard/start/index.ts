@@ -39,7 +39,7 @@ import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
-import { olderStores } from './older.ts';
+import { oldNames, olderStores, OldStoreError, oldStoresHere } from './older.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
@@ -148,6 +148,14 @@ export interface StartOptions {
    * transfer() needs its makeTransfer and submitTransaction.
    */
   wallet?: WalletToAsk & Partial<TransferWallet>;
+  /**
+   * I388-I390: names of the stores this app used before call-guard/start, when it gave them names of its own (midnightDbName of levelPrivateStateProvider, the name of the journal of
+   * createCallGuard). 'midnight-level-db', the name midnight-js uses by itself, is always looked for. Where one of them holds data and this version has not begun on this device yet, the start is
+   * refused before anything is written or sent: this version does not bring that data over. Node: names of folders (looked for in dir, one below it, and where the program was started) or paths.
+   */
+  oldStores?: readonly string[];
+  /** Only when the data in exactly these stores may stay unused: the app begins as new beside them, and does not touch them. Whoever has such data loses the use of it in this version (state and signing key). There is no "all". */
+  startAsNewBeside?: readonly string[];
   /** Language of Advice.text. Default: 'ko' when navigator.language starts with ko, else 'en'. */
   lang?: Lang;
 }
@@ -468,7 +476,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   if (typeof networkId !== 'string' || !networkId) throw new Error('call-guard/start: providers.config.networkId is required (midnight-js MidnightConfig)');
   const wallet = given.walletProvider;
   if (typeof wallet?.getCoinPublicKey !== 'function') throw new Error('call-guard/start: providers.walletProvider.getCoinPublicKey() is required (it names the account)');
-  const lang = opts.lang ?? langNow();
+  const lang = opts.lang ?? langNow(), before = oldNames(opts);
   const show = (code: AdviceCode): Advice => ({ kind: 'show', code, text: textOf(code, lang) });
   if (opts.backup !== undefined && opts.backup !== 'first' && opts.backup !== 'remind') throw new Error("call-guard/start: backup must be 'first' or 'remind'");
   if (opts.backupStore !== undefined && (typeof opts.backupStore?.get !== 'function' || typeof opts.backupStore.put !== 'function')) throw new Error('call-guard/start: backupStore must have get(id) and put(id, text, { ifVersion })');
@@ -502,6 +510,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   if ((!env.password || !env.journal) && typeof (globalThis as any).indexedDB === 'undefined') throw new StartError(show('storage-unavailable'), new Error('IndexedDB is not available'));
   asides = env.aside ?? (env.journal ? undefined : idbAuto<Aside>(`${baseOf(name, networkId)}-aside`, accountId)); const older = env.journal ? null : await stage('storage-unavailable', () => olderStores(name, networkId, (globalThis as any).indexedDB));
   where = older && !older.aside ? null : await stage('storage-unavailable', async () => await asides?.get() ?? null); // (not asked where it would be made by asking: nothing is written before the person has decided)
+  const old = env.journal ? [] : await stage('storage-unavailable', () => oldStoresHere(before, [baseOf(name, networkId), baseOf(name, networkId, where?.now)].map((b) => `${b}-journal`), (globalThis as any).indexedDB));
+  if (old.length) throw new StartError({ ...show('unreadable'), text: SAY.oldStore[lang] }, new OldStoreError(old)); // I388: no "OK" here: whether that data may stay behind is not for a person to press
   if (older && !where) throw new StartError({ ...show('unreadable'), text: `${SAY.olderStore[lang]} ${(asides ? NOTE.asideOlder : NOTE.asideTeam)[lang]}` }, new Error('a version before 0.2.0 has left its stores on this device'), asides && leave(asides, null).go); // I331
   const base = baseOf(name, networkId, env.aside ? 0 : where?.now); // (whoever gives `aside` gives the stores as well)
   const password = env.password ?? deviceSecret(base);
