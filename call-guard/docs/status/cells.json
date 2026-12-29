@@ -147,9 +147,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "b.call.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.call.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "b.call.v-silent": {
    "status": "kept",
@@ -201,8 +202,8 @@
   },
   "b.call.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.plain.cut-before": {
    "status": "kept",
@@ -349,9 +350,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "b.plain.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.plain.s-old]",
+   "says": "(join: unreadable) > ok > (joined again)"
   },
   "b.plain.v-silent": {
    "status": "kept",
@@ -403,8 +405,8 @@
   },
   "b.plain.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.batch.cut-before": {
    "status": "kept",
@@ -552,9 +554,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "b.batch.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.batch.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "b.batch.v-silent": {
    "status": "kept",
@@ -606,8 +609,8 @@
   },
   "b.batch.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.deploy.cut-before": {
    "status": "kept",
@@ -754,9 +757,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed"
   },
   "b.deploy.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.deploy.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "b.deploy.v-silent": {
    "status": "kept",
@@ -808,8 +812,8 @@
   },
   "b.deploy.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.key.cut-before": {
    "status": "kept",
@@ -956,9 +960,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)"
   },
   "b.key.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.key.s-old]",
+   "says": "unreadable"
   },
   "b.key.v-silent": {
    "status": "kept",
@@ -1010,8 +1015,8 @@
   },
   "b.key.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.pay.cut-before": {
    "status": "kept",
@@ -1158,9 +1163,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "b.pay.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.pay.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "b.pay.v-silent": {
    "status": "kept",
@@ -1212,8 +1218,8 @@
   },
   "b.pay.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.steps.cut-before": {
    "status": "kept",
@@ -1361,9 +1367,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > ok"
   },
   "b.steps.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.steps.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "b.steps.v-silent": {
    "status": "kept",
@@ -1415,8 +1422,8 @@
   },
   "b.steps.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.backup.cut-before": {
    "status": "kept",
@@ -1564,9 +1571,10 @@
    "says": "no file state-missing > (place: backup-ready)"
   },
   "b.backup.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.backup.s-old]",
+   "says": "(join: unreadable) > state-missing > backup-made"
   },
   "b.backup.v-silent": {
    "status": "kept",
@@ -1618,8 +1626,8 @@
   },
   "b.backup.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.restore.cut-before": {
    "status": "kept",
@@ -1767,9 +1775,10 @@
    "says": "restored > already-done saved"
   },
   "b.restore.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.restore.s-old]",
+   "says": "(join: unreadable) > restored > ok"
   },
   "b.restore.v-silent": {
    "status": "kept",
@@ -1832,14 +1841,16 @@
    "says": "joined"
   },
   "b.first.cut-after": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.cut-after]",
+   "says": "checking"
   },
   "b.first.cut-landed": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.cut-landed]",
+   "says": "joined > deployed"
   },
   "b.first.power": {
    "status": "kept",
@@ -1866,29 +1877,34 @@
    "says": "joined"
   },
   "b.first.w-lied": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.w-lied]",
+   "says": "joined > deployed"
   },
   "b.first.w-lied-late": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.w-lied-late]",
+   "says": "wallet-refused > deployed"
   },
   "b.first.w-lied-other": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.w-lied-other]",
+   "says": "wallet-refused > deployed"
   },
   "b.first.c-node": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.c-node]",
+   "says": "checking"
   },
   "b.first.c-part": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.c-part]",
+   "says": "landed-but-changed"
   },
   "b.first.c-index": {
    "status": "kept",
@@ -1963,19 +1979,20 @@
    "says": "ok > (join: state-missing) > joined > (then restored: restored)"
   },
   "b.first.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.first.s-old]",
+   "says": "(join: unreadable)"
   },
   "b.first.v-silent": {
    "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
+   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
   },
   "b.first.v-dust": {
    "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
+   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
   },
   "b.first.t-late": {
    "status": "kept",
@@ -2015,8 +2032,8 @@
   },
   "b.first.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.recover.cut-before": {
    "status": "kept",
@@ -2164,9 +2181,10 @@
    "says": "(nothing)"
   },
   "b.recover.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.recover.s-old]",
+   "says": "(join: unreadable) > saved"
   },
   "b.recover.v-silent": {
    "status": "kept",
@@ -2218,8 +2236,8 @@
   },
   "b.recover.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.result.cut-before": {
    "status": "kept",
@@ -2367,9 +2385,10 @@
    "says": "restored > (the value is there)"
   },
   "b.result.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.result.s-old]",
+   "says": "(join: unreadable) > saved"
   },
   "b.result.v-silent": {
    "status": "kept",
@@ -2421,8 +2440,8 @@
   },
   "b.result.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.cancel.cut-before": {
    "status": "kept",
@@ -2574,9 +2593,10 @@
    "says": "(row: not-sent-yet) > not-sent backup-first again"
   },
   "b.cancel.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.cancel.s-old]",
+   "says": "(join: unreadable) > cancelled > ok"
   },
   "b.cancel.v-silent": {
    "status": "kept",
@@ -2628,8 +2648,8 @@
   },
   "b.cancel.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.docs.cut-before": {
    "status": "kept",
@@ -2779,9 +2799,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "b.docs.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[b.docs.s-old]",
+   "says": "(join: unreadable)"
   },
   "b.docs.v-silent": {
    "status": "kept",
@@ -2833,8 +2854,8 @@
   },
   "b.docs.a-nfc": {
    "status": "never",
-   "why": "시작 길에는 사람이 정하는 비밀번호가 없어요. 저장소의 비밀은 기기가 만들고, 사람이 치는 것은 복구 코드 하나예요(그것은 \"복구\" 줄에서 봐요).",
-   "at": "start/index.ts :: deviceSecret"
+   "why": "브라우저 시작 길의 이 일들에는 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "n.call.cut-before": {
    "status": "kept",
@@ -2982,9 +3003,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.call.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.call.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "n.call.v-silent": {
    "status": "kept",
@@ -3185,9 +3207,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "n.plain.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.plain.s-old]",
+   "says": "(join: unreadable) > ok > (joined again)"
   },
   "n.plain.v-silent": {
    "status": "kept",
@@ -3389,9 +3412,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.batch.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.batch.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "n.batch.v-silent": {
    "status": "kept",
@@ -3592,9 +3616,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed"
   },
   "n.deploy.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.deploy.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "n.deploy.v-silent": {
    "status": "kept",
@@ -3795,9 +3820,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)"
   },
   "n.key.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.key.s-old]",
+   "says": "unreadable"
   },
   "n.key.v-silent": {
    "status": "kept",
@@ -3998,9 +4024,10 @@
    "says": "(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved"
   },
   "n.pay.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.pay.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "n.pay.v-silent": {
    "status": "kept",
@@ -4202,9 +4229,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > ok"
   },
   "n.steps.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.steps.s-old]",
+   "says": "(join: unreadable) > ok"
   },
   "n.steps.v-silent": {
    "status": "kept",
@@ -4406,9 +4434,10 @@
    "says": "no file state-missing > (place: backup-ready)"
   },
   "n.backup.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.backup.s-old]",
+   "says": "(join: unreadable) > state-missing > backup-made"
   },
   "n.backup.v-silent": {
    "status": "kept",
@@ -4610,9 +4639,10 @@
    "says": "restored > already-done saved"
   },
   "n.restore.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.restore.s-old]",
+   "says": "(join: unreadable) > restored > ok"
   },
   "n.restore.v-silent": {
    "status": "kept",
@@ -4675,14 +4705,16 @@
    "says": "joined"
   },
   "n.first.cut-after": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.cut-after]",
+   "says": "checking"
   },
   "n.first.cut-landed": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.cut-landed]",
+   "says": "joined > deployed"
   },
   "n.first.power": {
    "status": "kept",
@@ -4709,29 +4741,34 @@
    "says": "joined"
   },
   "n.first.w-lied": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.w-lied]",
+   "says": "joined > deployed"
   },
   "n.first.w-lied-late": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.w-lied-late]",
+   "says": "wallet-refused > deployed"
   },
   "n.first.w-lied-other": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.w-lied-other]",
+   "says": "wallet-refused > deployed"
   },
   "n.first.c-node": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.c-node]",
+   "says": "checking"
   },
   "n.first.c-part": {
-   "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.c-part]",
+   "says": "landed-but-changed"
   },
   "n.first.c-index": {
    "status": "kept",
@@ -4806,19 +4843,20 @@
    "says": "ok > (join: state-missing) > joined > (then restored: restored)"
   },
   "n.first.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.first.s-old]",
+   "says": "(join: unreadable)"
   },
   "n.first.v-silent": {
    "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
+   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
   },
   "n.first.v-dust": {
    "status": "never",
-   "why": "참여는 거래를 만들지 않아요. 지갑에는 계정만 묻고(그것은 \"거절\", \"답 없음\", \"연결 끊김\" 칸이 봐요) 승인, 증명 서버, 노드를 부르지 않고 넘기는 순간도 없어요. 저장하는 순간에 끊기는 것은 \"넘기기 전에 끊김\" 칸이 쓰기마다 봐요",
-   "at": "start/index.ts :: async joinAsNew(spec"
+   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
+   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
   },
   "n.first.t-late": {
    "status": "kept",
@@ -5008,9 +5046,10 @@
    "says": "(nothing)"
   },
   "n.recover.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.recover.s-old]",
+   "says": "(join: unreadable) > saved"
   },
   "n.recover.v-silent": {
    "status": "kept",
@@ -5212,9 +5251,10 @@
    "says": "restored > (the value is there)"
   },
   "n.result.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.result.s-old]",
+   "says": "(join: unreadable) > saved"
   },
   "n.result.v-silent": {
    "status": "kept",
@@ -5420,9 +5460,10 @@
    "says": "(row: not-sent-yet) > not-sent backup-first again"
   },
   "n.cancel.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.cancel.s-old]",
+   "says": "(join: unreadable) > cancelled > ok"
   },
   "n.cancel.v-silent": {
    "status": "kept",
@@ -5626,9 +5667,10 @@
    "says": "(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved"
   },
   "n.docs.s-old": {
-   "status": "never",
-   "why": "앱이 전에 이 계약에 쓰던 데이터가 있고 이 판의 것이 없으면 참여(`join`, `joinAsNew`)가 멈추고, 이 계약에는 아무것도 쓰거나 보내지 않아서 이 줄까지 오지 않아요. 이 판의 것이 있으면 예전 것은 보지 않아요. 멈추는 것은 `x.start.old`(`test/before.unit.ts`, `test/older.unit.ts`)가 봐요",
-   "at": "start/index.ts :: new OldStoreError(found)"
+   "status": "kept",
+   "test": "test/situations.old.unit.ts",
+   "line": "[n.docs.s-old]",
+   "says": "(join: unreadable)"
   },
   "n.docs.v-silent": {
    "status": "kept",

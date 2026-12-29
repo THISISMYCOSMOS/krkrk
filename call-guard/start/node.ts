@@ -22,7 +22,7 @@ import { drawCode, readCode } from './code.ts';
 import { freshSalt, hasCopies, levelLock, oldRows, putBeside, small, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
 import { asideFile, fileCopies, folderStore, holdsData, levelIn, WrongPasswordError } from './files.ts';
-import { oldNames, olderFolders, OURS, rowsSay, type OldAt, type OldFound } from './older.ts';
+import { oldNames, olderFolders, ownNames, rowsSay, type OldAt, type OldFound } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { quietly } from './soon.ts';
 import { terminalScreen } from './terminal.ts';
@@ -201,7 +201,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     const found: OldFound = { here: [], unsure: [] }, dirs = { here: [] as string[], unsure: [] as string[] }, all = places();
     for (const n of before) { const says: string[] = []; for (const f of new Set(path.isAbsolute(n) ? [n] : all.map((p) => path.join(p, n)))) if (holdsData(f)) { const s = rowsSay(await oldRows(f), of); says.push(s); if (s !== 'none') dirs[s].push(f); } if (says.includes('here')) found.here.push(n); else if (says.includes('unsure')) found.unsure.push(n); }
     // a folder of any other name right in these places counts only where a row of it names this contract (a big one is not a store of private states)
-    const known = new Set([...before, ...(opts.startAsNewBeside ?? [])]), names = (p: string) => { try { return readdirSync(p, { withFileTypes: true }).filter((x) => x.isDirectory() && !known.has(x.name) && !known.has(path.join(p, x.name)) && !OURS.test(x.name) && !OURS.test(path.basename(p))).map((x) => path.join(p, x.name)); } catch { return []; } };
+    const known = new Set([...before, ...(opts.startAsNewBeside ?? [])]), own_ = ownNames(opts.name, networkId), names = (p: string) => { try { return readdirSync(p, { withFileTypes: true }).filter((x) => x.isDirectory() && !known.has(x.name) && !known.has(path.join(p, x.name)) && !own_(x.name)).map((x) => path.join(p, x.name)); } catch { return []; } };
     for (const f of new Set(all.flatMap(names))) if (small(f) && rowsSay(await oldRows(f), of) === 'here') { found.here.push(f); dirs.here.push(f); }
     const which = found.here.length ? 'here' : 'unsure'; return found[which].length ? { ...found, text: `${SAYS[which === 'here' ? 'oldStore' : 'oldStoreUnread'][lang]} ${dirs[which].join(', ')}` } : found;
   };

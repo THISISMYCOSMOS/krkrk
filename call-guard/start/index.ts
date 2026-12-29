@@ -38,7 +38,7 @@ import { accountNow, AccountChangedError } from './account.ts';
 import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
-import { oldNames, olderStores, OldStoreError, oldStoresHere, type OldAt, type OldFound } from './older.ts';
+import { namesOf, oldNames, olderStores, OldStoreError, oldStoresHere, ownNames, type OldAt, type OldFound } from './older.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
@@ -105,8 +105,8 @@ export interface StartOptions {
   /**
    * 'first' (default): a request on a contract with private state goes to the wallet only once a backup that holds that state
    * is in its place and the person gave a part of the recovery code back; before that it ends as 'not-sent' ('backup-first',
-   * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it, and a contract without
-   * private state never waits, except for steps(): how far they are is kept on this device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup).
+   * sendAgain: true) and onBackupNeeded is called. A request that is open already is never held up by it. A contract without
+   * private state waits as well: a request of it that is under way is lost with the device. A payment (transfer()) waits too. Needs onBackupNeeded. 'remind': only the notice (onBackup).
    */
   backup?: 'first' | 'remind';
   /**
@@ -454,9 +454,9 @@ const anchorOfChain = (chain: ChainReader, head: NonNullable<NonNullable<StartEn
 /** The vault asks the app's reader for the head of the chain too, when it can tell. */
 const withAnchor = (chain: ChainReader, given: StartEnvironment['chain']) => (typeof given?.anchor === 'function' ? { ...chain, anchor: () => given.anchor!() } : chain);
 /** Everything start/ keeps with vault.record(). */
-const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'going', 'fresh', 'closed', 'told'];
+const RECORDS = ['backup', 'deploys', 'news', 'steps', 'payments', 'going', 'fresh', 'closed', 'told', 'plain'];
 /** I266: of these, the ones this device can do without: a backup is set up once more (the person is asked for it before the next request), the rest is noted again. No reason to put intact data aside. */
-const NOTES = ['backup', 'news', 'going', 'fresh', 'told'];
+const NOTES = ['backup', 'news', 'going', 'fresh', 'told', 'plain'];
 /** The key beside the file handle: a CryptoKey that cannot be read out goes into IndexedDB as it is. */
 const keptKeys = (s: AutoStore<KeptKey>): KeyStore => ({ get: () => s.get(), set: (k) => s.set(k) });
 
@@ -518,7 +518,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const journal = env.journal ?? new IndexedDbJournalStore(`${base}-journal`, journalPassword);
   const there = async (db: string, store: JournalStore | null | undefined) => {
     if (store !== undefined) return store !== null;
-    try { return (await (globalThis as any).indexedDB.databases()).some((x: { name?: string }) => x.name === db); } catch { return true; } // not to be told: opened, which makes an empty one
+    try { return (await namesOf((globalThis as any).indexedDB))?.includes(db) ?? true; } catch { return true; } // not to be told: opened, which makes an empty one
   };
   const deploysName = `${base}-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploysHere = () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal);
@@ -1015,10 +1015,16 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
 
   /** I388: this version holds nothing of this contract. Does a store of the app before it? No "OK" here: whether that data may stay behind is not for a person to press. */
-  const inOld = async (spec: JoinSpec): Promise<Extract<JoinResult, { ok: false }> | null> => {
-    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB, opts.startAsNewBeside)), found = await look?.(spec); if (!found?.here.length && !found?.unsure.length) return null;
+  const inOld = async (spec: OldAt): Promise<Extract<JoinResult, { ok: false }> | null> => {
+    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB, opts.startAsNewBeside, ownNames(name, networkId))), found = await look?.(spec); if (!found?.here.length && !found?.unsure.length) return null;
     return { ok: false, advice: { ...show('unreadable'), text: found.text ?? SAY[found.here.length ? 'oldStore' : 'oldStoreUnread'][lang] }, error: new OldStoreError(found) };
   };
+  /**
+   * I491: a contract without private state leaves nothing here that says "this version uses it" (I56), so the join notes its address. From then on an old store does not stop it, as with a contract whose state
+   * is here: midnight-js itself writes a signing key into its own store for whoever calls it beside cg. The newest 500: one that is not among them is only looked for again.
+   */
+  const joinedPlain = async (address: string, write = false): Promise<boolean> => { const a = address.toLowerCase().replace(/^0x/, ''); let had = false; await vault.record<string[]>('plain', (c) => { had = !!c?.includes(a); return write && !had ? [a, ...(c ?? [])].slice(0, 500) : undefined; }, { anew: true }); return had; };
+  const joinPlain = async (spec: JoinSpec, there?: Promise<void>): Promise<JoinResult> => { const j = await attach(spec, there); if (j.ok) await joinedPlain(spec.contractAddress, true).catch(() => {}); /* (not noted: looked for again next time) */ return j; };
 
   const stop = () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
   const session: StartSession = {
@@ -1030,7 +1036,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const there = spec.privateStateId === undefined ? undefined : contractThere(spec.contractAddress);
       /** What this device keeps, before midnight-js is asked. null: nothing in the way. */
       const kept = async (): Promise<JoinResult | null> => {
-        if (spec.privateStateId === undefined) return inOld(spec); // I56: nothing is stored for it
+        if (spec.privateStateId === undefined) return await joinedPlain(spec.contractAddress) ? null : inOld(spec); // I56: nothing is stored for it
         const down = await there!.then(() => undefined, (error: unknown) => (error instanceof NoAnswerError ? error : undefined)); if (down) return { ok: false, advice: joinAdvice(down), error: down }; // I301: nothing below is asked of a network that does not answer
         try { await vault.open(spec.contractAddress, spec.privateStateId); }
         catch (error) {
@@ -1049,15 +1055,15 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         return fitted(spec);
       };
       // I346: a read of this device that fails is an answer like any other, wherever in there it was. (What attach() throws is for the developer.)
-      return await kept().catch((error): JoinResult => ({ ok: false, advice: joinAdvice(error), error })) ?? attach(spec, there);
+      return await kept().catch((error): JoinResult => ({ ok: false, advice: joinAdvice(error), error })) ?? (spec.privateStateId === undefined ? joinPlain(spec) : attach(spec, there));
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
       checkSpec(spec); spec = specNow(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       initialPrivateState = asPressed(initialPrivateState); const open = await deploying(spec); if (open) return open;
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
-        try { const no = await inOld(spec); if (no) return no; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
-        return attach(spec);
+        try { const no = await joinedPlain(spec.contractAddress) ? null : await inOld(spec); if (no) return no; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
+        return joinPlain(spec);
       }
       try { // no first state is stored for an address nobody deployed at, nor beside one that the app kept before (I388)
         await contractThere(spec.contractAddress); if (await vault.open(spec.contractAddress, spec.privateStateId).then(() => false, (e) => e instanceof VaultStateMissingError)) { const no = await inOld(spec); if (no) return no; }
@@ -1076,7 +1082,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         return await waiting_(`authority:${String(spec?.contractAddress).toLowerCase()}`, undefined, async (w) => {
           let how: Parameters<Begun['end']>[0]; try {
             const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) { how = 'away'; return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() }; }
-            const r = await authority.replace(spec, at.pressed, w); how = r.advice.code === 'authority-replaced' ? 'heard' : awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForKey(spec.contractAddress, its, at)); if (asksOn(r)) how = 'away'; return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
+            const r = await authority.replace(spec, at.pressed, w); how = r.advice.code === 'authority-replaced' ? 'heard' : awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForKey(spec.contractAddress, its, at)); if (asksOn(r)) how = 'away';
+            const old = !r.ok && r.advice.text === SAY.keyNotOpened[lang] ? await inOld({ contractAddress: spec.contractAddress }).catch(() => null) : null; if (old) return { ...r, advice: old.advice, error: old.error }; // I492: "nothing of this contract is here" is not so where the store of the app before has its key
+            return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
           } finally { at.end(how); }
         }, (error) => ({ ok: false, contractAddress: String(spec?.contractAddress).toLowerCase(), ...adviceForError(error, ctx), error }));
       } finally { left(); at.end(undefined); backups.look(); }

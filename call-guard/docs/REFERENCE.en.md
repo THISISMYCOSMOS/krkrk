@@ -158,7 +158,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-unreadable` | `restoreBackup`: not a backup file, or damaged. Also when the browser could not read the file to its end; the sentence then does not call it damaged (I359) | `show` | – |
 | `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
 | `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |
-| `backup-other-account` | `restoreBackup`: a file of another wallet account | `show` | – |
+| `backup-other-account` | `restoreBackup`: a file of another account. Also when an app without a wallet has made a new key on a new device (I493) | `show` | – |
 | `backup-other-network` | `restoreBackup`: a file of another network, or from before the network was started over | `show` | – |
 
 ## Notes on installing

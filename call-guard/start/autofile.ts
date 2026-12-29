@@ -127,7 +127,7 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
 export function idbAuto<R = AutoRecord>(dbName: string, of: string, idb: IDBFactory | undefined = (globalThis as any).indexedDB): AutoStore<R> {
   const open = () => inTime(new Promise<IDBDatabase>((ok, bad) => { const r = idb!.open(dbName, 1); r.onupgradeneeded = () => { r.result.createObjectStore('file'); }; r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }), dbName, (late) => late.close());
   const key = digest(of); // the account is not written down in the clear
-  const there = async () => { try { return (await idb!.databases()).some((d) => d.name === dbName); } catch { return true; } };
+  const there = async () => { try { return (await inTime(idb!.databases(), 'list', () => {})).some((d) => d.name === dbName); } catch { return true; } };
   return {
     async get() {
       if (!idb || !(await there())) return null; const k = await key, db = await open();

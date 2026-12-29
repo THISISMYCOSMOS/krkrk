@@ -51,9 +51,9 @@ const MUTATIONS: Mutation[] = [
   one('D7', 'I60', "호출 일지에 배포를 섞음 (옛 판이 읽는 데이터베이스)", X,
     "const deploysName = `${base}-deploys`;", "const deploysName = `${base}-journal`;"),
   one('D8', 'I60', "배포한 적 없는 앱에도 배포 데이터베이스를 만듦", X,
-    ".some((x: { name?: string }) => x.name === db); }", ".some(() => true); }"),
+    "?.includes(db) ?? true; }", "?.some(() => true) ?? true; }"),
   one('D9', 'I60', "데이터베이스 목록을 못 읽는 브라우저에서 배포 기록을 안 봄", X,
-    "catch { return true; } // not to be told", "catch { return false; } // not to be told"),
+    "?? true; } catch { return true; } // not to be told", "?? false; } catch { return false; } // not to be told"),
   // ---- I61: a landed one is kept whole, nothing is overwritten
   one('D10', 'I61', "그 주소에 이미 있는 값을 덮어씀", S,
     "{ if (m.stateHash === h || kept) return; throw named('DeploymentConflictError', 'something else is stored for this contract; it was not replaced'); }", "{ if (m.stateHash === h || kept) return; }"),
