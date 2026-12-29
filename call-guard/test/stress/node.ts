@@ -51,21 +51,24 @@ const fds = new Map<number, string>(), DEAD = () => new Error('this process is d
 const placeOf = (f: string) => { const m = /\/(journal|deploys|payments|copies|locks|level)(?=\/|$)/.exec(f.slice(ALL.length)); return f.startsWith(`${ALL}/backups-`) ? 'shelf' : !m ? 'root' : m[1] === 'level' ? 'store' : m[1] === 'copies' || m[1] === 'locks' ? m[1] : 'journal'; };
 function err(code: string, call: string, f: string) { const n = Error.stackTraceLimit; Error.stackTraceLimit = 0; /* (thousands of them) */ try { return failed(code, call, f); } finally { Error.stackTraceLimit = n; } }
 function failed(code: string, call: string, f: string) { return Object.assign(new Error(`${code}: ${({ EIO: 'i/o error', EACCES: 'permission denied', EMFILE: 'too many open files', ENOSPC: 'no space left on device', ENOENT: 'no such file or directory', EROFS: 'read-only file system', EEXIST: 'file already exists', EISDIR: 'illegal operation on a directory', ESTALE: 'stale file handle' } as any)[code]}, ${call} '${f}'`), { code, syscall: call, path: f, errno: -5 }); }
+/** What kind of file it is, so that a story can aim at one: of a name that is not given yet, with "half" behind it. */
+export const fileOf = (f: string): string => { const n = path.basename(f), h = /^(.*)\.[0-9a-f-]{36}\.tmp$/.exec(n); if (h) return `${fileOf(h[1])} half`; const x = /\.(entry|copy|gate|brk|cgbackup)$/.exec(n)?.[1]; return x ? ({ brk: 'claim', cgbackup: 'backup' } as any)[x] ?? x : /^[0-9a-f]{32}\.\d{14}\./.test(n) ? 'ticket' : n === 'salt' || n === 'check' ? n : n.startsWith('stolen.') ? 'stolen' : n.startsWith('.probe-') ? 'probe' : n.endsWith('-aside.json') ? 'aside' : 'folder'; };
 const OPENS = new Set(['open', 'readdir']);
 /** What goes wrong at this call: an error before it, after it, or half of it. */
 function wrongOf(tab: Tab, f: string, kind: Kind, call: string): { code: string; after?: true } | 'short' | undefined {
-  const w = tab.world, place = placeOf(f); if (w.healed) return undefined;
+  const w = tab.world, place = placeOf(f), at = `fs ${place} ${call} ${fileOf(f)}`; if (w.healed) return undefined;
   if (place === 'shelf') { const p = tab.box.paper; if (p.permission !== 'granted') return { code: 'EACCES' }; if (p.away || p.broken === 'loses') return { code: 'ENOENT' }; if (p.broken === 'hangs') return { code: 'ESTALE' }; if (kind === 'write' && p.broken === 'full' && call !== 'unlink') return { code: 'ENOSPC' }; if (kind === 'write' && p.broken === 'write') return { code: 'EROFS' }; }
   else { if (w.on('io-gone', tab)) return { code: 'ENOENT' }; if (kind === 'write' && call !== 'unlink' && w.take('disk-full', tab)) return { code: 'ENOSPC' }; }
-  if (OPENS.has(call) && w.take('io-emfile', tab, place)) return { code: 'EMFILE' };
-  if (kind === 'write' && w.take('io-eacces', tab, place)) return { code: 'EACCES' };
-  if (kind === 'read' && w.take('io-read', tab, place)) return { code: 'EIO' }; if (kind === 'write' && w.take('io-write', tab, place)) return { code: 'EIO' }; if (kind === 'write' && w.take('io-after', tab, place)) return { code: 'EIO', after: true };
-  if (call === 'write' && w.take('io-short', tab, place)) return 'short'; return undefined;
+  if (OPENS.has(call) && w.take('io-emfile', tab, place, at)) return { code: 'EMFILE' };
+  if (kind === 'write' && w.take('io-eacces', tab, place, at)) return { code: 'EACCES' };
+  if (kind === 'read' && w.take('io-read', tab, place, at)) return { code: 'EIO' }; if (kind === 'write' && w.take('io-write', tab, place, at)) return { code: 'EIO' }; if (kind === 'write' && w.take('io-after', tab, place, at)) return { code: 'EIO', after: true };
+  if (call === 'write' && w.take('io-short', tab, place, at)) return 'short'; return undefined;
 }
+let writes: ((tab: Tab, kind: Kind, at: string) => void) | undefined; /** For grid.ts: hears of every call. */ export const listen = (f: typeof writes) => { writes = f; };
 /** One call: whoever makes it may die before it. */
 function call<T>(name: string, kind: Kind, f: string, run: (short: boolean) => T): T {
   const tab = here.getStore()?.tab; if (!tab || !f.startsWith(ALL)) return run(false); if (tab.dead) throw DEAD();
-  const w = tab.world; if (!w.healed) { tab.steps++; const at = `fs ${placeOf(f)} ${name}`; if (--tab.killIn <= 0 || (tab.killAt && at.includes(tab.killAt.what) && --tab.killAt.nth <= 0)) { w.hit('kill', tab); w.say(`(it dies at ${at} ${path.basename(f).slice(0, 60)})`); tab.kill(); throw DEAD(); } }
+  const w = tab.world; if (!w.healed) { tab.steps++; const at = `fs ${placeOf(f)} ${name} ${fileOf(f)}`; writes?.(tab, kind, at); if (--tab.killIn <= 0 || (tab.killAt && at.includes(tab.killAt.what) && --tab.killAt.nth <= 0)) { const cut = tab.killAt?.power; w.hit('kill', tab); if (cut) { w.hit('power', tab); w.say(`(the power goes at ${at})`); void tab.box.cut(cut); throw DEAD(); } w.say(`(it dies at ${at} ${path.basename(f).slice(0, 60)})`); tab.kill(); throw DEAD(); } }
   let x = wrongOf(tab, f, kind, name); if (x && x !== 'short' && (name === 'mkdir' || name === 'link') && ['ENOSPC', 'EROFS', 'EACCES'].includes(x.code) && real.existsSync(f)) x = undefined; /* (the system says that it is there before it says that) */ if (w.trace && x) w.say(`   ${name} ${f.slice(ALL.length)}: ${x === 'short' ? x : x.code}`); if (x && x !== 'short' && !x.after) throw err(x.code, name, f); const r = run(x === 'short'); if (x && x !== 'short') { if (name === 'open') { try { real.closeSync(r); fds.delete(r as any); } catch { /* */ } } throw err(x.code, name, f); } return r;
 }
 const mine = (): Disk | undefined => { const t = here.getStore()?.tab; return t && disks.get(t.box); }, textOf = (f: string): Buffer | null => { try { return real.readFileSync(f); } catch { return null; } }, KEEP = /\.tmp$|\/locks\//; /* (their folder is never synced) */ const away = (f: string, o: any) => { try { real.unlinkSync(f); } catch (e: any) { if (o?.recursive && e.code !== 'ENOENT') real.rmSync(f, o); else if (!o?.force || e.code !== 'ENOENT') throw e; } };
@@ -111,9 +114,9 @@ for (const k of ['_open', '_close'] as const) { const was = (Level.prototype as 
 const opened = (e: Error) => Object.assign(new Error('Database failed to open'), { code: 'LEVEL_DATABASE_NOT_OPEN', cause: e });
 /** One operation of the official store: LevelDB works past the fs of Node, so its errors are made here, as it gives them. */
 async function levelOp(tab: Tab, kind: Kind | 'open', run: () => any): Promise<any> {
-  await tab.step('store'); const w = tab.world, slow = w.take('io-slow', tab, 'store'); if (slow) { await wait(slow.x!); if (tab.dead) await new Promise(() => {}); }
-  const no = (what: string) => (kind === 'open' ? opened(levelErr(what)) : levelErr(what)); if (kind === 'open') { if (w.on('io-gone', tab)) throw no('No such file or directory'); if (w.take('io-emfile', tab, 'store')) throw no('Too many open files'); if (w.take('io-eacces', tab, 'store')) throw no('Permission denied'); }
-  else { if (kind === 'read' && w.take('io-read', tab, 'store')) throw no('Input/output error'); if (kind === 'write') { if (w.take('disk-full', tab)) throw no('No space left on device'); if (w.take('io-write', tab, 'store')) throw no('Input/output error'); if (w.take('io-after', tab, 'store')) { await run(); throw no('Input/output error'); } } }
+  writes?.(tab, kind === 'write' ? 'write' : 'read', `store ${kind}`); await tab.step(`store ${kind}`); const w = tab.world, slow = w.take('io-slow', tab, 'store'); if (slow) { await wait(slow.x!); if (tab.dead) await new Promise(() => {}); }
+  const no = (what: string) => (kind === 'open' ? opened(levelErr(what)) : levelErr(what)); if (kind === 'open') { if (w.on('io-gone', tab)) throw no('No such file or directory'); if (w.take('io-emfile', tab, 'store', `fs store ${kind}`)) throw no('Too many open files'); if (w.take('io-eacces', tab, 'store', `fs store ${kind}`)) throw no('Permission denied'); }
+  else { if (kind === 'read' && w.take('io-read', tab, 'store', `fs store ${kind}`)) throw no('Input/output error'); if (kind === 'write') { if (w.take('disk-full', tab)) throw no('No space left on device'); if (w.take('io-write', tab, 'store', `fs store ${kind}`)) throw no('Input/output error'); if (w.take('io-after', tab, 'store', `fs store ${kind}`)) { await run(); throw no('Input/output error'); } } }
   const r = await run(); if (tab.dead && kind !== 'open' /* (it is closed at once, and waits for this) */) return new Promise(() => {}); return r;
 }
 
@@ -141,8 +144,12 @@ side.node = {
   },
   held(box) { const q = locksDir(box); if (!q) return []; return (real.readdirSync(q) as string[]).filter((f) => { const m = /\.(\d{14})\.exclusive\.([0-9a-f]{32})\./.exec(f), t = m && runs.get(m[2]); return !!t && !t.dead && !f.endsWith('.tmp') /* (no lock: nothing reads it, I416) */; }).map((f) => { try { return `${JSON.parse(real.readFileSync(path.join(q, f), 'utf8')).name} (${f.slice(33, 47)})`; } catch { return f; } }); },
   leftover(box, x) { // files of locks that somebody else left there: a process that ended, or whoever made half a file
-    const q = locksDir(box); if (!q) return; const l = [...diskOf(box).lines], h = l[x % Math.max(1, l.length)]; if (!h) return; const gone = 'f'.repeat(32), any = (++made).toString(16).padStart(32, 'a');
-    const put = (f: string, t: string) => { try { real.writeFileSync(path.join(q, f), t, { flag: 'wx' }); } catch { /* it is held: then not */ } }, k = x % 5; if (k === 0) put(`${h}.gate`, ''); else if (k === 1) put(`${h}.gate`, '{"run":'); else if (k === 2) put(`${h}.gate`, JSON.stringify({ run: gone, n: any })); else if (k === 3) put(`${h}.00000000000001.exclusive.${gone}.${any}`, JSON.stringify({ name: 'left' })); else { put(`${h}.gate`, JSON.stringify({ run: gone, n: any })); put(`${h}.gate.${any}.brk`, JSON.stringify({ run: gone, n: `${any}b` })); }
+    const q = locksDir(box); if (!q) return; const l = [...diskOf(box).lines], gone = 'f'.repeat(32);
+    const lie = (h: string, k: number) => {
+      const any = (++made).toString(16).padStart(32, 'a'), put = (f: string, t: string) => { try { real.writeFileSync(path.join(q, f), t, { flag: 'wx' }); } catch { /* it is held: then not */ } };
+      if (k === 0) put(`${h}.gate`, ''); else if (k === 1) put(`${h}.gate`, '{"run":'); else if (k === 2) put(`${h}.gate`, JSON.stringify({ run: gone, n: any })); else if (k === 3) put(`${h}.00000000000001.exclusive.${gone}.${any}`, JSON.stringify({ name: 'left' })); else { put(`${h}.gate`, JSON.stringify({ run: gone, n: any })); put(`${h}.gate.${any}.brk`, JSON.stringify({ run: gone, n: `${any}b` })); }
+    };
+    if (x < 0) for (const h of l) lie(h, -1 - x); /* (-1 to -5: that one, in every line) */ else if (l.length) lie(l[x % l.length], x % 5);
   },
   text(box) { let all = ''; const walk = (d: string) => { for (const f of real.readdirSync(d, { withFileTypes: true })) { const at = path.join(d, f.name); if (f.isDirectory()) walk(at); else all += `${f.name}\n${real.readFileSync(at, 'latin1')}\n`; } }; walk(diskOf(box).dir); for (const [f, s] of stores) if (f.startsWith(`${diskOf(box).dir}/`)) for (const [k, v] of s.rows) all += `${k}\n${v}\n`; return all; },
   over(w) { for (const p of w.people) for (const b of p.boxes) { const d = diskOf(b); void Promise.all(d.closing).then(() => { real.rmSync(d.dir, { recursive: true, force: true }); for (const f of stores.keys()) if (f.startsWith(`${d.dir}/`)) stores.delete(f); }).catch(() => {}); try { real.rmSync((b.paper.files as Files).dir, { recursive: true, force: true }); } catch { /* */ } } for (const [r, t] of runs) if (t.world === w) runs.delete(r); },

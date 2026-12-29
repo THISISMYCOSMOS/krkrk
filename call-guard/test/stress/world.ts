@@ -39,7 +39,7 @@ const never = () => new Promise<never>(() => {});
 
 // ---------------------------------------------------------------- what goes wrong
 /** One thing that is wrong. d, b: the device and the tab it is for (-1: all). until: the time it is over. left: how often it still happens. p: which place. x: how much. */
-export interface Fault { f: string; d: number; b: number; from: number; until: number; left: number; p?: string; x?: number; /** So many times it goes well first. */ skip?: number }
+export interface Fault { f: string; d: number; b: number; from: number; until: number; left: number; p?: string; x?: number; /** So many times it goes well first. */ skip?: number; /** Node: only at these calls (a piece of `fs <place> <call> <kind of file>`, see fileOf of node.ts). */ at?: string; /** Only for a process that came after one that died on that device. */ next?: true }
 export const PLACES = ['store', 'journal', 'copies', 'keys', 'shelf'] as const;
 export const api = (code: string, reason: string) => Object.assign(new Error(reason), { type: 'DAppConnectorAPIError', code, reason });
 const node = (code: number, text: string) => Object.assign(new Error(`${code}: ${text}`), { name: 'RpcError', code });
@@ -109,7 +109,7 @@ export class Person {
 export class Box {
   /** The backups this device was given to read, as they were, oldest first. */ read: string[] = [];
   n: number; who: Person; locks = new LockTable(); rows = new MemoryLevel<string, string>(); tabs: Tab[] = []; /** ms this device's clock is off. */ clock = 0; journals: Record<'calls' | 'deploys' | 'pays', () => JournalStore>; copies: () => CopyStore; key: KeptKey | null = null; paper = new Paper(); idb: any; copied = new Map<string, string>(); old?: OldData; version = 0; memory: MemoryJournalStore[] = [];
-  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** It was brought here with a file, and no folder was picked: its backups are saved by hand. */ byHand?: boolean; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number;
+  /** What the store held after each of its last writes: a power cut takes some of them back. */ snaps: any[] = []; /** The recovery code this device goes on with. */ code?: string; /** It was brought here with a file, and no folder was picked: its backups are saved by hand. */ byHand?: boolean; /** A tab of it has died. */ died = false; /** When what it waits for was to be decided at the latest, as it was told. */ promise?: number;
   constructor(who: Person, n: number, idb?: any) {
     this.who = who; this.n = n; who.boxes.push(this); this.idb = idb; const mem = () => { const m = new MemoryJournalStore(); this.memory.push(m); return () => m as JournalStore; };
     this.journals = idb ? { calls: () => new IndexedDbJournalStore('calls', PW, idb), deploys: () => new IndexedDbJournalStore('deploys', PW, idb), pays: () => new IndexedDbJournalStore('pays', PW, idb) } : { calls: mem(), deploys: mem(), pays: mem() };
@@ -125,9 +125,9 @@ export class Box {
 export const PW = 'Stress-Test-Pass!x9Q', MARK = 'the-private-word-of-this-person';
 export const CONTRACTS = ['a1'.repeat(32), 'b2'.repeat(32)], PLAIN = 'cc'.repeat(32), PSID = 'me', KEY0 = (n: number) => ({ tag: 'schnorr', value: `${n}e`.repeat(32) }), nameOf = (k: any) => { if (!k?.value) throw new Error('not a signing key'); return `pub ${k.value.slice(0, 40)}`; };
 export class Tab {
-  box: Box; world: World; n: number; dead = false; /** So many more awaits, or at the next one of this name. */ killIn = Infinity; killAt?: { what: string; nth: number }; frozen = 0; steps = 0; s?: StartSession; joined = new Map<string, Joined>(); rows: (Recovery & { heard: number })[] = []; open: Recovery[] = []; notices: string[] = []; version: number; opening?: Promise<boolean>; death!: () => void; died = new Promise<void>((r) => { this.death = r; }); needs = 0; level: any; asked = 0; lost = false;
-  constructor(box: Box, n: number) { this.box = box; this.world = box.who.world; this.n = n; this.version = box.version; box.tabs.push(this); this.world.tabs.push(this); }
-  kill(why = 'closed') { if (this.dead) return; this.dead = true; void why; this.box.locks.gone(this); this.world.node?.dead(this); this.box.tabs = this.box.tabs.filter((t) => t !== this); try { void this.s?.stop(); } catch { /* it is dead */ } this.death(); }
+  box: Box; world: World; n: number; dead = false; /** So many more awaits, or at the next one of this name. */ killIn = Infinity; killAt?: { what: string; nth: number; /** It is the power that goes at that call: so many writes with it. */ power?: number }; /** Another process of this device had died before it. */ next = false; frozen = 0; steps = 0; s?: StartSession; joined = new Map<string, Joined>(); rows: (Recovery & { heard: number })[] = []; open: Recovery[] = []; notices: string[] = []; version: number; opening?: Promise<boolean>; death!: () => void; died = new Promise<void>((r) => { this.death = r; }); needs = 0; level: any; asked = 0; lost = false;
+  constructor(box: Box, n: number) { this.box = box; this.world = box.who.world; this.n = n; this.version = box.version; this.next = box.died; box.tabs.push(this); this.world.tabs.push(this); }
+  kill(why = 'closed') { if (this.dead) return; this.dead = true; this.box.died = true; void why; this.box.locks.gone(this); this.world.node?.dead(this); this.box.tabs = this.box.tabs.filter((t) => t !== this); try { void this.s?.stop(); } catch { /* it is dead */ } this.death(); }
   /** One await that reaches the outside. look: it reads nothing that can fail. */
   async do_<T>(place: string, kind: 'read' | 'write' | 'look', fn: () => T | Promise<T>, what = place): Promise<T> {
     if (here.getStore()?.tab !== this) return here.run({ tab: this }, () => this.do_(place, kind, fn, what));
@@ -179,8 +179,8 @@ export class World {
   say(s: string) { const x = `${((now() - this.start) / 1000).toFixed(1)}s ${s}`; this.log.push(x); if (this.trace) console.log('   ', x); }
   wrong(s: string) { this.say(`WRONG ${s}`); this.bad.push(s); }
   hit(f: string, tab?: Tab) { this.seen.add(f); const p = here.getStore()?.press, k = `${p?.feature ?? '-'}|${f}`; this.hits.set(k, (this.hits.get(k) ?? 0) + 1); void tab; }
-  take(f: string, tab?: Tab, place?: string): Fault | undefined {
-    if (this.healed || !this.faults.length) return undefined; const t = now(), x = this.faults.find((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (y.b < 0 || !tab || y.b === tab.n) && (y.p === undefined || place === undefined || y.p === place));
+  take(f: string, tab?: Tab, place?: string, call?: string): Fault | undefined {
+    if (this.healed || !this.faults.length) return undefined; const t = now(), x = this.faults.find((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (y.b < 0 || !tab || y.b === tab.n) && (y.p === undefined || place === undefined || y.p === place) && (y.at === undefined || !!call?.includes(y.at)) && (!y.next || !!tab?.next));
     if (x && x.skip) { x.skip--; return undefined; } if (x) { x.left--; this.hit(place ? `${f}:${place}` : f, tab); } return x;
   }
   on(f: string, tab?: Tab) { const t = now(); return !this.healed && this.faults.some((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (this.hit(f, tab), true)); }

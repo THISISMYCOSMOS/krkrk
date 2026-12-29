@@ -23,7 +23,8 @@
     "to": "{}"
    }
   ],
-  "with": "--devices 1 --faults io-read,io-emfile --at journal"
+  "with": "--devices 1 --faults io-read,io-emfile --at journal",
+  "grid": "--set G9 --only 'call/open entry unread'"
  },
  {
   "id": "V2",
@@ -62,7 +63,8 @@
     "to": ""
    }
   ],
-  "with": "--devices 1 --faults io-write --at locks"
+  "with": "--devices 1 --faults io-write --at locks",
+  "grid": "--set G9 --only 'call/lock ticket stays'"
  },
  {
   "id": "K3",
@@ -75,7 +77,8 @@
     "to": "dark = undefined; }"
    }
   ],
-  "with": "--devices 1 --faults io-write --at locks"
+  "with": "--devices 1 --faults io-write --at locks",
+  "grid": "--set G9 --only 'call/lock gate stays'"
  },
  {
   "id": "K5",
@@ -171,7 +174,8 @@
     "to": "`${id}${by && ''}.cgbackup`"
    }
   ],
-  "with": "--devices 2 --faults paper-write"
+  "with": "--devices 2 --faults paper-write",
+  "grid": "--set G9 --only 'folders carried 12 s late, one'"
  },
  {
   "id": "N17",
@@ -184,7 +188,8 @@
     "to": "!!k?.other;"
    }
   ],
-  "with": "--devices 2 --faults kill"
+  "with": "--devices 2 --faults kill",
+  "grid": "--set G9 --only 'call/new machine dies at fs copies'"
  },
  {
   "id": "N29",
@@ -210,7 +215,8 @@
     "to": "/* (I335"
    }
   ],
-  "with": "--devices 1,2 --faults io-read,io-write --at store"
+  "with": "--devices 1,2 --faults io-read,io-write --at store",
+  "grid": "--set G9 --only 'own store fails to read #7'"
  },
  {
   "id": "B3",
