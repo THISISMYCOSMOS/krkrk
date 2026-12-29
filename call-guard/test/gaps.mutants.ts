@@ -267,6 +267,8 @@ const MUTATIONS: Mutation[] = [
   one('BF1', 'I433', '못 쓴 폴더에 빈 파일을 남겨 둠', ['test/folder.unit.ts I433'], 'start/autofile.ts', "if (fresh) try {", "if (false as boolean) try {"),
   one('BF2', 'I433', '전에 있던 빈 파일까지 치움', ['test/folder.unit.ts I433'], 'start/autofile.ts', "if (fresh) try {", "try {"),
   one('BF3', 'I434', '한 줄이 깨지면 environment()가 던짐', ['test/vault.unit.ts'], 'vault/vault.ts', "if (!isDamaged(x)) throw x; return null; }); /* I434", "throw x; }); /* I434"),
+  one('BF4', 'I435', '답을 주기 전에, 아직 쓰는 동안 알린 것으로 셈: 호출', ['test/race.unit.ts I435: call'], S, "return fn(pressed); }); tells = result;", "return fn(pressed); }); tells = result; telling.add(clears(result));"),
+  one('BF5', 'I435', '답을 주기 전에, 아직 쓰는 동안 알린 것으로 셈: 배포', ['test/race.unit.ts I435: deploy'], S, "const d = gave = await deploys.deploy(spec, at.pressed, w), r", "const d = gave = await deploys.deploy(spec, at.pressed, w), _told = deploys.said(d), r"),
   one('XF2', 'I416', '만들어졌는데 오류가 온 임시 파일을 치우지 않음', ['test/io.unit.ts'], 'src/lock/lockfile.ts', "catch (err) { quiet(tmp); throw err; } // (I416", "catch (err) { throw err; } // (I416"),
   one('XF3', 'I417', '준비하는 동안 끈 백업을 준비됐다거나 저장소가 답하지 않는다고 말함', ['test/strict.unit.ts'], B, "if (then && !then.other && !then.place) return off;", ""),
   one('XF4', 'I418', '제 것을 거둬들인 기기에게도 백업에 실린 요청을 두고 어느 쪽인지 물음', ['test/parted.unit.ts I418'], M, "(r1 === 'older' && nothingSince(d, b))", "false"),

@@ -860,18 +860,18 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** Not sent, and the sentence asks for another press: that one is still the same wish. What another tab was told meanwhile about this very request holds it, as if this press had been turned away (I352): it may have failed before it saw that the other tab was at it. */
   const asksOn = (r: { ok: boolean; status?: string; sendAgain?: boolean; advice?: Advice }): boolean => !r.ok && r.status === 'not-sent' && r.sendAgain === true && r.advice?.code !== 'cancelled';
   const guardedNow = async (pressed: Press, { slot, of, id, at }: { slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
-    let how: Parameters<Begun['end']>[0], begun = false; const left = connect.press();
+    let how: Parameters<Begun['end']>[0], begun = false, tells: unknown; const left = connect.press();
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
       await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) { how = 'away'; return no; }
-      const result = await backups.during(() => { begun = true; return fn(pressed); }); telling.add(clears(result));
+      const result = await backups.during(() => { begun = true; return fn(pressed); }); tells = result;
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
       how = 'heard'; return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
     } catch (thrown) {
-      telling.add(clears(thrown));
+      tells = thrown;
       const error = begun ? thrown : unsent(thrown);
       const done = await once.elsewhere(press, error).catch(() => false as const); if (done) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined, done === 'unsure'), error };
       const said = adviceForError(error, ctx), past = settledOf(error); if (past?.outcome === 'stored') await keepNews([past]); // I317
@@ -885,7 +885,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       }
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
       return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
-    } finally { left(); at.end(how); backups.look(); }
+    } finally { left(); telling.add(clears(tells)); /* I435: the last thing, with nothing to wait for between it and the answer: until then nobody knows, and the same request pressed meanwhile is the same wish */ at.end(how); backups.look(); }
   };
 
   // I56: midnight-js findDeployedContract stores a random signing key for a contract that has none here. Without private state
@@ -1078,9 +1078,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const at = others.begin(deployId(given), deployId(given)), spec = specNow(given), left = connect.press();
       try {
         return await waiting_('deploy', undefined, async (w) => {
-          let how: Parameters<Begun['end']>[0]; try {
-            const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) { how = 'away'; return no; } const d = await deploys.deploy(spec, at.pressed, w), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); how = awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForDeploy(spec, at)); if (asksOn(r)) how = 'away'; return r;
-          } finally { at.end(how); }
+          let how: Parameters<Begun['end']>[0], gave: DeployOutcome | undefined; try {
+            const no = await gated({ deploy: true }) ?? await stoppedFirst(deploys.guard, () => true); if (no) { how = 'away'; return no; } const d = gave = await deploys.deploy(spec, at.pressed, w), r = d.ok ? d : lost({ ...d, ...backups.beside(d.error) }); if (r.ok || r.advice.code === 'deployed') await dropNews((x) => x.entry!.circuitId === DEPLOYMENT && x.entry!.privateStateId === idOf(spec)); how = awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForDeploy(spec, at)); if (asksOn(r)) how = 'away'; return r;
+          } finally { if (gave) deploys.said(gave); /* (I435) */ at.end(how); }
         }, (error) => ({ ok: false, ...adviceForError(error, ctx), error }));
       } finally { left(); at.end(undefined); backups.look(); }
     },

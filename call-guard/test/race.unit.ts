@@ -87,6 +87,16 @@ for (const row of ROWS) for (const tabs of [false, true]) {
     const x = await begin(row); await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); /* (nobody reads `recovered`: for a key that is hearing it) */ const l = await other(x), rs = await together(x, l); for (const r of rs) assert.ok(r.ok || r.status === 'already-done' || r.advice.kind === 'auto', codeOf(r)); await x.end(); x.w.stop();
   });
 }
+/** I435: this device is slow to write, and the request is pressed again while the first press has its end and still writes: its person has no answer yet. At each such write in turn. */
+for (const row of ROWS) for (const tabs of [false, true]) test(`I435: ${row}, pressed again ${tabs ? 'in another tab' : 'on this page'} at each write between its landing and its answer: one wish`, async () => {
+  for (let at = 1, hit = true; hit; at += row === 'steps' ? 23 : 1) {
+    const x = await begin(row), v = globalThis.crypto.subtle as any, names = ['encrypt', 'decrypt'], was = names.map((m) => v[m]), other = tabs ? await x.w.page(x.p.d, { timing: x.a.timing }) : x.p; if (tabs) await x.a.prep(x.w, other, false); const n = x.w.all().length; let over = false, k = 0, b: Promise<any> | undefined; hit = false;
+    names.forEach((m, i) => { v[m] = async (...a: any[]) => { if (!over && !b && x.w.all().length > n && ++k === at) { hit = true; b = x.press(other, 1, { alone: false }); await wait(700); } return was[i].apply(v, a); }; });
+    const a = await x.press(x.p, 1, { alone: false }); over = true; names.forEach((m, i) => { v[m] = was[i]; }); assert.ok(a.ok || a.status === 'waiting' /* (the wait of this fixture is short) */, codeOf(a)); if (b) { const r = await b; assert.ok(r.ok || ['already-done', 'not-sent', 'waiting'].includes(r.status), codeOf(r)); if (process.env.SHOW) console.log(row, tabs, at, codeOf(r)); }
+    for (let i = 0, r = a; i < 5 && !r.ok && r.status !== 'already-done'; i++) { await wait(2_000); r = await x.press(x.p, 1, { alone: false }); } // (it was still waiting: the person does what it says)
+    await x.end(); x.w.stop();
+  }
+});
 /** The same with another argument at every press (a random nonce; a key that the app draws itself): the name of the request says that it is one, and for a key the contract does. */
 for (const row of Object.keys(FRESH)) for (const tabs of [false, true]) for (const cut of row === 'steps' ? [false] : [false, true]) test(`I322: ${row}, another argument at every press, ${cut ? 'landed and nobody heard, and is ' : ''}pressed three times at once ${tabs ? 'in three tabs' : 'on one page'}: done once`, async () => {
   const x = await begin(row); x.a = FRESH[row]; if (cut) { await x.cut('landed'); x.p = await x.w.again(x.p, { timing: x.a.timing }); await x.a.prep(x.w, x.p, false); } const l = [x.p, x.p, x.p]; if (tabs) for (const i of [1, 2]) { l[i] = await x.w.page(x.p.d, { timing: x.a.timing }); await x.a.prep(x.w, l[i], false); }

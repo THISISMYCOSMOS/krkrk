@@ -253,8 +253,8 @@ export function createDeploys(d: DeployDeps) {
       ...(e ? { deployment: { contractAddress: e.contractAddress, ...(hasNoState(e.privateStateId) ? { kind: e.privateStateId.slice(NO_STATE_ID.length) } : { privateStateId: e.privateStateId }), onChain: landedAt(r) } } : {}),
       ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => acknowledged(r.key, e.id) } : ending(r)) };
   }
-  /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. */
-  const tell = (key: string, id: string) => d.telling.add(made!.told(null, { key, id }));
+  /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. By what deploy() gave, and called with nothing to wait for before the answer (said(), I435). */
+  const tells = new WeakMap<object, () => void>(), telling = <T extends object>(r: T, key: string, id: string): T => { tells.set(r, () => d.telling.add(made!.told(null, { key, id }))); return r; };
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
   const acknowledged = async (key: string, id: string) => { d.acked?.(id); const writes = made!.acknowledge(key, { id }).catch(() => { /* as above */ }); oks.add(writes); await writes; oks.delete(writes); };
   /** What this page is still writing down of an "OK": a deployment that is pressed right after it waits for that (I254, I322). */
@@ -276,8 +276,7 @@ export function createDeploys(d: DeployDeps) {
     const mine = rs.filter((r) => own(r.entry) && r.entry!.privateStateId === id), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
     const landed = newest(mine.filter((r) => r.outcome === 'stored'));
     if (landed) { // told here, once: it is not a request that is done twice for not having been heard of
-      tell(landed.key, landed.entry!.id);
-      return doneAt(landed.entry!.contractAddress);
+      return telling(doneAt(landed.entry!.contractAddress), landed.key, landed.entry!.id);
     }
     const unread = rs.find((r) => !r.entry && r.outcome === 'offline'); if (unread) throw new NotSentError(`call-guard/start: the record of an earlier deployment could not be read (${unread.detail}); not sent, try again`); // I334
     const lost = rs.find((r) => r.outcome === 'unreadable'); // whose it is cannot be told
@@ -406,8 +405,8 @@ export function createDeploys(d: DeployDeps) {
     const j = await d.attach({ contractAddress: address, ...(plain ? {} : { privateStateId: id }), compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...(spec.once ? { once: spec.once } : {}), ...(spec.providers ? { providers: spec.providers } : {}) }, spec.version).catch((error): Extract<JoinResult, { ok: false }> => ({ ok: false, advice: deploymentAdvice('join-failed', ctx), error })); // (a circuit name in `once` that is not there: it is deployed all the same)
     if (!j.ok) return no({ advice: deploymentAdvice('deployed', ctx, address, 'deployNotJoined'), sendAgain: false }, j.error, address);
     const mark = await journal.get(slot).catch(() => null);
-    if (mark) tell(mark.key, mark.id);
-    return { ok: true, contractAddress: address, contract: j.contract };
+    const r = { ok: true as const, contractAddress: address, contract: j.contract };
+    return mark ? telling(r, mark.key, mark.id) : r;
   }
 
   return {
@@ -434,6 +433,8 @@ export function createDeploys(d: DeployDeps) {
       same: (e: JournalEntry) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === idOf(spec),
       held: (address: string) => deploymentAdvice('deployed', ctx, address, 'deployHeld'),
     }),
+    /** What deploy() gave is with the app now. */
+    said(r: object) { const f = tells.get(r); tells.delete(r); f?.(); },
     settle, view, quiet, look, tag,
     /** For a backup and a restore (I64). */
     recorded: async () => (made || await d.exists() ? d.journal() : null), journal: d.journal,
