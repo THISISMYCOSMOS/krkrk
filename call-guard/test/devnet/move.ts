@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, APP = E.APP ?? '/home/user/t3-work/apps/counter/dist', ZK = path.join(APP, 'managed', 'counter'), PSID = 'counterPrivateState';
@@ -37,7 +38,7 @@ async function page(dir: string, wallet: string, address: string, todo: string[]
   const ask = async (p: string, b?: unknown) => { const r = await fetch(wallet + p, { method: 'POST', body: JSON.stringify(b ?? {}) }); const j: any = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
   const k = await ask('/keys'), say = (s: string, x: unknown) => console.log(`@ ${s} ${JSON.stringify(x)}`); let nth = 0, kill: { step: number; at: string } | undefined;
   const w = { supportedEras: ['v9'], getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc,
-    balanceTx: async (tx: any, ttl?: Date) => { const j = await ask('/balance', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex'), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); },
+    balanceTx: onlyBalances(async (tx: any, ttl?: Date) => { const j = await ask('/balance', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex'), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); }),
     submitTx: async (tx: any) => {
       const mine = ++nth === kill?.step ? kill.at : undefined; if (mine === 'before') return die();
       const had = mine ? await P.round(address) : 0, go = ask('/submit', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex') }); go.catch(() => {});

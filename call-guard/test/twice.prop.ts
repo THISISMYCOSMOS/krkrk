@@ -21,6 +21,7 @@ import { walletLine } from '../start/wallet.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 import { pageLiveness } from './deploy.fixture.ts';
 import { FEATURES, history, seen as reached } from './steps.search.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 const RUNS = Number(process.env.RUNS ?? 150), SEED = Number(process.env.SEED ?? ((Date.now() ^ (process.pid << 8)) >>> 0)), HOLD = 12, STEPS = 22;
 const TTL = 600_000, MARGIN = 120_000, FAST = 1_000, sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +48,7 @@ async function run(seed: number, script: (string | number)[][] = []) {
     const journal = new Proxy(me.j, { get: (o: any, k) => (typeof o[k] !== 'function' ? o[k] : async (...a: unknown[]) => { if (tab.dead) throw new Error('this page is closed'); return o[k](...a); }) }) as JournalStore, turn = walletLine(me.locks, { holdMs: HOLD, waitMs: 2_000, tellMs: 1 });
     tab.g = createGuardCore({
       privateStateProvider: { get: async () => me.state, set: async (_k: string, x: any) => { if (tab.dead) throw new Error('this page is closed'); me.state = x; } },
-      walletProvider: { balanceTx: (tx: any) => new Promise((ok, fail) => { if (tab.dead) return fail(new Error('this page is closed')); count('window'); tab.windows.push({ ok: () => ok(tx), no: fail }); }) },
+      walletProvider: { balanceTx: onlyBalances((tx: any) => new Promise((ok, fail) => { if (tab.dead) return fail(new Error('this page is closed')); count('window'); tab.windows.push({ ok: () => ok(tx), no: fail }); })) },
       midnightProvider: { submitTx: async (f: any) => {
         if (tab.dead) throw new Error('this page is closed');
         const old = txs.get(f.id), t: Tx = old ?? { id: f.id, req: f.req, ...(f.input === undefined ? {} : { input: f.input }), ttl: f.ttl, took: false, told: false, landed: false };

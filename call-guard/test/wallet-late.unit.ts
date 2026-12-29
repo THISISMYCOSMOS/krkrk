@@ -15,6 +15,7 @@ import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { Contracts, nameOf } from './authority.fixture.ts';
 import { ADDR, type Hooks } from './start.fixture.ts';
 import { Device, SPEC, block, edit, landed, memoryWorld, sent, type More } from './deploy.fixture.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 let n = 0; const ok = (what: string) => { n++; console.log(`ok ${what}`); };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -70,7 +71,7 @@ for (const lang of ['ko', 'en'] as const) {
   // through the guard alone, on a clock of its own. The proof, the line, the wallet: which one takes the time
   const run = async (o: { proof?: number; line?: number; wallet?: number; ttl?: number; ttlOff?: number; config?: number; unreadable?: boolean }) => {
     let skew = 0, state: any = { total: 0n }; const now = () => Date.now() + skew, log: string[] = [], released: unknown[] = [], ttl = o.ttl ?? 600_000, id = 'ab0001';
-    const g = createGuardCore({ ...(o.config ? { config: { ttlSeconds: o.config } } : {}), privateStateProvider: { get: async () => state, set: async (_k: string, x: any) => { state = x; } }, walletProvider: { balanceTx: async (tx: any) => { log.push('wallet'); skew += o.wallet ?? 0; return { ...tx, balanced: true }; } }, midnightProvider: { submitTx: async (f: any) => { log.push('sent'); return f.id; } } } as any, {
+    const g = createGuardCore({ ...(o.config ? { config: { ttlSeconds: o.config } } : {}), privateStateProvider: { get: async () => state, set: async (_k: string, x: any) => { state = x; } }, walletProvider: { balanceTx: onlyBalances(async (tx: any) => { log.push('wallet'); skew += o.wallet ?? 0; return { ...tx, balanced: true }; }) }, midnightProvider: { submitTx: async (f: any) => { log.push('sent'); return f.id; } } } as any, {
       journal: new MemoryJournalStore(), liveness: nodeLiveness(), waitMs: 30, pollMs: 2, holdUntold: true, releaseUnsent: (tx: unknown) => { released.push(tx); }, ...(o.line === undefined ? {} : { walletTurn: async (ask: () => Promise<any>) => { skew += o.line!; return ask(); } }),
       clock: { mono: () => performance.now() + skew, wall: now, sleep: async (ms: number) => { skew += ms; await sleep(0); } }, chain: { genesis: async () => 'g', observe: async (ids: string[]) => ({ time: new Date(now()), network: 'g', found: log.includes('sent') ? { txId: ids[0], status: 'SucceedEntirely', blockHeight: 1 } : null }) } as any,
       sdk: { createUnprovenCallTx: async () => ({ public: {}, private: { result: 1, nextPrivateState: { total: 1n }, unprovenTx: { id, ttl: now() + ttl + (o.ttlOff ?? 0) } } }), submitTxAsync: async (p: any, x: any) => { skew += o.proof ?? 0; return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)); }, inspect: (f: any) => { if (o.unreadable && !f.balanced) throw new Error('not yet'); return { txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }; } } as any,
@@ -92,7 +93,7 @@ for (const lang of ['ko', 'en'] as const) {
 { // I365: this device's clock is behind the chain's, and midnight-js sets the TTL by it
   const M = 60_000, run = async (o: { behind: number; proof?: number; blind?: boolean; made?: boolean }) => {
     let skew = 0, state: any = { total: 0n }; const log: string[] = [], real = () => Date.now() + skew, wall = () => real() - o.behind;
-    const g = createGuardCore({ config: { ttlSeconds: 600 }, privateStateProvider: { get: async () => state, set: async (_k: string, x: any) => { state = x; } }, walletProvider: { balanceTx: async (tx: any) => { log.push('wallet'); return tx; } }, midnightProvider: { submitTx: async (f: any) => { log.push('sent'); return f.id; } } } as any, {
+    const g = createGuardCore({ config: { ttlSeconds: 600 }, privateStateProvider: { get: async () => state, set: async (_k: string, x: any) => { state = x; } }, walletProvider: { balanceTx: onlyBalances(async (tx: any) => { log.push('wallet'); return tx; }) }, midnightProvider: { submitTx: async (f: any) => { log.push('sent'); return f.id; } } } as any, {
       journal: new MemoryJournalStore(), liveness: nodeLiveness(), waitMs: 30, pollMs: 2, clock: { mono: () => performance.now() + skew, wall, sleep: async (ms: number) => { skew += ms; await sleep(0); } },
       chain: { genesis: async () => 'g', identity: async () => ({ network: 'g', ...(o.blind ? {} : { time: new Date(real() - 5_000) }) }), observe: async (ids: string[]) => ({ time: new Date(real()), network: 'g', found: log.includes('sent') ? { txId: ids[0], status: 'SucceedEntirely', blockHeight: 1 } : null }) } as any,
       sdk: { createUnprovenCallTx: async (_p: any, x: any) => { log.push('built'); return x.made ?? { public: {}, private: { result: 1, nextPrivateState: { total: 1n }, unprovenTx: { id: 'ab0001', ttl: wall() + 600_000 } } }; }, submitTxAsync: async (p: any, x: any) => { skew += o.proof ?? 0; return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)); }, inspect: (f: any) => { if (o.made && !log.includes('wallet')) throw new Error('not yet'); return { txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }; } } as any,

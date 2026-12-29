@@ -15,6 +15,7 @@ import { MemoryJournalStore } from '../../src/browser.ts';
 import { isolatedLocks } from '../../vault/locks.ts';
 import { pageLiveness } from '../deploy.fixture.ts';
 import { startCallGuard } from '../../start/index.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, DIR = path.join(E.APPS ?? '', 'partly');
@@ -36,7 +37,7 @@ const api = await ApiPromise.create({ provider: new WsProvider(NODE_URL.replace(
 const raw = async (tx: any): Promise<any> => { try { await api.rpc.author.submitExtrinsic(api.tx.midnight.sendMnTransaction(`0x${Buffer.from(tx.serialize()).toString('hex')}`)); return null; } catch (e) { return e; } };
 
 const rounds = Number(opt('--rounds') ?? 3); let bad = 0, submit = (tx: any): Promise<unknown> => real.submitTx(tx);
-const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => real.balanceTx(tx, ttl), submitTx: (tx: any) => submit(tx) };
+const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: onlyBalances((tx: any, ttl?: Date) => real.balanceTx(tx, ttl)), submitTx: (tx: any) => submit(tx) };
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: prover, walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 const { Transaction }: any = await import('@midnightntwrk/ledger-v9');
 const chain = async (a: string) => { const l = app.ledger(((await pdp.queryContractState(a)) as any).contractState.deserialize({ v9: ContractState }).data); return { taken: Number(l.taken), begun: Number(l.begun) }; };

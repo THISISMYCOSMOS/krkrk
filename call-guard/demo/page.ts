@@ -15,6 +15,7 @@ import * as RT from '@midnight-ntwrk/compact-runtime';
 import * as V from '../test/voting/managed/voting/contract/index.js';
 import { witnesses, createVotingPrivateState, votingPrivateStateKey as PSID } from '../test/voting/witnesses.ts';
 import { idbPrivateStateProvider } from '../test/browser-devnet/idb-private-state.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 const T0 = performance.now();
 const q = new URLSearchParams(location.search);
@@ -74,7 +75,7 @@ async function remoteWallet(url: string) {
   const call = async (p: string, b?: unknown) => { const r = await fetch(url + p, { method: b ? 'POST' : 'GET', body: b ? JSON.stringify(b) : undefined }); const j = await r.json(); if (!r.ok) throw new Error('wallet: ' + j.error); return j; };
   const k = await call('/keys');
   return { supportedEras: ['v9'], getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc,
-    balanceTx: async (tx: any, ttl?: Date) => { const j = await call('/balance', { era: tx.era, hex: toHex(tx.serialize()), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', fromHex(j.hex)); },
+    balanceTx: onlyBalances(async (tx: any, ttl?: Date) => { const j = await call('/balance', { era: tx.era, hex: toHex(tx.serialize()), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', fromHex(j.hex)); }),
     submitTx: async (tx: any) => (await call('/submit', { era: tx.era, hex: toHex(tx.serialize()) })).txId };
 }
 

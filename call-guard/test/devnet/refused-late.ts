@@ -22,6 +22,7 @@ import { startCallGuard } from '../../start/index.ts';
 import { MemoryJournalStore } from '../../src/browser.ts';
 import { nodeLiveness } from '../../src/index.ts';
 import { memoryLocks } from '../../vault/index.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, TALLY = E.TALLY ?? '', PSID = 'tally';
@@ -49,7 +50,7 @@ const native = new Map<string, unknown>(), left = new Set<string>(), sha = (tx: 
 const finalize = real.wallet.finalizeRecipe.bind(real.wallet); real.wallet.finalizeRecipe = async (x: unknown) => (made = await finalize(x));
 const release = async () => { for (const [h, tx] of native) if (!left.has(h)) await real.wallet.revertTransaction(tx); native.clear(); };
 const hands: string[] = []; let how: 'ok' | 'silent' | 'relay-silent' | 'gone' | 'locked' = 'ok'; let answer: (e: unknown) => void = () => {};
-const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: async (tx: any, ttl?: Date) => { try { const b = await real.balanceTx(tx, ttl); native.set(sha(b), made); return b; } catch (e) { log(`  the wallet could not balance: ${String((e as any)?.cause?.message ?? e).slice(0, 200)}`); throw e; } },
+const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: onlyBalances(async (tx: any, ttl?: Date) => { try { const b = await real.balanceTx(tx, ttl); native.set(sha(b), made); return b; } catch (e) { log(`  the wallet could not balance: ${String((e as any)?.cause?.message ?? e).slice(0, 200)}`); throw e; } }),
   submitTx: async (tx: any) => {
     const h = sha(tx); hands.push(h); if (how === 'ok' || how === 'relay-silent') left.add(h); // h: the bytes themselves
     if (how === 'ok') return real.submitTx(tx);

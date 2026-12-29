@@ -16,3 +16,13 @@ export function badProviders(p: unknown): string | null {
 }
 /** The session's providers with this contract's own in their place. */
 export const ofContract = (session: any, own: ContractProviders | undefined): any => (own === undefined ? session : { ...session, ...own });
+
+/**
+ * I460: whether balanceTx may hand the transaction to the network itself. midnight-js means it not to, and the wallet connector does not; but an app whose server pays
+ * can have that server send it too, all inside balanceTx. Nothing tells from outside, so one that nobody vouches for is taken for one that may: ./start vouches for the
+ * connector it was given (StartOptions.wallet), and the app for its own with onlyBalances().
+ */
+const ONLY = Symbol.for('call-guard.onlyBalances');
+/** "This balanceTx pays for the transaction and gives it back. It never sends it": a wallet that lives in the program itself (the wallet SDK). `balanceTx: onlyBalances(async (tx, ttl) => ...)`. */
+export const onlyBalances = <F extends (...a: any[]) => unknown>(balanceTx: F): F => Object.defineProperty(function (this: unknown, ...a: unknown[]) { return balanceTx.apply(this, a); }, ONLY, { value: true }) as unknown as F;
+export const mayBalanceSend = (walletProvider: any): boolean => typeof walletProvider?.balanceTx === 'function' && walletProvider.balanceTx[ONLY] !== true;

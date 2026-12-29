@@ -17,6 +17,7 @@ import { keyOf, stateHash } from '../src/core/hash.ts';
 import { requestOf, sameRequest } from '../src/core/request.ts';
 import { goLockOf, type JournalEntry } from '../src/core/types.ts';
 import { tempDir } from './tmp.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 const MIN = 60_000, stray: string[] = []; process.on('unhandledRejection', (r) => { stray.push(String((r as Error)?.stack ?? r)); });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms)), PW = 'correct horse battery';
@@ -171,7 +172,7 @@ await part('I199 the lock is not free at any try: it ends, and nothing was sent'
 });
 await part('I192 the time of the transaction runs out while the hand-over waits for the lock: not sent', async () => {
   const w = world(); const inspect = (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }), sdk = { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: 1n }, unprovenTx: { id: 'ab01', ttl: Date.now() + 10_100 } } }), submitTxAsync: async (p: any, x: any) => { await p.walletProvider.balanceTx(x.unprovenTx); return p.midnightProvider.submitTx(x.unprovenTx); }, inspect, txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async () => null };
-  const live = w.live, core = createGuardCore({ privateStateProvider: { get: async () => ({ total: 0n }), set: async () => {} }, walletProvider: { balanceTx: async (x: any) => x }, midnightProvider: { submitTx: async (f: any) => { w.sent.push({ f, ok: () => {}, no: () => {} }); return f.id; } } } as any, { journal: w.j, liveness: live, waitMs: 1_000, pollMs: 100, sdk, chain: { genesis: async () => 'g', observe: async () => ({ time: new Date(), network: 'g', found: null }) }, beforeHandOver: async () => { const let_ = await w.stand(goLockOf(w.K)); void sleep(9_900).then(let_); } } as any);
+  const live = w.live, core = createGuardCore({ privateStateProvider: { get: async () => ({ total: 0n }), set: async () => {} }, walletProvider: { balanceTx: onlyBalances(async (x: any) => x) }, midnightProvider: { submitTx: async (f: any) => { w.sent.push({ f, ok: () => {}, no: () => {} }); return f.id; } } } as any, { journal: w.j, liveness: live, waitMs: 1_000, pollMs: 100, sdk, chain: { genesis: async () => 'g', observe: async () => ({ time: new Date(), network: 'g', found: null }) }, beforeHandOver: async () => { const let_ = await w.stand(goLockOf(w.K)); void sleep(9_900).then(let_); } } as any);
   const e = await core.callTx({ contractAddress: w.C, privateStateId: 'p', circuitId: 'pay' } as any).then(() => null, (x: any) => x); assert.ok(e instanceof TooLateError, String(e)); assert.equal(w.sent.length, 0);
 });
 await part('I199 open(): the account is changed while it waits out a refused call: nothing journaled, do not submit', async () => {

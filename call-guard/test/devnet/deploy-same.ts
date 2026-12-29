@@ -20,6 +20,7 @@ import { startCallGuard } from '../../start/index.ts';
 import { MemoryJournalStore } from '../../src/browser.ts';
 import { nodeLiveness } from '../../src/index.ts';
 import { memoryLocks } from '../../vault/index.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, DIR = path.join(E.APPS ?? '', 'board');
@@ -57,7 +58,7 @@ for (let i = 1; i <= rounds; i++) for (const how of ['after', 'at once']) {
 const pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
 for (let i = 1; i <= rounds; i++) for (const how of ['refused', 'control']) {
   let refuse = true; const kept: any[] = [], hands: any[] = [];
-  const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => w.getCoinPublicKey(), getEncryptionPublicKey: () => w.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => w.balanceTx(tx, ttl),
+  const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => w.getCoinPublicKey(), getEncryptionPublicKey: () => w.getEncryptionPublicKey(), balanceTx: onlyBalances((tx: any, ttl?: Date) => w.balanceTx(tx, ttl)),
     submitTx: async (tx: any) => { hands.push(tx); if (refuse) { kept.push(tx); throw Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }); } return w.submitTx(tx); } };
   const cg = await startCallGuard({ backup: 'remind', providers: { ...providers, publicDataProvider: pdp, proofProvider: proof, walletProvider: wallet, midnightProvider: wallet }, name: 'deploy-same', indexerUri: INDEXER, lang: 'en' },
     { journal: new MemoryJournalStore(), deployJournal: new MemoryJournalStore(), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: ((l) => () => l)(new MemoryLevel<string, string>()) });

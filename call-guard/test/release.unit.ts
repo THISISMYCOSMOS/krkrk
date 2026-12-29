@@ -8,6 +8,7 @@ import { createGuardCore, CallCancelledError, InvariantError, wasNotSent, type G
 import { nodeLiveness } from '../src/lock/owner.ts';
 import { keyOf } from '../src/core/hash.ts';
 import { checkRelease } from '../src/core/invariants.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 let n = 0; const ok = (m: string) => { n++; console.log(`ok ${m}`); };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +25,7 @@ function world() {
     guard(extra: Record<string, unknown> = {}) {
       return createGuardCore({
         privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } },
-        walletProvider: { balanceTx: async (tx: any) => { if (w.hangBalance) await new Promise<void>((r) => { let_ = r; }); const t = { ...tx }; w.booked.add(t); await w.afterBalance(); return t; } },
+        walletProvider: { balanceTx: onlyBalances(async (tx: any) => { if (w.hangBalance) await new Promise<void>((r) => { let_ = r; }); const t = { ...tx }; w.booked.add(t); await w.afterBalance(); return t; }) },
         midnightProvider: { submitTx: async (f: any) => { w.sent.push(f); return w.submit(f); } },
       } as any, {
         journal: w.j, liveness: nodeLiveness(), waitMs: 60, pollMs: 5, refusedSettleMs: 0, onEvent: (e: GuardEvent) => { w.events.push(e); },

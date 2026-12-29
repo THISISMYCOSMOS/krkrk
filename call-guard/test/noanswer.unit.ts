@@ -10,6 +10,7 @@ import { Contracts, nameOf } from './authority.fixture.ts';
 import { sentence } from './situations.fixture.ts';
 import { createCallGuard, MemoryJournalStore } from '../src/browser.ts';
 import { isolatedLocks } from '../vault/locks.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 (Device as any).asShipped = true; const MIN = 60_000, NEVER = new Promise<never>(() => {}), only = process.argv.slice(2);
 let red = 0, n = 0; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), HANG = Symbol('no answer');
@@ -20,7 +21,7 @@ const J: any = { contractAddress: ADDR, privateStateId: 'voter', compiledContrac
 async function page(io: any, d: any, chain: Contracts, mute: { name?: string; hits: number }) {
   const via = (name: string, fn: (...a: any[]) => any) => (...a: any[]) => (mute.name === name ? (mute.hits++, NEVER) : fn(...a)), all = (o: any, ...names: string[]) => { for (const k of names) o[k] = via(k, o[k].bind(o)); return o; };
   const p: any = fakeProviders(io, {}), sdk: any = all({ ...sdkOf(io, {} as any) }, 'createUnprovenCallTx'), ch: any = all({ ...chainOf(io) }, 'observe', 'genesis'), rows: any[] = [];
-  all(p.proofProvider, 'proveTx'); all(p.walletProvider, 'balanceTx', 'getCoinPublicKey'); all(p.midnightProvider, 'submitTx'); p.publicDataProvider = { queryContractState: via('queryContractState', async () => ({})) };
+  all(p.proofProvider, 'proveTx'); all(p.walletProvider, 'balanceTx', 'getCoinPublicKey'); p.walletProvider.balanceTx = onlyBalances(p.walletProvider.balanceTx); all(p.midnightProvider, 'submitTx'); p.publicDataProvider = { queryContractState: via('queryContractState', async () => ({})) };
   const w: any = all(d.wallet({}), 'makeTransfer', 'submitTransaction', 'getShieldedAddresses'), a: any = all(chain.tools(), 'now', 'nameOf', 'draw', 'replace');
   w.getConnectionStatus = via('getConnectionStatus', async () => ({ status: 'connected', networkId: 'undeployed' })); w.getDustBalance = via('getDustBalance', async () => ({ balance: 5n, cap: 10n }));
   const s: any = await d.pay({}, { chain: ch, sdk, authority: a, find: via('find', fakeFind()), buildDeploy: via('buildDeploy', buildDeploy(io, d.made)), tools: { paidIn: via('paidIn', async () => [1]) }, opts: { providers: p, wallet: w, onChange: (x: any) => { rows.push(x); }, releaseUnsent: via('releaseUnsent', async () => {}) } });

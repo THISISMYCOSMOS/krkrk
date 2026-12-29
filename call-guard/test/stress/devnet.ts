@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ENV, INDEXER, INDEXER_WS, NIGHT, PROOF, devnetThere, wallet } from '../devnet/connector.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 const args = process.argv.slice(2), opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; }, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), PSID = 'me';
 function big(this: any, k: string, v: unknown) { return typeof this[k] === 'bigint' ? `${this[k]}n` : v; } const small = (_k: string, v: unknown) => (typeof v === 'string' && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v);
@@ -30,7 +31,7 @@ async function device(dir: string, url: string, DID: string, address: string, wi
   const [{ startCallGuard }, { FileJournalStore, nodeLiveness }, { memoryLocks }, { LedgerTransaction }, { Level }, P] = await Promise.all([import('../../start/index.ts'), import('../../src/index.ts'), import('../../vault/index.ts'), import('@midnightntwrk/midnight-js-types'), import('level' as string), parts(DID)]) as any[];
   const ask = async (p: string, b?: unknown) => { const r = await fetch(url + p, { method: 'POST', body: JSON.stringify(b ?? {}, big) }), j: any = await r.json(); if (!r.ok) throw new Error(j.error); return j; }, k = await ask('/keys'), hex = (tx: any) => ({ era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex') });
   const w = { supportedEras: ['v9'], getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc, submitTx: async (tx: any) => (await ask('/submit', hex(tx))).txId,
-    balanceTx: async (tx: any, ttl?: Date) => { const j = await ask('/balance', { ...hex(tx), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); } };
+    balanceTx: onlyBalances(async (tx: any, ttl?: Date) => { const j = await ask('/balance', { ...hex(tx), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); }) };
   const api = { getShieldedAddresses: () => ask('/addresses'), makeTransfer: (outputs: any[], options: any) => ask('/make', { outputs, options }), submitTransaction: async (tx: string) => { await ask('/send', { tx }); } };
   const levels = new Map<string, unknown>(), PW = 'Device-Journal-Pass#2026!', say = (s: string, x: unknown) => console.log(`@ ${s} ${JSON.stringify(x)}`); fs.mkdirSync(dir, { recursive: true });
   process.on('unhandledRejection', (e: any) => { say('wild', String(e?.stack ?? e).slice(0, 400)); });

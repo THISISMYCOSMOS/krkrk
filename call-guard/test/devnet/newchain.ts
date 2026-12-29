@@ -20,6 +20,7 @@ import { MemoryJournalStore } from '../../src/browser.ts';
 import { nodeLiveness } from '../../src/index.ts';
 import { memoryLocks } from '../../vault/index.ts';
 import { devnetUp } from '../measure/lace.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, APPS = E.APPS ?? '', DN = path.join(E.MEASURE_WORK ?? '/home/user/measure-work', 'lace'), INDEXER = 'http://127.0.0.1:18088/api/v4/graphql', INDEXER_WS = 'ws://127.0.0.1:18088/api/v4/graphql/ws', NODE_URL = 'http://127.0.0.1:19944', PROOF = 'http://127.0.0.1:16300';
@@ -43,7 +44,7 @@ for (let i = 1; i <= rounds; i++) for (const scene of ['proof', 'wallet']) {
   const real: any = await MidnightWalletProvider.build(pino({ level: 'silent' }), { walletNetworkId: 'undeployed', networkId: 'undeployed', indexer: INDEXER, indexerWS: INDEXER_WS, node: NODE_URL, nodeWS: NODE_URL.replace(/^http/, 'ws'), proofServer: PROOF, faucet: undefined }, '0'.repeat(63) + (E.SEED_NO ?? '2')); await real.start(true);
   let hold = false, stuck = () => {}, go = () => {}; const held = new Promise<void>((r) => { stuck = r; }), gate = new Promise<void>((r) => { go = r; }), hands: string[] = [];
   const late = async <T>(which: string, v: Promise<T>) => { const x = await v; if (hold && which === scene) { hold = false; stuck(); await gate; } return x; }, prover: any = httpClientProofProvider(PROOF, zk), pdp = indexerPublicDataProvider(INDEXER, INDEXER_WS);
-  const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => late('wallet', real.balanceTx(tx, ttl)), submitTx: (tx: any) => { hands.push(createHash('sha256').update(tx.serialize()).digest('hex')); return real.submitTx(tx); } };
+  const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: onlyBalances((tx: any, ttl?: Date) => late('wallet', real.balanceTx(tx, ttl))), submitTx: (tx: any) => { hands.push(createHash('sha256').update(tx.serialize()).digest('hex')); return real.submitTx(tx); } };
   const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: Object.assign(Object.create(prover), { proveTx: (...a: any[]) => late('proof', prover.proveTx(...a)) }), walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } };
   const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = memoryLocks(), page = () => startCallGuard({ backup: 'remind', providers, name: 'newchain', indexerUri: INDEXER, lang: 'en' } as any, { journal, liveness: nodeLiveness(), locks, password: () => 'Device-Store-Pass#2026!x', levelFactory: () => db, timing: { waitMs: 60_000 } } as any);
   const cg = await page(), d: any = await (deployContract as any)(cg.providers, { compiledContract: contract, privateStateId: 'me', initialPrivateState: { steps: 0 } }), at = d.deployTxData.public.contractAddress as string; for (let k = 0; k < 40; k++) { if (await pdp.queryContractState(at)) break; await sleep(1_000); }

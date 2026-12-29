@@ -16,7 +16,7 @@ import { sameScope } from './core/account.ts';
 import { toldLog, type Press, type PressWaits, type ToldLog } from './told.ts';
 import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
-import { badProviders, ofContract, type ContractProviders } from './providers.ts';
+import { badProviders, mayBalanceSend, ofContract, type ContractProviders } from './providers.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
@@ -552,6 +552,8 @@ export interface GuardOptions {
    * whatever the wallet or the node answered. For an app that holds the wallet itself: DApp connector wallets (Lace) have no such call.
    */
   releaseUnsent?: (tx: unknown) => unknown;
+  /** I460: providers.walletProvider.balanceTx never sends the transaction itself (the wallet connector). Left out: it may, unless it is marked with onlyBalances(). */
+  onlyBalances?: boolean;
   /**
    * I171: when each call asks the wallet to balance: ask() asks it. For a wallet that shows one window at a time (./start: one line for
    * all tabs of the site). waits(true) while the call stands behind another one ('stalled', stage 'turn': it can be cancelled),
@@ -693,6 +695,9 @@ const turnedAway = (e: unknown): boolean => isNodeRejection(e) && !causesOf(e).s
 const WALLET_REFUSED = new Set(['Rejected', 'PermissionRejected']);
 const walletRefused = (e: any) => wasNotSent(e) || wasRefused(e)
   || (typeof e === 'object' && e !== null && WALLET_REFUSED.has(e.code) && e.type === 'DAppConnectorAPIError');
+
+/** I460: what a balanceTx that may have sent the transaction threw. The connector's own errors, and a wallet that has not enough to pay, are a "no" as well: nothing was paid. */
+const payerErr = (e: unknown): unknown => (!walletRefused(e) && !isNodeRejection(e) && causesOf(e).some((x: any) => (x?.type === 'DAppConnectorAPIError' && x.code !== 'Disconnected') || /(^|\.)Insufficient(Funds|DustForFee)/.test(`${x?._tag ?? x?.name ?? ''}`)) ? new NotSentError(String((e as Error)?.message ?? e), { cause: e }) : e);
 
 /**
  * The midnight-js 6 SDK as call-guard uses it. Exported for tests (REPORT §3: real ledger transactions through inspect).
@@ -952,23 +957,24 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
   }
   /** The wallet as the SDK gets it for one call: the same object, only that its balancing is seen (I54: 'wallet'). Its methods run on itself. */
-  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; passed(): void; ended: Promise<void>; still(again?: boolean): Promise<void>; failing(err: unknown): void; readonly over: boolean }, time: Timed, balanced: (tx: unknown) => void, failed: (err: unknown) => void) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
+  const seenBalancing = (wallet: any, before: { at(s: CallStage): void; turn(on: boolean): void; passed(): void; ended: Promise<void>; still(again?: boolean): Promise<void>; failing(err: unknown): void; readonly over: boolean }, time: Timed, balanced: (tx: unknown) => void, failed: (err: unknown) => void, /** I460 */ goes?: (tx: unknown) => Promise<void>) => (typeof wallet?.balanceTx !== 'function' ? wallet : new Proxy({}, {
     has: (_, k) => k in wallet,
     get: (_, k) => {
       const v = wallet[k];
       if (typeof v !== 'function') return v;
       return k !== 'balanceTx' ? v.bind(wallet) : async (...a: unknown[]) => {
-        before.at('wallet'); let r: unknown;
+        before.at('wallet'); let r: unknown, went = false;
         // (a late proof, or its turn after a cancel: no window to approve, no coins booked)
         const ask = async () => {
           for (let looked = false; ; looked = true) {
             if (before.over) throw new NotSentError('call-guard: this call was cancelled; the wallet is not asked for it (I54)');
-            if (looked) return v.apply(wallet, a);
+            if (looked) { if (goes) { await goes(a[0]); went = true; } return v.apply(wallet, a); }
             const acct = await scopeHere('right before the wallet is asked', 'wallet'); if (!acct.ok) throw otherAccount(acct, 'the wallet was not asked; not sent'); // I199
           }
         };
         try { r = await time.wallet(a[0], ask, opts.walletTurn && ((go, late) => opts.walletTurn!(go, { waits: (on) => before.turn(on), passed: () => before.passed(), over: Promise.race([before.ended, late]) }))); } // I192
         catch (x) { // I172: as the wallet threw it: midnight-js passes on a copy without its code
+          if (went) { failed(x); throw x; } // I460: whoever was asked may have sent it: the chain says how it stands
           let err = x; before.failing(x); if (!walletRefused(err)) try { await before.still(true); } catch (moved) { err = moved; } // I330: it could not go on because its chain is gone
           failed(err); throw err;
         }
@@ -2335,6 +2341,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let handedOver!: () => void; const handed = new Promise<void>((r) => { handedOver = r; });
     let sdkFault: { err: unknown } | undefined; // the SDK's own failure around the hand-over: named as cause when nothing better is known
     let ownErr: { err: unknown } | undefined; // I35: what this guard refused with inside submitTx (before midnight-js wraps it)
+    let submitErr: { err: unknown } | undefined; // I460: what the submit of a transaction that came back paid threw
     let walletErr: { err: unknown } | undefined; // I172: what the wallet's balancing threw
     const t0 = performance.now(); let tHanded = 0, tSubmit = 0;
     try {
@@ -2362,7 +2369,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // I45 (FABLE-REVIEW-G recommendation 9): one hand-over per call. An SDK that calls submitTx again (a retry after a
         // transport error, or a second tx) gets no second 'beforeSubmit' and no second send; the first one is journaled
         // and settled from the chain (the error below reaches callTx after the hand-over: never "not sent").
-        if (sent.handed) throw new Error('call-guard: submitTx was called a second time for this call; not sent again (I45: one hand-over per call; the first is journaled and is settled from the chain)');
+        if (sent.handed && (!asked || asked.gone)) throw new Error('call-guard: submitTx was called a second time for this call; not sent again (I45: one hand-over per call; the first is journaled and is settled from the chain)');
+        if (asked) return submitBalanced(finalized).catch((err) => { submitErr = { err }; throw err; });
         // I54: the call has ended (cancelled, say), and its proof or the wallet's answer came after that: nothing of it goes any more
         if (before.over) throw new NotSentError('call-guard: this call has ended (cancelled?) before the proof or the wallet answered; not sent');
         try { await checkBeforeSend(finalized); } catch (err) { ownErr = { err }; throw err; }
@@ -2374,7 +2382,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         return entry.txIds![0]; // the SDK is done with it; the wallet's answer and the chain are waited for below (I49)
       };
       /** Everything before the hand-over: learn and journal tx ids, TTL (and the bytes, I47), then the last checks. */
-      const checkBeforeSend = async (finalized: any) => {
+      const checkBeforeSend = async (finalized: any, unpaid = false) => {
         const info = sdk!.inspect(finalized);
         if (!info.ttl) throw new Error('call-guard: transaction has no TTL, so a missing tx could never be dropped safely; not submitted');
         // REPORT §2 (left from the review before): a TTL in seconds (an app's own inspect) was journaled as 1970, and the
@@ -2392,7 +2400,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const ttl = new Date(info.ttl).toISOString();
         // I47 (T3-RESULT): the bytes as they go, so a cut-off call can be sent again exactly as it was
         let tx: string | undefined;
-        if (typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
+        if (!unpaid && typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
           try { const b = sdk!.txBytes(finalized); tx = ArrayBuffer.isView(b) && b.byteLength ? toHex(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)) : undefined; } catch { tx = undefined; }
         }
         const goes = { phase: 'submitting' as const, txIds: info.txIds, ttl, ...(tx !== undefined ? { tx } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) };
@@ -2432,12 +2440,37 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         checkSubmittable(await journal.get(key), entry.id, info.txIds, ttl);
         emit({ kind: 'beforeSubmit', entry: entryInfo(entry) }); // B3: durable 'submitting', the bytes go next (I22)
       };
+      /**
+       * I460: balanceTx may send the transaction itself, so asking it is the hand-over: the entry is 'submitting' before, with the ids of the proven transaction (the chain
+       * shows the same ones, whoever pays and binds it: test/balance.unit.ts), and what comes back is settled as the answer of any submitTx is. Its bytes are not in the
+       * entry yet: nothing could send them.
+       */
+      let asked: { gone: boolean; tell: (a: Answer) => void } | undefined;
+      const handToPayer = async (proven: unknown) => {
+        try { await checkBeforeSend(proven, true); } catch (err) { ownErr = { err }; throw err; }
+        given = new Promise<Answer>((r) => { asked = { gone: false, tell: r }; });
+        before.end(); sent.handed = true; tHanded = performance.now(); handedOver();
+      };
+      /** It came back paid: it goes to submitTx as ever, while this call is still the one that is waited for. Its new ids and its bytes go into the entry first. */
+      const submitBalanced = async (finalized: any) => {
+        asked!.gone = true;
+        const acct = await scopeHere('right before submitting', 'hand-over'); if (!acct.ok) throw otherAccount(acct, 'not submitted');
+        const info = sdk!.inspect(finalized), ids = (info.txIds ?? []).map(normTxId).filter((x): x is string => x !== null);
+        if (registry) { await registry.release(entry.id); const conflicts = await registry.claim({ label: entry.id, pid: entry.owner.pid, at: Date.now(), ttl: Date.parse(entry.ttl!), zswap: info.zswap, dust: info.dust }); if (conflicts.length) throw new CoinConflictError(conflicts); }
+        let tx: string | undefined; if (info.ttl === Date.parse(entry.ttl!) && typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') try { const b = sdk!.txBytes(finalized); if (b.byteLength) tx = toHex(new Uint8Array(b.buffer, b.byteOffset, b.byteLength)); } catch { /* it cannot be sent again */ }
+        const r = await retake(key, async () => {
+          const c = await journal.get(key); if (c?.id !== entry.id || c.refused || isLandedMark(c)) return false;
+          await update(entry, { txIds: [...new Set([...entry.txIds!, ...ids])], ...(tx !== undefined && !entry.tx ? { tx } : {}) }); return true;
+        });
+        if (r !== true) throw new Error('call-guard: this call was settled, or its journal entry could not be reached, before it came back paid; not submitted');
+        return inner.submitTx.call(inner, finalized);
+      };
       before.at('proving');
-      const rest = Promise.resolve(sdk.submitTxAsync({ ...all, walletProvider: seenBalancing(providers.walletProvider, before, time, coins.add, (err) => { walletErr = { err }; }), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
+      const rest = Promise.resolve(sdk.submitTxAsync({ ...all, walletProvider: seenBalancing(providers.walletProvider, before, time, coins.add, (err) => { walletErr = { err }; }, !opts.onlyBalances && mayBalanceSend(providers.walletProvider) ? handToPayer : undefined), midnightProvider }, { unprovenTx: unproven.private.unprovenTx, circuitId }));
       await before.or(Promise.race([handed, rest]));
       if (sent.handed) {
         // An SDK that fails after the hand-over (I45: its second submitTx is refused) says nothing about the first: told, not acted on
-        rest.catch((err) => { sdkFault = { err }; });
+        rest.then((id) => asked?.tell({ ok: true, id }), (err) => { sdkFault = { err }; asked?.tell({ ok: false, err: payerErr(submitErr ? submitErr.err : walletErr ? walletErr.err : err) }); });
         return () => afterHandOver();
       }
     } catch (err) {

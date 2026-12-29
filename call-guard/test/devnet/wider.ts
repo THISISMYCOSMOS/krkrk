@@ -32,6 +32,7 @@ import { startCallGuard } from '../../start/index.ts';
 import { MemoryJournalStore } from '../../src/browser.ts';
 import { FileJournalStore, nodeLiveness } from '../../src/index.ts';
 import { memoryLocks } from '../../vault/index.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, APPS = E.APPS ?? '', PSID = 'me';
@@ -65,7 +66,7 @@ let held: () => void = () => {}, handed: () => void = () => {}; const nextHeld =
 const late = async <T>(which: 'proof' | 'wallet', v: Promise<T>) => { if (!hold[which]) return v; hold[which] = false; const gate = new Promise<void>((r) => { let_.push(r); }); const x = await v; held(); await gate; return x; };
 const hands: string[] = []; let silent = false;
 const w = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(),
-  balanceTx: (tx: any, ttl?: Date) => late('wallet', (async () => { const x = await real.balanceTx(tx, ttl); native.set(sha(x), made); return x; })()),
+  balanceTx: onlyBalances((tx: any, ttl?: Date) => late('wallet', (async () => { const x = await real.balanceTx(tx, ttl); native.set(sha(x), made); return x; })())),
   submitTx: async (tx: any) => { const h = sha(tx); hands.push(h); left.add(h); handed(); const a = real.submitTx(tx); if (!silent) return a; await a; return new Promise(() => {}); } };
 const proofOf = (zk: any) => { const p: any = httpClientProofProvider(PROOF, zk); return Object.assign(Object.create(p), { proveTx: (...a: any[]) => late('proof', p.proveTx(...a)) }); };
 const providersOf = (zk: any) => ({ zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: proofOf(zk), walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } });

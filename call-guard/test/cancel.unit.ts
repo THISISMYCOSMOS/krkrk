@@ -55,7 +55,7 @@ function world(o: { journal?: JournalStore; hang?: Step[] } = {}) {
           submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(await p.walletProvider.balanceTx(await p.proofProvider.proveTx(x.unprovenTx))),
           inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }),
         } as any,
-        ...extra,
+        onlyBalances: true, ...extra,
       } as any);
       const press = (args: unknown[] = [1n], circuitId = 'pay') => g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId, args } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e }));
       return { ...g, press };

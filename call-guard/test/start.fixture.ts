@@ -3,6 +3,7 @@
 // DApp would run it; only StartEnvironment fills in what a browser gives (journal, locks, Level backend, secret).
 import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
+import { onlyBalances } from '../src/providers.ts';
 
 export const ADDR = 'a1'.repeat(32);
 export const PSID = 'voter';
@@ -49,7 +50,7 @@ export function fakeChain(io: WorldIo) {
 export function fakeProviders(io: WorldIo, hooks: Hooks = {}, config: Record<string, unknown> = { networkId: 'undeployed' }) {
   return {
     config, proofProvider: { async proveTx<T>(tx: T): Promise<T> { hooks.proved?.(); return tx; } },
-    walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32), async balanceTx(tx: { id: string }) { hooks.asked?.(); if (hooks.balance) await hooks.balance; return tx; } },
+    walletProvider: { getCoinPublicKey: () => COIN, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: onlyBalances(async (tx: { id: string }) => { hooks.asked?.(); if (hooks.balance) await hooks.balance; return tx; }) },
     midnightProvider: {
       async submitTx(tx: { id: string; ttl?: number }) {
         hooks.beforeSubmit?.(tx);

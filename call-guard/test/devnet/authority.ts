@@ -21,6 +21,7 @@ import { isolatedLocks } from '../../vault/locks.ts';
 import { pageLiveness } from '../deploy.fixture.ts';
 import { startCallGuard } from '../../start/index.ts';
 import { authorityTools } from '../../start/authority.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, DIR = path.join(E.APPS ?? '', 'board');
@@ -39,7 +40,7 @@ await real.start(true); log(`wallet: ready, seed ${E.SEED_NO ?? '2'}`);
 const { submitReplaceAuthorityTx } = await import('@midnightntwrk/midnight-js-contracts') as any;
 const tools = authorityTools(() => pdp), rounds = Number(opt('--rounds') ?? 3);
 let handed = 0, bad = 0, plan: 'answers' | 'gone' | 'relays, says no' = 'answers', gone = () => {};
-const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => real.balanceTx(tx, ttl),
+const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: onlyBalances((tx: any, ttl?: Date) => real.balanceTx(tx, ttl)),
   submitTx: async (tx: any) => { handed++; const how = plan; const id = await real.submitTx(tx); if (how === 'gone') { gone(); await new Promise(() => {}); } if (how === 'relays, says no') throw Object.assign(new Error('the user rejected it'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }); return id; } };
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: prover, walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 function device() {

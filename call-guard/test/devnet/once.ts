@@ -20,6 +20,7 @@ import { startCallGuard, newOnceSecret, type OnceSpec } from '../../start/index.
 import { MemoryJournalStore } from '../../src/browser.ts';
 import { isolatedLocks } from '../../vault/locks.ts';
 import { pageLiveness } from '../deploy.fixture.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, DIR = path.join(E.APPS ?? '', 'once'), PSID = 'me';
@@ -41,7 +42,7 @@ const once: OnceSpec = { ledger: app.ledger, circuits: { claim: ({ args: [name],
 let handed = 0, proved = 0, gate: { n: number; open: () => void; wait: Promise<void> } | undefined;
 /** The next n transactions are given to the node together. */
 const together = (n: number) => { let open = () => {}; const wait = new Promise<void>((r) => { open = r; }); gate = { n, open, wait }; };
-const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => real.balanceTx(tx, ttl),
+const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: onlyBalances((tx: any, ttl?: Date) => real.balanceTx(tx, ttl)),
   submitTx: async (tx: any) => { handed++; const g = gate, n = handed; if (g) { if (--g.n === 0) { gate = undefined; g.open(); } await g.wait; } try { const id = await real.submitTx(tx); log(`  hand-over ${n}: accepted`); return id; } catch (e: any) { log(`  hand-over ${n}: refused by the node: ${[e, e?.cause, e?.cause?.cause].filter(Boolean).map((x: any) => String(x.message ?? x).replace(/\s+/g, ' ').slice(0, 120)).join(' <- ')}`); throw e; } } };
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: Object.assign(Object.create(prover), { proveTx: (...a: any[]) => { proved++; return prover.proveTx(...a); } }), walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 async function device() {

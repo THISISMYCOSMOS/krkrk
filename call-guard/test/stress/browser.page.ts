@@ -1,6 +1,7 @@
 // The page of test/stress/browser.ts: startCallGuard with the browser's own IndexedDB, Web Locks, BroadcastChannel and WebCrypto. The chain and the wallet are the
 // server of the test; midnight-js is a fake that writes each request into the log of the next private state, so what is stored says which requests it holds.
 import { startCallGuard } from '../../start/index.ts';
+import { onlyBalances } from '../../src/providers.ts';
 const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join(''), MAIN = 'a1'.repeat(32), SECRET = 'PLAINTEXT-PRIVATE-VALUE';
 const post = async (p: string, b: unknown): Promise<any> => { const r = await fetch(p, { method: 'POST', body: JSON.stringify(b) }), v = await r.json(); if (v.error) throw Object.assign(new Error(v.error), v.dapp ? { type: 'DAppConnectorAPIError', code: v.error, reason: v.error } : {}); return v; };
 const labelled = (o: any): string[] => (o.calls ? o.calls.map((c: any) => [c.circuitId ?? c.circuit, c.args ?? []]) : /\+/.test(o.circuitId) ? o.args.map((c: any) => [c[0], c.slice(1)]) : [[o.circuitId, o.args ?? []]]).map(([c, a]: any) => `${c}(${a[0]})`);
@@ -11,7 +12,7 @@ const sdk = {
 };
 const providers = {
   config: { networkId: 'undeployed' }, publicDataProvider: { queryContractState: async (a: string) => (a === MAIN || (await post('/contract', a)).there ? {} : null) }, midnightProvider: { submitTx: async (t: any) => { await post('/submit', t); return t.id; } },
-  walletProvider: { getCoinPublicKey: () => 'c0'.repeat(32), getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: async (t: any) => { await post('/window', {}); return t; } },
+  walletProvider: { getCoinPublicKey: () => 'c0'.repeat(32), getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: onlyBalances(async (t: any) => { await post('/window', {}); return t; }) },
 };
 const wallet: any = {
   getConnectionStatus: async () => ({ status: 'connected', networkId: 'undeployed' }), getDustBalance: async () => ({ balance: 5n, cap: 10n }), getShieldedAddresses: async () => ({ shieldedCoinPublicKey: 'c0'.repeat(32) }),

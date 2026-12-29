@@ -9,6 +9,7 @@ import { nodeLiveness } from '../src/lock/owner.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
 import { ACTS, codeOf, DEPLOY, until, wait } from './situations.fixture.ts';
 import { X } from './situations.x.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 let passed = 0; const ok = (what: string) => { passed++; console.log(`ok ${what}`); }, cell: any = { say() {}, also() {}, limit() {} }, strict = process.env.STRICT !== '0';
 /** The next entry that is taken out of a journal of this device takes until go(). meet(): from now on; does one come? */
@@ -34,7 +35,7 @@ console.log(`${pairs} pairs, ${met} met the work of the first; refused: ${refuse
 { // the guard alone: who holds what, and what that means
   let n = 0; const world = () => {
     const at = `n${++n}`, key = keyOf(at, 'p'), w: any = { sent: [] as string[], chain: new Set<string>(), state: { total: 0n }, j: new MemoryJournalStore(), window: undefined as Promise<void> | undefined, save: undefined as Promise<void> | undefined, saving: 0, broke: false };
-    let builds = 0; const live = nodeLiveness(), guard = (liveness = live) => createGuardCore({ privateStateProvider: { get: async () => w.state, set: async (_: string, v: any) => { w.saving++; await w.save; w.state = v; } }, walletProvider: { balanceTx: async (t: unknown) => { await w.window; return t; } }, midnightProvider: { submitTx: async (f: any) => { w.sent.push(f.id); if (w.broke) { setTimeout(() => w.chain.add(f.id), 60); throw new Error('socket hang up'); } w.chain.add(f.id); return f.id; } } } as any,
+    let builds = 0; const live = nodeLiveness(), guard = (liveness = live) => createGuardCore({ privateStateProvider: { get: async () => w.state, set: async (_: string, v: any) => { w.saving++; await w.save; w.state = v; } }, walletProvider: { balanceTx: onlyBalances(async (t: unknown) => { await w.window; return t; }) }, midnightProvider: { submitTx: async (f: any) => { w.sent.push(f.id); if (w.broke) { setTimeout(() => w.chain.add(f.id), 60); throw new Error('socket hang up'); } w.chain.add(f.id); return f.id; } } } as any,
       { journal: w.j, liveness, waitMs: 30, pollMs: 2, holdUntold: false, chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => w.chain.has(i)); return { time: new Date(), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } } as any,
         sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: w.state.total + 1n }, unprovenTx: { id: `ab${(++builds).toString(16).padStart(4, '0')}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, o: any) => p.midnightProvider.submitTx(await p.walletProvider.balanceTx(o.unprovenTx)), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any } as any);
     return { w, key, guard, press: (g: any) => g.callTx({ contractAddress: at, privateStateId: 'p', circuitId: 'vote', args: [] }).then((v: any) => ({ v }), (e: any) => ({ e })) as Promise<any> };

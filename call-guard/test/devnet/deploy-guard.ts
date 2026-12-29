@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, APP = E.APP ?? '/home/user/t3-work/apps/counter/dist', PLAIN = E.PLAIN, ZK = PLAIN ?? path.join(APP, 'managed', 'counter'), PSID = 'counterPrivateState', COUNT = PLAIN ? null : 41, STATES = PLAIN ? 0 : 1, ID = PLAIN ? {} : { privateStateId: PSID };
@@ -48,7 +49,7 @@ async function dapp(dir: string, wallet: string, steps: string[]) {
   const die = (at: string) => { if (E.DIE === at) process.kill(process.pid, 'SIGKILL'); };
   const k = await ask('/keys'), hex = (tx: any) => ({ era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex') }); let refuse = !!E.REFUSE, given: (() => void) | undefined;
   const w = { supportedEras: ['v9'], getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc,
-    balanceTx: async (tx: any, ttl?: Date) => { if (E.DIE === 'balancing') setTimeout(() => die('balancing'), 50); const j = await ask('/balance', { ...hex(tx), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); },
+    balanceTx: onlyBalances(async (tx: any, ttl?: Date) => { if (E.DIE === 'balancing') setTimeout(() => die('balancing'), 50); const j = await ask('/balance', { ...hex(tx), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); }),
     submitTx: async (tx: any) => { die('written'); if (refuse) throw Object.assign(new Error('user rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }); const go = ask('/submit', hex(tx)); setTimeout(() => given?.(), 200); return (await go).txId; } };
   const proof = E.DIE === 'proving' ? { ...P.proof, proveTx: async (...a: any[]) => { void P.proof.proveTx(...a).catch(() => {}); await sleep(5); die('proving'); } } : P.proof;
   const levels = new Map<string, unknown>(); fs.mkdirSync(dir, { recursive: true });

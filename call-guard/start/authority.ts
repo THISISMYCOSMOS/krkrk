@@ -80,6 +80,8 @@ export interface AuthorityDeps {
   account: (when: ScopeWhen) => Promise<string>;
   /** StartOptions.releaseUnsent (I120). */
   releaseUnsent?: (tx: unknown) => unknown;
+  /** I460: GuardOptions.onlyBalances. */
+  onlyBalances?: boolean;
   /** I162: the next key is in the backup before it goes; throws when it could not be written there. */
   hold?: (address: string) => Promise<void>;
   /** I197: throws, before anything is made, what hold() would stop for certain. */
@@ -231,7 +233,8 @@ export function createAuthority(d: AuthorityDeps) {
         const { inspect } = await or(d.sdk());
         let handOver = () => {}; const handed = new Promise<void>((r) => { handOver = r; });
         const midnightProvider = Object.create(d.providers.midnightProvider);
-        midnightProvider.submitTx = async (tx: unknown) => {
+        /** Everything before the hand-over: the new key is stored with the ids of its transaction. */
+        const goes = async (tx: unknown) => {
           let was: { state: unknown } | undefined;
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
@@ -241,14 +244,18 @@ export function createAuthority(d: AuthorityDeps) {
           } catch (error) {
             held = error; // (midnight-js wraps it)
             if (was) await (was.state === null ? vault.forContract(address).remove(id) : vault.update(address, id, () => was!.state)).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
-            await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; // I120: never handed over
+            if (d.onlyBalances) await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; // I120: never handed over (I460: else nobody has paid for it yet)
           }
           given = true; handOver();
+        };
+        midnightProvider.submitTx = async (tx: unknown) => {
+          if (!given) await goes(tx);
+          else await vault.update<Next>(address, id, (w) => (isNext(w) ? { ...w, txIds: [...new Set([...w.txIds, ...inspect(tx).txIds])] } : w as any)).catch(() => {}); // I460: it came back paid (its old ids are in it still)
           return d.providers.midnightProvider.submitTx(tx);
         };
         // midnight-js would store the new key by itself, over the old one: only settle() does that
         const asked = d.wallet(), cancelled = () => { if (over) throw new TurnCancelledError(); }; void stopped.then(asked.stop);
-        const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
+        const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); if (!d.onlyBalances) await goes(a[0]); /* I460: it may send it */ return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
         const privateStateProvider = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
         let ended = false, failed: unknown, /** Why it failed before anybody stopped it. */ first: unknown;
         const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, async (error) => { if (!over) first = asked.said() ?? error; if (!given && walletSaid(asked.said()) !== 'no') await there?.still(true).catch(() => {}); /* (then `moved` is why it failed) */ ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });

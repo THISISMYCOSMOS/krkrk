@@ -77,6 +77,8 @@ export interface DeployDeps {
   exists: () => Promise<boolean>;
   sdk?: Sdk; loadSdk: () => Promise<Sdk>; liveness?: Liveness;
   releaseUnsent?: (tx: unknown) => unknown;
+  /** I460: GuardOptions.onlyBalances. */
+  onlyBalances?: boolean;
   /** I199: which account the wallet has now (start/account.ts). */
   account: (when: ScopeWhen) => Promise<string>;
   /** I171: the line at the wallet (start/wallet.ts). */
@@ -195,9 +197,14 @@ export function createDeploys(d: DeployDeps) {
     createUnprovenCallTx: async (_p, o) => o.made,
     // last(): right before this deployment is journaled as 'submitting' and handed over
     submitTxAsync: (p, { unprovenTx: { tx, last } }) => {
-      const midnightProvider = Object.create(p.midnightProvider);
-      midnightProvider.submitTx = async (finalized: unknown) => { await last(finalized); return p.midnightProvider.submitTx(finalized); };
-      return s.submitTxAsync({ ...p, midnightProvider }, { unprovenTx: tx });
+      const midnightProvider = Object.create(p.midnightProvider); let proven: unknown;
+      // I460: a balanceTx that may send it is the hand-over: last() comes before it, once, and what comes back paid is that very deployment
+      const walletProvider = d.onlyBalances ? p.walletProvider : new Proxy(p.walletProvider, { get: (w: any, k) => (k !== 'balanceTx' ? w[k] : async (x: object, ...a: unknown[]) => { await last(proven = x); return w.balanceTx(x, ...a); }) });
+      midnightProvider.submitTx = async (finalized: any) => {
+        if (proven === undefined) await last(finalized); else for (const m of [goesPast, goesOn] as WeakMap<object, any>[]) { const x = m.get(proven as object); if (x) m.set(finalized, x); }
+        return p.midnightProvider.submitTx(finalized);
+      };
+      return s.submitTxAsync({ ...p, walletProvider, midnightProvider }, { unprovenTx: tx });
     },
     inspect: (f) => { const info = s.inspect(f), was = goesOn.get(f); return was ? withEarlier(info, was) : info; },
     ...(s.txBytes && s.fromBytes ? { txBytes: (f: unknown) => s.txBytes!(f), fromBytes: (b: Uint8Array, era: string) => s.fromBytes!(b, era) } : {}),
@@ -216,7 +223,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, toldLog: d.told, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeCarried ? { beforeCarried: d.beforeCarried } : {}), pressedById: true,
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.onlyBalances ? { onlyBalances: true } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeCarried ? { beforeCarried: d.beforeCarried } : {}), pressedById: true,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });

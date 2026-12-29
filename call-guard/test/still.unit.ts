@@ -9,6 +9,7 @@ import { nodeLiveness } from '../src/lock/owner.ts';
 import { SAY } from '../start/advice.ts';
 import { ACTS, codeOf, edit, sentence } from './situations.fixture.ts';
 import { X } from './situations.x.ts';
+import { onlyBalances } from '../src/providers.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), NEW = 'ff'.repeat(32), only = process.argv[2], red: string[] = []; let n = 0; process.on('unhandledRejection', (e) => { red.push('unhandled'); console.log(e); });
 async function part(name: string, fn: () => Promise<void>) { if (only && !name.includes(only)) return; try { await fn(); n++; console.log(`ok ${name}`); } catch (e: any) { red.push(name); console.log(`not ok ${name}\n   ${String(e?.message ?? e).split('\n').slice(0, 8).join('\n   ')}`); } }
@@ -37,7 +38,7 @@ for (const { row } of ACTS) {
 function core(more: object = {}) {
   let hash = 'b1', id = 0; const w = { mode: 'up' as 'up' | 'down' | 'silent' | 'early', asked: 0, sent: 0, wallet: undefined as Promise<void> | undefined, remake: () => { hash = 'b2'; }, state: { n: 0 } as any, landed: new Set<string>(), genesisOnly: false, given: [] as unknown[] };
   const identity = async () => { w.asked++; if (w.mode === 'down') throw new Error('fetch failed'); if (w.mode === 'silent') return new Promise<never>(() => {}); return { network: 'g', origin: w.mode === 'early' ? null : { hash, time: new Date(0) }, height: 4 }; };
-  const g = createGuardCore({ privateStateProvider: { get: async () => structuredClone(w.state), set: async (_: string, s: any) => { w.state = s; } }, walletProvider: { balanceTx: async (tx: any) => { await w.wallet; return tx; } }, midnightProvider: { submitTx: async (f: any) => { w.sent++; w.landed.add(f.id); return f.id; } } } as any, {
+  const g = createGuardCore({ privateStateProvider: { get: async () => structuredClone(w.state), set: async (_: string, s: any) => { w.state = s; } }, walletProvider: { balanceTx: onlyBalances(async (tx: any) => { await w.wallet; return tx; }) }, midnightProvider: { submitTx: async (f: any) => { w.sent++; w.landed.add(f.id); return f.id; } } } as any, {
     journal: new MemoryJournalStore(), liveness: nodeLiveness(), waitMs: 10_000, pollMs: 1_000, releaseUnsent: (tx: unknown) => { w.given.push(tx); },
     chain: { genesis: async () => 'g', identity, observe: async (ids: string[]) => { const f = ids.find((x) => w.landed.has(x)); return { time: new Date(), network: 'g', origin: { hash, time: new Date(0) }, found: f ? { txId: f, status: 'SucceedEntirely', blockHeight: 3 } : null }; } } as any,
     sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { n: w.state.n + 1 }, unprovenTx: { id: `ab${(16 + id++).toString(16)}`, ttl: Date.now() + 600_000 } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)), inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [], dust: [] }) } as any,

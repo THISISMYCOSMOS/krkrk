@@ -19,6 +19,7 @@ import { MemoryJournalStore } from '../../src/browser.ts';
 import { isolatedLocks } from '../../vault/locks.ts';
 import { pageLiveness } from '../deploy.fixture.ts';
 import { startCallGuard } from '../../start/index.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, DIR = path.join(E.APPS ?? '', 'more');
@@ -43,7 +44,7 @@ const said = (e: any) => (e === null ? 'accepted' : `${e.code} ${String(e.data ?
 const inside = (e: any): string => { const out: string[] = []; for (const q = [e], had = new Set(); q.length && out.length < 8;) { const x = q.shift(); if (!x || typeof x !== 'object' || had.has(x)) continue; had.add(x); if (x._tag !== 'Fail') out.push(`${x._tag ?? x.name ?? '?'}${x.code !== undefined ? ` ${x.code}` : ''}: ${String(x.message ?? '').slice(0, 70)}`); q.push(x.cause, x[Symbol.for('effect/Runtime/FiberFailure/Cause')], x.error, x.left, x.right); } return out.join(' <- '); };
 
 const rounds = Number(opt('--rounds') ?? 3); let bad = 0, submit = (tx: any): Promise<unknown> => real.submitTx(tx);
-const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: (tx: any, ttl?: Date) => real.balanceTx(tx, ttl), submitTx: (tx: any) => submit(tx) };
+const wallet = { supportedEras: ['v9'], getCoinPublicKey: () => real.getCoinPublicKey(), getEncryptionPublicKey: () => real.getEncryptionPublicKey(), balanceTx: onlyBalances((tx: any, ttl?: Date) => real.balanceTx(tx, ttl)), submitTx: (tx: any) => submit(tx) };
 const providers = { zkConfigProvider: zk, publicDataProvider: pdp, proofProvider: prover, walletProvider: wallet, midnightProvider: wallet, config: { networkId: 'undeployed', ttlSeconds: 600 } };
 const chain = async (a: string) => { const l = app.ledger(((await pdp.queryContractState(a)) as any).contractState.deserialize({ v9: ContractState }).data); return { taken: Number(l.taken), turn: Number(l.turn) }; };
 const says = (r: any) => (r.ok ? 'ok' : `${r.status}/${r.advice.code}`), report = (what: string, i: number, ok: boolean, line: string) => { if (!ok) bad++; log(`${ok ? 'PASS' : 'FAIL'} ${what} ${i}: ${line}`); };

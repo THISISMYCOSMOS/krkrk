@@ -17,6 +17,7 @@ import type { CopyStore, LockManagerLike } from '../../vault/index.ts';
 import { Paper } from '../backup-first.fixture.ts';
 import { pageLiveness } from '../deploy.fixture.ts';
 import { Chain, graphql, hex32, type Tx } from './chain.ts';
+import { onlyBalances } from '../../src/providers.ts';
 
 export { hex32 };
 // ---------------------------------------------------------------- the time, for each device its own
@@ -224,7 +225,7 @@ export class World {
     const w = this, me = tab.box.who;
     return {
       config: { networkId: 'undeployed', ttlSeconds: 600 }, proofProvider: { proveTx: async (tx: any) => { await w.prove(tab); return tx; } },
-      walletProvider: { getCoinPublicKey: () => me.account, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: async (tx: any) => { await w.window(tab); return tx; } }, midnightProvider: { submitTx: (tx: any) => w.hand(tab, tx.id) },
+      walletProvider: { getCoinPublicKey: () => me.account, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: onlyBalances(async (tx: any) => { await w.window(tab); return tx; }) }, midnightProvider: { submitTx: (tx: any) => w.hand(tab, tx.id) },
       publicDataProvider: { queryContractState: async (address: string) => { await tab.step('query'); await wait(30); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); if (w.take('idx-never', tab)) await never(); w.chain.go(); return { contractState: { deserialize: () => ({ data: { once: new Set(w.chain.once), address } }) } }; } },
     };
   }

@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
+import { onlyBalances } from '../../src/providers.ts';
 
 (globalThis as any).WebSocket ??= WebSocket;
 const E = process.env, APP = E.APP ?? '/home/user/t3-work/apps/counter/dist', ZK = path.join(APP, 'managed', 'counter'), PSID = 'counterPrivateState';
@@ -44,7 +45,7 @@ async function device(dir: string, wallet: string, address: string, steps: strin
   const ask = async (p: string, b?: unknown) => { const r = await fetch(wallet + p, { method: 'POST', body: JSON.stringify(b ?? {}) }); const j: any = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
   const k = await ask('/keys'); let taken: (() => void) | undefined;
   const w = { supportedEras: ['v9'], getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc,
-    balanceTx: async (tx: any, ttl?: Date) => { const j = await ask('/balance', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex'), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); },
+    balanceTx: onlyBalances(async (tx: any, ttl?: Date) => { const j = await ask('/balance', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex'), ttl: ttl?.toISOString() }); return LedgerTransaction.fromBytes(j.era, 'Finalized', Buffer.from(j.hex, 'hex')); }),
     submitTx: async (tx: any) => { const go = ask('/submit', { era: tx.era, hex: Buffer.from(tx.serialize()).toString('hex') }); setTimeout(() => taken?.(), 300); return (await go).txId; } };
   const levels = new Map<string, unknown>(); fs.mkdirSync(dir, { recursive: true });
   const cg = await startCallGuard({ backup: 'remind', providers: { zkConfigProvider: P.zk, publicDataProvider: P.pdp, proofProvider: P.proof, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } }, name: 'backup-dev', indexerUri: INDEXER, lang: 'en' },

@@ -17,6 +17,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { onlyBalances } from '../../src/providers.ts';
 
 const args = process.argv.slice(2), opt = (n: string) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -33,7 +34,7 @@ async function page(dir: string, wallet: string, paymentId: string, outputs: any
   const api = { getShieldedAddresses: () => ask('/addresses'),
     makeTransfer: async (o: any[], options: any) => { const go = ask('/make', { outputs: o, options }); if (kill === 'window') { await sleep(150); return die(); } const r = await go; if (kill === 'made') return die(); return r; },
     submitTransaction: async (tx: string) => { if (file) { const b = await cg.makeBackup(); if (!b.ok) throw new Error('no backup'); fs.writeFileSync(file, JSON.stringify({ file: await b.file.text(), code: b.code })); } if (kill === 'written') return die(); const go = ask('/submit', { tx, paymentId }); if (kill === 'handed') { await sleep(400); return die(); } await go; } };
-  const levels = new Map<string, unknown>(), PW = 'Device-Journal-Pass#2026!', w = { getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc, balanceTx: async () => { throw new Error('not used'); }, submitTx: async () => { throw new Error('not used'); } }; fs.mkdirSync(dir, { recursive: true });
+  const levels = new Map<string, unknown>(), PW = 'Device-Journal-Pass#2026!', w = { getCoinPublicKey: () => k.coin, getEncryptionPublicKey: () => k.enc, balanceTx: onlyBalances(async () => { throw new Error('not used'); }), submitTx: async () => { throw new Error('not used'); } }; fs.mkdirSync(dir, { recursive: true });
   const quick = steps.find((s) => s.startsWith('margin=')), cg: any = await startCallGuard({ backup: 'remind', providers: { zkConfigProvider: {}, publicDataProvider: {}, proofProvider: {}, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } } as any, name: 'pay-dev', indexerUri: INDEXER, lang: 'ko', wallet: api },
     { journal: new FileJournalStore(path.join(dir, 'journal'), PW), transferJournal: new FileJournalStore(path.join(dir, 'payments'), PW), liveness: nodeLiveness(), locks: memoryLocks(), password: () => 'Device-Store-Pass#2026!x', levelFactory: (n: string) => { let l = levels.get(n); if (!l) levels.set(n, l = new Level(path.join(dir, `level-${n}`))); return l; },
       timing: { waitMs: 45_000, ...(steps.includes('hurry') ? { waitMs: 4_000 } : {}), ...(quick ? { ttlMarginMs: Number(quick.slice(7)) } : {}) } });

@@ -30,7 +30,7 @@ import { otherScope } from '../src/core/decide.ts';
 import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
 import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
-import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
+import { badProviders, mayBalanceSend, ofContract, type ContractProviders } from '../src/providers.ts';
 import { accountText } from '../src/core/account.ts';
 import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultStateExistsError, VaultNetworkError, type KnownNetwork, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
@@ -72,7 +72,7 @@ export type { AutoState } from './autofile.ts';
 export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { CallTxOptions } from './given.ts';
-export type { ContractProviders } from '../src/providers.ts';
+export { onlyBalances, type ContractProviders } from '../src/providers.ts';
 export type { Migrate, VersionOptions } from './version.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
@@ -602,7 +602,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, mine: async (c) => { const request = requestOf(c.circuitId, c.args, c.requestId); return (await listAll(journal)).entries.filter((e) => e.contractAddress.toLowerCase() === c.contractAddress.toLowerCase() && e.privateStateId === (c.privateStateId ?? '') && !otherScope(e, vault.scope) && sameRequest(e, request) !== false).map((e) => e.id); }, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
   const walletTurn = walletLine(env.locks ?? webLocks(), { ttlMs: config.ttlSeconds * 1000 }); // I171
-  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn };
+  /** I460: the wallet connector pays: its balancing sends nothing. */ const paid = typeof (opts.wallet as { balanceUnsealedTransaction?: unknown } | undefined)?.balanceUnsealedTransaction === 'function' || !mayBalanceSend(given.walletProvider);
+  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn, onlyBalances: paid };
   /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. began: when it was begun, if that is known (I192). */
   const timing = async (late = false) => { const { inspect } = env.sdk ?? await loadSdk(); return timed(REAL_CLOCK, inspect, config.ttlSeconds, late, await Promise.resolve(chain.identity?.()).then((x) => behindOf(x?.time, Date.now()), () => 0)); }; // (I365)
   const lined = (began?: ReturnType<typeof timing>) => inLine(given.walletProvider, walletTurn, (stage, cancel) => {
