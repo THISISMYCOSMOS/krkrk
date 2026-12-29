@@ -6,7 +6,7 @@
 //  - the data that is here is not touched. Is it by then what the request was made on again, the request is saved as ever;
 //  - what the request made is put aside FIRST, in a record of the vault, and is not thrown away: when the contract refuses a later request, the person may go
 //    on with it instead, and back again (other()). undoChange() is the app's; this is the person's.
-import { keyOf, type EntryInfo, type SettleResult } from '../src/browser.ts';
+import { CallNotStoredError, keyOf, PendingCallError, type EntryInfo, type SettleResult } from '../src/browser.ts';
 import type { JournalEntry, JournalStore } from '../src/core/types.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { ABSENT, H, OPAQUE } from '../vault/hash.ts';
@@ -47,6 +47,9 @@ export interface ClosingGuard {
 }
 /** The person's: 'conflict' and 'undecidable', except what the guard says is broken ('stopped'). */
 export const forPerson = (r: Pick<SettleResult, 'outcome' | 'reason'> | undefined): boolean => (r?.outcome === 'conflict' || r?.outcome === 'undecidable') && r.reason !== 'invariant';
+
+/** How the request stands that a press ended with, of whichever guard: what forPerson() is asked of (I471: "OK" is beside the sentence on every press that says it). */
+export const settledOf = (e: unknown): SettleResult | undefined => (e instanceof PendingCallError ? e.settled : e instanceof CallNotStoredError && e.entry?.key ? { key: e.entry.key, entry: e.entry, outcome: e.outcome, reason: e.reason, detail: e.detail } as SettleResult : undefined);
 
 export function createClosing(d: ClosingDeps) {
   const change = (key: string, fn: (l: Aside[]) => Aside[]) => d.vault.record<Closed>('closed', (c) => ({ v: 1, by: { ...c?.by, [key]: fn(c?.by[key] ?? []) } }));

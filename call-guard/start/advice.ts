@@ -690,12 +690,17 @@ export const SAY = {
   },
   /** I424: it was in the backup, and this device has not sent it. */
   deployCarried: {
-    ko: '백업에 있던 배포가 나갔는지는 알 수 없고, 아직 체인에는 보이지 않아요. 계속하려면 이 기기에서 배포를 다시 눌러 주세요. 새로 만들지 않고 그 배포를 이어서 보내요.',
-    en: 'It is not known whether the deployment in the backup went out, and it is not on the chain yet. To go on, press deploy again on this device; that same deployment is sent on, and no new one is made.',
+    ko: '백업에 있던 배포가 나갔는지는 알 수 없고, 아직 체인에는 보이지 않아요. 계속하려면 이 기기에서 그때와 똑같은 내용으로 배포를 다시 눌러 주세요. 새로 만들지 않고 그 배포를 이어서 보내요.',
+    en: 'It is not known whether the deployment in the backup went out, and it is not on the chain yet. To go on, press deploy again on this device with the same details as then; that same deployment is sent on, and no new one is made.',
   },
   deployHandOverRefused: {
-    ko: '지갑이 잠겨 있거나 승인하지 않아서, 앞서 누른 배포가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 배포를 다시 눌러 주세요. 새로 만들지 않고 그 배포를 이어서 보내요.',
-    en: 'The wallet is locked or did not approve, so the deployment you started before is not on the chain yet. To go on, open your wallet and press deploy again; that same deployment is sent on, and no new one is made.',
+    ko: '지갑이 잠겨 있거나 승인하지 않아서, 앞서 누른 배포가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 그때와 똑같은 내용으로 배포를 다시 눌러 주세요. 새로 만들지 않고 그 배포를 이어서 보내요.',
+    en: 'The wallet is locked or did not approve, so the deployment you started before is not on the chain yet. To go on, open your wallet and press deploy again with the same details as then; that same deployment is sent on, and no new one is made.',
+  },
+  /** I470: one of those two waits, and another deployment was pressed (or nobody can tell whether it is the same). */
+  deployWaits: {
+    ko: '앞서 시작한 배포가 아직 끝나지 않았고, 방금 누른 배포는 그것과 내용이 다르거나 같은지 알 수 없어서 보내지 않았어요. 앞의 배포를 이어 가려면 그때와 똑같은 내용으로 다시 눌러 주세요. 다른 내용으로 배포하려면 앞의 배포가 정해진 뒤에(길어도 {min}분쯤, {at}까지) 눌러 주세요.',
+    en: 'The deployment you started before is not finished, and the one you pressed now is different from it, or it cannot be told whether it is the same, so this one was not sent. To go on with the earlier one, press deploy with the same details as then. To deploy with other details, press again once the earlier one is settled (about {min} minutes at most, until {at}).',
   },
   deployOpen: {
     ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
@@ -1613,6 +1618,7 @@ export const authorityAdvice = (code: AdviceCode, c: AdviceContext): Advice => s
 /** What is known of one deployment: its settle result, and whether a later deploy() already went past it (a refused one). */
 export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean }
 /** A sentence about a deployment, with its address where it names one. */
+export const deploymentWaits = (c: AdviceContext, minutes?: number): Advice => { const a = saying(show('previous-call-open', c), 'deployWaits', c); return { ...a, text: inMinutes(a.text, minutes ?? c.minutes ?? 12) }; };
 export const deploymentAdvice = (code: AdviceCode, c: AdviceContext, address = '', what?: keyof typeof SAY): Advice => {
   const a = code === 'checking' || code === 'previous-call-open' ? auto(code, c) : show(code, c);
   return { ...a, text: (what ? SAY[what][c.lang] : a.text).replaceAll('{address}', address) };

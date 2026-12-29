@@ -4,7 +4,7 @@
 import { again, listAll } from '../src/core/again.ts';
 import { JournalUnreadableError, keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { otherScope } from '../src/core/decide.ts';
-import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type Carried, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
@@ -157,14 +157,14 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   for (const k of first?.told.values() ?? []) landed.add(k);
 
   // I64: the deployments too are read before the vault: one that lands in between is then in both, never in neither
-  const deployments: JournalEntry[] = [];
+  const deployments: Carried[] = [];
   if (o.deploys && !o.keys) {
     let jl: Awaited<ReturnType<JournalStore['list']>>;
     try { jl = await listAll(o.deploys); } catch { jl = { entries: [], unreadable: [{ key: 'deployments', error: '', retry: true }] }; }
     for (const u of jl.unreadable) skipped.push({ key: u.key, reason: 'busy', ...(u.retry ? { retry: true } : { deployment: 'unreadable' }) });
-    for (const { req: _req, ...e } of jl.entries) {
+    for (const { req, ...e } of jl.entries) {
       if (e.scope !== scope) continue; // another account's: in that account's backups
-      const x: JournalEntry = { ...e, contractAddress: e.contractAddress.toLowerCase() };
+      const x: Carried = { ...e, contractAddress: e.contractAddress.toLowerCase(), ...(req === undefined ? {} : { asked: req }) };
       if (x.landed !== undefined) { delete x.nextPrivateState; delete x.tx; delete x.carriedTx; }
       if (!deploymentFault(x, scope, network.genesis)) deployments.push(x);
       else skipped.push({ key: e.key, reason: 'busy', deployment: normGenesis(e.network) !== network.genesis ? 'other-network' : 'open' });

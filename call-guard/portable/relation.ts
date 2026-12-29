@@ -69,10 +69,10 @@ export function position(d: PortMeta, b: PortMeta): Exclude<Relation, 'same' | '
 
 /**
  * The values of m, the present one first, as far back as each step is known: the number of the point, the beginning of the hash, whether only the app's version made it of the one before (I234), and whether
- * no request made it (I446): the app wrote it (appStep()) or removed it, a press only prepared it, or it went back to a point of the other side.
+ * no request made it (I446): the app wrote it (appStep()) or removed it (a request can remove it too, and its step has the id: I472), a press only prepared it, or it went back to a point of the other side.
  */
 const valuesOf = (m: PortMeta): { n: number; hash: string; step: string; converted: boolean; written: boolean }[] => {
-  const of = (n: number, step: string) => { const [hash, kind, more] = step.split(' '); return { n, hash, step, converted: / version \d+ \d+$/.test(step), written: hash === 'absent' || (more !== undefined && ['app', 'patch', 'version', 'back'].includes(kind)) }; };
+  const of = (n: number, step: string) => { const [hash, kind, more] = step.split(' '); return { n, hash, step, converted: / version \d+ \d+$/.test(step), written: (hash === 'absent' && !kind) || (more !== undefined && ['app', 'patch', 'version', 'back'].includes(kind)) }; };
   const out = [of(m.generation, stepHere(m) ?? stepOf(m.stateHash, ''))];
   for (const x of m.past ?? []) { const i = x.indexOf(' '), n = Number(x.slice(0, i)); const last = out.at(-1)!; if (last.step.includes(' back ') ? n >= last.n : n !== last.n - 1) break; out.push(of(n, x.slice(i + 1))); } // (the point it went back to can have a lower number, and nothing lies between: I447)
   return out;

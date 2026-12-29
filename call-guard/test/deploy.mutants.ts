@@ -129,7 +129,7 @@ const MUTATIONS: Mutation[] = [
     "  if (landed !== undefined && (x.nextPrivateState !== undefined || x.tx !== undefined)) return", "  if (false) return"),
   // ---- I65: what is said
   one('D44', 'I65', "체인에 보이기 전에 주소를 배포된 계약으로 줌", S,
-    "return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}) };", "return { ok: false, ...adviceForDeployError(error, ctx, address), error, contractAddress: address };"),
+    "return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}), ...ending(settledOf(error)) };", "return { ok: false, ...adviceForDeployError(error, ctx, address), error, contractAddress: address, ...ending(settledOf(error)) };"),
   one('D45', 'I65', "끝나지 않은 배포의 주소에 join() 하면 midnight-js가 틀린 키를 만들어 저장함", X,
     "try { const r = await deploys.before(spec.contractAddress); return r && { ok: false, ...r }; }", "try { return null; }"),
   one('D46', 'I65', "결과를 돌려주기 전에 알렸다고 적음 (그 사이 끊기면 아무도 모름)", G,

@@ -20,15 +20,15 @@ import type { Press, ToldLog } from '../src/told.ts';
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { badProviders, ofContract } from '../src/providers.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
-import { ABSENT, H, type LockManagerLike, type Vault } from '../vault/index.ts';
+import { ABSENT, H, OPAQUE, type LockManagerLike, type Vault } from '../vault/index.ts';
 import type { WalletTurn } from './wallet.ts';
-import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, detailOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, deploymentWaits, detailOf, minutesOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
-import { forPerson, type Closing, type ClosingGuard } from './closing.ts';
+import { forPerson, settledOf, type Closing, type ClosingGuard } from './closing.ts';
 import { unseen } from '../src/guard.ts';
 import { answered } from './soon.ts';
-import { asPressed } from '../src/core/request.ts';
+import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
 import type { AuthorityTools } from './authority.ts';
 import { checkVersion } from './version.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
@@ -118,6 +118,11 @@ class Stopped extends Error { readonly no: No; constructor(no: No) { super('call
 const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
 /** What tells one kind of contract from another in the deployment record. */
 export const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind;
+/**
+ * I470: what a person asked for with deploy(), so that the same can be known again: the entry has a keyed fingerprint of it, as that of a call has (I50). undefined: these values
+ * cannot be told apart. Not in it: the code of the contract (as in a call) and additionalCoinEncPublicKeyMappings.
+ */
+const askedBy = (s: DeploySpec): string | undefined => { const h = H([s.args ?? [], s.initialPrivateState ?? null, s.signingKey ?? null, s.version ?? 0]); return h === OPAQUE ? undefined : h; };
 /** Stands for "something else is stored there": never equal to what a deployment stores, never written. */
 const OTHER = { v: 1, other: true };
 
@@ -298,16 +303,16 @@ export function createDeploys(d: DeployDeps) {
   }
   /**
    * I73: the refused deployment that this press would make once more: the same first private state, code and first ledger, and no other
-   * key asked for. Then this press goes on with that one, so the two can never be two contracts. null: there is none.
+   * key asked for. Then this press goes on with that one, so the two can never be two contracts. null: there is none. waiting (I470): one that waits for its press, instead.
    */
-  async function sameAgain(refused: SettleResult[], journal: JournalStore, spec: DeploySpec, ours: DeploymentState, unproven: unknown): Promise<{ was: JournalEntry; ours: DeploymentState; tx: unknown } | null> {
+  async function sameAgain(refused: SettleResult[], journal: JournalStore, spec: DeploySpec, ours: DeploymentState, unproven: unknown, waiting = false): Promise<{ was: JournalEntry; ours: DeploymentState; tx: unknown } | null> {
     const sdk = d.sdk ?? await d.loadSdk(); if (!sdk.fromBytes) return null;
     for (const r of refused) {
       try {
-        const was = await journal.get(r.key), its = was?.nextPrivateState;
-        if (!was || was.id !== r.entry!.id || !was.refused || was.landed || !was.tx || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
+        const was = await journal.get(r.key), its = was?.nextPrivateState, hex = was?.tx ?? (waiting ? was?.carriedTx : undefined);
+        if (!was || was.id !== r.entry!.id || !!was.refused === waiting || was.landed || !hex || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
         if (('state' in its) !== ('state' in ours) || its.shape !== ours.shape || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
-        const bytes = Uint8Array.from(was.tx.match(/../g)!, (x) => parseInt(x, 16));
+        const bytes = Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
         const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId);
         if (tx) return { was, ours: its, tx };
       } catch { /* not to be told: a new one goes, as when it is another */ }
@@ -322,17 +327,38 @@ export function createDeploys(d: DeployDeps) {
   };
 
   async function run(spec: DeploySpec, journal: JournalStore, begun: { slot: string }, pressed: Press, w?: Waits): Promise<DeployOutcome> {
-    const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), g = guardOf(journal);
+    const began = performance.now(), plain = spec.privateStateId === undefined, id = idOf(spec), asked = askedBy(spec), g = guardOf(journal);
     let address = '', on: string | undefined /* the record this press goes on with (I73) */, ended: unknown; // ended: what last() threw. midnight-js hands on a ProviderFailedError whose cause is a plain Error with its words
     try {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
       await Promise.all(oks); let before = await settle();
-      // I424: this press is the one that a deployment from a backup waits for (or one whose last hand-over the wallet refused): that very one goes, and no new one is made
-      const waits = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && r.outcome === 'pending' && forPress(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
-      if (waits) {
-        const { id: its, contractAddress } = waits.entry!; address = contractAddress; let r: SettleResult | null; sending.add(waits.key); try { r = await g.sendOn(its); } finally { sending.delete(waits.key); }
-        if (r) { tag([r]); await refresh(); if (r.outcome === 'stored') return await given(spec, address, waits.key, journal); return { ...no(adviceForDeployment(factsOf(r), ctx), named('DeploymentOpenError', `the deployment that waited for this press was sent on, and is not settled yet (${r.outcome}${r.reason ? `, ${r.reason}` : ''})`)), ...ending(r) }; }
+      const make = async () => {
+        const build = d.build(ofContract(d.providers, spec.providers), {
+          compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec.initialPrivateState }), ...(spec.args !== undefined ? { args: spec.args } : {}),
+          ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
+          ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
+        }), tx = await (w ? w.or(build) : build); // I343: midnight-js reads the files of the contract here, without a limit
+        const at = tx?.public?.contractAddress; const first = asPressed(tx?.private?.initialPrivateState) /* (a constructor may give the app's own object) */; const ours = { v: 1, signingKey: asPressed(tx?.private?.signingKey), ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
+        if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
+        if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
+        if (plain !== (first === undefined || first === null)) throw named('InvalidArgumentError', plain ? 'the constructor made a private state, but deploy() got no privateStateId to store it under; not sent'
+          : 'the constructor returned no private state: leave out privateStateId and initialPrivateState for a contract without one; not sent');
+        if (!isDeploymentState(ours)) throw named('InvalidArgumentError', 'midnight-js gave no signing key for the new contract; not sent');
+        return { at, ours, unproven: tx.private.unprovenTx as unknown };
+      };
+      let fresh: Awaited<ReturnType<typeof make>> | undefined;
+      // I424, I470: one that came with a backup, or whose last hand-over the wallet refused, waits for its press. Is this the very request, that one goes and no new one is made. Another one does not go beside it, and is told
+      const waits = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && r.outcome === 'pending' && forPress(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
+      let its: SettleResult | undefined;
+      for (const r of waits) {
+        const e = await journal.get(r.key), known = e?.id !== r.entry!.id || sameRequest(e, requestOf(DEPLOYMENT, undefined)) !== false ? undefined : sameRequest(e, requestOf(DEPLOYMENT, undefined, asked)); // (undefined: an entry of an earlier version, or values nobody can compare: then what this press would make is compared with what waits)
+        if (known ?? await sameAgain([r], journal, spec, (fresh ??= await make()).ours, fresh.unproven, true) !== null) { its = r; break; }
+      }
+      if (waits.length && !its) return no({ advice: deploymentWaits(ctx, minutesOf(waits[0])), sendAgain: false }, named('DeploymentOpenError', 'an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent'));
+      if (its) {
+        const { id: its_, contractAddress } = its.entry!; address = contractAddress; let r: SettleResult | null; sending.add(its.key); try { r = await g.sendOn(its_); } finally { sending.delete(its.key); }
+        if (r) { tag([r]); await refresh(); if (r.outcome === 'stored') return await given(spec, address, its.key, journal); return { ...no(adviceForDeployment(factsOf(r), ctx), named('DeploymentOpenError', `the deployment that waited for this press was sent on, and is not settled yet (${r.outcome}${r.reason ? `, ${r.reason}` : ''})`)), ...ending(r) }; }
         address = ''; before = await settle();
       }
       const way = await inTheWay(before, id);
@@ -340,18 +366,8 @@ export function createDeploys(d: DeployDeps) {
       const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === id); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
       const refused = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
 
-      const build = d.build(ofContract(d.providers, spec.providers), {
-        compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec.initialPrivateState }), ...(spec.args !== undefined ? { args: spec.args } : {}),
-        ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
-        ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
-      }), tx = await (w ? w.or(build) : build); // I343: midnight-js reads the files of the contract here, without a limit
-      let at = tx?.public?.contractAddress; const first = asPressed(tx?.private?.initialPrivateState) /* (a constructor may give the app's own object) */; let ours = { v: 1, signingKey: asPressed(tx?.private?.signingKey), ...(plain ? {} : { state: first, ...(spec.version ? { shape: spec.version } : {}) }) } as DeploymentState;
-      if (tx?.era !== undefined && tx.era !== 'v9') throw named('InvalidArgumentError', 'deploy() works with contracts of ledger 9 only; not sent');
-      if (typeof at !== 'string' || !/^[0-9a-f]{64}$/.test(at)) throw named('InvalidArgumentError', 'midnight-js gave no address for the new contract; not sent');
-      if (plain !== (first === undefined || first === null)) throw named('InvalidArgumentError', plain ? 'the constructor made a private state, but deploy() got no privateStateId to store it under; not sent'
-        : 'the constructor returned no private state: leave out privateStateId and initialPrivateState for a contract without one; not sent');
-      if (!isDeploymentState(ours)) throw named('InvalidArgumentError', 'midnight-js gave no signing key for the new contract; not sent');
-      const again = refused.length ? await sameAgain(refused, journal, spec, ours, tx.private.unprovenTx) : null;
+      const { at: at_, ours: ours_, unproven } = fresh ?? await make(); let at = at_, ours = ours_;
+      const again = refused.length ? await sameAgain(refused, journal, spec, ours, unproven) : null;
       if (again) { ours = again.ours; at = again.was.contractAddress; on = again.was.id; seen!.goOn(again.was); }
       const past = new Set(refused.map((r) => r.entry!.id).filter((x) => x !== again?.was.id));
       making.set(begun.slot = scoped(at, id), ours);
@@ -392,7 +408,7 @@ export function createDeploys(d: DeployDeps) {
         if (typeof finalized === 'object' && finalized !== null) { goesPast.set(finalized, past); if (again) goesOn.set(finalized, again.was); }
       };
       address = at;
-      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : tx.private.unprovenTx, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
+      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, ...(asked === undefined ? {} : { requestId: asked }), untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : unproven, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
     } catch (error) {
       if (on) await d.notGone?.(on).catch(() => {});
       if (error instanceof Stopped) return error.no;
@@ -401,7 +417,7 @@ export function createDeploys(d: DeployDeps) {
       if (!address) return notSent(error);
       if (error instanceof CallNotStoredError && error.reason === 'node-refused' && error.entry?.id) refusedAt.set(error.entry.id, performance.now()); // I110
       if (wasRefused(error)) { const e = (error as { refusedEntry?: { id?: string } }).refusedEntry; if (e?.id) refusedAt.set(e.id, performance.now()); }
-      return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}) };
+      return { ok: false, ...adviceForDeployError(error, ctx, address), error, ...((error as { outcome?: string } | null)?.outcome === 'conflict' ? { contractAddress: address } : {}), ...ending(settledOf(error)) };
     }
 
     return given(spec, address, begun.slot, journal);

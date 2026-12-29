@@ -16,7 +16,7 @@
 import { again, listAll } from '../src/core/again.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
@@ -210,6 +210,19 @@ const carriedOnSame = (d: PortMeta, b: PortMeta): Relation => {
   const at = position(d, b);
   return at === 'newer' ? 'same' : at;
 };
+/** What an entry leads to, as a point says it (I472: a request can remove the state, and 'absent' is no hash of a value). */
+const leads = (e: Led): string | undefined => (e.nextPrivateState === null || e.nextPrivateState === undefined ? 'absent' : e.nextHash);
+type Led = Pick<JournalEntry, 'id' | 'nextHash' | 'nextPrivateState'>;
+/** R with the requests that come with b (entry, and the refused ones beside it). data: a private state of the app, no signing key and no record of the start path (that says itself which of the two has all: start/backup.ts). here: this device has an entry there. Pure: test/relation.model.ts holds it against the truth. */
+export function judged(d: PortMeta | null, b: PortMeta, data: boolean, entry: Led | undefined, asides: Led[] = [], here = false): Relation {
+  const r0 = relation(d, b); if (d === null) return r0;
+  const ahead = data && r0 === 'diverged' ? further(d, b) : null; // I411
+  const on = (entry || asides.length) && r0 === 'same' ? carriedOnSame(d, b) : null, r1 = on === 'diverged' && data && addsNothing(d, b) ? 'same' /* I445, I427: the points have other numbers, and this device has nothing else */ : on ?? ahead ?? r0;
+  // I412, I418 (not where one of those requests, or one that came to the same value, was a step of this device)
+  return data && !ahead && entry && !here && r1 === 'older' && nothingSince(d, b) && ![entry, ...asides].some((e) => d.past?.some((x) => x.endsWith(` ${e.id}`) || x.split(' ')[1] === leads(e)?.slice(0, 22))) ? 'newer' : r1;
+}
+/** I384: equal values of two requests: neither side is the other one's past. */
+export const twoOfOne = (d: PortMeta, b: PortMeta): boolean => d.root === b.root && stepHere(d) !== undefined && stepHere(b) !== undefined && !oneStep(d, b) && position(d, b) === 'diverged' && !addsNothing(d, b) && !addsNothing(b, d);
 const SAY: Record<Relation, string> = {
   same: 'the device already holds this state: nothing to write',
   fresh: 'the device holds nothing for this key: the backup is copied (the source device may go on writing: then the two part)',
@@ -307,17 +320,15 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     // again, or two devices parted from one backup) can hold the same hash on another branch: position() is diverged or
     // unknown there, and the carried call would move this device's own history. Same hash + carried entry is carried
     // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
-    const data = slot.kind === 'state' && !slot.privateStateId.startsWith('(') && d !== null, ahead = data && r0 === 'diverged' ? further(d, b) : null; // (I411; a record of the start path says itself which of the two has all: start/backup.ts)
-    const on = calls && r0 === 'same' && d ? carriedOnSame(d, b) : null, r1 = on === 'diverged' && data && addsNothing(d, b) ? 'same' /* I445, I427: the points have other numbers, and this device has nothing else */ : on ?? ahead ?? r0;
-    // I412, I418 (not where one of those requests, or one that came to the same value, was a step of this device)
-    const r: Relation = data && !ahead && entry && !open.has(slot.key) && r1 === 'older' && nothingSince(d, b) && ![entry, ...asides].some((e) => d.past?.some((x) => x.endsWith(` ${e.id}`) || x.split(' ')[1] === e.nextHash?.slice(0, 22))) ? 'newer' : r1;
+    const data = slot.kind === 'state' && !slot.privateStateId.startsWith('(');
+    const r: Relation = judged(d, b, data, entry, asides, open.has(slot.key));
     const still = goesOn(r0), busy = still && !away ? null : busyWhy(slot.key, pair, entry, asides); if (still) { calls = false; asides = []; }
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };
     // I384: an equal value is no word that it was the same request (I167): the id of the call says that. (Of more than 16 steps nobody here knows the first ones: nothing is said)
     if (d && slot.kind === 'state') {
-      const steps = [d.by, ...(d.past ?? [])], beside = (d.past?.length ?? 0) < 16 ? [...asides, ...(entry ? [entry] : [])].filter((e) => e.nextHash === d.stateHash && !steps.some((x) => x?.endsWith(` ${e.id}`))) : [];
-      if (verdict === 'same' && d.root === b.root && stepHere(d) !== undefined && stepHere(b) !== undefined && !oneStep(d, b) && position(d, b) === 'diverged' && !addsNothing(d, b) && !addsNothing(b, d)) row.sideBySide = true;
+      const steps = [d.by, ...(d.past ?? [])], beside = (d.past?.length ?? 0) < 16 ? [...asides, ...(entry ? [entry] : [])].filter((e) => leads(e) === d.stateHash && !steps.some((x) => x?.endsWith(` ${e.id}`))) : [];
+      if (verdict === 'same' && twoOfOne(d, b)) row.sideBySide = true;
       const passed = [...asides, ...(entry ? [entry] : [])].filter((e) => steps.some((x) => x?.endsWith(` ${e.id}`)) || besideOn(pend, slot.key)?.some((x) => x.id === e.id)) /* (I419: or it is beside the slot here as well, and what becomes of it is told here) */; if (verdict === 'older' && passed.length) row.passedHashes = passed.map((e) => e.nextHash!);
       if (verdict === 'older' && beside.length) row.alikeHashes = beside.map((e) => e.nextHash!);
     }
@@ -353,7 +364,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   for (const [key, e] of [...c.carried, ...[...c.asides].filter(([k]) => !c.carried.has(k)).map(([k, l]) => [k, l[0]] as const)]) if (!inPoints.has(key)) rows.push({ key, target: { contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId }, verdict: 'busy', changed: false, detail: 'the backup carries a call for a key it holds no state for: not imported', why: 'no-point' });
   // I64: a deployment whose key this device does not hold is journaled here; the chain decides it as on the device that made it
   const deployed: Deployed[] = [];
-  for (const e of c.deployments) {
+  for (const { asked, ...x } of c.deployments as Carried[]) {
+    const e: JournalEntry = FINGERPRINT.test(asked ?? '') ? { ...x, req: asked } : x; // I470
     const row: ImportRow = { key: `deployment:${e.contractAddress}`, target: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, deployment: true }, verdict: 'carried', changed: false, detail: 'a contract deployment of the source device: it is journaled here and settled from the chain', leadsTo: leadsTo(e), sourceMayContinue: true };
     rows.push(row);
     const busy = (why: ImportWhy, detail: string) => { row.verdict = 'busy'; row.why = why; row.detail = detail; delete row.leadsTo; };
