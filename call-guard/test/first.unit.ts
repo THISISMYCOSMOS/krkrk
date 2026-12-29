@@ -32,7 +32,8 @@ const TABLE: Record<string, First | 'again'> = {
   'changed-elsewhere/otherDevice': 'takeOver', 'changed-elsewhere/apart': 'takeOver', 'changed-elsewhere/otherLost': 'takeOver',
   // of steps, a deployment, a payment, a change of the authority key
   'steps-left': 'again',
-  'did-not-land/deployGone': 'again', 'node-refused/deployNodeRefused': 'again', 'wallet-refused/deployRefused': 'wallet', 'wallet-refused/deployRefusedOrStopped': 'wallet',
+  'did-not-land/deployGone': 'again', 'node-refused/deployNodeRefused': 'again', 'wallet-refused/deployRefused': 'wallet', 'wallet-refused/deployRefusedOrStopped': 'wallet', 'wallet-refused/deployHandOverRefused': 'wallet', // (the same transaction goes again)
+  'checking/deployCarried': 'again', // (the same transaction is sent on)
   'did-not-land/payGone': 'again', 'node-refused/payNodeRefused': 'again', 'wallet-refused/payRefused': 'wallet', 'checking/paySendOn': 'again', // the same transaction is sent on
   'authority-not-replaced': 'again', 'authority-refused': 'person',
 };
