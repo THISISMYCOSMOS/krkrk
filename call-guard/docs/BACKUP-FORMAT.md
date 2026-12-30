@@ -44,7 +44,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 ## 4. 열 때 검사 (어기면 파일 전체 `unreadable`, 바뀐 것 0)
 
 1. 겉: `format`, `v = 2`, 32바이트 `salt`, 봉투 `v = 3`·`kdf`·`it`, 칸 넷 밖의 칸 없음.
-2. 복호화(비밀번호는 친 그대로, 안 되면 NFC, NFD 꼴로. 틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
+2. 복호화(비밀번호는 NFC로, 안 되면 친 그대로, NFD 꼴로. 만들 때는 늘 NFC예요(I590). 틀린 비밀번호·변조는 구별하지 않음), `decode`, 안쪽 `v` = 겉 `v`, 모양.
 3. 계약마다 `export`를 **메모리 임시 저장소**(`memory-level`)에 공식 `importPrivateStates`로 풀어: `imported` = 지움 표시 아닌 점 수, 점의 id마다 값이 있고 `H(값) = stateHash`, 지움 표시 점의 id는 값 없음. 서명 키도 같은 식. 끝나면 `invalidateEncryptionCache()`와 저장소 비우기·닫기(실패해도).
 4. 실린 항목마다: `key = keyOf(주소 소문자, id, source.scope)`, `scope`·`network`가 파일 것, `phase ∈ {submitting, submitted}`, `txIds`(16진수) 있음, `ttl`·`prevHash` 있음, `nextHash = stateHash(nextPrivateState)`, I26 안, 같은 키 항목 하나, S8 표시(`refused`·`slot`·`passedBy`·비지 않은 `passedRefused`) 없음. 점이 없는 키의 항목은 그 키만 `busy`.
 5. `deployments`마다: `circuitId = '(deploy)'`, 소문자 주소, 4와 같은 항목 검사, `nextPrivateState = { v: 1, signingKey, state }`, `req` 없음, 다른 실린 항목과 키가 겹치지 않음. 거절된 배포는 실려도 돼요(주소가 저마다 달라서 같은 상태에 둘이 들어갈 일이 없음). `landed` 표시에는 `nextPrivateState`도 `tx`도 없어야 해요.

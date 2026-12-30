@@ -212,24 +212,22 @@ await assert.rejects(s.get(keyOf('c', 'other')), JournalUnreadableError); assert
 }
 
 // R4 (was README limit): the same password typed on another system arrives in another Unicode form (NFC / NFD). The journal
-// seals with the password as typed, and reads with the other form too. A box that names another key derivation is unreadable by name, never tried.
+// seals under one form of it (I590), and reads with the others too. A box that names another key derivation is unreadable by name, never tried.
 {
   const nfc = '비밀번호를아주길게씁니다é'.normalize('NFC'), nfd = nfc.normalize('NFD'); assert.notEqual(nfc, nfd);
-  const S = await import('../src/seal.ts');
+  const S = await import('../src/seal.ts'), { deriveExact, deriveKeys } = await import('../src/core/seal.ts');
   for (const [made, typed] of [[nfc, nfd], [nfd, nfc], [nfd, nfd]]) {
     const d = tempDir('cg-nf-'); const key = keyOf('c', 'nf');
-    // the box is sealed with the key of the password as typed, alone
     const st0 = new FileJournalStore(d, made); await st0.create({ ...e, key, id: 'n1' });
     const salt = readFileSync(path.join(d, 'salt'), 'utf8').trim(), file = path.join(d, `${key}.entry`);
-    assert.equal(S.decode<any>(await S.unseal(await S.deriveKey(made, salt), readFileSync(file, 'utf8'))).id, 'n1', 'sealed with the password as typed');
-    writeFileSync(file, await S.seal(await S.deriveKey(made, salt), S.encode({ ...e, key, id: 'old' })));
+    assert.equal(S.decode<any>(await S.unseal(await S.deriveKey(made, salt), readFileSync(file, 'utf8'))).id, 'n1', 'the key of call-guard/seal');
+    writeFileSync(file, await S.seal(await deriveExact(made, salt), /* as a version before I590 did */ S.encode({ ...e, key, id: 'old' })));
     const st = new FileJournalStore(d, typed); assert.equal((await st.get(key))?.id, 'old');
     await st.put({ ...e, key, id: 'old', phase: 'submitting' as any }); assert.equal((await new FileJournalStore(d, made).get(key))?.phase, 'submitting', 'and back');
     await assert.rejects(new FileJournalStore(d, `${typed}x`).get(key), (x: any) => x instanceof JournalUnreadableError && x.name === 'JournalUnreadableError');
   }
-  const { deriveKeys } = await import('../src/core/seal.ts');
   assert.deepEqual([(await deriveKeys('correct horse battery', 'ab')).length, (await deriveKeys(nfc, 'ab')).length, (await deriveKeys(nfd, 'ab')).length], [1, 2, 2], 'one key for a password with one form');
-  assert.equal((await deriveKeys('가각간갇갈'.normalize('NFD'), 'ab')).length, 1, 'a form under 12 characters never made a journal');
+  await assert.rejects(deriveKeys('가각간갇갈'.normalize('NFD'), 'ab'), /12 characters/, 'the length is that of the one form');
   // the envelope
   const d = tempDir('cg-env-'); const key = keyOf('c', 'env'); const st = new FileJournalStore(d, 'correct horse battery'); await st.create({ ...e, key, id: 'v1' });
   const file = path.join(d, `${key}.entry`); const good = readFileSync(file, 'utf8');

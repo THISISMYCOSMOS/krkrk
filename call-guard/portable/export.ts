@@ -8,6 +8,7 @@ import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, r
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
+import { passwordForm } from '../src/core/password.ts';
 import { passwordOk } from './staging.ts';
 import { BackupExportError, BackupIncompleteError, ExportOfflineError } from './errors.ts';
 import { pointFields, type PortMeta, type Slot, type VaultPort } from './vault-port.ts';
@@ -105,6 +106,7 @@ const unreadable = (err: unknown): 'unreadable' => {
 
 export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   if (!o || typeof o.password !== 'string' || !o.password) throw new BackupExportError('give the backup password');
+  o = { ...o, password: passwordForm(o.password) }; // I590
   if (!o.vault || !o.journal) throw new BackupExportError('give the vault and the guard\'s journal store');
   if (typeof o.networkId !== 'string' || !o.networkId) throw new BackupExportError('give networkId');
   const kind = o.kind ?? 'backup';

@@ -3,6 +3,7 @@
 // import reports only counts and the official view lists no ids, so states are read out one id at a time. Since 0.2.0 only for an
 // export official.ts does not know. Each use ends with invalidateEncryptionCache() (Level keeps derived keys in a module-wide
 // cache) and the MemoryLevel cleared and closed, also when the work threw.
+import { passwordForm } from '../src/core/password.ts';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 
@@ -27,11 +28,11 @@ export async function withStaging<T>(password: string, fn: (p: Staging) => Promi
   }
 }
 
-/** Does this password meet the policy Level asks of every store and export password (1.5.2)? The official check itself, stopped before a key is derived. */
+/** Does this password, in the form it is written under (I590), meet the policy Level asks of every store and export password (1.5.2)? The official check itself, stopped before a key is derived. */
 export async function passwordOk(password: string): Promise<boolean> {
   const passed = new Error('call-guard: past the password policy');
   const p = levelPrivateStateProvider<string, unknown>({ levelFactory: () => new MemoryLevel<string, string>() as never, midnightDbName: STAGE, accountId: STAGE, privateStoragePasswordProvider: () => { throw passed; } });
-  try { await p.forContract(PROBE).exportPrivateStates({ password }); }
+  try { await p.forContract(PROBE).exportPrivateStates({ password: passwordForm(password) }); }
   catch (err) { if (err === passed) return true; if (((err as Error)?.cause as { name?: unknown } | undefined)?.name === 'PasswordValidationError') return false; throw err; }
   throw new Error('call-guard: the password policy of the private state store could not be asked');
 }

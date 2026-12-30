@@ -202,7 +202,7 @@
   },
   "b.call.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.plain.cut-before": {
@@ -405,7 +405,7 @@
   },
   "b.plain.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.batch.cut-before": {
@@ -609,7 +609,7 @@
   },
   "b.batch.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.deploy.cut-before": {
@@ -812,7 +812,7 @@
   },
   "b.deploy.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.key.cut-before": {
@@ -1015,7 +1015,7 @@
   },
   "b.key.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.pay.cut-before": {
@@ -1218,7 +1218,7 @@
   },
   "b.pay.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.steps.cut-before": {
@@ -1422,7 +1422,7 @@
   },
   "b.steps.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.backup.cut-before": {
@@ -1626,7 +1626,7 @@
   },
   "b.backup.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.restore.cut-before": {
@@ -2032,7 +2032,7 @@
   },
   "b.first.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.recover.cut-before": {
@@ -2236,7 +2236,7 @@
   },
   "b.recover.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.result.cut-before": {
@@ -2440,7 +2440,7 @@
   },
   "b.result.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.cancel.cut-before": {
@@ -2648,7 +2648,7 @@
   },
   "b.cancel.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.docs.cut-before": {
@@ -2854,7 +2854,7 @@
   },
   "b.docs.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "n.call.cut-before": {

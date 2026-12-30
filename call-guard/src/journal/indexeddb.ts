@@ -7,7 +7,8 @@
 // A failed read inside the transaction aborts it: nothing is written.
 import { encode, decode } from '../core/codec.ts';
 import { inTime } from '../core/opening.ts';
-import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
+import { checkPassword } from '../core/password.ts';
+import { deriveKeys, deriveTagKey, isSalt, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
 
 const ENTRIES = 'entries'; const META = 'meta';
@@ -26,7 +27,7 @@ const REOPEN_MS = 2_000;
 
 export class IndexedDbJournalStore implements JournalStore {
   private db!: Promise<IDBDatabase>;
-  /** The typed password's key first (seals), then its other Unicode forms' (read only): deriveKeys. */
+  /** The key that seals first, then those of the password's other Unicode forms (read only): deriveKeys. */
   private k!: Promise<CryptoKey[]>;
   /** I31: the salt the key was derived from, compared with the database's by reopenable(). */
   private salt: string | undefined;
@@ -36,7 +37,7 @@ export class IndexedDbJournalStore implements JournalStore {
   constructor(dbName: string, password: string, idb: IDBFactory = (globalThis as any).indexedDB) {
     this.name = dbName; this.idb = idb;
     if (!idb) throw new Error('call-guard: IndexedDB is not available');
-    if (!password || password.length < 12) throw new Error('journal password must be at least 12 characters');
+    checkPassword(password);
     this.begin = () => {
       this.db = inTime(new Promise<IDBDatabase>((ok, bad) => {
         const r = idb.open(dbName, 1);
@@ -48,7 +49,7 @@ export class IndexedDbJournalStore implements JournalStore {
         const t = db.transaction(META, 'readwrite', { durability: 'strict' } as any);
         const m = t.objectStore(META);
         let salt = await req(m.get('salt')) as string | undefined;
-        if (!salt) { salt = newSalt(); m.add(salt, 'salt'); }
+        if (!isSalt(salt)) { salt = newSalt(); m.put(salt, 'salt'); } // (I591; in one readwrite transaction)
         await done(t).catch(async () => { salt = undefined; });
         if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string | undefined;
         if (salt === undefined) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)

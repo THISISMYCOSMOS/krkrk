@@ -1,8 +1,9 @@
+// (and I591 a salt that is none, I592 one read that failed, I593 a clock that was set back, I594 an entry without an owner: docs/fixes/s1.md)
 // What says that something is over, or there: a worker that ended (I580), a lock from before "the last boot" (I581), a refused request that landed and is gone from the journal (I582),
 // an envelope of another version (I583), the folder a person picked for the backups that comes back empty (I585). docs/fixes/r1.md
 //   node test/keep.unit.ts [part of a name]
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import path from 'node:path';
 import { unseal } from '../src/core/seal.ts';
@@ -10,12 +11,13 @@ import { JournalUnreadableError } from '../src/core/types.ts';
 import { createGuardCore } from '../src/guard.ts';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
-import { nodeLiveness, ownerState, thisOwner } from '../src/lock/owner.ts';
+import { nodeLiveness, ownerAlive, ownerState, thisOwner } from '../src/lock/owner.ts';
+import { fileCopies } from '../start/files.ts';
 import { autoFolder, folderStore, type AutoRecord } from '../start/autofile.ts';
 import { Paper } from './backup-first.fixture.ts';
 import { tempDir } from './tmp.ts';
 
-const only = process.argv[2]; let n = 0; const part = async (name: string, f: () => Promise<void>) => { if (only && !name.includes(only)) return; await f(); n++; console.log(`ok ${name}`); };
+const PW = 'a password of this test'; const only = process.argv[2]; let n = 0; const part = async (name: string, f: () => Promise<void>) => { if (only && !name.includes(only)) return; await f(); n++; console.log(`ok ${name}`); };
 
 await part("I580 a record that names no pid space (undefined, or '' as the locks of the start path write it on macOS and Windows) is read as one of this process's", async () => {
   const { space: _, ...me } = thisOwner(), dead = { ...me, pid: 4_190_000, run: 'x', start: 't1' };
@@ -74,6 +76,55 @@ await part('I582 it is taken off while the page of the other one waits for the c
 await part('I582 an entry that cannot be read is not one that is gone: nothing is decided from it', async () => {
   const w = world(false), [, B] = await w.both(); w.state = { total: 1n }; w.seenAt.set(B, w.mono); w.pass(1_000); const get = w.j.get.bind(w.j); let bad = true; w.j.get = async (k: string) => { if (bad && k.includes('.r.')) throw new Error('EIO'); return get(k); };
   const r = says((await w.guard().reconcile()).filter((x: any) => x.entry?.txIds?.includes(B))); assert.ok(r.every((x) => !/stored|conflict/.test(x)), r.join()); bad = false; assert.equal((await w.entries()).length, 2); assert.ok(says(await w.guard().reconcile()).includes('stored landed-untold'));
+});
+
+await part('I592 a read that fails right before a write: nothing is written, and the refused one that another page took off the list does not come back (no false "both landed")', async () => {
+  for (let bad = 0; bad < 8; bad++) {
+    let answer = () => {}; const w = world(false); await w.guard().press(); w.refuse = false; w.waitMs = 5_000_000; w.wallet = new Promise((r) => { answer = r; }); const pressed = w.guard().press();
+    while (w.sent.length < 2 || !(await w.entries()).some((e) => e.phase === 'submitting' && !e.refused)) await new Promise((r) => setTimeout(r, 2));
+    w.pass(800_000); w.waitMs = 5; await w.guard().reconcile({ wait: false }); assert.deepEqual((await w.entries()).map((e) => e.passedRefused), [[]]);
+    const get = w.j.get.bind(w.j); let no = 0; w.j.get = async (k: string) => { if (no++ === bad) throw new Error('EIO'); return get(k); }; answer(); for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 2)); w.j.get = get;
+    assert.ok((await w.entries()).every((e) => !e.passedRefused?.length), `read ${bad}`); w.state = { total: 1n }; w.seenAt.set(w.sent[1], w.mono); w.pass(1_000); if ((await w.entries()).length) assert.deepEqual(says(await w.guard().reconcile()), ['stored landed-untold'], `read ${bad}`); await pressed;
+  }
+});
+await part('I33, I592 the guard has one place where a journal read that failed is no error, and what it gives there is not "none"', async () => {
+  const text = readFileSync(new URL('../src/guard.ts', import.meta.url), 'utf8'), read = String.raw`journal\.(?:get|list)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
+  const swallowed = [...text.matchAll(new RegExp(`${read}\\)?\\s*\\.catch\\(`, 'g')), ...text.matchAll(new RegExp(`${read};?\\s*\\}\\s*catch[^{]*\\{\\s*(?:\\}|return (?:null|undefined)|\\w+ = (?:null|undefined))`, 'g'))].map((m) => text.slice(text.lastIndexOf('\n', m.index) + 1, m.index).trim());
+  assert.deepEqual(swallowed, ['const glance = async (key: string): Promise<JournalEntry | null | undefined> => { try { return await']); assert.match(text, /const glance = .* catch \{ return undefined; \} \};/);
+});
+
+const entry = (more: object = {}): any => ({ key: 'ab'.repeat(32), id: 'x1', contractAddress: 'c', privateStateId: 'p', circuitId: 'v', phase: 'built', owner: { pid: 1, host: 'elsewhere', run: 'r' }, prevHash: 'h', nextPrivateState: { n: 1n }, createdAt: 'now', updatedAt: new Date().toISOString(), ...more });
+await part('I591 a salt that is no salt (empty, cut, other letters) is as good as none: said for a journal with entries, drawn anew where there are none, and the right password is not called wrong', async () => {
+  const said: string[] = [], hear = (w: any) => { if (w.code === 'CALL_GUARD_NO_SALT') said.push(w.message); }; process.on('warning', hear); const heard = async () => { await new Promise((r) => setTimeout(r, 20)); return said.splice(0).length; };
+  for (const bad of ['', 'ab', 'z'.repeat(64)]) {
+    const dir = tempDir('keep-salt-'), f = path.join(dir, 'salt'); new FileJournalStore(dir, PW); writeFileSync(f, bad); assert.throws(() => FileJournalStore.open(dir, PW, { readOnly: true }), /salt/); await new FileJournalStore(dir, PW).create(entry()); assert.equal(await heard(), 0); assert.match(readFileSync(f, 'utf8'), /^[0-9a-f]{64}$/);
+    const good = readFileSync(f, 'utf8'); writeFileSync(f, bad); const s = new FileJournalStore(dir, PW); assert.equal(await heard(), 1, `"${bad}": not said`); assert.equal((await s.list()).unreadable.length, 1); assert.equal(await s.create(entry({ key: 'cd'.repeat(32), id: 'x2' })), true); assert.equal((await new FileJournalStore(dir, PW).list()).entries.length, 1); assert.equal(await heard(), 0);
+    if (bad) assert.equal(readFileSync(`${f}.damaged`, 'utf8'), bad, 'what was there is gone'); assert.deepEqual(readdirSync(dir).filter((x) => /brk|tmp/.test(x)), []); writeFileSync(f, good); assert.equal((await new FileJournalStore(dir, PW).get(entry().key))?.id, 'x1', 'the salt put back opens it');
+  }
+  process.off('warning', hear);
+});
+await part('I591 second copies whose salt is gone or damaged: that is said, not "another password", nothing is drawn over it, and the salt put back opens them', async () => {
+  const copy: any = { meta: { generation: 1 }, value: { n: 1 } };
+  for (const bad of [undefined, '', 'ab']) {
+    const dir = tempDir('keep-copies-'), f = path.join(dir, 'salt'), harm = () => (bad === undefined ? rmSync(f) : writeFileSync(f, bad)); await fileCopies(dir, PW).ready(); harm(); await fileCopies(dir, PW).put('k', copy); // (nothing kept: a new one)
+    const good = readFileSync(f, 'utf8'); harm(); for (let i = 0; i < 2; i++) await assert.rejects(fileCopies(dir, PW).ready(), (e: any) => e.name === 'CopiesSaltError' && /salt/.test(e.message) && !/another password/.test(e.message)); assert.equal(existsSync(f) ? readFileSync(f, 'utf8') : undefined, bad);
+    writeFileSync(f, good); assert.deepEqual(await fileCopies(dir, PW).get('k'), copy);
+  }
+});
+
+await part('I593 "not written for so long" does not hang on a clock that was set back, or on a time that is none: at most that long after it was first seen', async () => {
+  const MAX = 30 * 60_000, now = Date.now(), at = (ms: number) => new Date(now + ms).toISOString(), o: any = { pid: 1, host: 'elsewhere', run: globalThis.crypto.randomUUID() };
+  for (const [what, time] of [['two hours ahead', at(2 * 3_600_000)], ['no time', 'now'], ['none', undefined]] as const) { const alive = (min: number) => ownerAlive({ ...o, run: `${o.run}${what}` }, time as string, MAX, now + min * 60_000, 5_000 + min * 60_000); assert.deepEqual([0, 29, 31].map(alive), [true, true, false], what); }
+  const old = { ...o, run: `${o.run}old` }; assert.equal(ownerAlive(old, at(-29 * 60_000), MAX, now, 0), true); assert.equal(ownerAlive(old, at(-31 * 60_000), MAX, now, 0), false); // as ever
+  // one that goes on writes a new time, and is another one then
+  assert.equal(ownerAlive({ ...o, run: 'w' }, at(3_600_000), MAX, now, 0), true); assert.equal(ownerAlive({ ...o, run: 'w' }, at(3_601_000), MAX, now, MAX + 1), true);
+  const dir = tempDir('keep-clock-'), j = () => new FileJournalStore(dir, PW, { holdStaleMs: 60 }); writeFileSync(path.join(dir, 'k.hold'), JSON.stringify({ pid: 1, host: 'elsewhere', run: 'x', at: now + 3_600_000 })); assert.equal(await j().hold('k'), null); await new Promise((r) => setTimeout(r, 90)); const free = await j().hold('k'); assert.ok(free, 'a hold from before the clock was set back is there for good'); await free();
+});
+await part('I594 an entry that names no owner is one whose owner nobody can see: it is waited for and then dropped, and no TypeError is called "the chain could not be asked"', async () => {
+  for (const owner of [undefined, null, 'x']) {
+    assert.equal(ownerState(owner as any), 'unknown'); const w = world(false); await w.j.create(entry({ owner, key: 'c', updatedAt: new Date().toISOString() })); const r = await w.guard().reconcile(); assert.deepEqual(r.map((x: any) => x.outcome), ['busy'], JSON.stringify(r.map((x: any) => x.detail)));
+    await w.j.put(entry({ owner, key: 'c', updatedAt: new Date(Date.now() - 31 * 60_000).toISOString() })); assert.deepEqual((await w.guard().reconcile()).map((x: any) => x.outcome), ['dropped']); assert.equal((await w.entries()).length, 0);
+  }
 });
 
 await part('I583 an envelope that names another key derivation is of another version, whatever numbers that one has; one that names none, or ours without its count, is damaged', async () => {

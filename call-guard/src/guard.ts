@@ -1019,10 +1019,16 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const ps = (addr: string) => providers.privateStateProvider.forContract ? providers.privateStateProvider.forContract(addr) : providers.privateStateProvider;
   const iso = () => new Date().toISOString();
 
+  /**
+   * I33 (I592): the one place in the guard where a journal read that failed is no error. undefined: not read, which is not null ("none"). Only for who does the same with "not read" as with
+   * the entry still there: a message that names it, a second copy that reconcile() reports, a claim that then is 'unknown'. (Counted by test/keep.unit.ts.)
+   */
+  const glance = async (key: string): Promise<JournalEntry | null | undefined> => { try { return await journal.get(key); } catch { return undefined; } };
+
   /** Rewrite the entry. The in-memory entry changes only after the write succeeded, so it never claims more than the journal holds (I19). */
   async function update(e: JournalEntry, patch: Partial<JournalEntry>, /** I582: known not to have landed */ struck: readonly string[] = []) {
     if (e.passedRefused?.length && !struck.length) { // another tab may have taken one off the list since e was read: it does not come back with this write
-      const now = (await journal.get(e.key).catch(() => null)); if (now?.id === e.id) struck = e.passedRefused.filter((x) => !now.passedRefused?.includes(x));
+      const now = await journal.get(e.key); /* I592: not read: nothing is written either, as when the write fails; the list as it was would name a call that never landed */ if (now?.id === e.id) struck = e.passedRefused.filter((x) => !now.passedRefused?.includes(x));
     }
     const next = { ...e, ...patch, updatedAt: iso() }; if (struck.length && next.passedRefused) next.passedRefused = next.passedRefused.filter((x) => !struck.includes(x));
     checkTransition(e, next, struck);
@@ -1238,9 +1244,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const lostHold = (where: string): Settled => ({ outcome: 'busy', detail: `${LOST} ${where}: nothing written, nothing removed (I34); reconcile() later`, journal: 'unknown' });
   /** I34 after a save: the entry is left to the process that holds the key now. 'kept' only if it reads back with this id (I31). */
   async function leftToHolder(e: JournalEntry): Promise<{ journal: JournalState; note: string }> {
-    let back: JournalEntry | null = null; try { back = await journal.get(e.key); } catch { back = null; }
-    const gone = back !== null && back.id === e.id ? await afterRestart(e) : null; // I31 (REPORT §2 마)
-    const left: JournalState = back !== null && back.id === e.id && gone === null ? 'kept' : 'unknown'; checkCleanupClaim(left, back, e.id);
+    const back = await glance(e.key), its = back?.id === e.id;
+    const gone = its ? await afterRestart(e) : null; // I31 (REPORT §2 마)
+    const left: JournalState = its && gone === null ? 'kept' : 'unknown'; checkCleanupClaim(left, back, e.id);
     return { journal: left, note: `; ${LOST} after the save, so its journal entry is left to that process (I34)${left === 'kept' ? ': the entry is kept, the next reconcile() removes it' : gone !== null ? `; ${gone}` : ''}` };
   }
   /** I311: SettleResult.storedHash where the stored value is damaged: no hash looks like it. */
@@ -1418,7 +1424,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * null: the lock was lost before e went (I34, asked right before each remove).
    */
   async function clearMark(e: JournalEntry, held: () => boolean): Promise<{ journal: JournalState; note: string } | null> {
-    const twin = await journal.get(isSideKey(e.key) ? lockKeyOf(e.key) : sideKey(e.key, e.id)).catch(() => null);
+    const twin = await glance(isSideKey(e.key) ? lockKeyOf(e.key) : sideKey(e.key, e.id));
     // I322: for a press of this very request that is on its way since before its person was told. It cannot be written down: the marker stays, and is told once more
     try { await log.keep(e); } catch (err) { return { journal: 'kept', note: `; that it was told could not be written down (${why(err)}), so it stays` }; }
     if (!held()) return null;
@@ -2277,8 +2283,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     }
     if (r === BUSY) {
       poke('busy'); // B1: the holder may leave an entry behind (another tab or process): watch() looks again after offlineMs
-      // I33: the one journal read whose failure is read as "none": it only names the other call in the message.
-      const other = await journal.get(key).catch(() => null), same = other && other.landed === undefined && sameRequest(other, requestOf(options.circuitId, options.args, options.requestId)) === true;
+      const other = await glance(key), same = other && other.landed === undefined && sameRequest(other, requestOf(options.circuitId, options.args, options.requestId)) === true;
       throw Object.assign(new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)'), same ? { sameRequest: true as const } : {});
     }
     return r;
@@ -3429,7 +3434,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     for (const { id } of l) log.told(id); // I322
     return async () => {
       for (const { key, id } of l) {
-        for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await journal.get(k).catch(() => null); if (e?.id === id && toldOf(e)) await log.keep(e).catch(() => {}); } // (I322: written before the lock is asked for: a press of another tab that finds it taken is turned away)
+        for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await glance(k); if (e?.id === id && toldOf(e)) await log.keep(e).catch(() => {}); } // (I322: written before the lock is asked for: a press of another tab that finds it taken is turned away)
         const gone = await retake(lockKeyOf(key), async (held) => { for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await journal.get(k); if (e?.id === id && toldOf(e)) return !!await clearMark(e, held); } return true; }).catch(() => false);
         if (gone !== true) poke('busy');
       }

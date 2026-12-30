@@ -12,9 +12,11 @@
 // Settling (saving or dropping) is done by the DApp itself with guard.reconcile(): only it can open its private-state store.
 // The journal is opened with FileJournalStore.open(dir, pw, { readOnly: true }) (never mkdirs, never writes the salt or a
 // lock) and read with listInfo(): EntryInfo has no nextPrivateState, so no plaintext private state is ever in hand here.
+import { passwordForm } from '../src/core/password.ts';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore, type EntryInfo } from '../src/journal.ts';
+import { saltIn } from '../src/journal/file.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { stuckReason } from '../src/core/invariants.ts';
 import { isLandedMark } from '../src/core/types.ts';
@@ -50,7 +52,7 @@ const pw = process.env.CALL_GUARD_PASSWORD;
 if (!pw) fail(`set CALL_GUARD_PASSWORD to the journal password the DApp uses\n${USAGE}`);
 // --bundle records a short password or a missing folder as a failed check in the bundle (that is what support needs to see).
 const wantBundle = argv.includes('--bundle');
-if (!wantBundle && pw!.length < 12) fail(`CALL_GUARD_PASSWORD is ${pw!.length} characters; journal passwords are at least 12. Use the same password the DApp gives FileJournalStore.`);
+if (!wantBundle && passwordForm(pw!).length < 12) fail(`CALL_GUARD_PASSWORD is ${passwordForm(pw!).length} characters; journal passwords are at least 12. Use the same password the DApp gives FileJournalStore.`);
 if (!wantBundle && (!existsSync(dir!) || !statSync(dir!).isDirectory())) fail(`no journal folder at ${dir} (nothing was created)`);
 
 const short = (s: string | undefined, n = 12) => (s ? `${s.slice(0, n)}…` : '?');
@@ -60,9 +62,9 @@ async function main() {
   const files = readdirSync(dir!).filter((f) => f.endsWith('.entry') && !isEmptyFile(f)); // empty = crash inside create(): none
   let entries: EntryInfo[] = [];
   let unreadable: { key: string; error: string }[] = [];
-  if (!existsSync(path.join(dir!, 'salt'))) {
-    // Without the salt no entry can be decrypted (the read-only open refuses such a folder).
-    unreadable = files.map((f) => ({ key: f.slice(0, -6), error: 'the folder has no salt file, so it cannot be decrypted' }));
+  if (saltIn(path.join(dir!, 'salt')) === null) {
+    // Without the salt, or with one that is damaged, no entry can be decrypted (the read-only open refuses such a folder).
+    unreadable = files.map((f) => ({ key: f.slice(0, -6), error: `the folder has no salt file${existsSync(path.join(dir!, 'salt')) ? ' that is whole' : ''}, so it cannot be decrypted` }));
   } else {
     ({ entries, unreadable } = await FileJournalStore.open(dir!, pw!, { readOnly: true }).listInfo());
   }

@@ -144,7 +144,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.call.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.unit.ts` `[b.call.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.call.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 비공개 상태 없는 호출
 
@@ -183,7 +183,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.plain.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(as an argument: ok) > ok` | `situations.unit.ts` `[b.plain.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.plain.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 묶음
 
@@ -222,7 +222,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.batch.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.unit.ts` `[b.batch.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.batch.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 배포
 
@@ -261,7 +261,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.deploy.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (opened: deployed) > not-sent app-bug` | `situations.unit.ts` `[b.deploy.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: deployed)` | `situations.unit.ts` `[b.deploy.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 관리 키 교체
 
@@ -300,7 +300,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: authority-replaced) > (the write is refused)` | `situations.unit.ts` `[b.key.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 이체
 
@@ -339,7 +339,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking again > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.pay.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok` | `situations.unit.ts` `[b.pay.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.pay.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 여러 단계
 
@@ -378,7 +378,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.steps.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: steps-left) > ok > 1: not-sent app-bug` | `situations.unit.ts` `[b.steps.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.steps.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 백업
 
@@ -417,7 +417,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 복구
 
@@ -495,7 +495,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `network-down > (in time)` | `situations.more.unit.ts` `[b.first.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `joined > ok > app-config` | `situations.more.unit.ts` `[b.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.first.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 다시 맞추기
 
@@ -534,7 +534,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (did-not-land) > ok` | `situations.more.unit.ts` `[b.recover.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (nothing)` | `situations.more.unit.ts` `[b.recover.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 반환값 받기
 
@@ -573,7 +573,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 그만두기
 
@@ -612,7 +612,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (row: not-sent-yet) > (opened: nothing) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 문서 예시 그대로 돌리기
 
@@ -651,7 +651,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.docs.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (told: saved) > ok > not-sent app-bug` | `situations.unit.ts` `[b.docs.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.docs.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### Node 길: 보통 호출
 

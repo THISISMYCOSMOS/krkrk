@@ -6,7 +6,8 @@
 // Encrypted with the same password as the journal, under names that say nothing (HMAC). Not in a backup file: it holds nothing
 // the vault does not, except the one value the app replaced last (kept, I84).
 import { inTime } from '../src/core/opening.ts';
-import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal } from '../src/seal.ts';
+import { deriveKeys, isSalt, unsealAny } from '../src/core/seal.ts';
+import { decode, deriveTagKey, encode, newSalt, seal, tagWith } from '../src/seal.ts';
 import { CopyDamagedError, type CopyStore, type StateCopy } from '../vault/index.ts';
 
 const ROWS = 'copies', META = 'meta', STRICT = { durability: 'strict' } as IDBTransactionOptions;
@@ -20,7 +21,7 @@ export async function whole<T extends { name: string }>(name: string, open: () =
 }
 /** In IndexedDB. Opened at the first use; a database that cannot be opened makes every call throw, which the vault takes as no answer (I333). */
 export function idbCopies(dbName: string, password: string, idb: IDBFactory = (globalThis as any).indexedDB): CopyStore {
-  let opened: Promise<{ db: IDBDatabase; seals: CryptoKey; tag: CryptoKey }> | undefined;
+  let opened: Promise<{ db: IDBDatabase; seals: CryptoKey[]; tag: CryptoKey }> | undefined;
   const open = () => (opened ??= (async () => {
     const db = await inTime(new Promise<IDBDatabase>((ok, bad) => {
       const r = idb.open(dbName, 1);
@@ -30,23 +31,23 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
     db.onclose = () => { opened = undefined; }; db.onversionchange = () => { opened = undefined; db.close(); }; // closed by the browser: opened again at the next use
     const t = db.transaction(META, 'readwrite', STRICT), m = t.objectStore(META);
     let salt = await req(m.get('salt')) as string | undefined; // one readwrite transaction at a time, also across tabs
-    if (!salt) { salt = newSalt(); m.put(salt, 'salt'); }
+    if (!isSalt(salt)) { salt = newSalt(); m.put(salt, 'salt'); }
     await done(t);
-    const [seals, tag] = await Promise.all([deriveKey(password, salt), deriveTagKey(password, salt)]); return { db, seals, tag };
+    const [seals, tag] = await Promise.all([deriveKeys(password, salt), deriveTagKey(password, salt)]); return { db, seals, tag };
   })().catch((e) => { opened = undefined; throw e; }));
   void open().catch(() => {}); // its two keys are drawn while the page starts, not in the way of a restore or a first request (I160)
   const read = async (key: string, suffix: string): Promise<StateCopy | null> => {
     const { db, seals, tag } = await open(), name = await tagWith(tag, key);
     const raw = await req(db.transaction(ROWS).objectStore(ROWS).get(name + suffix));
     if (raw === undefined) return null;
-    return whole(name + suffix, async () => decode<{ name: string; copy: StateCopy }>(await unseal(seals, String(raw)))).then((c) => c.copy);
+    return whole(name + suffix, async () => decode<{ name: string; copy: StateCopy }>(await unsealAny(seals, String(raw)))).then((c) => c.copy);
   };
   return {
     get: (key) => read(key, ''),
     kept: (key) => read(key, '#kept'),
     async put(key, copy, kept) {
       const { db, seals, tag } = await open(), name = await tagWith(tag, key);
-      const box = (n: string, c: StateCopy) => seal(seals, encode({ name: n, copy: c }));
+      const box = (n: string, c: StateCopy) => seal(seals[0], encode({ name: n, copy: c }));
       const [a, b] = await Promise.all([box(name, copy), kept ? box(`${name}#kept`, kept) : undefined]);
       const t = db.transaction(ROWS, 'readwrite', STRICT), s = t.objectStore(ROWS);
       s.put(a, name);

@@ -53,7 +53,8 @@ const fileGone = (its: string): boolean => { try { return fileAt(Number(its.spli
 const threadGone = (o: Partial<Owner>): boolean => { const own = /^w\d+\.(\d+\.\d+\.\d+\.\d+)$/.exec(String(o.thread ?? '')); if (own) return o.pid === process.pid && fileGone(own[1]); const [tid, ticks] = String(o.thread ?? '').split('.'); return LINUX && !!ticks && startOf(`/proc/${o.pid}/task/${tid}/stat`) !== ticks; };
 
 /** 'gone': provably. 'alive': seen. 'unknown': another machine, other pid numbers (I544: a container beside this one, or this one before it was started again: nobody here can tell which), or a worker thread that nothing says has ended (not Linux). */
-export function ownerState(o: Partial<Owner>): 'alive' | 'gone' | 'unknown' {
+export function ownerState(o: Partial<Owner> | null | undefined): 'alive' | 'gone' | 'unknown' {
+  if (!o || typeof o !== 'object') return 'unknown'; // I594: it does not say: another version's, or made by hand
   if (o.host !== HOST) return 'unknown'; // can't see that machine
   if (!sameSpace(o)) return 'unknown'; // its pid is no pid here
   if (o.pid === process.pid) {
@@ -72,9 +73,20 @@ export function ownerState(o: Partial<Owner>): 'alive' | 'gone' | 'unknown' {
 /** ownerState() 'alive' is this very process and thread, not another one that has its pid by now: only Linux says when they started (I263). */
 export const surelyAlive = (o: Partial<Owner>): boolean => LINUX && typeof o.start === 'string' && o.start[0] === 't' && ownerState(o) === 'alive';
 
+/**
+ * I593: has what `seen` stands for (a text that is another one after each write) not been written for `ms`? By the clock of the machine, `at` being the time it carries; and by how long this process has
+ * seen it unchanged, on the clock that nobody sets: a time from before the clock was set back lies ahead, one that is no time says nothing, and both would hold for hours or for good.
+ */
+const SEEN = new Map<string, number>();
+export function unwritten(seen: string, at: number, ms: number, now = Date.now(), mono = performance.now()): boolean {
+  if (now - at > ms) return true;
+  const first = SEEN.get(seen); if (first !== undefined) return mono - first > ms;
+  if (SEEN.size > 1_000) SEEN.clear(); SEEN.set(seen, mono); return false;
+}
+
 /** Is the call that owns a pre-submit entry still running? */
-export function ownerAlive(o: Owner, updatedAt: string, maxBuildMs: number, now = Date.now()): boolean {
-  if (now - new Date(updatedAt).getTime() > maxBuildMs) return false;
+export function ownerAlive(o: Owner, updatedAt: string, maxBuildMs: number, now = Date.now(), mono = performance.now()): boolean {
+  if (unwritten(`${o?.run} ${updatedAt}`, Date.parse(updatedAt), maxBuildMs, now, mono)) return false;
   return ownerState(o) !== 'gone'; // can't see: wait for maxBuildMs
 }
 

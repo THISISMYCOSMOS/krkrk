@@ -14,6 +14,7 @@ import { thisOwner } from '../src/lock/owner.ts';
 import { causesOf } from '../src/core/errors.ts';
 import { BUSY, type Liveness } from '../src/core/types.ts';
 import { passwordOk } from '../portable/index.ts';
+import { passwordForm } from '../src/core/password.ts';
 import type { LockManagerLike, Vault } from '../vault/index.ts';
 import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNeed, type BackupScreen, type BackupStore, type Lang, type StartEnvironment, type StartOptions, type StartSession } from './index.ts';
 import { textOf } from './advice.ts';
@@ -205,7 +206,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   const unusable = (at: string, e: any) => (NOT_OURS.has(e?.code) ? no('cannotWrite', `${at}: ${e.message}`, 'app-config', e) : no('noStorage', `${at}: ${e?.message}`, 'storage-unavailable', e));
   const typed = await valueOf(given);
   if (typeof typed !== 'string' || !typed) throw new Error('call-guard/start/node: password is required (from a secret of this machine)');
-  const password = typed.normalize('NFC'); if (!(await passwordOk(password))) throw no('weakPassword', 'the password is refused by the policy of the official private state store');
+  const password = passwordForm(typed); if (!(await passwordOk(password))) throw no('weakPassword', 'the password is refused by the policy of the official private state store');
   const first = opts.backup !== 'remind', wanted = await valueOf(recoveryCode), code = wanted === undefined || wanted === '' ? undefined : await readCode(wanted);
   if (code === null) throw no('notACode', 'recoveryCode cannot be read');
   if (first && !backupDir && !opts.backupStore && typeof opts.onBackupNeeded !== 'function') throw no('noPlace', 'neither backupDir nor backupStore');

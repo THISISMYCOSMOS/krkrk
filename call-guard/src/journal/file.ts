@@ -23,9 +23,10 @@ import { mkdirSync, readFileSync, renameSync, readdirSync, rmSync, existsSync, o
 import { uptime } from 'node:os';
 import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
-import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
+import { checkPassword } from '../core/password.ts';
+import { deriveKeys, deriveTagKey, isSalt, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
-import { nodeLiveness, ownerState, sameSpace, surelyAlive } from '../lock/owner.ts';
+import { nodeLiveness, ownerState, thisOwner, sameSpace, surelyAlive, unwritten } from '../lock/owner.ts';
 import { beside, changeLock, linkNew, readOrNull, replaceFile } from '../lock/lockfile.ts';
 
 /** fsync a directory so a create/rename/unlink in it survives an OS crash. Platforms that can't (Windows: EISDIR/EPERM on
@@ -55,6 +56,17 @@ function removedNotSynced(err: unknown): unknown {
 }
 
 const uid = () => globalThis.crypto.randomUUID();
+
+/** I591: the salt in this file; null: there is none, or what is there is no salt. */
+export function saltIn(f: string): string | null { const s = readOrNull(f)?.trim(); return isSalt(s) ? s : null; }
+/** Puts a new salt where there is none that counts. false: another process did. keep: what was there stays beside it, as `salt.damaged`. One process at a time takes a damaged one away, never the new one of another. */
+export function makeSalt(f: string, keep: boolean): boolean {
+  for (let i = 0; i < 20; i++) {
+    if (linkNew(f, newSalt(), true)) return true; const seen = readOrNull(f); if (seen === null) continue; if (isSalt(seen.trim())) return false;
+    changeLock(f, seen, (who) => { try { return ownerState(JSON.parse(who)) === 'gone'; } catch { return true; } }, () => JSON.stringify({ ...thisOwner(), n: uid() }), () => (keep && seen ? renameSync(f, `${f}.damaged`) : rmSync(f, { force: true })));
+  }
+  throw new Error(`call-guard: ${f} is damaged and could not be replaced`);
+}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Operation locks (put/remove) are held for milliseconds; one older than this is broken even if its holder can't be checked. */
@@ -89,7 +101,7 @@ export interface FileJournalOptions {
 /** One encrypted file per (contract, private state). See the header for the cross-process rules. */
 export class FileJournalStore implements JournalStore {
   private dir: string;
-  /** The typed password's key first (seals), then its other Unicode forms' (read only): deriveKeys. */
+  /** The key that seals first, then those of the password's other Unicode forms (read only): deriveKeys. */
   private k: Promise<CryptoKey[]>;
   /** I56: tag()'s key, derived once, when it is first asked for. */
   private tagKey: () => Promise<CryptoKey>;
@@ -104,7 +116,7 @@ export class FileJournalStore implements JournalStore {
   static open(dir: string, password: string, opts: FileJournalOptions = {}) { return new FileJournalStore(dir, password, opts); }
 
   constructor(dir: string, password: string, opts: FileJournalOptions = {}) {
-    if (!password || password.length < 12) throw new Error('journal password must be at least 12 characters');
+    checkPassword(password);
     this.dir = dir;
     this.readOnly = !!opts.readOnly;
     const stale = opts.holdStaleMs ?? 30 * 60_000;
@@ -116,14 +128,14 @@ export class FileJournalStore implements JournalStore {
     const saltFile = path.join(dir, 'salt');
     if (this.readOnly) {
       if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`call-guard: no journal folder at ${dir}`);
-      if (!existsSync(saltFile)) throw new Error(`call-guard: the journal folder ${dir} has no salt file, so it cannot be decrypted`);
+      if (saltIn(saltFile) === null) throw new Error(`call-guard: the journal folder ${dir} has no salt file${existsSync(saltFile) ? ' that is whole' : ''}, so it cannot be decrypted`);
     } else {
       mkdirSync(dir, { recursive: true });
       // linked from a complete tmp file: another process never reads a half-written (empty) salt
-      if (!existsSync(saltFile)) {
-        // I563: entries, and still no salt (another process links it before its first entry): they stay as they are, and why nobody can read them is said here: afterwards it looks like a wrong password
+      if (saltIn(saltFile) === null) {
+        // I563, I591 (one that is no salt is as good as none): entries, and still no salt (another process links it before its first entry): they stay as they are, and why nobody can read them is said here: afterwards it looks like a wrong password
         const lost = readdirSync(dir).filter((f) => f.endsWith('.entry')).length;
-        if (linkNew(saltFile, newSalt(), true) && lost) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
+        if (makeSalt(saltFile, lost > 0) && lost) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone or damaged: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
         syncDir(dir);
       }
       this.sweep();
@@ -330,8 +342,8 @@ export class FileJournalStore implements JournalStore {
     const now = Date.now(), who = ownerState(r);
     if (who === 'gone') return true;
     // it may be anywhere between its check and its write: only its end frees this one. One that stood still for hours too, where it is sure that it is there (I263)
-    if (who === 'alive' && (!frozen || surelyAlive(r))) return !surelyAlive(r) && now - r.at > this.holdStaleMs && this.watched(seen);
-    if (now - r.at > staleMs) return true;
+    if (who === 'alive' && (!frozen || surelyAlive(r))) return !surelyAlive(r) && unwritten(seen, r.at, this.holdStaleMs) && this.watched(seen);
+    if (unwritten(seen, r.at, staleMs)) return true;
     return r.host === this.me.host && sameSpace(r) && r.at < now - uptime() * 1000; // taken before the last boot, which says nothing about a lock of another machine (I312), nor of another container: uptime() can be this one's own (I581)
   }
 

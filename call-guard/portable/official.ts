@@ -6,6 +6,8 @@
 // which is the derivation of the box around them (seal.ts deriveKey), so one salt makes one key for the whole file. An export of
 // another layout (the first byte, or `version` inside) is not judged here: it goes to the official import (inner.ts).
 import * as superjson from 'superjson';
+import { passwordForm } from '../src/core/password.ts';
+import { deriveExact } from '../src/core/seal.ts';
 import { deriveKey, newSalt } from '../src/seal.ts';
 import { MAX_STATES, Unreadable, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 
@@ -14,8 +16,8 @@ export interface BackupKey { salt: string; key: CryptoKey }
 /** One derivation per password and salt, however many boxes it opens. */
 export type Keys = (password: string, salt: string) => Promise<CryptoKey>;
 export function keyring(known: ReadonlyArray<BackupKey & { password: string }> = []): Keys {
-  const have = new Map(known.map((k) => [`${k.salt}:${k.password}`, Promise.resolve(k.key)]));
-  return (password, salt) => { const at = `${salt.toLowerCase()}:${password}`; let k = have.get(at); if (!k) have.set(at, k = deriveKey(password, salt)); return k; };
+  const have = new Map(known.map((k) => [`${k.salt}:${passwordForm(k.password)}`, Promise.resolve(k.key)]));
+  return (password, salt) => { const at = `${salt.toLowerCase()}:${password}`; let k = have.get(at); if (!k) have.set(at, k = deriveExact(password, salt)); return k; };
 }
 export const newBackupKey = async (password: string, salt = newSalt()): Promise<BackupKey> => ({ salt, key: await deriveKey(password, salt) });
 

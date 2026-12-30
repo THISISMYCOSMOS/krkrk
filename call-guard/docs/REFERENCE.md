@@ -426,7 +426,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등). 이 기기의 데이터를 다시는 열 수 없으면 `setAside()`도 있어요([START-DETAILS](START-DETAILS.md)).
 - **시작 길에서 가져오는 오류 클래스** (`@proof-kit/call-guard/start`, `/start/node`): `StartError`, `NotSentError`(앱의 `balanceTx`가 "보내지 않았어요"라고 말할 때 던져요. `.`와 `./browser`의 것과 같은 클래스예요), `OldStoreError`(`join()`이 예전 저장소 때문에 멈춘 `error`. `names`, `sure`).
 - **`retryAfterMs`가 짧아졌어요.** 다시 보낼 수 있는 새 호출은 TTL + 여유(TTL 10분이면 12분)가 아니라 길어야 30초 뒤에 다시 보라고 해요.
-- **일지 비밀번호는 NFC·NFD 어느 꼴로 쳐도 열려요.** 친 그대로로 봉하고, 읽을 때만 다른 꼴도 시도해요. 봉투의 판이나 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 다른 판의 봉투라고 하고, 지우지 말라고 해요(I543).
+- **일지 비밀번호는 같은 글자면 어느 유니코드 꼴로 쳐도 열려요(NFC, NFD, 둘이 섞인 것).** NFC로 봉하고 길이도 NFC로 세요. 읽을 때는 친 그대로와 NFD도 시도해요(I590). 봉투의 판이나 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 다른 판의 봉투라고 하고, 지우지 말라고 해요(I543).
 
 ### 0.1.1-rc3 고침(R5): 답하지 않는 지갑
 

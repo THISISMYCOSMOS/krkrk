@@ -2,6 +2,7 @@
 // shared by the export's self-check and the import.
 import { seal, unseal, encode, decode } from '../src/seal.ts';
 import { formOf } from '../src/core/codec.ts';
+import { passwordForms } from '../src/core/password.ts';
 import { keyOf, sideKey, type JournalEntry } from '../src/browser.ts';
 import { FORMAT, VERSION, MAX_STATES, H, Unreadable, parseOuter, checkPayloadShape, deploymentFault, entryFault, requestFault, type BackupPayload, type BackupFile, type PrivateStateExport, type SigningKeyExport } from './format.ts';
 import { withStaging } from './staging.ts';
@@ -19,14 +20,12 @@ export async function sealPayload(payload: BackupPayload, by: string | BackupKey
 export async function openFile(text: unknown, password: string): Promise<BackupPayload> { return (await openBox(text, password)).payload; }
 
 /**
- * openFile, with the password form that opened it. The same letters typed on another system can be other code points
- * (Korean or accented letters: NFC on Windows / Android, NFD from some macOS input). The password is tried as typed first,
- * then in the two normal forms; the inner official exports were sealed with the same form, so the caller goes on with it.
+ * openFile, with the password form that opened it (I590: passwordForms()); the inner official exports were sealed with the same form, so the caller goes on with it.
  */
 export async function openBox(text: unknown, password: string, keys: Keys = keyring()): Promise<{ payload: BackupPayload; password: string; salt: string }> {
   const outer = parseOuter(text);
   let plain: string | undefined, used = password;
-  for (const pw of new Set([password, password.normalize('NFC'), password.normalize('NFD')])) {
+  for (const pw of passwordForms(password)) {
     try { plain = await unseal(await keys(pw, outer.salt), outer.box); used = pw; break; } catch { /* the next form */ }
   }
   if (plain === undefined) throw Object.assign(new Unreadable('wrong password or damaged file'), { why: 'password' as const });

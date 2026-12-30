@@ -491,7 +491,8 @@ const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });
 ```ts
 // recipe: typed-account
 const enter = async (typed) => {
-  const state = stateFrom(typed);                                // 같은 암호면 늘 같은 비밀
+  const text = typed.normalize('NFC');                           // 넣은 글자를 한 꼴로 맞춰요. 자판마다 같은 글자의 바이트가 달라요
+  const state = stateFrom(text);                                 // 같은 암호면 늘 같은 비밀
   const spec = { contractAddress, privateStateId: `account-${publicKeyOf(state)}`, compiledContract };
   const j = await cg.join(spec);
   return j.ok || j.advice.code !== 'state-missing' ? j : cg.joinAsNew(spec, state);

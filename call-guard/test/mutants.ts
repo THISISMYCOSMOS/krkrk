@@ -599,10 +599,10 @@ const MUTATIONS: Mutation[] = [
     alt: [[{ file: G, from: '    try { if (!stateless(e)) await storeNetwork(); }', to: '    try { /* not asked */ }' }]] },
   { id: 'X139', name: 'JournalValueError가 비공개 상태의 키 이름을 문구에 실음', inv: 'I25/I26', patches: [
     { file: 'src/core/codec.ts', from: 'const k = names[i], at = nth(path, i);', to: 'const k = names[i], at = `${path}.${k}`;' }] },
-  { id: 'X140', name: '일지 비밀번호를 친 그대로만 씀 (NFC로 만든 일지가 NFD 입력으로 안 열림)', inv: '일지 비밀번호', patches: [
-    { file: 'src/core/seal.ts', from: "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", to: '[password]' }] },
-  { id: 'X141', name: '일지를 친 그대로가 아니라 NFC로 봉함 (옛 판이 새 항목을 못 엶)', inv: '일지 비밀번호', patches: [
-    { file: 'src/core/seal.ts', from: "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", to: "[...new Set([password.normalize('NFC'), password, password.normalize('NFD')])]" }] },
+  { id: 'X140', name: '일지 비밀번호를 친 그대로만 씀 (NFC로 만든 일지가 NFD 입력으로 안 열림)', inv: '일지 비밀번호', tests: ['test/doors.unit.ts'], patches: [
+    { file: 'src/core/password.ts', from: "[...new Set([passwordForm(typed), typed, typed.normalize('NFD')])]", to: '[typed]' }] },
+  { id: 'X141', name: 'I590: 친 꼴 그대로 봉함', inv: 'I590', tests: ['test/doors.unit.ts'], patches: [
+    { file: 'src/core/seal.ts', from: 'return deriveExact(passwordForm(password), saltHex, iterations);', to: 'return deriveExact(password, saltHex, iterations);' }] },
   { id: 'X142', name: '봉투의 kdf·it 형식 검사 빼기 (다른 방식이라 적힌 상자를 그대로 엶)', inv: 'I6', patches: [
     { file: 'src/core/seal.ts', from: "if (o.kdf !== 'pbkdf2-sha256') throw", to: 'if (false as boolean) throw' }] },
   { id: 'X143', name: '봉투의 반복 횟수를 일지의 횟수와 안 견줌', inv: 'I6', patches: [
@@ -849,7 +849,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X331', name: 'I56: scope 없이 만든 같은 요청을 안 찾음', inv: 'I56/I29', tests: PLAIN_TESTS, patches: [
     { file: G, from: 'await slotOf(contractAddress, privateStateId, request, undefined)', to: 'await slotOf(contractAddress, privateStateId, request, scope)' }] },
   { id: 'X332', name: 'I56: 자리 이름의 열쇠가 비밀번호를 친 꼴마다 다름 (NFC/NFD)', inv: 'I56', tests: PLAIN_TESTS, patches: [
-    { file: 'src/core/seal.ts', from: "new TextEncoder().encode(password.normalize('NFC'))", to: 'new TextEncoder().encode(password)' }] },
+    { file: 'src/core/seal.ts', from: 'new TextEncoder().encode(passwordForm(password))', to: 'new TextEncoder().encode(password)' }] },
   { id: 'X333', name: "I56: resolve('store')가 비공개 상태 없는 호출의 값을 씀", inv: 'I56', tests: PLAIN_TESTS, patches: [
     { file: G, from: '      if (stateless(e)) throw new Error(`call-guard: this call has no private state,', to: '      if (false) throw new Error(`call-guard: this call has no private state,' }] },
   { id: 'X334', name: 'I56: tag() 없는 일지에서 인자의 맨 해시를 이름으로 씀', inv: 'I56', tests: PLAIN_TESTS, patches: [

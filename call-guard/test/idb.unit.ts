@@ -105,7 +105,7 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   console.log('ok ACCEPTANCE-RC3 #7 reopenable(): null / another entry / a deletion in progress (2 s at most) / the database gone (and not made again by looking)');
 }
 
-// R4: as test/journal.unit.ts: the password's other Unicode form opens the entries, sealed as typed; the envelope is checked.
+// R4: as test/journal.unit.ts: the password's other Unicode form opens the entries; the envelope is checked.
 {
   const nfc = '비밀번호를아주길게씁니다é'.normalize('NFC'), nfd = nfc.normalize('NFD'); const k = keyOf('c', 'nf');
   for (const [i, [made, typed]] of [[nfc, nfd], [nfd, nfc]].entries()) {

@@ -491,7 +491,8 @@ const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });
 ```ts
 // recipe: typed-account
 const enter = async (typed) => {
-  const state = stateFrom(typed);                                // the same password always makes the same secret
+  const text = typed.normalize('NFC');                           // one form of the letters: another keyboard gives other bytes for the same ones
+  const state = stateFrom(text);                                 // the same password always makes the same secret
   const spec = { contractAddress, privateStateId: `account-${publicKeyOf(state)}`, compiledContract };
   const j = await cg.join(spec);
   return j.ok || j.advice.code !== 'state-missing' ? j : cg.joinAsNew(spec, state);

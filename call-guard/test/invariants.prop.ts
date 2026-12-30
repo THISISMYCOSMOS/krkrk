@@ -834,7 +834,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       if (cur && cur.id !== e.id) bad(`I9 put over another call's entry (${cur.id} by ${e.id})`);
       if (cur && cur.id === e.id && (RANK[e.phase] < RANK[cur.phase] || (cur.txIds ?? []).some((t) => !e.txIds?.includes(t)) || (cur.ttl && cur.ttl !== e.ttl))) bad(`I12/I13 journal rewrite went back: ${cur.phase}->${e.phase}`);
       if (cur && cur.id === e.id && eraOf(cur) !== eraOf(e)) bad(`I13 the era of entry ${e.id} changed: ${eraOf(cur)} -> ${eraOf(e)}`);
-      if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) bad('I4 submitting without tx ids / TTL');
+      // I596: one that was damaged since is written back as damaged as it was by strike() (I582), which only shortens its passedRefused: refusing that would keep the refused call in the journal for good
+      const struck = !!cur && cur.id === e.id && cur.phase === e.phase && cur.ttl === e.ttl && JSON.stringify(cur.txIds) === JSON.stringify(e.txIds) && (e.passedRefused?.length ?? 0) < (cur.passedRefused?.length ?? 0);
+      if ((e.phase === 'submitting' || e.phase === 'submitted') && (!e.txIds?.length || !e.ttl)) { if (struck) count('I596 a damaged entry, struck'); else bad('I4 submitting without tx ids / TTL'); }
       if (e.landed && !(cur as any)?.landed) {
         const tx = W.byId.get(e.txIds?.[0] ?? ''); count(e.refused ? 'RC3#1 marked: a refused call landed, not told yet' : 'I50 marked: a call landed, not told yet');
         if (!e.refused && (e.refused !== '' || e.tx !== undefined || e.nextPrivateState !== undefined)) bad(`I50 the marker of ${e.id} reads as a refused or open call, or still holds its bytes / private state`);
@@ -2212,6 +2214,8 @@ const B_EXAMPLES: [boolean, Step[], boolean, boolean][] = [
 const M1_CALL = { t: 'call', ps: 'a', delta: 1, fate: 'land', againSec: 1, landSec: 0, lagSec: 0, ttlSec: 30, noTtl: false, multiId: false, node: 'ok', cut: null, sw: null, arg: 'yes', circ: 'x', patch: true, again: 'ok' };
 const M1_EXAMPLES = [[false, [{ t: 'refusedThen', late: true, sec: 0, restart: false, rec: false, x: { ...M1_CALL, fate: 'empty', noTtl: true, arg: '#d' }, y: { ...M1_CALL, lagSec: 60, noTtl: true, patch: false, cut: { kind: 'fail', point: 'hold', nth: 1 } }, z: M1_CALL },
   { t: 'cancel', call: { ...M1_CALL, landSec: -1 }, point: 'build', tab: false, ticks: null, again: false }], false, true],
+  // I596 (seed 1501627555): X was refused, the next call went past it; that one's entry is damaged (no ids), and then X is dropped and taken off its list (I582): the rewrite leaves it as damaged as it was
+  [false, [{ t: 'refusedThen', x: { ...M1_CALL, ps: 'b', noTtl: true }, late: false, sec: 0, restart: false, rec: false, y: { ...M1_CALL, fate: 'failThenLand', arg: '#d' }, z: undefined }, { t: 'damage', ps: 'b', how: 'noIds' }, { t: 'restore', ps: 'a' }], false, true],
   // I570 (FC_SEED=11 FC_RUNS=4000): its landing was told by its own press, and only its entry was left; reconcile() was stopped while it looked at that entry, and promised a 'settled' event
   [false, [{ ...M1_CALL, cut: { kind: 'fail', point: 'remove:before', nth: 1 } }, { t: 'reconcileA', point: 'get', nth: 1 }], false, true]] as unknown as [boolean, Step[], boolean, boolean][];
 await fc.assert(fc.asyncProperty(fc.boolean(), fc.array(stepA, { minLength: 1, maxLength: 30 }), fc.integer({ min: 0, max: 2 }).map((x) => x !== 0), fc.integer({ min: 0, max: 3 }).map((x) => x === 0), fc.boolean(), (f, st, sc, pn, h) => scenario(f, st, sc, pn, false, h)), // (fast-check passes a context as a 5th argument)

@@ -20,6 +20,7 @@ import { inTime } from '../src/core/opening.ts';
 import { isDamaged } from '../src/core/errors.ts';
 import { seal, deriveKey, newSalt, encode, decode } from '../src/seal.ts';
 import { useBuffer } from '../src/core/codec.ts';
+import { passwordForm, passwordForms } from '../src/core/password.ts';
 import { asPressed } from '../src/core/request.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
@@ -44,7 +45,7 @@ type AnyMeta = KeyMeta | ProvisionalMeta;
 const isProv = (m: AnyMeta): m is ProvisionalMeta => (m as ProvisionalMeta).provisional === true;
 const shaped = (m: KeyMeta, n: number | undefined): KeyMeta => { if (n === undefined || (m.shape ?? 0) === n) return m; const { shape: _s, ...o } = m; return n > 0 ? { ...o, shape: n } : o; };
 /** I333: the names of what an answer that is no copy (any more) throws: CopyDamagedError, and WebCrypto's and JSON's own for a CopyStore of the app's. */
-const NO_COPY = new Set(['CopyDamagedError', 'WrongPasswordError', 'OperationError', 'InvalidCharacterError', 'SyntaxError']);
+const NO_COPY = new Set(['CopyDamagedError', 'WrongPasswordError', 'CopiesSaltError', 'OperationError', 'InvalidCharacterError', 'SyntaxError']);
 const strip = (m: KeyMeta): KeyMeta => { const { next: _n, ...rest } = m; return rest; };
 /** I337 (as I313): the value as it is when it is given. What is written takes many steps, and the app may go on with its object meanwhile: the copy, the row and the value would each hold another one. */
 const asGiven = <T>(v: T): T => (v === null || v === undefined || uncarried(v) ? asPressed(v) : decode<T>(encode(v)));
@@ -210,7 +211,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * salt, and where that record is not found midnight-js takes it from there, sees that the password opens the value, and only then writes the record anew. So it is not found.
    */
   let unfound = false, shut = false; /* it did not open in time (I432): asked again, it would take as long again */ const OWN = '__midnight_encryption_metadata__';
-  const anew = async <T>(ask: () => Promise<T>): Promise<T> => { try { return await ask(); } catch (e) { if (shut) throw e; unfound = true; try { return await ask(); } catch { throw e; } finally { unfound = false; } } };
+  /** I590: while the forms of a password are tried, a store that holds nothing yet is not begun (its first record would settle which form it is under). */
+  let probing = false; const EMPTY = new Error('call-guard vault: this store holds nothing yet');
+  const anew = async <T>(ask: () => Promise<T>): Promise<T> => { try { return await ask(); } catch (e) { if (shut || e === EMPTY) throw e; unfound = true; try { return await ask(); } catch { throw e; } finally { unfound = false; } } };
   /** I283: the header as it lay there at the last visit to the store, sealed, and the one that was opened and is ours. midnight-js reads its own record first at each visit: the header comes along, in one go. */
   const HEADER = `${META}:${ROW.header}`; let lies: string | undefined, ours: string | undefined;
   const naming = (make: NonNullable<VaultOptions['levelFactory']>): NonNullable<VaultOptions['levelFactory']> => (db) => {
@@ -222,21 +225,33 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         if (k !== OWN) return get(k, ...a);
         const [own, head] = await sub.getMany([OWN, HEADER]); if (head !== undefined) lies = head; /* (the store of the signing keys has none) */ return unfound ? undefined : own;
       };
+      if (sub.put) { const put = sub.put.bind(sub); sub.put = async (k: unknown, ...a: unknown[]) => { if (probing && k === OWN && !(await sub.keys({ limit: 1 }).all()).length) throw EMPTY; return put(k, ...a); }; }
       sub.open = async (...a: unknown[]) => { const r = await open(...a); try { if (names && !names.has(name)) names.set(name, await sub.keys().all()); } catch { /* a store that lists nothing: export says when it finds nothing */ } return r; };
       return sub;
     };
     const open = async () => { shut = false; await inTime(level.open() as Promise<void>, db, () => { void level.close().catch(() => {}); }, () => { shut = true; }); }; // I432: midnight-js opens it for each visit. (Only what is over IndexedDB: a folder waits for other processes, which may take long)
     return new Proxy(level, { get: (o, k) => (k === 'sublevel' ? sublevel : k === 'open' && level.type === 'browser-level' ? open : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) }); // (what was given stays as it is: it may be the same one each time)
   };
-  // V-I22: the same password can be typed in two forms (Korean or accented letters: NFC, NFD). As it was given first; the other two only where that opens nothing.
-  let form: (p: string) => string = (p) => p, before: typeof form | undefined; // before: until the last changePassword(); the store of the signing keys is changed by a call of its own
+  // V-I22, I590: the same password can be typed in more than one form. A new store is made under one of them (passwordForm); the others open one that the official provider made under what it was given.
+  let form = passwordForm, before: typeof form | undefined; // before: until the last changePassword(); the store of the signing keys is changed by a call of its own
   const password = async () => form(await opts.password());
-  const FORMS = [(p: string) => p, (p: string) => p.normalize('NFC'), (p: string) => p.normalize('NFD')];
-  /** The form this store was made with. Its canary cannot be read with any: the first error, and nothing is written. */
+  const FORMS = [passwordForm, (p: string) => p, (p: string) => p.normalize('NFD')];
+  /** The form this store was made with; gives its canary. That cannot be read with any: the first error, and nothing is written. */
   const findForm = async (): Promise<unknown> => {
-    const typed = await opts.password(), tried = new Set<string>(); let first: unknown;
-    for (const f of FORMS) { if (tried.has(f(typed))) continue; tried.add(f(typed)); form = f; try { return await anew(() => readRow(ROW.canary)); } catch (e) { if (shut) throw e; first ??= e; } }
-    form = FORMS[0]; if (isDamaged(first)) return null; /* I242: it holds nothing; it is written anew, which midnight-js refuses with a wrong key */ throw first;
+    const typed = await opts.password(), forms = passwordForms(typed).map((p) => FORMS.find((f) => f(typed) === p)!), canary = () => anew(() => readRow(ROW.canary)), keys = () => anew(() => whole(lvl.getSigningKey(META)));
+    type Is = { its?: unknown; empty?: true; no?: unknown }; const states: Is[] = [], signs: Is[] = [], has = (x: Is) => 'its' in x;
+    const ask = async (f: typeof form, read: () => Promise<unknown>): Promise<Is> => { form = f; try { return { its: await read() }; } catch (e) { if (shut) throw e; return e === EMPTY ? { empty: true } : { no: e }; } };
+    probing = true;
+    try { // the two stores of one account can lie under two forms, and one of them can be new
+      for (const f of forms) {
+        const s = await ask(f, canary); states.push(s); signs.push(signingMode !== 'include' || (forms.length === 1 && !s.empty) ? { empty: true } : await ask(f, keys));
+        if (states.length === 1 && !('no' in s) && !('no' in signs[0])) break; // the usual case
+      }
+    } finally { probing = false; }
+    const at = states.findIndex(has) >= 0 ? states.findIndex(has) : states[0].empty ? signs.findIndex(has) : -1; form = forms[Math.max(at, 0)];
+    if (at >= 0 && has(states[at])) return states[at].its;
+    if (states[0].empty) { if (at < 0 && 'no' in signs[0]) throw signs[0].no; return canary(); } // new: begun under this form. Not beside signing keys that this password does not open
+    if (isDamaged(states[0].no)) return null; /* I242: it holds nothing; it is written anew, which midnight-js refuses with a wrong key */ throw states[0].no;
   };
   /** A password given for the store as it is now, in the form it was made with. */
   const asStored = (p: PrivateStoragePasswordProvider, was = form): PrivateStoragePasswordProvider => async () => was(await p());
@@ -247,12 +262,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const metaView = lvl.forContract(META);
   const keeps = (what: string, more = '') => new VaultConfigError(`${what}() is not done here: the journal of the requests and the second copies would keep the old password, and a request that is open now could not be read any more. Nothing was changed${more}`);
   const alone = (what: string, o?: { onlyStore?: true }) => { if (o?.onlyStore !== true) throw keeps(what, `. Give { onlyStore: true } where nothing beside this store has its password`); }; // I560
-  /** I562: what an official import opens, with the password in the form given and then the other two (as V-I22). The first error, unless the right form says another one. */
+  /** I562, I590: what an official import opens, in each form: whoever made the file may have given midnight-js any. That it did not open is said before that a form is too short; what the right form says, at once. */
   const inForms = async <O extends { password?: string }, R>(o: O | undefined, go: (o: O | undefined) => Promise<R>): Promise<R> => {
-    let first: any; try { return await go(o); } catch (e) { first = e; } if (first?.name !== 'ExportDecryptionError') throw first;
-    const typed = o?.password ?? await password();
-    for (const p of new Set(FORMS.map((f) => f(typed)))) if (p !== typed) try { return await go({ ...o, password: p } as O); } catch (e: any) { if (e?.name !== 'ExportDecryptionError' && e?.name !== 'ImportPasswordValidationError') throw e; }
-    throw first;
+    const forms = passwordForms(o?.password ?? await opts.password()), no: any[] = []; if (forms.length === 1) return go(o);
+    for (const p of forms) try { return await go({ ...o, password: p } as O); } catch (e: any) { if (e?.name !== 'ExportDecryptionError' && e?.name !== 'ImportPasswordValidationError') throw e; no.push(e); }
+    throw no.find((e) => e.name === 'ExportDecryptionError') ?? no[0];
+  };
+  /** I590: an official export is made under the one form. Without a password it is the store's, which the official provider may have been given in another form, one that alone is long enough. */
+  const inForm = async <O extends { password?: string }, R>(o: O | undefined, go: (o: O | undefined) => Promise<R>): Promise<R> => {
+    if (o?.password !== undefined) return go({ ...o, password: passwordForm(o.password) }); const typed = await opts.password(); if (form(typed) === passwordForm(typed)) return go(o);
+    try { return await go({ ...o, password: passwordForm(typed) } as O); } catch (e: any) { if (e?.cause?.name !== 'PasswordValidationError') throw e; return go(o); }
   };
   /** I242: midnight-js takes a value that is cut short for one of before its encryption, and fails over the JSON of it: damaged like the others. */
   const whole = async <T>(ask: Promise<T>): Promise<T> => { try { return await ask; } catch (e) { throw (e as Error | undefined)?.name === 'SyntaxError' ? Object.assign(new Error('call-guard vault: a stored value is not whole', { cause: e }), { name: 'PrivateStateDecryptionError', reason: 'malformed' }) : e; } };
@@ -658,7 +677,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       clear: async () => { await beforeWrite(); await allExcl(async () => { await assertNetwork(); await tombstoneAll(contractSlots(await readIndex(), addr), () => lv.clear()); }); },
       exportPrivateStates: async (o?: ExportPrivateStatesOptions): Promise<PrivateStateExport> => allShared(async () => {
         for (const slot of contractSlots(await readIndex(), addr)) await keyLock(slot.lock, () => settle(slot));
-        return lv.exportPrivateStates(o);
+        return inForm(o, (x) => lv.exportPrivateStates(x));
       }),
       importPrivateStates: async (d: PrivateStateExport, o?: ImportPrivateStatesOptions): Promise<ImportPrivateStatesResult> => {
         await beforeWrite();
@@ -696,7 +715,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     clearSigningKeys: async () => { await beforeWrite(); await allExcl(async () => { await assertNetwork(); await tombstoneAll(signingSlots(await readIndex()), () => lvl.clearSigningKeys()); }); },
     exportSigningKeys: async (o?: ExportSigningKeysOptions): Promise<SigningKeyExport> => allShared(async () => {
       for (const slot of signingSlots(await readIndex())) await keyLock(slot.lock, () => settle(slot));
-      return lvl.exportSigningKeys(o);
+      return inForm(o, (x) => lvl.exportSigningKeys(x));
     }),
     importSigningKeys: async (d: SigningKeyExport, o?: ImportSigningKeysOptions): Promise<ImportSigningKeysResult> => {
       await beforeWrite();
@@ -961,7 +980,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     },
     archive: async (o) => {
       if (!o || (typeof o.password !== 'string' && typeof o.password !== 'function')) throw new VaultConfigError('archive needs { password } (the backup password, 1.5.2)');
-      const password = typeof o.password === 'function' ? await o.password() : o.password;
+      const password = passwordForm(typeof o.password === 'function' ? await o.password() : o.password);
       const anchor = await readAnchor();
       return allExcl(async () => {
         const h = (await readHeader())!;
@@ -1031,10 +1050,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       header = { ...h, network: cur, networkSince: 'adopted' }; current = cur;
       await writeHeader(header);
     }),
-    changePassword: async (oldP, newP, o) => { alone('changePassword', o); return allExcl(async () => { const r = await lvl.changePassword(asStored(oldP), newP, o); before = form; await findForm().catch(() => {}); return r; }); }, // (the app gives the new one from now on, or it is another vault that reads)
+    changePassword: async (oldP, newP, o) => { alone('changePassword', o); return allExcl(async () => { const r = await lvl.changePassword(asStored(oldP), async () => passwordForm(await newP()), o); before = form; await findForm().catch(() => {}); return r; }); }, // (the app gives the new one from now on, or it is another vault that reads)
     changeSigningKeysPassword: async (oldP, newP, o) => {
       alone('changeSigningKeysPassword', o);
-      if (signingMode === 'include') return allExcl(async () => { const r = await lvl.changeSigningKeysPassword(asStored(oldP, before ?? form), newP, o); before = undefined; return r; });
+      if (signingMode === 'include') return allExcl(async () => { const r = await lvl.changeSigningKeysPassword(asStored(oldP, before ?? form), async () => passwordForm(await newP()), o); before = undefined; return r; });
       const d = delegate as any;
       if (d?.changeSigningKeysPassword) return d.changeSigningKeysPassword(oldP, newP, o);
       return Promise.reject(new VaultSigningKeysOffError('changeSigningKeysPassword'));
