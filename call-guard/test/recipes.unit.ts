@@ -3,6 +3,7 @@
 //   node test/recipes.unit.ts [name of a recipe]
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
+import { createClosing } from '../start/closing.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -88,8 +89,10 @@ await recipe('what-is-here', 'after a restore: what came in, without the records
 await recipe('erase', 'the old value is in no second copy, not what "bring it back" gives, and not in the backup', async (page) => {
   const io = memoryWorld(), me = new Person(io), d = new Device(io), disk = new Map<string, string>(), s = await me.open(d, { more: { copies: memoryCopies(disk) } }), code = await me.ready(s), j = await s.joinAsNew(SPEC, { votes: 0, secret: 'to be erased' }); assert.ok(j.ok); assert.ok((await (j.contract.callTx as any).vote(1n)).ok); await new Promise((y) => setTimeout(y, 3_000));
   const id = SPEC.privateStateId!, kept = () => rawVault(s.vault).keptState(ADDR, id) as Promise<any>; assert.ok([...disk.values()].some((x) => x.includes('to be erased')));
+  // I752: what decisions of the person put aside, of this private state and of another one
+  const w = rawVault(s.vault), closing = createClosing({ vault: w } as any); for (const [x, y] of [[id, 'the side not taken, to be erased'], ['another', 'of another one']]) await closing.aside(ADDR, x, { secret: y }, 0); assert.match(JSON.stringify(await w.record('closed')), /the side not taken/);
   const { erase } = await run(page, 'erase', ['erase'], { cg: s, showCode: async () => {}, ask: async () => null, saveFile: () => {} }), b = await erase(ADDR, id); assert.ok(b.ok, b.advice.code); assert.equal(await erase(ADDR, id), undefined, 'nothing there any more');
-  assert.equal(await s.vault.forContract(ADDR).get(id), null); assert.deepEqual(await kept(), { erased: true }); assert.ok(![...disk.values()].some((x) => x.includes('to be erased'))); s.stop();
+  assert.equal(await s.vault.forContract(ADDR).get(id), null); assert.deepEqual(await kept(), { erased: true }); const left = JSON.stringify(await w.record('closed')); assert.ok(!left.includes('to be erased') && left.includes('of another one'), left); assert.ok(![...disk.values()].some((x) => x.includes('to be erased'))); s.stop();
   const t = await me.open(new Device(io)); await t.restoreBackup(null, code); const k: any = await t.join(SPEC); assert.equal(k.advice?.code, 'state-missing'); t.stop();
 });
 await recipe('passphrase', 'the pieces with the app\'s passphrase: opened again with it, refused with another one, and nothing is changed by that', async (page) => {

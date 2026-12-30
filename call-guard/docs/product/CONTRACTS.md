@@ -69,7 +69,7 @@ interface ProvisionalMeta { v: 2; provisional: true; next: KeyMeta['next'] }   /
 | `.remove(id)` | 1.2.4(`via: 'remove'`), 지움 표시 + 세대 +1 |
 | `.clear()`·`clearAll()` | `…:all`(exclusive). 계약마다 Level `forContract(addr).clear()`(META 안 건드림) + 색인된 키 지움 표시. `clearAll()`은 "vault가 아는(색인의) 계약 전부". Level `clearAll()`은 메타를 지워서 안 부름 |
 | `.exportPrivateStates(o)` | `…:all`(shared) 안에서 그 계약의 색인된 키마다 1.2.5 → Level 것에 위임. 공식 형식 그대로, 계보 없음 |
-| `.importPrivateStates(d, o)` | `…:all`(exclusive) 안에서 ① 그 계약 색인된 키마다 1.2.5 ② Level 것에 그대로 위임(전략·오류·결과 형 공식) ③ 색인된 키마다 `H(S)`를 다시 구해 달라졌으면 같은 계보 `generation + 1`(`warning` 없음, 남의 계보면 1.2.3) ④ 색인에 없던 id는 첫 접근 때 1.2.2. (그때까지 `list()`에 없음). ②–③ 사이 끊김은 다음 접근이 밖 쓰기로 맞춤 |
+| `.importPrivateStates(d, o)` | `…:all`(exclusive) 안에서 ① 그 계약 색인된 키마다 1.2.5 ② Level 것에 그대로 위임(전략·오류·결과 형 공식) ③ 색인된 키마다 `H(S)`를 다시 구해 달라졌으면 같은 계보 `generation + 1`(`warning` 없음, 남의 계보면 1.2.3) ④ 색인에 없던 id도 ②에서 쓰기 전에 색인하고 쓰기를 적어 둬서 `list()`와 백업에 바로 나와요 (I750). 계보는 첫 접근 때 1.2.2. ②–③ 사이 끊김은 다음 접근이 밖 쓰기로 맞춤 |
 | 서명 키 여섯 | 1.4 |
 
 공식 형식으로 들어온 키는 기기마다 새 root라 나중에 기기끼리 portable 판정은 `diverged`예요.

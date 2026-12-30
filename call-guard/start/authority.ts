@@ -25,6 +25,7 @@
 import { elsewhereError } from './othertab.ts';
 import type { Waits } from './waits.ts';
 import type { JournalEntry } from '../src/core/types.ts';
+import type { ChainIdentity } from '../src/chain/indexer.ts';
 import type { Press, ToldLog } from '../src/told.ts';
 import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { NetworkChangedError, stillThere } from '../src/chain/still.ts';
@@ -105,8 +106,8 @@ function sayNotStored(address: string, given: unknown, id = `${address} ${H(give
 export async function putKey(of: Vault, address: string, key: unknown): Promise<void> { const v = of.forApp(); await v.getSigningKey(address as any); await (key === null ? v.removeSigningKey(address as any) : v.setSigningKey(address as any, key as any)); }
 
 /** A key on its way: counter is what the contract had when its transaction was made; ttl (ms) the last time any of them can land. */
-/** since (I250): when the first of txIds was made (ISO). */
-interface Next { v: 1; signingKey: unknown; counter: string; ttl: number; txIds: string[]; since: string }
+/** since (I250, I751): the height of the chain before the first of txIds was made; where the chain did not say one, when that was (ISO, the clock of this device). */
+interface Next { v: 1; signingKey: unknown; counter: string; ttl: number; txIds: string[]; since: number | string }
 const isNext = (x: any): x is Next => x?.v === 1 && x.signingKey !== undefined && typeof x.counter === 'string' && Number.isFinite(x.ttl) && Array.isArray(x.txIds);
 
 export interface AuthorityDeps {
@@ -259,8 +260,8 @@ export function createAuthority(d: AuthorityDeps) {
     } });
     // I330: the chain it is made on, asked beside the first look at the contract
     const waited = w?.take() ?? 0; /** I343: what is not ours, before midnight-js is asked: cancel() ends it as well. */ const or = <T>(p: T | Promise<T>): Promise<T> => Promise.race([Promise.resolve(p), stopped.then((): never => { throw moved ?? new TurnCancelledError(); })]);
-    let there: ReturnType<typeof stillThere> | undefined, moved: NetworkChangedError | undefined, through = false; const began = performance.now(), ident = async () => (typeof d.chain.identity === 'function' ? d.chain.identity() : { network: await d.chain.genesis() });
-    void ident().then((x) => { if (!through) there = stillThere(ident, x, (e) => { if (!given) { moved = e; stop(); } }, undefined, began); }).catch(() => {});
+    let there: ReturnType<typeof stillThere> | undefined, moved: NetworkChangedError | undefined, through = false, height: number | undefined; const began = performance.now(), ident = async () => (typeof d.chain.identity === 'function' ? d.chain.identity() : { network: await d.chain.genesis() });
+    void ident().then((x: ChainIdentity) => { if (Number.isSafeInteger(x.height)) height = x.height; if (!through) there = stillThere(ident, x, (e) => { if (!given) { moved = e; stop(); } }, undefined, began); }).catch(() => {});
     const press = globalThis.crypto.randomUUID(), rowIn = (ms: number, atHold = false) => { quiet(); slow = setTimeout(() => { if (!given && !over) end = d.waits(waits(), atHold); }, ms); (slow as any)?.unref?.(); }; rowIn(Math.max(0, (d.timing.stallMs ?? 60_000) - waited));
     try {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? ({ ...no('authority-checking', false, elsewhereError('the key of this contract is being replaced in another tab')), advice: { ...say('authority-checking'), text: SAY.authorityRunning[ctx.lang] } } as AuthorityOutcome) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
@@ -294,7 +295,7 @@ export function createAuthority(d: AuthorityDeps) {
           let was: { state: unknown } | undefined; const told = (await marks())[at(address, id)];
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted'); if (count !== now.counter) throw why('nobody knows for which count of the contract this was signed; not submitted');
-            mine = await vault.update<Next>(address, id, (is) => { was = { state: is ?? null }; const had = isNext(is) ? is : undefined, w = had && H(had) !== told ? had : undefined; /* (what was told is not looked for again: I531) */ return { v: 1, signingKey: fresh, counter: had && BigInt(had.counter) > now.counter ? had.counter : String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
+            mine = await vault.update<Next>(address, id, (is) => { was = { state: is ?? null }; const had = isNext(is) ? is : undefined, w = had && H(had) !== told ? had : undefined; /* (what was told is not looked for again: I531) */ return { v: 1, signingKey: fresh, counter: had && BigInt(had.counter) > now.counter ? had.counter : String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : height ?? new Date().toISOString() }; }); // I100
             await there?.still(); rowIn(d.timing.stallMs ?? 60_000, true); /* I690: the wallet's row is over, and a file that a person saves can take minutes */ await d.hold?.(address, press); await there?.still(); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)

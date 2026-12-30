@@ -14,7 +14,7 @@ import { landedShown } from '../src/core/decide.ts';
 import { accountText } from '../src/core/account.ts';
 import { settleLeft } from '../src/guard.ts';
 import { asPressed, requestOf, sameName, sameRequest, spellings, type Request } from '../src/core/request.ts';
-import { wasTaken } from '../src/core/types.ts';
+import { isSince, wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { NotNotedError, SAY, otherTabDone, adviceForError, adviceForOutcome, maybeHere, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
@@ -290,7 +290,7 @@ export function createSteps(d: StepsDeps) {
     for (const g of me.run.privateStateId !== undefined ? [] : [...me.lost ?? []].sort((a, b) => Number(!!b.entry?.slot) - Number(!!a.entry?.slot))) {
       const e = g.entry, bytes = e?.txTtl ? undefined /* (I510: as in portable/import.ts) */ : e?.tx ?? e?.carriedTx; if (!e || sameRequest(e, me.call!) !== true) return stop(e ?? { id: g.id, circuitId: me.call!.circuitId }, 'this step was sent before, on another device, and it is not known yet whether it landed; not sent');
       try {
-        await d.open({ phase: 'submitted', id: e.id, contractAddress: me.run.contractAddress, circuitId: e.circuitId, args, ...(requestId === undefined ? {} : { requestId }), txIds: e.txIds!, ttl: e.ttl!, createdAt: e.createdAt, ...(e.pressedAt !== undefined ? { pressedAt: e.pressedAt } : {}), ...(e.era !== undefined ? { era: e.era } : {}), ...(e.result !== undefined ? { result: e.result } : {}), ...(e.fallibleIn ? { fallibleIn: e.fallibleIn } : {}),
+        await d.open({ phase: 'submitted', id: e.id, contractAddress: me.run.contractAddress, circuitId: e.circuitId, args, ...(requestId === undefined ? {} : { requestId }), txIds: e.txIds!, ttl: e.ttl!, createdAt: e.createdAt, ...(isSince(e.since) ? { since: e.since } : {}) /* I751 */, ...(e.pressedAt !== undefined ? { pressedAt: e.pressedAt } : {}), ...(e.era !== undefined ? { era: e.era } : {}), ...(e.result !== undefined ? { result: e.result } : {}), ...(e.fallibleIn ? { fallibleIn: e.fallibleIn } : {}),
           ...(e.refused ? { refused: e.refused, ...(wasTaken(e) ? { taken: true as const } : e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : bytes ? { tx: bytes } : {}), ...(e.slot !== undefined ? { aside: e.passedBy ? { passedBy: e.passedBy } : {} } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}) });
       } catch (error) { return failed(error); }
     }

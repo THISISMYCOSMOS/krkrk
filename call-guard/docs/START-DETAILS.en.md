@@ -401,6 +401,7 @@ for (const { contractAddress, privateStateId } of (await cg.vault.list()).entrie
 ```ts
 // recipe: erase
 async function erase(contractAddress, privateStateId) {
+  await cg.forgetPutAside({ contractAddress, privateStateId });  // values put aside when the person chose one of two sides, or pressed "OK"
   const states = cg.vault.forContract(contractAddress);
   if (await states.get(privateStateId) === null) return;
   await states.set(privateStateId, { erased: true });  // this is now the value that is kept for bringing back
@@ -408,6 +409,8 @@ async function erase(contractAddress, privateStateId) {
   return cg.setUpBackup({ showCode, ask, saveFile });  // writes the backup anew, so that it is not in there either
 }
 ```
+
+`cg.forgetPutAside()` drops the side that was not chosen when the data of two devices had parted, and what a request made that was closed with `acknowledge()`. Up to four such values for each private state stay on this device, to be tried when the contract refuses a request. The data that is stored now is not touched. It cannot be taken back (I752).
 
 **What this does not erase:** backup files downloaded before, what other devices hold, the record of a request that is not finished. When the browser and the disk write over the place it was in is not up to an app. To delete the whole backup in your app's store call `cg.forgetBackup()`.
 

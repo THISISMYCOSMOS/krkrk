@@ -21,6 +21,7 @@ import { otherTabDone, adviceForPayment, adviceForPaymentError, detailOf, minute
 import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
 import { again as reads, listAll } from '../src/core/again.ts';
+import { isSince } from '../src/core/types.ts';
 import { spellings } from '../src/core/request.ts';
 import { forPerson, settledOf, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
@@ -107,7 +108,7 @@ export interface TransferDeps {
 
 /** The record of a payment. going: the one transaction there is for it. done: the id it landed under. also (I404): those that other devices made for this very payment before any of them knew of the others; never sent from here. */
 interface Payment { v: 1; paymentId?: string; outputs?: TransferOutput[]; at: string; going?: Sent; done?: string; also?: Sent[] }
-interface Sent { id: string; tx: string; txIds: string[]; ttl: number; era: string; fallibleIn?: number[] }
+interface Sent { id: string; tx: string; txIds: string[]; ttl: number; era: string; fallibleIn?: number[]; /** I751: JournalEntry.since of its entry: the height before the wallet made it. Absent (a record from before, a reader without heights): Payment.at stands for it. */ since?: number | string }
 const sents = (p: Payment): Sent[] => [...(p.going ? [p.going] : []), ...(p.also ?? [])];
 /**
  * Vault record 'payments', this device's own (no backup has it). gone: the ones that never landed, until the person was told (as I145). unsent: by
@@ -193,11 +194,11 @@ export function createTransfers(d: TransferDeps) {
     try { return await g.reconcile({ deadlineMs: 20_000 }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; }
   }
-  const entryOf = (address: string, p: Payment, x: Sent) => ({ key: keyAt(address), id: x.id, contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, phase: 'submitted', txIds: x.txIds, ttl: new Date(x.ttl).toISOString(), era: x.era, ...(x.fallibleIn ? { fallibleIn: x.fallibleIn } : {}), createdAt: p.at, updatedAt: p.at }) as unknown as JournalEntry;
+  const entryOf = (address: string, p: Payment, x: Sent) => ({ key: keyAt(address), id: x.id, contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, phase: 'submitted', txIds: x.txIds, ttl: new Date(x.ttl).toISOString(), era: x.era, ...(x.fallibleIn ? { fallibleIn: x.fallibleIn } : {}), ...(isSince(x.since) ? { since: x.since } : {}), createdAt: p.at, updatedAt: p.at }) as unknown as JournalEntry;
   /** The record's transaction as an open entry of this device's journal, if it is not one: it came with a backup, or the page died right after the record was written. */
   const enter = async (g: ReturnType<typeof guardOf>, address: string, p: Payment) => {
-    const { id, txIds, ttl, era, fallibleIn } = p.going!;
-    await g.open({ phase: 'submitted', id, contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, args: [], txIds, ttl, era, ...(fallibleIn ? { fallibleIn } : {}), nextPrivateState: MADE, prevPrivateState: null, createdAt: p.at });
+    const { id, txIds, ttl, era, fallibleIn, since } = p.going!;
+    await g.open({ phase: 'submitted', id, contractAddress: address, privateStateId: PAYMENT, circuitId: PAYMENT, args: [], txIds, ttl, era, ...(fallibleIn ? { fallibleIn } : {}), nextPrivateState: MADE, prevPrivateState: null, createdAt: p.at, ...(isSince(since) ? { since } : {}) });
   };
 
   // ---- what a person is told of payments nobody waits for
@@ -308,7 +309,7 @@ export function createTransfers(d: TransferDeps) {
         await vault.update<Payment>(address, PAYMENT, (p) => {
           // cancelled meanwhile, or another device's record came in: that one counts (I183: only what is written here is handed over)
           if (over || H(p) !== H(was)) throw new NotSentError('call-guard/start: this press has ended, or the record of this payment changed; not sent');
-          return on ? p! : { v: 1, paymentId, outputs, at: pressedAt /* I372 */, going: { id: entry.id, tx: info.hex, ...facts.get(f)! } };
+          return on ? p! : { v: 1, paymentId, outputs, at: pressedAt /* I372 */, going: { id: entry.id, tx: info.hex, ...facts.get(f)!, ...(isSince(entry.since) ? { since: entry.since } : {}) } };
         });
       };
       /** The very last thing before the wallet has it. Not written: it does not go, or the next start would say that it never went (and another device's record would count, yields()). */

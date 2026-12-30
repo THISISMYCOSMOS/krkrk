@@ -68,7 +68,7 @@ const MUTATIONS: Mutation[] = [
   one('M33', 'I183', "백업에 실려 온 결제를 말하지 않음", I,
     "...await part(() => transfers.carried())", "...await part(() => transfers.settleAll())"),
   one('M34', 'I183', "결제 기록을 평문 메모에만 둠 (백업에 안 실림)", T,
-    "going: { id: entry.id, tx: info.hex, ...facts.get(f)! }", "going: { id: entry.id, tx: '', ...facts.get(f)! }"),
+    "going: { id: entry.id, tx: info.hex, ...facts.get(f)!, ...(isSince(entry.since) ? { since: entry.since } : {}) }", "going: { id: entry.id, tx: '', ...facts.get(f)! }"),
   one('M35', 'I187', "부를 단계를 일지보다 먼저 적지 않음", I,
     "journal: noted(journal, (e) => steps.begun(e)),", "journal,"),
   one('M36', 'I187', "단계를 못 적어도 보냄", S,

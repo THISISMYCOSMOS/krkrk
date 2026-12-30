@@ -480,7 +480,7 @@ await check('update(): fn throwing writes nothing; two vault instances x 50 upda
 });
 
 // ---------- official export / import delegated, before/after hash comparison
-await check('exportPrivateStates / importPrivateStates: official format both ways; after import, changed keys +1 (no warning), unchanged +0, new ids adopted on first access', async () => {
+await check('exportPrivateStates / importPrivateStates: official format both ways; after import, changed keys +1 (no warning), unchanged +0, new ids are listed at once (I750)', async () => {
   const e = env(); const v = await open(e); const A = v.forContract(ADDR_A);
   await A.set('x', { n: 1n }); await A.set('y', { n: 2n });
   const ex = await A.exportPrivateStates(); assert.deepEqual(Object.keys(ex).sort(), ['encryptedPayload', 'format', 'salt']);
@@ -493,7 +493,7 @@ await check('exportPrivateStates / importPrivateStates: official format both way
   assert.deepEqual(r, { imported: 1, skipped: 0, overwritten: 2 });
   assert.equal((await v.meta(ADDR_A, 'x'))!.generation, gx + 1); assert.equal((await v.meta(ADDR_A, 'y'))!.generation, gy);
   assert.ok(!e.events.some((x) => x.code === 'outside-write'));
-  assert.equal((await v.list()).entries.some((x) => x.privateStateId === 'z'), false, 'new id not listed before first access');
+  assert.equal((await v.list()).entries.some((x) => x.privateStateId === 'z'), true, 'I750: a backup made now has it');
   assert.deepEqual(await A.get('z'), { n: 3n }); assert.equal((await v.meta(ADDR_A, 'z'))!.generation, 1);
 });
 

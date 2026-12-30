@@ -4,7 +4,7 @@
 //
 // The decisions themselves live in core/decide.ts (pure); this file gathers observations and carries out actions.
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
-import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken, neverEntered, bytesUntil } from './core/types.ts';
+import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken, neverEntered, bytesUntil, isSince } from './core/types.ts';
 import { addressOf, keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, canonical, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { JournalNotReadError, listAll } from './core/again.ts';
@@ -377,6 +377,11 @@ export interface OpenSpec {
   req?: string;
   /** Only with phase 'submitted' (I144): when the carried request was made (JournalEntry.createdAt; default now). */
   createdAt?: string;
+  /**
+   * Only with phase 'submitted' (I751): JournalEntry.since of the carried entry, the height (or the ISO time) before its transaction was made. Left out: createdAt stands for it, and that is the clock
+   * of the device it comes from: with one that was more than 30 minutes ahead, a transaction that landed could be taken for one that never did (I250).
+   */
+  since?: number | string;
   /** Only with phase 'submitted' (I372): JournalEntry.pressedAt of the carried entry. */
   pressedAt?: string;
   /**
@@ -3261,6 +3266,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if ((spec.req !== undefined || spec.createdAt !== undefined) && phase !== 'submitted') throw new Error("call-guard: open({ req, createdAt }) are for a carried entry (phase: 'submitted'); nothing journaled, do not submit");
       if (spec.req !== undefined && (spec.args !== undefined || spec.requestId !== undefined || !isFingerprint(spec.req))) throw new Error('call-guard: open({ req }) must be the fingerprint of a journal entry, and not together with args; nothing journaled');
       if (spec.createdAt !== undefined && (typeof spec.createdAt !== 'string' || !Number.isFinite(Date.parse(spec.createdAt)))) throw new Error('call-guard: open({ createdAt }) must be an ISO time; nothing journaled');
+      if (spec.since !== undefined && (phase !== 'submitted' || !isSince(spec.since))) throw new Error("call-guard: open({ since }) is for a carried entry (phase: 'submitted'): the height of the chain before its transaction was made, or an ISO time; nothing journaled"); // I751
       // I151: S8's marks travel with a carried entry, or its double landing would pass in silence on the other device
       const { refused, refusedBy, taken, aside: beside, passedRefused: wentPast } = spec;
       if (taken !== undefined && (taken !== true || refused === undefined || refusedBy !== undefined)) throw new Error('call-guard: open({ taken }) is only for a call the wallet refused; nothing journaled');
@@ -3296,7 +3302,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
           createdAt: spec.createdAt !== undefined ? new Date(spec.createdAt).toISOString() : iso(), updatedAt: iso(),
           ...(phase === 'submitted' && validTtl(spec.pressedAt) ? { pressedAt: new Date(spec.pressedAt!).toISOString() } : {}), // I372
           ...(phase === 'submitting' && Number.isSafeInteger(here.height) ? { since: here.height } : {}), // I250: it goes after this moment, whatever the clock of this device says
-          ...(phase === 'submitted' && spec.createdAt === undefined ? { since: new Date(Math.min(Date.parse(ttl), Date.now()) - 2 * 3_600_000).toISOString() } : {}), // I250: it went at a time nobody named
+          ...(phase === 'submitted' && spec.since !== undefined ? { since: spec.since } : phase === 'submitted' && spec.createdAt === undefined ? { since: new Date(Math.min(Date.parse(ttl), Date.now()) - 2 * 3_600_000).toISOString() } : {}), // I250: it went at a time nobody named
         };
         if (none && next) await bringHere(key, contractAddress, next, held);
         await legacyBlocks(contractAddress, privateStateId, next, known);

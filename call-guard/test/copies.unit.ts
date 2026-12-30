@@ -110,6 +110,34 @@ await check('I670: another page imported and ended before it kept what it replac
   assert.deepEqual(await p.v.open(A, ID), at(1)); assert.deepEqual(await p.v.keptState(A, ID), at(3)); assert.deepEqual(await p.v.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2);
   assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(3));
 });
+// I750: a value is in the index before it is in the store. blind: a store whose names nobody can list, as in a browser (there is no levelFactory there, and nothing is looked through when it opens)
+const blind = (db: any) => new Proxy(db, { get: (o, k) => (k !== 'sublevel' ? (typeof o[k] === 'function' ? o[k].bind(o) : o[k]) : (...a: any[]) => { const s = o.sublevel(...a), keys = s.keys.bind(s); s.keys = (q: any) => { if (!q) throw new Error('lists nothing'); return keys(q); }; return s; }) });
+const pageOn = async (rows: Rows, copies: Map<string, string>, after?: (db: any) => Promise<void>) => {
+  const db: any = new MemoryLevel<string, string>(); for (const [k, v] of rows) await db.put(k, v);
+  const seen = blind(!after ? db : new Proxy(db, { get: (o, k) => (k !== 'sublevel' ? (typeof o[k] === 'function' ? o[k].bind(o) : o[k]) : (...a: any[]) => { const s = o.sublevel(...a), put = s.put.bind(s); s.put = async (...x: any[]) => { await put(...x); await after(o); }; return s; }) }));
+  return createVault({ name: `d${Math.random()}`, accountId: 'acct', password: () => PW, networkId: 'undeployed', signingKeys: 'include', locks: memoryLocks(), levelFactory: () => seen, chain: { genesis: async () => G1, observe: async () => { throw new Error('not used'); } } as any, copies: memoryCopies(copies) });
+};
+await check('I750: an official import of states and signing keys this device never had: all of them are named at once, with a second copy; cut off after any of its writes, the next page of a browser names every one that got there', async () => {
+  const B = 'cd'.repeat(32), C = 'ef'.repeat(32), K2 = { tag: 'schnorr', value: '66'.repeat(32) }, d = new Disk(), from = await d.open(), o = { password: PW }; await from.v.create(B, 'one', at(1)); await from.v.create(B, 'a:b', at(2)); await from.v.setSigningKey(B as any, K1 as any); await from.v.setSigningKey(C as any, K2 as any);
+  const file = await from.v.forContract(B).exportPrivateStates(o), keys = await from.v.exportSigningKeys(o), names = async (v: Vault) => [(await v.list()).entries.map((e) => `${e.contractAddress === B}${e.privateStateId}`).sort(), (await v.listSigningKeys()).sort()];
+  const cuts: [Rows, Map<string, string>][] = []; let on = false; const copies = new Map<string, string>(), v = await pageOn([], copies, async (db) => { if (on) cuts.push([await db.iterator().all(), new Map(copies)]); }); await v.create(A, ID, at(5));
+  for (const app of [v.forApp()]) { on = true; assert.deepEqual(await app.forContract(B).importPrivateStates(file, o), { imported: 2, skipped: 0, overwritten: 0 }); assert.deepEqual(await app.importSigningKeys(keys, o), { imported: 2, skipped: 0, overwritten: 0 }); on = false; }
+  const all = [[`false${ID}`, 'truea:b', 'trueone'], [B, C]]; assert.deepEqual(await names(v), all); assert.equal((await v.held()).length, 5); assert.equal(await v.uncopied(), null);
+  // the whole store is gone: what is there now came from the second copies
+  const back = await pageOn([], copies); assert.deepEqual(await names(back), all); assert.deepEqual(await back.open(B, 'a:b'), at(2)); assert.deepEqual(await back.getSigningKey(C as any), K2);
+  assert.ok(cuts.length > 8); let some = 0; for (const [rows, kept] of cuts) {
+    const q = await pageOn(rows, kept), [states, signing] = await names(q); const there = (await Promise.all(['one', 'a:b'].map(async (id) => (await q.forContract(B).get(id)) !== null))).filter(Boolean).length, signed = (await Promise.all([B, C].map(async (a) => (await q.getSigningKey(a as any)) !== null))).filter(Boolean).length;
+    assert.deepEqual([states.length - 1, signing.length], [there, signed], 'a value is in the store and nobody names it'); if (there === 1 || signed === 1) some++;
+  } assert.ok(some >= 2, 'no cut was in the middle');
+});
+await check('I750: an import that is refused changes nothing: another password, a value that is there already; and one that overwrites a value nobody had named keeps it', async () => {
+  const B = 'cd'.repeat(32), d = new Disk(), from = await d.open(); await from.v.create(B, 'one', at(1)); await from.v.create(B, 'two', at(2)); const file = await from.v.forContract(B).exportPrivateStates({ password: PW });
+  const v = await pageOn([], new Map()); await assert.rejects(v.forContract(B).importPrivateStates(file, { password: 'Another-Unit-Pw-2026!y' }), (e: any) => e.name === 'ExportDecryptionError'); assert.deepEqual((await v.list()).entries, []);
+  await v.create(B, 'two', at(9)); await assert.rejects(v.forContract(B).importPrivateStates(file, { password: PW }), (e: any) => e.name === 'ImportConflictError'); assert.deepEqual((await v.list()).entries.map((e) => e.privateStateId), ['two']); assert.deepEqual(await v.open(B, 'two'), at(9));
+  // written past the vault, as another program does it, into a store that names nothing
+  const db: any = new MemoryLevel<string, string>(), w = await createVault({ name: 'past', accountId: 'acct', password: () => PW, networkId: 'undeployed', signingKeys: 'include', locks: memoryLocks(), levelFactory: () => blind(db), chain: { genesis: async () => G1, observe: async () => { throw new Error('not used'); } } as any, copies: memoryCopies(new Map()) });
+  await (levelPrivateStateProvider<string, any>({ midnightDbName: 'past', accountId: 'acct', privateStoragePasswordProvider: () => PW, levelFactory: () => db }) as any).forContract(B).set('one', at(7)); await w.forContract(B).importPrivateStates(file, { password: PW, conflictStrategy: 'overwrite' }); assert.deepEqual(await w.open(B, 'one'), at(1)); assert.deepEqual(await w.keptState(B, 'one'), at(7));
+});
 await check('I710: what the app removed is put back only where nothing is by then: another tab had put it back, and a request had gone on from there', async () => {
   const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A); await app.create(A, ID, at(1)); await c.remove(ID); let other = false;
   const v = new Proxy(p.v, { get: (o: any, k) => (k === 'signingKeyMeta' ? async (a: string) => { const m = await o.signingKeyMeta(a); if (!other) { other = true; assert.equal(await o.putBack(A, ID), true); await o.update(A, ID, () => at(7), { mustExist: true, keep: true }); } return m; } : o[k]) }) as Vault;
