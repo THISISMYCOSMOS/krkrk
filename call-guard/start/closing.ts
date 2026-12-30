@@ -25,8 +25,8 @@ export interface ClosingDeps {
   /** I234: the number this page works with (a value of a later one is not offered on it), and what brings the stored value to it. */
   shape: (address: string, id: string) => number;
   fit: (address: string, id: string) => Promise<unknown>;
-  /** A request is open on this private state. */
-  open: (address: string, id: string) => Promise<boolean>;
+  /** I710: fn beside no request on this private state, under the lock that one has while it is made. Throws when one is open. */
+  undisturbed: (address: string, id: string, fn: () => Promise<void>) => Promise<void>;
   /** Nothing was ended: said once more. key, id: of its entry. */
   again: (key: string, id: string) => void;
   /** It is over. hash: of the private state it would have led to (I436). */
@@ -80,10 +80,12 @@ export function createClosing(d: ClosingDeps) {
     if (!(await look()).pick) return undefined;
     return async () => {
       try {
-        const { cur, h, shape, pick } = await look(); if (!pick || await d.open(address, id)) return;
-        // aside before it is replaced; both to the end, so that the one offered next is the one that was not tried longest
-        await change(key, (l) => [...l.filter((x) => x.hash !== h && x.hash !== pick.hash).slice(0, KEPT - 2), as(cur, shape), pick]);
-        await d.vault.update(address, id, (x) => { if (H(x) !== h) throw new Error('call-guard/start: the data changed that very moment'); return pick.value; }, { keep: true, shape: pick.shape ?? 0 }); // (kept: undoChange() takes it back)
+        await d.undisturbed(address, id, async () => {
+          const { cur, h, shape, pick } = await look(); if (!pick) return;
+          // aside before it is replaced; both to the end, so that the one offered next is the one that was not tried longest
+          await change(key, (l) => [...l.filter((x) => x.hash !== h && x.hash !== pick.hash).slice(0, KEPT - 2), as(cur, shape), pick]);
+          await d.vault.update(address, id, (x) => { if (H(x) !== h) throw new Error('call-guard/start: the data changed that very moment'); return pick.value; }, { keep: true, shape: pick.shape ?? 0 }); // (kept: undoChange() takes it back)
+        });
         await d.fit(address, id).catch(() => {}); // (else at the next press, which says what is wrong)
       } catch { /* as it was: the next refusal offers it again */ }
     };

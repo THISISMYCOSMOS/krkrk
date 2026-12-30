@@ -657,7 +657,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 ### 앱이 저장된 데이터를 직접 바꿀 때
 
 - `cg.vault`와 `cg.providers`로 쓰는 `set()`은 앱이 읽지 않은 저장된 상태를 덮지 않아요: `VaultUnreadOverwriteError`(`app-bug`)이고 바뀐 것은 없어요. 먼저 `get()`이나 `open()`으로 읽거나 `update()`를 쓰세요. 첫 값은 `joinAsNew()`로만 만드세요.
-- `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 저장된 값을 덮은 공식 가져오기(`importPrivateStates`, `conflictStrategy: 'overwrite'`)도요(I650). 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요. 서명 키를 덮은 가져오기는 되돌리는 함수가 없어요. 앞의 키 하나는 `cg.vault.keptSigningKey(주소)`에 남아요.
+- `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 저장된 값을 덮은 공식 가져오기(`importPrivateStates`, `conflictStrategy: 'overwrite'`)도요(I650). 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요. 바로 그때 다른 탭에서 요청이 시작됐으면 답이 30초까지 걸릴 수 있어요(I710). 서명 키를 덮은 가져오기는 되돌리는 함수가 없어요. 앞의 키 하나는 `cg.vault.keptSigningKey(주소)`에 남아요.
 - **공식 내보내기 파일(`exportPrivateStates`)로 다른 기기에 옮기면** 비공개 상태만 가요. `steps()`를 어디까지 했는지, 결제, 끝나지 않은 요청은 안 들어 있어서, 새 기기는 끝낸 단계를 또 보내요. 기기를 옮길 때는 call-guard의 백업을 쓰세요.
 
 ### "백업됐다"는 말의 뜻

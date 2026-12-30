@@ -146,7 +146,7 @@ const MUTATIONS: Mutation[] = [
   one('V11', 'I234', 'version.unit deployment', "배포의 첫 상태에 번호가 없음", D,
     "...(spec.version ? { shape: spec.version } : {})", ""),
   one('V12', 'I234', 'version.unit code', "예전 탭이 지난 값을 도로 넣음", X,
-    "return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false :", "return open ? false :"),
+    "(await versions.behind(spec.contractAddress, spec.privateStateId!) ? false :", "(false ? false :"),
   one('V13', 'I234', 'version.unit first', "새로 만든 상태에 번호가 없음", X,
     "{ shape: versions.of(spec.contractAddress, spec.privateStateId) }", "{}"),
   one('V15', 'I234', 'version.unit middle', "열린 요청이 끝나기를 기다리지 않음", X,

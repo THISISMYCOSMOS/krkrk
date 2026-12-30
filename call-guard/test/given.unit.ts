@@ -103,6 +103,21 @@ test('I231 it is not sent: the patch stays, is not made twice, and can be taken 
   assert.equal((await state(a.p)).own, secret); const g = (await a.p.s.vault.meta(SPEC.contractAddress, SPEC.privateStateId!))!.generation; await press(); assert.equal((await a.p.s.vault.meta(SPEC.contractAddress, SPEC.privateStateId!))!.generation, g, 'nothing new was stored');
   assert.equal(await a.p.s.undoChange(SPEC), true); assert.deepEqual(await state(a.p), { votes: 0, secret: 's' }); a.p.f.window = undefined; assert.ok((await press()).ok); assert.deepEqual(await state(a.p), { votes: 1, secret: 's', own: secret }); a.w.stop();
 });
+test('I710 the app takes its last change back in the moment a request begins in another tab: what the request put into the private state stays', async () => {
+  for (const at of ['before the patch is stored', 'after it']) {
+    const a = await open(), v = a.p.s.vault.forContract(SPEC.contractAddress); await v.set(SPEC.privateStateId!, { ...await v.get(SPEC.privateStateId!) as any, note: 'n' }); const b = await open(a.w, await a.w.page(a.p.d)), secret = nonce(); let go!: () => void; b.p.f.window = new Promise<void>((r) => { go = r; });
+    // the undo has looked whether a request is open, and has not written yet: now the other tab presses
+    const g = a.p.s.guard as any, was = g.pending; let r: Promise<any> | undefined, reached!: () => void, on: Promise<void> = new Promise((x) => { reached = x; });
+    g.pending = async (...x: unknown[]) => { const l = await was.apply(g, x); if (!r) { r = b.c.callTxWith({ patchState: async (s: any) => { if (at !== 'after it') reached(); return { ...s, own: secret }; } }).reveal(1n) as Promise<any>; if (at === 'after it') void until('the patch is stored', async () => (await state(b.p))?.own === secret, 10_000).then(reached); await on; } return l; };
+    const undone = await a.p.s.undoChange(SPEC); g.pending = was; go(); const q = await r; assert.ok(q.ok, `${at}: ${codeOf(q)}`); assert.deepEqual(await state(b.p), { votes: 1, secret: 's', note: 'n', own: secret }, at); assert.equal(undone, false, at); a.w.stop();
+  }
+});
+test('I710 the same, and the request is with the chain by then: nothing is taken back below it', async () => {
+  const a = await open(), v = a.p.s.vault.forContract(SPEC.contractAddress); await v.set(SPEC.privateStateId!, { ...await v.get(SPEC.privateStateId!) as any, note: 'n' }); const b = await open(a.w, await a.w.page(a.p.d)), g = a.p.s.guard as any, was = g.pending; a.w.later(); let r: any;
+  const press = () => b.c.callTxWith({ patchState: (s) => ({ ...s, own: 'mine' }) }).reveal(1n); g.pending = async (...x: unknown[]) => { const l = await was.apply(g, x); r ??= await press(); return l; };
+  assert.equal(await a.p.s.undoChange(SPEC), false); g.pending = was; assert.equal(r.ok, false); assert.deepEqual(await state(b.p), { votes: 0, secret: 's', note: 'n', own: 'mine' });
+  a.w.later(false); block(a.w.io); for (let i = 0; i < 4 && (await state(b.p)).votes < 1; i++) { await b.p.s.recover(); await wait(5); } assert.deepEqual(await state(b.p), { votes: 1, secret: 's', note: 'n', own: 'mine' }); a.w.stop();
+});
 test('I231 a patch that cannot be used: app-bug, nothing sent, nothing stored, and nothing is left in the way', async () => {
   const a = await open(); let n = 0; const bad: [string, (s: any) => unknown, RegExp][] = [['throws', () => { throw new RangeError('my-secret'); }, /threw RangeError/], ['rejects', async () => { throw new Error('x'); }, /threw Error/], ['nothing', (s) => { s.x = 1; }, /gave nothing back/], ['counts', (s) => ({ ...s, n: ++n }), /on its own result/], ['adds', (s) => ({ ...s, list: [...s.list ?? [], 1] }), /on its own result/], ['a function', (s) => ({ ...s, f: () => 1 }), /patchState\(\)/]];
   for (const [what, patchState, why] of bad) { const r: any = await a.c.callTxWith({ patchState }).reveal(1n); assert.equal(codeOf(r), 'not-sent app-bug', `${what}: ${codeOf(r)}`); assert.match(String(r.error.message), why); assert.ok(!String(r.error.message).includes('my-secret')); assert.deepEqual(await state(a.p), { votes: 0, secret: 's' }, what); }

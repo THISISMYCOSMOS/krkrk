@@ -680,10 +680,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
   });
 
-  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), open: (a, id) => openOn(a, id), over: async (id, hash) => { if (hash !== undefined) await backups.decided(hash).catch(() => {}); /* (else a restore asks once more) */ await steps.forget(id); backups.look(); }, again: (key, id) => sayAgain(key, id) }); // I244
+  const closing = createClosing({ vault, shape: versions.of, fit: (a, id) => guard.quiet(a, id, (lock) => versions.ready(a, id, lock)), undisturbed: (a, id, fn) => undisturbed(a, id, fn), over: async (id, hash) => { if (hash !== undefined) await backups.decided(hash).catch(() => {}); /* (else a restore asks once more) */ await steps.forget(id); backups.look(); }, again: (key, id) => sayAgain(key, id) }); // I244
   function sayAgain(key: string, id: string): void { for (const name of [...heard]) if (name.startsWith(`${id} `)) heard.delete(name); void looked().then((rows) => { const r = rows.filter((x) => x.key === key); if (r.length) tellRows(r); }, () => {}); }
   const calls: ClosingGuard = { journal, settle: () => settleAll(), resolve: guard.resolve, discard: guard.discard, made: (e) => (e.privateStateId === '' ? undefined : e.nextPrivateState) };
   const pendingAll = () => listAll({ list: () => guard.pending() }); // (I334: for whoever concludes something from an entry that is not there)
+  /** I710: for whoever puts another value in the place of a private state: beside no request that is being made of it, and with none open. PendingCallError when there is one. */
+  const undisturbed = <T>(address: string, id: string, fn: () => Promise<T>): Promise<T> => guard.quiet(address, id, async (lock) => { await lock.alone(); lock.still(); return fn(); });
   const openOn = async (address: string, id: string) => (await pendingAll()).entries.some((e) => e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === id && e.landed === undefined); // a landed one is only the note of I50
   const ctx = { lang, scope: vault.scope, recover: () => recover(), minutes: Math.ceil((config.ttlSeconds + (t.ttlMarginMs ?? 120_000) / 1000) / 60), ...(env.program ? { program: env.program } : {}) };
   /** I462. */ const minutesOfThese = (es: readonly { readonly txIds?: readonly string[]; readonly ttl?: string }[]) => minutesLeft(chain, es, { marginMs: t.ttlMarginMs ?? 120_000, usual: ctx.minutes });
@@ -1183,7 +1185,10 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     async undoChange(spec) {
       checkSpec(spec); spec = specNow(spec); if (spec.privateStateId === undefined) return false;
       const open = await openOn(spec.contractAddress, spec.privateStateId);
-      return open || await versions.behind(spec.contractAddress, spec.privateStateId) ? false : vault.putBack(spec.contractAddress, spec.privateStateId);
+      if (open) return false;
+      // I710: a request that began after that look has put its patchState there by now, or is being built on what is stored: looked at once more under the lock that a request has while it is made
+      try { return await undisturbed(spec.contractAddress, spec.privateStateId, async () => (await versions.behind(spec.contractAddress, spec.privateStateId!) ? false : vault.putBack(spec.contractAddress, spec.privateStateId!))); }
+      catch (error) { if (error instanceof PendingCallError) return false; throw error; }
     },
     providers: { ...providers, walletProvider: lined().wallet, ...(midnight ? { midnightProvider: midnight } : {}), privateStateProvider: appVault },
     guard, vault: appVault, get deployGuard() { return deploys.guard; },

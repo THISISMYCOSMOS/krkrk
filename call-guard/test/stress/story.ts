@@ -6,7 +6,7 @@ import { ADVICE_CODES } from '../../start/advice.ts';
 import type { Recovery } from '../../start/index.ts';
 import { VaultUnreadOverwriteError } from '../../vault/index.ts';
 import { rawVault } from '../start.fixture.ts';
-import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldData, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Payer, type Place, type Press } from './world.ts';
+import { bare, hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldData, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Payer, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
 import { apart, gone, twiceAlike, neverWent, inPart, backupSide, deviceSide, toldOfKey } from './sides.ts';
 
@@ -35,6 +35,7 @@ const LEGIT: Record<string, RegExp> = { // a sentence that says why must have th
 };
 /** Beside those, in Node: a folder that was not there or not ours to write in is said as that, and nothing else is. */
 const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/, 'backup-store-unreachable': /^(shelf|paper)|^io-.*:shelf/ };
+/** What of a row says which request it is about. */ type About = Pick<Recovery, 'pressedAt' | 'circuitId' | 'deployment' | 'payment'>;
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
 export class Teller {
@@ -63,14 +64,24 @@ export class Teller {
   // ---------------------------------------------------------------- what is said, and whether it is so
   /** I322: a press began while the first was about to be answered, and the store is slow. */
   close(x: Wish) { if (x.f === 'deploy' && x.refused && x.boxes.size > 1) return ' (its refused deployment was made anew on one device, and another one went on)'; if (this.landed(x).some((t: any) => { const p = this.w.presses[t.press] as any; return p?.notSent && t.boxes?.[0] !== undefined && t.boxes[0] !== p.tab.box.n; })) return ' (one was "not sent", and another device sent it on)'; const l = this.landed(x).map((t: any) => this.w.presses[t.press] as any).filter(Boolean).sort((a, b) => a.at - b.at), gap = l.length > 1 && l[0].over ? l[0].over - l[1].at : 0; return gap > 0 && gap < 3_000 && [...this.w.seen].some((f) => f.startsWith('io-slow')) ? ` (the second press began ${gap} ms before the first was answered)` : ''; }
-  /** I512: whoever was to pay (I460) had not enough, or it was the wrong account when it came back paid, so nothing of the request this row is about went. Not taken from the fault alone: the presses of that time are looked up, and the chain says of every transaction of theirs that it was never handed over (another press of that moment that made none does not count). */
-  unpaid(tab: Tab, r: { pressedAt?: string }): boolean { const { w } = this, l = !w.payer || !r.pressedAt ? [] : w.presses.filter((p) => p.tab.box.who === tab.box.who && Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400); return l.some((p) => p.txs.length > 0) && l.every((p) => !p.handed.length && p.txs.every((t) => !t.handed.length && !t.relayed.length)); }
-  said(tab: Tab, what: string, a: any, sendAgain?: boolean, row?: { pressedAt?: string }) {
+  /** The presses a row is about: a payment by its name, a call by its time, and by its circuits where several were pressed in one moment (I712). */
+  pressesOf(tab: Tab, r: About): Press[] {
+    const its = this.w.presses.filter((p) => p.tab.box.who === tab.box.who); if (r.payment) return its.filter((p) => p.feature === 'pay' && p.wish === bare(r.payment!.paymentId));
+    return !r.pressedAt ? [] : its.filter((p) => Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400 && (!r.circuitId || !this.wishes.has(p.wish) || (!['pay', 'deploy', 'key'].includes(p.feature) && this.isOf(this.wishes.get(p.wish)!, r.circuitId))));
+  }
+  private isOf(x: Wish, circuitId: string) { return x.labels.map((l) => l.split('(')[0]).join('+') === circuitId || x.labels.some((l) => l.startsWith(`${circuitId}(`)); }
+  /** Nothing of the request this row is about went. Not taken from a fault: the chain says of every transaction its presses made that it was never handed over (a press that made none does not count). Of a deployment: every transaction for the address the row names (I712: its row has no time, and another press may have deployed under that name since). */
+  neverWent(tab: Tab, r: About): boolean { const no = (t: Tx) => !t.handed.length && !t.relayed.length; if (r.deployment) { const l = [...this.w.chain.txs.values()].filter((t) => t.kind === 'deploy' && t.who === `${tab.box.who.n}` && t.address === r.deployment!.contractAddress); return l.length > 0 && l.every(no); } const l = this.pressesOf(tab, r); return l.some((p) => p.txs.length > 0) && l.every((p) => !p.handed.length && p.txs.every(no)); }
+  /** I512: whoever was to pay (I460) had not enough, or it was the wrong account when it came back paid, so nothing of it went. */
+  unpaid(tab: Tab, r: About): boolean { return !!this.w.payer && this.neverWent(tab, r); }
+  /** I711: a payment that the wallet made, and that was stopped because its backup could not be written: "not made, nothing went" (I319). */
+  heldBack(tab: Tab, r: About): boolean { return !!r.payment && [...this.w.seen].some((f) => /^(paper|shelf)/.test(f)) && this.neverWent(tab, r); }
+  said(tab: Tab, what: string, a: any, sendAgain?: boolean, row?: About) {
     if (/went on side by side, unknown to one another/.test(a.text)) this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); // I384
     if (/already gone through when the backup was made/.test(a.text)) for (const x of this.wishes.values()) if (x.who === tab.box.who && x.presses && this.count(x).every((c) => c > 0)) x.told ??= 'untold there'; // (it says: look first at what you have now, and the person does)
     const { w } = this, code = a?.code; if (!a || !ADVICE_CODES.includes(code) || !(a.text?.length > 10) || /[\n{}]|undefined|NaN|\[object/.test(a.text)) { w.wrong(`${what}: no whole sentence: ${JSON.stringify(a)}`); return; }
     if (code === 'double-landing' && ![...w.chain.txs.values()].some((t) => t.who === `${tab.box.who.n}` && t.height !== undefined && (t as any).turned)) w.wrong(`${what} said "${code}", and nothing that was refused is on the chain`); // I541
-    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f)) && !(row && ((/^(wallet-refused|did-not-land|refused-gone)$/.test(code) && w.seen.has('dust')) || (code === 'did-not-land' && w.seen.has('account'))) && this.unpaid(tab, row))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
+    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f)) && !(row && ((/^(wallet-refused|did-not-land|refused-gone)$/.test(code) && w.seen.has('dust')) || (code === 'did-not-land' && w.seen.has('account'))) && this.unpaid(tab, row)) && !(row && code === 'did-not-land' && this.heldBack(tab, row))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
   }
   /** I225 (Node): a new machine that was given the code and was cut off while it took over the backup finishes that as it starts: a program has nobody who would press "take over" or restore by hand. Asked where nothing but deaths went wrong. */
   async halfway(tab: Tab) {
@@ -90,9 +101,10 @@ export class Teller {
       // every third person who can stop what does not go on does so after a while
       if (r.cancel && !(tab as any).stopping && w.presses.length % 3 === 2) { (tab as any).stopping = true; void wait(25_000).then(async () => { (tab as any).stopping = false; const y = tab.open.find((z) => z.cancel); if (y && !this.ended) await this.stop(tab, y).catch(() => {}); }); }
       const mine = [...this.wishes.values()].filter((x) => x.who === tab.box.who), code = r.advice.code, address = (i: number, who: Person) => this.at(who, i);
-      let xs = r.payment ? mine.filter((x) => x.f === 'pay' && x.id === r.payment!.paymentId) : r.steps ? mine.filter((x) => x.f === 'steps' && r.steps!.name === `s:${x.id}`) : r.deployment ? mine.filter((x) => x.f === 'deploy' && x.id === r.deployment!.privateStateId) : r.authority ? mine.filter((x) => x.f === 'key' && address(x.at, x.who).toLowerCase() === r.authority!.contractAddress.toLowerCase())
+      let xs = r.payment ? mine.filter((x) => x.f === 'pay' && x.id === bare(r.payment!.paymentId)) : r.steps ? mine.filter((x) => x.f === 'steps' && bare(r.steps!.name) === `s:${x.id}`) : r.deployment ? mine.filter((x) => x.f === 'deploy' && x.id === r.deployment!.privateStateId) : r.authority ? mine.filter((x) => x.f === 'key' && address(x.at, x.who).toLowerCase() === r.authority!.contractAddress.toLowerCase())
         : r.pressedAt ? mine.filter((x) => !['pay', 'deploy', 'key'].includes(x.f) && w.presses.some((p) => p.wish === x.id && !(p as any).unsent && p.txs.length && Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400)) : [];
-      if (r.circuitId && xs.length > 1) xs = xs.filter((x) => x.labels.map((l) => l.split('(')[0]).join('+') === r.circuitId || x.labels.some((l) => l.startsWith(`${r.circuitId}(`)));
+      if (r.circuitId && xs.length > 1) xs = xs.filter((x) => this.isOf(x, r.circuitId!));
+      if (r.payment && code === 'did-not-land') for (const x of xs) if (this.count(x).some((c) => c > 0) || this.open(x).length) w.wrong(`a row says of the payment ${x.id} that nothing went and to pay again, and it ${this.count(x).some((c) => c > 0) ? 'is made' : 'can still land'}`); // I711
       if (r.steps && r.steps.done < r.steps.of) continue;
       if (r.outcome === 'stored' || DONE.has(code)) { if (xs.length && !xs.some((x) => this.count(x).some((c) => c > 0))) w.wrong(`a row says "${code}" of ${xs.map((x) => x.id)}, and the chain has none of it`); for (const x of xs) if (this.count(x).every((c) => c > 0)) { x.told ??= `row ${code}`; } }
       if (['double-landing', 'landed-but-changed', 'partly-landed'].includes(code)) { for (const x of xs) { this.conflicts.set(x.id, code); if (code !== 'partly-landed' && this.count(x).every((c) => c > 0)) x.told ??= `row ${code}`; /* (both say of this request that it got onto the chain: I403) */ } if (!xs.length) this.conflicts.set('?', code); }
@@ -336,7 +348,7 @@ export class Teller {
       case 'undo': case 'over': {
         const c = await this.joined(tab, 0); if (!c || tab.dead) return; const at = this.at(who, 0), v = s.vault.forContract(at as any);
         if (ev.what === 'over') { let e: any; const fresh = this.reload(tab); if (!await this.opened(fresh).catch(() => false)) return; const j = await this.joined(fresh, 1); if (!j) return; await this.ask(fresh, 'set over an unread state', async () => { try { await fresh.s!.vault.forContract(this.at(who, 0) as any).set(PSID, { shape: 0, secret: 'lost', log: [], amount: '', note: '' }); } catch (x) { e = x; } }); if (!e && !fresh.dead) w.wrong('the app wrote over a state it had not read'); else if (e && !(e instanceof VaultUnreadOverwriteError)) w.say(`(writing over it: ${e.name})`); return; }
-        await this.ask(tab, 'edit and undoChange', async () => { let had: any; try { had = await v.get(PSID) as any; if (!had) return; await v.set(PSID, { ...had, note: `note ${w.order}` }); } catch (e: any) { w.say(`(the app's own write: ${e.name})`); return; } w.seen.add('undo'); const u = await s.undoChange(this.spec(tab, 0)).catch((e: any) => { w.say(`undoChange threw ${e?.name}`); return undefined; }); w.say(`undoChange: ${u}`); }); return;
+        await this.ask(tab, 'edit and undoChange', async () => { let had: any; try { had = await v.get(PSID) as any; if (!had) return; let is = false; void tab.died.then(() => { if (!is) w.seen.add('undo'); }); /* I713: the page died in the middle of that write, and it may be made */ await v.set(PSID, { ...had, note: `note ${w.order}` }).finally(() => { is = true; }); } catch (e: any) { w.say(`(the app's own write: ${e.name})`); return; } w.seen.add('undo'); const u = await s.undoChange(this.spec(tab, 0)).catch((e: any) => { w.say(`undoChange threw ${e?.name}`); return undefined; }); w.say(`undoChange: ${u}`); }); return;
       }
     }
   }

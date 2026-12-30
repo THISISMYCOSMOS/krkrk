@@ -28,4 +28,26 @@ if (!only || only === 'I512') for (const [code, story] of [
   want(say() === 0, 'true, and not let pass'); tx.relayed.push(w.start); want(say() === 1, 'a node was given it, and the judge does not see that'); tx.relayed.pop();
   w.payer = undefined; want(say() === 1, 'no such payer, and it passes'); w.payer = story.payer; want(say([tab, 'row', rows[0][2], undefined, { pressedAt: new Date(0).toISOString() }]) === 1, 'of no press at all, and it passes'); w.seen.delete('dust'); w.seen.delete('account'); want(say() === 1, 'nothing of the kind happened, and it passes'); console.log(`ok I512 ${code}: true and let pass; four that are not so are seen`);
 }
+// I711, I712, I713: three more sentences that were true and that the judge called false (F711-F713). It looks the request itself up: the same words about one that did go, or without the cause, are still a false sentence
+const FOUND = JSON.parse(readFileSync(new URL('./stress/found.json', import.meta.url), 'utf8')) as Record<string, Story>;
+for (const [rule, name, code] of [['I711', 'F711', 'did-not-land'], ['I712', 'F712', 'wallet-refused'], ['I712', 'F712b', 'wallet-refused'], ['I713', 'F713', 'landed-but-changed']]) if (!only || only === rule) {
+  const teller: any = new Teller(FOUND[name]), said = teller.said, { w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED ${rule} ${name}: ${what}`); } }; let asked = false;
+  const wrongs = (f: () => void) => { const n = w.bad.length, { length } = w.log; f(); w.log.length = length; return w.bad.splice(n).length; };
+  /** Asked in the moment it is said: later the same request can have gone. */
+  const ask = ([tab, what, advice, , row]: any[]) => {
+    const say = (r = row) => wrongs(() => said.call(teller, tab, what, advice, undefined, r)), seen = [...w.seen]; want(say() === 0, 'true, and not let pass');
+    if (rule === 'I713') { w.seen.delete('undo'); want(say() === 1, 'nothing was written, and it passes'); }
+    else {
+      const mine: any = row.deployment ? [...w.chain.txs.values()].find((t: any) => t.address === row.deployment.contractAddress) : w.presses.find((p: any) => p.txs.length && p.wish === (row.payment?.paymentId ?? 'w3')).txs[0];
+      for (const k of ['relayed', 'handed']) { mine[k].push(w.start); want(say() === 1, `it was ${k}, and the judge does not see that`); mine[k].pop(); }
+      if (name === 'F712b') { const other = w.presses.find((p: any) => p.wish === 'w1').txs[0]; other.handed.push(w.start); want(say() === 0, 'another request of that moment went, and it is taken for this one'); want(say({ pressedAt: row.pressedAt }) === 1, 'nobody knows which of the two, and it passes'); other.handed.pop(); }
+      if (name === 'F712') want(say({ deployment: { ...row.deployment, contractAddress: 'ab'.repeat(32) } }) === 1, 'of no deployment at all, and it passes');
+      if (row.payment) { const hear = () => wrongs(() => teller.heard(tab, [{ ...row, advice }])); want(hear() === 0, 'it never went, and "pay again" does not pass'); mine.ready = Date.now() + 1e9; want(hear() > 0, 'it can still land, and "pay again" passes'); delete mine.ready; }
+      for (const f of ['dust', 'paper-full']) w.seen.delete(f); want(say() === 1, 'nothing of the kind happened, and it passes');
+    }
+    w.seen.clear(); for (const f of seen) w.seen.add(f);
+  };
+  teller.said = function (...a: any[]) { if (a[4] && a[2].code === code && !asked) { asked = true; ask(a); } return said.apply(this, a); }; const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it');
+  console.log(`ok ${rule} ${name}: true and let pass; what is not so is seen`);
+}
 process.exit(bad ? 1 : 0);
