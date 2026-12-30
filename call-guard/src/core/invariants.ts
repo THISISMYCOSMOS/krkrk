@@ -27,7 +27,7 @@ export function invariant(cond: unknown, id: string, msg: string): asserts cond 
 const RANK = { reserved: 0, built: 1, submitting: 2, submitted: 3 } as const;
 
 /** I12/I13: a journal rewrite keeps the same call, never moves the phase back, never forgets a tx id, never changes TTL (but I460) or hashes once set. */
-export function checkTransition(from: JournalEntry, to: JournalEntry) {
+export function checkTransition(from: JournalEntry, to: JournalEntry, /** I582: refused calls that are known never to have landed: the only ones that leave passedRefused. */ struck: readonly string[] = []) {
   invariant(from.key === to.key && from.id === to.id, 'I12', 'a journal rewrite changed key or id');
   invariant(RANK[to.phase] >= RANK[from.phase], 'I12', `phase moved back ${from.phase} -> ${to.phase}`);
   invariant(!from.txIds || from.txIds.every((t) => to.txIds?.includes(t)), 'I13', 'a recorded tx id was dropped from the journal');
@@ -77,7 +77,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(!from.cancelled || from.cancelled === to.cancelled, 'I54', 'the mark that this call was cancelled was changed or dropped');
   // I55: written with the candidate state, before anything is handed over, and the same from then on
   invariant(from.result === to.result || (!from.result && from.phase === 'reserved' && to.phase === 'built'), 'I55', 'the return value recorded with the call was changed, dropped, or added after it was built');
-  invariant(!from.passedRefused || from.passedRefused.every((x) => to.passedRefused?.includes(x)), 'I13', 'a refused call this call went past was dropped from its entry');
+  invariant(!from.passedRefused || from.passedRefused.every((x) => struck.includes(x) || to.passedRefused?.includes(x)), 'I13', 'a refused call this call went past was dropped from its entry');
 }
 
 const HEX = /^[0-9a-fA-F]+$/;

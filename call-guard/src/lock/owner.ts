@@ -42,6 +42,9 @@ export const sameStart = (a: string, b: string): boolean => a === b || (a[0] ===
 /** I544: which pid numbers these are: a container has its own, and two containers can have one host name (`--network host`, or `hostname:` set alike). undefined: no /proc, or not to be read. */
 const SPACE = ((): string | undefined => { try { return LINUX ? readlinkSync('/proc/self/ns/pid') : undefined; } catch { return undefined; } })();
 
+/** Its pid is one of the numbers here. I580: a record that names no space ('' too: filelocks.ts writes that where there is none, macOS and Windows) is of a system without them, or of a version before I544: as this process's. */
+export const sameSpace = (o: { space?: string }): boolean => !o.space || o.space === SPACE;
+
 /** Who this is: the pid, the machine, a random id of this load of the package; `start` and `thread`: see above. */
 export const thisOwner = (): Owner => ({ pid: process.pid, host: HOST, run: RUN, start: START, thread: THREAD, ...(SPACE === undefined ? {} : { space: SPACE }) });
 
@@ -52,7 +55,7 @@ const threadGone = (o: Partial<Owner>): boolean => { const own = /^w\d+\.(\d+\.\
 /** 'gone': provably. 'alive': seen. 'unknown': another machine, other pid numbers (I544: a container beside this one, or this one before it was started again: nobody here can tell which), or a worker thread that nothing says has ended (not Linux). */
 export function ownerState(o: Partial<Owner>): 'alive' | 'gone' | 'unknown' {
   if (o.host !== HOST) return 'unknown'; // can't see that machine
-  if (o.space !== undefined && o.space !== SPACE) return 'unknown'; // its pid is no pid here
+  if (!sameSpace(o)) return 'unknown'; // its pid is no pid here
   if (o.pid === process.pid) {
     if (o.run === RUN) return 'alive';
     if (typeof o.start !== 'string' || !sameStart(o.start, START)) return 'gone'; // the process that had this pid before this one

@@ -25,7 +25,7 @@ import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
 import { deriveKeys, deriveTagKey, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
-import { nodeLiveness, ownerState, surelyAlive } from '../lock/owner.ts';
+import { nodeLiveness, ownerState, sameSpace, surelyAlive } from '../lock/owner.ts';
 import { beside, changeLock, linkNew, readOrNull, replaceFile } from '../lock/lockfile.ts';
 
 /** fsync a directory so a create/rename/unlink in it survives an OS crash. Platforms that can't (Windows: EISDIR/EPERM on
@@ -332,7 +332,7 @@ export class FileJournalStore implements JournalStore {
     // it may be anywhere between its check and its write: only its end frees this one. One that stood still for hours too, where it is sure that it is there (I263)
     if (who === 'alive' && (!frozen || surelyAlive(r))) return !surelyAlive(r) && now - r.at > this.holdStaleMs && this.watched(seen);
     if (now - r.at > staleMs) return true;
-    return r.host === this.me.host && r.at < now - uptime() * 1000; // taken before the last boot, which says nothing about a lock of another machine (I312)
+    return r.host === this.me.host && sameSpace(r) && r.at < now - uptime() * 1000; // taken before the last boot, which says nothing about a lock of another machine (I312), nor of another container: uptime() can be this one's own (I581)
   }
 
   /** This very content was looked at for long enough (I429). */

@@ -196,12 +196,12 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
     // them lands, "already saved" (the stored state is its candidate) may be the other's save of an equal candidate, and
     // a save may be followed by the other landing: a double landing that would pass in silence. A person decides.
     // I541: only where the chain shows the refused one too. That one is marked (passedBy, journaled before this call went): it is never saved by itself, and lands it later, its
-    // own entry says so. So a stored state that is this call's candidate is its own save, or the circuit handed the state back as it was.
+    // own entry says so (I582: gone from the journal counts as landed: one that did not land is taken off the list first). So a stored state that is this call's candidate is its own save, or the circuit handed the state back as it was.
     const passed = !!e.passedBy, past = !!e.passedRefused?.length && o.pastLanded === true;
     const twice = (why: string): Decision => ({ outcome: 'conflict', action: 'none', detail: `landed in ${at}, ${why}: both may have landed (a double landing); not saved: decide with resolve() which one the device keeps`, reason: 'double-landing' });
     if (o.storedHash === e.nextHash) {
       if (passed) return twice(`although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?)`);
-      if (past) return twice(`and the stored private state already is its candidate, but it went while a call the wallet refused was still open, and the chain shows that one too`);
+      if (past) return twice(`and the stored private state already is its candidate, but it went while a call the wallet refused was still open, and that one landed too (the chain shows it, or its entry is gone and nothing says that it did not land)`);
       return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; already saved` };
     }
     if (passed && o.storedHash !== e.prevHash) return twice(`although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state moved on from there`);

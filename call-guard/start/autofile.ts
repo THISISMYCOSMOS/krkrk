@@ -10,7 +10,7 @@ import type { BackupStore } from './place.ts';
 import { inTime } from '../src/core/opening.ts';
 import { answered } from './soon.ts';
 
-/** empty: switched on, and there is nothing of this device there (not written yet, or taken away). lost: the folder is not there, or cannot be opened. */
+/** empty: switched on, and there is nothing of this device there (not written yet, or taken away). lost: the folder is not there, or cannot be opened, or (I585) it has no backup in it at all any more although this device wrote one. */
 export type AutoState = 'off' | 'on' | 'empty' | 'paused' | 'other' | 'lost';
 /** For the text of a file that is there and cannot be read (I293, I316). */
 export const UNREAD = '?';
@@ -59,7 +59,7 @@ export interface DirHandleLike {
   removeEntry(name: string): Promise<void>;
   queryPermission?(o: { mode: 'readwrite' }): Promise<string>; requestPermission?(o: { mode: 'readwrite' }): Promise<string>;
 }
-export interface AutoRecord { id: string; handle: DirHandleLike }
+export interface AutoRecord { id: string; handle: DirHandleLike; /** I585: the files this device has put there since it was picked. */ wrote?: string[] }
 export interface AutoStore<R = AutoRecord> { get(): Promise<R | null>; set(r: R | null): Promise<unknown> }
 /** The folder this person picked for this account. */
 export interface AutoFolder extends FolderLike {
@@ -84,9 +84,12 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
   const permission = async (h: DirHandleLike) => { try { return await h.queryPermission?.(MODE) ?? 'granted'; } catch { return 'denied'; } }, allowed = async (h: DirHandleLike) => await permission(h) === 'granted';
   /** Another tab may have chosen meanwhile: asked once for each look at the folder, which begins with its names. */
   const at = async (anew = false) => { if (anew || !known) known = await store.get(); if (!known) throw new Error('call-guard/start: no folder is chosen'); return known.handle; };
+  const isBackup = (e: { kind: string; name: string }) => e.kind === 'file' && e.name.endsWith('.cgbackup') && !e.name.startsWith('.');
+  /** I585: a disk or a share that is away can leave its empty place behind, and a folder that is picked by its path is that place then. */
+  const note = async (name: string, there: boolean) => { const r = await store.get(), was = r?.wrote ?? []; if (r && r.id === known?.id && was.includes(name) !== there) await store.set(known = { ...r, wrote: there ? [...was, name] : was.filter((x) => x !== name) }); };
   const state = async () => {
     const h = (known = await store.get())?.handle; if (!h) return 'off'; if (!(await allowed(h))) return 'paused';
-    try { for await (const _ of h.values()) break; return 'on'; } catch { return 'lost'; } // (I315: whatever it is called, the way on is a folder that opens)
+    try { const wrote = !!known!.wrote?.length; for await (const e of h.values()) if (!wrote || isBackup(e)) return 'on'; return wrote ? 'lost' : 'on'; } catch { return 'lost'; } // (I315: whatever it is called, the way on is a folder that opens)
   };
   return {
     get able() { return typeof picker === 'function'; }, state,
@@ -102,7 +105,10 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
     },
     async ask() { const h = (known ??= await store.get())?.handle; if (h && !(await allowed(h))) await h.requestPermission?.(MODE).catch(() => {}); },
     async off() { await store.set(null); known = null; },
-    async names() { const out: string[] = []; for await (const e of (await at(true)).values()) if (e.kind === 'file') out.push(e.name); return out; },
+    async names() {
+      const out: string[] = []; let some = false; for await (const e of (await at(true)).values()) { if (e.kind === 'file') out.push(e.name); some ||= isBackup(e); }
+      if (!some && known?.wrote?.length) throw new Error('call-guard/start: the backup that was put into this folder is not there: the folder is empty, as the place of a disk that is away'); return out;
+    },
     async read(name) {
       const h = await at(); for (let i = 1; ; i++) try { return await (await (await h.getFileHandle(name)).getFile()).text(); } catch (e) {
         if (i < 5 && (gone(e) || (e as Error)?.name === 'NotReadableError')) continue; // (I316: it was replaced after getFile(), by another tab or program: Chromium says one or the other)
@@ -118,8 +124,9 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
         if (fresh) try { if (await (await h.getFile()).text() === '') await dir.removeEntry(name); } catch { /* the folder is gone, or somebody took it away */ }
         throw e;
       }
+      await note(name, true);
     },
-    async remove(name) { await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; }); },
+    async remove(name) { await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; }); await note(name, false); },
   };
 }
 

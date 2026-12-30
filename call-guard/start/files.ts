@@ -1,7 +1,8 @@
 // call-guard/start/node: what a browser keeps in IndexedDB, as files (INVARIANTS I223, I224): the second place of every stored value, the
 // official Level store in a folder, and a folder for the backups. Whatever is said to be written is on the disk by then: a file is
 // written beside its name, fsynced, given its name, and the folder is fsynced.
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { decode, deriveKey, deriveTagKey, encode, newSalt, seal, tagWith, unseal } from '../src/seal.ts';
@@ -104,12 +105,25 @@ export function levelIn(folder: string, locks: LockManagerLike, waitMs = 10_000)
  * A backupStore that is a folder (I224, I290): another disk, a mounted share, a folder something else copies away. The same as the folder a person picks in a browser
  * (autofile.ts): each device has one file there, written beside its name and then given it, and nobody else's is ever written over or taken away.
  */
-export const folderStore = (dir: string, /** I556: throws while the folder is not there to be used. */ ready: () => void = () => {}): BackupStore => inFolder({
-  names: async () => { ready(); return readdirSync(dir, { withFileTypes: true }).filter((f) => !f.isDirectory()).map((f) => f.name); },
-  read: async (name) => { ready(); return readOrNull(path.join(dir, name)); },
-  async write(name, text) { ready(); put(path.join(dir, name), text); },
-  async remove(name) { ready(); rmSync(path.join(dir, name), { force: true }); syncDir(dir); },
+export const folderStore = (dir: string, /** I556: throws while the folder is not there to be used. */ ready: () => unknown = () => {}, wrote?: Wrote): BackupStore => inFolder({
+  names: async () => { await ready(); return readdirSync(dir, { withFileTypes: true }).filter((f) => !f.isDirectory()).map((f) => f.name); },
+  read: async (name) => { await ready(); return readOrNull(path.join(dir, name)); },
+  async write(name, text) { await ready(); put(path.join(dir, name), text); wrote?.add(dir, name); },
+  async remove(name) { await ready(); rmSync(path.join(dir, name), { force: true }); syncDir(dir); wrote?.drop(dir, name); },
 });
+/** Is there a backup in this folder, of whatever device? 'none': there is no such folder. The empty place of a share that is not mounted has none in it. */
+export const backupsIn = (dir: string): 'none' | 'empty' | 'some' => { try { return readdirSync(dir).some((x) => x.endsWith('.cgbackup') && !x.startsWith('.')) ? 'some' : 'empty'; } catch (e: any) { if (e?.code !== 'ENOENT') throw e; return 'none'; } };
+
+/** I584: which files this device has put into which backup folder: an empty file `<folder>.<file>` (hashes) in `at` for each. So a folder that has nothing in it can be told from one that never had. */
+export interface Wrote { /** 'here': into this one; 'elsewhere': only into others; 'never'. */ into(dir: string): 'here' | 'elsewhere' | 'never'; add(dir: string, name: string): void; drop(dir: string, name: string): void }
+export function wroteIn(at: string): Wrote {
+  const h = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 32), f = (dir: string, name: string) => path.join(at, `${h(dir)}.${h(name)}`);
+  return {
+    into(dir) { let all: string[]; try { all = readdirSync(at); } catch (e: any) { if (e?.code !== 'ENOENT') throw e; return 'never'; } return all.some((x) => x.startsWith(`${h(dir)}.`)) ? 'here' : all.length ? 'elsewhere' : 'never'; },
+    add(dir, name) { const x = f(dir, name); if (!existsSync(x)) { mkdirSync(at, { recursive: true, mode: 0o700 }); syncDir(path.dirname(at)); put(x, ''); } if (name) rmSync(f(dir, ''), { force: true }); }, // ('': one was there, under a name nobody noted)
+    drop(dir, name) { for (const x of [name, '']) rmSync(f(dir, x), { force: true }); },
+  };
+}
 
 /** I390: whether a store the app had before call-guard/start holds anything, by its files alone: nothing is opened (another process may have it open), nothing is made. What cannot be read counts as data. */
 export function holdsData(at: string): boolean {

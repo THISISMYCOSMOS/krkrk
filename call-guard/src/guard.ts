@@ -1020,9 +1020,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const iso = () => new Date().toISOString();
 
   /** Rewrite the entry. The in-memory entry changes only after the write succeeded, so it never claims more than the journal holds (I19). */
-  async function update(e: JournalEntry, patch: Partial<JournalEntry>) {
-    const next = { ...e, ...patch, updatedAt: iso() };
-    checkTransition(e, next);
+  async function update(e: JournalEntry, patch: Partial<JournalEntry>, /** I582: known not to have landed */ struck: readonly string[] = []) {
+    if (e.passedRefused?.length && !struck.length) { // another tab may have taken one off the list since e was read: it does not come back with this write
+      const now = (await journal.get(e.key).catch(() => null)); if (now?.id === e.id) struck = e.passedRefused.filter((x) => !now.passedRefused?.includes(x));
+    }
+    const next = { ...e, ...patch, updatedAt: iso() }; if (struck.length && next.passedRefused) next.passedRefused = next.passedRefused.filter((x) => !struck.includes(x));
+    checkTransition(e, next, struck);
     await journal.put(next);
     Object.assign(e, next);
   }
@@ -1277,15 +1280,24 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * (markLanded): always for a refused call, with holdUntold for any.
    */
   /**
-   * I541: does the chain show one of the refused calls that `e` went past? One that is gone from the journal can no longer land, or it landed and a person has decided about it (the log says so). What cannot be asked now
-   * is not "both landed": it is marked, and says so itself when it is seen.
+   * I541: does the chain show one of the refused calls that `e` went past? What the chain cannot be asked about now is not "both landed": it is marked, and says so itself when it is seen.
+   * I582: one that is gone from the journal landed, and a person has decided about it: whoever finds that it did not land takes it off this list first (strike()). An entry that cannot be read is not gone: thrown, and e stays as it is.
    */
   async function pastLanded(e: JournalEntry): Promise<boolean> {
-    for (const id of e.passedRefused ?? []) {
-      const s = await journal.get(sideKey(lockKeyOf(e.key), id)).catch(() => null); if (!s || s.id !== id) { if (await log.has(id).catch(() => false)) return true; continue; }
+    if (!e.passedRefused?.length) return false; const slot = lockKeyOf(e.key);
+    const own = [await journal.get(e.key), await journal.get(e.key === slot ? sideKey(slot, e.id) : slot)].find((x) => x?.id === e.id); if (!own) return false; // (the journal was emptied under this call: that says nothing about the others)
+    for (const id of own.passedRefused ?? []) { // (as it is written there: another tab may have taken one off since e was read)
+      let s = await journal.get(sideKey(slot, id)); if (s?.id !== id) s = await journal.get(slot); // (I174: it can be back in its slot)
+      if (s?.id !== id) return true;
       if (isLandedMark(s) && !isUntoldMark(s)) return true; const c = await look(s); if (c.ok && landedShown(s, c.answer.found)) return true;
     }
     return false;
+  }
+  /** I582: this refused call did not land and never will, and its entry goes: no call that went past it lists it any more. Written before the entry goes: a page that dies in between finds it once more. */
+  async function strike(e: JournalEntry): Promise<void> {
+    if (!e.refused && !e.passedBy && !e.resent) return; // (resent: a press can have taken the refusal back, I170)
+    const { entries, unreadable } = await journal.list(); if (e.passedBy && unreadable.some((u) => lockKeyOf(u.key) === lockKeyOf(e.key))) throw new Error('an entry of this private state cannot be read now');
+    for (const l of entries) if (l.passedRefused?.includes(e.id) && lockKeyOf(l.key) === lockKeyOf(e.key)) { const s = await journal.get(l.key); if (s?.id === l.id && s.passedRefused?.includes(e.id)) await update(s, { passedRefused: s.passedRefused.filter((x) => x !== e.id) }, [e.id]); }
   }
   async function settle(e: JournalEntry, held: () => boolean, ans?: Look | (() => Promise<Look>), mayResend: false | By = false, told = false): Promise<Settled> {
     let o: Observation;
@@ -1349,10 +1361,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // ACCEPTANCE-RC3 #1: a refused call that landed is not removed in silence: unless the caller tells it right now (told),
     // its entry stays as a marker until acknowledge() or the next call on this private state. I50 (holdUntold): so does any other
     // call that landed, until acknowledge() or the next press of the same request
+    let unstruck = ''; if (d.outcome === 'dropped' && !lost) try { await strike(e); } catch (err) { if (err instanceof InvariantError) throw err; unstruck = `; that it did not land could not be written down with the calls that went past it (${why(err)}), so its entry stays for the next look`; }
     const after = d.outcome === 'stored' && !!e.refused; // it landed although the wallet said it refused it
     const mark = d.outcome === 'stored' && !told && (after || holdUntold);
     if (d.outcome === 'stored' && told && holdUntold && !lost) await log.keep(e).catch(() => {}); // I322 (a guard that is used directly; ./start clears a marker)
-    const rm = d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
+    const rm = unstruck ? await readBack(e).then((k) => ({ ...k, note: unstruck + k.note })) : d.action === 'none' ? (unsure ? await readBack(e) : { journal: 'kept' as const, note: '' }) : lost ? await leftToHolder(e) : mark ? await markLanded(e) : await removeEntry(e);
     if (d.action !== 'none') await freeCoins(e.id);
     // I500: told here, and its entry could not be removed: it is marked as one that landed, so that the next look or press of this page finds what was told, not a call to tell of
     if (d.outcome === 'stored' && told && (holdUntold || after) && !lost && rm.journal === 'kept') await update(e, landedMark(e)).catch((err) => { if (err instanceof InvariantError) throw err; });

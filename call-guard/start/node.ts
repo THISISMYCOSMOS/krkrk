@@ -21,7 +21,7 @@ import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { freshSalt, hasCopies, levelLock, oldRows, putBeside, small, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
-import { asideFile, fileCopies, folderStore, holdsData, levelIn, WrongPasswordError } from './files.ts';
+import { asideFile, fileCopies, backupsIn, folderStore, wroteIn, holdsData, levelIn, WrongPasswordError } from './files.ts';
 import { oldNames, olderFolders, ownNames, rowsSay, type OldAt, type OldFound } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { quietly } from './soon.ts';
@@ -76,6 +76,11 @@ const SAYS = {
   placeAway: {
     ko: 'backupDir을 지금 쓸 수 없어요. 폴더를 새로 만들지 않았어요. 디스크나 공유 폴더가 붙어 있는지 봐 주세요. 백업을 기다리는 요청은 그 폴더를 쓸 수 있을 때까지 보내지 않아요.',
     en: 'backupDir cannot be used now, and no folder was made for it. Is the disk or the share it is on mounted? Requests that wait for a backup are not sent until it can be used.',
+  },
+  /** I584. */
+  placeEmpty: {
+    ko: 'backupDir에 이 기기가 넣어 둔 백업이 없어요. 폴더가 없거나 비어 있어요. 디스크나 공유 폴더가 안 붙어 있으면 이렇게 보여요. 그래서 아무것도 만들거나 쓰지 않았고, 백업을 기다리는 요청은 보내지 않아요. 디스크나 공유 폴더를 다시 붙이면 이어 가요. 백업 자리를 정말 바꿨거나 비웠으면, 이름이 다른 폴더를 backupDir로 주고 앱을 다시 켜세요.',
+    en: 'The backup that this device put into backupDir is not there: the folder is missing or empty. That is how it looks when the disk or the share is not mounted. So nothing was made or written there, and requests that wait for a backup are not sent. Mount the disk or the share again and the app goes on. If the place for backups really was changed or emptied, give a folder with another name as backupDir and start the app again.',
   },
   placeMade: {
     ko: 'backupDir이 없어서 새로 만들었어요. 전에 쓰던 폴더라면 디스크나 공유 폴더가 붙어 있는지 봐 주세요.',
@@ -185,6 +190,8 @@ const ofDisk = (x: unknown): boolean => { const { syscall, code } = x as { sysca
 /** These say that dir is not one to write in. Any other error (EIO, EMFILE, ENOSPC …) says only that it did not work now. */
 /** What waiting does not mend (I556). */
 const NEVER_A_FOLDER = new Set(['ENOTDIR', 'ENAMETOOLONG', 'EINVAL', 'ELOOP']);
+/** I584. */
+class PlaceEmpty extends Error { constructor(at: string) { super(`call-guard/start/node: the backup that was put into ${at} is not there: the folder is missing or empty, as where a disk or a share is not mounted`); this.name = 'PlaceEmpty'; } }
 const NOT_OURS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'ENOENT', 'EEXIST', 'ENAMETOOLONG']);
 async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<StartSession> {
   const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, prepareMs = 30_000, ...own } = env;
@@ -219,28 +226,48 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     const old = was ? undefined : olderFolders(opts.name, places(), path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
-  let used = existsSync(root);
+  let used = existsSync(root), vault!: Vault;
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw e?.syscall === 'link' && e.code !== 'EIO' ? no('noLinks', `${root}: ${e.message}`, 'app-config', e) : unusable(root, e); }
-  let store: BackupStore | undefined = opts.backupStore;
+  let store: BackupStore | undefined = opts.backupStore, look = async () => {};
   if (backupDir !== undefined) {
     const b = path.resolve(backupDir), data = path.resolve(dir), within = (real: string) => { if (inside(real, realpathSync(data)) || inside(real, data)) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other'); };
-    const warn = (what: 'sameDisk' | 'placeAway' | 'placeMade', more = '') => process.emitWarning(`call-guard: ${SAYS[what][lang]} (${b}${more})`, { code: what === 'sameDisk' ? 'CALL_GUARD_SAME_DISK' : 'CALL_GUARD_BACKUP' });
-    let seen = false;
-    /** I556: only the last folder of the path is ever made, so nothing is written under a share whose own folder is not there. One made later than at the first start is said: it may be the empty place of a share. */
-    const ready = () => {
-      if (seen) return; let fresh = true; try { mkdirSync(b, { mode: 0o700 }); } catch (e: any) { if (e?.code !== 'EEXIST') throw e; fresh = false; }
-      const real = realpathSync(b), { dev } = statSync(b); within(real); seen = true;
+    const warn = (what: 'sameDisk' | 'placeAway' | 'placeEmpty' | 'placeMade', more = '') => process.emitWarning(`call-guard: ${SAYS[what][lang]} (${b}${more})`, { code: what === 'sameDisk' ? 'CALL_GUARD_SAME_DISK' : 'CALL_GUARD_BACKUP' });
+    const wrote = wroteIn(at('backup-places')); let seen = false, away = false;
+    /**
+     * I584: whether this device has put a backup in here that is not there now. A dir of a version before that says only that there was one, not where (Kept.there): it is taken for this folder, and noted so that another
+     * name is another place from then on. undefined: not known before the store is open.
+     */
+    const lost = async (): Promise<boolean | undefined> => {
+      const is = wrote.into(b); if (is !== 'never' || !used) return is === 'here'; if (!vault) return undefined;
+      const k = await kept(); if (k?.there !== true) return false; wrote.add(b, ''); return true;
+    };
+    /**
+     * I556: only the last folder of the path is ever made, so nothing is written under a share whose own folder is not there. One made later than at the first start is said: it may be the empty place of a share.
+     * I584: asked before each use: a folder that has lost what this device put there is not made and not written into; it is away until it has a backup in it.
+     */
+    const ready = async () => {
+      const has = backupsIn(b); let fresh = false;
+      if (has !== 'some') {
+        const gone = await lost(); if (gone === undefined) return;
+        if (gone) { if (!away) warn('placeEmpty'); away = true; throw new PlaceEmpty(b); }
+      }
+      away = false; if (seen && has !== 'none') return;
+      if (has === 'none') try { mkdirSync(b, { mode: 0o700 }); fresh = true; } catch (e: any) { if (e?.code !== 'EEXIST') throw e; }
+      const real = realpathSync(b), { dev } = statSync(b); within(real); if (seen) return; seen = true;
       if (fresh && used) warn('placeMade');
       // (also when a share is not mounted: its empty mount point is a folder of the disk under it)
       if (dev === statSync(data).dev) warn('sameDisk');
     };
     within(b); // (by its name alone, also where it is not there)
-    try { ready(); } catch (e: any) {
-      if (!e?.syscall || NEVER_A_FOLDER.has(e.code)) throw e?.syscall ? new Error(`call-guard/start/node: backupDir ${b} cannot be a folder`, { cause: e }) : e;
-      used = true; warn('placeAway', `: ${e.message}`); // nothing goes before it is there: every use of it asks again
-    }
-    store = folderStore(b, ready);
+    await (look = async () => {
+      if (!seen && !away) try { await ready(); } catch (e: any) {
+        if (e instanceof PlaceEmpty) return; // (it has said so)
+        if (!e?.syscall || NEVER_A_FOLDER.has(e.code)) throw e?.syscall ? new Error(`call-guard/start/node: backupDir ${b} cannot be a folder`, { cause: e }) : e;
+        used = away = true; warn('placeAway', `: ${e.message}`); // nothing goes before it is there: every use of it asks again
+      }
+    })();
+    store = folderStore(b, ready, wrote);
   }
   const locks = own.locks ?? fileLocks(at('locks')); let copies = fileCopies(at('copies'), password);
   // I305: which of the two places of every value can be read. One process of the folder at a time
@@ -265,9 +292,9 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   };
   const pieces = wrap ? wrap(made) : made;
 
-  let vault!: Vault, cg!: StartSession, go = () => {}, silent = false;
+  let cg!: StartSession, go = () => {}, silent = false;
   /** What start/backup.ts keeps (Kept): only read here. */
-  const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; confirmed?: unknown; other?: string; without?: string }>('backup');
+  const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; there?: unknown; confirmed?: unknown; other?: string; without?: string }>('backup');
   const isReady = (k: Awaited<ReturnType<typeof kept>>) => !!k?.without || (!!k?.code && !!k.place && k.confirmed === true);
   const terminal = asked === undefined && process.stdin.isTTY && process.stdout.isTTY ? terminalScreen({ lang }) : undefined, screen = asked || terminal;
   const byItself = !!store && (!!code || !!(screen?.showCode && screen.ask));
@@ -303,6 +330,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     };
   }
   try {
+    await look(); // (I584: what the first look could not tell before the store was open)
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
     if (!isReady(k) && !passedOn(k)) {

@@ -11,7 +11,7 @@
 //    (`<lock>.gate`, src/lock/lockfile.ts) and is always behind everybody who is there, so whoever once has the lock keeps it until its
 //    file goes: when it is done, or when its owner is gone (then anybody may take the file away: it has a name of its own).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, readlinkSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { ownerState, sameStart, thisOwner } from '../src/lock/owner.ts';
@@ -26,7 +26,7 @@ const gone = (f: string) => { try { rmSync(f, { force: true, recursive: true });
 /** Is there really nothing under `f`? A folder that is away for a moment (a mount, a rename) has nothing in it either, and that says nothing: only while `dir`, where it would be, is there. Another error: thrown, not known. */
 const absent = (f: string, dir: string): boolean => { try { statSync(f); return false; } catch (e: any) { if (e?.code !== 'ENOENT') throw e; } return existsSync(dir) && !existsSync(f); };
 /** The pid namespace (a container has its own): with pid and start time it names a process of this machine. */
-const SPACE = (() => { try { return readlinkSync('/proc/self/ns/pid'); } catch { return ''; } })();
+const SPACE = thisOwner().space ?? ''; // (I580: read in one place, or the two can differ and nobody here is known to have ended)
 /** This start of this machine: containers on one machine have the same, whatever they are called. */
 const BOOT = (() => { try { return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch { return ''; } })();
 type Mode = 'shared' | 'exclusive';
