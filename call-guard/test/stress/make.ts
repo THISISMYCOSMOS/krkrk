@@ -1,6 +1,6 @@
 // For test/stress/chaos.ts: makes stories. What was seen least comes first: a cell is a feature, a fault and how many devices and tabs there were.
 import { DOES, FEATURES, type Ev, type Feature, type Story, type Who } from './story.ts';
-import { PLACES } from './world.ts';
+import { MOVED, PAYERS, PLACES, type Payer } from './world.ts';
 
 /** mulberry32: a story is its number, and what it was asked to be about. */
 export const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -30,7 +30,7 @@ export const HAPPENS = ['kill', 'power', 'freeze', 'clock', 'app-wipe'] as const
 export const WHERE = ['hand over', 'answered', 'store', 'create reserved', 'put submitting', 'put submitted', 'put landed', 'put refused', 'remove', 'copies', 'shelf', 'keys', 'prove', 'wallet asked', 'fetch', 'build'];
 export const WHERE_NODE = ['fs journal link', 'fs journal rename', 'fs journal unlink', 'fs journal fsync', 'fs copies', 'fs copies rename', 'fs locks link', 'fs locks unlink', 'fs locks', 'fs shelf', 'fs shelf rename', 'fs root']; const ON_DISK = ['io-read', 'io-write', 'io-after', 'io-emfile', 'io-eacces', 'io-short', 'io-gone', 'disk-full', 'leftover', 'power', 'kill'];
 /** What can go wrong with a program: the disk of a browser is another one. */ export const NODE_NAMES = [...new Set([...NAMES, ...NODE_FAULTS.map((x) => x.f), 'leftover'])];
-export interface Aim { /** Where a disk fails, in every story. */ place?: string; node?: true; feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
+export interface Aim { /** Where a disk fails, in every story. */ place?: string; node?: true; /** Every story has such a payer (see world.ts); left out: one in sixteen. */ payer?: Payer | 'any'; feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
 export function make(seed: number, aim: Aim = {}): Story {
   const d = dice(seed), int = (a: number, b: number) => a + Math.floor(d() * (b - a + 1)), pick = <T>(l: readonly T[]) => l[Math.floor(d() * l.length)], chance = (p: number) => d() < p, ALL = aim.node ? [...FAULTS.filter((x) => !x.p), ...NODE_FAULTS] : FAULTS, NAMES = aim.node ? NODE_NAMES : NAMES_, kind = ALL.find((x) => x.f === aim.fault);
   const devices = aim.devices ?? (chance(0.45) ? 1 : chance(0.6) ? 2 : int(3, 4)), tabs = aim.tabs ?? (chance(0.35) ? 1 : chance(0.6) ? 2 : int(3, 4)), people = devices > 1 && chance(0.2) ? 2 : 1;
@@ -96,6 +96,17 @@ export function make(seed: number, aim: Aim = {}): Story {
     const from = crowd.slice(0, k).reduce((m, p) => m + p.devices, 0), a = from, b = from + among(1, crowd[k].devices - 1), t2 = t + among(5, 30) * S, f = own() < 0.6 ? 'deploy' : (['call', 'pay', 'plain'] as const)[among(0, 2)];
     events.push({ t: t2, d: a, b: 0, k: 'fault', f: 'shelf-lost', ms: 20 * S, n: among(1, 3) }, { t: t2 + 100, d: a, b: 0, k: 'press', w: `w${++n}`, f, at: 0 }, { t: t2 + among(30, 60) * S, d: b, b: 0, k: 'do', what: 'restoreOld', x: -among(2, 7) });
   }
+  // I460: whoever pays is not known only to pay. (dice of its own, as above)
+  const his = dice(seed ^ 0x51a7c3d), payer = aim.payer && aim.payer !== 'any' ? aim.payer : aim.payer || his() < 1 / 16 ? PAYERS[Math.floor(his() * 3)] : undefined;
+  // A server that sends, says no, and whose transaction lands more than 30 s later, when the same was made anew: nothing here can stop that server (docs/LIMITS.md 36). So what it sent lands sooner here; what it does to ANOTHER press comes below, and in G10
+  if (payer === 'sends') for (const e of events) if (e.k === 'fault' && e.f === 'pool-slow') e.x = Math.min(e.x ?? 0, 12 * S) /* (and a block, and the indexer) */;
+  if (payer) {
+    const from = (a: number, b: number) => a + Math.floor(his() * (b - a + 1)), roll = his(), t2 = t + from(5, 30) * S, w = `w${++n}`, f = (['call', 'fresh', 'patch', 'batch', 'plain', 'steps', 'deploy'] as const)[from(0, 6)], one_ = { d: 0, b: 0, k: 'press', w, f, at: 0 } as const, wrong = (t: number, f: string, ms: number, x?: number): Ev => ({ t, d: f.startsWith('pool') ? -1 : 0, b: -1, k: 'fault', f, ms, n: 1, ...(x ? { x } : {}) });
+    if (roll < 0.35) events.push(wrong(t2, 'relay-reject', 60 * S), wrong(t2, 'pool-slow', 60 * S, (payer === 'sends' ? from(4, 12) : from(35, 90)) * S), { ...one_, t: t2 + 5 }, wrong(t2 + 2_500, 'window-late', 90 * S, from(20, 80) * S), his() < 0.2 && payer !== 'sends' /* (docs/LIMITS.md 36) */ ? { ...one_, t: t2 + from(6, 12) * S } : { ...one_, t: t2 + from(2_600, 4_200) /* (before the first one is pressed again) */, w: `w${++n}`, f: his() < 0.5 ? f : 'call' }); // it was refused and went, and the next one is at the wallet when it lands
+    else if (roll < 0.55) for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.k === 'fault' && /-never$/.test(e.f)) events.splice(i, 1); } // (its second press comes twelve minutes later: nobody would have stopped, for all that time, what never answers)
+    if (roll >= 0.35 && roll < 0.55) events.push(wrong(t2, 'relay-lost', 60 * S), wrong(t2, 'pool-slow', 60 * S, 600 * S + MOVED - 15 * S), { ...one_, t: t2 + 5 }, { ...one_, t: t2 + from(724, 732) * S }); // it lands after the time that it had before it was paid
+    else if (roll >= 0.55 && roll < 0.75) events.push(wrong(t2, 'window-late', 60 * S, from(9, 60) * S), wrong(t2, 'window-reject', 90 * S), { ...one_, t: t2 + 5 }, { ...one_, t: t2 + from(12, 90) * S }); // the no comes when the press is over
+  }
   if (chance(0.3)) for (const e of events) if (e.k === 'press' && e.f === 'steps') e.at = 2; // steps on the contract without private state: only their own record and the envelope know of them (I383)
-  return { ...(aim.node ? { node: true as const } : {}), seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
+  return { ...(aim.node ? { node: true as const } : {}), ...(payer ? { payer } : {}), seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
 }

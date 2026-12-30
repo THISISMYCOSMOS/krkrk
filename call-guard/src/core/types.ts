@@ -99,6 +99,7 @@ export interface JournalEntry {
   refusedBy?: 'node';      // I110: with `refused` or `noResend`: not the wallet but the node said no (its pool turned these bytes away, or dropped them as invalid). Absent: the wallet, or the app
   slot?: string;           // I35 (REPORT §1): set only on an entry moved aside out of its slot (a refused call a later call stepped past): the key of that slot. Its own key is sideKey(slot, id); it is locked, settled and resolved under the slot's key
   tx?: string;             // I47 (T3-RESULT): the finalized tx exactly as handed to the node, hex (Sdk.txBytes), journaled with the ids at 'submitting'. Sent again as it is when the chain shows none of its ids before TTL
+  txTtl?: string;          // I510: the TTL of the bytes in `tx`, written with them and only where it is earlier than `ttl`: whoever paid (I460) gave them less time than the transaction had. Past it nobody sends them; the entry is still held until `ttl`, for whatever that payer may have sent itself
   fallibleIn?: number[];   // I150: the segments of its contract calls, when all they do is in the fallible part (Sdk.inspect): the chain saying these failed means that nothing of the call is on it. Absent: part of it may be
   resent?: number;         // I47: how many times the journaled bytes were sent again (journaled before each send; at most RESEND_MAX)
   noResend?: string;       // I47: ISO time the wallet refused the last hand-over of these bytes after callTx had already answered: a send again (ACCEPTANCE-RC3-R2 CE1), or the call itself, late. NOT a refusal anyone was told (that is `refused`): only a press (callTx / open()) of the same request sends the bytes again and clears it; reconcile() and watch() never do; a clearly different request makes it a refused call (`refused`, the same time) and goes past it. With `refused` it says that the wallet may have taken the bytes at an earlier hand-over (I174: wasTaken): the same request is not made anew while this one can land.
@@ -128,12 +129,15 @@ export const wasTaken = (e: Pick<JournalEntry, 'noResend' | 'refusedBy' | 'resen
  */
 export const neverEntered = (e: Pick<JournalEntry, 'refusedBy' | 'resent'>): boolean => e.refusedBy === 'node' && !e.resent;
 
+/** I510: until when the bytes of an entry can be sent (its own TTL, or their earlier one), epoch ms. */
+export const bytesUntil = (e: Pick<JournalEntry, 'ttl' | 'txTtl'>): number => Date.parse(e.txTtl ?? e.ttl ?? '');
+
 /**
  * What leaves the guard about an entry (errors, events, reconcile results): a frozen copy WITHOUT nextPrivateState (I25).
  * Plaintext private state stays inside the guard and the journal; nothing a caller holds aliases journal state.
  * Nor `tx`, nor `req` (I50), nor `result` (I55). `refused` only when the wallet did refuse the call (the empty one of an I50 marker is left out).
  */
-export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'carriedTx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[]; /** I367: it came with a backup, and nothing of it was sent from this device. */ carried?: true }>;
+export type EntryInfo = Readonly<Omit<JournalEntry, 'nextPrivateState' | 'owner' | 'txIds' | 'tx' | 'txTtl' | 'carriedTx' | 'passedRefused' | 'req' | 'result'> & { owner?: Readonly<Owner>; txIds?: readonly string[]; passedRefused?: readonly string[]; /** I367: it came with a backup, and nothing of it was sent from this device. */ carried?: true }>;
 
 /** I25: frozen, sanitized copy of an entry (tolerates partial objects, e.g. a BUSY placeholder). */
 export function entryInfo(e: Partial<JournalEntry>): EntryInfo {

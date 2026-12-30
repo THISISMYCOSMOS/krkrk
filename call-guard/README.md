@@ -38,7 +38,10 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 
 ## 붙이기
 
-브라우저 앱이면 시작 길(`@proof-kit/call-guard/start`)을 쓰세요. 고를 것이 없어요.
+브라우저 앱이면 시작 길(`@proof-kit/call-guard/start`)을 쓰세요. 고를 것이 없어요. **이 판이 아직 맞지 않는 앱이 둘 있어요:**
+
+- 비공개 데이터를 여는 **암호 화면이 있는 앱**: 시작 길에는 암호를 받는 자리가 없어요([무엇이 달라지는지](docs/START-DETAILS.md#암호-화면이-있던-앱)).
+- **예전 비공개 데이터가 있는 사용자가 이미 있는 앱**: 그 데이터를 옮겨 오지 못해요([자세히](docs/START-DETAILS.md#이미-쓰던-앱에-넣을-때)).
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
@@ -46,7 +49,7 @@ import { startCallGuard } from '@proof-kit/call-guard/start';
 let sending = false;
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // 끊긴 요청을 정리해요
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않고 이 문장이 와요
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과, 또는 "아직 안 보냈어요"
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // 지난번에 끊긴 요청의 소식
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // 저장된 상태를 열기만 해요

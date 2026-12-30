@@ -37,7 +37,7 @@ const shelf = path.join(root, 'shelf'), store = backupStore({ dir: shelf, perMin
 const client = /```ts\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(here, '../docs/BACKUP-STORE.en.md'), 'utf8'))![1].split('\n').filter((l) => !l.startsWith('import ') && !l.startsWith('const cg ')).join('\n').replace('`/backup/', `\`http://localhost:${(store.address() as any).port}/backup/`);
 assert.ok(client.includes('localhost') && client.includes('const backupStore'), 'the client of BACKUP-STORE.en.md');
 fs.writeFileSync(path.join(root, 'page.ts'), [
-  `import { providers, wallet, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
+  `import { providers, wallet, INDEXER_GRAPHQL_URL, contractAddress, compiledContract, refresh, show, backupNotice, codeBox, freshPrivateState, sendButton, cancelButton, wire } from ${app};`,
   "import type { BackupStore } from '../start/index.ts';", client, '(globalThis as any).backupStore = backupStore;',
   save, code.replace("'@proof-kit/call-guard/start'", app), 'wire(cg, { vote, onBackupButton, onRestoreButton, onNewParticipantButton });',
 ].join('\n'));
@@ -243,7 +243,7 @@ try {
     await press(q, 'vote'); assert.equal(await t(q, 'votes'), String(Number(before) + 1)); await q.close(); ok('the account key in another spelling: the same private data, and a vote goes'); }
 
   // 7. another account; then: is the code anywhere it should not be?
-  { const q = await open(A, `?account=${'d1'.repeat(32)}`); assert.match(await restore(q, fB.file, fB.code), /belongs to another wallet account/); await q.close(); }
+  { const q = await open(A, `?account=${'d1'.repeat(32)}`); assert.match(await restore(q, fB.file, fB.code), /belongs to another account/); await q.close(); }
   await A.page.close(); await B.page.close(); await sleep(500); await kill(A); await kill(B); await kill(D);
   const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.isFile() ? [path.join(dir, e.name)] : []));
   const has = (buf: Buffer, s: string) => buf.includes(s) || buf.includes(Buffer.from(s, 'utf16le'));

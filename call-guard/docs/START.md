@@ -2,7 +2,12 @@
 
 > English: [START.en.md](START.en.md) · 자세한 것과 모든 한계: [START-DETAILS.md](START-DETAILS.md)
 
-공식 안내대로 만든 Midnight 브라우저 DApp에 함수 하나로 붙여요(서버, 스크립트, CI는 [START-NODE.md](START-NODE.md)). 붙이면 이렇게 돼요.
+공식 안내대로 만든 Midnight 브라우저 DApp에 함수 하나로 붙여요(서버, 스크립트, CI는 [START-NODE.md](START-NODE.md)).
+
+- **아직 안 맞는 앱 1:** 비공개 데이터를 여는 암호 화면이 있는 앱. 암호를 받는 자리가 없어요([무엇이 달라지는지](START-DETAILS.md#암호-화면이-있던-앱)).
+- **아직 안 맞는 앱 2:** 예전 비공개 데이터가 있는 사용자가 이미 있는 앱. 그 데이터를 옮겨 오지 못해요([자세히](START-DETAILS.md#이미-쓰던-앱에-넣을-때)).
+
+붙이면 이렇게 돼요.
 
 - 요청 도중에 탭이 닫히거나 죽어도, 다시 열면 체인을 보고 비공개 데이터를 저장해요.
 - 결과를 못 들은 요청을 또 누르면 한 번 멈추고 말해요. 모르고 두 번 보내지 않아요.
@@ -19,12 +24,12 @@ let joined = false, sending = false, checking = false;
 const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않아요. 문장 옆 버튼이 백업을 준비해요
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과. 하나에 한 번만 와요
+  onChange: async (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과는 하나에 한 번만 와요. "아직 안 보냈어요"(cancel이 있는 줄)는 결과가 아니라서 끝날 때까지 매번 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
-    checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // 확인 중인 것이 없으면 버튼이 돌아와요
+    checking = rs.some((r) => r.advice.kind === 'auto'); if (rs.some((r) => r.advice.kind === 'show')) await refresh().catch(() => {}); button(); } }) // 소식이 있으면 화면이 보는 체인을 다시 읽은 뒤에, 확인 중인 것이 없으면 버튼이 돌아와요
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
-const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if (cg.recovered.length) await refresh().catch(() => {}); // 여기서도 먼저 다시 읽어요
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업(파일이나 복구 코드)으로 먼저 복구하고 …"
 async function vote(choice: number) {
   if (!voting.ok) return;
@@ -46,20 +51,22 @@ async function onNewParticipantButton() {                   // 사람이 "처음
 }
 ```
 
-**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로. **`config.ttlSeconds`는 600을 권해요:** 어떻게 됐는지 모르는 요청이 다음 요청을 막는 시간이 이 값에 2분을 더한 만큼이에요. 600이면 약 12분, 3600이면 약 1시간이에요. 앱의 값은 그대로 두고, 없으면 600이에요), `wallet`(지갑의 `connect()`가 준 것. 요청마다 지금 계정과 상태를 물어요), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
+**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로. **`balanceTx`를 직접 짰고 요금만 내고 보내지 않으면 `onlyBalances(…)`로 감싸세요**(`@proof-kit/call-guard/start`에서 가져와요). 안 감싸면 거기서 끊긴 요청을 12분쯤 확인해요. 아래 `wallet`이 요금을 내면 필요 없어요. **`config.ttlSeconds`는 600을 권해요:** 어떻게 됐는지 모르는 요청이 다음 요청을 막는 시간이 이 값에 2분을 더한 만큼이에요. 600이면 약 12분, 3600이면 약 1시간이에요. 앱의 값은 그대로 두고, 없으면 600이에요), `wallet`(지갑의 `connect()`가 준 것. 요청마다 지금 계정과 상태를 물어요), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `refresh()`(화면에 보이는 것을 체인에서 다시 읽는 앱의 함수. 연결이 없어도 끝나야 해요), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
 
-**`startCallGuard`는 지갑이 연결된 뒤에, 한 페이지에서 한 번 불러요.** 버튼을 눌러 지갑을 연결하는 앱, React(StrictMode), 계정 바꾸기, 요청마다 수수료를 내는 쪽이 다른 앱: [이미 있는 화면에 붙일 때](START-DETAILS.md#이미-있는-화면에-붙일-때).
+**`startCallGuard`는 지갑이 연결된 뒤에, 한 페이지에서 한 번 불러요.** 버튼을 눌러 지갑을 연결하는 앱, React(StrictMode), 계정 바꾸기, 요청마다 수수료를 내는 쪽이 다른 앱: [이미 있는 화면에 붙일 때](START-DETAILS.md#이미-있는-화면에-붙일-때). 보내기 버튼이 세션까지 시작하는 앱은 `cg.recovered`에 소식이 있으면 보여 주고 그 누름을 거기서 끝내요.
 
 **화면에 둘 것:**
 
 | 이름 | 무엇 |
 |---|---|
-| `show(문장, 확인?)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해도 돼요. **둘째 값이 오면** 문장 옆에 "확인" 버튼을 두고, 누를 때 문장을 지우고 그것을 불러요. **이 문장은 확인을 누를 때까지 남기고 새 문장은 그 아래에 보여요.** 끊긴 요청이 들어갔거나 안 들어갔다는 소식이고, 확인을 누르기 전까지는 열 때마다 다시 와요. 새 요청이 성공하면(`ok: true`) 남은 문장을 화면에서 치우세요: 아직 볼 것이 있으면 다음에 열 때 다시 와요 |
+| `show(문장)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해요 |
+| `show(문장, 확인)` | 끊긴 요청이 들어갔거나 안 들어갔다는 소식이에요. 문장 옆에 "확인" 버튼을 두고, 누르면 문장을 지우고 그것을 불러요. 새 문장은 그 아래에 보여요. **지우는 때는 둘뿐이에요:** 확인을 눌렀을 때, 또는 새 요청이 성공했을 때(`ok: true`). 확인 없이 지운 소식은 아직 볼 것이면 다음에 열 때 다시 와요 |
 | `backupNotice(문장)` | 백업 버튼 옆 문장. `undefined`가 오면 지워요 |
 | `showCode(코드, 문장)` | 문장과 복구 코드를 보이고, 사람이 "적었어요"를 누르면 **코드를 가린 뒤에** 끝나요. 코드는 **화면에만** 보이고, 로그나 서버로 보내지 마세요. 준비가 끝난 뒤에 백업 버튼을 또 누르면 코드를 다시 보여 주려고 한 번 불러요(그때는 묻지 않아요) |
 | `ask(물음)` | 물음 하나와 글자 칸. 친 글자를 돌려주고, 닫으면 `null`이에요 |
 | 복구 칸 | 파일 고르기(`<input type="file">`)와 코드 넣기(`<input autocomplete="off">`: 없으면 브라우저가 친 코드를 디스크에 남겨요). `join`이 안 됐을 때도 보여야 해요. 앱에 저장소가 있으면 파일은 안 골라도 돼요 |
 | `saveFile(파일)` | 내려받기 |
+| "백업 없이 계속" 버튼 | 아무 데도 저장할 수 없는 사람만 누르게 `cg.continueWithout()`을 부르고, 돌려준 `text`를 꼭 보여요([백업](#백업)) |
 
 `showCode`, `ask`, `saveFile`은 아래 그대로 써도 돼요. `codeBox`는 `<div hidden><p></p><b></b> <button>적었어요</button></div>`예요.
 
@@ -82,7 +89,7 @@ function saveFile(file: File) {
 - `sendAgain`이 참일 때만 같은 요청을 다시 보내도 돼요. 다시 누르는 것은 사람이에요. 스스로 다시 보내는 코드가 앱에 이미 있으면 `sendAgain`이 참이고 **`advice.first`가 없을 때만** 다시 부르게 하세요([규칙](START-NODE.md#다시-부르는-코드)).
 - **끊긴 요청의 소식에는 누른 시각이 붙어요.** 예: "… (15:12:07에 누른 요청)". 여러 개면 오래된 것부터 오고 새것이 마지막이에요.
 - **회로가 막은 요청은 다시 보내지 말라고 해요**(`contract-refused`). 계약의 `assert`에 걸린 것이라 그대로 다시 눌러도 같아요. 버튼은 켜 두니 다른 것을 고를 수 있어요.
-- **"확인하고 있어요"로 끝난 요청의 결과는 `onChange`로 와요.** 들어갔는지, 못 들어갔는지, 지갑이 뒤늦게 거절했는지 한 번 말하고, 확인 중인 것이 없으면 버튼을 다시 켜요. 새로 고칠 필요가 없어요.
+- **"확인하고 있어요"로 끝난 요청의 결과는 `onChange`로 와요.** 들어갔는지, 못 들어갔는지, 지갑이 뒤늦게 거절했는지 한 번 말하고, 확인 중인 것이 없으면 버튼을 다시 켜요. 새로 고칠 필요가 없어요. **끊긴 요청이 들어간 것으로 밝혀지면(`cg.recovered`, `onChange`, 누름의 `already-done`) 화면이 읽어 둔 체인은 옛것이에요:** 버튼을 켜기 전에 다시 읽고(`refresh()`), 앱이 따로 간직하는 사본의 이름을 옛 화면에서 센 자리(다음 번호, 목록의 몇 번째)로 짓지 마세요. 앞의 사본을 덮어써요.
 - **증명이나 지갑이 1분 넘게 답하지 않으면** `onChange`가 "아직 아무것도 보내지 않았어요"라고 말하고 `cancelButton`이 보여요. 누르면 그 요청은 **나중에 답이 와도 보내지 않아요.** 바로 다시 눌러도 돼요. 저절로 끊지는 않아요: 증명은 몇 분 걸릴 수 있어요.
 - **끊긴 요청의 결과값도 남아 있어요.** 회로가 돌려준 값이 필요하면 `cg.recovered`·`onChange`의 줄이나 `earlier`에서 `result`를 읽어요([자세히](START-DETAILS.md#회로가-돌려준-값)). 거래 id는 성공이면 `r.result.txId`, 늦게 끝난 요청이면 그 줄의 `txId`예요. 성공한 뒤에 앱이 할 일이 있으면 둘 다에서 하세요([방법](START-DETAILS.md#요청이-끝난-뒤에-앱이-할-일)).
 - **`earlier`는 앞서 누른 요청의 소식이에요.** 예: 지갑이 뒤늦게 거절한 요청을 두고 다른 것을 누르면, 거절된 요청은 **보내지 않고** 이번 것만 보내며 그렇게 말해요. 거절된 요청은 같은 것을 다시 눌러야만 이어서 보내요.
@@ -107,6 +114,7 @@ function saveFile(file: File) {
 - **백업과 코드는 지갑 계정마다 따로예요.** 한 기기의 한 계정에서는 늘 같은 코드가 나오고, 새 기기는 복구에 쓴 코드를 이어 써요. 복구하지 않고 따로 준비한 기기에는 다른 코드가 나와요. 이름의 네 글자가 같은 파일은 같은 코드로 열려요(`my-dapp-7QK2-…`).
 - **저장소가 멈췄을 때:** 요청을 보내지 않고, 보내지 않을 것이 분명하면 지갑 창도 열지 않아요. 답이 없으면 10초까지 기다려요. 오래 멈춰 있으면 백업 버튼이 `ask`로 한 번 물어요: 파일로 저장할지, 백업 없이 계속할지. 저장소가 멈춰도 요청이 나가야 하는 앱만 `strict: false`를 적으세요. 그러면 3초 기다렸다 보내고 결과에 `backup: 'behind'`를 실어요(첫 요청, 배포, 결제, 단계는 그래도 기다려요).
 - 아무 데도 저장할 수 없는 사람에게는 `cg.continueWithout()`을 부르는 버튼을 하나 주세요. 그 뒤로는 백업 없이 나가고, 알림이 계속 말해요. 다른 기기가 이 데이터로 이어 쓰고 있으면 첫 누름은 그 뜻만 말하고(`changed-elsewhere`), 한 번 더 눌러야 이어 써요. 그러니 돌려준 문장을 꼭 보여 주세요.
+- 백업할 곳을 앱이 정하려면 `cg.setUpBackup({ with: 'file', showCode, ask, saveFile })`처럼 적어요: `'store'`(앱의 저장소), `'window'`(폴더), `'share'`(공유 창), `'file'`(내려받기). 안 적으면 그 브라우저에서 되는 것 중 위의 표 순서로 골라요.
 - 예전처럼 알리기만 하려면 `backup: 'remind'`를 적어요. 그때는 `makeBackup()`과 `setUpBackup({ with: 'window' })`을 버튼에 두면 돼요([자세히](START-DETAILS.md#자동-백업)).
 
 ## 계약을 배포하는 앱이라면
@@ -126,6 +134,7 @@ async function onCreateButton() {
 
 - 주소, 서명 키, 첫 비공개 데이터를 **보내기 전에** 이 기기에 암호화해 적어요. 도중에 끊겨도 다시 열면 "배포됐어요(주소)"와 "배포되지 않았어요" 중 하나로 끝나요. 배포됐으면 바로 쓸 수 있고, 안 됐으면 남겨 둔 키도 지워요.
 - 결과를 못 들은 채 또 누르면 모르고 계약을 두 개 만들지 않아요. 확인하는 동안은 보내지 않고, 이미 배포됐으면 한 번 멈춰 그 주소를 알려요.
+- **`join`이 `advice.kind: 'auto'`로 끝나는 것은 하나예요:** 이 기기가 배포한 그 계약의 배포를 아직 확인하고 있을 때. 보내기 버튼은 꺼 두고, `onChange`에 `deployment.onChain`이 참인 그 줄이 오면 `join`을 다시 불러요.
 - 배포도 백업이 준비된 뒤에 나가고, 주소와 서명 키가 백업에 먼저 담겨요. 사람이 파일을 받는 길에서는 보내기 직전에 그 계약의 주소, 서명 키, 첫 비공개 데이터가 든 파일을 받아야 나가요. 그 파일과 코드가 있으면 바로 뒤에 기기를 잃어도 다른 기기가 이어 써요. **배포 뒤의 호출이 바꾼 것은 새 파일을 받아야 담겨요.**
 - **계약 종류마다 `privateStateId`를 다르게** 주세요. 같으면 다른 종류의 앞 배포 때문에 멈추고 그 계약의 주소가 와요. 비공개 데이터가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 빼고 `kind: 'token'`처럼 종류 이름을 줘요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. 자세한 것: [START-DETAILS.md](START-DETAILS.md#계약-배포).
 

@@ -227,5 +227,21 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   }
   console.log('ok I1 the earlier entry gone while a call waits for it: "dropped" only past its TTL + margin; still able to land (or the chain silent): written again, the new call is not sent');
 }
+{ // ---- I500: told, and the entry could not be removed at that moment: what the person was told is not told again as something nobody knew
+  const once = (w: ReturnType<typeof world>, times = 1) => { let left = times; const remove = w.j.remove.bind(w.j); w.j.remove = async (...a) => { if (left > 0) { left--; throw new Error('the disk says no'); } return remove(...a); }; };
+  for (const then of ['reconcile', 'press', 'another'] as const) for (const times of [1, 2]) {
+    const w = world(), g = w.guard(); once(w, times); const one = await g.press(); assert.ok(one.v, String(one.e)); assert.equal(one.v.journal, 'kept'); assert.deepEqual((await g.pending()).entries, [], 'nothing waits to be told');
+    if (then === 'reconcile') { for (let i = 0; i < times; i++) assert.deepEqual(rows(await g.reconcile()), []); assert.deepEqual(await w.entries(), []); }
+    const two = await g.press(then === 'another' ? ['no'] : ['yes']); assert.ok(two.v, `${then} ${times}: ${String(two.e)}`); assert.equal(two.v.earlier, undefined); assert.deepEqual(w.books(), [2, 2]);
+  }
+  { // the press that is held tells it, and so does acknowledge(): the next press goes
+    const w = world(), e = await w.cut(); w.chain.add(id(e)); const g = w.guard(); once(w); assert.equal(held(await g.press()).settled!.journal, 'kept'); assert.ok((await g.press()).v, 'told once'); assert.deepEqual(w.books(), [2, 2]);
+    const v = world(), x = await v.cut(); v.chain.add(id(x)); const h = v.guard(); await h.reconcile(); once(v); const said = await h.acknowledge(K, { id: x.id }); assert.equal(said!.journal, 'kept'); assert.deepEqual(rows(await h.reconcile()), []); assert.ok((await h.press()).v); assert.deepEqual(v.books(), [2, 2]);
+  }
+  { // another page cannot know that it was told: it is said once more, and nothing goes twice unseen
+    const w = world(); once(w); assert.ok((await w.guard().press()).v); held(await w.guard().press()); assert.deepEqual(w.books(), [1, 1]);
+  }
+  console.log('ok I500 a result that was told while its entry could not be removed (its own call, the held press, acknowledge()) is not told again on this page, and the next press goes');
+}
 console.log(`\ntold: ${n} ok (I50)`);
 process.exit(0); // wallets that never answered

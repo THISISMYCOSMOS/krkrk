@@ -93,7 +93,7 @@ const MUTATIONS: Mutation[] = [
   one('J35', 'I173', "잠긴 지갑을 증명한 뒤에야 말함", P,
     "{ locked: ['locked', 'the wallet says it is locked'], lost:", "{ lost:"),
   one('J30', 'I162', "넘기기 바로 전에 봉투를 기다리지 않음 (backup-first.mutants F8 자리)", I,
-    "await backups.hold(e, { address", "void backups.hold(e, { address"),
+    "await backups.hold(e, { address: (own", "void backups.hold(e, { address: (own"),
   one('J31', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음 (backup-first.mutants F7 자리)", B,
     "if (entry && !at.came) { going.set(entry.id, entry); unheld.add(entry.id); }", ""),
   one('J32', 'I91', "넘기기 전에 파일을 쓰지 않음 (copies.mutants C18 자리)", I,

@@ -40,6 +40,7 @@ const said: string[] = [], notices: (string | undefined)[] = [];
 let n = 0; const done = (id: string) => { $('done').textContent = `${id} ${++n}`; };
 /** A sentence, and with a function the button beside it. */
 export const show = (s: string, act?: () => unknown) => { said.push(s); $('say').textContent = s; $('beside').hidden = !act; $('beside').textContent = act ? 'OK' : ''; $('beside').onclick = act ? async () => { $('beside').hidden = true; await act(); done('beside'); } : null; };
+/** The app's own: reads what the page shows from the chain again (I511). */ export const refresh = async () => {};
 export const backupNotice = (s?: string) => { notices.push(s); $('notice').textContent = s ?? ''; };
 export const codeBox = $('codeBox');
 

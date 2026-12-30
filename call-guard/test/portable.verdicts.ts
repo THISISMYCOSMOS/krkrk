@@ -732,14 +732,23 @@ test('I318: a damaged value here makes room for the one of the backup only as th
       dropDamaged: async (slot: any) => { assert.ok(its(slot)); const was = damaged; damaged = false; return was; },
       importRecord: async (...args: Parameters<Device['port']['importRecord']>) => { const [slot] = args as any; assert.ok(!its(slot) || !damaged, 'written over a damaged value'); await on.write?.(b, slot.privateStateId); return b.port.importRecord(...args); } };
     if (on.mends) await b.vault.forContract(A1).set('s1', v(7, 'here'));
-    const rep = await doImport(b, file, {}, { vault: port as any }); return { b, damaged, applied: (rep as any).applied, out: [rowOf(rep, sk(b, A1, 's1')).outcome, rowOf(rep, sk(b, A1, 's2')).outcome], what };
+    const rep = await doImport(b, file, {}, { vault: port as any }); return { b, damaged, applied: (rep as any).applied, out: [rowOf(rep, sk(b, A1, 's1')).outcome, rowOf(rep, sk(b, A1, 's2')).outcome], detail: rowOf(rep, sk(b, A1, 's1')).detail, what };
   };
   const race = (b: Device) => b.vault.forContract(A1).set('s2', v(99, 'racer'));
   { const r = await run('all goes well', {}); assert.deepEqual([r.applied, r.out, r.damaged], ['all', ['written', 'written'], false]); assert.deepEqual(await r.b.vault.forContract(A1).get('s1'), v(1)); }
   { const r = await run('another key changed after the verdict', { again: race }); assert.deepEqual([r.applied, r.out, r.damaged], ['none', ['not-written', 'race'], true], r.what); }
   { const r = await run('another key changed after this one was written', { write: async (b, id) => { if (id === 's1') await race(b); } }); assert.deepEqual([r.applied, r.out, r.damaged], ['partial', ['undone', 'race'], false], r.what); }
-  { const r = await run('the write failed', { write: async (_, id) => { if (id === 's1') throw new Error('no space'); } }); assert.deepEqual([r.applied, r.out, r.damaged], ['partial', ['error', 'not-written'], false], r.what); }
+  { const r = await run('the write failed', { write: async (_, id) => { if (id === 's1') throw new Error('no space'); } }); assert.deepEqual([r.applied, r.out, r.damaged], ['partial', ['error', 'not-written'], false], r.what); assert.match(r.detail, /the damaged value that was here was removed/); /* (I506) */ }
   { const r = await run('it can be read after all', { mends: true }); assert.deepEqual([r.applied, r.out, r.damaged], ['none', ['race', 'not-written'], true], r.what); assert.deepEqual(await r.b.vault.forContract(A1).get('s1'), v(7, 'here')); }
+});
+
+for (const how of ['the state cannot be written', 'the device changed', 'the guard cannot settle now'] as const) test(`I506, I507: a carried call is journaled, and then ${how}: the report comes, and says what was written`, async () => {
+  const { a, b } = await pair(); await pendingCall(a, A1, 's1', v(2)); const { file } = await backupOf(a);
+  const port = { ...b.port, importRecord: async (...x: Parameters<Device['port']['importRecord']>) => { const its = (x[0] as any).privateStateId === 's1'; if (its && how === 'the state cannot be written') throw new Error('no space'); if (its && how === 'the device changed') await b.vault.forContract(A1).set('s1', v(99, 'racer')); return b.port.importRecord(...x); } };
+  const guard = how === 'the guard cannot settle now' ? { ...b.guard, reconcile: async () => { throw new Error('the journal does not answer'); } } : b.guard;
+  const rep: any = await doImport(b, file, {}, { vault: port as any, guard: guard as any }), row = rowOf(rep, sk(b, A1, 's1')) as any;
+  assert.equal(row.carriedEntry, 'written'); assert.equal(row.changed, true); assert.ok((await b.guard.pending()).entries.length, 'it is journaled here'); assert.doesNotMatch(row.detail, /nothing written/);
+  if (how === 'the guard cannot settle now') { assert.equal(row.outcome, 'written'); assert.match(row.detail, /could not be asked now \(Error\)/); assert.equal(rep.applied, 'all'); } else { assert.match(row.detail, /the calls it carries are journaled here/); assert.equal(rep.applied, 'partial'); }
 });
 
 test('N3 (나): keys the device holds are written before fresh keys, so a failure there leaves no fresh key behind', async () => {

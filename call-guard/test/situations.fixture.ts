@@ -197,7 +197,7 @@ export async function docPage(p: Page): Promise<Doc> {
   const watched = (j: any) => (j.ok ? { ...j, contract: { ...j.contract, callTx: { vote: async (...a: unknown[]) => (d.last = await j.contract.callTx.vote(...a)) } } } : j);
   const names: Record<string, unknown> = {
     startCallGuard: async (o: any) => { hear(p.s.rows, (...rs) => o.onChange(rs)); hear(p.s.needs, (n) => o.onBackupNeeded(n)); hear(p.s.texts, (t) => o.onBackup(t ? { text: t } : null)); return new Proxy(p.s, { get: (s: any, k) => (k === 'join' || k === 'joinAsNew' ? async (...a: unknown[]) => watched(await s[k](...a)) : typeof s[k] === 'function' ? s[k].bind(s) : s[k]) }); },
-    providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract, freshPrivateState: () => ({ votes: 0, secret: 's' }), sendButton: button, cancelButton: cancel, show: (x: string) => { shown.push(x); }, backupNotice: () => {}, codeBox: {}, prompt: () => null, document: {}, URL: {},
+    providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: SPEC.contractAddress, compiledContract: SPEC.compiledContract, freshPrivateState: () => ({ votes: 0, secret: 's' }), sendButton: button, cancelButton: cancel, show: (x: string) => { shown.push(x); }, backupNotice: () => {}, refresh: async () => {}, codeBox: {}, prompt: () => null, document: {}, URL: {},
   };
   const page: any = await new Fn(...Object.keys(names), `${ts.transpile(`${START[1]}\n${START[0].replace(/^import .*\n/, '')}`, { target: ts.ScriptTarget.ES2022 })}\nreturn { vote, onNewParticipantButton, joined: () => joined };`)(...Object.values(names)); Object.assign(d, page); docs.set(p, d); return d;
 }

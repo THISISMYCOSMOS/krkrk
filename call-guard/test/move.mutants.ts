@@ -127,7 +127,7 @@ const MUTATIONS: Mutation[] = [
   one('M61', 'I191', "다른 단계로 보낸 호출이 가는 중인데 이 단계를 보냄", S,
     " || (s.is !== 'none' && before)) return", ") return"),
   one('M62', 'I190', "거절된 단계를 다른 인자로 곧바로 지나감", I,
-    "if (!deploy) await steps.clear(e); ", ""),
+    "if (!deploy) await steps.clear(e); // I190", "// I190"),
   one('M63', 'I190', "거절된 단계가 들어갔는데 또 보냄", S,
     "if (seen && landedShown(e, seen.found))", "if (false)"),
   one('M64', 'I190', "거절된 단계를 체인에 못 물어도 보냄", S,

@@ -234,6 +234,14 @@ test('I373: a deployment the wallet refused, and an indexer a minute behind: the
   let on = true; const go = (async () => { for (let i = 0; on; i++) { await wait(1_000); edit(w.io, (y) => { y.chainTime += 1_000; }); if (i === 50) block(w.io); } })(); const r = await x.press(); on = false; await go; assert.ok(!r.ok); assert.equal(r.status, 'already-done', codeOf(r)); assert.equal(w.p.went.length, went, 'nothing more went'); w.stop();
 });
 
+for (const row of ['deploy', 'call']) test(`I505: ${row}: the same with a device clock that is a minute slow: the head from before the refusal is not taken for one from after it`, async () => {
+  const slow = 60_000, x = new X(act(row), cell()), { w } = x; w.settleMs = 30_000; edit(w.io, (y) => { y.chainTime = Date.now() + slow - 8_000; });
+  const env = w.env.bind(w); w.env = ((...a: Parameters<typeof env>) => { const r = env(...a), c: any = r.chain; c.identity = async () => ({ network: await c.genesis(), height: 9, time: new Date(w.io.read().chainTime) }); return r; }) as any; await x.start();
+  edit(w.io, (y) => { y.chainTime = Date.now() + slow - 60_000; }); w.later(); x.f.relayed = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.f.relayed = undefined; const went = w.p.went.length;
+  let on = true; const go = (async () => { for (let i = 0; on; i++) { await wait(1_000); edit(w.io, (y) => { y.chainTime += 1_000; }); if (i === 50) block(w.io); } })();
+  const r: any = row === 'deploy' ? await x.press() : await x.a.press(w, x.p, 2); on = false; await go; assert.equal(r.ok, false); assert.equal(w.p.went.length, went, `nothing more went: ${codeOf(r)}`); assert.equal(r.advice.code, row === 'deploy' ? 'deployed' : 'refused-landed', codeOf(r)); w.stop();
+});
+
 test('I373: while another request waits for the head there is a way to stop it, and stopped it ends at once', async () => {
   const x = await begin('call', { settleMs: 30_000 }), { w } = x; edit(w.io, (y) => { y.chainTime = Date.now() - 100_000; }); x.f.submit = () => { throw rejected(); }; assert.equal((await x.press()).ok, false); x.calm(); const went = w.p.went.length;
   const p = x.a.press(w, x.p, 2), t0 = Date.now(); let row: any; await until('a way to stop', () => !!(row = x.p.s.rows.findLast((r) => r.cancel)), 70_000); const at = Date.now(); await row.cancel(); const r: any = await p; assert.equal(r.advice.code, 'cancelled', codeOf(r)); assert.ok(at - t0 <= 61_000, `a way to stop after ${at - t0}`); assert.ok(Date.now() - at < 5_000, `${Date.now() - at} ms`); assert.equal(w.p.went.length, went); w.stop();

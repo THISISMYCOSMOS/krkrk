@@ -33,6 +33,7 @@ function world(how?: 'lands, no answer' | 'waits, no answer' | 'lands, never ans
   async function again(more: any = {}) { w.d = await w.d.died(); return open(more); }
   return w;
 }
+const warned: string[] = []; process.on('warning', (w: any) => { if (w.code === 'CALL_GUARD_MAY_SEND') warned.push(w.message); });
 const votes = async (s: any) => (await state(s)).votes;
 
 test('the ids of a proven transaction are the ones the chain shows, whoever pays and binds it (the real ledger)', async () => {
@@ -65,6 +66,71 @@ test('a plain no, or not enough to pay: said as that, and the next press goes at
 test('what comes back paid goes to submitTx as ever, and its bytes are in the entry before; a server that sent it and says so is not a second request', async () => {
   { const w = world('pays, other bytes'), s = await w.open(), c = await fresh(s); assert.equal(said(await c.vote(1n)), 'ok'); assert.deepEqual([w.submits, landed(w.io).length, await votes(s)], [1, 1, 1]); assert.equal(JSON.parse(Buffer.from(w.entry.tx, 'hex').toString()).paid, true); s.stop(); }
   const w = world('lands'), s = await w.open(), c = await fresh(s); assert.equal(said(await c.vote(1n)), 'ok'); assert.deepEqual([landed(w.io).length, await votes(s)], [1, 1]); s.stop();
+});
+/** A wallet that is not the connector and only pays: `first` says no after it sent the first one all the same; the window of the second one stays open until go(). */
+async function atTheWindow(press: (c: any, s: any, n: number) => Promise<any>, paid = (tx: any) => tx) {
+  const w = world('pays'), io = w.io; let n = 0, subs = 0, go!: () => void; const gate = new Promise<void>((r) => { go = r; });
+  const x: any = fakeProviders(io, w.hooks), submit = x.midnightProvider.submitTx; x.walletProvider.balanceTx = async (tx: any) => { w.asked = ++n; if (n === 2) await gate; return paid(tx); };
+  x.midnightProvider.submitTx = async (tx: any) => { if (++subs === 1) { edit(io, (y) => { y.mempool[tx.id] = true; }); throw Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); } return submit(tx); };
+  const s = await w.d.open({}, { opts: { providers: x } } as any), c = await fresh(s), one = await press(c, s, 1); assert.deepEqual([one.ok, one.sendAgain], [false, true], one.advice?.text);
+  let r: any; const p = press(c, s, 2).then((y) => (r = y)); await until('the window of the second press is open', () => n === 2 || r, 600_000); assert.equal(n, 2, r?.advice?.text);
+  return { io, s, c, w, end: async () => { go(); return p; } };
+}
+test('a request that was refused, and went all the same, lands while the person is at the wallet: the second one does not go, and nobody says that nothing was sent (whoever paid may have)', async () => {
+  const kinds: [string, (c: any, s: any, n: number) => Promise<any>][] = [['another request', (c, _s, n) => c.vote(BigInt(n))], ['a contract', (_c, s) => s.deploy(DEPLOY)]];
+  for (const [name, press] of kinds) {
+    const x = await atTheWindow(press); block(x.io); assert.equal(landed(x.io).length, 1); const r = await x.end(); block(x.io);
+    assert.deepEqual([landed(x.io).length, sent(x.io).length], [1, 1], `${name}: ${said(r)} ${r.advice?.text}`); assert.deepEqual([r.ok, r.sendAgain, r.status], [false, false, 'waiting'], `${name}: ${r.advice?.text}`); assert.doesNotMatch(r.advice.text, /nothing was sent|not sent/i, name);
+    const l = [...(await x.w.d.journal.list()).entries, ...(await x.w.d.deploys.list()).entries].filter((e) => !e.refused); assert.deepEqual(l.map((e) => [e.phase, e.tx]), [['submitting', undefined]], `${name}: it may have gone, and nothing here can send it on`);
+    assert.ok((await x.s.recover()).some((y: any) => /double-landing|deployed|saved|refused-landed/.test(y.advice.code)), `${name}: the first one is told`); assert.equal(landed(x.io).length, 1); x.s.stop();
+  }
+});
+test('nothing of the first one landed: the second one goes, as ever', async () => {
+  const x = await atTheWindow((c, _s, n) => c.vote(BigInt(n))); edit(x.io, (y) => { y.mempool = {}; }); const r = await x.end(); assert.equal(said(r), 'ok', r.advice?.text); assert.deepEqual([landed(x.io).length, sent(x.io).length], [1, 1]); x.s.stop();
+});
+test('whoever pays gives it a later TTL, and the answer to its hand-over is lost: it is waited for until then, not until the time it had before', async () => {
+  const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io), submit = x.midnightProvider.submitTx; let lose = true; x.walletProvider.balanceTx = async (tx: any) => ({ ...tx, ttl: tx.ttl + 3_600_000 });
+  x.midnightProvider.submitTx = async (tx: any) => { if (!lose) return submit(tx); edit(io, (y) => { y.mempool[tx.id] = true; }); throw new TypeError('Failed to fetch'); };
+  const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s); assert.equal((await c.vote(1n)).sendAgain, false); const e = (await d.journal.list()).entries[0]; assert.ok(e.tx); assert.equal(JSON.parse(Buffer.from(e.tx!, 'hex').toString()).ttl, Date.parse(e.ttl!), 'the later one, in the same write as its bytes');
+  edit(io, (y) => { y.chainTime += 13 * 60_000; }); lose = false; const two = await c.vote(1n); block(io); await s.recover(); assert.deepEqual([landed(io).length, await votes(s)], [1, 1], `${said(two)} ${two.advice?.text}`); s.stop();
+});
+test('the person says no after the press has ended with "checking": the row says so, and the next press goes at once', async () => {
+  const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io); let n = 0, no!: (e: unknown) => void; x.walletProvider.balanceTx = async (tx: any) => (++n === 1 ? new Promise((_, r) => { no = r; }) : tx);
+  const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s), one = await c.vote(1n); assert.deepEqual([one.status, one.sendAgain], ['waiting', false]);
+  no(Object.assign(new Error('closed'), { type: 'DAppConnectorAPIError', code: 'Rejected' })); await wait(100); const rows = await s.recover(); assert.deepEqual(rows.map((r: any) => [r.advice.code, r.sendAgain]), [['wallet-refused', true]]);
+  const two = await c.vote(1n); assert.equal(said(two), 'ok', two.advice?.text); assert.deepEqual([landed(io).length, await votes(s), n], [1, 1, 2]); s.stop();
+});
+test('an answer that is no clear no: "checking", and the developer is told once of onlyBalances', async () => {
+  const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io); x.walletProvider.balanceTx = async () => { throw Object.assign(new Error('locked'), { type: 'DAppConnectorAPIError', code: 'InternalError' }); };
+  const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s), r = await c.vote(1n); assert.deepEqual([r.status, r.sendAgain], ['waiting', false]); assert.doesNotMatch(r.advice.text, /not sent|nothing was sent|has not answered/i); s.stop();
+  await wait(5); assert.equal(warned.length, 1, warned.join()); assert.match(warned[0], /onlyBalances/);
+});
+/** The connection is lost while the wallet works: it still pays, the submit ends with an error, and nothing answers until it is back. ttl: what the payer makes of the time. */
+async function cutWhilePaying(o: { mark?: true; ttl?: (t: number) => number } = {}) {
+  const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io), submit = x.midnightProvider.submitTx, sent: { tx: string; no: boolean }[] = [], w = { io, d, sent, no: undefined as unknown };
+  const pays = async (tx: any) => { if (!sent.length) edit(io, (y) => { y.offline = true; }); return o.ttl ? { ...tx, ttl: o.ttl(tx.ttl) } : tx; }; x.walletProvider.balanceTx = o.mark ? onlyBalances(pays) : pays;
+  x.midnightProvider.submitTx = async (tx: any) => { const no = io.read().offline || w.no !== undefined; sent.push({ tx: JSON.stringify(tx), no }); if (no) throw w.no ?? new Error('Transaction submission error'); return submit(tx); };
+  const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s), r = await c.vote(1n); assert.deepEqual([r.ok, r.sendAgain], [false, false], r.advice?.text); assert.doesNotMatch(r.advice.text, /not sent|nothing was sent/i);
+  return { ...w, w, s, c, entry: async () => (await d.journal.list()).entries[0], back: () => edit(io, (y) => { y.offline = false; }) };
+}
+const SOONER = (t: number) => t - 480_000; // the wallet gives what it pays two minutes, the transaction had ten
+test('I510: cut off while the wallet pays, and the submit ends with an error: once the chain answers again the same bytes go by themselves, once, also where the wallet gave it less time', async () => {
+  for (const mark of [undefined, true] as const) for (const ttl of [undefined, SOONER]) {
+    const x = await cutWhilePaying({ mark, ttl }), e = (await x.entry())!, name = `${mark ? 'marked' : 'unmarked'}, ${ttl ? 'less time' : 'the same time'}`; assert.ok(e.tx, `${name}: its bytes are journaled`); assert.equal(x.sent.length, 1, name);
+    await x.s.recover(); assert.equal(x.sent.length, 1, `${name}: nothing goes while the chain does not answer`); x.back(); await x.s.recover();
+    assert.deepEqual([x.sent.length, x.sent[1]?.tx, landed(x.io).length], [2, x.sent[0].tx, 1], name); await x.s.recover(); assert.deepEqual([await votes(x.s), x.sent.length], [1, 2], name); x.s.stop();
+  }
+});
+test('I510: past the time of those bytes nobody sends them, and the request is held as long as before: until its own time is over', async () => {
+  const x = await cutWhilePaying({ ttl: SOONER }); edit(x.io, (y) => { y.offline = false; y.chainTime += 130_000; }); await x.s.recover(); assert.equal((await x.c.vote(1n)).sendAgain, false); assert.equal(x.sent.length, 1); assert.equal((await x.d.journal.list()).entries.length, 1);
+  edit(x.io, (y) => { y.chainTime += 500_000; }); assert.equal(said(await x.c.vote(1n)), 'ok'); assert.deepEqual([x.sent.length, landed(x.io).length, await votes(x.s)], [2, 1, 1]); x.s.stop();
+});
+test('I510: the wallet says no to those bytes: they do not go by themselves; the same press sends them while they can land, and nobody is told to press for them after that', async () => {
+  const no = Object.assign(new Error('no'), { type: 'DAppConnectorAPIError', code: 'Rejected' });
+  { const x = await cutWhilePaying({ ttl: SOONER }); x.back(); x.w.no = no; await x.s.recover(); await wait(50); const n = x.sent.length; assert.equal(n, 2); for (let i = 0; i < 3; i++) await x.s.recover(); assert.equal(x.sent.length, n, 'not by itself');
+    x.w.no = undefined; await x.c.vote(1n); await x.s.recover(); assert.deepEqual([x.sent.length, x.sent[n].tx, landed(x.io).length], [n + 1, x.sent[0].tx, 1]); x.s.stop(); }
+  const x = await cutWhilePaying({ ttl: SOONER }); x.back(); x.w.no = no; await x.s.recover(); await wait(50); x.w.no = undefined; edit(x.io, (y) => { y.chainTime += 130_000; }); const rows: any[] = await x.s.recover();
+  assert.ok(rows.every((r) => r.reason !== 'hand-over-refused' && !r.sendAgain), JSON.stringify(rows.map((r) => [r.advice.code, r.advice.text]))); await x.c.vote(1n); assert.equal(landed(x.io).length, 0); x.s.stop();
 });
 test('the wallet connector, and a balanceTx marked onlyBalances(), are what they were: no answer from it is "not sent", and its entry goes', async () => {
   for (const by of ['connector', 'mark'] as const) {
@@ -100,5 +166,5 @@ test('cancel: a server that was asked cannot be stopped, and nobody says that it
   for (const x of await s.recover()) assert.equal(x.cancel, undefined, 'no button that would stop it'); assert.equal(said(await p), 'ok'); assert.equal(await votes(s), 1); s.stop();
 });
 
-let n = 0; for (const [name, fn] of tests) { if (process.argv[2] && !name.includes(process.argv[2])) continue; try { await fn(); } catch (e) { console.error(`FAILED ${name}`); throw e; } n++; console.log(`ok I460 ${name}`); }
+let n = 0; for (const [name, fn] of tests) { if (process.argv[2] && !name.includes(process.argv[2])) continue; try { await fn(); } catch (e) { console.error(`FAILED ${name}`); throw e; } n++; console.log(`ok ${name.startsWith("I510") ? "" : "I460 "}${name}`); }
 console.log(`balance unit: ${n} ok`); process.exit(0);

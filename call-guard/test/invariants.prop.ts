@@ -874,7 +874,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // moment, unless another operation moved the clock between the two (seed -2071165698 on 2fd4685: a call and a reconcile() at once; later only waits longer)
       if (e.noResend && !(cur as any)?.noResend && !e.refused && its?.lastNo && e.refusedBy !== 'node') {
         const late = Date.parse(e.noResend) - (its as any).refusedAt;
-        if (late < 0 || (late > 0 && !W.beside)) bad(`I47 the refusal of ${its.tag} at ${new Date((its as any).refusedAt).toISOString()} journaled as of ${e.noResend}`);
+        if (late < 0 || (late > 12_000 /* I505: in the chain's time, reckoned from a head: never too early */ && !W.beside)) bad(`I47 the refusal of ${its.tag} at ${new Date((its as any).refusedAt).toISOString()} journaled as of ${e.noResend}`);
         if (late > 0) count('I47 a refusal heard after another operation moved the clock');
       }
       if (e.noResend && !(cur as any)?.noResend) count(`I47 the last hand-over was refused${e.resent ? ' (a send again)' : ' (the call itself, late)'}`);
@@ -1334,6 +1334,8 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     const after = await snapshot();
     if (after.s !== before.s || after.j !== before.j || events.length !== evFrom) bad(`I32 ${what}: StaleDecisionError, but the ${after.s !== before.s ? 'private state' : after.j !== before.j ? 'journal' : 'events'} changed`);
   };
+  /** I500: the marker of a call whose person was told, and that could not be removed: it is no news, the next look tries again. */
+  const toldStays = async (e: JournalEntry): Promise<boolean> => { const now = await rawGet(e.key), t = W.byId.get(e.txIds?.[0] ?? ''), so = now?.landed !== undefined && !!t && W.told.has(t.tag); if (so) count('I500 told, and its marker is still there: no news'); return so; };
   /**
    * ACCEPTANCE-RC3 #1: what the caller of callTx / open() was told about refused calls that landed. crashed: the process
    * died in the operation that was about to say it, after the marker was cleared (documented window: a crash between
@@ -1514,7 +1516,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         }
         // I33: an entry listed before but left out of the results is gone or replaced (a failed read is never "none")
         const shown = new Set(r.v.map((x) => x.entry?.id));
-        for (const e of listed) if (!shown.has(e.id) && (await rawGet(e.key))?.id === e.id) bad(`I33 reconcile left out entry ${e.id} that is still in the journal`);
+        for (const e of listed) if (!shown.has(e.id) && (await rawGet(e.key))?.id === e.id && !await toldStays(e)) bad(`I33 reconcile left out entry ${e.id} that is still in the journal`);
       }
     } else if (s.t === 'reconcileA') {
       const listedE = (await journal.list()).entries;
@@ -1536,7 +1538,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
         // not looked at: nothing read or written for it (its entry exactly as listed)
         for (const x of skipped) { const was = listedE.find((e) => e.id === x.entry?.id); const now = await rawGet(x.key); if (!was || now?.id !== was.id || now.phase !== was.phase) bad(`B1 entry ${x.entry?.id} 'not looked at' but changed (${was?.phase} -> ${now?.phase ?? 'gone'})`); }
         const shownIds = new Set(r.v.map((x) => x.entry?.id));
-        for (const e of listedE) if (!shownIds.has(e.id) && (await rawGet(e.key))?.id === e.id) bad(`I33 reconcile left out entry ${e.id} that is still in the journal`);
+        for (const e of listedE) if (!shownIds.has(e.id) && (await rawGet(e.key))?.id === e.id && !await toldStays(e)) bad(`I33 reconcile left out entry ${e.id} that is still in the journal`);
         // the one in flight finishes in the background and sends its own 'settled' event
         if (stopped.length) {
           count('reconcile:aborted mid-way'); const id = stopped[0].entry?.id; const from = events.length;

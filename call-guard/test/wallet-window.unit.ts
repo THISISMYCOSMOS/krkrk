@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { adviceForError, adviceForWallet, SAY, textOf, type AdviceCode } from '../start/advice.ts';
 import type { CallOutcome, Recovery, StartSession } from '../start/index.ts';
 import { connectorError, inLine, LINE, TurnCancelledError, walletLine, walletSaid } from '../start/wallet.ts';
+import { handsOver, NODE_MS } from '../start/nodesays.ts';
 import { wasNotSent } from '../src/browser.ts';
 import { isolatedLocks, type LockManagerLike } from '../vault/locks.ts';
 import { Contracts } from './authority.fixture.ts';
@@ -74,6 +75,26 @@ const person = <T>(ms: number, answer: T) => async () => { await sleep(ms); if (
   await sleep(5); stop2(); await assert.rejects(two, /ended while it waited/); stop1(); assert.equal(await three, 3); assert.deepEqual([asked, await free(locks)], [0, true]);
   late('after all'); assert.equal(await one, 'after all', 'what the wallet booked for it can be released (I120)');
   ok('a request cancelled while it waits is never asked for in the wallet; one cancelled while the wallet asks lets the next go on, and the wallet\'s late answer still comes back');
+}
+{ // I502: a key change or deployContract() that is cancelled in the line was not sent, and says so
+  for (const timed of [false, true]) {
+    const locks = isolatedLocks(); let free!: () => void, asked = 0, cancel: (() => Promise<void>) | undefined; void locks.request(LINE, { mode: 'exclusive' }, () => new Promise<void>((r) => { free = r; })); await sleep(5);
+    const l = inLine({ balanceTx: async () => ++asked }, walletLine(locks, { tellMs: 5 }), (_, c) => { cancel = c; return () => {}; }, timed ? { time: async () => ({ wallet: (_: unknown, ask: any, inTurn: any) => inTurn(ask), check: () => {} }) as any } : {});
+    const p = l.wallet.balanceTx('tx').then(() => null, (e: unknown) => e); await sleep(20); await cancel!(); const e = await p; free(); await sleep(5);
+    assert.ok(e instanceof TurnCancelledError && wasNotSent(e), String(e)); assert.equal(asked, 0);
+    // its time was over while it waited: not sent either, and nobody cancelled anything
+    let end!: () => void; void locks.request(LINE, { mode: 'exclusive' }, () => new Promise<void>((r) => { free = r; })); await sleep(5); const x = await Promise.all([walletLine(locks)(async () => ++asked, { waits: () => {}, over: new Promise<void>((r) => { end = r; }) }).then(() => null, (y: unknown) => y), sleep(5).then(() => end())]); free();
+    assert.ok(wasNotSent(x[0]) && !(x[0] instanceof TurnCancelledError), String(x[0])); assert.equal(asked, 0);
+  }
+  ok('I502: cancelled in the line at the wallet: "cancelled", not sent');
+}
+{ // I504: the wallet's own answer is part of the five seconds that a press gives the question to the node
+  const real = globalThis.fetch; globalThis.fetch = (() => new Promise(() => {})) as any;
+  for (const ms of [100, 4_900, 60_000]) {
+    const send = handsOver({ wallet: { getConfiguration: () => new Promise((r) => setTimeout(() => r({ substrateNodeUri: 'ws://node.test:9944' }), ms)) }, connect: async () => false, account: async () => 'a', height: async () => 10 }), t0 = performance.now();
+    await assert.rejects(send(async () => { throw new Error('Transaction submission failed'); }, () => 'ab'.repeat(40)), /submission failed/); assert.ok(performance.now() - t0 <= NODE_MS + 100, `${ms}: ${performance.now() - t0}`);
+  }
+  globalThis.fetch = real; ok('I504: a wallet that answers late and a node that says nothing: five seconds, all together');
 }
 { // the line only ever delays: no locks, locks that fail (at once, later, or without a word), and a lock somebody else never lets go
   for (const [name, locks] of [['none', undefined], ['throws', { request: () => { throw new Error('no locks here'); } }], ['rejects', { request: async () => { throw new Error('SecurityError'); } }],

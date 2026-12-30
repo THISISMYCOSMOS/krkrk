@@ -164,7 +164,7 @@ const MUTATIONS: Mutation[] = [
   one("L12", "I171", "차례가 와서 물은 뒤에도 기다린다는 줄이 남음", L,
     "if (told) turn.waits(false);", ""),
   one("L13", "I120", "지갑에 물은 뒤 그만두면 늦게 온 답을 버림 (잡아 둔 코인을 풀지 않음)", L,
-    "if (!asked) no(new Error('call-guard/start: this request ended", "no(new Error('call-guard/start: this request ended"),
+    "if (!asked) no(new TurnOverError());", "no(new TurnOverError());"),
   one("L14", "I171", "기다릴 만큼 기다린 요청이 새 창 위에 또 물음", L,
     "other = all.find((x) => timeOf(x) > 0);", "other = undefined as string | undefined;"),
   one("L15", "I171", "창을 넘겨준 요청에게 말하지 않음", L,

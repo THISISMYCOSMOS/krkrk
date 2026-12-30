@@ -57,11 +57,11 @@ const besideOn = (list: { entries: ReadonlyArray<DeviceEntry>; unreadable: Reado
 const allCarried = (dev: DeviceEntry[] | null, asides: readonly JournalEntry[]) => !!dev && dev.every((e) => { const x = asides.find((a) => a.id === e.id); return !!x && sameCall(e, x); });
 const HEX_BYTES = /^(?:[0-9a-f]{2})+$/;
 /** I424: a deployment as it is journaled here: its bytes go from here only when its person presses it here (what a refused one had is read, and never sent: start/again.ts). */
-const asCarried = (e: JournalEntry): JournalEntry => { const { tx, carriedTx, ...x } = e, bytes = tx || carriedTx; return e.refused || e.landed !== undefined || !bytes ? e : { ...x, carriedTx: bytes } as JournalEntry; };
+const asCarried = (e: JournalEntry): JournalEntry => { const { tx, carriedTx, txTtl, ...x } = e, bytes = tx || carriedTx; return e.refused || e.landed !== undefined || !bytes ? e : { ...x, ...(txTtl ? {} : { carriedTx: bytes }) } as JournalEntry; };
 /** How the guard gets a carried entry (guard.open()): what an entry with and one without private state have in common. */
 const specOf = (e: JournalEntry) => ({ contractAddress: e.contractAddress.toLowerCase(), circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, id: e.id, phase: 'submitted' as const, era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
   ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused ? { refused: e.refused, ...(wasTaken(e) ? { taken: true as const } : e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
-  ...(!e.refused && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}), // I152: sent from here only on a press of that request
+  ...(!e.refused && e.refusedBy === undefined && !e.txTtl /* (I510: with less time than the request: only the device that has them sends them) */ && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}), // I152: sent from here only on a press of that request
   ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}), ...(Number.isFinite(Date.parse(e.pressedAt ?? '')) ? { pressedAt: e.pressedAt } : {}) }); // I144, I372
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
@@ -493,12 +493,15 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
   const done: Plan[] = [];
   let stays = false;
   const write = async (x: Plan, expect: Expect | null, mode: 'copy' | 'rollback') => {
+    let dropped = false;
     try {
-      if (x.damaged) { stays = true; await ctx.vault.dropDamaged!(x.slot); } // (I318: not before all else is known to be as it was, and from here on nobody can say that nothing was written)
+      if (x.damaged) { stays = true; dropped = await ctx.vault.dropDamaged!(x.slot); } // (I318: not before all else is known to be as it was, and from here on nobody can say that nothing was written)
       await ctx.vault.importRecord(x.slot, x.state, x.b, expect, mode); x.row.changed = true; x.row.outcome ??= 'written'; return true;
     } catch (err) {
       x.row.outcome = nameOf(err) === 'PortRaceError' ? 'race' : 'error';
-      x.row.detail += x.row.outcome === 'race' ? '; the device changed meanwhile: nothing written, inspect again' : `; the write failed (${nameOf(err)}): nothing written for this key`;
+      // I506: the calls it carries are journaled first, and a value that could not be opened goes first: then it is not so that nothing was done
+      const but = [x.row.carriedEntry === 'written' ? 'the calls it carries are journaled here' : '', dropped ? 'the damaged value that was here was removed' : ''].filter(Boolean).join(' and '), none = but ? `the private state was not written, but ${but}` : 'nothing written';
+      x.row.detail += x.row.outcome === 'race' ? `; the device changed meanwhile: ${none}, inspect again` : `; the write failed (${nameOf(err)}): ${none}${but ? '' : ' for this key'}`; if (dropped) x.row.changed = true;
       failed ??= x;
       return false;
     }
@@ -589,8 +592,13 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     }
   }
   if ((carried.length || requests.length) && (failed || lost)) stays = true; // a journaled call stays and is settled from the chain (3.7)
+  // I507: what was written is written, whether or not it can be settled now: the report says so, and the next reconcile() settles it
+  const settled = async <T>(g: { reconcile(): Promise<readonly T[]> }, rows: readonly { row: ImportRow }[]): Promise<readonly T[]> => {
+    try { return await g.reconcile(); }
+    catch (err) { for (const x of rows) x.row.detail += `; how its calls stand could not be asked now (${nameOf(err)}): they stay journaled here, and the next reconcile() settles them`; return (err as { results?: T[] } | null)?.results ?? []; }
+  };
   if (carried.length || requests.length) {
-    const rs = await ctx.guard.reconcile();
+    const rs = await settled(ctx.guard, [...requests, ...carried]);
     for (const x of requests) x.row.outcome = rs.find((y) => y.entry?.id === x.entry.id)?.outcome ?? 'not-settled';
     for (const x of carried) {
       const r = rs.find((y) => y.key === x.row.key) ?? rs.find((y) => lockKeyOf(y.key) === x.row.key);
@@ -598,7 +606,7 @@ export async function importBackup(text: unknown, ctx: ImportContext, choices: R
     }
   }
   if (written.length && !failed && !lost) {
-    const rs = await ctx.deploys!.reconcile();
+    const rs = await settled(ctx.deploys!, written);
     for (const x of written) x.row.outcome = rs.find((y) => y.entry?.id === x.entry.id)?.outcome ?? 'not-settled';
   }
   report.applied = !report.rows.length ? 'none' /* an empty file: nothing came back */ : !failed && !lost ? 'all' : stays ? 'partial' : 'none';

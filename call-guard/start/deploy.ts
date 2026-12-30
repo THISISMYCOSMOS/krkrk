@@ -88,7 +88,7 @@ export interface DeployDeps {
   /** sameDeploy of start/again.ts (I73). */
   same: SameDeploy;
   /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
-  beforeHandOver?: (entry: JournalEntry) => Promise<void>;
+  beforeHandOver?: (entry: JournalEntry, paid?: { more: boolean }) => Promise<void>;
   /** GuardOptions.beforeCarried (I424): the same, for one that came with a backup and is pressed here. */
   beforeCarried?: (entry: JournalEntry) => Promise<void>;
   /** I320: a press that goes on with the record of a refused deployment (its id) ended; when it did not go, the backup must not say that it does. */
@@ -203,11 +203,11 @@ export function createDeploys(d: DeployDeps) {
     // last(): right before this deployment is journaled as 'submitting' and handed over
     submitTxAsync: (p, { unprovenTx: { tx, last } }) => {
       const midnightProvider = Object.create(p.midnightProvider); let proven: unknown;
-      // I460: a balanceTx that may send it is the hand-over: last() comes before it, once, and what comes back paid is that very deployment
+      // I460: a balanceTx that may send it is the hand-over: last() comes before it, and once more when that very deployment comes back paid
       const walletProvider = d.onlyBalances ? p.walletProvider : new Proxy(p.walletProvider, { get: (w: any, k) => (k !== 'balanceTx' ? w[k] : async (x: object, ...a: unknown[]) => { await last(proven = x); return w.balanceTx(x, ...a); }) });
       midnightProvider.submitTx = async (finalized: any) => {
         if (proven === undefined) await last(finalized); else for (const m of [goesPast, goesOn] as WeakMap<object, any>[]) { const x = m.get(proven as object); if (x) m.set(finalized, x); }
-        return p.midnightProvider.submitTx(finalized);
+        return p.midnightProvider.submitTx(finalized, proven === undefined ? undefined : () => last(finalized, true)); // (the wallet took its time: asked again)
       };
       return s.submitTxAsync({ ...p, walletProvider, midnightProvider }, { unprovenTx: tx });
     },
@@ -310,7 +310,7 @@ export function createDeploys(d: DeployDeps) {
     for (const r of refused) {
       try {
         const was = await journal.get(r.key), its = was?.nextPrivateState, hex = was?.tx ?? (waiting ? was?.carriedTx : undefined);
-        if (!was || was.id !== r.entry!.id || !!was.refused === waiting || was.landed || !hex || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
+        if (!was || was.id !== r.entry!.id || !!was.refused === waiting || was.landed || !hex || was.txTtl /* (I510: bytes with less time than the record: withEarlier() would not have them) */ || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
         if (('state' in its) !== ('state' in ours) || its.shape !== ours.shape || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
         const bytes = Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
         const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId);
@@ -408,7 +408,7 @@ export function createDeploys(d: DeployDeps) {
         if (typeof finalized === 'object' && finalized !== null) { goesPast.set(finalized, past); if (again) goesOn.set(finalized, again.was); }
       };
       address = at;
-      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, ...(asked === undefined ? {} : { requestId: asked }), untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : unproven, last: (f: unknown) => last(f).catch((e: unknown) => { ended = e; throw e; }) } } } });
+      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, ...(asked === undefined ? {} : { requestId: asked }), untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : unproven, last: (f: unknown, paid?: true) => last(f).catch((e: unknown) => { if (!paid) ended = e; /* (else it may have gone: the guard says how it stands) */ throw e; }) } } } });
     } catch (error) {
       if (on) await d.notGone?.(on).catch(() => {});
       if (error instanceof Stopped) return error.no;

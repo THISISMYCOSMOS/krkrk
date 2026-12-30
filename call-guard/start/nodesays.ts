@@ -52,8 +52,8 @@ export type HandOver = <T>(send: () => Promise<T>, tx: () => unknown) => Promise
 export function handsOver(d: { wallet?: { getConfiguration?(): Promise<unknown> } | undefined; connect: () => Promise<boolean>; account: () => Promise<unknown>; height: () => Promise<number | undefined> }): HandOver {
   const why = async (e: unknown, tx: () => unknown): Promise<never> => {
     if (typeof d.wallet?.getConfiguration !== 'function' || isNodeRejection(e) || wasNotSent(e) || /^(Permission)?Rejected$/.test(connectorError(e)?.code ?? '')) throw e;
-    let timer: ReturnType<typeof setTimeout> | undefined; const late = new Promise<undefined>((r) => { timer = setTimeout(() => r(undefined), NODE_MS); });
-    const n = await (async () => { const conf: any = await Promise.race([d.wallet!.getConfiguration!(), late]); return nodeRefuses({ uri: conf?.substrateNodeUri, tx: tx(), height: d.height }); })().catch(() => undefined).finally(() => clearTimeout(timer));
+    let timer: ReturnType<typeof setTimeout> | undefined; const end = performance.now() + NODE_MS, late = new Promise<undefined>((r) => { timer = setTimeout(() => r(undefined), NODE_MS); });
+    const n = await (async () => { const conf: any = await Promise.race([d.wallet!.getConfiguration!(), late]); return nodeRefuses({ uri: conf?.substrateNodeUri, tx: tx(), height: d.height, ms: Math.max(0, end - performance.now()) /* (I504: what the wallet took is part of it) */ }); })().catch(() => undefined).finally(() => clearTimeout(timer));
     throw n === undefined ? e : nodeRefused(n, e);
   };
   return async (send, tx) => {

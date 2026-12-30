@@ -30,7 +30,7 @@ import { otherScope } from '../src/core/decide.ts';
 import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
 import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
-import { badProviders, mayBalanceSend, ofContract, type ContractProviders } from '../src/providers.ts';
+import { badProviders, mayBalanceSend, ofContract, sayMaySend, type ContractProviders } from '../src/providers.ts';
 import { accountText } from '../src/core/account.ts';
 import { createVault, deviceSecret, H, webLocks, VaultStateMissingError, VaultStateExistsError, VaultNetworkError, type KnownNetwork, type CopyStore, type Vault, type LockManagerLike } from '../vault/index.ts';
 import { DEPLOYMENT, type AnchorReader } from '../portable/index.ts';
@@ -73,6 +73,8 @@ export type { DeployOutcome, DeploySpec } from './deploy.ts';
 export type { AuthorityOutcome, AuthoritySpec } from './authority.ts';
 export type { CallTxOptions } from './given.ts';
 export { onlyBalances, type ContractProviders } from '../src/providers.ts';
+export { NotSentError } from '../src/browser.ts';
+export { OldStoreError } from './older.ts';
 export type { Migrate, VersionOptions } from './version.ts';
 export type { Step, Steps, StepResult, StepsOutcome } from './steps.ts';
 export type { TransferOutcome, TransferOutput, TransferSpec, TransferWallet } from './transfer.ts';
@@ -605,14 +607,18 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, mine: async (c) => { const request = requestOf(c.circuitId, c.args, c.requestId); return (await listAll(journal)).entries.filter((e) => e.contractAddress.toLowerCase() === c.contractAddress.toLowerCase() && e.privateStateId === (c.privateStateId ?? '') && !otherScope(e, vault.scope) && sameRequest(e, request) !== false).map((e) => e.id); }, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
   const walletTurn = walletLine(env.locks ?? webLocks(), { ttlMs: config.ttlSeconds * 1000 }); // I171
   /** I460: the wallet connector pays: its balancing sends nothing. */ const paid = typeof (opts.wallet as { balanceUnsealedTransaction?: unknown } | undefined)?.balanceUnsealedTransaction === 'function' || !mayBalanceSend(given.walletProvider);
-  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn, onlyBalances: paid };
+  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn, onlyBalances: paid }; if (!paid) sayMaySend();
   /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. began: when it was begun, if that is known (I192). */
   const timing = async (late = false) => { const { inspect } = env.sdk ?? await loadSdk(); return timed(REAL_CLOCK, inspect, config.ttlSeconds, late, await Promise.resolve(chain.identity?.()).then((x) => behindOf(x?.time, Date.now()), () => 0)); }; // (I365)
   const lined = (began?: ReturnType<typeof timing>) => inLine(given.walletProvider, walletTurn, (stage, cancel) => {
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
   }, { first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
-  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: (e: JournalEntry) => backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) }) } : {}), beforeHandOver: async (e: JournalEntry) => { // I162
+  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: (e: JournalEntry) => backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) }) } : {}), beforeHandOver: async (e: JournalEntry, paid?: { more: boolean }) => { // I162
+    if (paid) { // I460: it is in the envelope, and in the record of the steps, since whoever pays was asked: what stops it now does not take it out again
+      if (backupFirst && paid.more) await backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) });
+      if (!deploy) await steps.clear(e); return;
+    }
     const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined;
     try {
       if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
@@ -746,6 +752,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const ending = (r: SettleResult | undefined) => (r?.entry && forPerson(r) ? { acknowledge: closing.end(() => calls, { key: r.key, id: r.entry.id }) } : {});
   const viewOf = (r: SettleResult, here: boolean): Recovery => {
     if (deploys.mine(r)) return deploys.view(r);
+    if (r.outcome === 'stored' || r.outcome === 'conflict') once.landed(r.entry?.id); // I516
     const gone = r.outcome === 'pending' || r.outcome === 'dropped' ? once.lost(r.entry?.id) : undefined; // told 'done-elsewhere' already: never "wait" or "again" after it
     const { advice, sendAgain } = gone !== undefined ? { advice: doneElsewhere(ctx, gone), sendAgain: false } : r.outcome === 'conflict' && r.reason === undefined && backups.unfinished(r.key) ? { advice: show('restore-unfinished'), sendAgain: false } : adviceForOutcome(r.outcome, r.entry?.scope, ctx, detailOf(r)); // I53: a restore that was cut off, not a value changed elsewhere
     const pressedAt = r.entry?.pressedAt ?? r.entry?.createdAt; // I372

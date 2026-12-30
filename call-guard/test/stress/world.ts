@@ -173,10 +173,12 @@ export class OldData {
 Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get: () => here.getStore()?.idb });
 /** What once() goes by: the same on every device of everybody (their contracts are not the same). */ export const SECRET = new Uint8Array(32).fill(7);
 export const URI = 'http://indexer.test/api/v4/graphql';
+/** Who pays for a transaction of midnight-js, where nothing says that it only pays (I460). pays: it does, and nothing else. moves: and gives it a TTL that is MOVED later. sends: it hands it to a node as well, inside balanceTx: what goes wrong there (submit-*, relay-*, node-*) is what the page hears of it. */
+export type Payer = 'pays' | 'moves' | 'sends'; export const PAYERS = ['pays', 'moves', 'sends'] as const, MOVED = 150_000;
 export interface Said { at: number; tab: Tab; code: string; text: string; what: string }
 
 export class World {
-  start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; /** The next state says only what was done, so two devices that do the same come to the same state. */ alike = false; asks = 0; payments = new Map<string, Tx>(); trace = !!process.env.TRACE; node?: NodeSide; files() { return this.node?.files() ?? new Map<string, string>(); } /** Every fault that really happened. */ seen = new Set<string>();
+  start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; /** The next state says only what was done, so two devices that do the same come to the same state. */ alike = false; asks = 0; payments = new Map<string, Tx>(); /** See Story.payer. */ payer?: Payer; trace = !!process.env.TRACE; node?: NodeSide; files() { return this.node?.files() ?? new Map<string, string>(); } /** Every fault that really happened. */ seen = new Set<string>();
   say(s: string) { const x = `${((now() - this.start) / 1000).toFixed(1)}s ${s}`; this.log.push(x); if (this.trace) console.log('   ', x); }
   wrong(s: string) { this.say(`WRONG ${s}`); this.bad.push(s); }
   hit(f: string, tab?: Tab) { this.seen.add(f); const p = here.getStore()?.press, k = `${p?.feature ?? '-'}|${f}`; this.hits.set(k, (this.hits.get(k) ?? 0) + 1); void tab; }
@@ -197,14 +199,14 @@ export class World {
     if (tab?.dead) return never(); return { ok: true, status: 200, json: async () => body };
   }
   tx(tab: Tab, x: Partial<Tx> & Pick<Tx, 'kind' | 'labels' | 'at'>, ms = 600_000): Tx {
-    const p = here.getStore()?.press, t: Tx = { id: hex32(), ttl: now() + tab.box.clock + ms /* (midnight-js goes by the clock of the device) */, who: `${tab.box.who.n}`, wish: p?.wish ?? '?', press: p?.n ?? -1, handed: [], relayed: [], ...x }; this.chain.txs.set(t.id, t); p?.txs.push(t); return t;
+    const p = here.getStore()?.press, t: Tx = { id: hex32(), ttl: now() + tab.box.clock + ms /* (midnight-js goes by the clock of the device) */, who: `${tab.box.who.n}`, wish: p?.wish ?? '?', press: p?.n ?? -1, handed: [], relayed: [], ...x }; (t as any).made = now(); this.chain.txs.set(t.id, t); p?.txs.push(t); return t;
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
   async hand(tab: Tab, id: string): Promise<string> {
     await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`);
     // I424: what another device made goes from here only when its person presses it here
     const by = this.presses[x.press]; if (by && by.tab.box !== tab.box && !this.presses.some((p) => p.tab.box === tab.box && p.wish === by.wish)) this.wrong(`${x.labels.join('+')} was made on d${by.tab.box.n}, and goes from d${tab.box.n}, where nobody pressed it`);
-    this.envelope(tab, x);
+    this.envelope(tab, x); this.beside(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) { (x as any).no ??= now(); throw NODE[k](); } this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
@@ -212,11 +214,20 @@ export class World {
     if (this.take('relay-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('relay-lost', tab)) throw api('Disconnected', 'the connection was lost'); if (this.take('node-1013', tab)) throw NODE['node-1013'](); if (this.take('relay-error', tab)) throw new Error('Transaction submission failed');
     if (this.take('relay-never', tab)) await never(); const late = this.take('relay-late', tab); await wait(300 + (late?.x ?? 0)); if (tab.dead) return never(); return id;
   }
+  /** I35, I460: what goes for the first time was not made without one of this device that is on the chain by now for all to see. Asked where nothing but the wallet, the node and the pool went wrong, and not of a server that sends by itself. */
+  private beside(tab: Tab, x: Tx) {
+    if (this.payer === 'sends' || x.kind === 'pay' || x.at === PLAIN || x.handed.length > 1 || ![...this.seen].every((f) => /^(relay|submit|window|pool|payer|node|do-open|once$|key$|deploy$)/.test(f))) return; const mine = (t: Tx) => t.who === x.who && (t as any).boxes?.[0] === tab.box.n, at = (t: Tx) => (t as any).made ?? 0;
+    for (const t of this.chain.landed((y) => y !== x && mine(y) && y.kind === x.kind && (x.kind === 'deploy' ? y.labels[0] === x.labels[0] && y.address !== x.address : y.at === x.at) && y.time! > at(x) && y.time! < now() - 12_000)) this.wrong(`${x.labels.join('+')} goes ${((now() - t.time!) / 1000).toFixed(0)} s after ${t.labels.join('+')} landed, and was made without it`);
+  }
   /** Told by chaos.ts: at a hand-over, what the backup holds is looked at. */ envelope: (tab: Tab, x: Tx) => void = () => {};
 
   private async window(tab: Tab) {
     await tab.step('wallet asked'); if (this.take('window-never', tab)) await never(); const l = this.take('window-late', tab); await wait(500 + (l?.x ?? 0)); if (tab.dead) return never(); if (this.take('window-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('window-lost', tab)) throw api('Disconnected', 'the connection was lost');
     if (this.take('window-error', tab)) throw new Error('Something went wrong in the wallet'); if (this.take('dust', tab)) throw Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });
+  }
+  private async paid(tab: Tab, tx: any) {
+    this.hit(`payer-${this.payer}`, tab); if (this.payer === 'sends') await this.hand(tab, tx.id); if (this.payer !== 'moves') return tx;
+    const x = this.chain.txs.get(tx.id)!; x.ttl += MOVED; return { ...tx, ttl: tx.ttl + MOVED };
   }
   /** midnight-js works out the transaction: it reads the contract from the chain for that. */
   async build(tab: Tab) { await tab.step('build'); if (this.take('build-never', tab)) await never(); const l = this.take('build-late', tab); if (l) await wait(l.x!); if (tab.dead) return never(); if (this.take('build-error', tab)) throw new TypeError('fetch failed'); }
@@ -225,7 +236,8 @@ export class World {
     const w = this, me = tab.box.who;
     return {
       config: { networkId: 'undeployed', ttlSeconds: 600 }, proofProvider: { proveTx: async (tx: any) => { await w.prove(tab); return tx; } },
-      walletProvider: { getCoinPublicKey: () => me.account, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: onlyBalances(async (tx: any) => { await w.window(tab); return tx; }) }, midnightProvider: { submitTx: (tx: any) => w.hand(tab, tx.id) },
+      walletProvider: { getCoinPublicKey: () => me.account, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: w.payer ? async (tx: any) => { const p = here.getStore()?.press as any; if (p) p.row ??= now(); /* (it may go from here on, I460: the way to stop it is to say no in that window) */ await w.window(tab); return w.paid(tab, tx); } : onlyBalances(async (tx: any) => { await w.window(tab); return tx; }) },
+      midnightProvider: { submitTx: (tx: any) => (w.payer === 'sends' && w.chain.txs.get(tx.id)!.relayed.length ? tab.do_('submit', 'look', () => tx.id) /* (the server has sent it: the app hands on its id) */ : w.hand(tab, tx.id)) },
       publicDataProvider: { queryContractState: async (address: string) => { await tab.step('query'); await wait(30); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); if (w.take('idx-never', tab)) await never(); w.chain.go(); return { contractState: { deserialize: () => ({ data: { once: new Set(w.chain.once), address } }) } }; } },
     };
   }

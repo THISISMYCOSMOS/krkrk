@@ -90,7 +90,8 @@ for (const [how, refuse] of Object.entries(HOWS)) for (const [args, circuit] of 
     const w = world(); const opt = { refusedSettleMs: 30_000, pollMs: 500, waitMs: 40 }; const g = w.guard(opt); await HOWS['the call itself, late'](w, ['yes'], g); await pass(w, 100_000); // refused long ago
     w.wallet = 'locked'; const s = await g.press(['yes']); assert.equal(s.e?.settled?.reason, 'hand-over-refused'); assert.equal(w.sent.length, 2); await sleep(5); w.wallet = 'ok'; // pressed again: refused just now
     w.slept = 0; const r = await (tab === 'the same tab' ? g : w.guard({ ...opt, reload: true })).press(['no']); assert.ok(r.v, String(r.e)); assert.ok(w.slept > 25_000 && w.slept <= 31_000, `${tab}: held ${w.slept} ms`);
-    const v = world(); const h = v.guard(opt); await HOWS['the call itself, late'](v, ['yes'], h); await pass(v, 40_000); v.slept = 0; assert.ok((await (tab === 'the same tab' ? h : v.guard({ ...opt, reload: true })).press(['no'])).v); assert.equal(v.slept, 0, `${tab}: its window was over before the press`);
+    const v = world(); const h = v.guard(opt); await HOWS['the call itself, late'](v, ['yes'], h); await pass(v, 40_000); v.slept = 0; assert.ok((await (tab === 'the same tab' ? h : v.guard({ ...opt, reload: true })).press(['no'])).v); // (I505: the refusal is kept in the chain's time, as late as it can have been: a new page may wait a little of it again, never the window anew)
+    assert.ok(tab === 'the same tab' ? v.slept === 0 : v.slept < 5_000, `${tab}: its window was over before the press, held ${v.slept} ms`);
   }
   ok('the settling window runs from the last refusal (another refusal starts it again); one refused longer ago holds nothing up');
 }

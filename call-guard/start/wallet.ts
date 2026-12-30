@@ -49,7 +49,7 @@ export function walletLine(locks: LockManagerLike | undefined, t: { holdMs?: num
       p.then(ok, no).then(done);
     };
     // (asked already: the wallet's answer still has to come back, whenever it comes. It may have booked coins for this transaction: I120)
-    const gone = turn.over.then(() => { over = true; clear(); if (!asked) no(new Error('call-guard/start: this request ended while it waited for its turn at the wallet')); }, () => {});
+    const gone = turn.over.then(() => { over = true; clear(); if (!asked) no(new TurnOverError()); }, () => {});
     /** The lock of this window, there when it resolves. Taken from it: another request has asked, and the wallet shows that one. */
     const mark = () => new Promise<void>((there) => {
       let ended = false; void locks!.request(`${WINDOW}${Date.now() + holdMs} ${globalThis.crypto.randomUUID()}`, { mode: 'exclusive' }, async () => { there(); await Promise.race([answered, gone]); ended = true; })
@@ -81,6 +81,8 @@ export function walletLine(locks: LockManagerLike | undefined, t: { holdMs?: num
   });
 }
 
+/** It ended while it waited for its turn (cancelled, or its time was over): the wallet was not asked, so nothing was sent (I502). */
+class TurnOverError extends NotSentError { constructor() { super('call-guard/start: this request ended while it waited for its turn at the wallet; not sent'); this.name = 'TurnOverError'; } }
 /** A key change or a deployContract() of the app's own that was cancelled while it waited for its turn. Nothing was sent. */
 export class TurnCancelledError extends NotSentError { constructor() { super('call-guard/start: cancelled while it waited for the wallet; not sent'); this.name = 'TurnCancelledError'; } }
 /**
@@ -93,14 +95,14 @@ export function inLine(wallet: any, turn: WalletTurn, row: (stage: 'turn' | 'pas
   let quit = () => {}; if (typeof wallet?.balanceTx !== 'function') return { wallet, said: () => undefined, stop: () => {} };
   let said: unknown;
   const balanceTx = async (...a: unknown[]) => {
-    said = undefined; let stop!: () => void, over = false, shown: (() => void) | undefined, slow: ReturnType<typeof setTimeout> | undefined; const stopped = new Promise<void>((r) => { stop = r; }); quit = stop;
+    said = undefined; let stop!: () => void, over = false, gaveUp = false, shown: (() => void) | undefined, slow: ReturnType<typeof setTimeout> | undefined; const stopped = new Promise<void>((r) => { stop = () => { gaveUp = true; r(); }; }); quit = stop;
     const show = (stage?: 'turn' | 'passed' | 'wallet') => { clearTimeout(slow); shown?.(); shown = stage && !over ? row(stage, async () => { stop(); }) : undefined; };
     const ask = async () => { await o.first?.(); if (over) throw new TurnCancelledError(); if (o.stallMs) slow = setTimeout(() => show('wallet'), o.stallMs); return wallet.balanceTx(...a); }; let time: Timed | undefined, answer: Promise<unknown> | undefined;
     const inTurn = (go: () => Promise<unknown>, late?: Promise<unknown>) => turn(go, { waits: (on) => show(on ? 'turn' : undefined), passed: () => show('passed'), over: late ? Promise.race([stopped, late]) : stopped });
     try {
       time = await o.time?.().catch(() => undefined); answer = time ? time.wallet(a[0], ask, inTurn) : inTurn(ask);
       const tx = await Promise.race([answer, stopped.then(() => { throw new TurnCancelledError(); })]); time?.check('hand-over'); return tx;
-    } catch (error) { void answer?.then((tx) => o.release?.(tx)).catch(() => {}); throw said = error; }
+    } catch (e) { const error = e instanceof TurnOverError && gaveUp ? new TurnCancelledError() : e; /* (the line hears of a cancel before this does) */ void answer?.then((tx) => o.release?.(tx)).catch(() => {}); throw said = error; }
     finally { over = true; show(); }
   };
   // (its other methods run on itself: a class with private fields)

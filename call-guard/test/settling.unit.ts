@@ -128,6 +128,14 @@ const landedError = (e: any) => e?.constructor.name === 'RefusedCallLandedError'
   w.saves = true; assert.ok(landedError((await w.guard({}, await otherTab()).press()).e)); assert.deepEqual(w.books(), [1, 1]);
   console.log('ok #2 the refused call lands during the hold but its state cannot be saved (I5): the new call is not sent and leaves no reservation; the next press (another tab) saves it and says so');
 }
+{ // I505: the refusal is written in the chain's time: the device's clock is slow, the page has seen a head, and then the indexer falls behind. (A right clock, and one that is ahead: as before)
+  for (const off of [-90_000, -60_000, -20_000, 0, 60_000]) for (const lag of [40_000, 60_000]) for (const tab of ['same', 'other'] as const) {
+    const w = world(), reader = { genesis: async () => 'g', identity: async () => ({ network: 'g', height: 9, time: new Date(w.chain) }), observe: async (ids: string[]) => { const id = ids.find((i) => (w.seenAt.get(i) ?? Infinity) <= w.mono); return { time: new Date(w.chain), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } };
+    w.wall += off; w.chain -= 12_000; w.refuse = false; const g = w.guard({ chain: reader }), first = await g.press(); assert.ok(first.v, String(first.e)); w.pass(20_000); w.refuse = true;
+    w.chain += 12_000 - lag; w.seenAfter = 6_000 + lag; await w.refused(g); const h = tab === 'same' ? g : w.guard({ chain: reader }, await otherTab()), { e, v } = await h.press(); assert.ok(landedError(e), `${off} ${lag} ${tab}: both went: ${String(e ?? v)}`); assert.deepEqual([w.sentAt.length, w.books()], [2, [2, 2]]);
+  }
+  console.log('ok I505 a device clock 90 s slow to 60 s ahead and an indexer that falls 40 or 60 s behind: a refused call that landed is seen before anything new goes');
+}
 { // configuration
   for (const bad of [-1, NaN, Infinity, '30', null]) if (bad !== null) assert.throws(() => world().guard({ refusedSettleMs: bad }), /refusedSettleMs must be a number of milliseconds, 0 or more/);
   const w = world(); w.relay = false; await w.refused(w.guard({ refusedSettleMs: 0 })); const asked = w.asked; assert.ok((await w.guard({ refusedSettleMs: 0 }).press()).v); assert.equal(w.slept, 0); assert.ok(w.asked - asked >= 2, 'without the window it is still asked before the build and right before the send');

@@ -54,7 +54,7 @@ interface Deps {
   /** publicDataProvider of the app. */
   data: () => { queryContractState?: (address: string) => Promise<any> } | undefined;
   state: (address: string, privateStateId: string) => Promise<unknown>;
-  guard: () => { reconcile(o: { deadlineMs: number }): Promise<SettleResult[]>; resolve(key: string, action: 'drop', seen: { id: string; storedHash?: string }): Promise<unknown>; /** I440: until when the press that ended with this may still ask (performance.now()). */ until?(error: unknown): number | undefined };
+  guard: () => { reconcile(o: { deadlineMs: number }): Promise<SettleResult[]>; resolve(key: string, action: 'drop', seen: { id: string; storedHash?: string }): Promise<unknown>; /** I440: until when the press that ended with this may still ask (performance.now()). */ until?(error: unknown): number | undefined; /** I505, I515: the time of what is read now, in the chain's time and rather too late (ms). (What midnight-js gives with the state does not say of which block it is.) */ chainAt?(): number };
   /** The entry ids of what the journal of this device has of this very request (or may be it), whatever became of it. */
   mine: (c: Call) => Promise<string[]>;
   readMs?: number;
@@ -66,8 +66,8 @@ interface Deps {
 
 export function createOnce(d: Deps) {
   const specs = new Map<string, OnceSpec>();
-  /** Presses that were told 'done-elsewhere' while their transaction is still open (it can only fail now): entry id -> has no private state. */
-  const lost = new Map<string, boolean>(), lostIds = new Set<string>(); // and the ids on the ledger they stand for
+  /** Presses that were told 'done-elsewhere' while their transaction is still open (it can only fail now): entry id -> has no private state (plain), and the id on the ledger it stands for. */
+  const lost = new Map<string, { plain: boolean; id: string }>();
   const nameOf = (c: { contractAddress: string; privateStateId?: string }) => JSON.stringify([c.contractAddress.toLowerCase(), c.privateStateId ?? null]);
   const requestOf = (c: Call) => { const s = specs.get(nameOf(c)); return s && Object.hasOwn(s.circuits, c.circuitId) ? { s, of: s.circuits[c.circuitId] } : undefined; };
 
@@ -107,7 +107,7 @@ export function createOnce(d: Deps) {
    */
   async function ours(c: Call, by: number, own?: string): Promise<{ rs: SettleResult[]; landed: boolean; sure: boolean }> {
     const ids = new Set((await d.mine(c)).filter((id) => !lost.has(id))); if (own !== undefined) ids.add(own); if (!ids.size) return { rs: [], landed: false, sure: true };
-    for (const read = Date.now(), end = Math.min(by, performance.now() + (d.settleMs ?? 30_000)); ;) {
+    for (const read = d.guard().chainAt?.() ?? Date.now(), end = Math.min(by, performance.now() + (d.settleMs ?? 30_000)); ;) {
       const rs = await d.guard().reconcile({ deadlineMs: Math.min(20_000, left(by)) }), its = rs.filter((r) => ids.has(r.entry?.id ?? '')), landed = its.some((r) => r.outcome === 'stored');
       const open = its.some((r) => (r.outcome === 'pending' && !(Date.parse(r.chainTime ?? '') >= read)) || (r.outcome === 'busy' && r.entry!.id !== own)); if (landed || !open || performance.now() >= end) return { rs, landed, sure: [...ids].every((id) => { const r = its.find((x) => x.entry!.id === id); return !!r && notIt(r, read); }) };
       await nap();
@@ -122,10 +122,12 @@ export function createOnce(d: Deps) {
   return {
     /** The same press once more, after this page saw it lost: its open record would be handed over again first, for nothing. */
     async again(c: Call): Promise<boolean> {
-      const w = lostIds.size ? requestOf(c) : undefined;
-      return w !== undefined && lostIds.has(String(await idOf(c, w.of, c.privateStateId === undefined ? undefined : await d.state(c.contractAddress, c.privateStateId))));
+      const w = lost.size ? requestOf(c) : undefined; if (!w) return false;
+      const id = String(await idOf(c, w.of, c.privateStateId === undefined ? undefined : await d.state(c.contractAddress, c.privateStateId))); return [...lost.values()].some((x) => x.id === id);
     },
-    lost: (id: string | undefined) => (id === undefined ? undefined : lost.get(id)),
+    lost: (id: string | undefined) => (id === undefined ? undefined : lost.get(id)?.plain),
+    /** I516: this device has found it on the chain after all: it was its own, and the next press hears that. */
+    landed: (id: string | undefined) => { if (id !== undefined) lost.delete(id); },
     add(c: { contractAddress: string; privateStateId?: string }, s: OnceSpec | undefined) { if (s) specs.set(nameOf(c), s); else specs.delete(nameOf(c)); },
     /** The SDK as the guard of the calls gets it: a circuit with once() is looked up on the ledger before it is built, so before it is proved. */
     sdk: (sdk: Sdk): Sdk => ({
@@ -166,7 +168,7 @@ export function createOnce(d: Deps) {
       // Is it this device's own transaction that wrote it? Asked after the ledger was: one that wrote it shows by now
       const { rs, landed, sure } = await ours(c, by, own), r = rs.find((x) => x.entry?.id === own); if (landed) { setTimeout(() => d.told?.(rs), 0); return false; }
       if (r?.outcome === 'pending' && !sure) return false; // I395: it is looked for on, and its row says what became of it
-      if (r?.outcome === 'pending' || r?.outcome === 'dropped') { if (!sure) return 'unsure'; lost.set(own, c.privateStateId === undefined); lostIds.add(String(id)); return 'sure'; }
+      if (r?.outcome === 'pending' || r?.outcome === 'dropped') { if (!sure) return 'unsure'; lost.set(own, { plain: c.privateStateId === undefined, id: String(id) }); return 'sure'; }
       if (r?.outcome !== 'undecidable' || r.reason !== 'fail-fallible') { setTimeout(() => d.told?.(rs), 0); return false; }
       // in a block, and refused by the contract: nothing of it is on the ledger, so its record goes and the stored state stays
       await d.guard().resolve(r.key, 'drop', { id: own, storedHash: r.storedHash });

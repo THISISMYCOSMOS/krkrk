@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MemoryLevel } from 'memory-level';
-import { startCallGuard, StartError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
+import { startCallGuard, StartError, NotSentError as StartNotSent, OldStoreError, type StartEnvironment, type CallOutcome, type JoinResult } from '../start/index.ts';
 import { answered } from '../start/soon.ts';
 import { adviceForOutcome, adviceForError, codeOfCause, textOf, ADVICE_CODES, SAY, NOTE, type Advice, type AdviceCode } from '../start/advice.ts';
 import { MemoryJournalStore, CallNotStoredError, PendingCallError, InvariantError, JournalValueError, NotSentError, WalletRefusedError, RefusedCallLandedError, type Outcome } from '../src/browser.ts';
@@ -704,6 +704,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
   assert.deepEqual([e(new InvariantError('I1', 'x')).advice.code, e(new InvariantError('I1', 'x')).sendAgain], ['stopped', false]);
   assert.deepEqual([e('a string').advice.code, e('a string').advice.kind, e('a string').sendAgain], ['unknown', 'auto', false]);
   assert.deepEqual([e(new Error('socket hang up')).advice.code, e(new Error('x')).sendAgain], ['unknown', false]);
+  assert.ok(StartNotSent === NotSentError && new OldStoreError({ here: ['x'], unsure: [] }).sure, './start gives the classes its documents name');
   assert.deepEqual([e(new NotSentError('x')).advice.code, e(new NotSentError('x')).sendAgain], ['not-sent', true]);
   const cns = new CallNotStoredError({ id: 'i1', circuitId: 'vote', scope: COIN }, 'dropped', 'never landed');
   assert.deepEqual([e(cns).advice.code, e(cns).sendAgain, e(cns).status], ['did-not-land', true, 'did-not-land']);
@@ -762,7 +763,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const wallet: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string, seen?: () => unknown): void; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
+      'declare function show(s: string, seen?: () => unknown): void; declare function refresh(): Promise<void>; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
       'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',

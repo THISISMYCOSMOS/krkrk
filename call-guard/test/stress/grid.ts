@@ -1,6 +1,6 @@
 // Every story of a kind instead of random ones: a cell is a story, and its name says all of it (docs/STRESS.md). The stories are told and judged by story.ts as those of chaos.ts are.
 // Nothing here is random: where something has to be chosen (which place of a disk, how many times it goes well first), the hash of the cell's name chooses.
-//   node test/stress/grid.ts --set G1|..|G9 [--part i/n] [--only <text in the cell's name>] [--count] [--jobs 2] [--log file.jsonl] [--long] [--sample 60] [--minutes 5]
+//   node test/stress/grid.ts --set G1|..|G10 [--part i/n] [--only <text in the cell's name>] [--count] [--jobs 2] [--log file.jsonl] [--long] [--sample 60] [--minutes 5]
 // --late (G1): the fault comes with what is done after the press, not with the press.
 //   node test/stress/grid.ts --map [--log map.jsonl]            which cell has the shape of each story in found.json and found-node.json
 //   node test/stress/grid.ts --set G1 --plant F7 [...]          (G8, G9: of plants-node.json) the same over a copy of the product with one defect of plants.json put back; each red is told again without it
@@ -8,6 +8,7 @@
 // G1 one fault, and what is done after it. G2 no fault: two things over one another. G3 two faults. G4 the page dies at each await of one press.
 // G5 one fault, and another request after it. G6 one fault among three devices that share a backup. G7 a disk that fails the 2nd, 3rd or 6th time it is asked. G8 one fault under Node (node.ts).
 // G9 under Node: the shapes that a plant nobody saw asked for, and two faults: a death (or the power) at each kind of file write of a press, and a disk that fails the process that comes after it.
+// G10: whoever pays is not known only to pay (I460): it only does, gives the transaction a later TTL, or sends it too.
 // A cell whose fault never happened, or whose two things did not meet at the moment its name says, is "not reached", and is never counted as green.
 import '../virtual-clock.ts';
 import './per-tab.ts'; // (before the product)
@@ -19,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { Teller, FEATURES, DOES } = await import('./story.ts'), { FAULTS, NODE_FAULTS, WHERE, WHERE_NODE } = await import('./make.ts'), { World, Tab, PLACES, now } = await import('./world.ts');
+const { Teller, FEATURES, DOES } = await import('./story.ts'), { FAULTS, NODE_FAULTS, WHERE, WHERE_NODE } = await import('./make.ts'), { World, Tab, PLACES, PAYERS, MOVED, now } = await import('./world.ts');
 const args = process.argv.slice(2), has = (n: string) => args.includes(n), val = (n: string) => { const i = args.indexOf(n); return i < 0 ? undefined : args[i + 1]; };
 const LONG = has('--long'), LATE = has('--late'), S = 1_000, /** When the press of a story comes: what has to be open before is open by then. */ P = 20 * S;
 type Place = 'store' | 'folder'; type Kind = (typeof FAULTS)[number]; type Press = Extract<Ev, { k: 'press' }>;
@@ -172,7 +173,18 @@ async function g9(): Promise<Cell[]> {
   for (const f of FEATURES) for (const at of all[f] ?? []) for (const how of ['kill', 'power'] as const) for (const [e, where] of NEXT) { const cell = `G9/${f}/${how} at ${at}/then ${e} ${where}`; out.push({ cell, story: () => node(story(cell, 'folder', 1, 1, [{ t: P - 10, d: 0, b: 0, k: 'kill', what: at, nth: 1, back: 2 * S, ...(how === 'power' ? { power: 1 + hash(cell) % 10 } : {}) }, disk(P - 9, e, where, { ms: 60 * S, next: true }), press(P, f), press(P + 9 * S, f)])), reached: firedOf([how, e]) }); }
   return out;
 }
-export const cellsOf = async (set: string): Promise<Cell[]> => { const l = { G1: () => g1(), G2: g2, G3: g3, G4: g4, G5: g5, G6: g6, G7: g7, G8: g8, G9: g9 }[set]; if (!l) throw new Error(`no set ${set}: G1 to G9`); return l(); };
+/** G10. After the faults of the way to the node and back, three shapes: what was refused lands while the next one is at the wallet; it lands after the time that it had before it was paid; the no comes when the press is over. */
+const WAY = ['window-never', 'window-late', 'window-reject', 'window-lost', 'window-error', 'dust', 'account', 'submit-reject', 'submit-lost', 'relay-reject', 'relay-lost', 'relay-error', 'relay-never', 'relay-late', 'node-1010', 'node-1012', 'node-1013', 'node-1014', 'pool-slow', 'pool-drop', 'idx-down', 'idx-never', 'idx-lag'].map((n) => faultOf(n)).concat(['io-write', 'io-after'].map((n) => faultOf(n, 'journal')), ['wallet asked', 'hand over', 'answered', 'put submitting'].map(killAt));
+const bad = (t: number, f: string, x?: number): Ev => ({ t, d: f.startsWith('pool') ? -1 : 0, b: -1, k: 'fault', f, ms: 90 * S, n: 1, ...(x ? { x } : {}) }), seenAll = (l: string[]) => reachedBy(l.map((name) => ({ name, not: () => undefined, events: () => [], fired: byName(name) })));
+function g10(): Cell[] {
+  const out: Cell[] = []; for (const payer of PAYERS) for (const f of FEATURES) {
+    if (f === 'pay') { skip('a payment is made and paid by the wallet connector', 1); continue; } const add = (name: string, need: string[], told: (cell: string) => Story) => { const cell = `G10/${payer}/${f}/${name}`; out.push({ cell, story: () => ({ ...told(cell), payer }), reached: seenAll(need) }); };
+    for (const x of WAY) for (const a of AFTER8) add(`${x.name}/${a}`, [x.name.startsWith('kill') ? 'kill' : x.name.replace('@', ':')], (c) => faulted(c, [x], f, 'store', a));
+    for (const [y, o] of [['the same', {}], ['call', { w: 'w2' }], ['patch', { w: 'w2' }], ['its like', { w: 'w2' }]] as const) for (const b of [0, 1]) if (payer === 'sends' && f === 'deploy') skip('a server that sends a deployment, says no, and is asked for it again: it can land later than 30 s, and nothing here stops the server (docs/LIMITS.md 36)'); else add(`refused, and lands at the wallet of the next/${y}/${b ? 'otherTab' : 'sameTab'}`, ['relay-reject', 'pool-slow', ...(y === 'the same' ? [] : ['window-late'])], (c) => story(c, 'store', 1, 2, [does(0, 'open', 0, 1), bad(P - 10, 'relay-reject'), bad(P - 10, 'pool-slow', 50 * S), press(P, f), bad(P + 2_500, 'window-late', 60 * S), press(P + (y === 'the same' ? 9 * S : 2_700) /* (the one that was refused is pressed again 2.7 s after that: the other one comes before it) */, y === 'call' || y === 'patch' ? y : f, { b, ...o })]));
+    for (const a of AFTER8) { add(`lands after its first TTL/${a}`, ['relay-lost', 'pool-slow'], (c) => { const s = faulted(c, [], f, 'store', a); return { ...s, events: [...s.events, bad(P - 10, 'relay-lost'), bad(P - 10, 'pool-slow', 600 * S + MOVED - 15 * S), press(P + 728 * S, f)] }; }); add(`a late no/${a}`, ['window-late', 'window-reject'], (c) => { const s = faulted(c, [], f, 'store', a); return { ...s, events: [...s.events, bad(P - 10, 'window-late', 20 * S), bad(P - 10, 'window-reject')] }; }); }
+  } return out;
+}
+export const cellsOf = async (set: string): Promise<Cell[]> => { const l = { G1: () => g1(), G2: g2, G3: g3, G4: g4, G5: g5, G6: g6, G7: g7, G8: g8, G9: g9, G10: () => g10() }[set]; if (!l) throw new Error(`no set ${set}: G1 to G10`); return l(); };
 
 // ---------------------------------------------------------------- what is wrong
 /** By the words of story.ts. What none of them fits is a false sentence only if it says so: "other" is to be read. */
@@ -193,7 +205,7 @@ async function one(c: Cell): Promise<Line> {
 const readLog = (file: string): Line[] => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as Line]; } catch { return []; /* (cut off as it was written: told again) */ } }) : []);
 function report(l: Line[]) {
   const by = (f: (x: Line) => string | undefined, m = l) => { const o = new Map<string, number>(); for (const x of m) { const k = f(x); if (k) o.set(k, (o.get(k) ?? 0) + 1); } return [...o].sort((a, b) => b[1] - a[1]); }, show = (x: [string, number][]) => x.map(([k, n]) => `${k} ${n}`).join(', ') || 'none';
-  for (const set of [...new Set(l.map((x) => x.cell.slice(0, 2)))]) { const m = l.filter((x) => x.cell.startsWith(set)), not = m.filter((x) => !x.reached); console.log(`${set}: ${m.length} cells: ${show(by((x) => x.outcome, m))}; red by class: ${show(by((x) => (x.outcome === 'red' ? x.class : undefined), m))}; not reached ${(not.length / m.length * 100).toFixed(1)} % (${show(by((x) => x.missing?.join(' + '), not).slice(0, 12))}); allowed by name in: ${show(by((x) => (x.allowed ? Object.keys(x.allowed).join('+') : undefined), m))}; when the fault came: ${show(by((x) => Object.values(x.fired)[0], m))}`); }
+  for (const set of [...new Set(l.map((x) => x.cell.split('/')[0]))]) { const m = l.filter((x) => x.cell.startsWith(`${set}/`)), not = m.filter((x) => !x.reached); console.log(`${set}: ${m.length} cells: ${show(by((x) => x.outcome, m))}; red by class: ${show(by((x) => (x.outcome === 'red' ? x.class : undefined), m))}; not reached ${(not.length / m.length * 100).toFixed(1)} % (${show(by((x) => x.missing?.join(' + '), not).slice(0, 12))}); allowed by name in: ${show(by((x) => (x.allowed ? Object.keys(x.allowed).join('+') : undefined), m))}; when the fault came: ${show(by((x) => Object.values(x.fired)[0], m))}`); }
   for (const x of l) if (x.outcome === 'red') console.log(`RED ${x.cell} [${x.class}]${x.reached ? '' : ' (its fault never came)'}: ${x.said![0]}\n    ${JSON.stringify(x.story)}`); else if (x.outcome === 'needless') console.log(`needless question: ${x.cell}`);
 }
 

@@ -42,6 +42,24 @@ export class ClockBehindError extends TooLateError {
 /** How far this device's clock is behind the chain at the least (ms). time: of a block that is there, wall: this clock after it was read. Below a minute: nothing (a block may be made a few seconds ahead). */
 export const behindOf = (time: Date | undefined, wall: number): number => { const x = (time?.getTime() ?? NaN) - wall; return x >= 60_000 ? x : 0; };
 
+/**
+ * I505: the chain's time now, for what is compared with the time of a block (when a call was refused, when a ledger was read). This device's clock alone is no measure: where
+ * it is slow, a head from before the refusal reads as one from after it. The newest head that this page has seen, and what has passed since on the monotonic clock,
+ * is a time the chain has reached for sure; where the device's own clock is later than that, it counts. For all that read through the same reader (the guards of one page).
+ * What it cannot know: an indexer that was behind from this page's first answer on AND a slow clock, both at once, look like neither.
+ */
+/** How old a head is, about, when an indexer shows it: its block has to be final first. What is reckoned from a head only is that much too early. */
+const FINAL_MS = 12_000;
+const HEADS = new WeakMap<object, { time: number; mono: number }>();
+export function chainTimeOf(reader: object, clock: { mono(): number; wall(): number }) {
+  const reached = (): number => { const h = HEADS.get(reader); return h ? h.time + clock.mono() - h.mono : -Infinity; };
+  return {
+    saw(head: Date | undefined): void { const time = head instanceof Date ? head.getTime() : NaN; if (time > reached()) HEADS.set(reader, { time, mono: clock.mono() }); },
+    /** For when something happened (a refusal, a read of the ledger), to be compared with heads that come later: rather too late than too early (I515: there is no other "now" to compare with). */
+    at: (): string => new Date(Math.max(clock.wall(), reached() + FINAL_MS)).toISOString(),
+  };
+}
+
 export type Timed = ReturnType<typeof timed>;
 /**
  * The time of one transaction from `began` on (now). inspect: Sdk.inspect. One whose TTL cannot be read before the wallet has it is not held to

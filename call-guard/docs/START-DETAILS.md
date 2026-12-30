@@ -19,7 +19,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
   - `sendAgain`: 같은 요청을 다시 보내도 되는지. 아무것도 안 보냈거나(`not-sent`. 앞서 거절된 **다른** 요청이 뒤늦게 들어가서 이번 것을 보내지 않은 때도 이것이에요) 체인이 "이제 못 들어간다"를 보였을 때(`did-not-land`), 지갑이나 노드가 거절했을 때(`wallet-refused`, `node-refused`), 단계가 남았을 때(`steps-left`), 다시 눌러도 **같은 거래**가 나가는 때(확인 중인 결제, 다른 기기에서 이어받은 요청)에 참이에요. 보내지 않았어도 사람이 먼저 읽어야 하거나(`backup-gap`) 앱이나 지갑의 허락을 고쳐야 하면(`app-config`, `app-bug`, `wallet-permission`) 거짓이에요. `wallet-refused`의 참은 **이 시작 길의 `callTx`로 다시 보낼 때만** 맞아요. 같은 일지를 쓰는 같은 guard가 보내기 전에 거절된 요청을 먼저 체인에 묻고, 들어갔으면 보내지 않아요(`refused-landed`). `already-done`은 거짓이에요: 이미 반영됐으니 앱이 스스로 다시 보내면 안 돼요. 하지만 사람이 하나 더 원할 수 있으니 버튼은 켜 둬요(START.md 코드의 `sendButton.disabled` 줄).
   - `advice.first`(있을 때만): 다시 보내기 전에 먼저 있어야 하는 일이에요(`backup`, `takeOver`, `wallet`, `space`, `person`). 사람은 문장을 읽고 하면 되고, 스스로 다시 부르는 프로그램은 이것이 있으면 멈춰야 해요([다시 부르는 코드](START-NODE.md#다시-부르는-코드), I297).
   - `status`(실패 때): `not-sent`, `refused`(지갑이 거절함), `already-done`(앞 요청이 이미 반영돼 있었고 아무도 그 말을 못 들었음: 끊긴 **같은 요청**, 또는 지갑이 거절됐다던 것. 이번 것은 안 보냄), `waiting`, `did-not-land`, `needs-person`, `stopped`, `unknown`.
-  - `earlier`(있을 때만): 이번 누름이 같은 비공개 상태에서 아직 열려 있던 **앞 요청**을 만났고, 그것이 어떻게 됐는지(`Recovery` 하나). `ok: true`이고 `earlier.advice.code === 'saved'`면 앞 요청과 이번 요청이 **둘 다** 들어간 것이에요(이 길에서는 서로 다른 요청일 때만 그래요. 같은 요청이면 이번 것을 한 번 멈춰요). 앞 요청을 지갑이 거절했었다면 `earlier.advice.code === 'wallet-refused'`이고, 앞 요청은 다시 보내지 않아요. START.md의 20줄이 이미 보여 줘요.
+  - `earlier`(있을 때만): 이번 누름이 같은 비공개 상태에서 아직 열려 있던 **앞 요청**을 만났고, 그것이 어떻게 됐는지(`Recovery` 하나). `ok: true`이고 `earlier.advice.code === 'saved'`면 앞 요청과 이번 요청이 **둘 다** 들어간 것이에요(이 길에서는 서로 다른 요청일 때만 그래요. 같은 요청이면 이번 것을 한 번 멈춰요). 앞 요청을 지갑이 거절했었다면 `earlier.advice.code === 'wallet-refused'`이고, 앞 요청은 다시 보내지 않아요. START.md의 코드이 이미 보여 줘요.
 - **시작을 못 하면** `startCallGuard`가 `StartError`를 던져요. 이때도 `advice`가 하나 있어요: `wallet-locked`(지갑이 잠겼거나 연결 안 됨), `device-secret-changed`(기기 비밀이 바뀌어 저장된 것을 못 엶), `storage-unavailable`(이 창에 저장할 수 없음), `store-other-network`, `network-down`, `app-config`, `app-outdated`(네트워크가 이 앱의 부품이 모르는 새 판으로 바뀜), `unreadable`(저장된 기록이 깨져 읽을 수 없음), 그 밖은 `start-failed`. 아무것도 보내거나 지우지 않았고, 원래 오류는 `cause`에 있어요. 옵션을 잘못 준 것(`name`·`indexerUri`가 없음 등)은 개발자 몫이라 보통 `Error`예요.
 - **이 기기의 데이터를 다시는 열 수 없을 때**는 `StartError`에 `setAside()`가 있어요(I245). 네 가지예요: 데이터를 여는 열쇠가 바뀜, 저장된 기록이 둘째 사본까지 깨짐, 네트워크가 같은 이름으로 새로 만들어짐(다시 만든 데브넷·테스트넷), 0.2.0보다 앞선 call-guard의 데이터만 있음(`unreadable`, I331). START의 `show(문장, e.setAside)`처럼 문장 옆 "확인"에 이으면 돼요. 누르면 예전 데이터는 그대로 두고 이름이 다른 저장소로 새로 시작하고(페이지를 다시 열어요), 사람은 백업으로 복구해요. 스스로는 절대 하지 않아요: `indexerUri`가 잠깐 틀렸다고 사람이 처음부터 시작하면 안 되니까요. 예전 네트워크로 돌아오면 같은 자리에서 예전 데이터로 돌아가는 "확인"이 나와요. 일지의 기록 하나만 깨졌으면 시작은 되고, 그 줄과 막힌 요청에 같은 일을 하는 `acknowledge`가 있어요. `StartEnvironment`로 저장소를 직접 준 앱에는 없어요.
 
@@ -319,6 +319,7 @@ async function leave() {                           // 지갑 연결을 끊거나
 ```
 
 - **React:** effect에서 `sessionFor(wallet)`을 부르고, 정리 함수에서는 멈추지 마세요. StrictMode는 effect를 두 번 돌리지만 세션은 하나예요. `onChange`·`onBackup`·`onBackupNeeded`는 컴포넌트가 아니라 밖에 둔 저장소(store)에 적고, 화면은 그것을 읽게 하세요. 정리된 컴포넌트에만 적으면 요청의 소식을 잃어요.
+- **보내기 버튼이 세션까지 시작하는 앱:** 시작한 뒤 `cg.recovered`가 비어 있지 않으면 그 소식을 보여 주고, 화면이 보는 체인을 다시 읽고, **이번 누름은 보내지 않고 끝내세요.** 사람은 소식을 읽고 다시 눌러요. 확인 중인 줄(`advice.kind: 'auto'`)이 있으면 버튼은 `onChange`가 켤 때까지 꺼 둬요. 그냥 이어서 보내도 같은 요청이 모르고 두 번 나가지는 않아요(한 번 멈춰요). 다른 요청이면 소식을 못 읽은 채 나가요.
 - **같은 이름의 세션이 둘이면** 탭 둘과 같아요. 요청이 두 번 나가지는 않지만 소식이 두 번 와요.
 - **계정이나 네트워크를 바꾸면** `await leave()` 뒤에 새 지갑으로 `sessionFor`를 부르세요. 그 전의 누름은 보내지 않고 `other-account`(네트워크면 `other-network`)라고 말해요.
 - 계약이 여럿이어도 세션은 하나예요. `join`을 계약마다 불러요.
@@ -327,7 +328,21 @@ async function leave() {                           // 지갑 연결을 끊거나
 
 `join`에는 지갑을 따로 줄 수 없어요. 세션은 **비공개 데이터의 주인인 계정** 하나의 것이고, 수수료는 `providers.walletProvider.balanceTx(tx)`가 채워요. 내는 쪽이 여럿이면 앱의 `balanceTx` 안에서 고르세요. 이때 옵션의 `wallet`은 `{ getShieldedAddresses: () => wallet.getShieldedAddresses() }`만 주세요: 이 지갑에 DUST가 없다고 요청을 멈추지 않아요. `getCoinPublicKey()`는 늘 같은 계정이어야 해요. `balanceTx` 안에서 앱이 창을 띄워 물으면 그 시간도 지갑을 기다리는 시간이에요: 1분 뒤 "아직 보내지 않았어요"가 오고, 그동안 다른 요청은 차례를 기다려요. 오래 걸리는 물음은 누르기 전에 하세요.
 
-**요금을 내는 서버가 거래를 보내기까지 해도** 돼요. 번호를 먼저 적어 두고 맡기므로, 답이 끊기거나 페이지가 꺼져도 체인을 보고 저장해요(I460). 그래서 `wallet`에 지갑 연결을 통째로 주지 않은 앱은 이렇게 달라요: 맡긴 뒤에는 그만둘 수 없고, 답을 못 들은 요청은 체인에 보이거나 유효 시간 + 2분이 지날 때까지 확인해요. 서버가 분명히 안 보냈으면 `NotSentError`를 던지세요. 그러면 바로 다시 누를 수 있어요. `balanceTx`가 채우기만 하고 보내지 않으면 `balanceTx: onlyBalances(async (tx, ttl) => …)`로 감싸세요(`@proof-kit/call-guard/start`). 맡기다 끊긴 요청을 기다리지 않아요. **서버가 보내는데 `wallet`에 지갑 연결을 통째로 주면 안 돼요:** 지갑이 낸다고 보고 "보내지 않았어요"라고 해요.
+**값을 증명된 거래로 매겨야 해서 미리 못 물으면** `balanceTx` 안에서 물어도 돼요. 그때는 이래요: 그 거래는 아직 안 나갔고, 1분 뒤부터 "아직 보내지 않았어요"와 `cancel`이 보여요. 다른 요청은 차례를 최대 2분 기다려요. 답은 유효 시간(600이면 만들기 시작한 때부터 10분) 안에 와야 해요. 늦으면 보내지 않고 `not-sent`로 끝나고, 다시 누르면 증명부터 새로 해요. 사람이 싫다고 하면 `NotSentError`를 던지세요. `balanceTx`가 보내지는 않으면 꼭 `onlyBalances(…)`로 감싸세요: 안 감싸면 묻는 동안 그만둘 수 없어요.
+
+**어느 요청의 수수료인지 알기.** 한 번에 하나만 보내는 화면이면(START의 버튼) 누르기 전에 변수에 적어 두면 돼요: `balanceTx`는 지금 누른 요청에만 불려요. 여러 요청이 함께 가면 거래에서 계약과 회로를 읽으세요. 인자는 거래에 없어서, 같은 회로의 두 요청은 이것으로 구별하지 못해요.
+
+```ts
+// recipe: which-request
+import { Transaction } from '@midnightntwrk/ledger-v9';
+function callsIn(tx) {                             // balanceTx가 받은 tx
+  return [...tx.deserialize({ v9: Transaction }).intents.values()].flatMap((i) => i.actions)
+    .filter((a) => a.entryPoint !== undefined)     // 배포에는 회로가 없어요
+    .map((a) => ({ contractAddress: a.address, circuit: typeof a.entryPoint === 'string' ? a.entryPoint : new TextDecoder().decode(a.entryPoint) }));
+}
+```
+
+**요금을 내는 서버가 거래를 보내기까지 해도** 돼요. 번호를 먼저 적어 두고 맡기므로, 답이 끊기거나 페이지가 꺼져도 체인을 보고 저장해요(I460). 그래서 `wallet`에 지갑 연결을 통째로 주지 않은 앱은 이렇게 달라요: 맡긴 뒤에는 그만둘 수 없고, 답을 못 들은 요청은 체인에 보이거나 유효 시간 + 2분이 지날 때까지 확인해요. 서버가 분명히 안 보냈으면 `throw new NotSentError('까닭')`을 하세요(`import { NotSentError } from '@proof-kit/call-guard/start'`). 그러면 바로 다시 누를 수 있어요. `balanceTx`가 채우기만 하고 보내지 않으면 `balanceTx: onlyBalances(async (tx, ttl) => …)`로 감싸세요(`@proof-kit/call-guard/start`). 맡기다 끊긴 요청을 기다리지 않아요. 둘 다 아니면 시작할 때 콘솔에 한 번 이 말을 해요(`CALL_GUARD_MAY_SEND`). 서버가 정말 보낸다면 그대로 두세요. 유효 시간은 바꾸지 말고, 보낸 것을 거절했다고 답하지 마세요([LIMITS](LIMITS.md) 36). **서버가 보내는데 `wallet`에 지갑 연결을 통째로 주면 안 돼요:** 지갑이 낸다고 보고 "보내지 않았어요"라고 해요.
 
 ### 요청이 끝난 뒤에 앱이 할 일
 
@@ -378,6 +393,8 @@ async function erase(contractAddress, privateStateId) {
 
 **지워지지 않는 것:** 예전에 내려받은 백업 파일, 다른 기기의 것, 끝나지 않은 요청의 기록. 브라우저와 디스크가 지운 자리를 언제 덮어쓰는지는 앱이 정할 수 없어요. 앱의 저장소에 올린 백업을 통째로 지우려면 `cg.forgetBackup()`이에요.
 
+**지갑이 연결되지 않았을 때 지우는 함수는 없어요.** 세션은 지갑 계정이 있어야 열려요. 할 수 있는 것은 이 기기의 것을 **계정 가리지 않고 모두** 지우는 일뿐이에요: 브라우저의 "사이트 데이터 삭제"를 안내하거나, 이 사이트의 다른 탭을 닫고 `startCallGuard`를 부르기 전에 IndexedDB에서 이름이 `<name>-call-guard`로 시작하는 것(앞에 `level-js-`나 `call-guard-vault-secret:`이 붙은 것도)을 `indexedDB.databases()`로 찾아 `deleteDatabase()`로 지워요. 백업에 없는 비공개 데이터와 서명 키, 끝나지 않은 요청의 기록도 사라지고 되돌릴 수 없어요. 앱의 저장소에 있는 백업은 남아요: 지우려면 지갑을 연결해 `cg.forgetBackup()`을 부르거나 서버에서 지워요.
+
 ### 증인이 있는 계약을 비공개 상태 없이 부르기
 
 `privateStateId`를 빼고 `join`해도 돼요. **부르는 회로가 비공개 상태를 읽지 않을 때만**이에요(예: 증인을 쓰지 않는 발행 회로). 그래도 백업은 먼저 준비해야 해요: 보낸 요청의 기록이 이 기기에 있기 때문이에요. 증인이 상태를 만들어 돌려주면 보내지 않고 `app-bug`로 멈춰요. 그 계약의 다른 회로가 비공개 상태를 쓰면 그쪽은 `privateStateId`를 주고 따로 `join`하세요. 이 조합은 실제 계약으로는 아직 안 돌려 봤어요.
@@ -401,6 +418,7 @@ async function unlock(passphrase) {                // 암호 화면에서. accou
 ```
 
 - 암호를 틀리면 던지고, 저장된 것은 그대로예요. 암호를 잊으면 아무도 못 열어요.
+- **앱이 전에 쓰던 저장소는 열지 않아요.** 암호가 같아도 새 저장소를 만들고, 예전 데이터가 있는지 보지도, 말하지도 않아요. `levelPrivateStateProvider`에 데이터가 있는 사용자에게 그대로 내면 처음 온 사람처럼 돼요([이미 쓰던 앱](#이미-쓰던-앱에-넣을-때)).
 - **시작 길에만 있는 것은 없어요:** 백업 먼저, 복구 코드, 결과마다 문장 하나, `deploy`, `transfer`, `steps`. 백업은 `@proof-kit/call-guard/portable`로 앱이 만들어야 해요.
 
 ## 이미 쓰던 앱에 넣을 때
@@ -673,7 +691,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 | `node test/start.backup.ts` | 한 프로세스, 가짜 체인. 만들기·복구·기기마다 코드 하나, 요청 도중의 파일(보낸 뒤 기기를 잃고, 거래가 들어가고, 다른 기기에서 복구), 거절된 요청이 든 파일(I151), 못 담는 데이터(만드는 중인 요청·못 읽는 기록), 코드 오타와 다른 코드, 다른 계정·망·다시 만든 망, 두 탭, 끊긴 복구, 복구 결과 20가지 모양 → 권고 하나, 코드가 새지 않음(19곳) | 10/10(`7426b8c`, `test/logs/start-backup-unit.txt`) |
 | `node test/start.backup.prop.ts` | 기기 셋에서 참여·요청·백업·복구·기기 잃음을 마구 섞은 모형 시험(fast-check). 새 데이터를 덮은 것 0, 가진 코드로 안 열리는 파일 0, 알림이 모형과 다름 0 | 1,000개 이야기, 13,526걸음 통과(`7426b8c`, `test/logs/start-backup-model.txt`; `npm test`는 120개) |
 | `node test/start.backup.kill.ts` | 자식 프로세스와 디스크의 저장소. 백업과 복구의 걸음마다, 그리고 아무 때나 SIGKILL → 다시 열어 이어 감. 잃은 데이터 0, 같은 파일로 다시 하면 끝남 | 백업 9걸음 + 아무 때나 6번, 복구 24걸음 + 6번 모두 통과(`0decd78`, 그 뒤 `start/`는 그대로, `test/logs/start-backup-kill.txt`). `npm test`에는 없음(3분 반) |
-| `node test/start.browser.ts` | 실제 Chromium, 프로필 둘, 진짜 IndexedDB·Web Locks·기기 비밀. START.md의 20줄 그대로 만든 페이지에서 파일을 진짜로 내려받아 다른 프로필에서 고르고 코드를 쳐 넣음. 요청 도중의 파일, 브라우저 SIGKILL, 두 탭. 체인과 지갑은 가짜 | 8/8, 브라우저 SIGKILL 복구 중 10번·백업 중 5번(`7426b8c`, `test/logs/start-browser.txt`). `npm test`에는 없음 |
+| `node test/start.browser.ts` | 실제 Chromium, 프로필 둘, 진짜 IndexedDB·Web Locks·기기 비밀. START.md의 코드 그대로 만든 페이지에서 파일을 진짜로 내려받아 다른 프로필에서 고르고 코드를 쳐 넣음. 요청 도중의 파일, 브라우저 SIGKILL, 두 탭. 체인과 지갑은 가짜 | 8/8, 브라우저 SIGKILL 복구 중 10번·백업 중 5번(`7426b8c`, `test/logs/start-browser.txt`). `npm test`에는 없음 |
 | `node test/start.backup.mutants.ts` | 일부러 망가뜨린 백업 코드를 위 시험이 잡는지 | 49/49 잡음(`7426b8c`, `test/logs/start-backup-mutants.txt`) |
 
 | `node test/deploy.unit.ts`, `deploy.backup.ts`, `deploy.idb.ts` | 배포, 한 프로세스, 가짜 체인. 걸음마다 끊김, 또 누름, 안 들어감, 지갑 거절·무응답, 두 탭, 다른 계정·망, 못 쓰는 저장소, 키와 데이터가 새지 않음 / 백업과 다른 기기 복구, 끊긴 복구 / 시험용 IndexedDB에서 새로 고침 | 24/24, 15/15, 5/5 (`1a12bc3`) |

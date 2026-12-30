@@ -38,7 +38,10 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 
 ## Attach it
 
-For a browser app, use the start path (`@proof-kit/call-guard/start`). There is nothing to choose.
+For a browser app, use the start path (`@proof-kit/call-guard/start`). There is nothing to choose. **This version is not for two kinds of app yet:**
+
+- An app with **a passphrase screen** that opens the private data: the start path has no place for a passphrase ([what changes](docs/START-DETAILS.en.md#an-app-with-a-passphrase-screen)).
+- An app whose **users already have private data from before**: it is not brought over ([details](docs/START-DETAILS.en.md#an-app-that-has-users-already)).
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
@@ -46,7 +49,7 @@ import { startCallGuard } from '@proof-kit/call-guard/start';
 let sending = false;
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, // settles cut-off requests
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // without a backup the first request is not sent, and this sentence comes
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait
+  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait, or "nothing sent yet"
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // news of what was cut off last time
 const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state

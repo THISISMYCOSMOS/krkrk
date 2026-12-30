@@ -390,6 +390,17 @@
 | I495 | 백업을 두고 문서가 하는 말은 코드를 돌려 본 것과 같아요 **(새로, 0.2.0, 문서)** |
 | I496 | 지원 묶음에는 인덱서 주소의 로그인과 물음표 뒤가 없고, 준 비밀은 따옴표가 들어 있어도 찾아요 **(새로, 0.2.0, support)** |
 | I497 | 다른 판이 쓴 일지는 비밀번호가 틀렸다고 말하지 않아요 **(새로, 0.2.0)** |
+| I500 | 알린 요청의 기록을 그때 못 지웠어도 이 화면은 다시 "아무도 못 들었다"고 하지 않아요 **(새로, 0.2.0)** |
+| I501 | 저장소가 거절한 지우기는 되돌리기에 쓸 앞 값도 버리지 않아요 **(새로, 0.2.0, vault)** |
+| I502 | 지갑 차례를 기다리다 그만둔 것은 안 보낸 것이고, 그렇게 말해요 **(새로, 0.2.0, 시작 길)** |
+| I503 | `once`가 장부를 읽은 때는 체인의 시각으로 적어요 **(새로, 0.2.0, 시작 길)** |
+| I504 | 노드에 묻는 5초에는 지갑이 답한 시간도 들어가요 **(새로, 0.2.0, 시작 길)** |
+| I505 | 거절된 때는 체인의 시각으로 적어요 **(새로, 0.2.0)** |
+| I506 | 복구가 요청이라도 적었으면 "아무것도 안 썼다"고 하지 않아요 **(새로, 0.2.0, portable)** |
+| I507 | 복구 끝에 정리를 못 해도 무엇을 썼는지는 보고해요 **(새로, 0.2.0, portable)** |
+| I515 | 머리와 견주는 "지금"은 늘 늦은 쪽으로 잡아요. 장부를 읽은 때도 그래요 **(새로, 0.2.0, 시작 길)** |
+| I516 | "다른 기기에서 됐어요"라고 한 요청을 이 기기가 체인에서 찾으면 제 것으로 돌려놓아요 **(새로, 0.2.0, 시작 길)** |
+| I510 | 요금을 내는 쪽이 유효 시간을 줄여서 준 거래도 바이트를 적고, 그 바이트의 시간까지 같은 바이트를 이어 보내요 **(새로, 0.2.0)** |
 
 ---
 
@@ -509,6 +520,7 @@
 - **형식:** `e.txIds ⊆ e'.txIds`(늘기만 함), `e.ttl ≠ ⊥ ⇒ e'.ttl = e.ttl`, `e.prevHash ≠ ⊥ ⇒ (e'.prevHash, e'.nextHash) = (e.prevHash, e.nextHash)`.
 - **왜:** 이미 나간 거래의 번호를 잊으면 그 거래가 착지해도 못 찾고, TTL이 지나면 버려요.
 - **지키는 곳/검사:** I12와 같아요.
+- **유효 시간의 예외(I460):** 요금을 내는 쪽이 늦출 수 있어요. `submitting`이고 바이트가 아직 없을 때, 더 늦은 시각으로만 바뀌어요. 앞당기는 것은 거부해요.
 - **B 묶음(B8):** `eraOf(e') = eraOf(e)`. 항목의 원장 시대는 바뀌지 않아요(`era`가 없으면 `'v9'`로 읽어서, 없음 ↔ `'v9'`는 같은 값이고 없음 → `'v10'`은 거부). 시대를 바꾸면 I37이 기댈 사실이 사라져서예요. `checkTransition`(`src/core/invariants.ts`)이 봐요. unit `settle.unit.ts` "B8 I13: the era of an entry never changes (unmarked reads as v9: unmarked -> v10 refused, unmarked <-> v9 allowed)".
 - **S7(B1):** `e'.origin = e.origin`. 항목이 적은 체인 인스턴스(block 1의 해시, I14)도 바뀌지 않아요. 새 항목에만 처음 적고(`callTx`·`open()`), 그 뒤 쓰기는 이 칸을 건드리지 않아요. `checkTransition`이 봐요.
 - **S8:** `e.refused ≠ ⊥ ⇒ e'.refused = e.refused`(거절 표시는 지워지지도 바뀌지도 않음; R10: 나중에 `noResend`와 같은 시각으로 새로 적힐 수는 있음), `e'.slot = e.slot`, `e.tx ≠ ⊥ ⇒ e'.tx = e.tx`(넘긴 바이트는 바뀌지 않음, I47), `e'.resent ≥ e.resent`(다시 보낸 횟수는 늘기만), `e.passedBy ≠ ⊥ ⇒ e'.passedBy ≠ ⊥`, `e.passedRefused ⊆ e'.passedRefused`(지나간 표시는 지워지지 않음, I35 8), `e.landed ≠ ⊥ ⇒ e'.landed = e.landed`(들어갔지만 알리지 않았다는 표시, I35 RC3 #1·I50). **R7:** `e'.req = e.req`(요청의 지문, I50), `e.noResend ≠ ⊥ ⇒ e'.noResend = e.noResend ∨ (e'.noResend = ⊥ ∧ e'.resent > e.resent)`(마지막 넘기기의 거절은 다음 넘기기를 세는 그 쓰기에서만 지워짐, I47), `tx`는 거절되지 않은 호출이 `landed` 표시가 될 때만 빠짐. `checkTransition`이 봐요. 옆으로 옮기기(I6 S8)는 새 키의 `create`라 이 검사를 지나지 않지만, 옮긴 항목은 `key`·`slot`·`updatedAt`만 다른 같은 항목이에요.
@@ -2877,12 +2889,12 @@
 
 ### I460. 맡기는 것이 넘기는 것일 수 있어요 (새로, 0.2.0)
 
-- **형식:** `balanceTx`가 거래를 보내지 않는다고 아는 사람이 없음 ⇒ 부르기 전에 증명된 거래의 번호와 유효 시간을 `submitting`으로 적고, 그 뒤는 `submitTx`의 답과 똑같이 다룸: 답 없음·네트워크 오류·꺼진 페이지는 체인이나 TTL+여유가 정함. 또렷한 거절(`Rejected`·`PermissionRejected`, `NotSentError`)과 모자란 돈만 거절이고, 거절이면 바로 다시 누를 수 있음(먼저 체인에 물음). 값이 채워져 돌아오면 새 번호와 바이트를 더 적은 뒤 `submitTx`로 감.
+- **형식:** `balanceTx`가 거래를 보내지 않는다고 아는 사람이 없음 ⇒ 부르기 전에 증명된 거래의 번호와 유효 시간을 `submitting`으로 적고, 그 뒤는 `submitTx`의 답과 똑같이 다룸: 답 없음·네트워크 오류·꺼진 페이지는 체인이나 TTL+여유가 정함. 또렷한 거절(`Rejected`·`PermissionRejected`, `NotSentError`)과 모자란 돈만 거절이고, 거절이면 바로 다시 누를 수 있음(먼저 체인에 물음). 요금이 채워져 돌아오면 보내기 전의 마지막 확인을 **같은 함수로 한 번 더** 하고(거절된 요청이 그 사이 들어갔는지, 비켜 둔 배포, 계정, 판, 백업, 잠금), 새 번호와 둘 중 늦은 유효 시간과 바이트를 적은 뒤 `submitTx`로 감. 거기서 멈춤 ⇒ `submitTx`를 부르지 않되 "보내지 않았어요"라고도 하지 않음(낸 쪽이 보냈을 수 있음): 바이트 없이 `submitting`으로 남아 체인이나 TTL+여유가 정함. 누름이 끝난 뒤 온 또렷한 거절(모자란 돈은 아님)도 거절로 적음, 바이트가 없는 항목일 때만.
 - **보내지 않는다고 아는 때:** 시작 길의 `wallet`에 `balanceUnsealedTransaction`이 있음(지갑 연결이 내는 것), 앱이 `balanceTx: onlyBalances(…)`로 적음, `createCallGuard`의 `onlyBalances: true`. 이때는 전과 같음: 맡기다 끊긴 것은 안 나간 것(I172).
 - **왜 되나:** 거래의 번호는 남이 요금을 붙이고 묶어도 그대로예요. 실제 원장(ledger-v9)으로 묶기, 바이트로 갔다 오기, 남의 거래와 합치기, 그 자리에서 채우기를 견줬어요. 체인은 그 번호로 답해요.
 - **옆자리:** `batch`, `steps`, `once`, Node는 같은 길이에요. 배포는 비켜 둔 배포를 묻는 일을, 열쇠 교체는 새 열쇠를 적는 일을 맡기기 전에 해요. 이체는 지갑 연결만 써서 그대로예요. 그만두기는 맡긴 뒤에는 안 돼요.
-- **남은 틈:** `wallet`에 지갑 연결을 통째로 주면서 `balanceTx`는 보내기까지 하는 서버로 보내는 앱. 밖에서 알 길이 없어요. 그런 앱은 `wallet`에 `{ getShieldedAddresses }`만 주세요([START-DETAILS](START-DETAILS.md)).
-- **지키는 곳:** `src/providers.ts` `onlyBalances`·`mayBalanceSend`, `src/guard.ts` `handToPayer`·`submitBalanced`·`payerErr`, `start/deploy.ts` `sdkOf`, `start/authority.ts` `goes`, `start/index.ts` `paid`. **검사:** `balance.unit.ts`; 변이 GB1–GB7.
+- **남은 틈:** `wallet`에 지갑 연결을 통째로 주면서 `balanceTx`는 보내기까지 하는 서버로 보내는 앱. 밖에서 알 길이 없어요. 그런 앱은 `wallet`에 `{ getShieldedAddresses }`만 주세요([START-DETAILS](START-DETAILS.md)). 보내 놓고 거절이라고 하거나 유효 시간을 늦추고 답을 잃는 서버는 [LIMITS](LIMITS.md) 36.
+- **지키는 곳:** `src/providers.ts` `onlyBalances`·`mayBalanceSend`, `src/providers.ts` `sayMaySend`, `src/guard.ts` `checkBeforeSend`·`handToPayer`·`submitBalanced`·`payerErr`·`lateAnswer`, `start/deploy.ts` `sdkOf`, `start/authority.ts` `goes`, `start/index.ts` `paid`. **검사:** `balance.unit.ts`, 격자 G10; 변이 GB1–GB13.
 
 ### I461. 새로 만든 네트워크는 끊긴 네트워크가 아니에요 (새로, 0.2.0, 시작 길)
 
@@ -2947,6 +2959,65 @@
 
 - **형식:** 항목이 이 비밀번호로 열림 ∧ 글의 형식을 모름 ⇒ `JournalUnreadableError`의 말이 "다른 판이 씀"이고 `discard()`를 권하지 않음. 막는 것은 전과 같음(I283).
 - **지키는 곳:** `src/core/types.ts`. **검사:** `format.unit.ts`; 변이 GE7.
+
+### I500. 알렸는데 기록을 못 지운 요청 (새로, 0.2.0)
+
+- **형식:** 누름의 답, 멈춘 누름의 답, `acknowledge()`로 알림 ∧ 항목 지우기가 실패 ∧ 항목이 그대로 있음 ⇒ 들어간 표시(`landed`)를 적고, 이 화면에서 그 뒤에 시작한 누름은 그 때문에 멈추지 않음. `reconcile()`은 말없이 다시 지움. 표시를 못 적었거나 잠금을 잃었으면 전처럼 한 번 더 말함.
+- **왜:** 답을 받은 사람에게 "아무도 못 들었다"고 했고, "다시 부르면 한 번 더 해요"라고 해 놓고 또 멈췄어요.
+- **지키는 곳:** `src/guard.ts` `settle`, `heard`, `takeSlot`, `acknowledge`. **검사:** `told.unit.ts` I500, model(`toldStays`); 변이 JA1–JA4. **남은 틈:** 페이지를 새로 열거나 다른 탭이면 한 번 더 말해요(I322 ②, 안전한 쪽).
+
+### I501. 거절된 지우기 (새로, 0.2.0, vault)
+
+- **형식:** 앱 보기가 아닌 `remove()`를 저장소가 거절 ⇒ 값, 간직한 앞 값(I84), 사본이 모두 그대로. 받아들이면 앞 값도 없어짐.
+- **지키는 곳:** `vault/vault.ts` `writeSettled`. **검사:** `copies.unit.ts` I501; 변이 JA5.
+
+### I502. 줄에서 그만둠 (새로, 0.2.0, 시작 길)
+
+- **형식:** 지갑에 묻기 전에 끝남 ⇒ `NotSentError`. 사람이 그만뒀으면 `TurnCancelledError`(`cancelled`), 유효 시간 때문이면 아님.
+- **지키는 곳:** `start/wallet.ts`. **검사:** `wallet-window.unit.ts` I502; 변이 JA6.
+
+### I503. `once`가 장부를 읽은 때 (새로, 0.2.0, 시작 길)
+
+- **형식:** I366의 "장부를 읽은 시각" = I505의 체인 시각(여유까지, I515). **지키는 곳:** `start/once.ts` `ours`. **검사:** `once.unit.ts` I503; 변이 JA7.
+
+### I504. 모두 5초 (새로, 0.2.0, 시작 길)
+
+- **형식:** I253의 물음 전체(지갑의 `getConfiguration()` + 노드) ≤ 5초. **지키는 곳:** `start/nodesays.ts` `handsOver`. **검사:** `wallet-window.unit.ts` I504; 변이 JA8.
+
+### I505. 거절된 때는 체인의 시각 (새로, 0.2.0)
+
+- **형식:** `refused`와 `noResend` = max(기기 시계, 이 화면이 본 가장 나중 머리 + 그 뒤로 지난 시간 + 12초). 지난 시간은 뒤로 가지 않는 시계로 재요. 12초는 블록이 확정되어 보이기까지예요. I373은 이 시각과 머리를 견줘요. 머리는 페이지를 열 때부터, 어느 부분이 읽었든 세요.
+- **왜:** 시계가 1분 늦은 기기에서 인덱서가 1분 뒤처지면, 거절보다 앞선 머리가 뒤의 것으로 보여 새 거래가 나갔고 둘 다 들어갔어요.
+- **지키는 곳:** `src/core/time.ts` `chainTimeOf`, `src/guard.ts`, `start/first-read.ts`. **검사:** `settling.unit.ts` I505, `race.unit.ts` I505(호출, 배포); 변이 JA9, JA10.
+- **남은 틈:** 페이지가 처음 본 답부터 인덱서가 뒤처져 있었고 기기 시계도 늦으면 전과 같아요([LIMITS](LIMITS.md) 37).
+
+### I506. 적은 것은 적었다고 함 (새로, 0.2.0, portable)
+
+- **형식:** 요청을 일지에 적은 뒤(또는 깨진 값을 치운 뒤) 비공개 상태 쓰기가 실패 ⇒ 그 줄의 `detail`이 무엇을 했는지 말하고 "nothing written"이 없음. **지키는 곳:** `portable/import.ts` `write`. **검사:** `portable.verdicts.ts` I506, I318; 변이 JA11.
+
+### I507. 끝의 정리가 실패한 복구 (새로, 0.2.0, portable)
+
+- **형식:** 쓴 뒤의 `reconcile()`이 던짐 ⇒ `importBackup()`은 던지지 않고 보고를 줌. 그 줄은 `not-settled`나 쓴 결과이고 `detail`이 까닭을 말함. **지키는 곳:** `portable/import.ts` `settled`. **검사:** `portable.verdicts.ts` I507; 변이 JA12.
+
+### I510. 내는 쪽이 시간을 줄여도 그 바이트는 이어 보내요 (새로, 0.2.0)
+
+- **형식:** 표시 없는 `balanceTx`(I460)가 돌려준 거래의 유효 시간 `t`가 맡기기 전의 `ttl`보다 이름 ⇒ 바이트를 `tx`에, `t`를 `txTtl`에 한 번에 적음. 항목의 `ttl`은 그대로(내는 쪽이 다른 시간으로 보냈을 수도 있음). I47의 ①과 ③에서 `ttl(f') = e.txTtl ?? e.ttl`, 체인 시간 `< e.txTtl ?? e.ttl`. 나머지 I47의 조건은 그대로: 거절된 것은 저절로 안 나감.
+- **왜:** 전에는 이때 바이트를 적지 않았어요. 지갑이 일하는 동안 연결이 끊겨 `submitTx`가 오류로 끝나면, 다시 연결돼도 보낼 것이 없어 `ttl` + 여유까지 "확인 중"이었어요. 지갑은 보통 제 짧은 시간을 붙여요.
+- **`t`가 지나면:** 아무도 그 바이트를 보내지 않고, "같은 요청을 다시 누르면 이어 가요"라고도 하지 않아요. 전처럼 `ttl` + 여유까지 기다려요.
+- **실리지 않아요:** 이런 바이트는 백업의 열린 호출과 단계로 다른 기기에 넘기지 않아요. 배포의 "같은 것을 이어 가기"(I73)에도 쓰지 않아요. 거기는 전과 같아요.
+- **지키는 곳:** `src/guard.ts` `checkBeforeSend`·`resend`·`reasonNow`·`canTakeBack`, `src/core/invariants.ts` `checkTransition`·`checkResend`, `portable/import.ts`, `start/steps.ts`, `start/deploy.ts`. **검사:** `balance.unit.ts` I510; 변이 KA1–KA4.
+
+### I515. 머리와 견주는 "지금" (새로, 0.2.0, 시작 길)
+
+- **형식:** 나중에 볼 머리와 견줄 시각은 모두 `chainTimeOf().at()` 하나예요: max(기기 시계, 본 가장 나중 머리 + 지난 시간 + 12초). 여유 없는 `now()`는 없앴어요. `once`의 "장부를 읽은 시각"도 이것이에요.
+- **왜:** 인덱서가 보여 주는 머리는 늘 몇 초 옛것이에요. 시계가 늦은 기기에서 "본 머리 + 지난 시간"은 장부를 읽은 때보다 일러요. 그래서 장부보다 앞선 거래 목록이 "없음"이라고 한 답을 믿고, 제 요청을 다른 기기의 것이라고 했어요.
+- **블록 시각을 안 쓰는 까닭:** midnight-js 6.0.0의 `queryContractState`는 상태가 어느 블록의 것인지 주지 않아요. 따로 물으면 실패할 요청이 하나 늘어요.
+- **지키는 곳:** `src/core/time.ts` `chainTimeOf`, `start/once.ts` `ours`. **검사:** `once.unit.ts` I515; 변이 LA1.
+
+### I516. 제 것으로 돌아옴 (새로, 0.2.0, 시작 길)
+
+- **형식:** I395로 "다른 기기"라고 알린 항목이 `stored`나 `conflict`로 정리됨 ⇒ 그 알림을 잊음. 다음 누름은 I50대로 `already-done`과 `saved`를 말해요. 일지에 `landed`로 남는 것은 맞아요: 아직 아무도 결과를 못 들었다는 표시(I322)이고, 확인이나 다음 누름이 치워요.
+- **지키는 곳:** `start/once.ts` `landed`, `start/index.ts` `viewOf`. **검사:** `once.unit.ts` I516; 변이 LA2.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

@@ -30,6 +30,7 @@
 node test/stress/chaos.ts --stories 1000 --workers 2 --seed 1 --table   # 표: 기능 × 고장 × (기기·탭), 안 가 본 칸
 node test/stress/chaos.ts --features once,pay --faults kill             # 좁혀서
 node test/stress/chaos.ts --story '<json>' --verbose                    # 하나를 사건마다
+node test/stress/chaos.ts --payer any --stories 1000                    # 요금을 내는 쪽이 보낼 수도 있는 이야기만(any, pays, moves, sends). 안 적으면 열여섯에 하나
 node test/stress/chaos.ts --found                                       # 찾은 결함이 아직 있는지
 ```
 
@@ -75,6 +76,7 @@ node test/stress/chaos.ts --found                                       # 찾은
 | G7 | 읽기·쓰기가 2·3·6번째에 실패 × 기능 × 뒤 행동 8 × 백업 자리 2 | 5,760 |
 | G8 | Node: 디스크 자리 6 × 고장 6 × (첫 번째, 다섯 번째), 그 밖의 고장과 죽는 자리 18 × 기능 × 뒤 행동 4 | 3,600 |
 | G9 | Node: 못 본 심은 결함을 겨눈 모양들, 그리고 고장 둘(파일 쓰기 종류마다 죽음 또는 전원 끊김 × 그 뒤 프로세스의 디스크 고장 9) × 기능 | 5,533 |
+| G10 | 표시 없는 지갑: 내는 쪽 3(내기만, 유효 시간을 늦춤, 스스로 보냄) × 기능 × 고장과 뒤 행동, 그리고 겨눈 모양 셋(거절된 앞 요청이 다음 창 동안 들어감, 옛 유효 시간 뒤에 들어감, 늦은 거절) | 3,160 |
 
 ```
 node test/stress/grid.ts --set G1 --jobs 2 --log g1.jsonl     # 멈춰도 같은 명령으로 이어 해요
@@ -87,6 +89,8 @@ node test/stress/grid.ts --set G2 --plant B36 --sample 60     # 결함을 다시
 
 - 고장이 정말 일어나지 않은 칸과, 두 일이 이름대로의 시각에 만나지 않은 칸은 `not reached`로 따로 세요. 초록이 아니에요.
 - 있을 수 없는 짝은 빼고, 까닭마다 몇 칸인지 보여 줘요.
+- **G10에 남아 있던 빨강 9칸 (2026-12-30에 심판을 고침):** `moves/(call, fresh, patch, batch, plain)/(dust, account)/otherDevice`. "안 들어갔어요"는 맞는 말이었어요: 그 누름의 거래를 받은 노드가 하나도 없었어요. 이제 심판이 고장 이름만 보지 않고 가짜 체인에서 그것을 찾아봐요(`unpaid`): 표시 없는 돈 내는 쪽이 있고, 그 시각의 누름이 만든 거래를 노드가 받은 적이 없을 때만 넘어가요. 거짓 문장을 네 가지로 심어 다 잡는 것을 봐요(`found.unit.ts` I512).
+- 스스로 보내고 거절이라고 답하는 서버의 거래는 무작위 이야기에서 12초까지만 늦어요. 30초를 넘으면 원리로 못 막아서예요([LIMITS](LIMITS.md) 36). 다른 요청의 지갑 창 동안 들어가는 것은 G10이 봐요.
 - **G5~G9는 아직 다 돌리지 않았어요.** 묶음마다 고르게 60칸씩만 돌려 봤고 그 안에 빨강은 없었어요. G9에서 겨눈 칸은 따로 더 돌렸고 거기서 제품 결함 하나를 찾았어요(아래) (2026-12-29, 다른 시험이 함께 도는 기계, 프로세스 하나).
 
 | 묶음 | 1분에 | `not reached` | 다 돌리면 |

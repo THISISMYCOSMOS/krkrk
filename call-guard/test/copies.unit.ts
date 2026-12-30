@@ -119,6 +119,15 @@ await check('I84: the value kept beside the last one cannot be read for a moment
   o.n = 1; await assert.rejects(c.set(ID, at(3))); delete db._put; assert.equal(o.n, 0); assert.deepEqual(await p.v.keptState(A, ID), at(1), 'as it was'); assert.deepEqual(await c.get(ID), at(2));
   o.n = 1; await c.set(ID, at(3)); assert.equal(o.n, 0); assert.deepEqual(await p.v.keptState(A, ID), at(2)); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await c.get(ID), at(2));
 });
+await check('I501: a removal that the store refuses leaves the value kept beside it, too; one that is taken lets it go, also when it could not be read for a moment', async () => {
+  for (const nth of [1, 2]) { // the mark before it, the removal itself
+    const d = new Disk(), p = await d.open(), app = p.v.forApp(); await app.create(A, ID, at(1)); await app.forContract(A).set(ID, at(2)); const db = p.db as any; let n = 0;
+    const put = db._put, del = db._del, full = () => { if (++n === nth) throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); }; db._put = async function (...x: unknown[]) { full(); return put.apply(this, x); }; db._del = async function (...x: unknown[]) { full(); return del.apply(this, x); };
+    await assert.rejects(p.v.forContract(A).remove(ID)); delete db._put; delete db._del; assert.deepEqual(await p.v.forContract(A).get(ID), at(2)); assert.deepEqual(await p.v.keptState(A, ID), at(1), `write ${nth}`);
+    await p.save(); const q = await d.open(); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(1));
+  }
+  const d = new Disk(), o = deaf(d, 'kept'), p = await d.open({ store: o.store }), app = p.v.forApp(); await app.create(A, ID, at(1)); await app.forContract(A).set(ID, at(2)); o.n = 1; await p.v.forContract(A).remove(ID); assert.equal(o.n, 0); assert.equal(await p.v.keptState(A, ID), null);
+});
 await check('I304, I81: a value that is gone, or older than its copy, while the second place does not answer: it is not taken for removed, and comes back when it answers', async () => {
   { const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); await p.save(); d.level = d.level.filter(([k]) => !(k.includes(ID) && !/__cg|meta/i.test(k))); const n = d.level.length;
     const o = deaf(d, 'get'), q = await d.open({ store: o.store }); o.n = 3; const first = await q.v.forContract(A).get(ID).then((x) => x, (e: Error) => e.name); assert.ok(o.n === 0, `${n} rows`); assert.equal(first, 'UnknownError', 'nobody says that nothing is there'); assert.deepEqual(await q.v.open(A, ID), at(1)); }

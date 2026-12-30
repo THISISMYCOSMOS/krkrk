@@ -26,12 +26,12 @@ export function invariant(cond: unknown, id: string, msg: string): asserts cond 
 
 const RANK = { reserved: 0, built: 1, submitting: 2, submitted: 3 } as const;
 
-/** I12/I13: a journal rewrite keeps the same call, never moves the phase back, never forgets a tx id, never changes TTL or hashes once set. */
+/** I12/I13: a journal rewrite keeps the same call, never moves the phase back, never forgets a tx id, never changes TTL (but I460) or hashes once set. */
 export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(from.key === to.key && from.id === to.id, 'I12', 'a journal rewrite changed key or id');
   invariant(RANK[to.phase] >= RANK[from.phase], 'I12', `phase moved back ${from.phase} -> ${to.phase}`);
   invariant(!from.txIds || from.txIds.every((t) => to.txIds?.includes(t)), 'I13', 'a recorded tx id was dropped from the journal');
-  invariant(!from.ttl || from.ttl === to.ttl, 'I13', 'a recorded TTL was changed');
+  invariant(!from.ttl || from.ttl === to.ttl || (!from.tx && from.phase === 'submitting' && Date.parse(to.ttl!) > Date.parse(from.ttl)), 'I13', 'a recorded TTL was changed'); // (I460: whoever pays may move it, later only: nothing is given up sooner)
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
   invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
   invariant(from.origin === to.origin, 'I13', 'the chain instance (origin, block 1) of the entry changed');
@@ -66,6 +66,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry) {
   invariant(from.refusedBy === to.refusedBy || (from.refusedBy === undefined && !!(to.refused || to.noResend)), 'I110', 'who refused this call was changed, or is recorded without a refusal');
   invariant(from.refusedBy !== 'node' || (to.resent ?? 0) === (from.resent ?? 0), 'I110', 'bytes the node refused are sent again');
   invariant(from.slot === to.slot, 'I13', 'the slot of an entry moved aside changed');
+  invariant(from.txTtl === to.txTtl || (from.txTtl === undefined ? !from.tx && !!to.tx && Date.parse(to.txTtl!) < Date.parse(to.ttl!) : to.txTtl === undefined && to.tx === undefined && !!to.landed), 'I510', 'the TTL of the journaled bytes was changed, or is not earlier than the TTL of the entry');
   invariant(!from.tx || from.tx === to.tx || (to.tx === undefined && !!to.landed && !to.refused), 'I13', 'the journaled tx bytes changed'); // (I50: a marker needs them no more)
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');
   // I35 (S8): the marks that a later call went past a refused call (and which ones it went past) are never dropped
@@ -172,12 +173,12 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
  * I47 (T3-RESULT): right before journaled bytes are sent again, they are exactly this entry's call: the entry was sent
  * (submitting / submitted), callTx did not tell anyone that the wallet refused it, the bytes are the ones journaled with its
  * ids (they decode and encode back to the same hex), every id they carry is one of the entry's ids, and their TTL is the
- * entry's. So the node gets the same transaction again, never a new one: the ledger applies one transaction id once
+ * entry's (or the earlier one journaled with them, I510). So the node gets the same transaction again, never a new one: the ledger applies one transaction id once
  * (replay protection). by: is it a press of this very request (circuit and arguments), did the wallet refuse the last
  * hand-over, and the most times it is sent again otherwise: one the wallet refused goes again only on such a press.
  * back (I170): the app was told that the wallet refused it (e.refused), and this press takes that same request up again.
  */
-export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'carriedTx' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'> & Partial<Pick<JournalEntry, 'refusedBy' | 'passedBy' | 'slot'>>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number; back?: boolean }) {
+export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | 'noResend' | 'carriedTx' | 'landed' | 'resent' | 'tx' | 'txIds' | 'ttl'> & Partial<Pick<JournalEntry, 'txTtl' | 'refusedBy' | 'passedBy' | 'slot'>>, info: { txIds?: unknown; ttl?: unknown }, again: string, by: { press: boolean; refusedLast: boolean; max: number; back?: boolean }) {
   invariant(e.phase === 'submitting' || e.phase === 'submitted', 'I47', `send again of a ${e.phase} entry (never handed to the node)`);
   invariant((!e.refused || !!by.back) && !e.landed, 'I47', 'send again of a call the wallet refused to send, or that landed');
   invariant(!by.back || (by.press && !!e.refused && e.refusedBy === undefined && e.passedBy === undefined && e.slot === undefined), 'I170', 'a refusal the app was told of is taken back without a press of that same request, or although the node refused it or a later call went past it');
@@ -188,7 +189,7 @@ export function checkResend(e: Pick<JournalEntry, 'id' | 'phase' | 'refused' | '
   invariant(typeof bytes === 'string' && bytes.length > 0 && again === bytes, 'I47', 'the bytes to send again are not the ones journaled with this call');
   const ids = Array.isArray(info.txIds) ? info.txIds.map(normTxId) : [];
   invariant(ids.length > 0 && ids.every((t) => t !== null && !!e.txIds?.includes(t)), 'I47', 'the bytes to send again carry a tx id this entry does not have');
-  invariant(typeof info.ttl === 'number' && Number.isFinite(info.ttl) && new Date(info.ttl).toISOString() === e.ttl, 'I47', `the bytes to send again have another TTL than the entry's ${e.ttl}`);
+  invariant(typeof info.ttl === 'number' && Number.isFinite(info.ttl) && new Date(info.ttl).toISOString() === (e.txTtl ?? e.ttl), 'I47', `the bytes to send again have another TTL than the ${e.txTtl ?? e.ttl} journaled with them`);
 }
 
 /**

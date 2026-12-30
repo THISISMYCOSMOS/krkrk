@@ -29,14 +29,14 @@ const compiledContract = { name: 'Claims' };
 
 /** Devices on one chain and one contract. */
 function world() {
-  const io = memoryWorld(), began = Date.now(), base = chainOf(io), wrote = new Map<string, string>(), set = { down: false, rule: true, reads: 0, /** The list of transactions is behind the ledger until then (performance.now()). */ behind: 0 };
+  const io = memoryWorld(), began = Date.now(), base = chainOf(io), wrote = new Map<string, string>(), set = { down: false, rule: true, reads: 0, /** The list of transactions is behind the ledger until then (performance.now()). */ behind: 0, /** The next head comes right after the ledger showed something: that much later (I515: a look at the chain counts from then on). */ next: 0 };
   edit(io, (q) => { q.chainTime = began; });
   const order = () => Object.entries(io.read().landed).sort((a, b) => a[1] - b[1]).map(([id]) => id);
   /** The transactions that did it: with the contract's rule the first one of each id. */
   const did = () => order().filter((x, i, all) => !set.rule || all.findIndex((y) => wrote.get(y) === wrote.get(x)) === i);
   const ids = () => new Set(did().map((x) => wrote.get(x)!));
-  const chain = { ...base, observe: async (t: string[]) => { const a = await base.observe(t); if (performance.now() < set.behind) return { ...a, time: new Date(began - 1_000), found: null }; a.time = new Date(a.time.getTime() + Date.now() - began); /* (a chain that is not behind has a block of now) */ return a.found && !did().includes(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' as const } } : a; } };
-  const queryContractState = async (_address: string) => { set.reads++; if (set.down) throw new Error('fetch failed'); return { contractState: { deserialize: () => ({ data: { ids: ids() } }) } }; };
+  const chain = { ...base, observe: async (t: string[]) => { const a = await base.observe(t); if (performance.now() < set.behind) return { ...a, time: new Date(began - 1_000), found: null }; a.time = new Date(a.time.getTime() + Date.now() - began + set.next); /* (a chain that is not behind has a block of now) */ return a.found && !did().includes(a.found.txId) ? { ...a, found: { ...a.found, status: 'FailFallible' as const } } : a; } };
+  const queryContractState = async (_address: string) => { set.reads++; if (set.down) throw new Error('fetch failed'); if (ids().size) set.next += 13_000; return { contractState: { deserialize: () => ({ data: { ids: ids() } }) } }; };
   const once: OnceSpec = { ledger: (state) => ({ onceUsed: { member: (id) => state.ids.has(hex(id)) } }), circuits: { claim: byName } };
   /** A page on a device. late: runs while the circuit is built, after the ledger was looked at. wrong: the circuit writes another id than the page names. */
   async function page(d: Device, spec: Partial<JoinSpec> & { state?: any } = {}, hooks: Hooks & { late?: () => void; wrong?: boolean; settleMs?: number } = {}, lang: 'ko' | 'en' = 'en') {
@@ -59,7 +59,7 @@ function world() {
     const j = await cg.joinAsNew(js, state); assert.ok(j.ok, j.ok ? '' : String((j.error as any)?.stack));
     return { cg, n, told, hooks, call: j.contract.callTx, claim: (...a: unknown[]) => j.contract.callTx.claim(...a) as Promise<any>, held: () => cg.vault.forContract(ADDR).get(PSID) as Promise<any> };
   }
-  return { io, page, once, set, wrote, did };
+  return { io, page, once, set, wrote, did, chain };
 }
 const NEXT = (cur: any) => ({ ...cur, votes: (cur.votes ?? 0) + 1 }), STATE = { key: SECRET, votes: 0 };
 const elsewhere = (r: any, plain: boolean, lang: 'ko' | 'en' = 'en') => { assert.deepEqual([r.ok, r.status, r.sendAgain, r.advice?.kind, r.advice?.code, r.advice?.text], [false, 'already-done', false, 'show', 'done-elsewhere', plain ? SAY.donePlain[lang] : textOf('done-elsewhere', lang)], String(r.error?.stack)); assert.ok(![r.advice.text, String(r.error.message), String(r.error.cause)].join().includes(hex(SECRET))); };
@@ -131,6 +131,30 @@ for (const how of ['the connection was lost', 'the wallet said it refused']) for
   assert.notEqual(r.advice?.code, 'done-elsewhere', `${how}, ${again}`); await new Promise((x) => setTimeout(x, 50)); assert.equal((await a.held()).votes, 1, 'its result is saved'); assert.equal(sent(w.io).length, 1); a.cg.stop();
 }
 ok('I366: the ledger shows a request of this very device before the list of transactions does: nobody hears of another device, and its result is saved (cut off, refused, and refused and pressed again)');
+for (const slow of [0, 30_000]) { // I503: the ledger was read at a time of the chain, not of this device: its clock is slow, and the list of transactions is two seconds behind
+  const w = world(), began = Date.now(), at = () => new Date(Date.now() + slow), was = w.chain.observe; edit(w.io, (q) => { q.chainTime = began + slow; q.landOnSubmit = false; });
+  w.chain.observe = async (t: string[]) => ({ ...await was(t), time: performance.now() < w.set.behind ? new Date(at().getTime() - 2_000) : at() }); (w.chain as any).identity = async () => ({ network: await w.chain.genesis(), height: 9, time: at() });
+  const a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: 5_000 });
+  a.hooks.afterSubmit = (tx) => { w.set.behind = performance.now() + 300; edit(w.io, (q) => { q.landed[tx] = 1; delete q.mempool[tx]; }); throw new Error('the connection was lost'); };
+  const r = await a.claim('claim'); assert.notEqual(r.advice?.code, 'done-elsewhere', `${slow}: ${r.advice?.text}`); await new Promise((x) => setTimeout(x, 50)); assert.equal((await a.held()).votes, 1); assert.equal(sent(w.io).length, 1); a.cg.stop();
+}
+ok('I503: a device whose clock is 30 s slow does not call its own request another device\'s');
+for (const [slow, lag] of [[0, 2_000], [30_000, 2_000], [30_000, 10_000]]) { // I515: the same, and every head this page is shown is some seconds old (an indexer shows a block once it is final): the newest one is no time of the ledger either
+  const w = world(), began = Date.now(), at = () => new Date(Date.now() + slow - lag), was = w.chain.observe; edit(w.io, (q) => { q.chainTime = began + slow; q.landOnSubmit = false; });
+  w.chain.observe = async (t: string[]) => ({ ...await was(t), time: at() }); (w.chain as any).identity = async () => ({ network: await w.chain.genesis(), height: 9, time: at() });
+  const a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: 5_000 });
+  a.hooks.afterSubmit = (tx) => { w.set.behind = performance.now() + 300; edit(w.io, (q) => { q.landed[tx] = 1; delete q.mempool[tx]; }); throw new Error('the connection was lost'); };
+  const r = await a.claim('claim'); assert.notEqual(r.advice?.code, 'done-elsewhere', `${slow} ${lag}: ${r.advice?.text}`); await new Promise((x) => setTimeout(x, 50)); assert.equal((await a.held()).votes, 1); assert.equal(sent(w.io).length, 1); a.cg.stop();
+}
+ok('I515: heads that are 2 or 10 s old and a slow clock: its own request is not called another device\'s');
+{ // I516: "another device" was wrong (the list of transactions fell further behind than anybody could tell): once this device has found its own request on the chain, the next press says so, and the one after that too
+  const w = world(), began = Date.now(), was = w.chain.observe; edit(w.io, (q) => { q.chainTime = began; q.landOnSubmit = false; }); let lies = true;
+  w.chain.observe = async (t: string[]) => { const a = await was(t); return lies ? { ...a, found: null } : a; };
+  const a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: 200 }); a.hooks.afterSubmit = (tx) => { edit(w.io, (q) => { q.landed[tx] = 1; delete q.mempool[tx]; }); throw new Error('the connection was lost'); };
+  assert.equal((await a.claim('claim')).advice.code, 'done-elsewhere'); lies = false; const row = (await a.cg.recover())[0]; assert.deepEqual([row.outcome, row.advice.code, (await a.held()).votes], ['stored', 'saved', 1]);
+  const r = await a.claim('claim'); assert.deepEqual([r.status, r.advice.code, r.sendAgain], ['already-done', 'saved', false], r.advice.text); assert.equal(sent(w.io).length, 1); a.cg.stop();
+}
+ok('I516: found on the chain after all: it is this device\'s own again');
 { // I395: another device is named only when everything this device knows of the request has been answered
   const w = world(), a = await w.page(new Device(w.io), { state: STATE }, { nextState: NEXT, settleMs: 200 }); edit(w.io, (q) => { q.landOnSubmit = false; });
   a.hooks.afterSubmit = (tx) => { w.set.behind = performance.now() + 60_000; edit(w.io, (q) => { q.landed[tx] = 1; delete q.mempool[tx]; }); throw new Error('the connection was lost'); };

@@ -6,7 +6,7 @@ import { ADVICE_CODES } from '../../start/advice.ts';
 import type { Recovery } from '../../start/index.ts';
 import { VaultUnreadOverwriteError } from '../../vault/index.ts';
 import { rawVault } from '../start.fixture.ts';
-import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldData, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Place, type Press } from './world.ts';
+import { hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldData, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Payer, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
 import { apart, gone, twiceAlike, neverWent, backupSide, deviceSide, toldOfKey } from './sides.ts';
 
@@ -18,7 +18,7 @@ export type Ev = { /** ms after the one before it in time began: absolute. */ t:
   | { k: 'kill'; in?: number; what?: string; nth?: number; back: number; /** Node: the power goes there, and so many writes with it. */ power?: number }
   | { k: 'power'; back: number } | { k: 'leftover'; x: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
 export interface Who { place: Place; devices: number; tabs: number; /** Node: see Person.byScreen. */ screen?: true; strict?: boolean; old?: true; idb?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
-export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** What the person answers to a question that was needless (I414); left out: the backup, and then the story is told once more with the other answer (chaos.ts). */ pick?: 'here' | 'backup'; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true }
+export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** What the person answers to a question that was needless (I414); left out: the backup, and then the story is told once more with the other answer (chaos.ts). */ pick?: 'here' | 'backup'; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true; /** Who pays is no wallet connector, and nobody says that it only pays (I460, world.ts); left out: it is marked with onlyBalances(). */ payer?: Payer }
 export interface Result { bad: string[]; allowed: Record<string, number>; hits: Map<string, number>; log: string[]; presses: number; minutes: number; /** How often a side was asked for although both would do (I414). */ needless?: number }
 
 /**
@@ -40,7 +40,7 @@ const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced
 export class Teller {
   w = new World(); story: Story; wishes = new Map<string, Wish>(); allowed: Record<string, number> = {}; running = new Set<Promise<unknown>>(); envelopes: Promise<void>[] = []; born = new Map<Person, Set<number>>(); addresses = new Map<Person, string[]>(); syncs: (() => void)[] = []; last = new Map<Person, Box>(); without = new Set<Person>(); conflicts = new Map<string, string>(); ended = false; line = new Map<string, Promise<unknown>>();
   constructor(story: Story) {
-    this.story = story; const { w } = this; w.alike = !!story.alike; if (story.node) { if (!side.node) throw new Error('the harness: node.ts is not loaded'); w.node = side.node; } w.shape = `${Math.max(...story.people.map((p) => p.devices))}x${Math.max(...story.people.map((p) => p.tabs))}`; let n = 0;
+    this.story = story; const { w } = this; w.alike = !!story.alike; w.payer = story.payer; if (story.node) { if (!side.node) throw new Error('the harness: node.ts is not loaded'); w.node = side.node; } w.shape = `${Math.max(...story.people.map((p) => p.devices))}x${Math.max(...story.people.map((p) => p.tabs))}`; let n = 0;
     for (const p of story.people) {
       const who = new Person(w, w.people.length + 1, p.place, p.strict, p.screen); w.people.push(who); this.born.set(who, new Set()); const at = [hex32(), hex32()]; this.addresses.set(who, at); for (const a of at) w.chain.keys.set(a, { key: nameOf(KEY0(who.n)), counter: 0n }); const files = w.files();
       for (let i = 0; i < p.devices; i++) { const box = new Box(who, n++, p.idb ? newIdb() : undefined); box.paper.files = p.sync ? w.files() : files; } if (p.devices > 1) w.seen.add('two'); this.last.set(who, who.boxes[0]);
@@ -63,11 +63,13 @@ export class Teller {
   // ---------------------------------------------------------------- what is said, and whether it is so
   /** I322: a press began while the first was about to be answered, and the store is slow. */
   close(x: Wish) { if (x.f === 'deploy' && x.refused && x.boxes.size > 1) return ' (its refused deployment was made anew on one device, and another one went on)'; if (this.landed(x).some((t: any) => { const p = this.w.presses[t.press] as any; return p?.notSent && t.boxes?.[0] !== undefined && t.boxes[0] !== p.tab.box.n; })) return ' (one was "not sent", and another device sent it on)'; const l = this.landed(x).map((t: any) => this.w.presses[t.press] as any).filter(Boolean).sort((a, b) => a.at - b.at), gap = l.length > 1 && l[0].over ? l[0].over - l[1].at : 0; return gap > 0 && gap < 3_000 && [...this.w.seen].some((f) => f.startsWith('io-slow')) ? ` (the second press began ${gap} ms before the first was answered)` : ''; }
-  said(tab: Tab, what: string, a: any, sendAgain?: boolean) {
+  /** I512: whoever was to pay (I460) had not enough, or it was the wrong account when it came back paid, so nothing of the request this row is about went. Not taken from the fault alone: the presses of that time are looked up, and the chain says of every transaction of theirs that it was never handed over (another press of that moment that made none does not count). */
+  unpaid(tab: Tab, r: { pressedAt?: string }): boolean { const { w } = this, l = !w.payer || !r.pressedAt ? [] : w.presses.filter((p) => p.tab.box.who === tab.box.who && Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400); return l.some((p) => p.txs.length > 0) && l.every((p) => !p.handed.length && p.txs.every((t) => !t.handed.length && !t.relayed.length)); }
+  said(tab: Tab, what: string, a: any, sendAgain?: boolean, row?: { pressedAt?: string }) {
     if (/went on side by side, unknown to one another/.test(a.text)) this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); // I384
     if (/already gone through when the backup was made/.test(a.text)) for (const x of this.wishes.values()) if (x.who === tab.box.who && x.presses && this.count(x).every((c) => c > 0)) x.told ??= 'untold there'; // (it says: look first at what you have now, and the person does)
     const { w } = this, code = a?.code; if (!a || !ADVICE_CODES.includes(code) || !(a.text?.length > 10) || /[\n{}]|undefined|NaN|\[object/.test(a.text)) { w.wrong(`${what}: no whole sentence: ${JSON.stringify(a)}`); return; }
-    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
+    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f)) && !(row && ((/^(wallet-refused|did-not-land|refused-gone)$/.test(code) && w.seen.has('dust')) || (code === 'did-not-land' && w.seen.has('account'))) && this.unpaid(tab, row))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
   }
   /** I225 (Node): a new machine that was given the code and was cut off while it took over the backup finishes that as it starts: a program has nobody who would press "take over" or restore by hand. Asked where nothing but deaths went wrong. */
   async halfway(tab: Tab) {
@@ -83,7 +85,7 @@ export class Teller {
   heard(tab: Tab, rows: Recovery[]) {
     const { w } = this;
     for (const r of rows) {
-      this.said(tab, 'row', r.advice); if (r.cancel) { for (const p of w.presses) if (p.tab === tab && !(p as any).over && (!r.pressedAt || Math.abs(Date.parse(r.pressedAt) - (p.at + (p as any).clock)) < 400)) (p as any).row ??= now(); }
+      this.said(tab, 'row', r.advice, undefined, r); if (r.cancel) { for (const p of w.presses) if (p.tab === tab && !(p as any).over && (!r.pressedAt || Math.abs(Date.parse(r.pressedAt) - (p.at + (p as any).clock)) < 400)) (p as any).row ??= now(); }
       // every third person who can stop what does not go on does so after a while
       if (r.cancel && !(tab as any).stopping && w.presses.length % 3 === 2) { (tab as any).stopping = true; void wait(25_000).then(async () => { (tab as any).stopping = false; const y = tab.open.find((z) => z.cancel); if (y && !this.ended) await this.stop(tab, y).catch(() => {}); }); }
       const mine = [...this.wishes.values()].filter((x) => x.who === tab.box.who), code = r.advice.code, address = (i: number, who: Person) => this.at(who, i);

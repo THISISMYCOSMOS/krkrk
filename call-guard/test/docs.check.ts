@@ -116,6 +116,12 @@ for (const doc of docs) {
     for (const d of ['START', 'TRY', 'REFERENCE', 'LIMITS', 'EVIDENCE', 'TOOLS']) want(text.includes(`](docs/${d}${en}.md`), `${f}: no link to docs/${d}${en}.md`);
     want(/<!-- BACKUP-START-PATH:[^]*?-->\n[^]+?\n<!-- \/BACKUP-START-PATH -->/.test(text), `${f}: the backup mark (BACKUP-START-PATH) is gone`);
   }
+  // the number of lines that a headline or a link names is that of the first block of START
+  for (const en of ['', '.en']) {
+    const n = /```ts\n([\s\S]*?)```/.exec(read(`docs/START${en}.md`))![1].trimEnd().split('\n').length, says = en ? /(\d+) lines\b/ : /(\d+)줄/;
+    for (const [f, near] of [[`docs/START${en}.md`, en ? /^## The code.*$/m : /^## 코드.*$/m], [`README${en}.md`, en ? /^\*\*Start here.*$/m : /^\*\*시작하기.*$/m], [`docs/REFERENCE${en}.md`, en ? /^- The full example.*$/m : /^- 전체 예시.*$/m]] as const) { const line = near.exec(read(f))?.[0] ?? '', m = says.exec(line); want(Number(m?.[1]) === n, `${f}: says ${m?.[0]} ("${line.slice(0, 60)}"), the first block of docs/START${en}.md has ${n}`); }
+    want(!(en ? /\d+ lines of START/ : /START\.md의 \d+줄/).test(read(`docs/START-DETAILS${en}.md`)), `docs/START-DETAILS${en}.md names a number of lines of START`);
+  }
   const numbers = (f: string) => [...read(f).matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1]));
   const ko = numbers('docs/LIMITS.md'), en = numbers('docs/LIMITS.en.md');
   want(ko.length >= 30 && ko.every((n, i) => n === i + 1), `docs/LIMITS.md: the numbers are not 1..${ko.length} (at least 30)`);

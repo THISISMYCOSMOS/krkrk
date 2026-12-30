@@ -97,7 +97,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X40', name: '같은 해시 + 실린 호출에서 diverged를 carried로 (고치기 전: older만 뺌, 자기 이력이 있는 기기를 되돌림)', rule: '3.3 row 8/10, REPORT 2026-12-22 §2 라', patches: [
     { file: I, from: "  return at === 'newer' ? 'same' : at;", to: "  return at === 'newer' || at === 'diverged' || at === 'unknown' ? 'same' : at;" }] },
   { id: 'X18', name: '끝의 guard.reconcile() 빼기', rule: '3.7 ③', patches: [
-    { file: I, from: '  if (carried.length || requests.length) {\n    const rs = await ctx.guard.reconcile();', to: '  if (false) {\n    const rs = await ctx.guard.reconcile();' }] },
+    { file: I, from: '  if (carried.length || requests.length) {\n    const rs = await settled(ctx.guard, ', to: '  if (false) {\n    const rs = await settled(ctx.guard, ' }] },
 
   // ---------------------------------------------------------------- extra probes: N3 (FINDINGS H8) target slot, all or nothing
   { id: 'X33', name: 'ctx.contracts 검사 빼기 (앱이 가져오지 않는 계약의 줄도 씀)', rule: 'N3 (가), 3.3 row 2', patches: [
@@ -149,7 +149,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X46', name: '실린 항목의 S8 표시(refused·slot·passedBy·passedRefused) 검사 빼기', rule: '2.2.2, I35 S8, I151', patches: [
     { file: F, from: '  if (x.refused === undefined ? beside || x.passedBy !== undefined : typeof', to: '  if (false) return \'\'; if (x.refused === undefined ? false : false && typeof' },
     { file: F, from: "  if ((x.refusedBy !== undefined && x.refusedBy !== 'node') ||", to: "  if (false && (x.refusedBy !== undefined && x.refusedBy !== 'node') || false &&" }] },
-  { id: 'X63', name: '실려 온 호출의 바이트를 새 기기의 일지에 안 넘김', rule: 'I152', patches: [{ file: I, from: "...(!e.refused && e.refusedBy === undefined && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}),", to: '' }] },
+  { id: 'X63', name: '실려 온 호출의 바이트를 새 기기의 일지에 안 넘김', rule: 'I152', patches: [{ file: I, from: "...(!e.refused && e.refusedBy === undefined && !e.txTtl /* (I510: with less time than the request: only the device that has them sends them) */ && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}),", to: '' }] },
   { id: 'X57', name: '거절된 호출을 옮길 때 거절 표시를 안 실음', rule: 'I151', patches: [
     { file: I, from: '...(e.refused ? { refused: e.refused,', to: '...(false ? { refused: e.refused,' }, { file: I, from: '...(e.slot !== undefined ? { aside:', to: '...(false ? { aside:' }] },
   { id: 'X64', name: '지갑이 받았던 거절 호출을 옮길 때 그 말을 안 실음 (새 기기가 같은 요청을 새로 만듦)', rule: 'I174, I151', patches: [{ file: I, from: 'wasTaken(e) ? { taken: true as const } : ', to: '' }] },

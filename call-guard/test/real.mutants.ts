@@ -152,7 +152,7 @@ const MUTATIONS: Mutation[] = [
   one('K86', 'I311', '손상된 값을 이전 상태로 보여 줌 (그 사이 바뀌어도 모름)', CORE, G, "hash: e.prevHash, shown: DAMAGED } : g; }", "hash: e.prevHash } : g; }"),
   one('K87', 'I311', '"확인"이 두 번째 자리가 없으면 손상된 값 앞에서 멈춤', ['crossed'], 'start/closing.ts', "if (!isDamaged(e)) throw e; return { shape: await", "throw e; return { shape: await"),
   one('K102', 'I311', '결정할 때의 값이 손상됐는지 보지 않음', CORE, G, "const now = st.shown ?? st.hash; // I311", "const now = st.hash;"),
-  one('K103', 'I35', '손을 넘기기를 기다린 뒤 거절된 호출을 다시 묻지 않음', CORE, G, "const open = await recheckAside(aside, held, entry, began, request, past);", "const open = again < 3 ? [] : await recheckAside(aside, held, entry, began, request, past);"),
+  one('K103', 'I35', '손을 넘기기를 기다린 뒤 거절된 호출을 다시 묻지 않음', CORE, G, "const open = await recheckAside(aside, held_, entry, began, request, past, !paid);", "const open = again < 3 ? [] : await recheckAside(aside, held_, entry, began, request, past, !paid);"),
   // I312: a lock file of another machine
   one('K88', 'I312', '이 컴퓨터가 켜진 때로 다른 컴퓨터의 자물쇠를 재봄', CORE, 'src/journal/file.ts', "return r.host === this.me.host && r.at < now", "return r.at < now"),
   // I313: what is sent is what was pressed

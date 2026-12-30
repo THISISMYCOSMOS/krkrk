@@ -571,11 +571,12 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    */
   const writeSettled = async (slot: Slot, base: KeyMeta | null, next: KeyMeta, via: Via, value: unknown, keep?: { state: unknown }): Promise<KeyMeta> => {
     if (!copies) return writeStored(slot, base, next, via, value);
-    // (had undefined though keep is given: what was kept until now cannot be read at the moment. It stays there until this write is taken, or a refused one would have lost it)
-    const waits = unjudged.get(slot.key), had = keep ? await copies.kept(copyKey(slot)).catch(() => undefined) : undefined, blind = keep !== undefined && had === undefined,
-      now = waits ?? (next.stateHash === ABSENT && !keep ? null : keep && base && base.stateHash !== ABSENT && base.stateHash !== OPAQUE && base.stateHash !== next.stateHash ? copyOf(base, keep.state) : undefined);
+    // (gone: a removal by whom does not keep what it removes: what was kept goes too, once it is taken, and a refused one leaves it: I501)
+    // (had undefined though it was asked for: what was kept until now cannot be read at the moment. It stays there until this write is taken, or a refused one would have lost it)
+    const waits = unjudged.get(slot.key), gone = next.stateHash === ABSENT && !keep, asks = gone || keep !== undefined, had = asks ? await copies.kept(copyKey(slot)).catch(() => undefined) : undefined, blind = asks && had === undefined,
+      now = waits ?? (gone ? null : keep && base && base.stateHash !== ABSENT && base.stateHash !== OPAQUE && base.stateHash !== next.stateHash ? copyOf(base, keep.state) : undefined);
     await putCopy(slot, next, value, blind ? undefined : now);
-    try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); if (blind && now) await putCopy(slot, m, value, now); return m; }
+    try { const m = await writeStored(slot, base, next, via, value); unjudged.delete(slot.key); if (blind && now !== undefined) await putCopy(slot, m, value, now); return m; }
     catch (e) { // not accepted: the copy goes back too, else the next page would bring in a value that was never stored
       try { const s = await slot.read(); await putCopy(slot, base ?? { ...next, stateHash: ABSENT, tombstone: true }, s, had); } catch { unwound.set(slot.key, (is) => putCopy(slot, is.meta ?? base ?? { ...next, stateHash: ABSENT, tombstone: true }, is.state, had)); /* the store does not answer: before the next answer about this value (I333) */ }
       throw e;

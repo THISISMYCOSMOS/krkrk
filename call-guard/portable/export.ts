@@ -147,7 +147,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   const listNow = async () => {
     const out = new Map<string, JournalEntry[] | null>(), told = new Map<string, string>(); // told: the markers of calls that landed, id -> key of the state
     const jl = await listAll(o.journal);
-    const plain = jl.entries.filter((e) => e.privateStateId === '').map((e): JournalEntry => { const x = { ...e, contractAddress: e.contractAddress.toLowerCase() }; if (x.landed !== undefined) { delete x.tx; delete x.carriedTx; } return x; });
+    const plain = jl.entries.filter((e) => e.privateStateId === '').map((e): JournalEntry => { const x = { ...e, contractAddress: e.contractAddress.toLowerCase() }; if (x.landed !== undefined) { delete x.tx; delete x.txTtl; delete x.carriedTx; } return x; });
     for (const e of jl.entries) if (e.privateStateId === '') continue; else if (e.landed !== undefined) told.set(e.id, lockKeyOf(e.key)); else if (isSideKey(e.key) || (typeof e.slot === 'string' && e.slot !== '')) { const l = out.get(lockKeyOf(e.key)); if (l !== null) out.set(lockKeyOf(e.key), [...(l ?? []), e]); }
     for (const u of jl.unreadable) if (isSideKey(u.key)) out.set(lockKeyOf(u.key), null);
     return { beside: out, told, plain, bad: jl.unreadable.map((u) => u.key) };
@@ -165,7 +165,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     for (const { req, ...e } of jl.entries) {
       if (e.scope !== scope) continue; // another account's: in that account's backups
       const x: Carried = { ...e, contractAddress: e.contractAddress.toLowerCase(), ...(req === undefined ? {} : { asked: req }) };
-      if (x.landed !== undefined) { delete x.nextPrivateState; delete x.tx; delete x.carriedTx; }
+      if (x.landed !== undefined) { delete x.nextPrivateState; delete x.tx; delete x.txTtl; delete x.carriedTx; }
       if (!deploymentFault(x, scope, network.genesis)) deployments.push(x);
       else skipped.push({ key: e.key, reason: 'busy', deployment: normGenesis(e.network) !== network.genesis ? 'other-network' : 'open' });
     }

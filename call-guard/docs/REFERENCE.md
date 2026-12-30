@@ -417,6 +417,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 - **알림은 한 번이에요.** 거절된 호출을 옆으로 옮기다 페이지가 죽으면 같은 호출의 항목이 둘 남는데, 이제 `acknowledge()`나 다음 누름이 표식을 둘 다 지워요. 그리고 `open()`이 앞 거절된 호출의 상태를 저장하지 못해 던질 때 제 항목을 남기지 않아요(보내지 않은 호출을 TTL까지 지켜봤어요). 둘 다 무작위 모델이 찾았어요.
 - **다른 망의 저장소로는 보내지 않아요(I48).** `callTx`·`open()`은 증명·일지 전에, 끊긴 호출을 다시 보내기 전에도 `privateStateProvider.checkNetwork?.()`를 불러요(vault에 있어요). 던지면 아무것도 보내지 않고 `NotSentError`(`cause`가 그 오류)예요. 이 메서드가 없는 저장소는 묻지 않아요.
 - **시작 실패도 권고 하나예요.** `startCallGuard()`는 `StartError`를 던지고 `advice`가 있어요(`wallet-locked`·`device-secret-changed`·`storage-unavailable`·`start-failed` 등). 이 기기의 데이터를 다시는 열 수 없으면 `setAside()`도 있어요([START-DETAILS](START-DETAILS.md)).
+- **시작 길에서 가져오는 오류 클래스** (`@proof-kit/call-guard/start`, `/start/node`): `StartError`, `NotSentError`(앱의 `balanceTx`가 "보내지 않았어요"라고 말할 때 던져요. `.`와 `./browser`의 것과 같은 클래스예요), `OldStoreError`(`join()`이 예전 저장소 때문에 멈춘 `error`. `names`, `sure`).
 - **`retryAfterMs`가 짧아졌어요.** 다시 보낼 수 있는 새 호출은 TTL + 여유(TTL 10분이면 12분)가 아니라 길어야 30초 뒤에 다시 보라고 해요.
 - **일지 비밀번호는 NFC·NFD 어느 꼴로 쳐도 열려요.** 친 그대로로 봉하고, 읽을 때만 다른 꼴도 시도해요. 봉투의 `kdf`·`it`가 이 판과 다르면 틀린 비밀번호가 아니라 "unsupported journal envelope"라고 말해요.
 

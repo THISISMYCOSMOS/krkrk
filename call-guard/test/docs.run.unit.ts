@@ -41,7 +41,7 @@ async function page(p: Person, d: Device, code: string, gives: string, given: Re
   const box: any = { hidden: true, p: {}, b: {}, button: {}, querySelector: (x: string) => box[x] };
   const names: Record<string, unknown> = {
     startCallGuard: async (o: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = o; return s = await p.open(d, { store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, ...opts } as any }); },
-    providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), sendButton: button, cancelButton: cancel,
+    providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), refresh: async () => {}, sendButton: button, cancelButton: cancel,
     show: (x: string) => { said.push(x); }, backupNotice: (x?: string) => { notices.push(x); }, codeBox: box,
     prompt: (q: string) => { asked.push(q); const g = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return g < 0 || asked.length > 1 ? null : shown.at(-1)!.split('-')[g]; },
     document: { createElement: () => ({ click() {} }) }, URL: { createObjectURL: (f: File) => { files.push(f); return 'blob:x'; }, revokeObjectURL() {} }, setTimeout: (f: () => void, ms: number) => { const t = setTimeout(f, ms); t.unref(); return t; }, ...given,
@@ -66,6 +66,14 @@ for (const f of starts) {
   const b = await page(p, new Device(io), code, gives); assert.ok(!b.joined()); await b.onRestoreButton(last.file, a.shown[0]); assert.ok(b.joined(), b.said.at(-1)); await b.vote('no'); assert.equal(gone(io), 1); assert.match(b.said.at(-1)!, /backup made on .* press again\. You will not be asked again after that\.$/, 'I273: the file is by hand'); await b.vote('no'); assert.equal(gone(io), 2, b.said.at(-1)); assert.equal(((await b.s.vault.forContract(ADDR).get('voter')) as any).votes, 2); b.s.stop();
 }
 ok('docs/START.md and START.en.md, run as they stand: nothing here, "I am new", a press stopped for the backup, the button (code, question, file), the press goes; another device: file and code, and it goes on');
+for (const f of starts) { // I511: news of a request that was cut off: the page reads the chain again, and only then is the button back; also when that fails
+  const p = new Person(memoryWorld()), d = new Device(p.io); let onChange!: (rs: any[]) => unknown, reads = 0, done!: (err?: Error) => void; const refresh = () => { reads++; return new Promise<void>((ok, no) => { done = (err) => (err ? no(err) : ok()); }); };
+  const a = await page(p, d, blocks(f)[0].replace('await startCallGuard({', 'await startCallGuard({ get tap() { seen(this); return 0; },'), 'onNewParticipantButton', { refresh, seen: (o: any) => { onChange = o.onChange; } }); await a.onNewParticipantButton(); assert.equal(reads, 0); assert.ok(!a.button.disabled);
+  const row = (kind: string) => ({ advice: { kind, text: 'some news' } });
+  for (const err of [undefined, new Error('no connection')]) { const n = reads; onChange([row('auto')]); assert.ok(a.button.disabled); const w = onChange([row('show')]); assert.equal(reads, n + 1); assert.ok(a.button.disabled, 'not before it was read'); done(err); await w; assert.ok(!a.button.disabled); }
+  a.s.stop();
+}
+ok('START: with news of a cut-off request the page reads the chain again before the button is back');
 
 for (const f of shorts) {
   const io = memoryWorld(), p = new Person(io), d = new Device(io), code = short(f), gives = 'cg, onBackupButton', first = await page(p, d, code, gives);

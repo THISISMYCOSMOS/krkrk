@@ -2,12 +2,17 @@
 
 > 한국어: [START.md](START.md) · Details and every limit: [START-DETAILS.en.md](START-DETAILS.en.md)
 
-For a Midnight browser DApp built by following the official guide (a server, a script, CI: [START-NODE.en.md](START-NODE.en.md)). You attach one function, and then:
+For a Midnight browser DApp built by following the official guide (a server, a script, CI: [START-NODE.en.md](START-NODE.en.md)). You attach one function.
+
+- **Not for yet, 1:** an app with a passphrase screen that opens the private data. There is no place for a passphrase ([what changes](START-DETAILS.en.md#an-app-with-a-passphrase-screen)).
+- **Not for yet, 2:** an app whose users already have private data from before. It is not brought over ([details](START-DETAILS.en.md#an-app-that-has-users-already)).
+
+What you get:
 
 - When a tab is closed or killed in the middle of a request, the next start reads the chain and saves the private data.
 - When a request whose result nobody heard is pressed again, it is stopped once and says so. It is not sent twice without knowing.
 - A device that holds no private data does not quietly start over.
-- It has people set up **a backup first**, before their first request is sent. When the device is lost, another one brings back what the last backup holds., with the same account. An app that works without a wallet has to [keep its account key safe itself](START-DETAILS.en.md#not-losing-the-secrets-your-app-makes).
+- It has people set up **a backup first**, before their first request is sent. When the device is lost, another one brings back what the last backup holds, with the same account. An app that works without a wallet has to [keep its account key safe itself](START-DETAILS.en.md#not-losing-the-secrets-your-app-makes).
 
 The aim is the **same** protection as a well-written hand-made implementation, without writing it. Not "better", and "the same" is not shown yet. Every version measured so far **failed** it (the last one was 0.1.1-rc5, [result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2.md), Korean). 0.2.0 has not been measured yet. State that was only on a lost device, with no backup, cannot be brought back. The other evidence is [our own tests](START-DETAILS.en.md#tests).
 
@@ -19,12 +24,12 @@ let joined = false, sending = false, checking = false;
 const button = () => { sendButton.disabled = !joined || sending || checking; }; // off only while sending, while checking, and when not joined
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // no first request without a backup: the button beside the sentence sets it up
-  onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of a request that had to wait; once for each
+  onChange: async (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of a request that had to wait comes once for each. "Nothing sent yet" (a row with cancel) is no result: it comes every time until it is over
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
-    checking = rs.some((r) => r.advice.kind === 'auto'); button(); } }) // nothing is being checked any more: the button is back
+    checking = rs.some((r) => r.advice.kind === 'auto'); if (rs.some((r) => r.advice.kind === 'show')) await refresh().catch(() => {}); button(); } }) // with news, what the page shows is read from the chain again first; nothing is being checked any more: the button is back
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
-const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if (cg.recovered.length) await refresh().catch(() => {}); // here, too, read again first
 let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // with the private data stored here. None: "… restore your backup first …"
 async function vote(choice: number) {
   if (!voting.ok) return;
@@ -46,20 +51,22 @@ async function onNewParticipantButton() {                   // only when the per
 }
 ```
 
-**What your app already has:** `providers` (the midnight-js providers as they are. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
+**What your app already has:** `providers` (the midnight-js providers as they are. **If you wrote `balanceTx` yourself and it only pays and never sends, wrap it in `onlyBalances(…)`** (from `@proof-kit/call-guard/start`): without it a request that was cut off there is checked for about 12 minutes. Not needed when the `wallet` below pays. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `refresh()` (your app's function that reads what the page shows from the chain again; it has to end without a connection, too), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
 
-**Call `startCallGuard` once the wallet is connected, and once in a page.** An app that connects at the press of a button, React (StrictMode), a change of account, another payer of the fee for each request: [Adding it to screens you already have](START-DETAILS.en.md#adding-it-to-screens-you-already-have).
+**Call `startCallGuard` once the wallet is connected, and once in a page.** An app that connects at the press of a button, React (StrictMode), a change of account, another payer of the fee for each request: [Adding it to screens you already have](START-DETAILS.en.md#adding-it-to-screens-you-already-have). Where the send button also starts the session and `cg.recovered` has news, show it and end that press there.
 
 **What to put on the page:**
 
 | Name | What |
 |---|---|
-| `show(sentence, seen?)` | one sentence for the person; a new one may take the place of the last. **When there is a second value**, put an "OK" button beside the sentence that takes the sentence away and calls it. **Keep this sentence until OK is pressed and show newer ones below it.** It is news of a request that was cut off, whether it landed or not, and it comes back at every start until OK is pressed. When a new request succeeds (`ok: true`), clear these sentences from the screen: what is still to be seen comes again at the next start |
+| `show(sentence)` | one sentence for the person; a new one takes the place of the last |
+| `show(sentence, seen)` | news of a request that was cut off, whether it landed or not. Put an "OK" button beside the sentence that takes the sentence away and calls `seen`. Newer sentences go below it. **Only two things take it away:** OK is pressed, or a new request succeeds (`ok: true`). News that went without OK comes again at the next start if it is still to be seen |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
 | `showCode(code, sentence)` | shows the sentence and the recovery code; when the person presses "I wrote it down" it **hides the code** and only then is done. The code is **on the screen only**: never in a log, never to a server. When the backup button is pressed again later, it is called once more to show the code again (nothing is asked then) |
 | `ask(question)` | one question and a text field. Gives back what was typed, `null` when it was closed |
 | the restore form | a file input (`<input type="file">`) and a field for the code (`<input autocomplete="off">`: without it the browser keeps the typed code on disk). It must be reachable when `join` failed, too. With a store of the app no file has to be chosen |
 | `saveFile(file)` | a download |
+| a "go on without a backup" button | only for a person who can save nothing anywhere: call `cg.continueWithout()` and always show the `text` it gives back ([Backup](#backup)) |
 
 You can use `showCode`, `ask` and `saveFile` as they are here. `codeBox` is `<div hidden><p></p><b></b> <button>I wrote it down</button></div>`.
 
@@ -82,7 +89,7 @@ function saveFile(file: File) {
 - The same request may be sent again only when `sendAgain` is true, and it is the person who presses again. If your app already has code that sends again by itself, let it do so only when `sendAgain` is true **and there is no `advice.first`** ([the rules](START-NODE.en.md#code-that-tries-again)).
 - **News of a cut-off request says when it was pressed**, for example "… (the request of 15:12:07)". When there are several, the oldest comes first and the newest last.
 - **A request the contract refused is not to be sent again** (`contract-refused`): an `assert` in the circuit stopped it, and pressing the same thing again ends the same way. The button stays on, so something else can be chosen.
-- **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed.
+- **What became of a request that ended with "being checked" comes through `onChange`:** it landed, it did not, or the wallet refused it late. It is said once, and when nothing is being checked any more the button comes back. No reload is needed. **When a request that was cut off turns out to have landed (`cg.recovered`, `onChange`, `already-done` on a press), what the page read from the chain is old:** read it again before the button is back (`refresh()`), and do not name copies your app keeps itself by a place counted in the old view (the next number, an index in a list). That would write over an earlier copy.
 - **When the proof or the wallet does not answer for a minute**, `onChange` says "Nothing has been sent yet" and `cancelButton` shows. Once it is pressed, that request **is never sent, even if the answer comes later**, and the person can press again at once. Nothing is cut off by itself: a proof can take minutes.
 - **What a cut-off request returned is not lost either.** If you need the circuit's value, read `result` off the row in `cg.recovered` or `onChange`, or off `earlier` ([details](START-DETAILS.en.md#what-the-circuit-returned)). The transaction id is `r.result.txId` on a success and `txId` on the row of a request that ended late. If your app has something to do after a success, do it for both ([how](START-DETAILS.en.md#what-the-app-does-after-a-request)).
 - **`earlier` is news of the request pressed before.** For example: the wallet refused a request late and the person presses something else. The refused one is **not sent**, only the new one is, and the result says so. A refused request goes on only when that same request is pressed again.
@@ -107,6 +114,7 @@ function saveFile(file: File) {
 - **Backups and codes are separate for each wallet account.** On one device an account always has the same code, and a new device goes on with the code it was restored with. A device that was set up apart, without a restore, has another code. Files whose names have the same four characters open with the same code (`my-dapp-7QK2-…`).
 - **When the store is down:** requests are not sent, and when that is certain the wallet's window is not opened either. A store that says nothing is waited for up to 10 seconds. If it stays away, the backup button asks once through `ask`: save a file, or go on without a backup. Only an app whose requests must go although the store is down writes `strict: false`: they wait 3 seconds, go, and the result has `backup: 'behind'` (a first request, a deployment, a payment and steps still wait).
 - For a person who can save nothing anywhere, give one button that calls `cg.continueWithout()`. Requests then go without a backup, and the notice keeps saying so. When another device goes on with this data, the first press only says what that means (`changed-elsewhere`), and it takes one more to go on. So do show the sentence it gives back.
+- To choose the place yourself, write for example `cg.setUpBackup({ with: 'file', showCode, ask, saveFile })`: `'store'` (the app's store), `'window'` (a folder), `'share'` (the share sheet), `'file'` (a download). Left out: what this browser can do, in the order of the table above.
 - To be reminded only, as before, write `backup: 'remind'` and put `makeBackup()` and `setUpBackup({ with: 'window' })` on buttons ([more](START-DETAILS.en.md#automatic-backup)).
 
 ## If your app deploys contracts
@@ -126,6 +134,7 @@ async function onCreateButton() {
 
 - The address, the signing key and the first private data are written on this device, encrypted, **before anything is sent**. A deployment that is cut off ends as "deployed (address)" or "not deployed" when the page is opened again. If it is deployed you can use it at once; if not, the key kept for it is removed.
 - Pressing again without having heard the result does not make a second contract unnoticed: nothing is sent while it is being checked, and once it is deployed the next press is stopped once and tells you that address.
+- **`join` ends with `advice.kind: 'auto'` in one case only:** the deployment of that very contract from this device is still being checked. Keep the send button off, and call `join` again when `onChange` brings its row with `deployment.onChain` true.
 - A deployment waits for the backup as well, and its address and signing key are in the backup before it goes. Where the person downloads a file, it goes only after the file that holds its address, signing key and first private data was saved. With that file and the code another device can go on, even if this one is lost right after. **What calls change after the deployment is in a file only once a new one is saved.**
 - **Give each kind of contract its own `privateStateId`.** With the same one, an earlier deployment of the other kind stops this one and that contract's address is what you get. For a contract without private data leave out `privateStateId` and `initialPrivateState` and name the kind: `kind: 'token'`. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
 

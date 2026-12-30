@@ -26,3 +26,12 @@ const ONLY = Symbol.for('call-guard.onlyBalances');
 /** "This balanceTx pays for the transaction and gives it back. It never sends it": a wallet that lives in the program itself (the wallet SDK). `balanceTx: onlyBalances(async (tx, ttl) => ...)`. */
 export const onlyBalances = <F extends (...a: any[]) => unknown>(balanceTx: F): F => Object.defineProperty(function (this: unknown, ...a: unknown[]) { return balanceTx.apply(this, a); }, ONLY, { value: true }) as unknown as F;
 export const mayBalanceSend = (walletProvider: any): boolean => typeof walletProvider?.balanceTx === 'function' && walletProvider.balanceTx[ONLY] !== true;
+
+let said = false;
+/** I460: once in a program, for the developer: what an unmarked balanceTx costs a wallet that never sends. */
+export function sayMaySend(): void {
+  if (said) return; said = true;
+  const text = 'call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.';
+  const emit = (globalThis as any).process?.emitWarning;
+  if (typeof emit === 'function') emit.call((globalThis as any).process, text, { code: 'CALL_GUARD_MAY_SEND' }); else console.warn(text);
+}
