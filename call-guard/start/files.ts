@@ -2,7 +2,7 @@
 // official Level store in a folder, and a folder for the backups. Whatever is said to be written is on the disk by then: a file is
 // written beside its name, fsynced, given its name, and the folder is fsynced.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Level } from 'level';
 import { deriveKeys, unsealAny } from '../src/core/seal.ts';
@@ -129,6 +129,23 @@ export function wroteIn(at: string): Wrote {
     drop(dir, name) { for (const x of [name, '']) rmSync(f(dir, x), { force: true }); },
   };
 }
+
+/**
+ * I722: a program that ends right after an answer has no time for what start/soon.ts writes a moment later, and nothing but this can be done while a process ends. held: the press was not sent
+ * because the same request had landed: whoever ends after that has heard it, however it ends. What a request gave that went counts only where the program ends in good order (code 0): one that
+ * fails right after it may not have used the answer, and its next run is stopped once, as before. A process that is killed writes nothing.
+ */
+export function toldAtEnd(at: string) {
+  const open = new Set<{ ids: readonly string[]; held: boolean }>();
+  return {
+    before(): string[] { const all: string[] = []; try { for (const x of readdirSync(at)) try { const l: unknown = JSON.parse(readFileSync(path.join(at, x), 'utf8')); if (Array.isArray(l)) all.push(...l.filter((id) => typeof id === 'string')); } catch { /* cut short: told once more */ } } catch { /* nobody ended so */ } return all; },
+    /** Once the journals have none of them any more. */
+    clear(left: ReadonlySet<string>) { try { for (const x of readdirSync(at)) { const f = path.join(at, x); let l: unknown; try { l = JSON.parse(readFileSync(f, 'utf8')); } catch { continue; /* (one that is being written) */ } if (!Array.isArray(l) || !l.some((id) => left.has(id))) rmSync(f, { force: true }); } } catch { /* next time */ } },
+    owes(ids: readonly string[], held: boolean) { const x = { ids, held }; open.add(x); ends.add(leave); return () => { open.delete(x); if (!open.size) ends.delete(leave); }; },
+  };
+  function leave(code: number) { const ids = [...open].filter((x) => x.held || code === 0).flatMap((x) => x.ids); if (!ids.length) return; try { mkdirSync(at, { recursive: true, mode: 0o700 }); writeFileSync(path.join(at, `${globalThis.crypto.randomUUID()}.json`), JSON.stringify(ids), { flag: 'wx', mode: 0o600 }); } catch { /* told once more */ } }
+}
+const ends = new Set<(code: number) => void>(); process.on('exit', (code) => { for (const f of ends) f(code ?? 0); });
 
 /** I702: the system could not read just now. It says nothing about what is there, and the next look can have it. */
 export const notNow = (e: unknown): boolean => ['EIO', 'ESTALE', 'EMFILE', 'ENFILE', 'EAGAIN', 'EBUSY', 'EINTR', 'ENOMEM', 'ETIMEDOUT'].includes((e as { code?: string } | null)?.code ?? '');

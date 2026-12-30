@@ -618,7 +618,7 @@
 
 | 상황 | 결과 | 보이는 것이나 까닭 | 시험 |
 |--|--|--|--|
-| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > already-done saved` | `situations.unit.ts` `[b.docs.cut-before]` |
+| 끊김: 넘기기 전에 끊김 | 지킴 | `(opened: checking) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-before]` |
 | 끊김: 넘긴 직후에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-after]` |
 | 끊김: 들어간 뒤 저장 전에 끊김 | 지킴 | `(opened: saved) > (told: saved)` | `situations.unit.ts` `[b.docs.cut-landed]` |
 | 끊김: 전원 끊김(저장소가 뒤로 감) | 지킴 | `ok > (opened: saved) > (opened: saved, saved) > (told: saved)` | `situations.unit.ts` `[b.docs.power]` |

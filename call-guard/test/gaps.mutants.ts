@@ -79,7 +79,7 @@ const MUTATIONS: Mutation[] = [
   one('G40', 'I206', '이 화면이 말한 것을 이 화면의 다음 누름이 또 말함', BACK, G, "      if (s?.id === l.id && toldOf(s) && (sameRequest(s, next) === false || !holdUntold || log.knew(s.id, past.pressed!))) { await clearMark(s, held); continue; } // I206 (I322: this press began when nobody knew: it is held below, as any other)\n", ""),
   one('G41', 'I206', '이미 말한 것이 recover()에 또 나옴', BACK, G, `            if (toldOf(cur)) { over = { outcome: 'stored', detail: 'it landed and its private state was saved; that was told before', journal: (isOver(cur) ? await clearMark(cur, held) : null)?.journal ?? 'unknown' }; return null; } // I206: not news here\n`, ""),
   one('G42', 'I206', '배포는 돌려주기 전에 지움', BACK, D, "    return mark ? telling(r, mark.key, mark.id) : r;", "    if (mark) await acknowledged(mark.key, mark.id); return r;"),
-  one('G43', 'I206', '돌려준 뒤에도 표시를 안 지움', BACK, S, "{ left(); telling.add(clears(tells));", "{ left(); void tells;"),
+  one('G43', 'I206', '돌려준 뒤에도 표시를 안 지움', BACK, S, "{ left(); telling.add(clears(tells), stopped);", "{ left(); void tells;"),
   one('G44', 'I206', '다른 탭이 방금 말한 것을 이 탭이 "그 탭은 없다"며 말함', BACK, 'start/othertab.ts', "if (performance.now() - landed > 3 * d.toldMs) break; continue;", "break;"),
   // V-I20: what no backup can hold is refused at the write
   one('G45', 'V-I20', '첫 상태가 백업에 못 담는 값인데 받음', VAULT, V, "    carried(slot, initial, false);\n", ""),
@@ -376,6 +376,12 @@ const MUTATIONS: Mutation[] = [
   one('YF1', 'I421', '같은 단계를 저마다 만든 두 기기에게 어느 쪽인지 물음', ['test/parted.unit.ts I421'], S, "privateStateId === STEPS && !held && steps.both(", "false && steps.both("),
   one('YF2', 'I422', '심판이 나간 적 없는 단계를 두고 물은 까닭을 모름', ['test/found.unit.ts F45'], 'test/stress/sides.ts', "left.length && left.every(still)", "false && left.every(still)"),
   one('YF3', 'I421', '이 기기의 요청이 복구를 붙들고 있는데도 상대의 호출을 담음', ['test/parted.unit.ts the store took'], S, "STEPS && !held && steps", "STEPS && steps"),
+  one('BD2', 'I721', 'START가 다시 연 페이지에서 확인 중인데 버튼을 켜 둠', ['test/docs.run.unit.ts'], 'docs/START.md', "checking = cg.recovered.some((r) => r.advice.kind === 'auto');", ""),
+  one('BD3', 'I721', '끊긴 배포를 확인하는 중인데 첫 onChange가 확인 중인 것이 없다고 함', ['test/reopened.unit.ts deploy'], S, "now.deploys = open.filter((r) => deploys.mine(r)); }", "}"),
+  one('BD4', 'I722', '오류로 끝난 프로그램이 받은 결과를 들은 것으로 침 (두 번 보냄)', ['test/exits.unit.ts call, fails'], 'start/files.ts', "x.held || code === 0", "true"),
+  one('BD5', 'I722', '멈췄다는 답을 듣고 오류로 끝난 프로그램이 영영 멈춤', ['test/exits.unit.ts call, fails'], 'start/files.ts', "x.held || code === 0", "code === 0"),
+  one('BD6', 'I722', '끝난 프로세스가 적은 것을 호출이 안 봄', ['test/exits.unit.ts call, exit'], S, "toldLog: told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), beforeState", "toldLog: told, beforeState"),
+  one('BD7', 'I722', '끝난 프로세스가 적은 것을 배포가 안 봄', ['test/exits.unit.ts deploy, exit'], S, "telling, told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), during", "telling, told, during"),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I700-I703
   one('BT1', 'I700', '백업을 읽는 동안 다른 탭이 쓴 단계의 기록을 두고 물음', ['test/parted.unit.ts I700'], 'start/steps.ts', "put = fits(p); return put ? merge(p, b!) : p!; }); return put", "put = fits(p) && H(p) === H(here); return put ? merge(p, b!) : p!; }); return put"),

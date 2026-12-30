@@ -660,7 +660,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X170', name: '다시 보낸 뒤 기다리기에서 나중의 실패한 조회가 마지막 분명한 답을 덮음 (X100의 다른 고리)', inv: 'I7/I47', patches: [
     { file: G, from: 'if (next.ok || !last.ok) last = next;', to: 'last = next;' }] },
   { id: 'X167', name: "CE1b: 시작 길이 \"다시 누르지 마세요\"라 한 요청이 착지해도 같은 버튼의 다음 누름을 그대로 보냄", inv: '시작 길', tests: START_TESTS, patches: [
-    { file: SI, from: "    holdUntold: true, tellLater: true, toldLog: told, beforeState", to: "    holdUntold: false, toldLog: told, beforeState" }] },
+    { file: SI, from: "    holdUntold: true, tellLater: true, toldLog: told, ", to: "    holdUntold: false, toldLog: told, " }] },
   { id: 'X168', name: "CE1b: 시작 길이 onChange로 넘긴 것만으로 알린 것으로 침 (아무도 안 들었어도 다음 누름이 그대로 나감)", inv: '시작 길', tests: START_TESTS, patches: [
     { file: SI, from: "try { opts.onChange?.(rows.map((x) => x.r));", to: "try { const v = rows.map((x) => x.r); opts.onChange?.(v); for (const x of v) void x.acknowledge?.();" }],
     // I54: a request that is not sent yet is a row of its own

@@ -12,12 +12,13 @@ export function answered<T>(ask: Promise<T>, what: string, ms = ANSWER_MS): Prom
 /**
  * I206: what says that the person was told is written a moment after the result was given back, when the app has had it on the screen: a page that
  * died in between tells it once more. now(): at once (the session is being stopped, a backup is being made).
+ * owes (I722, Node): what is not written yet, until the function it gives is called. held: the answer was that this press was not sent.
  */
-export function afterwards(ms: number) {
+export function afterwards(ms: number, owes?: (ids: readonly string[], held: boolean) => () => void) {
   const owed = new Set<() => Promise<void>>();
   let line: Promise<void> = Promise.resolve(); // one after the other: they want the same locks
   const run = (f: () => Promise<void>) => (owed.delete(f) ? line = line.then(f).catch(() => { /* told once more, then */ }) : line);
-  return { now: async () => { for (const f of [...owed]) void run(f); await Promise.race([line, new Promise<void>((r) => setTimeout(r, 500))]); /* (a request at work holds the lock) */ }, add(f: (() => Promise<void>) | null | undefined) { if (!f) return; owed.add(f); setTimeout(() => void run(f), ms); } };
+  return { now: async () => { for (const f of [...owed]) void run(f); await Promise.race([line, new Promise<void>((r) => setTimeout(r, 500))]); /* (a request at work holds the lock) */ }, add(g: ((() => Promise<void>) & { ids?: readonly string[] }) | null | undefined, held = false) { if (!g) return; const over = g.ids && owes?.(g.ids, held), f = over ? () => g().then(over) : g; owed.add(f); setTimeout(() => void run(f), ms); } };
 }
 
 /** I346: a handler of the app that is an async function and fails says so by a promise nobody looks at: Node ends the process for that, in the middle of a request. What it throws at once is the caller's, as before. */

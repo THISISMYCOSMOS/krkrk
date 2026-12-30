@@ -21,15 +21,15 @@
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
-let joined = false, sending = false, checking = false, said = 0; const say = (text: string, ok?: () => unknown) => { said++; show(text, ok); }; // show는 앱의 것. 몇 번째 문장인지 세요
-const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
+let joined = false, sending = false, checking = false, said = 0; const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
+const say = (text: string, ok?: () => unknown, done = false) => { said++; show(text, ok, done); }; // show는 앱의 것. 몇 번째 문장인지 세요
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onBackupNeeded: (need) => say(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않아요. 문장 옆 버튼이 백업을 준비해요
   onChange: async (rs) => { for (const r of rs) if (r.advice.kind === 'show') say(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과는 하나에 한 번만 와요. "아직 안 보냈어요"(cancel이 있는 줄)는 결과가 아니라서 끝날 때까지 매번 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     checking = rs.some((r) => r.advice.kind === 'auto'); if (rs.some((r) => r.advice.kind === 'show')) await refresh().catch(() => {}); button(); } }) // 소식이 있으면 화면이 보는 체인을 다시 읽은 뒤에, 확인 중인 것이 없으면 버튼이 돌아와요
   .catch((e) => { say(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
-for (const r of cg.recovered) say(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
+for (const r of cg.recovered) say(r.advice.text, r.acknowledge); checking = cg.recovered.some((r) => r.advice.kind === 'auto'); // 지난번에 끊긴 요청마다 문장 하나. 확인 중인 것이 있으면 버튼은 onChange가 켤 때까지 꺼 둬요. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if (cg.recovered.length) await refresh().catch(() => {}); // 여기서도 먼저 다시 읽어요
 let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting.acknowledge); void attached(voting); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업(파일이나 복구 코드)으로 먼저 복구하고 …"
 async function attached(j: typeof voting, n = said) {
@@ -42,7 +42,7 @@ async function vote(choice: number) {
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // 다른 것을 눌러도 될 때는 켜져 있어요
   if (!r.ok) return say(r.advice.text, r.acknowledge);     // 결과마다 문장 하나
-  say(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
+  say(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.', undefined, true); // earlier: 앞서 누른 요청은 어떻게 됐는지
   return r.result; }                                        // 체인에 들어갔고 저장까지 끝남
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); say(b.advice.text); } // 백업할 곳을 정하고, 코드를 보여 주고, 적었는지 물어요
 async function onRestoreButton(file: File | null, code: string) { // null: 앱의 저장소에서. 저장소가 없으면 백업을 둔 폴더에서(Chrome·Edge)
@@ -52,7 +52,7 @@ async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, fre
   say(j.ok ? '참여했어요.' : j.advice.text); if (j.ok || j.advice.kind === 'auto') void attached(j); }
 ```
 
-**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로. **`balanceTx`를 직접 짰고 요금만 내고 보내지 않으면 `onlyBalances(…)`로 감싸세요**(`@proof-kit/call-guard/start`에서 가져와요). 안 감싸면 거기서 끊긴 요청을 12분쯤 확인해요. 아래 `wallet`에 `balanceUnsealedTransaction`이 있으면 필요 없어요. **`config.ttlSeconds`는 600을 권해요:** 어떻게 됐는지 모르는 요청이 다음 요청을 막는 시간이 이 값에 2분을 더한 만큼이에요. 600이면 약 12분, 3600이면 약 1시간이에요. 앱의 값은 그대로 두고, 없으면 600이에요), `wallet`(지갑의 `connect()`가 준 것. 요청마다 지금 계정과 상태를 물어요), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `refresh()`(화면에 보이는 것을 체인에서 다시 읽는 앱의 함수. 연결이 없어도 끝나야 해요), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
+**앱에 이미 있는 것:** `providers`(midnight-js providers 그대로. **`balanceTx`를 직접 짰고 요금만 내고 보내지 않으면 `onlyBalances(…)`로 감싸세요**(`@proof-kit/call-guard/start`에서 가져와요. `providers.walletProvider`에 들어가는 맨 바깥 `balanceTx`를 감싸요). 안 감싸면 거기서 끊긴 요청을 12분쯤 확인해요. 아래 `wallet`에 `balanceUnsealedTransaction`이 있으면 필요 없어요. **`config.ttlSeconds`는 600을 권해요:** 어떻게 됐는지 모르는 요청이 다음 요청을 막는 시간이 이 값에 2분을 더한 만큼이에요. 600이면 약 12분, 3600이면 약 1시간이에요. 앱의 값은 그대로 두고, 없으면 600이에요), `wallet`(지갑의 `connect()`가 준 것. 요청마다 지금 계정과 상태를 물어요), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `refresh()`(화면에 보이는 것을 체인에서 다시 읽는 앱의 함수. 연결이 없어도 끝나야 해요), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
 
 **`startCallGuard`는 지갑이 연결된 뒤에, 한 페이지에서 한 번 불러요.** 버튼을 눌러 지갑을 연결하는 앱, React(StrictMode), 계정 바꾸기, 요청마다 수수료를 내는 쪽이 다른 앱: [이미 있는 화면에 붙일 때](START-DETAILS.md#이미-있는-화면에-붙일-때). 보내기 버튼이 세션까지 시작하는 앱은 `cg.recovered`에 소식이 있으면 보여 주고 그 누름을 거기서 끝내요.
 
@@ -61,7 +61,8 @@ async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, fre
 | 이름 | 무엇 |
 |---|---|
 | `show(문장)` | 사람에게 보일 문장 하나. 새 문장이 앞 문장을 대신해요. 같이 온 줄은 모두 남겨요 |
-| `show(문장, 확인)` | 끊긴 요청이 들어갔거나 안 들어갔다는 소식이에요. 문장 옆에 "확인" 버튼을 두고, 누르면 문장을 지우고 그것을 불러요. 새 문장은 그 아래에 보여요. **지우는 때는 둘뿐이에요:** 확인을 눌렀을 때, 또는 새 요청이 성공했을 때(`ok: true`). 확인 없이 지운 소식은 아직 볼 것이면 다음에 열 때 다시 와요 |
+| `show(문장, 확인)` | 끊긴 요청이 들어갔거나 안 들어갔다는 소식이에요. 문장 옆에 "확인" 버튼을 두고, 누르면 문장을 지우고 그것을 불러요. 새 문장은 그 아래에 보여요. **지우는 때는 둘뿐이에요:** 확인을 눌렀을 때, 또는 새 요청이 성공했을 때(`show(문장, undefined, true)`). 확인 없이 지운 소식은 아직 볼 것이면 다음에 열 때 다시 와요 |
+| `show(문장, undefined, true)` | 새 요청이 성공했어요. 남아 있던 소식의 줄을 지우고 이 문장을 보여요 |
 | `backupNotice(문장)` | 백업 버튼 옆 문장. `undefined`가 오면 지워요 |
 | `showCode(코드, 문장)` | 문장과 복구 코드를 보이고, 사람이 "적었어요"를 누르면 **코드를 가린 뒤에** 끝나요. 코드는 **화면에만** 보이고, 로그나 서버로 보내지 마세요. 준비가 끝난 뒤에 백업 버튼을 또 누르면 코드를 다시 보여 주려고 한 번 불러요(그때는 묻지 않아요) |
 | `ask(물음)` | 물음 하나와 글자 칸. 친 글자를 돌려주고, 닫으면 `null`이에요 |

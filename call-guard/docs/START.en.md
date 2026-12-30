@@ -21,15 +21,15 @@ The aim is the **same** protection as a well-written hand-made implementation, w
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
-let joined = false, sending = false, checking = false, said = 0; const say = (text: string, ok?: () => unknown) => { said++; show(text, ok); }; // show is your app's. It counts the sentences
-const button = () => { sendButton.disabled = !joined || sending || checking; }; // off only while sending, while checking, and when not joined
+let joined = false, sending = false, checking = false, said = 0; const button = () => { sendButton.disabled = !joined || sending || checking; }; // off only while sending, while checking, and when not joined
+const say = (text: string, ok?: () => unknown, done = false) => { said++; show(text, ok, done); }; // show is your app's. It counts the sentences
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
   onBackupNeeded: (need) => say(need.advice.text, onBackupButton), // no first request without a backup: the button beside the sentence sets it up
   onChange: async (rs) => { for (const r of rs) if (r.advice.kind === 'show') say(r.advice.text, r.acknowledge); // what became of a request that had to wait comes once for each. "Nothing sent yet" (a row with cancel) is no result: it comes every time until it is over
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // seen only while a request that was not sent yet takes long
     checking = rs.some((r) => r.advice.kind === 'auto'); if (rs.some((r) => r.advice.kind === 'show')) await refresh().catch(() => {}); button(); } }) // with news, what the page shows is read from the chain again first; nothing is being checked any more: the button is back
   .catch((e) => { say(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
-for (const r of cg.recovered) say(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
+for (const r of cg.recovered) say(r.advice.text, r.acknowledge); checking = cg.recovered.some((r) => r.advice.kind === 'auto'); // one sentence per request cut off last time. While one of them is still being checked the button stays off until onChange turns it on. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if (cg.recovered.length) await refresh().catch(() => {}); // here, too, read again first
 let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting.acknowledge); void attached(voting); // with the private data stored here. None: "… restore your backup first …"
 async function attached(j: typeof voting, n = said) {
@@ -42,7 +42,7 @@ async function vote(choice: number) {
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // on whenever pressing something else is fine
   if (!r.ok) return say(r.advice.text, r.acknowledge);     // one sentence per result
-  say(r.earlier ? `Done. ${r.earlier.advice.text}` : 'Done.'); // earlier: what became of the one pressed before
+  say(r.earlier ? `Done. ${r.earlier.advice.text}` : 'Done.', undefined, true); // earlier: what became of the one pressed before
   return r.result; }                                        // on chain and saved
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); say(b.advice.text); } // finds a place for the backup, shows the code, asks whether it was written down
 async function onRestoreButton(file: File | null, code: string) { // null: from the app's store; without one, from the folder of the backups (Chrome, Edge)
@@ -52,7 +52,7 @@ async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, fre
   say(j.ok ? 'You have joined.' : j.advice.text); if (j.ok || j.advice.kind === 'auto') void attached(j); }
 ```
 
-**What your app already has:** `providers` (the midnight-js providers as they are. **If you wrote `balanceTx` yourself and it only pays and never sends, wrap it in `onlyBalances(…)`** (from `@proof-kit/call-guard/start`): without it a request that was cut off there is checked for about 12 minutes. Not needed when the `wallet` below has `balanceUnsealedTransaction`: then it pays. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `refresh()` (your app's function that reads what the page shows from the chain again; it has to end without a connection, too), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
+**What your app already has:** `providers` (the midnight-js providers as they are. **If you wrote `balanceTx` yourself and it only pays and never sends, wrap it in `onlyBalances(…)`** (from `@proof-kit/call-guard/start`; around the outermost `balanceTx`, the one `providers.walletProvider` has): without it a request that was cut off there is checked for about 12 minutes. Not needed when the `wallet` below has `balanceUnsealedTransaction`: then it pays. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `refresh()` (your app's function that reads what the page shows from the chain again; it has to end without a connection, too), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
 
 **Call `startCallGuard` once the wallet is connected, and once in a page.** An app that connects at the press of a button, React (StrictMode), a change of account, another payer of the fee for each request: [Adding it to screens you already have](START-DETAILS.en.md#adding-it-to-screens-you-already-have). Where the send button also starts the session and `cg.recovered` has news, show it and end that press there.
 
@@ -61,7 +61,8 @@ async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, fre
 | Name | What |
 |---|---|
 | `show(sentence)` | one sentence for the person; a new one takes the place of the last. Rows that come together: keep each |
-| `show(sentence, seen)` | news of a request that was cut off, whether it landed or not. Put an "OK" button beside the sentence that takes the sentence away and calls `seen`. Newer sentences go below it. **Only two things take it away:** OK is pressed, or a new request succeeds (`ok: true`). News that went without OK comes again at the next start if it is still to be seen |
+| `show(sentence, seen)` | news of a request that was cut off, whether it landed or not. Put an "OK" button beside the sentence that takes the sentence away and calls `seen`. Newer sentences go below it. **Only two things take it away:** OK is pressed, or a new request succeeds (`show(sentence, undefined, true)`). News that went without OK comes again at the next start if it is still to be seen |
+| `show(sentence, undefined, true)` | a new request succeeded: take away the rows of news that are still there and show this one |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
 | `showCode(code, sentence)` | shows the sentence and the recovery code; when the person presses "I wrote it down" it **hides the code** and only then is done. The code is **on the screen only**: never in a log, never to a server. When the backup button is pressed again later, it is called once more to show the code again (nothing is asked then) |
 | `ask(question)` | one question and a text field. Gives back what was typed, `null` when it was closed |
