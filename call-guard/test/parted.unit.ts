@@ -94,6 +94,13 @@ test('I404 the other one can never land any more: this device pays, once', async
   const { w, a, b, press } = await twoPay(); assert.ok((await a.takeOver()).ok); assert.equal(await press(a), 'waiting previous-call-open');
   edit(w.io, (x) => { x.mempool = {}; x.chainTime += 7_200_000; }); w.later(false); let r = ''; for (let i = 0; i < 4 && r !== 'ok'; i++) { r = await press(a); await wait(100); } assert.equal(r, 'ok'); assert.equal(w.bob(), 5n); a.stop(); b.stop();
 });
+test('I746 the transaction of this device can never land, and the one of the other device still can: the row does not say to pay again; both over: it does', async () => {
+  const { w, a, b } = await twoPay(); assert.ok((await a.takeOver()).ok); await wait(200); const p = await record(a, '(payment)') as any, ids: string[] = p.going.txIds; assert.equal(p.also?.length, 1);
+  await rawVault(a.vault).update((await rawVault(a.vault).list()).entries.find((e: any) => e.privateStateId === '(payment)')!.contractAddress as any, '(payment)', (x: any) => ({ ...x, also: x.also.map((y: any) => ({ ...y, ttl: y.ttl + 86_400_000 })) }));
+  edit(w.io, (x) => { for (const id of ids) delete (x.mempool as any)[id]; x.chainTime += 7_200_000; }); w.later(true); const rows = async () => { let l = (await a.recover()).filter((r) => r.payment); for (let i = 0; i < 5 && !l.some((r) => r.outcome === 'dropped'); i++) { await wait(200); l = (await a.recover()).filter((r) => r.payment); } return l; };
+  const [r] = await rows(); assert.equal(r?.outcome, 'dropped'); assert.equal(r.advice.code, 'checking', r.advice.text); assert.match(r.advice.text, /다른 기기|Another device/); const [again] = await rows(); assert.equal(again.advice.code, 'checking', 'told once more, from what is kept');
+  edit(w.io, (x) => { x.mempool = {}; x.chainTime += 2 * 86_400_000; }); await wait(200); const [end] = await rows(); assert.equal(end.advice.code, 'did-not-land'); a.stop(); b.stop();
+});
 test('I399, I404 the other device saw its transaction for that payment land: this one, which knew of it, takes that over and nobody is asked', async () => {
   const { w, a, b, press, back } = await twoPay(); assert.ok((await a.takeOver()).ok); await wait(200); back(); w.lands(); await b.recover(); await wait(300); assert.ok((await record(b, '(payment)') as any).done, 'it saw it'); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code);
   assert.ok((await record(a, '(payment)') as any).done); assert.match(await press(a), /^already-done/); assert.equal(w.bob(), 5n); a.stop(); b.stop();

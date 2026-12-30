@@ -28,9 +28,9 @@ if (!only || only === 'I512') for (const [code, story] of [
   want(say() === 0, 'true, and not let pass'); tx.relayed.push(w.start); want(say() === 1, 'a node was given it, and the judge does not see that'); tx.relayed.pop();
   w.payer = undefined; want(say() === 1, 'no such payer, and it passes'); w.payer = story.payer; want(say([tab, 'row', rows[0][2], undefined, { pressedAt: new Date(0).toISOString() }]) === 1, 'of no press at all, and it passes'); w.seen.delete('dust'); w.seen.delete('account'); want(say() === 1, 'nothing of the kind happened, and it passes'); console.log(`ok I512 ${code}: true and let pass; four that are not so are seen`);
 }
-// I711, I712, I713: three more sentences that were true and that the judge called false (F711-F713). It looks the request itself up: the same words about one that did go, or without the cause, are still a false sentence
+// I712, I713: more sentences that were true and that the judge called false (F712, F713). It looks the request itself up: the same words about one that did go, or without the cause, are still a false sentence
 const FOUND = JSON.parse(readFileSync(new URL('./stress/found.json', import.meta.url), 'utf8')) as Record<string, Story>;
-for (const [rule, name, code] of [['I711', 'F711', 'did-not-land'], ['I712', 'F712', 'wallet-refused'], ['I712', 'F712b', 'wallet-refused'], ['I713', 'F713', 'landed-but-changed']]) if (!only || only === rule) {
+for (const [rule, name, code] of [['I712', 'F712', 'wallet-refused'], ['I712', 'F712b', 'wallet-refused'], ['I713', 'F713', 'landed-but-changed']]) if (!only || only === rule) {
   const teller: any = new Teller(FOUND[name]), said = teller.said, { w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED ${rule} ${name}: ${what}`); } }; let asked = false;
   const wrongs = (f: () => void) => { const n = w.bad.length, { length } = w.log; f(); w.log.length = length; return w.bad.splice(n).length; };
   /** Asked in the moment it is said: later the same request can have gone. */
@@ -42,7 +42,6 @@ for (const [rule, name, code] of [['I711', 'F711', 'did-not-land'], ['I712', 'F7
       for (const k of ['relayed', 'handed']) { mine[k].push(w.start); want(say() === 1, `it was ${k}, and the judge does not see that`); mine[k].pop(); }
       if (name === 'F712b') { const other = w.presses.find((p: any) => p.wish === 'w1').txs[0]; other.handed.push(w.start); want(say() === 0, 'another request of that moment went, and it is taken for this one'); want(say({ pressedAt: row.pressedAt }) === 1, 'nobody knows which of the two, and it passes'); other.handed.pop(); }
       if (name === 'F712') want(say({ deployment: { ...row.deployment, contractAddress: 'ab'.repeat(32) } }) === 1, 'of no deployment at all, and it passes');
-      if (row.payment) { const hear = () => wrongs(() => teller.heard(tab, [{ ...row, advice }])); want(hear() === 0, 'it never went, and "pay again" does not pass'); mine.ready = Date.now() + 1e9; want(hear() > 0, 'it can still land, and "pay again" passes'); delete mine.ready; }
       for (const f of ['dust', 'paper-full']) w.seen.delete(f); want(say() === 1, 'nothing of the kind happened, and it passes');
     }
     w.seen.clear(); for (const f of seen) w.seen.add(f);
@@ -61,5 +60,44 @@ if (!only || only === 'I731') {
       const first = (text = SAY.notWritten.en) => wrongs(() => said.call(teller, tab, 'call', { code: 'backup-first', text })), seen = [...w.seen]; want(first() === 0, 'something was wrong'); w.seen.clear(); want(first() === 1, 'nothing was wrong, and the backup "could not be saved" passes'); want(first(textOf('backup-first', 'en')) === 0, 'there is no backup yet, and nothing has to be wrong for that'); for (const f of seen) w.seen.add(f);
     }
     return said.apply(this, a); }; const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I730, I731: what is not so is seen, and what is so passes');
+}
+// I711, I740, I741: a request that was cut off before this device handed it over. "This device did not send it" is true also when another device sends it on from the backup; it is false when this one gave it to the wallet.
+// The old words, "it did not get onto the chain" and "nothing went to the recipient", are false as soon as another device has sent it
+const GONE = 'This request did not get onto the chain, so it is fine to try again.';
+for (const [rule, name, code] of [['I711', 'F711', 'not-sent'], ['I740', 'F740', 'did-not-land'], ['I740', 'F740b', 'not-sent'], ['I740', 'F740c', 'did-not-land'], ['I740', 'F740d', 'did-not-land'], ['I741', 'F741', 'did-not-land']]) if (!only || only === rule) {
+  const teller: any = new Teller(FOUND[name]), heard = teller.heard, { w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED ${rule} ${name}: ${what}`); } }; let asked = false;
+  teller.heard = function (tab: any, rows: any[]) {
+    const row = rows.find((r) => r.advice.code === code && (code !== 'not-sent' || r.payment)); if (row && !asked) {
+      asked = true; const hear = (r: any = row, what = /./) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [r]); w.log.length = length; return w.bad.splice(n).filter((b: string) => what.test(b)).length; }, mine: any = teller.itsOwn(tab, row)[0]; want(!!mine, 'which transaction is it'); const old = { ...row, reason: undefined, advice: { ...row.advice, code: 'did-not-land', text: GONE } };
+      want(hear() === 0, 'true, and not let pass'); const { boxes, ready } = mine; mine.boxes = [...boxes ?? [], tab.box.n]; want(hear(row, /^a row says of/) > 0, 'this device sent it, and nobody sees that'); mine.boxes = boxes;
+      mine.boxes = [...boxes ?? [], tab.box.n + 50]; mine.ready ??= Date.now() + 1e9; want(rule === 'I741' || hear() === 0, 'another device sent it, and "this device did not" does not pass'); want(hear(old, /^a row says of/) > 0, 'another device sent it, and "it did not go" passes'); mine.boxes = boxes; if (ready === undefined) delete mine.ready;
+      if (rule === 'I741') { const p = w.presses.find((x: any) => x.txs.includes(mine)); p.unheard = false; want(hear() > 0, 'its press had an answer, nothing went wrong, and it passes'); p.unheard = true; mine.handed.push(w.start); want(hear() > 0, 'it went, and the page being closed is taken for the cause'); mine.handed.pop(); }
+    }
+    return heard.call(teller, tab, rows);
+  };
+  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log(`ok ${rule} ${name}: true and let pass; what is not so is seen`);
+}
+// I742: the request goes a moment before the button that picked the folder answers: judged by the folder as it was at that moment. Not in it, it is red
+if (!only || only === 'I742') {
+  const teller: any = new Teller(FOUND.F742), { envelope } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I742 ${what}`); } }; let gaps = 0;
+  teller.envelope = function (tab: any, x: any) { if (x.kind === 'pay' && tab.box.byHand) { gaps++; envelope.call(this, tab, x); const { files } = tab.box.paper, was = [...files]; files.clear(); envelope.call(this, tab, { ...x, id: 'cd'.repeat(32) }); for (const [k, v] of was) files.set(k, v); return; } return envelope.call(this, tab, x); };
+  const r = await teller.run(); want(gaps === 1, `${gaps} payments went in that moment`); want(r.bad.length === 1 && /\(cdcdcd\) went to the wallet, and no backup/.test(r.bad[0]), `one that no folder holds is seen, and the other is not red: ${r.bad}`); console.log('ok I742: in the folder that was just picked it is let pass; without it, it is seen');
+}
+// I743: a press that a wallet window holds for ever is no dead end while the screen has a way to stop that very press; without one, or with one of another press, it is
+if (!only || only === 'I743') for (const how of ['as it is', 'no way to stop', 'of another press'] as const) {
+  const teller: any = new Teller(FOUND.F743), { heard } = teller; teller.w.heard = (tab: any, rows: any[]) => { if (how !== 'as it is') tab.open = tab.open.map((y: any) => (y.cancel ? Object.assign(Object.create(y), how === 'no way to stop' ? { cancel: undefined } : { pressedAt: new Date(0).toISOString() }) : y)); return heard.call(teller, tab, rows); };
+  const r = await teller.run(), red = r.bad.some((b: string) => /no answer in 900 s/.test(b)); if (red !== (how !== 'as it is')) { bad++; console.log(`RED I743 ${how}: ${r.bad}`); } else console.log(`ok I743 ${how}: ${red ? 'seen' : 'let pass'}`);
+}
+// I744: the time that the step before it, sent by another press, was on its way is no time without a way to stop; the same wait with nothing on its way is
+if (!only || only === 'I744') {
+  const teller: any = new Teller(FOUND.F744), { check } = teller; let asked = 0; teller.check = function (tab: any, x: any, P: any, r: any, had: any) {
+    const { w } = teller, first = [...w.chain.txs.values()].find((t: any) => t.wish === x.id && t.press !== P.n && t.time > P.at) as any; if (x.f === 'steps' && first && !P.handed.length && P.row - P.at > 130_000) { asked++; const n = w.bad.length, { handed } = first, { length } = w.log, said = x.said.length; first.handed = []; check.call(this, tab, x, { ...P }, r, had); if (!w.bad.splice(n).some((b: string) => /without an answer or a way to stop/.test(b))) { bad++; console.log('RED I744 nothing was on its way, and nobody sees the wait'); } first.handed = handed; w.log.length = length; x.said.length = said; }
+    return check.call(this, tab, x, P, r, had);
+  }; const r = await teller.run(); if (r.bad.length || !asked) { bad++; console.log(`RED I744 ${asked} ${r.bad}`); } else console.log('ok I744: with the step before it on its way it is let pass; without, it is seen');
+}
+// I745: a request that leaves nothing, refused and landed late beside another one: the person was told and this device keeps what it has. Not told, it is red
+if (!only || only === 'I745') for (const name of ['F745', 'F745b'] /* (and the other way round: what came late is not here, and what left nothing is saved) */) for (const told of [true, false]) {
+  const teller: any = new Teller(FOUND[name]), { judge } = teller; teller.judge = function (...a: any[]) { if (!told) teller.conflicts.clear(); return judge.apply(this, a); };
+  const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have|there is no private state of contract/.test(b)); if (red === told || (told && (r.bad.length || !r.allowed.P5))) { bad++; console.log(`RED I745 ${name} told ${told}: ${r.bad}`); } else console.log(`ok I745 ${name} ${told ? 'told: let pass, as P5' : 'not told: seen'}`);
 }
 process.exit(bad ? 1 : 0);

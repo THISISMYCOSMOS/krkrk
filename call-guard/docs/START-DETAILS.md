@@ -216,7 +216,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 | `advice.code` | 언제 | 이 기기에 남는 것 |
 |---|---|---|
 | `deployed` | 계약이 체인에 있음 | 첫 비공개 데이터와 서명 키. 그 주소로 `join()`하면 바로 씀 |
-| `did-not-land` | 보내기 전에 끊겼거나, 유효 시간이 지나도록 안 들어감 | 없음 |
+| `did-not-land` | 이 기기에서 보내기 전에 끊겼거나, 유효 시간이 지나도록 안 들어감 | 없음 |
 | `checking`, `previous-call-open` | 아직 모름. 새 배포는 보내지 않음 | 암호화한 배포 기록 |
 | `wallet-refused` | 지갑이 거절함. 다시 누르면 앞 배포가 들어갔는지 먼저 묻고(거절부터 30초), 안 들어갔으면 **같은 계약**을 이어 감 | 암호화한 배포 기록(유효 시간 + 2분까지) |
 | `refused-landed`, `refused-gone` | 호출과 같음 | 들어갔으면 데이터와 키, 아니면 없음 |
@@ -301,7 +301,7 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 | 끊긴 곳 | 다시 열거나 다시 누르면 |
 |---|---|
 | 지갑이 거래를 주기 전(창에서 거절 포함) | 보낸 것이 없어요. `not-sent`, 다시 누르면 지갑이 새로 만들어요 |
-| 받은 뒤, 넘기기 전 | 적어 둔 거래를 다시 눌렀을 때 보내요. 지갑 창은 다시 안 떠요 |
+| 받은 뒤, 넘기기 전 | 줄은 `not-sent`(이 기기가 안 보냈다는 뜻이에요. 백업으로 이어받은 다른 기기는 보냈을 수 있어요). 적어 둔 거래를 다시 눌렀을 때 보내요. 지갑 창은 다시 안 떠요 |
 | 넘긴 뒤 답이 없음, 지갑이 잠김, 노드가 거절 | 체인에 있으면 `already-done`과 `txId`. 없으면 `checking`·`wallet-refused`·`node-refused`이고 `sendAgain: true`: 같은 거래를 이어서 보내요 |
 | 유효 시간과 2분이 지나도 체인에 없음 | `did-not-land`. 다시 누르면 새 거래예요 |
 | 같은 `paymentId`인데 받는 사람·토큰·금액이 다름 | 보내지 않아요. `app-bug` |

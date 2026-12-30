@@ -15,7 +15,7 @@ type Key = keyof typeof SAY;
 /** code or code/sentence -> what a program does: 'again' (it passes by itself, or by the next call), or what comes first. */
 const TABLE: Record<string, First | 'again'> = {
   // of a request
-  'not-sent': 'again', 'not-sent/notSentWhy': 'again', 'not-sent/tooLate': 'again', 'not-sent/walletSyncing': 'again', 'refused-landed/refusedLandedOther': 'again', 'did-not-land': 'again', 'node-refused': 'again',
+  'not-sent': 'again', 'not-sent/notSentWhy': 'again', 'not-sent/tooLate': 'again', 'not-sent/walletSyncing': 'again', 'refused-landed/refusedLandedOther': 'again', 'did-not-land': 'again', 'did-not-land/neverSent': 'again', 'node-refused': 'again',
   'checking/carriedUnsent': 'again', // the same transaction is sent on
   'network-down': 'again', 'network-down/proverDown': 'again', 'network-down/proverBusy': 'again', 'network-down/indexerDown': 'again', 'network-down/filesDown': 'again', 'network-down/walletSyncs': 'again',
   'changed-elsewhere': 'again', // VaultRaceError: the next call reads the value anew
@@ -33,7 +33,7 @@ const TABLE: Record<string, First | 'again'> = {
   'changed-elsewhere/otherDevice': 'takeOver', 'changed-elsewhere/apart': 'takeOver', 'changed-elsewhere/otherLost': 'takeOver',
   // of steps, a deployment, a payment, a change of the authority key
   'steps-left': 'again',
-  'did-not-land/deployGone': 'again', 'node-refused/deployNodeRefused': 'again', 'wallet-refused/deployRefused': 'wallet', 'wallet-refused/deployRefusedOrStopped': 'wallet', 'wallet-refused/deployHandOverRefused': 'wallet', // (the same transaction goes again)
+  'did-not-land/deployGone': 'again', 'did-not-land/deployNeverSent': 'again', 'node-refused/deployNodeRefused': 'again', 'wallet-refused/deployRefused': 'wallet', 'wallet-refused/deployRefusedOrStopped': 'wallet', 'wallet-refused/deployHandOverRefused': 'wallet', // (the same transaction goes again)
   'checking/deployCarried': 'again', // (the same transaction is sent on)
   'did-not-land/payGone': 'again', 'node-refused/payNodeRefused': 'again', 'wallet-refused/payRefused': 'wallet', 'checking/paySendOn': 'again', // the same transaction is sent on
   'authority-not-replaced': 'again', 'authority-refused': 'person',
