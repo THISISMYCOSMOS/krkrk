@@ -1009,10 +1009,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   // asNew: joinAsNew() before it has stored anything (I630): calling join() again would not do what was pressed, so the person presses once more
   /** I675, I681: how often in a row an indexer turned this app away (401, 403), for each contract; one join that went through ends it. */
-  const turned = new Map<string, number>();
+  const turned = new Map<string, { n: number; at: number }>();
   const counted = async <T extends JoinResult<any>>(spec: JoinSpec, joining: Promise<T>): Promise<T> => {
-    const at = JSON.stringify([String(spec?.contractAddress).toLowerCase(), spec?.privateStateId]), j = await joining, n = !j.ok && turnedAway(j.error) ? (turned.get(at) ?? 0) + 1 : 0;
-    if (n) turned.set(at, n); else turned.delete(at); return n >= 3 && !j.ok && j.advice.code === 'network-down' ? { ...j, advice: show('app-config') } : j;
+    const at = JSON.stringify([String(spec?.contractAddress).toLowerCase(), spec?.privateStateId]), began = performance.now(), j = await joining, last = turned.get(at);
+    const n = j.ok || !turnedAway(j.error) ? 0 : !last ? 1 : began < last.at ? last.n /* (at once with the one before it: the same trouble) */ : last.n + 1;
+    if (!n) turned.delete(at); else if (n !== last?.n) turned.set(at, { n, at: performance.now() }); return n >= 3 && !j.ok && j.advice.code === 'network-down' ? { ...j, advice: show('app-config') } : j;
   };
   const joinAdvice = (error: unknown, asNew = false) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? (asNew ? adviceForFailure(error, 'join-failed', lang) : adviceForJoin(error, ctx)));
   /**

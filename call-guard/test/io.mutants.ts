@@ -35,6 +35,8 @@ const MUTATIONS: Mutation[] = [
   one('SB6', 'I371', 'stress.back.unit I371', '저장된 값을 누를 때마다 모두 다시 읽음', 'vault/vault.ts', 'const READ_MS = 300_000,', 'const READ_MS = 0,'),
   one('SBS', 'I371', 'vault.unit I371', '다른 탭이 쓴 값을 옛것으로 알고 있음', 'vault/vault.ts', 'if (!told && isValue(r)) await wrote(r);', ''),
   one('SBT', 'I371', 'vault.unit I371', '밀려난 줄을 안 바뀐 것으로 봄', 'vault/vault.ts', 'x.n + 1 >= first', 'true'),
+  one('SBV', 'I371', 'vault.unit I371', '공식 가져오기가 값을 먼저 씀', 'vault/vault.ts', "for (const slot of slots) await wrote(slot.metaRow); // (I371", "// (I371"),
+  one('SBW', 'I371', 'vault.unit I371', '서명 열쇠 가져오기가 값을 먼저 씀', 'vault/vault.ts', "was.set(slot, await settle(slot)); await wrote(slot.metaRow); }", "was.set(slot, await settle(slot)); }"),
   one('SBU', 'I371', 'vault.unit I371', '값을 쓴 뒤에야 쓴 것을 적음', 'vault/vault.ts', 'if (!told && isValue(r)) await wrote(r); return whole(metaView.set(r, v)); };', 'await whole(metaView.set(r, v)); if (told && isValue(r)) await wrote(r); };'),
   one('QD1', 'I380', 'whole.unit I380 a file saved', '빠진 것이 있는 파일도 그 기기가 가진 것 전부로 침', B, "(!!from || (!report.missing && !s.notes?.includes('otherKey')))", '(!!from || !!report)'),
   one('QD2', 'I380', 'whole.unit I380 the same of', '비공개 상태가 없는, 막 시작한 요청이 파일에 없다고 세지 않음', 'portable/export.ts', "(e.phase === 'reserved' || e.phase === 'built')).length", 'false).length'),

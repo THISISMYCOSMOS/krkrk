@@ -28,7 +28,7 @@ await part('1', async () => {
   for (const [k, t] of timed) assert.ok(t.includes('{at}'), `${k}: a number of minutes and no clock time: ${t}`);
   for (const [k, t] of all) assert.ok(!t.includes('{at}') || t.includes('{min}'), k);
   // no sentence has a number of its own for how long a request can last: an app may have set another time
-  for (const [k, t] of all) assert.doesNotMatch(t, /(약|길면|길어도) ?\d+ ?분|\d+분쯤|about \d+ minutes|up to (about )?\d+ minutes/, `${k}: ${t}`);
+  for (const [k, t] of all) assert.doesNotMatch(t.replace('3분까지', '').replace('up to 3 minutes when the server that reads the chain is behind', '') /* (not how long a request lasts: how far that server can be behind) */, /(약|길면|길어도) ?\d+ ?분|\d+분쯤|about \d+ minutes|up to (about )?\d+ minutes/, `${k}: ${t}`);
   assert.equal(inMinutes('{min} {at}', 62, new Date(2026, 0, 1, 23, 30)), '62 00:32', 'past midnight');
   const c = { lang: 'ko' as const, scope: 'a', recover: async () => {}, minutes: 62 }, held = backupAdvice('previous-call-open', c, 'backupHeld'); assert.match(held.text, /62분쯤, \d\d:\d\d까지/);
   ok(`${timed.length} sentences with a number of minutes: each also says until when, by the clock; none has a fixed number`);

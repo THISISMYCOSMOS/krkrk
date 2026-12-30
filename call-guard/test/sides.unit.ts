@@ -121,7 +121,7 @@ test('two contracts, and only one of them is apart: the other one comes in at on
 });
 for (const here of [false, true]) test(`the other device's data was removed there (this device ${here ? 'went on' : 'did not'}): both answers work, and the old value is kept aside`, async () => {
   for (const pick of ['1', '2'] as const) {
-    const w = await begin(here, 'nothing'), mine = await log(w.a), b = await w.p.open(new Device(w.io), { more: { timing: T } }); assert.ok((await b.restoreBackup(null, w.code)).ok); await b.vault.forContract(SPEC.contractAddress).remove(SPEC.privateStateId!); b.look?.(); await wait(150); b.stop();
+    const w = await begin(here, 'nothing'), mine = await log(w.a), b = await w.p.open(new Device(w.io), { more: { timing: T } }); assert.ok((await b.restoreBackup(null, w.code)).ok); await b.vault.forContract(SPEC.contractAddress).remove(SPEC.privateStateId!); { const s = await b.setUpBackup({ showCode: async () => {} }); assert.ok(s.ok, show(s)); } b.stop(); // (as the recipe "erase" does: a removal alone is no reason for a new envelope)
     const r = await w.a.setUpBackup({ showCode: async () => {}, ask: async () => pick }); assert.ok(r.ok, `${show(r)} ${r.advice.text}`); const now = await state(w.a); if (pick === '1') { assert.deepEqual(now.log, mine); assert.equal(said(await w.ca.vote('9')), 'ok'); } else { assert.equal(now, null); assert.ok((await aside(w.a)).includes(mine.join())); } w.a.stop();
   }
 });

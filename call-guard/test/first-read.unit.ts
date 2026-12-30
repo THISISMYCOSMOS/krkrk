@@ -59,7 +59,8 @@ test('I675, I681 an indexer that turns the app away: the third join in a row of 
   const io = memoryWorld(), p = new Person(io), S3 = { ...SPEC, contractAddress: 'c3'.repeat(32) }, S4 = { ...SPEC, contractAddress: 'c4'.repeat(32) }; let bad = 0; const code = (j: any) => (j.ok ? 'ok' : `${j.advice.kind} ${j.advice.code}`), WAIT = 'auto network-down', SAYS_SO = 'show app-config';
   const s: any = await p.open(new Device(io), { opts: { lang: 'en', providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: async () => { if (bad) throw Object.assign(new Error('indexer query failed'), { name: 'IndexerQueryError', code: 'MIDNIGHT_JS_PR_INDEXER_QUERY_FAILED', cause: { status: bad } }); return { data: 1 }; } } } } } as any);
   await p.ready(s); for (const x of [SPEC, SPEC2, S3]) await fresh(s, x); const times = async (n: number, f: () => Promise<any>) => { const l: string[] = []; for (let i = 0; i < n; i++) l.push(code(await f())); return l; };
-  bad = 403; assert.deepEqual([code(await s.join(SPEC)), code(await s.join(SPEC2)), code(await s.join(S3))], [WAIT, WAIT, WAIT], 'one passing 403, three contracts');
+  bad = 403; assert.deepEqual([code(await s.join(SPEC)), code(await s.join(SPEC2)), code(await s.join(S3))], [WAIT, WAIT, WAIT], 'one passing 403, three contracts'); bad = 0; await s.join(SPEC); bad = 403;
+  assert.deepEqual((await Promise.all([1, 2, 3].map(() => s.join(SPEC)))).map(code), [WAIT, WAIT, WAIT], 'three at once are one trouble');
   assert.equal(code(await s.join(SPEC)), WAIT); bad = 0; assert.equal(code(await s.join(SPEC)), 'ok'); bad = 401; assert.deepEqual(await times(4, () => s.join(SPEC)), [WAIT, WAIT, SAYS_SO, SAYS_SO]);
   assert.deepEqual(await times(3, () => s.joinAsNew(S4, { votes: 0 })), ['show network-down', 'show network-down', SAYS_SO]);
   for (const x of [429, 503]) { bad = x; assert.deepEqual(await times(4, () => s.join(SPEC2)), Array(4).fill(WAIT), String(x)); } s.stop();

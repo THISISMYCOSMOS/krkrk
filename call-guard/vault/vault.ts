@@ -285,14 +285,16 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * seen in the count, or was over before the value was read. READ_MS: somebody who writes past the vault is still found. forContract().get(), meta() and every write read for themselves.
    */
   const READ_MS = 300_000, recent = new Map<string, { at: number; id: string; n: number; meta: KeyMeta; state: unknown }>();
-  const wrote = (row: string) => locks.request(L('wrote'), { mode: 'exclusive' }, async () => { const w = await readRow<Wrote>(ROW.wrote).catch((e) => { if (!isDamaged(e)) throw e; return null; }), n = (w?.n ?? 0) + 1; await whole(metaView.set(ROW.wrote, { id: w?.id ?? globalThis.crypto.randomUUID(), n, last: [...(w?.last ?? []).filter(([, r]) => r !== row), [n, row] as [number, string]].slice(-WROTE_MAX) } satisfies Wrote)); });
+  /** Damaged, or not what this version writes: begun anew, under another id, and then nothing that was read before still stands. */
+  const readWrote = async (): Promise<Wrote | null> => { const w = await readRow<Wrote>(ROW.wrote).catch((e) => { if (!isDamaged(e)) throw e; return null; }); return w && typeof w.id === 'string' && Number.isSafeInteger(w.n) && Array.isArray(w.last) ? w : null; };
+  const wrote = (row: string) => locks.request(L('wrote'), { mode: 'exclusive' }, async () => { const w = await readWrote(), n = (w?.n ?? 0) + 1; await whole(metaView.set(ROW.wrote, { id: w?.id ?? globalThis.crypto.randomUUID(), n, last: [...(w?.last ?? []).filter(([, r]) => r !== row), [n, row] as [number, string]].slice(-WROTE_MAX) } satisfies Wrote)); });
   const isValue = (r: string) => r.startsWith('cg~m~') || r.startsWith('cg~s~');
   /** told: the mark that came before this row, under the same lock, was already counted. */
   const writeRow = async (r: string, v: unknown, told = false) => { recent.delete(r); if (!told && isValue(r)) await wrote(r); return whole(metaView.set(r, v)); };
   const delRow = async (r: string) => { recent.delete(r); if (isValue(r)) await wrote(r); return metaView.remove(r); };
   /** What was written until now, and of a value whether what this page knows of it still stands. */
   const sinceNow = async () => {
-    const w = await readRow<Wrote>(ROW.wrote).catch((e) => { if (!isDamaged(e)) throw e; return null; }), id = w?.id ?? '', n = w?.n ?? 0, first = w && w.last.length >= WROTE_MAX ? w.last[0][0] : 0;
+    const w = await readWrote(), id = w?.id ?? '', n = w?.n ?? 0, first = w && w.last.length >= WROTE_MAX ? w.last[0][0] : 0;
     return { id, n, still: (row: string) => { const x = recent.get(row); return x && x.id === id && x.n <= n && x.n + 1 >= first && performance.now() - x.at < READ_MS && !w?.last.some(([m, r]) => r === row && m > x.n) ? x : undefined; } };
   };
   /** I283: a header of another number than ours was written by a version that knows more: nothing is read on, and nothing written. */
@@ -520,7 +522,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if (out && h === ABSENT && opts.copies && !looked.has(slot.key)) {
         const c = await askCopy(copyKey(slot)); // (it does not answer now: nobody can say that the value is gone)
         if (c && c.meta.lineage === m.lineage && c.meta.generation === m.generation && c.meta.stateHash === m.stateHash && H(c.value) === m.stateHash) {
-          await slot.write(c.value); emit({ kind: 'warning', code: 'rolled-back', key: slot.key, generation: m.generation, detail: 'the store had lost this value and still had its row; it was put back from its copy' }); return { meta: m, state: c.value };
+          await wrote(slot.metaRow); await slot.write(c.value); emit({ kind: 'warning', code: 'rolled-back', key: slot.key, generation: m.generation, detail: 'the store had lost this value and still had its row; it was put back from its copy' }); return { meta: m, state: c.value };
         }
       }
       const b = bump(m, h, out); if (h === OPAQUE) b.opaqueHash = oddHash(s); await writeRow(slot.metaRow, b);
@@ -613,7 +615,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     await beforeWrite();
     return withKey(slot, async () => {
       await assertNetwork(); try { await settle(slot); return false; } catch (e) { if (!isDamaged(e)) throw e; }
-      await slot.del(); await delRow(slot.metaRow); looked.add(slot.key); if (copies) await putCopy(slot, fresh(ABSENT), null, null);
+      await wrote(slot.metaRow); await slot.del(); await delRow(slot.metaRow); looked.add(slot.key); if (copies) await putCopy(slot, fresh(ABSENT), null, null);
       emit({ kind: 'warning', code: 'damaged', key: slot.key, detail: 'a value that could not be opened (damaged) was removed, because a backup of it is being brought in' }); return true;
     });
   };
@@ -704,6 +706,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
           await assertNetwork();
           const slots = contractSlots(await readIndex(), addr), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
           for (const slot of slots) { const r = await settle(slot); was.set(slot, r); if (o?.conflictStrategy === 'overwrite') over?.(slot, r); } // ①
+          for (const slot of slots) await wrote(slot.metaRow); // (I371: before the values, for this page can end between them and ③)
           try { return await inForms(o, (x) => lv.importPrivateStates(d, x)); }   // ② official, as is
           finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); }    // ③ +1 where the hash moved, and what stood there is kept (I650); new ids: first access
         });
@@ -741,7 +744,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       return allExcl(async () => {
         await assertNetwork();
         const slots = signingSlots(await readIndex()), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
-        for (const slot of slots) was.set(slot, await settle(slot));
+        for (const slot of slots) { was.set(slot, await settle(slot)); await wrote(slot.metaRow); } // (I371: before the values)
         try { return await inForms(o, (x) => lvl.importSigningKeys(d, x)); } finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); } // (I650)
       });
     },
@@ -964,7 +967,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; });
     },
-    known: async () => { const w = await sinceNow(); return (address, id) => { const x = w.still((id === undefined ? signingSlot(addrOf(address)) : stateSlot(addrOf(address), id)).metaRow); return x ? { meta: x.meta, state: asPressed(x.state) } : null; }; },
+    known: async () => { const w = await sinceNow(); return (address, id) => { const x = w.still((id === undefined ? signingSlot(addrOf(address)) : stateSlot(addrOf(address), id)).metaRow); return x ? { meta: { ...x.meta }, state: asPressed(x.state) } : null; }; },
     list: () => allShared(async () => {
       const w = await sinceNow(), idx = await readIndex(); const entries: IndexEntry[] = []; const unreadable: string[] = [];
       for (const e of idx.keys) {
