@@ -84,8 +84,8 @@ if (!only || only === 'I744') {
   }; const r = await teller.run(); if (r.bad.length || !asked) { bad++; console.log(`RED I744 ${asked} ${r.bad}`); } else console.log('ok I744: with the step before it on its way it is let pass; without, it is seen');
 }
 // I745: a request that leaves nothing, refused and landed late beside another one: the person was told and this device keeps what it has. Not told, it is red
-if (!only || only === 'I745') for (const told of [true, false]) {
-  const teller: any = new Teller(FOUND.F745), { judge } = teller; teller.judge = function (...a: any[]) { if (!told) teller.conflicts.clear(); return judge.apply(this, a); };
-  const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have/.test(b)); if (red === told || (told && (r.bad.length || !r.allowed.P5))) { bad++; console.log(`RED I745 told ${told}: ${r.bad}`); } else console.log(`ok I745 ${told ? 'told: let pass, as P5' : 'not told: seen'}`);
+if (!only || only === 'I745') for (const name of ['F745', 'F745b'] /* (and the other way round: what came late is not here, and what left nothing is saved) */) for (const told of [true, false]) {
+  const teller: any = new Teller(FOUND[name]), { judge } = teller; teller.judge = function (...a: any[]) { if (!told) teller.conflicts.clear(); return judge.apply(this, a); };
+  const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have|there is no private state of contract/.test(b)); if (red === told || (told && (r.bad.length || !r.allowed.P5))) { bad++; console.log(`RED I745 ${name} told ${told}: ${r.bad}`); } else console.log(`ok I745 ${name} ${told ? 'told: let pass, as P5' : 'not told: seen'}`);
 }
 process.exit(bad ? 1 : 0);
