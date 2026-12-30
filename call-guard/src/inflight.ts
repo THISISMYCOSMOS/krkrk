@@ -64,8 +64,8 @@ export class InflightRegistry {
   private write(all: unknown[]) {
     let is: Stats | undefined; try { is = statSync(this.file); } catch { /* not there yet: this user's alone */ }
     const tmp = beside(this.file, JSON.stringify(all), true, 0o600);
-    // I561: a file that was given to several OS users stays theirs: chmod, and not the mode of open(), which the umask cuts
-    try { if (is) { try { chownSync(tmp, -1, is.gid); } catch { /* not a member of its group */ } chmodSync(tmp, is.mode & 0o777); } renameSync(tmp, this.file); } catch (err) { rmSync(tmp, { force: true }); throw err; }
+    // I561: a file that was given to several OS users stays theirs: chmod, and not the mode of open(), which the umask cuts (not asked where it is right already: a disk without modes has no chmod)
+    try { if (is) { try { chownSync(tmp, -1, is.gid); } catch { /* not a member of its group */ } if ((statSync(tmp).mode ^ is.mode) & 0o777) chmodSync(tmp, is.mode & 0o777); } renameSync(tmp, this.file); } catch (err) { rmSync(tmp, { force: true }); throw err; }
   }
   /**
    * Check against other in-flight txs and, if clear, register this one. Atomic across processes. I528: one that has its label is the same call, asked about once more (it came back paid,
