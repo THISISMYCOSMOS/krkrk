@@ -203,6 +203,8 @@ export interface StartEnvironment {
   program?: Program;
   /** ./node: runs `then` once the app has the session (default: right after startCallGuard() returned it). I302: `recovered` speaks before onChange. silent: it started without an answer of the network (I301). */
   handed?: (then: () => void, silent: boolean) => void;
+  /** ./node (I722): what a process that ended had told and could not write down (toldBefore), and what this one has told and not written yet (owes, start/soon.ts). */
+  toldBefore?: readonly string[]; owes?: (ids: readonly string[], held: boolean) => () => void;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
   keys?: KeyStore;
   /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
@@ -665,7 +667,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
-    holdUntold: true, tellLater: true, toldLog: told, beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
+    holdUntold: true, tellLater: true, toldLog: told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
     journal: noted(journal, (e) => steps.begun(e)), // I187
     chain, ...(env.chain ? {} : { indexerUri }),
     scope: vault.scope, scopeNow: account,
@@ -691,7 +693,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     try { return await guard.reconcile({ deadlineMs: 20_000, ...o }); }
     catch (error) { if (!(error instanceof InvariantError) || !Array.isArray(error.results)) throw error; return error.results as SettleResult[]; } // I23: that entry's row says so ('stopped'); one entry does not keep the app from starting
   };
-  const telling = afterwards(t.toldMs ?? 100), clears = (x: unknown) => { const f = guard.told(x); return f && (async () => { await f(); backups.look(); }); }; // I206
+  const telling = afterwards(t.toldMs ?? 100, env.owes), clears = (x: unknown) => { const f = guard.told(x); return f && Object.assign(async () => { await f(); backups.look(); }, { ids: f.ids }); }; // I206
   /** The journal without what this page has said already: a backup made in that moment has no more to tell than one made after it. */
   const untold = (j: JournalStore, g: () => Pick<typeof guard, 'toldOf'> | undefined): JournalStore => new Proxy(j, { get: (o: any, k) => (k === 'list' ? async () => { const l = await o.list(); return { ...l, entries: l.entries.filter((e: JournalEntry) => !g()?.toldOf(e)) }; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
   const missing = new Set<string>(); // contracts this page could not join for want of a state
@@ -733,7 +735,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     build: async (p, o) => { if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy ?? (await import('@midnightntwrk/midnight-js-contracts') as any).createUnprovenDeployTx)(p, o); },
     same: env.sameDeploy ?? (env.buildDeploy ? async () => null : sameDeploy),
     end: closing.end, tools: keyTools,
-    acked: (id) => others.acked(id), timing: t, telling, told, during: backups.during, attach: (spec, version) => { if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version }); return attach(spec); }, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
+    acked: (id) => others.acked(id), timing: t, telling, told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), during: backups.during, attach: (spec, version) => { if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version }); return attach(spec); }, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const authority = createAuthority({
     ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
@@ -814,6 +816,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   }
   const all = await stage('start-failed', async () => withNews(await settleEvery({ wait: false }))), { odd, part } = looks(), far = await part(() => steps.settleAll()), first = all.filter((r) => !steps.covers(r) && !steps.said(r, far)), firstKeys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; firstKeys.unshift(...odd); backups.look();
   const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];
+  { const open = first.filter((r) => view(r).advice.kind === 'auto'); last = open; now.calls = open.filter((r) => !deploys.mine(r)); now.deploys = open.filter((r) => deploys.mine(r)); } // I721: until each watch has looked for itself, the first onChange does not say that nothing is being checked
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(), read = new Set<string>(), ends = new Set<string>(); /* ends: the entry ids of which onChange said something to act on */ let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
   const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
@@ -895,7 +898,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** Not sent, and the sentence asks for another press: that one is still the same wish. What another tab was told meanwhile about this very request holds it, as if this press had been turned away (I352): it may have failed before it saw that the other tab was at it. */
   const asksOn = (r: { ok: boolean; status?: string; sendAgain?: boolean; advice?: Advice }): boolean => !r.ok && r.status === 'not-sent' && r.sendAgain === true && r.advice?.code !== 'cancelled';
   const guardedNow = async (pressed: Press, { slot, of, id, at }: { slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string; patches?: boolean }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
-    let how: Parameters<Begun['end']>[0], begun = false, tells: unknown; const left = connect.press();
+    let how: Parameters<Begun['end']>[0], begun = false, stopped = false, tells: unknown; const left = connect.press();
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
@@ -906,7 +909,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
       how = 'heard'; return { ok: true, result, ...firstInput(beside(result.earlier, true), result, slot || id), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
     } catch (thrown) {
-      tells = thrown;
+      tells = thrown; stopped = true;
       const error = begun ? thrown : unsent(thrown);
       const done = await once.elsewhere(press, error).catch(() => false as const); if (done) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined, done === 'unsure'), error };
       const said = adviceForError(error, ctx), past = settledOf(error); if (past?.outcome === 'stored') await keepNews([past]); // I317
@@ -921,7 +924,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
       const none = said.advice.code === 'state-missing' && press.privateStateId !== undefined ? await noState(press.contractAddress, press.privateStateId).catch(() => null) : null; if (none) said.advice = none.advice; // I612
       return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : none?.acknowledge ? { acknowledge: none.acknowledge } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
-    } finally { left(); telling.add(clears(tells)); /* I435: the last thing, with nothing to wait for between it and the answer: until then nobody knows, and the same request pressed meanwhile is the same wish */ at.end(how); backups.look(); }
+    } finally { left(); telling.add(clears(tells), stopped); /* I435: the last thing, with nothing to wait for between it and the answer: until then nobody knows, and the same request pressed meanwhile is the same wish */ at.end(how); backups.look(); }
   };
 
   // I56: midnight-js findDeployedContract stores a random signing key for a contract that has none here. Without private state

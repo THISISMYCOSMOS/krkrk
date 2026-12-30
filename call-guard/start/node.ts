@@ -22,7 +22,7 @@ import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { freshSalt, hasCopies, levelLock, oldRows, putBeside, small, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
-import { asideFile, fileCopies, backupsIn, folderStore, wroteIn, holdsData, levelIn, WrongPasswordError } from './files.ts';
+import { asideFile, fileCopies, backupsIn, folderStore, wroteIn, holdsData, levelIn, toldAtEnd, WrongPasswordError } from './files.ts';
 import { oldNames, olderFolders, ownNames, rowsSay, type OldAt, type OldFound } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { quietly } from './soon.ts';
@@ -287,7 +287,9 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     for (const x of ['journal', 'deploys', 'payments']) freshSalt(at(x)); // (in here: one that waited must not take away the salt the one before it has just drawn)
   });
   const journal = (x: string) => new FileJournalStore(at(x), password, { lock: (key, fn) => locks.request(`journal:${x}:${key}`, {}, fn) }); // I282: one lock counts, the system's
+  const atEnd = toldAtEnd(at('told')), ended = atEnd.before(); // I722
   const made: StartEnvironment = {
+    ...(ended.length ? { toldBefore: ended } : {}), owes: atEnd.owes,
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
     older, copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: code && store ? WITH_CODE : PROGRAM, ...(code ? { code } : {}), ...own,
   };
@@ -339,5 +341,6 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
       else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
     }
   } catch (e) { cg.stop(); throw e; }
+  if (ended.length) void Promise.all([pieces.journal!, pieces.deployJournal!].map((j) => j.list())).then((l) => { if (!l.some((x) => x.unreadable.length)) atEnd.clear(new Set(l.flatMap((x) => x.entries.map((e) => e.id)))); }).catch(() => {}); // (else the next start does it)
   setTimeout(go, 0); return cg;
 }

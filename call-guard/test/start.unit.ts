@@ -763,7 +763,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
     const file = path.join(dir, 'start-doc.ts');
     writeFileSync(file, [
       'declare const providers: any; declare const wallet: any; declare const INDEXER_GRAPHQL_URL: string; declare const contractAddress: string; declare const compiledContract: unknown;',
-      'declare function show(s: string, seen?: () => unknown): void; declare function refresh(): Promise<void>; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
+      'declare function show(s: string, seen?: () => unknown, done?: boolean): void; declare function refresh(): Promise<void>; declare function backupNotice(s?: string): void; declare const codeBox: HTMLElement; declare function freshPrivateState(): unknown; declare const sendButton: HTMLButtonElement; declare const cancelButton: HTMLButtonElement;',
       'declare const initialPrivateState: unknown; declare function keepAddress(a: string): void; let room: import(' + JSON.stringify(path.join(root, 'start', 'index.ts')) + ').Joined;',
       save, ko.replace("'@proof-kit/call-guard/start'", JSON.stringify(path.join(root, 'start', 'index.ts'))), deploy,
       'export { onCreateButton, room, vote, onBackupButton, onRestoreButton, onNewParticipantButton };',

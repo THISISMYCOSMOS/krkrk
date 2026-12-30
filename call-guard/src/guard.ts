@@ -624,6 +624,8 @@ export interface GuardOptions {
   tellLater?: boolean;
   /** @internal ./start (I322): what was told on this device, and when, for all its pages and both its guards. Without it: for this guard alone. */
   toldLog?: ToldLog;
+  /** @internal ./start/node (I722): entries whose end was told in a process that has ended, with the marker still in the journal: they hold nothing here, and the first look takes them out. */
+  toldBefore?: readonly string[];
   sdk?: Sdk;
   /** @internal ./start (deployments): what loads the SDK when `sdk` is not given. Default: midnight-js (loadSdk). */
   loadSdk?: () => Promise<Sdk>;
@@ -763,7 +765,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const toldHere = new Set<string>(), later = opts.tellLater === true && holdUntold, owed = new WeakMap<object, { key: string; id: string }[]>();
   const toldOf = (e: { id: string; landed?: string }) => e.landed !== undefined && toldHere.has(e.id);
   /** I322: when that was. Between the look that found it and the moment the app has the answer nobody knows yet, and its marker is not cleared. */
-  const log = opts.toldLog ?? toldLog(), isOver = (e: { id: string; landed?: string }) => toldOf(e) && log.isTold(e.id);
+  const log = opts.toldLog ?? toldLog(); for (const id of opts.toldBefore ?? []) { toldHere.add(id); log.told(id); }
+  const isOver = (e: { id: string; landed?: string }) => toldOf(e) && log.isTold(e.id);
   const scopeNow = opts.scopeNow;
   if (opts.releaseUnsent !== undefined && typeof opts.releaseUnsent !== 'function') throw new Error('call-guard: releaseUnsent must be a function that takes the transaction walletProvider.balanceTx returned');
   if (scopeNow !== undefined && typeof scopeNow !== 'function') throw new Error('call-guard: scopeNow must be a function returning the current account (as scope)');
@@ -3437,17 +3440,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** Read-only: what is journaled right now (sanitized copies, I25; the raw store is the caller's own JournalStore). */
   const pending = async () => { const l = await journal.list(); return { entries: l.entries.filter((e) => !toldOf(e)).map(entryInfo), unreadable: l.unreadable }; };
   /** @internal ./start (I206): given what callTx / batch gave or threw, takes the markers out that it told of; null: there are none. A look that finds one first does it too. mark: one the caller itself tells of now. */
-  const told = (x: unknown, mark?: { key: string; id: string }): (() => Promise<void>) | null => {
+  const told = (x: unknown, mark?: { key: string; id: string }): ((() => Promise<void>) & { ids: string[] }) | null => {
     if (mark) toldHere.add(mark.id);
     const l = mark ? [mark] : typeof x === 'object' && x !== null ? owed.get(x) : undefined; if (!l) return null;
     for (const { id } of l) log.told(id); // I322
-    return async () => {
+    return Object.assign(async () => {
       for (const { key, id } of l) {
         for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await glance(k); if (e?.id === id && toldOf(e)) await log.keep(e).catch(() => {}); } // (I322: written before the lock is asked for: a press of another tab that finds it taken is turned away)
         const gone = await retake(lockKeyOf(key), async (held) => { for (const k of [key, sideKey(lockKeyOf(key), id)]) { const e = await journal.get(k); if (e?.id === id && toldOf(e)) return !!await clearMark(e, held); } return true; }).catch(() => false);
         if (gone !== true) poke('busy');
       }
-    };
+    }, { ids: l.map((x) => x.id) });
   };
 
   return { callTx, batch, cancel, circuitResult, reconcile, resolve, discard, acknowledge, pending, watch, wrap, open, /** @internal ./start (I473) */ decided, /** @internal */ sendOn, /** @internal */ quiet, /** @internal */ told, /** @internal */ toldOf, /** @internal ./start (I505): when it is now, for what is compared with heads that come later (ms; I515: never too early). */ chainAt: () => Date.parse(onChain.at()), /** @internal ./start (I440): until when the press that threw this may still ask the network (performance.now()); undefined: it did not wait. */ until: (error: unknown): number | undefined => (typeof error === 'object' && error !== null ? untilOf.get(error) : undefined) };

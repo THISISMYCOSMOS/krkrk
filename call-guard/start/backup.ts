@@ -189,8 +189,9 @@ async function contentOf(file: unknown): Promise<string | null | { unread: unkno
   const f = file as Blob | null | undefined; if (typeof f?.text !== 'function' || typeof f.slice !== 'function') return null;
   try { return (await f.slice(0, 300).text()).includes(HEAD) ? await f.text() : null; } catch (error) { return { unread: error }; }
 }
-/** I604: when a backup was made, as the name of its file says it. The last block is up to a minute older; its time counts only where the clock of that device was wrong (I273). */
-const madeAt = ({ anchor, createdAt }: Pick<ImportReport, 'anchor' | 'createdAt'>) => (anchor && !(Math.abs(Date.parse(createdAt ?? '') - Date.parse(anchor.chainTime)) < 120_000) ? anchor.chainTime : createdAt);
+/** I604: when a backup was made, as the name of its file says it. The last block is up to a minute older; its time counts only where the clock of that device was wrong (I273).
+ * I720: or the chain (or its indexer) stood still, and nobody can tell which; it was made then or later in either case, and a time without a fraction of a second says that. */
+const madeAt = ({ anchor, createdAt }: Pick<ImportReport, 'anchor' | 'createdAt'>) => (anchor && Number.isFinite(Date.parse(anchor.chainTime)) && !(Math.abs(Date.parse(createdAt ?? '') - Date.parse(anchor.chainTime)) < 120_000) ? new Date(anchor.chainTime).toISOString().replace(/\.\d+Z$/, 'Z') : createdAt);
 const fileName = (name: string, label: string, d: Date) => { const p = (n: number) => String(n).padStart(2, '0'); return `${name}-${label}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.cgbackup`; };
 const holdsOf = (rows: ImportRow[]): Held => ({ ...Object.fromEntries(rows.flatMap((r) => r.leadsTo ?? []).map((h) => [h.key, h.hashes])), ...Object.fromEntries(rows.filter((r) => r.key && r.backup).map((r) => [r.key!, [r.backup!.stateHash, ...(r.carriedHash && !r.refusedOnly ? [r.carriedHash] : [])]])) });
 

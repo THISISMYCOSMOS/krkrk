@@ -2679,7 +2679,7 @@
    "status": "kept",
    "test": "test/situations.unit.ts",
    "line": "[b.docs.cut-before]",
-   "says": "(opened: checking) > already-done saved"
+   "says": "(opened: checking) > (told: saved)"
   },
   "b.docs.cut-after": {
    "status": "kept",

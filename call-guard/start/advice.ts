@@ -1470,8 +1470,10 @@ export const minutesOf = (s: Pick<SettleResult, 'settlesAfter' | 'chainTime'>): 
 /** A result of makeBackup(), restoreBackup() or onBackup: the code's sentence, or one of its own, then any notes. */
 export const backupAdvice = (code: AdviceCode, c: AdviceContext, what?: keyof typeof SAY, notes: (keyof typeof NOTE)[] = [], num: { n?: number; nth?: number; when?: string; min?: number } = {}): Advice => {
   const own = code === 'previous-call-open' ? auto(code, c) : show(code, c), p = c.program?.[what ?? code], { first, ...a } = what ? saying(own, what, c) : own;
-  return { ...a, ...(first && !p?.passes ? { first } : {}), text: inMinutes([p?.[c.lang] ?? a.text, ...notes.map((n) => (c.program?.[n] ?? NOTE[n])[c.lang])].join(' '), num.min ?? c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : dayAndTime(new Date(num.when), c.lang)) };
+  return { ...a, ...(first && !p?.passes ? { first } : {}), text: inMinutes([p?.[c.lang] ?? a.text, ...notes.map((n) => (c.program?.[n] ?? NOTE[n])[c.lang])].join(' '), num.min ?? c.minutes ?? 12).replaceAll('{nth}', NTH[c.lang][(num.nth ?? 1) - 1]).replaceAll('{n}', String(num.n ?? 0)).replaceAll('{when}', num.when === undefined ? '' : `${dayAndTime(new Date(num.when), c.lang)}${/:\d\dZ$/.test(num.when) ? OR_LATER[c.lang] : ''}`) };
 };
+/** I720: a backup of which only the chain says when: a block is never younger than what was made after it. A time of the chain has no fraction of a second (start/backup.ts madeAt). */
+const OR_LATER: Record<Lang, string> = { ko: '이나 그 뒤', en: ' or later' };
 /** For a person who has to remember what they did when: the day always, and the year where it is another one. */
 const dayAndTime = (d: Date, lang: Lang, now = new Date()): string => {
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, year = d.getFullYear() === now.getFullYear() ? '' : lang === 'ko' ? `${d.getFullYear()}년 ` : ` ${d.getFullYear()}`;

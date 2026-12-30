@@ -82,6 +82,12 @@ for (const f of starts) { // I511: news of a request that was cut off: the page 
   a.s.stop();
 }
 ok('START: with news of a cut-off request the page reads the chain again before the button is back');
+for (const f of starts) { // I721: a request of last time is still being checked: the button is off before any onChange came, and one that says nothing is being checked turns it on
+  let onChange!: (rs: unknown[]) => Promise<void>; const row = { advice: { kind: 'auto', text: 'do not make it again' } }, cg = { recovered: [row], join: async () => ({ ok: true, contract: { callTx: {} } }) };
+  const x = await page(new Person(memoryWorld()), new Device(memoryWorld()), blocks(f)[0], 'vote', { startCallGuard: async (o: any) => { onChange = o.onChange; return cg; } }); await new Promise((r) => setTimeout(r, 5)); assert.ok(x.button.disabled, `${f}: on, beside "${x.said.at(-1)}"`);
+  await onChange([row]); assert.ok(x.button.disabled); await onChange([]); assert.ok(!x.button.disabled);
+}
+ok('I721 START, both languages: opened while a request is still being checked: the button is off until onChange says that it is over');
 
 for (const f of shorts) {
   const io = memoryWorld(), p = new Person(io), d = new Device(io), code = short(f), gives = 'cg, onBackupButton', first = await page(p, d, code, gives);

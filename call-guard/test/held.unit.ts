@@ -79,8 +79,17 @@ await part('I603 a request that stands at the proof server or the wallet: neithe
 await part("I604 the time in the restore's sentence is that of the file's name, also where the last block is a minute older; by the chain where the clock of the device was wrong", async () => {
   for (const behind of [30_000, 90_000, 3 * 60 * 60_000]) {
     const io = memoryWorld(), p = new Person(io), a = await p.open(new Device(io), { store: false }), code = await p.ready(a, { saveFile: async () => {} }); await fresh(a); edit(io, (w) => { w.chainTime = Date.now() - behind; }); const b = await a.makeBackup(); assert.ok(b.ok); if (!b.ok) throw 0; a.stop();
-    const c = await p.open(new Device(io), { store: false }), r = await c.restoreBackup(b.file, code); assert.ok(r.ok, r.advice.text); const time = /made on [^;]*?(\d\d):(\d\d);/.exec(r.advice.text); assert.ok(time, r.advice.text); const name = /-(\d\d)(\d\d)\.cgbackup$/.exec(b.file.name)!, d = new Date(Date.now() - behind);
-    if (behind < 120_000) assert.deepEqual([time[1], time[2]], [name[1], name[2]]); else assert.equal(time[1], String(d.getHours()).padStart(2, '0')); c.stop();
+    const c = await p.open(new Device(io), { store: false }), r = await c.restoreBackup(b.file, code); assert.ok(r.ok, r.advice.text); const time = /made on [^;]*?(\d\d):(\d\d)( or later)?;/.exec(r.advice.text); assert.ok(time, r.advice.text); const name = /-(\d\d)(\d\d)\.cgbackup$/.exec(b.file.name)!, d = new Date(Date.now() - behind);
+    if (behind < 120_000) assert.deepEqual([time[1], time[2]], [name[1], name[2]]); else assert.equal(time[1], String(d.getHours()).padStart(2, '0')); assert.equal(!!time[3], behind >= 120_000, r.advice.text); c.stop();
+  }
+});
+await part("I720 the chain stood still when the backup was made: the restore, the question before the next request and a device that goes on from there say its last block 'or later'", async () => {
+  for (const lang of ['ko', 'en'] as const) {
+    const io = memoryWorld(), p = new Person(io), hand = { store: false as const, opts: { lang }, more: { timing: { waitMs: 300, tidyMs: 5 } } }, LATER = lang === 'ko' ? /\d\d:\d\d이나 그 뒤에 만든 백업에서/ : /made on [A-Z][a-z]{2} \d+, \d\d:\d\d or later[;,] /, a = await p.open(new Device(io), hand), code = await p.ready(a, { saveFile: async () => {} });
+    await fresh(a); edit(io, (w) => { w.chainTime = Date.now() - 7 * 60_000; }); const b = await a.makeBackup(); assert.ok(b.ok); if (!b.ok) throw 0; a.stop();
+    const c = await p.open(new Device(io), hand), r = await c.restoreBackup(b.file, code); assert.ok(r.ok, r.advice.text); assert.match(r.advice.text, LATER); const j = await c.join(VOTE); assert.ok(j.ok);
+    const on = await c.makeBackup(); assert.ok(on.ok); if (!on.ok || !j.ok) throw 0; const no = await (j.contract as any).callTx.vote('x'); assert.equal(said(no), 'not-sent backup-gap'); assert.match(no.advice.text, LATER); c.stop();
+    const e = await p.open(new Device(io), hand), q = await e.restoreBackup(on.file, code); assert.ok(q.ok); assert.match(q.advice.text, LATER, 'carried by the backup made in between'); e.stop();
   }
 });
 console.log(`held unit: ${n} ok`); process.exit(0);

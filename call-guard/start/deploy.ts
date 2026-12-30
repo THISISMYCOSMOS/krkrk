@@ -100,7 +100,7 @@ export interface DeployDeps {
   /** afterwards() of start/soon.ts (I206). */
   /** I322: what was told on this device, and when. */
   told: ToldLog; /** I352: the person said OK to the row of this record. */ acked?: (id: string) => void;
-  telling: { add(f: (() => Promise<void>) | null): void };
+  telling: { add(f: ((() => Promise<void>) & { ids: readonly string[] }) | null, held: boolean): void }; /** I722. */ toldBefore?: readonly string[];
   attach: (spec: JoinSpec, version?: number) => Promise<JoinResult>;
   /** The watch's rows changed. */
   onRows: (rows: SettleResult[]) => void;
@@ -231,7 +231,7 @@ export function createDeploys(d: DeployDeps) {
   function guardOf(store: JournalStore) {
     const t = d.timing, journal = (seen ??= goingOn(store)).journal;
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
-      journal, ...d.chain, holdUntold: true, toldLog: d.told, nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
+      journal, ...d.chain, holdUntold: true, toldLog: d.told, ...(d.toldBefore ? { toldBefore: d.toldBefore } : {}), nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
       ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.onlyBalances ? { onlyBalances: true } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeCarried ? { beforeCarried: d.beforeCarried } : {}), pressedById: true,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
@@ -273,7 +273,7 @@ export function createDeploys(d: DeployDeps) {
       ...(r.outcome === 'stored' && r.journal !== 'removed' && e ? { acknowledge: () => acknowledged(r.key, e.id) } : ending(r)) };
   }
   /** I206: this press says it, so for this page it is told; written down once the app has what deploy() gave. By what deploy() gave, and called with nothing to wait for before the answer (said(), I435). */
-  const tells = new WeakMap<object, () => void>(), telling = <T extends object>(r: T, key: string, id: string): T => { tells.set(r, () => d.telling.add(made!.told(null, { key, id }))); return r; };
+  const tells = new WeakMap<object, () => void>(), telling = <T extends object>(r: T, key: string, id: string): T => { tells.set(r, () => d.telling.add(made!.told(null, { key, id }), (r as { ok?: boolean }).ok !== true)); return r; };
   /** The person knows. Not cleared (held by another tab): shown again, and the next deploy() is held once more. */
   const acknowledged = async (key: string, id: string) => { d.acked?.(id); const writes = made!.acknowledge(key, { id }).catch(() => { /* as above */ }); oks.add(writes); await writes; oks.delete(writes); };
   /** What this page is still writing down of an "OK": a deployment that is pressed right after it waits for that (I254, I322). */
