@@ -31,13 +31,13 @@ await part('I581 a lock from before the last boot is free where its pid space is
 // ---- I582: A is refused, and B goes past it from the same stored state. relayed: A gets into a block all the same
 function world(relayed: boolean) {
   const w = {
-    mono: 5_000, wall: 1_800_000_000_000, state: { total: 0n } as any, seenAt: new Map<string, number>(), refuse: true, later: Infinity, waitMs: 5, builds: 0, sent: [] as string[], j: new MemoryJournalStore(), 
+    mono: 5_000, wall: 1_800_000_000_000, state: { total: 0n } as any, seenAt: new Map<string, number>(), refuse: true, later: Infinity, waitMs: 5, builds: 0, sent: [] as string[], j: new MemoryJournalStore(), wallet: undefined as Promise<void> | undefined, 
     pass(ms: number) { w.mono += ms; w.wall += ms; },
     clock: { mono: () => w.mono, wall: () => w.wall, sleep: async (ms: number) => { w.pass(ms); await new Promise((r) => setImmediate(r)); } },
     guard() {
       const g = createGuardCore({
         privateStateProvider: { get: async () => w.state, set: async (_k: string, x: any) => { w.state = x; } },
-        midnightProvider: { submitTx: async (f: any) => { w.sent.push(f.id); w.seenAt.set(f.id, w.mono + (!w.refuse ? w.later : relayed ? 40_000 : Infinity)); if (!w.refuse) return f.id; throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); } },
+        midnightProvider: { submitTx: async (f: any) => { w.sent.push(f.id); w.seenAt.set(f.id, w.mono + (!w.refuse ? w.later : relayed ? 40_000 : Infinity)); if (!w.refuse) { await w.wallet; return f.id; } throw Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected' }); } },
       } as any, {
         journal: w.j, liveness: nodeLiveness(), waitMs: w.waitMs, pollMs: 1_000, clock: w.clock,
         chain: { genesis: async () => 'g', observe: async (ids: string[]) => { const id = ids.find((i) => (w.seenAt.get(i) ?? Infinity) <= w.mono); return { time: new Date(w.wall), network: 'g', found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 1 } : null }; } },
@@ -64,9 +64,12 @@ await part('I582 that write fails: the refused one stays in the journal and the 
   await w.guard().reconcile(); assert.equal(no, 1, 'nothing was written'); assert.equal((await w.entries()).length, 2, 'it is gone, and still on the list'); await w.guard().reconcile(); const left = await w.entries(); assert.equal(left.length, 1); assert.deepEqual(left[0].passedRefused, []);
 });
 await part('I582 it is taken off while the page of the other one waits for the chain: what that page writes later does not put it back', async () => {
-  const w = world(false), a = await w.guard().press(); assert.ok(a.e); w.refuse = false; w.waitMs = 5_000_000; const pressed = w.guard().press(); while (w.sent.length < 2 || !(await w.entries()).some((e) => e.phase === 'submitted' && !e.refused)) await new Promise((r) => setTimeout(r, 5));
-  w.pass(800_000); w.waitMs = 5; await w.guard().reconcile({ wait: false }); const its = await w.entries(); assert.equal(its.length, 1); assert.deepEqual(its[0].passedRefused, []); w.state = { total: 1n }; w.seenAt.set(w.sent[1], w.mono); // (saved by another page, say)
+  for (const when of ['before the wallet answers', 'after it']) {
+  let answer = () => {}; const w = world(false), a = await w.guard().press(); assert.ok(a.e); w.refuse = false; w.waitMs = 5_000_000; if (when !== 'after it') w.wallet = new Promise((r) => { answer = r; }); const pressed = w.guard().press(); while (w.sent.length < 2 || !(await w.entries()).some((e) => e.phase === (when === 'after it' ? 'submitted' : 'submitting') && !e.refused)) await new Promise((r) => setTimeout(r, 5));
+  w.pass(800_000); w.waitMs = 5; await w.guard().reconcile({ wait: false }); const its = await w.entries(); assert.equal(its.length, 1); assert.deepEqual(its[0].passedRefused, []); if (when !== 'after it') { answer(); while (!(await w.entries()).some((e) => e.phase === 'submitted')) await new Promise((r) => setTimeout(r, 5)); assert.deepEqual((await w.entries())[0].passedRefused, [], 'it is back on the list'); }
+  w.state = { total: 1n }; w.seenAt.set(w.sent[1], w.mono); // (saved by another page, say)
   const b = await pressed; assert.equal(b.e, undefined, String(b.e)); assert.equal((await w.entries()).length, 0);
+  }
 });
 await part('I582 an entry that cannot be read is not one that is gone: nothing is decided from it', async () => {
   const w = world(false), [, B] = await w.both(); w.state = { total: 1n }; w.seenAt.set(B, w.mono); w.pass(1_000); const get = w.j.get.bind(w.j); let bad = true; w.j.get = async (k: string) => { if (bad && k.includes('.r.')) throw new Error('EIO'); return get(k); };

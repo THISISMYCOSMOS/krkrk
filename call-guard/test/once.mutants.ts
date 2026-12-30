@@ -63,7 +63,7 @@ const MUTATIONS: Mutation[] = [
   one('O15', 'I73', "코드나 첫 원장이 다른 배포도 앞 계약으로 이어 감", G,
     "if (a.length !== b.length || a.some((x, i) => x !== b[i])) return null;", ""),
   one('O16', 'I73', "첫 비공개 데이터가 다른데도 앞 배포로 이어 감", S,
-    "H(its.state) !== H(ours.state) || ", ""),
+    "one(its.state) !== one(ours.state) || ", ""),
   one('O17', 'I73', "다른 서명 키를 달라고 했는데 앞 배포로 이어 감", S,
     " || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))", ""),
   one('O18', 'I73', "이어 간 기록에 앞 거래의 번호가 없음", G,

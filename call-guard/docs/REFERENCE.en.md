@@ -140,7 +140,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `restore-unfinished` | `restoreBackup`, `onBackup`, `join`: a restore did not finish; the same file once more | `show` | – |
 | `auto-backup-off` | `stopKeepingBackup`: off. `setUpBackup`: the browser wants one more press | `show` | – |
 | `auto-backup-paused` | `setUpBackup`, `onBackup`: the browser needs permission again; press the button | `show` | – |
-| `auto-backup-lost` | `onBackup`: the backup folder is not there (deleted or moved) or cannot be opened; press the button and choose one again | `show` | – |
+| `auto-backup-lost` | `onBackup`: the backup folder is not there (deleted or moved), cannot be opened, or has no backup in it any more; press the button and choose one again | `show` | – |
 | `auto-backup-unavailable` | `setUpBackup`: this browser has no window for a folder | `show` | – |
 | `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent. When it only could not be written now there is no `first`: make it again a little later | `show` | yes (`backup`) |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |

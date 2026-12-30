@@ -1285,7 +1285,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    */
   async function pastLanded(e: JournalEntry): Promise<boolean> {
     if (!e.passedRefused?.length) return false; const slot = lockKeyOf(e.key);
-    const own = [await journal.get(e.key), await journal.get(e.key === slot ? sideKey(slot, e.id) : slot)].find((x) => x?.id === e.id); if (!own) return false; // (the journal was emptied under this call: that says nothing about the others)
+    let own = await journal.get(e.key); if (own?.id !== e.id) own = await journal.get(e.key === slot ? sideKey(slot, e.id) : slot); if (own?.id !== e.id) return false; // (the journal was emptied under this call: that says nothing about the others)
     for (const id of own.passedRefused ?? []) { // (as it is written there: another tab may have taken one off since e was read)
       let s = await journal.get(sideKey(slot, id)); if (s?.id !== id) s = await journal.get(slot); // (I174: it can be back in its slot)
       if (s?.id !== id) return true;

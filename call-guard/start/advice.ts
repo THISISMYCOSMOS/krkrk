@@ -289,8 +289,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'Automatic backup is paused, because the browser needs your permission to write to the backup folder again. Please press the backup button and allow it.',
   },
   'auto-backup-lost': {
-    ko: '백업을 두던 폴더를 열 수 없어서 자동 백업이 멈춰 있어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
-    en: 'Automatic backup is paused, because the folder of your backups cannot be opened. Please press the backup button and choose a folder for your backups again.',
+    ko: '백업을 두던 폴더를 열 수 없거나 그 안에 백업이 없어서 자동 백업이 멈춰 있어요. 그 폴더가 다른 디스크에 있으면 붙어 있는지 봐 주세요. 그다음 백업 버튼을 누르고, 폴더를 고르라고 하면 백업을 둘 폴더를 골라 주세요.',
+    en: 'Automatic backup is paused, because the folder of your backups cannot be opened, or your backup is not in it any more. If that folder is on another disk, check that the disk is connected. Then press the backup button, and choose a folder for your backups if you are asked for one.',
   },
   'auto-backup-unavailable': {
     ko: '이 브라우저에서는 자동 백업을 할 수 없어요. 데이터가 바뀌면 백업 버튼으로 파일을 만들어 주세요.',
@@ -1030,8 +1030,8 @@ export const SAY = {
     en: 'This request was not sent, because the browser does not allow writing to the backup folder. Please press the backup button and allow it.',
   },
   folderLost: {
-    ko: '백업을 두던 폴더를 열 수 없어서 이 요청은 보내지 않았어요. 백업 버튼을 누르고 백업을 둘 폴더를 다시 골라 주세요.',
-    en: 'This request was not sent, because the folder of your backups cannot be opened. Please press the backup button and choose a folder for your backups again.',
+    ko: '백업을 두던 폴더를 열 수 없거나 그 안에 백업이 없어서 이 요청은 보내지 않았어요. 그 폴더가 다른 디스크에 있으면 붙어 있는지 봐 주세요. 그다음 백업 버튼을 누르고, 폴더를 고르라고 하면 백업을 둘 폴더를 골라 주세요.',
+    en: 'This request was not sent, because the folder of your backups cannot be opened, or your backup is not in it any more. If that folder is on another disk, check that the disk is connected. Then press the backup button, and choose a folder for your backups if you are asked for one.',
   },
   /** 'backup-failed' (I315): the folder took nothing, or cannot be read; the next press opens the window. */
   folderRefused: {

@@ -140,7 +140,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `restore-unfinished` | `restoreBackup`·`onBackup`·`join`: 복구가 끝까지 안 됨. 같은 파일로 한 번 더 | `show` | – |
 | `auto-backup-off` | `stopKeepingBackup`: 꺼짐. `setUpBackup`: 브라우저가 한 번 더 누르라고 함 | `show` | – |
 | `auto-backup-paused` | `setUpBackup`·`onBackup`: 브라우저의 허락이 다시 필요함. 버튼을 누름 | `show` | – |
-| `auto-backup-lost` | `onBackup`: 백업 폴더가 없어졌거나(지우거나 옮김) 열 수 없음. 버튼을 눌러 다시 고름 | `show` | – |
+| `auto-backup-lost` | `onBackup`: 백업 폴더가 없어졌거나(지우거나 옮김) 열 수 없거나, 넣어 둔 백업이 거기 없음. 버튼을 눌러 다시 고름 | `show` | – |
 | `auto-backup-unavailable` | `setUpBackup`: 이 브라우저에는 폴더를 고르는 창이 없음 | `show` | – |
 | `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음. 지금 쓰지 못한 것이면 `first`가 없어요: 조금 뒤에 다시 하면 돼요 | `show` | 예 (`backup`) |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |

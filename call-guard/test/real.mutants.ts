@@ -105,7 +105,7 @@ const MUTATIONS: Mutation[] = [
   // I295: leaving the folder
   one('L73', 'I295', '떠난 기기의 파일이 옛것이라고 적지 않음', ['folder'], B, "const b = await build(true, 'window'); if (b.ok && !await folder.write(b.text, b.n)) return;", ""),
   // I315: a folder that does not work, whatever the browser calls it
-  one('L80', 'I315', '열 수 없는 폴더를 허락 문제로 봄', ['folder'], F, "return 'on'; } catch { return 'lost'; }", "return 'on'; } catch (e) { return gone(e) ? 'lost' : 'paused'; }"),
+  one('L80', 'I315', '열 수 없는 폴더를 허락 문제로 봄', ['folder'], F, "return wrote ? 'lost' : 'on'; } catch { return 'lost'; }", "return wrote ? 'lost' : 'on'; } catch (e) { return gone(e) ? 'lost' : 'paused'; }"),
   one('L81', 'I315', '브라우저가 더 묻지 않는 허락을 또 청함', ['folder'], F, "if (h && may !== 'denied') {", "if (h && !another) {"),
   one('L82', 'I315', '저장이 안 되는 폴더인데 새로 고치라고 함', ['folder'], B, "place === 'window' && codeOfCause(error) !== 'storage-full'", "place === 'window' && !error"),
   one('L83', 'I315', '새 기기가 읽을 수 없는 폴더를 놓지 않음', ['folder'], B, "{ await letGo(); const { why } = (there.error", "{ const { why } = (there.error"),
@@ -154,7 +154,7 @@ const MUTATIONS: Mutation[] = [
   one('K102', 'I311', '결정할 때의 값이 손상됐는지 보지 않음', CORE, G, "const now = st.shown ?? st.hash; // I311", "const now = st.hash;"),
   one('K103', 'I35', '손을 넘기기를 기다린 뒤 거절된 호출을 다시 묻지 않음', CORE, G, "const open = await recheckAside(aside, held_, entry, began, request, past, !paid);", "const open = again < 3 ? [] : await recheckAside(aside, held_, entry, began, request, past, !paid);"),
   // I312: a lock file of another machine
-  one('K88', 'I312', '이 컴퓨터가 켜진 때로 다른 컴퓨터의 자물쇠를 재봄', CORE, 'src/journal/file.ts', "return r.host === this.me.host && r.at < now", "return r.at < now"),
+  one('K88', 'I312', '이 컴퓨터가 켜진 때로 다른 컴퓨터의 자물쇠를 재봄', CORE, 'src/journal/file.ts', "return r.host === this.me.host && sameSpace(r) && r.at < now", "return sameSpace(r) && r.at < now"),
   // I313: what is sent is what was pressed
   one('K89', 'I313', '앱이 준 인자를 그대로 물고 있음', CORE, G, "args: asPressed(options.args) };", "args: options.args };"),
   one('K90', 'I313', '묶음 안의 인자는 겉만 복사함', CORE, G, "args: asPressed([...(c.args ?? [])]) }));", "args: [...(c.args ?? [])] }));"),
