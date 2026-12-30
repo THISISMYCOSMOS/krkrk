@@ -7,8 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { measured, Where } from '../done.ts';
 import { PKG, measure, num, type Counts, type Step } from './lib.ts';
 const HEAD = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: PKG, encoding: 'utf8' }).stdout.trim(), seed = (what: string) => parseInt(createHash('sha256').update(`${HEAD} ${what}`).digest('hex').slice(0, 7), 16);
-/** About a thousand cells a part, which is some ten minutes. */
-const SETS = { G1: 12, G2: 4, G3: 14, G4: 10 } as const;
+/** Every set of the grid, in parts of about 400 cells: a process that has told some thousands is slow and holds gigabytes. */
+const SETS = { G1: 29, G2: 11, G3: 35, G4: 26, G5: 20, G6: 8, G7: 15, G8: 9, G9: 15, G10: 4, G11: 4 } as const;
 const grid = (smoke: boolean): Step[] => Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: smoke ? 1 : n }, (_, i) => ({ id: `${set} ${i + 1}/${n}`, cmd: ['node', 'test/measure/grid-part.ts', set, `${i + 1}/${n}`, ...(smoke ? ['--sample', '40'] : [])], minutes: 90,
   read: (out: string) => { const m = /^= (\{.*\})$/m.exec(out); if (!m) throw new Error(`it did not come to its end: ${out.trim().split('\n').at(-1)?.slice(0, 200)}`); const counts = JSON.parse(m[1]) as Counts, red = [...out.matchAll(/^RED .*$/gm)].map((x) => x[0]); return { counts, ...(red.length ? { red: `${red.length}: ${red[0].slice(0, 260)}` } : {}) }; } })));
 const reds = (out: string) => { const red = [...out.matchAll(/^RED .*$/gm)].map((m) => m[0]); return { blocking: red.length, more: red.length ? { red: `${red.length}: ${red[0].slice(0, 260)}` } : {} }; };

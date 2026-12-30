@@ -31,7 +31,7 @@ const DOCS = [...START, 'DESIGN.md', 'docs/LIMITS.md', 'docs/LIMITS.en.md', 'doc
 /** The tests of the situation table run the examples of these pages: `code:` counts only what stands in their code blocks. */
 const EXAMPLES = ['code:README.md', 'code:docs/START.md', 'code:docs/START-DETAILS.md', 'code:docs/TOOLS.md', 'code:docs/REFERENCE.md'], cellDeps = (test: string) => (['test/docs.check.ts', 'test/docs.run.unit.ts'].includes(test) ? [...PRODUCT, ...DOCS] : [...PRODUCT, ...EXAMPLES]);
 /** The machine's part of 13 and 16 (V7, amended 2026-12-30): every cell of test/stress/grid.ts once, then 30,000 random stories once. A cell whose fault never came is not green: its share is written down. */
-const MACHINE: Need[] = [{ run: 'grid', want: ['sets=4', 'cells>=1', 'told=cells', 'red=0', 'lost=0', 'double=0', 'falseSentence=0', 'deadEnd=0', 'notReached>=0', 'notReachedPct>=0'] }, { run: 'random', want: ['stories>=30000', 'nodeStories>=1200', 'blocking=0'], with: ['seed'] }];
+const MACHINE: Need[] = [{ run: 'grid', want: ['sets=11', 'cells>=1', 'told=cells', 'red=0', 'lost=0', 'double=0', 'falseSentence=0', 'deadEnd=0', 'notReached>=0', 'notReachedPct>=0'] }, { run: 'random', want: ['stories>=30000', 'nodeStories>=1200', 'blocking=0'], with: ['seed'] }];
 const EYES = ['break', 'accept', 'review'] as const, FEATURES = ['wallet-window', 'precheck', 'transfer', 'steps'];
 
 export const CRITERIA: Criterion[] = [

@@ -24,7 +24,7 @@ const LINES = ['- 원인: 순서가 바뀌어 있었어요', '- 옆자리: 같�
 const CELLS = { cells: { 'b.call.w-refuse': { status: 'kept', test: 'test/cells.unit.ts' }, 'b.call.p-tab': { status: 'limit', test: 'test/cells.unit.ts', limit: '9' }, 'b.first.v-dust': { status: 'never', why: '-', at: '-' }, 'x.docs.run': { status: 'kept', test: 'test/m.unit.ts' } } };
 const LIST = `export const ITEMS = [{ id: 'P1', cls: 'no' }, { id: 'S1', cls: 'later' }];\nexport const LIMIT_OF = { 9: ['P1'] };\nexport const faults = () => [];\n`;
 const CELL_LOG = 'ok [b.call.w-refuse] hits=1 says=wallet-refused\nLIMIT 9 [b.call.p-tab] hits=2 says=saved\n';
-const GRID = { sets: 4, cells: 9, told: 9, red: 0, lost: 0, double: 0, falseSentence: 0, deadEnd: 0, notReached: 1, notReachedPct: 11.1 };
+const GRID = { sets: 11, cells: 9, told: 9, red: 0, lost: 0, double: 0, falseSentence: 0, deadEnd: 0, notReached: 1, notReachedPct: 11.1 };
 /** Everything holds. */
 function whole(name: string): Pkg {
   const p = new Pkg(join(TMP, name)); mkdirSync(p.root, { recursive: true }); p.git('init', '-q');
