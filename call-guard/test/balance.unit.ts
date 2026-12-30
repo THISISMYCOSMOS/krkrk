@@ -101,6 +101,14 @@ test('the person says no after the press has ended with "checking": the row says
   no(Object.assign(new Error('closed'), { type: 'DAppConnectorAPIError', code: 'Rejected' })); await wait(100); const rows = await s.recover(); assert.deepEqual(rows.map((r: any) => [r.advice.code, r.sendAgain]), [['wallet-refused', true]]);
   const two = await c.vote(1n); assert.equal(said(two), 'ok', two.advice?.text); assert.deepEqual([landed(io).length, await votes(s), n], [1, 1, 2]); s.stop();
 });
+test('I536 whoever pays says "not enough" after the press has ended with "checking": the next press goes at once, or says "not enough" itself; it is not held until the time is over', async () => {
+  const poor = [Object.assign(new Error('could not balance dust'), { _tag: 'Wallet.InsufficientFunds' }), Object.assign(new Error('no DUST'), { type: 'DAppConnectorAPIError', code: 'InsufficientFunds' })];
+  for (const err of poor) for (const still of [false, true]) {
+    const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io); let n = 0, no!: (e: unknown) => void; x.walletProvider.balanceTx = async (tx: any) => { if (++n === 1) return new Promise((_, r) => { no = r; }); if (still) throw err; return tx; };
+    const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s), one = await c.vote(1n); assert.deepEqual([one.status, one.sendAgain], ['waiting', false]); no(err); await wait(100); assert.deepEqual((await s.recover()).map((r: any) => r.sendAgain), [true]);
+    const two = await c.vote(1n); assert.equal(still ? two.advice?.code : said(two), still ? 'not-enough-funds' : 'ok', two.advice?.text); assert.deepEqual([landed(io).length, await votes(s), n], still ? [0, 0, 2] : [1, 1, 2]); s.stop();
+  }
+});
 test('an answer that is no clear no: "checking", and the developer is told once of onlyBalances', async () => {
   const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io); x.walletProvider.balanceTx = async () => { throw Object.assign(new Error('locked'), { type: 'DAppConnectorAPIError', code: 'InternalError' }); };
   const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s), r = await c.vote(1n); assert.deepEqual([r.status, r.sendAgain], ['waiting', false]); assert.doesNotMatch(r.advice.text, /not sent|nothing was sent|has not answered/i); s.stop();

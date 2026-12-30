@@ -127,12 +127,14 @@ let locksIn: any; (globalThis as any)[Symbol.for('@proof-kit/call-guard/start:fi
   get(dir: string) { const t = here.getStore()?.tab as Tab; if (!t) throw new Error('the harness: locks of nobody'); let m = managers.get(t); if (!m) managers.set(t, m = new Map()); let l = m.get(dir); if (!l) m.set(dir, l = locksIn(dir, { me: async () => run(t), isGone: async (r: string) => runs.get(r)?.dead ?? true })); return l; }, set() { /* made above */ },
 };
 ({ locksIn } = await import('../../start/filelocks.ts')); const { startCallGuardNode, newRecoveryCode } = await import('../../start/node.ts');
+const { InflightRegistry } = await import('../../src/inflight.ts');
 const CODES = await Promise.all([0, 1, 2, 3].map(() => newRecoveryCode()));
 
 // nothing here damages a file: whoever says so has taken a disk that did not answer for that (I332), and has put healthy data beside
 const warn = process.emitWarning; (process as any).emitWarning = (x: any, o: any, ...a: any[]) => { const t = here.getStore()?.tab as Tab | undefined; if (o?.code === 'CALL_GUARD_DAMAGED' && t && !t.dead) t.world.wrong(`healthy files were called damaged and put beside: ${String(x).slice(0, 200)}`); else if (!t) (warn as any).call(process, x, o, ...a); };
 
 side.node = {
+  coins(tab) { return new InflightRegistry(path.join(diskOf(tab.box).dir, 'coins-in-use.json')); },
   files: () => new Files(),
   box(b) {
     disks.set(b, { dir: folder('device'), undo: [], loose: new Set(), lines: new Set(), closing: [] }); if (codeOf(b.who)) { b.code = codeOf(b.who); if (!b.who.codes.length) b.who.codes = [b.code!]; }

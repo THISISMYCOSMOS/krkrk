@@ -245,11 +245,12 @@ export interface Recovery {
   /** Only on a payment (transfer()) that was cut off. outcome 'stored': the chain shows it, under txId. sendAgain: pressing this payment again sends the same transaction on. */
   payment?: { paymentId?: string; txId?: string };
   /**
-   * Only on a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
+   * On a request that landed and nobody was told: 'saved' of one that was cut off (reason 'landed-untold'), and
    * 'refused-landed' (the wallet said it refused it). Call it when the person has seen it (a button, a closed notice), not
    * from onChange by itself. Until then it is shown again at every start, and the next press of the same request (after a
    * refusal: of any request) on this private state is not sent, once ('already-done'): nothing is done twice when an app
    * never calls this. Never throws.
+   * On a row of `recovered` or onChange that says 'did-not-land' (I145): until then, or until a later request there succeeds, it is said at every start.
    * On one that this device cannot finish by itself ('landed-but-changed', 'double-landing', 'partly-landed', I244): the person goes on with
    * the data that is here. What the request made is put aside, and is offered when the contract refuses a later request.
    */

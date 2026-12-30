@@ -106,7 +106,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `node-refused` | the node did not accept its first hand-over (a refusal of a later copy stays `checking`, I405) (somebody else changed it first, for example; I110). Pressed again, it asks the chain about the earlier one first (30 s from the refusal) and sends a new transaction | `show` | yes |
 | `deployed` | a contract deployment (`cg.deploy`) that was cut off is on chain, its signing key and first private data are stored; also when the one pressed before was already done and this one was not sent (the address is `contractAddress`) | `show` | no |
 | `done-elsewhere` | a request with `once()` is on the ledger already (I71), and this device has no record of having done it: it was done on another device, or here and its result was told. Where this device's own records cannot be checked now, the sentence says that it may have been this device or another one (I395) | `show` | no |
-| `refused-landed` | a request the wallet said it refused landed after all and is saved | `show` | no |
+| `refused-landed` | a request the wallet said it refused landed after all and is saved. On a press: `already-done` when it was this same request or cannot be compared with it, `not-sent` (press again) when it was surely another one | `show` | no |
 | `refused-gone` | an earlier refused request never landed; the one after it stands | `show` | no |
 | `double-landing` | the refused request and the one after it may both have landed | `show` | no |
 | `state-missing` | `join`: this device holds no state (none is created). If the app removed it through `cg.vault`, the result has an `acknowledge()`: call it and `join` again, and the data is back as it was (I356) | `show` | – |
@@ -275,6 +275,8 @@ Fixes for the four must-fix items and the code-level recommendations of the Fabl
   - **Where the list is.** One file: `.midnight-call-guard/coins-in-use.json` in the home folder of each OS user, in a folder only that user can write (I527). For another place set the environment variable `CALL_GUARD_INFLIGHT` to a **full path**, the same one for every process that uses this wallet. That no other OS user can write that file is then up to you.
   - **When the list cannot be looked at**, nothing is sent and a `NotSentError` names the file and what to do. In a container or for a service user without a home it can write to, set `CALL_GUARD_INFLIGHT`. If the file is damaged or holds a record of another version, delete it when no request is on its way.
   - **What it does not see:** other machines, other OS users (they have a file of their own), the browser, processes without `coinCheck`, transactions noted with `open()`, and what the wallet app sends by itself. The coins of a transaction the wallet said it refused are free at once: if the wallet sent it all the same, the overlap is not seen and the node refuses one of the two. Both never land: the chain takes a coin once.
+  - **A refused request pressed again while another call has its coin** is held (`PendingCallError`, its `cause` is the `CoinConflictError`): its own transaction can still land, so none is made anew with another coin (I535). It goes on as the same transaction once the coin is free, or as a new one once its validity is over.
+  - **Time** is the chain's, never this device's clock, also with a `ChainReader` without `identity()` (I537). When the chain does not answer, no coin counts as free.
 
 ## S8 fixes (0.1.1-rc3): wallet refusal, resending the same bytes, a pruned indexer
 

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { CoinConflictError, createGuardCore, NotSentError, wasNotSent } from '../src/guard.ts';
+import { CoinConflictError, createGuardCore, NotSentError, PendingCallError, WalletRefusedError, wasNotSent } from '../src/guard.ts';
 import { InflightRegistry } from '../src/index.ts';
 import { onlyBalances } from '../src/providers.ts';
 import { keyOf } from '../src/core/hash.ts';
@@ -91,19 +91,19 @@ await part('I529 the clock is set back by a day while another machine\'s lock is
 
 // ---- the calls
 const no = () => Object.assign(new Error('User rejected the transaction'), { type: 'DAppConnectorAPIError', code: 'Rejected' });
-let worlds = 0;
+let worlds = 0, asks = 0;
 function world(o: { payer?: (tx: any) => Promise<any>; file?: string } = {}) {
   const C = `c${worlds++}`, file = o.file ?? path.join(tempDir('coins-w-'), 'coins.json');
   const w = { C, K: keyOf(C, 'p'), file, j: new MemoryJournalStore(), state: { total: 0n } as any, coin: 'c0', sent: [] as any[], chain: new Set<string>(), builds: 0, submit: async (f: any): Promise<string> => f.id, chainTime: () => Date.now(), clock: undefined as any,
-    left: () => (fs.existsSync(file) ? labels(file) : []),
+    at: [] as number[], left: () => (fs.existsSync(file) ? labels(file) : []),
+    reader() { const chainOf = () => ({ time: new Date(w.chainTime()), network: 'g', origin: { hash: 'b1', time: new Date(0) }, height: 41 }); return { genesis: async () => 'g', identity: async () => chainOf(), observe: async (ids: string[]) => { const id = ids.find((i) => w.chain.has(i)); return { ...chainOf(), found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 3 } : null }; } }; },
     guard(extra: Record<string, unknown> = {}) {
-      const pay = o.payer ?? (async (t: any) => t), chainOf = () => ({ time: new Date(w.chainTime()), network: 'g', origin: { hash: 'b1', time: new Date(0) }, height: 41 });
-      const g = createGuardCore({ privateStateProvider: { get: async () => structuredClone(w.state), set: async (_k: string, x: any) => { w.state = structuredClone(x); } }, walletProvider: { balanceTx: o.payer ? pay : onlyBalances(pay as any) }, midnightProvider: { submitTx: async (f: any) => { w.sent.push(f); return w.submit(f); } } } as any, {
+      const pay = o.payer ?? (async (t: any) => t), its = { sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: w.state.total + 1n }, unprovenTx: { id: `ab${(16 + w.builds++).toString(16)}`, ttl: Date.now() + 10 * MIN, coin: w.coin } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)),
+          inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [f.coin], dust: f.dust ? [f.dust] : [] }), txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) } as any };
+      const g = createGuardCore({ privateStateProvider: { get: async () => structuredClone(w.state), set: async (_k: string, x: any) => { w.state = structuredClone(x); } }, walletProvider: { balanceTx: o.payer ? pay : onlyBalances(pay as any) }, midnightProvider: { submitTx: async (f: any) => { w.sent.push(f); w.at.push(Date.now()); return w.submit(f); } } } as any, {
         journal: w.j, liveness: nodeLiveness(), waitMs: 20_000, pollMs: 1_000, refusedSettleMs: 0, coinCheck: new InflightRegistry(file),
-        chain: { genesis: async () => 'g', identity: async () => chainOf(), observe: async (ids: string[]) => { const id = ids.find((i) => w.chain.has(i)); return { ...chainOf(), found: id ? { txId: id, status: 'SucceedEntirely', blockHeight: 3 } : null }; } },
-        sdk: { createUnprovenCallTx: async () => ({ private: { nextPrivateState: { total: w.state.total + 1n }, unprovenTx: { id: `ab${(16 + w.builds++).toString(16)}`, ttl: Date.now() + 10 * MIN, coin: w.coin } } }), submitTxAsync: async (p: any, x: any) => p.midnightProvider.submitTx(await p.walletProvider.balanceTx(x.unprovenTx)),
-          inspect: (f: any) => ({ txIds: [f.id], ttl: f.ttl, zswap: [f.coin], dust: f.dust ? [f.dust] : [] }), txBytes: (f: any) => new TextEncoder().encode(JSON.stringify(f)), fromBytes: async (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) }, ...extra } as any);
-      return { ...g, press: (x: Record<string, unknown> = {}) => g.callTx({ contractAddress: C, privateStateId: 'p', circuitId: 'pay', args: [1n], ...x } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e })) };
+        chain: w.reader(), sdk: its.sdk, ...extra } as any);
+      return { ...g, its, press: (x: Record<string, unknown> = {}) => g.callTx({ contractAddress: C, privateStateId: 'p', circuitId: 'pay', args: [1n], ...x } as any).then((v: any) => ({ v, e: undefined as any }), (e: any) => ({ v: undefined as any, e })) };
     } };
   return w;
 }
@@ -129,7 +129,38 @@ await part('I528 its entry was written as going and could not be read back: it c
 await part('I528 refused, then pressed again: the same bytes go once more, and its coin is its own again; not when another call has it by now', async () => {
   const w = world(), g = w.guard({ refusedSettleMs: 30_000 }); w.submit = async () => { throw no(); }; assert.ok(!wasNotSent((await g.press()).e)); assert.deepEqual(w.left(), [], 'the wallet has it back');
   w.submit = async (f) => f.id; const p = g.press(); await sleep(5_000); assert.equal(w.sent.length, 2); assert.equal(w.sent[1].id, w.sent[0].id, 'the same transaction'); assert.equal(w.left().length, 1, 'it can land, and its coin is free'); assert.equal((await other(w, 'c0')).length, 1); await p;
-  const v = world(), h = v.guard({ refusedSettleMs: 30_000 }); v.submit = async () => { throw no(); }; await h.press(); await other(v, 'c0'); v.submit = async (f) => f.id; const { e } = await h.press(); assert.ok(e instanceof CoinConflictError, String(e)); assert.equal(v.sent.length, 1);
+  const v = world(), h = v.guard({ refusedSettleMs: 30_000 }); v.submit = async () => { throw no(); }; await h.press(); await other(v, 'c0'); v.submit = async (f) => f.id; const { e } = await h.press(); assert.ok(e instanceof PendingCallError && (e as any).cause instanceof CoinConflictError, String(e)); assert.equal(v.sent.length, 1);
+});
+/** A request that the wallet said it refused; then the same press, with whatever `o` makes of the guard and the world. The wallet picks another coin for what is made anew. */
+async function refusedThen(o: { first?: Record<string, unknown>; next?: Record<string, unknown>; press?: Record<string, unknown>; between?: (w: ReturnType<typeof world>, g: any) => Promise<void> | void }) {
+  const w = world(), g = w.guard({ refusedSettleMs: 30_000, coinCheck: false, ...o.first }); w.submit = async () => { throw no(); }; assert.ok((await g.press(o.press)).e instanceof WalletRefusedError); w.submit = async (f) => f.id; w.coin = 'c1';
+  await o.between?.(w, g); const h = o.next ? w.guard({ refusedSettleMs: 30_000, coinCheck: false, ...o.first, ...o.next }) : g, p = h.press(o.press); await sleep(45_000); return { w, h, ...(await p), ids: new Set(w.sent.map((f) => f.id)).size };
+}
+await part('I535 refused, and another call has its coin: the press is held and says so, no new transaction with another coin; it goes on as the same one when the coin is free, and as a new one when its time is over', async () => {
+  for (const [name, freed] of [['the coin is free', true], ['its time is over', false]] as const) {
+    const file = path.join(tempDir('coins-535-'), 'coins.json'), reg = new InflightRegistry(file), r = await refusedThen({ first: { coinCheck: reg }, between: async () => { assert.deepEqual(await reg.claim(rec('other', 'c0', { ttl: Date.now() + 60 * MIN })), []); } }), { w, h, e } = r;
+    assert.equal(w.sent.length, 1, `${name}: made anew while the first one can land`); assert.ok(e instanceof PendingCallError && wasNotSent(e) && (e as any).cause instanceof CoinConflictError, String(e)); assert.equal(e.settled?.sameRequest, true); assert.ok(e.settled?.settlesAfter && e.message.includes(e.settled.settlesAfter) && /same shielded coin as "other"/.test(e.message), e.message);
+    if (freed) { await reg.release('other'); const p = h.press(); await sleep(5_000); assert.deepEqual([w.sent.length, w.sent[1]?.id], [2, w.sent[0].id]); w.chain.add(w.sent[0].id); assert.equal((await p).v?.status, 'SucceedEntirely'); }
+    else { await sleep(14 * MIN); w.submit = async (f) => { w.chain.add(f.id); return f.id; }; const two = await h.press(); assert.equal(two.v?.status, 'SucceedEntirely', String(two.e)); assert.equal(new Set(w.sent.map((f) => f.id)).size, 2); }
+  }
+});
+await part('I535 refused, and its bytes cannot go just now for whatever reason (coinCheck off too): held, never made anew', async () => {
+  const bad = (x: Record<string, unknown>) => (w: ReturnType<typeof world>, g: any) => { Object.assign(g.its.sdk, x); void w; };
+  for (const [name, o] of Object.entries<Parameters<typeof refusedThen>[0]>({
+    'its bytes cannot be read back': { between: bad({ fromBytes: async () => { throw new Error('bad bytes'); } }) }, 'an SDK that cannot read bytes': { between: bad({ fromBytes: undefined }) },
+    'the count cannot be written': { between: (w) => { const put = w.j.put.bind(w.j); let n = 0; w.j.put = async (e: any) => { if (e.resent && !n++) throw new Error('EIO'); return put(e); }; } },
+    'the account cannot be told for a moment': { first: { scope: 'A', scopeNow: () => { if (asks > 0 && --asks === 0) throw new Error('the wallet does not answer'); return 'A'; } }, between: () => { asks = 3; } },
+  })) { const r = await refusedThen(o); assert.equal(r.ids, 1, `${name}: made anew`); assert.ok(wasNotSent(r.e) || r.w.sent.length === 2, `${name}: ${r.e}`); asks = 0; }
+});
+await part('I535 where the same bytes are not the way (docs/LIMITS.md 21): a new transaction, and only when the settling window is over', async () => {
+  for (const [name, o] of Object.entries<Parameters<typeof refusedThen>[0]>({ 'holdUntold off': { first: { holdUntold: false } }, 'the private state is another one by now': { between: (w) => { w.state = { total: 5n }; } } })) {
+    const t = Date.now(), r = await refusedThen(o); assert.equal(r.ids, 2, `${name}: ${r.e}`); assert.ok(r.w.at[1] - t >= 30_000, `${name}: after ${r.w.at[1] - t} ms`);
+  }
+});
+await part('I537 a chain reader without identity(): a device clock set forward gives no coin free either, nor does a chain that does not answer; the chain past its time does', async () => {
+  const w = world(), t0 = performance.now(), base = Date.now(); w.chainTime = () => base + performance.now() - t0; let down = false; const its = w.reader(), g = w.guard({ chain: { genesis: its.genesis, observe: async (ids: string[]) => { if (down) throw new Error('down'); return its.observe(ids); } } });
+  assert.equal((await g.press()).e?.outcome, 'pending'); await clockSet(60 * MIN, async () => { for (down of [false, true]) { const { e } = await g.press({ privateStateId: 'q' }); assert.ok(e instanceof CoinConflictError, `${down}: ${e}`); assert.equal(w.sent.length, 1); } }); down = false;
+  const over = Date.now() + 11 * MIN; w.chainTime = () => over; w.submit = async (f) => { w.chain.add(f.id); return f.id; }; assert.equal((await g.press({ privateStateId: 'r' })).v?.status, 'SucceedEntirely', 'held for ever');
 });
 await part('I529 a device clock that is set forward while a call can land gives its coin to nobody; the chain past its time does', async () => {
   const w = world(), t0 = performance.now(), base = Date.now(); w.chainTime = () => base + performance.now() - t0; const g = w.guard(); assert.equal((await g.press()).e?.outcome, 'pending');
@@ -146,7 +177,7 @@ await part('F13 killed at any file call of a claim: the list is whole and the ne
   const dir = tempDir('coins-kill-'), src = new URL('../src/inflight.ts', import.meta.url).href; let done = false, held = 0;
   for (let at = 1; !done; at++) {
     assert.ok(at < 60, 'it never ends'); const f = path.join(dir, `k${at}.json`); fs.writeFileSync(f, JSON.stringify([good]));
-    const code = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const m = await import(${JSON.stringify(src)}); let n = 0; for (const k of ['openSync','writeSync','fsyncSync','closeSync','linkSync','renameSync','readFileSync','rmSync']) { const real = fs[k]; fs[k] = (...a) => { if (String(a[0]).startsWith('/proc')) return real(...a); if (++n === ${at}) process.kill(process.pid, 'SIGKILL'); return real(...a); }; } syncBuiltinESMExports(); await new m.InflightRegistry(${JSON.stringify(f)}).claim({ label: 'a', pid: 1, at: Date.now(), ttl: Date.now() + 6e5, zswap: ['c'], dust: [] }); process.stdout.write('claimed');`;
+    const code = `import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; const m = await import(${JSON.stringify(src)}); let n = 0; for (const k of ['openSync','writeSync','fsyncSync','closeSync','linkSync','renameSync','readFileSync','rmSync']) { const real = fs[k]; fs[k] = (...a) => { if (String(a[0]).startsWith('/proc')) return real(...a); if (++n === ${at}) process.kill(process.pid, 'SIGKILL'); return real(...a); }; } syncBuiltinESMExports(); await new m.InflightRegistry(${JSON.stringify(f)}).claim({ label: 'a', pid: 1, at: ${Date.now()}, ttl: ${Date.now() + 6e5}, zswap: ['c'], dust: [] }); process.stdout.write('claimed');`;
     const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' }); done = r.signal === null; if (done) assert.equal(r.stdout, 'claimed', r.stderr);
     const l = labels(f); assert.ok(l[0] === 'old' && l.length <= 2, `after ${at}: ${l}`); held += l.length - 1; const t = performance.now(), c = await new InflightRegistry(f).claim(rec('z', 'c')); assert.equal(c.length, l.length - 1, `after ${at}`); assert.ok(performance.now() - t < 2_000, `after ${at}: waited`);
   }

@@ -243,5 +243,18 @@
    }
   ],
   "with": "--devices 1 --faults io-read --at journal"
+ },
+ {
+  "id": "NB1",
+  "rule": "I535",
+  "name": "거절된 요청의 코인을 다른 호출이 쥐고 있으면 새 거래를 만듦",
+  "patches": [
+   {
+    "file": "src/guard.ts",
+    "from": "if (!r?.sent) throw heldRefused(other, was, r);",
+    "to": "if (!r?.sent) return false;"
+   }
+  ],
+  "with": "--coins --devices 1 --features call,batch,plain --faults relay-reject"
  }
 ]

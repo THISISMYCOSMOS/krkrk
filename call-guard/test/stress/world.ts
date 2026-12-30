@@ -98,7 +98,7 @@ export class Shelf {
 }
 
 /** startCallGuardNode() over real folders instead (node.ts, loaded where a story is told that says so). */
-export interface NodeSide { files(): Map<string, string>; box(b: Box): void; dead(t: Tab): void; cut(b: Box, back: number): Promise<void>; held(b: Box): string[]; leftover(b: Box, x: number): void; text(b: Box): string; over(w: World): void; open(t: Tab, opts: any, env: any): Promise<StartSession> }
+export interface NodeSide { /** coinCheck of one process. */ coins(t: Tab): any; files(): Map<string, string>; box(b: Box): void; dead(t: Tab): void; cut(b: Box, back: number): Promise<void>; held(b: Box): string[]; leftover(b: Box, x: number): void; text(b: Box): string; over(w: World): void; open(t: Tab, opts: any, env: any): Promise<StartSession> }
 export const side: { node?: NodeSide } = {};
 
 // ---------------------------------------------------------------- people, devices, tabs
@@ -178,6 +178,10 @@ export type Payer = 'pays' | 'moves' | 'sends'; export const PAYERS = ['pays', '
 export interface Said { at: number; tab: Tab; code: string; text: string; what: string }
 
 export class World {
+  /** Story.coins (Node): every guard has coinCheck, one list for each device, and the wallet of a device pays with its first coin that is free. */ coins = false;
+  coinCheck(tab: Tab): any { return this.coins && this.node ? this.node.coins(tab) : false; }
+  /** The wallet picks a coin: not one that it holds for another transaction, nor one that is spent. One whose transaction it refused it has back at once (as Lace does), also when a node has that transaction all the same. */
+  private pick(tab: Tab, id: string) { const x = this.chain.txs.get(id)!; if (!this.coins || x.coin !== undefined) return; this.chain.go(); const all = [...this.chain.txs.values()]; for (let i = 0; ; i++) { const c = `coin ${tab.box.n}.${i}`; if (all.some((y) => y.coin === c && ((y.booked && y.ttl >= now()) || (y.height !== undefined && y.status !== 'FAILURE')))) continue; x.coin = c; x.booked = true; return; } }
   start = now(); chain = new Chain(now); faults: Fault[] = []; people: Person[] = []; tabs: Tab[] = []; presses: Press[] = []; /** What is wrong with the product, in the order it was seen. */ bad: string[] = []; hits = new Map<string, number>(); /** Everything that happened, for a person who reads a red story. */ log: string[] = []; said: Said[] = []; shape = '1x1'; healed = false; order = 0; /** The next state says only what was done, so two devices that do the same come to the same state. */ alike = false; asks = 0; payments = new Map<string, Tx>(); /** See Story.payer. */ payer?: Payer; trace = !!process.env.TRACE; node?: NodeSide; files() { return this.node?.files() ?? new Map<string, string>(); } /** Every fault that really happened. */ seen = new Set<string>();
   say(s: string) { const x = `${((now() - this.start) / 1000).toFixed(1)}s ${s}`; this.log.push(x); if (this.trace) console.log('   ', x); }
   wrong(s: string) { this.say(`WRONG ${s}`); this.bad.push(s); }
@@ -202,13 +206,15 @@ export class World {
     const p = here.getStore()?.press, t: Tx = { id: hex32(), ttl: now() + tab.box.clock + ms /* (midnight-js goes by the clock of the device) */, who: `${tab.box.who.n}`, wish: p?.wish ?? '?', press: p?.n ?? -1, handed: [], relayed: [], ...x }; (t as any).made = now(); this.chain.txs.set(t.id, t); p?.txs.push(t); return t;
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
-  async hand(tab: Tab, id: string): Promise<string> {
+  async hand(tab: Tab, id: string): Promise<string> { try { return await this.handed(tab, id); } catch (e) { const x = this.chain.txs.get(id)!; x.booked = false; throw e; } }
+  private async handed(tab: Tab, id: string): Promise<string> {
     await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`);
     // I424: what another device made goes from here only when its person presses it here
     const by = this.presses[x.press]; if (by && by.tab.box !== tab.box && !this.presses.some((p) => p.tab.box === tab.box && p.wish === by.wish)) this.wrong(`${x.labels.join('+')} was made on d${by.tab.box.n}, and goes from d${tab.box.n}, where nobody pressed it`);
-    this.envelope(tab, x); this.beside(tab, x);
+    this.envelope(tab, x); this.beside(tab, x); this.anew(tab, x);
     if (this.take('submit-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('submit-lost', tab)) throw api('Disconnected', 'the connection was lost');
     for (const k in NODE) if (k !== 'node-1013' && this.take(k, tab)) { (x as any).no ??= now(); throw NODE[k](); } this.chain.go(); if (x.ttl < now()) throw NODE['node-1010']();
+    if (this.chain.taken(x)) { this.hit('node-coin', tab); (x as any).no ??= now(); throw NODE['node-1010'](); }
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
     this.chain.relay(x, 400 + (slow?.x ?? 0)); await tab.step('answered');
     if (this.take('relay-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('relay-lost', tab)) throw api('Disconnected', 'the connection was lost'); if (this.take('node-1013', tab)) throw NODE['node-1013'](); if (this.take('relay-error', tab)) throw new Error('Transaction submission failed');
@@ -218,6 +224,12 @@ export class World {
   private beside(tab: Tab, x: Tx) {
     if (this.payer === 'sends' || x.kind === 'pay' || x.at === PLAIN || x.handed.length > 1 || ![...this.seen].every((f) => /^(relay|submit|window|pool|payer|node|do-open|once$|key$|deploy$)/.test(f))) return; const mine = (t: Tx) => t.who === x.who && (t as any).boxes?.[0] === tab.box.n, at = (t: Tx) => (t as any).made ?? 0;
     for (const t of this.chain.landed((y) => y !== x && mine(y) && y.kind === x.kind && (x.kind === 'deploy' ? y.labels[0] === x.labels[0] && y.address !== x.address : y.at === x.at) && y.time! > at(x) && y.time! < now() - 12_000)) this.wrong(`${x.labels.join('+')} goes ${((now() - t.time!) / 1000).toFixed(0)} s after ${t.labels.join('+')} landed, and was made without it`);
+  }
+  /** I535: a request that the wallet said it refused, pressed again, is no new transaction while the first one can land. Asked of requests that can be compared, on one device, where nothing else has landed on that contract since, and where nothing but the wallet, the node and the pool went wrong. */
+  private anew(tab: Tab, x: Tx) {
+    const p = this.presses[x.press]; if (this.payer || !p || !['call', 'batch', 'plain'].includes(p.feature) || x.handed.length > 1 || ![...this.seen].every((f) => /^(relay|submit|window|pool|node|do-open)/.test(f))) return;
+    const y = [...this.chain.txs.values()].find((t) => t !== x && t.wish === x.wish && t.kind === 'call' && t.who === x.who && (t as any).boxes?.[0] === tab.box.n && t.handed.length && !(t as any).no && t.height === undefined && t.ttl > now()); if (!y) return;
+    if (x.at !== PLAIN && this.chain.landed((t) => t.at === x.at && t.who === x.who && t.time! > (y as any).made).length) return; this.wrong(`${x.labels.join('+')} was refused, and goes as another transaction while the first one can still land`);
   }
   /** Told by chaos.ts: at a hand-over, what the backup holds is looked at. */ envelope: (tab: Tab, x: Tx) => void = () => {};
 
@@ -236,7 +248,7 @@ export class World {
     const w = this, me = tab.box.who;
     return {
       config: { networkId: 'undeployed', ttlSeconds: 600 }, proofProvider: { proveTx: async (tx: any) => { await w.prove(tab); return tx; } },
-      walletProvider: { getCoinPublicKey: () => me.account, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: w.payer ? async (tx: any) => { const p = here.getStore()?.press as any; if (p) p.row ??= now(); /* (it may go from here on, I460: the way to stop it is to say no in that window) */ await w.window(tab); return w.paid(tab, tx); } : onlyBalances(async (tx: any) => { await w.window(tab); return tx; }) },
+      walletProvider: { getCoinPublicKey: () => me.account, getEncryptionPublicKey: () => 'e0'.repeat(32), balanceTx: w.payer ? async (tx: any) => { const p = here.getStore()?.press as any; if (p) p.row ??= now(); /* (it may go from here on, I460: the way to stop it is to say no in that window) */ await w.window(tab); w.pick(tab, tx.id); return w.paid(tab, tx); } : onlyBalances(async (tx: any) => { await w.window(tab); w.pick(tab, tx.id); return tx; }) },
       midnightProvider: { submitTx: (tx: any) => (w.payer === 'sends' && w.chain.txs.get(tx.id)!.relayed.length ? tab.do_('submit', 'look', () => tx.id) /* (the server has sent it: the app hands on its id) */ : w.hand(tab, tx.id)) },
       publicDataProvider: { queryContractState: async (address: string) => { await tab.step('query'); await wait(30); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); if (w.take('idx-never', tab)) await never(); w.chain.go(); return { contractState: { deserialize: () => ({ data: { once: new Set(w.chain.once), address } }) } }; } },
     };
@@ -253,7 +265,7 @@ export class World {
   sdk(tab: Tab) {
     const w = this;
     return {
-      era: 'v9', inspect: (tx: any) => ({ txIds: [tx.id], ttl: tx.ttl, zswap: [], dust: [] }), txBytes: (tx: any) => new TextEncoder().encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)),
+      era: 'v9', inspect: (tx: any) => { const c = w.chain.txs.get(tx.id)?.coin; return { txIds: [tx.id], ttl: tx.ttl, zswap: c ? [c] : [], dust: [] }; }, txBytes: (tx: any) => new TextEncoder().encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)),
       async createUnprovenCallTx(p: any, o: any) {
         await w.build(tab); const P = here.getStore()?.press; if (P) P.built++; const calls: [string, unknown[]][] = o.calls ? o.calls.map((c: any) => [c.circuitId ?? c.circuit, c.args ?? []]) : /\+/.test(o.circuitId) ? (o.args ?? []) .map((c: any) => [c[0], c.slice(1)]) : [[o.circuitId, o.args ?? []]], labels = calls.map(([c, a]) => `${c}(${String(a[0])})`), has = 'privateStateId' in o;
         const cur = has ? await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId) : undefined; if (has && !cur) throw Object.assign(new Error('No private state found'), { name: 'PrivateStateNotFoundError' });

@@ -4,8 +4,8 @@
 
 For a Midnight browser DApp built by following the official guide (a server, a script, CI: [START-NODE.en.md](START-NODE.en.md)). You attach one function.
 
-- **Not for yet, 1:** an app with a passphrase screen that opens the private data. There is no place for a passphrase ([what changes](START-DETAILS.en.md#an-app-with-a-passphrase-screen)).
-- **Not for yet, 2:** an app whose users already have private data from before. It is not brought over ([details](START-DETAILS.en.md#an-app-that-has-users-already)).
+- **Not for yet, 1:** an app with a passphrase screen that opens the private data ([what changes](START-DETAILS.en.md#an-app-with-a-passphrase-screen)).
+- **Not for yet, 2:** an app whose users already have private data in midnight-js's store. It is not brought over ([details, and a secret in `localStorage`](START-DETAILS.en.md#an-app-that-has-users-already)).
 
 What you get:
 
@@ -51,7 +51,7 @@ async function onNewParticipantButton() {                   // only when the per
 }
 ```
 
-**What your app already has:** `providers` (the midnight-js providers as they are. **If you wrote `balanceTx` yourself and it only pays and never sends, wrap it in `onlyBalances(…)`** (from `@proof-kit/call-guard/start`): without it a request that was cut off there is checked for about 12 minutes. Not needed when the `wallet` below pays. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `refresh()` (your app's function that reads what the page shows from the chain again; it has to end without a connection, too), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
+**What your app already has:** `providers` (the midnight-js providers as they are. **If you wrote `balanceTx` yourself and it only pays and never sends, wrap it in `onlyBalances(…)`** (from `@proof-kit/call-guard/start`): without it a request that was cut off there is checked for about 12 minutes. Not needed when the `wallet` below has `balanceUnsealedTransaction`: then it pays. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `refresh()` (your app's function that reads what the page shows from the chain again; it has to end without a connection, too), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
 
 **Call `startCallGuard` once the wallet is connected, and once in a page.** An app that connects at the press of a button, React (StrictMode), a change of account, another payer of the fee for each request: [Adding it to screens you already have](START-DETAILS.en.md#adding-it-to-screens-you-already-have). Where the send button also starts the session and `cg.recovered` has news, show it and end that press there.
 
@@ -59,7 +59,7 @@ async function onNewParticipantButton() {                   // only when the per
 
 | Name | What |
 |---|---|
-| `show(sentence)` | one sentence for the person; a new one takes the place of the last |
+| `show(sentence)` | one sentence for the person; a new one takes the place of the last. Rows that come together: keep each |
 | `show(sentence, seen)` | news of a request that was cut off, whether it landed or not. Put an "OK" button beside the sentence that takes the sentence away and calls `seen`. Newer sentences go below it. **Only two things take it away:** OK is pressed, or a new request succeeds (`ok: true`). News that went without OK comes again at the next start if it is still to be seen |
 | `backupNotice(sentence)` | the sentence beside the backup button; clear it on `undefined` |
 | `showCode(code, sentence)` | shows the sentence and the recovery code; when the person presses "I wrote it down" it **hides the code** and only then is done. The code is **on the screen only**: never in a log, never to a server. When the backup button is pressed again later, it is called once more to show the code again (nothing is asked then) |
@@ -98,7 +98,7 @@ function saveFile(file: File) {
 
 ## Backup
 
-**The first request goes out only once the backup is ready.** A contract without private data is no exception. Until then nothing is sent and `onBackupNeeded` is called. It normally comes right after the result of the press. If your app clears the screen after a result, keep this sentence and its button. If it was missed, `r.setUp()` of the result calls it once more. In a browser where the file is saved by hand, a deployment, a payment, a step or a key replacement waits for its file right before it is sent, and there is a `need.cancel`: the same backup button gives the file and it goes, and a "do not send" button that calls `need.cancel()` ends it unsent. The person does this once: press the button, write down the recovery code, enter four characters of it. With a store or a chosen folder every request is then in the backup before it goes to the wallet. With a file saved by hand an ordinary call is not (see the table). Transfers from the wallet (`cg.transfer`) and steps (`steps`) go only once a backup holds them, wherever it is. Checking or finishing a request that was sent already is never held up.
+**The first request goes out only once the backup is ready.** A contract without private data is no exception. Until then nothing is sent and `onBackupNeeded` is called. It comes right after the result of the press (`backup-first`): keep this sentence and its button, not the result's. If it was missed, `r.setUp()` of the result calls it once more. In a browser where the file is saved by hand, a deployment, a payment, a step or a key replacement waits for its file right before it is sent, and there is a `need.cancel`: the same backup button gives the file and it goes, and a "do not send" button that calls `need.cancel()` ends it unsent. The person does this once: press the button, write down the recovery code, enter four characters of it. With a store or a chosen folder every request is then in the backup before it goes to the wallet. With a file saved by hand an ordinary call is not (see the table). Transfers from the wallet (`cg.transfer`) and steps (`steps`) go only once a backup holds them, wherever it is. Checking or finishing a request that was sent already is never held up.
 
 | App and browser | Where the backup goes | Needed to bring it back |
 |---|---|---|
@@ -136,7 +136,7 @@ async function onCreateButton() {
 - Pressing again without having heard the result does not make a second contract unnoticed: nothing is sent while it is being checked, and once it is deployed the next press is stopped once and tells you that address.
 - **`join` ends with `advice.kind: 'auto'` in one case only:** the deployment of that very contract from this device is still being checked. Keep the send button off, and call `join` again when `onChange` brings its row with `deployment.onChain` true.
 - A deployment waits for the backup as well, and its address and signing key are in the backup before it goes. Where the person downloads a file, it goes only after the file that holds its address, signing key and first private data was saved. With that file and the code another device can go on, even if this one is lost right after. **What calls change after the deployment is in a file only once a new one is saved.**
-- **Give each kind of contract its own `privateStateId`.** With the same one, an earlier deployment of the other kind stops this one and that contract's address is what you get. For a contract without private data leave out `privateStateId` and `initialPrivateState` and name the kind: `kind: 'token'`. `keepAddress` (saving the address, telling others) is your app's part. More: [START-DETAILS.en.md](START-DETAILS.en.md#deploying-a-contract).
+- **Give each kind of contract its own `privateStateId`.** With the same one, an earlier deployment of the other kind stops this one and that contract's address is what you get. For a contract without private data leave out `privateStateId` and `initialPrivateState` and name the kind: `kind: 'token'`. `keepAddress` (saving the address, telling others) is your app's part. [More](START-DETAILS.en.md#deploying-a-contract).
 
 ## Limits you must know
 
