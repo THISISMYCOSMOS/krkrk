@@ -48,7 +48,7 @@ interface Mutation { id: string; name: string; inv: string; patches: Patch[]; al
 const G = 'src/guard.ts', D = 'src/core/decide.ts', RQ = 'src/core/request.ts', SI = 'start/index.ts', SA = 'start/advice.ts';
 const START_TESTS = ['test/start.unit.ts'];
 /** What start/ needs beside src/ and test/ (its docs are type-checked by its test). */
-const START_DIRS = ['start', 'vault', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md', 'docs/BACKUP-STORE.md', 'docs/BACKUP-STORE.en.md'];
+const START_DIRS = ['start', 'vault', 'support', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md', 'docs/BACKUP-STORE.md', 'docs/BACKUP-STORE.en.md'];
 /** I50: the runtime check right before the bytes go, off (else it stops the sabotage before a test does). */
 const NO_CHECK_TOLD: Patch = { file: 'src/core/invariants.ts', from: "  invariant(!m, 'I50',", to: "  invariant(!m || true, 'I50'," };
 /** I54: the runtime checks of a cancelled call, off (else they stop the sabotage before a test does). */
@@ -848,7 +848,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "      if (privateStateId === '' && made !== undefined && made !== null) throw new PrivateStateIdMissingError(circuitId); // I56\n", to: '' }] },
   { id: 'X331', name: 'I56: scope 없이 만든 같은 요청을 안 찾음', inv: 'I56/I29', tests: PLAIN_TESTS, patches: [
     { file: G, from: 'await slotOf(contractAddress, privateStateId, request, undefined)', to: 'await slotOf(contractAddress, privateStateId, request, scope)' }] },
-  { id: 'X332', name: 'I56: 자리 이름의 열쇠가 비밀번호를 친 꼴마다 다름 (NFC/NFD)', inv: 'I56', tests: PLAIN_TESTS, patches: [
+  { id: 'X332', name: 'I56: 자리 이름의 열쇠가 비밀번호를 친 꼴마다 다름 (NFC/NFD)', inv: 'I56', tests: ['test/doors.unit.ts'], patches: [
     { file: 'src/core/seal.ts', from: 'new TextEncoder().encode(passwordForm(password))', to: 'new TextEncoder().encode(password)' }] },
   { id: 'X333', name: "I56: resolve('store')가 비공개 상태 없는 호출의 값을 씀", inv: 'I56', tests: PLAIN_TESTS, patches: [
     { file: G, from: '      if (stateless(e)) throw new Error(`call-guard: this call has no private state,', to: '      if (false) throw new Error(`call-guard: this call has no private state,' }] },

@@ -94,7 +94,7 @@ export function normTxId(id: unknown): string | null {
 /**
  * I21: why a READABLE entry can never be settled by reconcile(), or null if it can. Submitted without tx ids, with
  * only non-hex ids (the indexer can't be asked), without TTL or with an unparseable TTL (never provably dropped); pre-submit
- * without an owner or a parseable updatedAt (liveness can never call it dead). The guard never writes such an entry
+ * without an owner or a parseable updatedAt (liveness calls it dead only by age, I593, I594). The guard never writes such an entry
  * (I4, I21 runtime): it comes from a damaged file or another writer. Only these, besides unreadable and foreign-network
  * entries, may leave through discard(key, { force: true, reason }).
  */

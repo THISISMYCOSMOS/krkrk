@@ -72,8 +72,7 @@ const MUTATIONS: Mutation[] = [
     "(running ??= alone(async () => {", "(running ??= (async (fn: () => Promise<Advice | null>) => fn())(async () => {"),
   one('N20', 'I225', 'node.unit', "물을 사람도 코드도 없는데 시작함", N,
     "else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode',", "else if (false) throw no('noCode',"),
-  one('N21', 'I225', 'node.unit', "비밀번호의 한글 꼴을 맞추지 않음", N,
-    "passwordForm(typed)", "typed"),
+  // (N21, the password as it was typed in start/node.ts: since I590 every door behind it takes any form; test/doors.unit.ts, SA1-SA6)
   one('N22', 'I225', 'node.unit', "쓸 수 없는 폴더를 시작할 때 말하지 않음", N,
     "catch (e: any) { throw e?.syscall === 'link' && e.code !== 'EIO' ?", "catch (e: any) { if (0) throw e?.syscall === 'link' && e.code !== 'EIO' ?"),
   one('N23', 'I226', 'journal-hold.unit', "hold() 없는 일지를 말없이 받음", I,

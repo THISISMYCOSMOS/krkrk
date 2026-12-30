@@ -502,8 +502,8 @@ assert.throws(() => createCallGuard(providers, { journal: j }), /indexerUri/); c
   const res = await g6.reconcile();
   for (const r of res) if (r.outcome !== 'pending') assert.equal(r.retryAfterMs, undefined, `${r.entry?.id}: retryAfterMs only for pending`);
   assert.ok(res.filter((r) => r.entry?.id?.startsWith('bad-ttl')).every((r) => /unparseable TTL/.test(r.detail)));
-  for (const id of ['non-hex', 'pre-no-owner']) assert.equal(before[id], 'offline', id);
-  assert.equal(before['pre-bad-time'], 'busy'); assert.equal(before['pre-live'], 'busy'); assert.equal(before.healthy, 'pending');
+  assert.equal(before['non-hex'], 'offline');
+  assert.equal(before['pre-no-owner'], 'busy', 'I594: not a TypeError called offline'); assert.equal(before['pre-bad-time'], 'busy'); assert.equal(before['pre-live'], 'busy'); assert.equal(before.healthy, 'pending');
   st.set('bad-ttl-landed', { v: 77n }); // now with a conflicting stored state as well
   console.log('ok I21 damaged entries: reconcile alone never settles them (undecidable incl. unparseable TTL, no NaN retryAfterMs / offline / busy)');
 
