@@ -379,7 +379,7 @@ const MUTATIONS: Mutation[] = [
   one('GE4', 'I496', '지원 묶음에 인덱서 주소의 로그인이 들어감', ['test/support.unit.ts'], 'support/schema.ts', "{ indexer: plainAddresses(i.network.indexer) }", "{ indexer: i.network.indexer }"),
   one('GE5', 'I496', '지원 묶음의 오류 문장에 인덱서 주소의 로그인이 들어감', ['test/support.unit.ts'], 'support/bundle.ts', "plainAddresses(String((e as Error)?.message ?? e))", "String((e as Error)?.message ?? e)"),
   one('GE6', 'I496', '따옴표가 든 비밀번호를 묶음에서 못 찾음', ['test/support.unit.ts'], 'support/schema.ts', " || text.includes(JSON.stringify(s).slice(1, -1))", ""),
-  one('GE7', 'I497', '다른 판이 쓴 일지를 비밀번호가 틀렸다고 말함', ['test/format.unit.ts a journal entry'], 'src/core/types.ts', "form = why.startsWith('codec: written')", "form = false as boolean"),
+  one('GE7', 'I497', '다른 판이 쓴 일지를 비밀번호가 틀렸다고 말함', ['test/format.unit.ts a journal entry'], 'src/core/types.ts', "form = all.includes('written by another version of call-guard') || why.startsWith('codec: written')", "form = false as boolean"),
   one('GE8', 'I432', '답 없는 데이터베이스를 두고 시크릿 창이 아닌 창에서 열라고 함', ['test/lockend.unit.ts I432'], AD, "x?.silent === true", "x?.silent === 1"),
 ];
 

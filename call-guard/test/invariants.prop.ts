@@ -210,7 +210,7 @@ await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA), ([
 await prop('I37 across eras: no drop of a submitted entry (only the already-saved delete)', fc.tuple(submittedA, postObsA, marginA), (e, o, m) => {
   const d = decide(e, o, m);
   if (!acrossEras(e, o) || d.action !== 'delete') return;
-  assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e), JSON.stringify({ e, o, d }));
+  assert.ok(o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e, o as any), JSON.stringify({ e, o, d }));
   assert.notEqual(d.outcome, 'dropped');
 });
 // ... and that is the only difference: the decision within the entry's own era, unless that one is a drop; a drop becomes
