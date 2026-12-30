@@ -406,6 +406,11 @@
 | I535 | 거절된 요청의 거래를 이어 갈 수 있는데 지금 못 보내면, 새 거래를 만들지 않고 붙잡아요 **(새로, 0.2.0)** |
 | I536 | 요금을 내는 쪽이 누름이 끝난 뒤에 "모자라요"라고 해도 다음 누름은 바로 가요 **(새로, 0.2.0)** |
 | I537 | `identity()`가 없는 체인 읽기에서도 코인은 체인 시각으로만 풀려요 **(새로, 0.2.0, Node)** |
+| I540 | 같은 글자는 어느 유니코드 꼴(NFC·NFD)로 와도 한 요청이에요. 회로에는 받은 그대로 가요 **(새로, 0.2.0)** |
+| I541 | 거절된 요청이 체인에 보일 때만 "둘 다 들어갔을 수 있어요"라고 해요 **(새로, 0.2.0)** |
+| I542 | 거절된 요청을 지금 잠깐 못 이으면 곧 다시 누르라고 하고, 앞 넘김의 거절은 뒤 넘김의 코인을 풀지 않아요 **(새로, 0.2.0)** |
+| I543 | 다른 판이 적은 항목은 다른 판의 것이라고 하고, 지우라고 하지 않아요 **(새로, 0.2.0)** |
+| I544 | 다른 pid 공간에 있는 주인은 "모름"이지 "죽음"이 아니에요 **(새로, 0.2.0, Node)** |
 | I510 | 요금을 내는 쪽이 유효 시간을 줄여서 준 거래도 바이트를 적고, 그 바이트의 시간까지 같은 바이트를 이어 보내요 **(새로, 0.2.0)** |
 | I480 | `join({ signingKey })`로 준 관리 서명 키는 저장되고 백업에 들어가요. 계약이 받는 키를 안 받는 키로 덮지 않아요 **(새로, 0.2.0, 시작 길)** |
 | I521 | 키 하나와 서명 하나로 관리하는 계약의 키만 바꿔요. 아니면 지갑에 묻기 전에 그렇게 말하고 끝나요 **(새로, 0.2.0, 시작 길)** |
@@ -423,7 +428,7 @@
 
 - **형식:** `d = decide(e, o, m)`이고 `d.action = delete ⇒`
   - `pre(e) ∧ ¬o.ownerAlive` (노드에 넘기기 전에 주인이 죽음), 또는
-  - `o.chain.ok ∧ found.status = SucceedEntirely ∧ o.storedHash = e.nextHash ∧ e.passedBy = ⊥ ∧ e.passedRefused = ⊥` (이미 저장됨; S8: 거절된 호출과 그것을 지나간 호출은 빼요, I35 8), 또는
+  - `o.chain.ok ∧ found.status = SucceedEntirely ∧ o.storedHash = e.nextHash ∧ e.passedBy = ⊥ ∧ (e.passedRefused = ⊥ ∨ ¬o.pastLanded)` (이미 저장됨; I541; S8: 거절된 호출과 그것을 지나간 호출은 빼요, I35 8), 또는
   - `o.chain.ok ∧ found = null ∧ o.chain.answer.time > e.ttl + m` (명시적 빈 답, 체인 시간 기준), 또는
   - `o.chain.ok ∧ found.status = FailEntirely ∧ o.chain.answer.time > e.ttl + m`.
   - `callTx` 안에서 노드가 무효로 거절(`isNodeRejection`)하면: **지우지 않고** 전송 오류와 똑같이 체인으로 정해요(TTL+여유 전 `pending`, 그 뒤 명시적 빈 답이면 `dropped`).
@@ -442,7 +447,7 @@
 
 ### I2. 시작 때와 다른 저장 상태를 덮어쓰지 않아요
 
-- **형식:** `d.action = save ⇒ o.storedHash = e.prevHash ∧ o.storedHash ≠ e.nextHash ∧ e.passedBy = ⊥`. 그리고 `outcome = conflict ⇔ (체인 답 있음, 같은 망, found = SucceedEntirely) ∧ ¬(o.storedHash = e.nextHash ? touched(e) = 거짓 : o.storedHash = e.prevHash ∧ e.passedBy = ⊥)`, `touched(e) = e.passedBy ≠ ⊥ ∨ e.passedRefused ≠ ∅`. S8 전에는 `o.storedHash ∉ {e.prevHash, e.nextHash}`였어요. 더한 `conflict`는 `reason: 'double-landing'`이에요(I35 8).
+- **형식:** `d.action = save ⇒ o.storedHash = e.prevHash ∧ o.storedHash ≠ e.nextHash ∧ e.passedBy = ⊥`. 그리고 `outcome = conflict ⇔ (체인 답 있음, 같은 망, found = SucceedEntirely) ∧ ¬(o.storedHash = e.nextHash ? touched(e) = 거짓 : o.storedHash = e.prevHash ∧ e.passedBy = ⊥)`, `touched(e) = e.passedBy ≠ ⊥ ∨ (e.passedRefused ≠ ∅ ∧ o.pastLanded)`(I541). S8 전에는 `o.storedHash ∉ {e.prevHash, e.nextHash}`였어요. 더한 `conflict`는 `reason: 'double-landing'`이에요(I35 8).
 - **왜:** 그 사이 앱이나 다른 기기가 쓴 상태를 지우면, 그 변경을 잃어요.
 - **지키는 곳:** `src/core/decide.ts:61-63`. 저장 상태는 체인이 SucceedEntirely일 때 판정 직전에 읽어요(`src/guard.ts:172`).
 - **검사:** prop `I2/I8 save only on SucceedEntirely and only over prevHash`; runtime `checkDecision`; model은 앱이 직접 상태를 쓰는 단계(`external`)를 섞고, 저장소 `set`마다 "덮어쓰는 값 = 이 후보가 만들어진 바탕"을 봐요.
@@ -790,7 +795,7 @@
   5. 거절로 읽는 것은 `type: 'DAppConnectorAPIError'`이고 `code`가 `Rejected`·`PermissionRejected`인 오류, 또는 앱의 `NotSentError`뿐이에요. `type` 없는 `Rejected`는 모호한 쪽(`CallNotStoredError`, `cause` 있음)이에요.
   6. 다른 원장 시대로 적힌 거절된 항목은 옆으로 옮기지 않아요. 그 시대의 거래를 못 보는 인덱서의 빈 답은 증명이 아니라서예요(I37): 다음 호출은 `PendingCallError`로 기다려요(모델이 찾은 반례, seed -1658283551).
   7. 노드 거절이라는 말(`isNodeRejection`, 오류 문장에만 씀)은 "Invalid Transaction" 또는 `1010:` 꼴의 코드이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect)이 없을 때만이에요. 찾은 구멍: "request timed out after 1010 ms"를 노드 거절로 읽어 (지금은 없앤 `fastDrop`에서) 착지한 호출을 지웠어요.
-  8. **이중 착지는 조용히 지나가지 않아요(`double-landing`).** 찾은 구멍(S8 인수 탐침 2, REPORT `s4-refusal-shapes` 다시 돌림): 거절된 호출 R이 실은 넘겨졌고, 다음 호출 N이 R을 지나 나간 뒤 R이 착지했어요. 두 후보가 같으면(`{votes: 1}`) 나중에 정리되는 쪽이 저장값을 자기 후보로 읽어 "이미 저장됨"으로 지웠어요: 체인 2번, 기기 1번, 아무도 모름(탐침 2: `reconcile` → `stored(refused call)/removed`). 반대 순서(R이 먼저 저장, 그 뒤 N이 같은 후보로 착지)도 같았어요. 고른 동작: N의 바이트가 나가기 직전(`recheckAside` 뒤, `callTx`) 또는 `open()`이 돌려주기 전에, 아직 열린 옆의 거절된 항목마다 `passedBy: N.id`를 적고(`markPassed`), N은 그 id들을 `passedRefused`로 `submitting` 쓰기에 같이 적어요(`open()`은 그 뒤 한 번 더 써요). 둘 다 바이트가 나가기 전에 지속돼요. 판정(`decide`): `SucceedEntirely`일 때 `passedBy`가 있는 항목은 저장값이 후보든 시작 상태든 혼자 저장하거나 지우지 않고, `passedRefused`가 있는 항목은 "이미 저장됨"을 믿지 않아요. 둘 다 `conflict`, `reason: 'double-landing'`이고 사람이 `resolve`로 기기가 무엇을 가질지 정해요(`checkSeen`도 이 경우를 사람 몫으로 봐요). 쓰기가 실패하면 보내지 않아요(`NotSentError`; `open()`이면 자기 항목을 지우고 "do not submit"). 같은 까닭으로 자리 항목을 다시 보내기(I47) 전에 옆의 거절된 항목을 체인에 물어, 착지로 보이거나 물을 수 없으면 다시 보내지 않아요(`asideStops`). **대가:** 거절된 호출을 지나간 호출이 저장한 뒤 항목 지우기에 실패하면, 다음 정리의 "이미 저장됨"도 사람 몫이 돼요(드문 이중 고장에서 사람 한 번; 30000개 모델이 이 꼴을 찾아 P-intent 고정 예로 넣음). `open({ phase: 'submitted' })`(다른 기기에서 이미 보낸 호출을 옮겨 옴, B7)도 옆의 거절된 호출을 같은 방법으로 표시해요. 표시하지 못하면 자기 항목을 지우고 `NotSentError`예요. 지나간 표시가 있는 호출이 들어갔는데 저장값이 후보도 바탕도 아니면, 그 옆의 거절된 호출이 먼저 저장된 것일 수 있어서 역시 `double-landing`이에요.
+  8. **이중 착지는 조용히 지나가지 않아요(`double-landing`).** 찾은 구멍(S8 인수 탐침 2, REPORT `s4-refusal-shapes` 다시 돌림): 거절된 호출 R이 실은 넘겨졌고, 다음 호출 N이 R을 지나 나간 뒤 R이 착지했어요. 두 후보가 같으면(`{votes: 1}`) 나중에 정리되는 쪽이 저장값을 자기 후보로 읽어 "이미 저장됨"으로 지웠어요: 체인 2번, 기기 1번, 아무도 모름(탐침 2: `reconcile` → `stored(refused call)/removed`). 반대 순서(R이 먼저 저장, 그 뒤 N이 같은 후보로 착지)도 같았어요. 고른 동작: N의 바이트가 나가기 직전(`recheckAside` 뒤, `callTx`) 또는 `open()`이 돌려주기 전에, 아직 열린 옆의 거절된 항목마다 `passedBy: N.id`를 적고(`markPassed`), N은 그 id들을 `passedRefused`로 `submitting` 쓰기에 같이 적어요(`open()`은 그 뒤 한 번 더 써요). 둘 다 바이트가 나가기 전에 지속돼요. 판정(`decide`): `SucceedEntirely`일 때 `passedBy`가 있는 항목은 저장값이 후보든 시작 상태든 혼자 저장하거나 지우지 않고, `passedRefused`가 있는 항목은 "이미 저장됨"을 믿지 않아요. 둘 다 `conflict`, `reason: 'double-landing'`이고 사람이 `resolve`로 기기가 무엇을 가질지 정해요(`checkSeen`도 이 경우를 사람 몫으로 봐요). 쓰기가 실패하면 보내지 않아요(`NotSentError`; `open()`이면 자기 항목을 지우고 "do not submit"). 같은 까닭으로 자리 항목을 다시 보내기(I47) 전에 옆의 거절된 항목을 체인에 물어, 착지로 보이거나 물을 수 없으면 다시 보내지 않아요(`asideStops`). **대가:** 거절된 호출을 지나간 호출이 저장한 뒤 항목 지우기에 실패하면, 다음 정리의 "이미 저장됨"도 사람 몫이 돼요(드문 이중 고장에서 사람 한 번; 30000개 모델이 이 꼴을 찾아 P-intent 고정 예로 넣음). `open({ phase: 'submitted' })`(다른 기기에서 이미 보낸 호출을 옮겨 옴, B7)도 옆의 거절된 호출을 같은 방법으로 표시해요. 표시하지 못하면 자기 항목을 지우고 `NotSentError`예요. 지나간 표시가 있는 호출이 들어갔는데 저장값이 후보도 바탕도 아니면, 그 옆의 거절된 호출이 먼저 저장된 것일 수 있어서 역시 `double-landing`이에요. **I541에서 좁힘:** `passedRefused`가 있는 항목이 "이미 저장됨"을 믿지 않는 것은 그 거절된 호출이 체인에 보일 때뿐이에요. 위의 **대가**도 그때만이에요.
   - **RC3 #3(0.1.1-rc3, ACCEPTANCE-RC3 #3): 거절은 "안 보냄"이 아니에요.** 찾은 구멍: 바이트를 넘긴 뒤 거절이라 답한 지갑의 호출이 체인에 있는데도 `wasNotSent(e) = true`였어요(인수 시험 d1 40/40, s4 20/20). README의 규칙("`wasNotSent`면 새 요청")대로 다른 길(다른 기기, 다른 일지, guard 밖)로 다시 보내면 두 번 착지해요. 고른 동작: `WalletRefusedError`는 `NotSentError`의 하위가 아니에요. `wasNotSent`는 거짓이고, 새 판별 `wasRefused(e)`가 참이에요(`Symbol.for('call-guard.refused')` 표식). flow·ui·start는 `wasRefused`로 갈라요. `RefusedCallLandedError`는 그대로 `wasNotSent` 참이에요(**이** 호출은 안 보냈으니까요). 회귀 시험: unit `calltx.unit.ts` "I35/F1+S8 wallet refused (3 kinds …): … wasRefused true, wasNotSent false", model(`wasNotSent`면 `submitTx`가 불린 적 없음, 예외 없음), `ui/core.prop.ts` P4, `flow.run.ts`·`flow.table.ts`; 변이 X113, flow F25.
   - **RC3 #1(0.1.1-rc3, ACCEPTANCE-RC3 #1): 거절됐다던 호출이 들어간 사실은 조용히 사라지지 않아요.** 찾은 구멍: 거절됐다던 호출 R이 뒤늦게 착지하면 `watch()`·`reconcile()`이 저장하고 항목을 지웠어요. 화면이 그 결과를 받지 않았거나(START.md의 최소 예제는 `onChange`가 없음) 새로고침했으면, "거절"만 본 사람이 다시 눌러 둘 다 착지했어요(시작 길 20/20, devnet 3/3: 체인 +2, 기기 +2). 고른 동작: 착지를 저장한 뒤에도 항목을 지우지 않고 `landed`(시각)를 적어 **표시**로 남겨요(`reason: 'refused-landed'`, `journal: 'kept'`). 표시는 다시 체인에 묻지 않고(이미 정리됨), 다시 보내지 않고(I47), 옮기지도 않아요. 없어지는 길은 둘뿐이에요:
     - 다음 `callTx`·`open()`: 아무것도 짓거나 보내기 전에 표시를 지우고 `RefusedCallLandedError`를 던져요. **한 번**이에요(그다음 누름은 새 요청). 지우기는 자리의 잠금 아래에서 id를 확인하고 하니, 두 탭이 함께 눌러도 하나만 이 오류를 받고 다른 하나는 `PendingCallError`(잠금)이거나 그 뒤의 새 요청이에요. 지우지 못하면(쓰기 오류) 그래도 던지고, 표시가 남아 다음에 또 알려요(두 번 보내기보다 두 번 알리기).
@@ -3124,6 +3129,35 @@
 
 - **형식:** 체인 읽기에 `identity()`가 없음 ⇒ `claim`의 `at`은 `observe()`가 답한 머리의 시각. 답이 없으면 0(풀린 코인 없음).
 - **지키는 곳:** `src/guard.ts` `seenTime`. **검사:** `inflight.unit.ts` I537; 변이 NB4.
+
+### I540. 글자의 두 꼴 (새로, 0.2.0)
+
+- **형식:** 두 요청의 회로와 인자(또는 `requestId`)가 모든 글자를 NFC로 바꿨을 때 같음 ⇒ 같은 요청(지문, 자리, `patchState` 비교). `paymentId`, `steps()`의 이름, 단계 이름도 같아요. 객체의 두 키가 꼴만 다르면 그 객체의 키는 받은 그대로 봐요. 바이트 배열은 바이트로만 봐요. NFKC로만 같은 글자(`①`과 `1`)는 다른 요청이에요.
+- **안 바뀌는 것:** 회로, `patchState`, 증명에 가는 값은 앱이 준 그대로예요.
+- **전 판의 기록:** 항목은 받은 꼴과 NFD의 지문으로도 찾고, 결제와 단계의 기록은 있던 자리에서 이어 가요(끝난 것, 더 나아간 것이 먼저).
+- **지키는 곳:** `src/core/request.ts` `requestOf`, `sameRequest`, `spellings`, `src/guard.ts` `canTakeBack`, `start/transfer.ts`·`start/steps.ts` `placeOf`. **검사:** `identity.unit.ts` I540, `inflight.unit.ts` I540; 이야기 F57–F59, `Story.typed`; 변이 PA1–PA5.
+
+### I541. "둘 다"는 체인이 보인 때만 (새로, 0.2.0)
+
+- **형식:** 들어간 항목 N의 `passedRefused`에 있고 `N.passedBy = ⊥`, 저장된 값 = N의 후보일 때: `double-landing` ⇔ 그 가운데 하나가 체인에 보이거나(`pastLanded`), 들어간 것으로 이미 말한 것. 아니면 `stored`(이미 저장됨).
+- **왜:** 거절된 요청 R은 N의 바이트가 나가기 전에 `passedBy`가 적혀서 혼자 저장되지 않아요. 그러니 저장된 값이 N의 후보인 것은 N이 저장했거나 회로가 상태를 안 바꾼 것이에요. R이 나중에 보이면 R의 항목이 말해요.
+- **지키는 곳:** `src/guard.ts` `pastLanded`, `src/core/decide.ts`, `src/core/invariants.ts` `checkDecision`·`checkSeen`. **검사:** `identity.unit.ts` I541, `calltx.unit.ts` S8, `invariants.prop.ts`; 이야기 F60·F61, `Story.same`; 변이 PA6–PA8.
+
+### I542. 지금 잠깐 못 잇는 거절된 요청 (새로, 0.2.0)
+
+- **형식:** `refused-until-ttl` ∧ 같은 요청 ∧ 지갑이 바이트를 가져간 적 없음(`wasTaken` 거짓) ⇒ 문장은 `refusedNotOnNow`, `sendAgain: true`. `k`번째 넘김의 거절은 `resent > k`인 항목의 코인을 풀지 않아요.
+- **지키는 곳:** `start/advice.ts`, `src/guard.ts` `lateAnswer`. **검사:** `identity.unit.ts` I542, `inflight.unit.ts` I542; 변이 PA9–PA10.
+
+### I543. 다른 판이 적은 항목 (새로, 0.2.0)
+
+- **형식:** 비밀번호로 열렸는데 모르는 꼴 ⇒ "written by another version". 봉투의 판이나 `kdf`·`it`가 다름 ⇒ "is in an envelope of another version"이고 비밀번호가 맞는지는 모른다고 해요. 둘 다 `discard()`하지 말라고 해요. 목록을 거쳐 온 오류도 같아요. 그 밖은 전처럼 "wrong password or damaged file".
+- **지키는 곳:** `src/core/types.ts` `JournalUnreadableError`, `src/core/seal.ts`. **검사:** `identity.unit.ts` I543, `journal.unit.ts`; 변이 PA11.
+
+### I544. 다른 pid 공간의 주인 (새로, 0.2.0, Node)
+
+- **형식:** 기록의 `space`(Linux `/proc/self/ns/pid`)가 있고 이 프로세스의 것과 다름 ⇒ `ownerState = 'unknown'`. 그런 잠금은 시간이 지나야 깨져요(`hold` 30분, 작업 잠금 30초). `space`가 없는 기록은 전과 같아요.
+- **남은 틈:** 컴퓨터 이름도 pid 공간의 번호도 같은 두 컴퓨터는 못 나눠요. 한 폴더를 두 컴퓨터가 쓰는 것은 지원하지 않아요(LIMITS 16).
+- **지키는 곳:** `src/lock/owner.ts` `thisOwner`, `ownerState`. **검사:** `identity.unit.ts` I544; 변이 PA12.
 
 ## 조건별 검사 대응표 (C-A2, 2026-12-20 T10, F2에 I26, rc4에 I27 더함; 0.1.1-rc1에 I28–I36 더함; B 묶음에 I37 더함; G 고침에 I38–I46 더함)
 

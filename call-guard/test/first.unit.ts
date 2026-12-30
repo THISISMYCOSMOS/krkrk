@@ -21,6 +21,7 @@ const TABLE: Record<string, First | 'again'> = {
   'changed-elsewhere': 'again', // VaultRaceError: the next call reads the value anew
   cancelled: 'person',
   'storage-full/fullNotSent': 'space',
+  'previous-call-open/refusedNotOnNow': 'again', // (I542: the same transaction is sent on)
   'previous-done': 'again', // (a row of onChange)
   // of the wallet
   'wallet-refused': 'wallet', 'wallet-refused/notApproved': 'wallet', 'wallet-refused/handOverRefused': 'wallet', 'wallet-refused/refusedOrStopped': 'wallet', 'wallet-locked/lockedNotSent': 'wallet', 'wallet-locked/lockedRefused': 'wallet', 'not-enough-funds/fundsRefused': 'wallet',

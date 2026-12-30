@@ -32,7 +32,7 @@ const MUTATIONS: Mutation[] = [
   one('R1', 'I230', 'given.unit I230', "요청 이름을 무시하고 인자로 같은 요청인지 봄", Q,
     "if (requestId !== undefined) return", "if (false && requestId !== undefined) return"),
   one('R2', 'I230', 'given.unit name', "요청 이름과 같은 글자의 인자를 같은 요청으로 봄", Q,
-    "text: `#${text([circuitId, requestId.normalize('NFC')], new Set())}`", "text: `${text([circuitId, requestId.normalize('NFC')], new Set())}`"),
+    "text: `#${text([circuitId, requestId], new Set(), NFC)}`", "text: `${text([circuitId, requestId], new Set(), NFC)}`"),
   one('R3', 'I230', 'given.unit moment', "개인 상태 없는 요청의 자리를 인자로 정함", G,
     "requestOf(options.circuitId, options.args, options.requestId), scope)", "requestOf(options.circuitId, options.args), scope)"),
   one('R4', 'I230', 'given.unit steps', "단계의 요청 이름을 다른 기기에서 온 요청과 견주지 않음", S,
@@ -46,7 +46,7 @@ const MUTATIONS: Mutation[] = [
   one('P3', 'I231', 'given.unit I231', "두 번 돌리면 달라지는 patchState를 받음", P,
     "if (stateHash(await run(next)) !== stateHash(next))", "if (false)"),
   one('P4', 'I231', 'takeback.unit', "다른 입력으로 다시 누른 요청에 옛 거래를 그대로 보냄", G,
-    "return !past.patch || stateHash(", "return true || stateHash("),
+    "return stateHash(with_) === st.hash || ", "return true || "),
   one('P5', 'I231', 'takeback.unit', "저장된 값을 그대로 건네, 앱이 고치면 저장된 것도 바뀜", P,
     "r = await patch(decode(encode(x)));", "r = await patch(x);"),
   { id: 'P6', rule: 'I231', name: "잠금을 잃은 뒤에도 patchState의 결과를 씀", tests: ['test/invariants.prop.ts'], patches: [

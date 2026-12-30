@@ -172,7 +172,7 @@ const MUTATIONS: Mutation[] = [
   one('K94', 'I199', 'open()이 기다린 뒤 계정을 다시 묻지 않음', CORE, G, "const now = await scopeHere('right before the app sends', 'hand-over'); if (!now.ok)", "const now = await scopeHere('right before the app sends', 'hand-over'); if (false as boolean)"),
   one('K95', 'I199', '붙들릴 때마다 끝없이 다시 봄', CORE, G, "for (let again = 3; ; again--) {", "for (let again = 3; ; again += 0) {"),
   // the coin of a call that may still land
-  one('K96', 'coinCheck', '거절된 호출의 코인을 놓지 않음', CORE, G, "if (no) await freeCoins(e.id);\n", ""),
+  one('K96', 'coinCheck', '거절된 호출의 코인을 놓지 않음', CORE, G, "if (no && await journal.get(e.key).then((x) => x?.id !== e.id || (x.resent ?? 0) <= nth, () => false)) await freeCoins(e.id);", ""),
   one('K97', 'coinCheck', '아직 앉을 수 있는 호출의 코인을 놓음', CORE, G, "if (over || (answered && !answered.ok", "if (!over || (answered && !answered.ok"),
   // I314: the browser closed the journal's connection
   one('K98', 'I314', '닫힌 연결을 다시 열지 않음', CORE, IDB, "if ((err as Error)?.name !== 'InvalidStateError') throw err;", "throw err;"),

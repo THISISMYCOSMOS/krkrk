@@ -22,7 +22,7 @@
 | `privateStateId` | `string` | reserved | 비공개 상태 id. **빈 문자열이면 비공개 상태가 없는 호출이에요(I56, X2).** 그때 `prevHash`와 `nextHash`는 둘 다 `stateHash(undefined)`이고 `nextPrivateState`는 없어요. |
 | `circuitId` | `string` | reserved | 호출한 회로 이름. 오류 문구와 로그에만 써요. |
 | `phase` | `Phase` | reserved부터 단계마다 | `reserved`·`built`·`submitting`·`submitted` 중 하나. 뒤로 가지 않아요(3절). |
-| `owner` | `Owner` | reserved | 이 호출을 돌리는 쪽. `{ pid, host, run, start?, thread? }`. `start`는 프로세스가 시작한 시각, `thread`는 스레드예요(0.2.0부터, I221. 옛 항목에는 없고 그때는 예전 규칙대로 봐요). 제출 전 단계에서 "주인이 살아 있나"를 볼 때만 써요. |
+| `owner` | `Owner` | reserved | 이 호출을 돌리는 쪽. `{ pid, host, run, start?, thread?, space? }`. `start`는 프로세스가 시작한 시각, `thread`는 스레드, `space`는 pid 공간이에요(Linux, I544. 다르면 살았는지 모른다고 봐요) (0.2.0부터, I221. 옛 항목에는 없고 그때는 예전 규칙대로 봐요). 제출 전 단계에서 "주인이 살아 있나"를 볼 때만 써요. |
 | `prevHash` | `string?` | built | 호출을 시작할 때 저장돼 있던 비공개 상태의 해시(`stateHash`). 저장 상태가 이것과 다르면 덮어쓰지 않아요(`conflict`). |
 | `nextHash` | `string?` | built | `nextPrivateState`의 해시. 저장 상태가 이미 이것이면 "이미 저장됨"으로 보고 끝내요. |
 | `nextPrivateState` | `unknown?` | built | 거래가 들어가면 저장소에 넣을 새 비공개 상태 자체. 증명 **전에** 적어요. 밖으로 내보내는 사본에서는 빠져요(4절). |
@@ -108,7 +108,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 |---|---|
 | `v` | 봉투 버전. 지금은 `3`. 읽을 때 `3`이 아니면 "unsupported journal envelope"로 실패하고, 그 항목은 `unreadable`이 돼요. |
 | `kdf` | 키 유도 방식 이름. 늘 `"pbkdf2-sha256"`. 다른 이름이면 열어 보지 않고 "unsupported journal envelope"로 실패해요(`unreadable`, 항목은 그대로). |
-| `it` | PBKDF2 반복 횟수. 쓸 때 `PBKDF2_ITERATIONS`(600,000)를 적어요. 읽을 때는 저장소가 만들 때 유도한 키를 쓰니, 이 값이 양의 정수가 아니거나 600,000이 아니면 "unsupported journal envelope"로 실패해요(틀린 비밀번호로 보이지 않게). |
+| `it` | PBKDF2 반복 횟수. 쓸 때 `PBKDF2_ITERATIONS`(600,000)를 적어요. 읽을 때는 저장소가 만들 때 유도한 키를 쓰니, 600,000이 아니면 "unsupported journal envelope"로, 양의 정수가 아니면 손상된 봉투로 실패해요(틀린 비밀번호로 보이지 않게). |
 | `iv` | AES-GCM 초기화 벡터. 쓸 때마다 새 난수 12바이트. |
 | `data` | AES-256-GCM 암호문과 태그를 이어 붙여 base64로 적은 것. |
 
@@ -130,7 +130,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `<dir>/salt` | 소금(32바이트, 16진수 문자열). 처음 열 때 한 번만 만들어요: 임시 파일에 쓰고 fsync → `link()` → 폴더 fsync. 다른 프로세스가 반쯤 쓴(빈) 소금을 읽는 순간이 없어요. |
 | `<dir>/<key>.entry` | 항목 하나의 봉투. 보이는 순간 언제나 내용이 다 들어 있어요(아래 `create()`). |
 | `<dir>/<key>.entry.<uuid>.tmp` | `create()`·`put()` 도중에만 있는 임시 파일. |
-| `<dir>/<key>.lock` | `put()`·`remove()`가 몇 밀리초 잡는 키별 작업 잠금. 내용은 `{pid, host, run, start, thread, at, n}` JSON이고, 역시 임시 파일 + `link()`로 만들어요. |
+| `<dir>/<key>.lock` | `put()`·`remove()`가 몇 밀리초 잡는 키별 작업 잠금. 내용은 `{pid, host, run, start, thread, space, at, n}` JSON이고, 역시 임시 파일 + `link()`로 만들어요. |
 | `<dir>/<잠금 이름>.<n>.brk` | 잠금 파일의 내용을 바꾸거나 깰 권리(I220). 내용마다 하나만 만들 수 있고, 몇 밀리초 뒤 없어져요. |
 | `<dir>/<key>.hold` | guard가 그 비공개 상태를 읽고 짓고 넘기고 정리하고 쓰는 동안 잡는 키별 프로세스 간 잠금(I18). 지갑의 답과 블록을 기다리는 동안은 놓아요(R5, I49). 내용 형식은 `.lock`과 같아요. |
 | `<dir>/<key>.call.hold` | 호출 잠금(`callLockOf(key)`, R5): `callTx`·`open()`이 시작부터 끝까지 잡아요. 항목이 아니에요. |
@@ -185,7 +185,7 @@ reserved ──▶ built ──▶ submitting ──▶ submitted ──▶ (판
 | `privateStateId` | 있음(비공개 상태가 없는 호출은 빈 문자열) | 예 |
 | `circuitId` | 있음 | 예 |
 | `phase` | 있음 | 예 |
-| `owner` (`pid`, `host`, `run`, 선택 `start`·`thread`) | 있음 | 예(얼린 복사본) |
+| `owner` (`pid`, `host`, `run`, 선택 `start`·`thread`·`space`) | 있음 | 예(얼린 복사본) |
 | `prevHash` | 있음 | 예 |
 | `nextHash` | 있음 | 예 |
 | `nextPrivateState` | 있음 | **아니요**(I25) |

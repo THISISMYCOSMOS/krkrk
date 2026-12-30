@@ -96,6 +96,7 @@ if (r.ok) show(r.result.result);   // 회로마다 돌려준 값, 순서대로
 - **순서대로 반영돼요.** midnight-js 6.0.0의 `withContractScopedTransaction`은 호출 순서를 무작위로 섞어서, 뒤 호출이 앞 호출의 값을 읽으면 노드가 거절하기도 해요(midnight-js#1772). `batch()`는 증명하기 전에 순서를 바로잡아요.
 - 인자는 미리 다 줘야 해요. 앞 호출이 돌려준 값을 뒤 호출의 인자로 쓸 수 없어요.
 - 같은 요청은 회로와 인자가 순서까지 같은 묶음이에요. `batch()`로 보낸 것과 `callTx`로 하나씩 보낸 것은 서로 다른 요청이에요.
+- 글자는 유니코드 꼴(NFC·NFD)이 달라도 같은 요청이고, 회로에는 준 그대로 가요(I540). `paymentId`와 `steps()`의 이름도 그래요. 글자로 만든 바이트(예: 비밀번호의 해시인 `Bytes<32>`)는 우리가 볼 수 없으니, 바이트로 만들기 전에 `.normalize('NFC')`를 하세요.
 - 따로 실패할 수 있는 호출(`kernel.checkpoint()`가 있거나 일이 많은 회로)이 들어 있으면 보내지 않아요(`app-bug`). 하나씩 보내세요.
 - `once()`를 쓰는 회로는 넣을 수 없어요.
 - `withContractScopedTransaction`을 직접 부르면 보호가 없어요.

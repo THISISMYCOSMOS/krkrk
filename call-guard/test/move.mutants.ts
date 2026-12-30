@@ -104,7 +104,7 @@ const MUTATIONS: Mutation[] = [
   one('M51', 'I188', "거절된 것을 기록에 옮기지 않음", S,
     "if (r && !x && run.privateStateId === undefined) await fill(me).catch(() => {});", "if (false) await handing(me);"),
   one('M52', 'I191', "끝난 단계가 목록과 달라도 차례로 이어 함", S,
-    "!run.done.some((x, i) => i < names.length && x.step !== undefined && x.step !== names[i])", "true"),
+    "!run.done.some((x, i) => i < names.length && x.step !== undefined && !sameName(x.step, names[i]))", "true"),
   one('M53', 'I188', "두 탭이 함께 이어 함", S,
     "      if (!lock) {", "      if (false) {"),
   one('M54', 'I187', "단계의 호출을 한 줄 더 말함", S,

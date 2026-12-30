@@ -96,6 +96,7 @@ if (r.ok) show(r.result.result);   // what each circuit returned, in order
 - **It lands in this order.** `withContractScopedTransaction` of midnight-js 6.0.0 puts the calls in a random order, so the node can refuse a call that reads what the one before it wrote (midnight-js#1772). `batch()` puts them in order before anything is proved.
 - All arguments are given up front: a call cannot take what an earlier one of the batch returned.
 - The same request is the same circuits with the same arguments in the same order. A batch and the same calls sent one by one with `callTx` are different requests.
+- A text is the same request in either Unicode form (NFC, NFD), and the circuit gets it as you gave it (I540). The same holds for `paymentId` and the names in `steps()`. Bytes made from a text (say a `Bytes<32>` that is the hash of a password) cannot be seen by us: call `.normalize('NFC')` before you make them.
 - A batch with a call that can fail by itself (`kernel.checkpoint()`, or a circuit with a lot of work) is not sent (`app-bug`). Send those one at a time.
 - A circuit that uses `once()` cannot be in a batch.
 - Calling `withContractScopedTransaction` directly is not guarded.

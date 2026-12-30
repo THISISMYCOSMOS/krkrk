@@ -220,7 +220,7 @@ const MUTATIONS: Mutation[] = [
     // 0.1.1-rc1 (FABLE-81654d1 I32 조임): checkSeen in resolve also gets the chain status
     alt: [[
       { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
-      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s, both);\n", to: '' },
       { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
       { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
       { file: G, from: "      checkSeen(e, undefined, { id: seenId }, 'discard');\n", to: '' },
@@ -228,7 +228,7 @@ const MUTATIONS: Mutation[] = [
       // 0.1.1-rc2 (FABLE-REVIEW-G): discard's checkSeen gets the optional storedHash (and the force path checks I38 after it)
       [
       { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
-      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s, both);\n", to: '' },
       { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
       { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
       { file: G, from: "      checkSeen(e, shownNow, seenNow, 'discard');\n", to: '' },
@@ -236,7 +236,7 @@ const MUTATIONS: Mutation[] = [
       // S7 (2026-12-21): discard() has a second foreign branch (another instance of the network, I14 / B1)
       [
       { file: G, from: '    if (!e || e.id !== seen.id) throw new StaleDecisionError(key, seen,', to: '    if (!e) throw new StaleDecisionError(key, seen,' },
-      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' },
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s, both);\n", to: '' },
       { file: G, from: '    if (seenId === undefined) throw new StaleDecisionError(key, {}, { id: e.id },', to: '    if (false) throw new StaleDecisionError(key, {}, { id: e.id },' },
       { file: G, from: '    if (e.id !== seenId) throw new StaleDecisionError(key, { id: seenId },', to: '    if (false) throw new StaleDecisionError(key, { id: seenId },' },
       { file: G, from: "      checkSeen(e, shownNow, seenNow, 'discard');\n      stillHeld();\n      await journal.remove(key, e.id); await freeCoins(e.id);\n      return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network", to: "      stillHeld();\n      await journal.remove(key, e.id); await freeCoins(e.id);\n      return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network" },
@@ -248,7 +248,7 @@ const MUTATIONS: Mutation[] = [
     { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set');\n", to: '' }],
     // 0.1.1-rc1 (I32 가): the stored state is compared for every action
     alt: [[{ file: G, from: '    if (now !== seen.storedHash) throw new StaleDecisionError(', to: '    if (false) throw new StaleDecisionError(' },
-      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);\n", to: '' }]],
+      { file: G, from: "    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s, both);\n", to: '' }]],
     note: 'runtime checkSeen 호출도 같이 뺌' },
   { id: 'X29', name: 'reconcile의 잠금 안 재조회 오류를 "없음"으로 (.catch(() => null))', inv: 'I33', patches: [
     // S8 (2026-12-22): the main loop's read passes mayResend (I47); the same text without it is now the re-settle loop
@@ -604,7 +604,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X141', name: '일지를 친 그대로가 아니라 NFC로 봉함 (옛 판이 새 항목을 못 엶)', inv: '일지 비밀번호', patches: [
     { file: 'src/core/seal.ts', from: "[...new Set([password, password.normalize('NFC'), password.normalize('NFD')])]", to: "[...new Set([password.normalize('NFC'), password, password.normalize('NFD')])]" }] },
   { id: 'X142', name: '봉투의 kdf·it 형식 검사 빼기 (다른 방식이라 적힌 상자를 그대로 엶)', inv: 'I6', patches: [
-    { file: 'src/core/seal.ts', from: "if (o.kdf !== 'pbkdf2-sha256' || !Number.isSafeInteger(o.it) || o.it <= 0) throw", to: 'if (false as boolean) throw' }] },
+    { file: 'src/core/seal.ts', from: "if (o.kdf !== 'pbkdf2-sha256') throw", to: 'if (false as boolean) throw' }] },
   { id: 'X143', name: '봉투의 반복 횟수를 일지의 횟수와 안 견줌', inv: 'I6', patches: [
     { file: 'src/core/seal.ts', from: 'if (iterations !== undefined && o.it !== iterations) throw', to: 'if (false as boolean) throw' }] },
   { id: 'X144', name: '다시 보낼 수 있는 새 호출에도 retryAfterMs가 TTL + 여유(약 12분)', inv: 'I17', patches: [
@@ -671,7 +671,7 @@ const MUTATIONS: Mutation[] = [
       [{ file: SI, from: "try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying,", to: "try { for (const x of rows) void x.r.acknowledge?.(); opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying," }]] },
   // R7 (2026-12-23): I50 the same request twice after a reload; I47 a refusal is not for good; the review's small ones
   { id: 'X171', name: 'I50: 인자를 비교하지 않음 (같은 회로면 다른 요청도 멈춤)', inv: 'I50', patches: [
-    { file: RQ, from: 'undefined : mac(m[1], r.text) === m[2];', to: 'undefined : undefined;' }] },
+    { file: RQ, from: 'undefined : [r.text, ...(r.before ?? [])].some((t) => mac(m[1], t) === m[2]);', to: 'undefined : undefined;' }] },
   { id: 'X172', name: 'I50: 지문의 열쇠가 항목마다 같음 (두 항목의 요청이 같았는지 보임)', inv: 'I50', patches: [
     { file: RQ, from: 'toHex(globalThis.crypto.getRandomValues(new Uint8Array(32)))', to: "'0'.repeat(64)" }] },
   { id: 'X173', name: 'I50: 지문을 사건·오류·결과에 실음 (EntryInfo)', inv: 'I50', patches: [
