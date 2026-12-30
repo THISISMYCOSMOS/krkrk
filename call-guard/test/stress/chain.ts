@@ -5,7 +5,7 @@ export type Kind = 'call' | 'deploy' | 'key' | 'pay';
 export interface Tx {
   id: string; ttl: number; kind: Kind; /** What it is, one word for every call in it. */ labels: string[]; at: string; /** Whose private state it was made from. */ who: string; wish: string; press: number;
   /** When its bytes were handed over (the wallet had them), and when a node took them. */ handed: number[]; relayed: number[]; ready?: number; dropped?: boolean; fate?: 'FAILURE' | 'PARTIAL_SUCCESS';
-  height?: number; time?: number; status?: string; once?: string; address?: string; by?: string; to?: string; counter?: bigint; recipient?: string; value?: bigint; /** Story.coins: the coin it spends, once the wallet chose one; the wallet holds it for this one until a no gives it back. */ coin?: string; booked?: boolean;
+  /** When it was made. */ made?: number; height?: number; time?: number; status?: string; once?: string; address?: string; by?: string; to?: string; counter?: bigint; recipient?: string; value?: bigint; /** Story.coins: the coin it spends, once the wallet chose one; the wallet holds it for this one until a no gives it back. */ coin?: string; booked?: boolean;
 }
 interface Block { h: number; time: number; hash: string; txs: Tx[] }
 const hash = (h: number, salt = '') => `${salt}${h.toString(16)}`.padStart(64, '0');

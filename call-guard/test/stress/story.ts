@@ -76,12 +76,20 @@ export class Teller {
   unpaid(tab: Tab, r: About): boolean { return !!this.w.payer && this.neverWent(tab, r); }
   /** I711: a payment that the wallet made, and that was stopped because its backup could not be written: "not made, nothing went" (I319). */
   heldBack(tab: Tab, r: About): boolean { return !!r.payment && [...this.w.seen].some((f) => /^(paper|shelf)/.test(f)) && this.neverWent(tab, r); }
+  /**
+   * I775: a call that was refused went out all the same and landed late, and a press after the refusal had put a value of its own there by then (patchState, after the 30 s of I363): the value here did change. Read off the
+   * transactions: the later one was made after the bytes of the first were away, from the same private state, and before its block.
+   */
+  patchedSince(tab: Tab, r?: About): boolean {
+    const own = [...this.w.chain.txs.values()].filter((t) => t.kind === 'call' && t.who === `${tab.box.who.n}` && t.at !== PLAIN), mine = r && this.pressesOf(tab, r).map((p) => p.n);
+    return own.some((t) => t.status === 'SUCCESS' && !!(t as any).turned && t.handed.length > 0 && (!mine || mine.includes(t.press)) && own.some((u) => u !== t && u.at === t.at && u.labels[0].startsWith('patched(') && u.made! > t.handed.at(-1)! && u.made! < t.time!));
+  }
   said(tab: Tab, what: string, a: any, sendAgain?: boolean, row?: About) {
     if (/went on side by side, unknown to one another/.test(a.text)) this.conflicts.set(`parted ${tab.box.who.n}`, 'P6'); // I384
     if (/already gone through when the backup was made/.test(a.text)) for (const x of this.wishes.values()) if (x.who === tab.box.who && x.presses && this.count(x).every((c) => c > 0)) x.told ??= 'untold there'; // (it says: look first at what you have now, and the person does)
     const { w } = this, code = a?.code; if (!a || !ADVICE_CODES.includes(code) || !(a.text?.length > 10) || /[\n{}]|undefined|NaN|\[object/.test(a.text)) { w.wrong(`${what}: no whole sentence: ${JSON.stringify(a)}`); return; }
     if (code === 'double-landing' && ![...w.chain.txs.values()].some((t) => t.who === `${tab.box.who.n}` && t.height !== undefined && (t as any).turned)) w.wrong(`${what} said "${code}", and nothing that was refused is on the chain`); // I541
-    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f)) && !(row && ((/^(wallet-refused|did-not-land|refused-gone)$/.test(code) && w.seen.has('dust')) || (code === 'did-not-land' && w.seen.has('account'))) && this.unpaid(tab, row)) && !(row && code === 'did-not-land' && this.heldBack(tab, row))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
+    w.say(`${T(tab)} ${what}: ${code}${sendAgain ? ' again' : ''}${a.first ? ` first ${a.first}` : ''}`); if (process.env.SHOW) w.say(`      "${a.text}"`); const must = code === 'wallet-refused' && /stopped right before it went/.test(a.text) ? /reject|^node|^(io|disk|power|kill)/ /* (it names that too) */   : /^call-guard\/start\/node: backupDir /.test(a.text) ? /^(io|paper)/ : (w.node && NODE_LEGIT[code]) || LEGIT[code]; if (must && ![...w.seen].some((f) => must.test(f)) && !(row && ((/^(wallet-refused|did-not-land|refused-gone)$/.test(code) && w.seen.has('dust')) || (code === 'did-not-land' && w.seen.has('account'))) && this.unpaid(tab, row)) && !(row && code === 'did-not-land' && this.heldBack(tab, row)) && !(code === 'landed-but-changed' && this.patchedSince(tab, row))) w.wrong(`${what}: "${code}", and nothing of that kind happened (${[...w.seen].join(', ') || 'nothing went wrong'}): ${a.text.slice(0, 140)}`);
   }
   /** I225 (Node): a new machine that was given the code and was cut off while it took over the backup finishes that as it starts: a program has nobody who would press "take over" or restore by hand. Asked where nothing but deaths went wrong. */
   async halfway(tab: Tab) {

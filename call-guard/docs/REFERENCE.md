@@ -138,7 +138,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-stale` | `onBackup`: 마지막 파일에 지금 저장된 것이 다 들어 있지 않음 | `show` | – |
 | `backup-made` | `makeBackup`: 파일을 만듦(저장했는지는 모름) | `show` | – |
 | `backup-partial` | `makeBackup`: 파일을 만들었지만 일부는 못 담음 | `show` | – |
-| `backup-failed` | `makeBackup`: 파일을 만들지 못함. `setUpBackup`: 고른 폴더에 저장하지 못함(한 번 더 누르면 폴더를 다시 고름) | `show` | – |
+| `backup-failed` | `makeBackup`: 파일을 만들지 못함. `setUpBackup`: 고른 폴더에 저장하지 못함(한 번 더 누르면 폴더를 다시 고름), 또는 앱의 `saveFile`이 던짐(`error`, I773) | `show` | – |
 | `restored` | `restoreBackup`: 백업을 이 기기에 넣음 | `show` | – |
 | `backup-same` | `restoreBackup`: 파일에 든 것이 이미 다 있음(파일과 코드가 맞음) | `show` | – |
 | `backup-older` | `restoreBackup`: 이 기기가 파일보다 새것이라 바꾸지 않음. 또는 저장소나 폴더의 백업이 예전 것(그 기기가 다른 곳에 백업함): 한 번 더 누르면 가져옴 | `show` | – |
@@ -152,10 +152,10 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup-first` | 백업이 아직 준비되지 않았거나, 먼저 쓰지 못했거나, 올려 둔 백업이 저장소에서 없어짐(`backup: 'first'`). 보낸 것 없음. 지금 쓰지 못한 것이면 `first`가 없어요: 조금 뒤에 다시 하면 돼요 | `show` | 예 (`backup`) |
 | `backup-ready` | `setUpBackup`·`confirmCode`: 백업할 곳이 정해짐. 코드를 어떻게 할지 말함 | `show` | – |
 | `backup-code-wrong` | `confirmCode`: 물어본 묶음과 다름 | `show` | – |
-| `backup-code-unconfirmed` | `setUpBackup`: 코드를 되묻는 창을 닫음. 코드를 확인할 때까지 요청은 기다림 | `show` | – |
+| `backup-code-unconfirmed` | `setUpBackup`: 코드를 되묻는 창을 닫음, 또는 앱의 `showCode`나 `ask`가 던짐(`error`, I773). 코드를 확인할 때까지 요청은 기다림 | `show` | – |
 | `backup-behind` | `onBackup`: 마지막 변경이 저장소나 폴더에 아직 없음. 저절로 다시 씀 | `show` | – |
 | `backup-without` | `continueWithout`·`onBackup`: 사람이 백업 없이 쓰기로 함 | `show` | – |
-| `backup-store-unreachable` | `setUpBackup`·`restoreBackup(null, 코드)`·`forgetBackup`: 저장소가 답하지 않음. 바뀐 것 없음 | `show` | – |
+| `backup-store-unreachable` | `setUpBackup`·`restoreBackup(null, 코드)`·`forgetBackup`: 저장소가 답하지 않음. 바뀐 것 없음. `setUpBackup`: 요청에 필요한 크기의 백업을 받지 않음([크기](BACKUP-STORE.md#크기-한도를-넘으면)) | `show` | – |
 | `backup-not-found` | `restoreBackup(null, 코드)`: 저장소나 고른 폴더에 이 코드의 백업이 없음 | `show` | – |
 | `backup-forgotten` | `forgetBackup`: 올려 둔 백업을 지움 | `show` | – |
 | `authority-replaced` | `replaceAuthority`: 관리 서명 키가 바뀌었고 새 키가 이 기기에 있음 | `show` | – |

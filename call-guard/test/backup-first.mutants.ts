@@ -67,7 +67,7 @@ const MUTATIONS: Mutation[] = [
   one('F37', 'I162', "조용한 쓰기가 닿지 않는 저장소에 쉬지 않고 물음", B, "if (tidy && !wrote && soon > 0) later = setTimeout(look, soon);", "if (tidy) later = setTimeout(() => { stock?.again(); look(); }, Math.max(0, soon));"),
   one('F38', 'I195', "그사이 다른 기기가 쓴 봉투를 지움", P, "await del(id, now.version)", "await del(id, undefined)"),
   { id: 'F39', rule: 'I195', name: "누구의 봉투인지 보지 않고 지움", patches: [{ file: P, from: "return now === 'off' ? true : now;\n        seen = null; if", to: "{ await del(id, undefined); return true; }\n        seen = null; if" }, { file: B, from: "if (k.other === 'device') return say({ code: 'changed-elsewhere', what: 'notYours' });", to: "" }] },
-  one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress, ...(steps.at(o.contractAddress, o.privateStateId) && await isStep(o) ? { deploy: true as const } : {}) }) : ", "const heard = o?.privateStateId !== undefined ? undefined : "),
+  one('F40', 'I197', "첫 요청이 증명과 지갑 창 뒤에야 멈춤", S, "const heard = o?.privateStateId !== undefined ? await backups.nearly(await sureOf(o)) : ", "const heard = o?.privateStateId !== undefined ? undefined : "),
   one('F41', 'I197', "배포가 증명과 지갑 창 뒤에야 멈춤", S, "if (backupFirst) await backups.sure({ deploy: true }); return (env.buildDeploy", "return (env.buildDeploy"),
   one('F42', 'I197', "서명 키 바꾸기가 지갑 창 뒤에야 멈춤", S, ", ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),", ","),
   one('F43', 'I197', "이체가 지갑 창 뒤에야 멈춤", S, "await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true });", "await backups.gate({ deploy: true, again: true });"),

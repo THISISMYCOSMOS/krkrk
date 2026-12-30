@@ -11,6 +11,7 @@ import { Together, room, said as told } from './together.fixture.ts';
 import { THREE } from './steps.fixture.ts';
 import { Device, Person, QUICK, SPEC, SPEC2, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
+import { textCode } from './situations.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [], test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
 const world = () => { const io = memoryWorld(); return { io, p: new Person(io), d: new Device(io) }; };
@@ -73,12 +74,63 @@ test('I383 the same, and it presses once more before it takes over; and a device
     const first = c.steps('settle', THREE); await until('the second one is on its way', () => sent(w.io).length === 2); w.d.life.on = undefined; const o = await w.other(code); assert.ok(o.r.ok, o.r.advice.text); const oc = await room(o.s, { plain: true }), theirs = oc.steps('settle', THREE); await wait(300); w.lands();
     const mine = await first; void (await theirs); const t = await s.takeOver(); assert.ok(t.ok, `${told(mine)}, ${t.advice.code} ${t.advice.text}`); let r = await c.steps('settle', THREE); for (let i = 0; i < 3 && !r.ok; i++) r = await c.steps('settle', THREE); assert.equal(told(r), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop(); o.s.stop(); }
 });
-test('I393 the same patchState on two devices, and the later one is stopped for the backup: it takes over without being asked which side goes on; another patch there is asked about as before', async () => {
+test('I393 the same patchState on two devices, the other one while this one prepares its request: it takes over without being asked which side goes on; another patch there is asked about as before', async () => {
   for (const same of [true, false]) {
-    const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(50);
-    const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const full = async (s: any) => { const j = await s.join(SPEC); assert.ok(j.ok); return j.contract; }, cb = await full(b), ca = await full(a), patch = (votes: number) => ({ patchState: (s: any) => ({ ...s, votes }) }); edit(io, (w) => { w.landOnSubmit = false; });
-    const one = after(() => cb.callTxWith(patch(41)).vote('x')); await until('it went', () => sent(io).length === 2); assert.match(said(await after(() => ca.callTxWith(patch(same ? 41 : 42)).vote('x'))), /^not-sent changed-elsewhere/);
+    const { io, p, d } = world(), hooks: Hooks = {}, a = await p.open(d, { hooks }), code = await p.ready(a), v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(50);
+    const b = await p.open(new Device(io)), full = async (s: any) => { const j = await s.join(SPEC); assert.ok(j.ok); return j.contract; }, ca = await full(a), patch = (votes: number) => ({ patchState: (s: any) => ({ ...s, votes }) }), get = async () => (await a.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId!) as any).votes; edit(io, (w) => { w.landOnSubmit = false; });
+    let go!: () => void; hooks.balance = new Promise<void>((r) => { go = r; }); const mine = after(() => ca.callTxWith(patch(same ? 41 : 42)).vote('x')); for (let i = 0; i < 200 && await get() !== (same ? 41 : 42); i++) await wait(10); await wait(100); // (it stands at the wallet here; the store was asked before that)
+    assert.ok((await b.restoreBackup(null, code)).ok); const cb = await full(b), one = after(() => cb.callTxWith(patch(41)).vote('x')); await until('it went', () => sent(io).length === 2); go(); assert.match(said(await mine), /^not-sent changed-elsewhere/);
     const t = await a.takeOver(); assert.equal(t.ok ? 'ok' : t.advice.code, same ? 'ok' : 'backup-parted', t.advice.text); assert.equal(sent(io).length, 2); block(io); await one; a.stop(); b.stop();
+  }
+});
+test('I770 another device went on: a press here with patchState ends as "not sent" and has changed nothing, so nobody is asked which side goes on, whatever value it was; in a batch and for the first of the steps too', async () => {
+  for (const how of ['call', 'batch', 'steps'] as const) for (const votes of [41, 42]) {
+    const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(50);
+    const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); const full = async (s: any) => { const j = await s.join(SPEC); assert.ok(j.ok); return j.contract; }, cb = await full(b), ca = await full(a), patch = (n: number) => ({ patchState: (s: any) => ({ ...s, votes: n }) }), get = async () => a.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId!), was = await get();
+    assert.equal(said(await cb.callTxWith(patch(41)).vote('x')), 'ok'); await wait(50);
+    const r = how === 'call' ? await ca.callTxWith(patch(votes)).vote('y') : how === 'batch' ? await ca.batch([{ circuit: 'vote', args: ['y'] }, { circuit: 'vote', args: ['z'] }], patch(votes)) : await ca.steps('work', { one: (c: any) => c.callTxWith(patch(votes)).vote('y') });
+    assert.match(said(r), /^not-sent changed-elsewhere/, how); assert.deepEqual(await get(), was, `${how}: a press that sent nothing has changed the data`); const t = await a.takeOver(); assert.ok(t.ok, `${how} ${votes}: ${t.advice.code}`); assert.equal(sent(io).length, 2); assert.equal(said(await ca.callTxWith(patch(votes)).vote('y')), 'ok'); assert.equal(sent(io).length, 3); a.stop(); b.stop();
+  }
+});
+/** A store that takes nothing longer than limit.max, as a server with a size limit. A request needs a longer envelope than the button (its own state is in it twice more). */
+const LONG = (x: any) => ({ votes: (x?.votes ?? 0) + 1, secret: 's', notes: 'x'.repeat(20_000) }), limited = async (more: object = {}) => {
+  const { io, p, d } = world(), limit = { max: Infinity, no: 0 }, make = p.shelf.data.set.bind(p.shelf.data); p.shelf.data.set = ((id: string, x: any) => { if (x.text.length > limit.max) { limit.no++; throw new Error('413'); } return make(id, x); }) as any;
+  const a = await p.open(d, { ...more, hooks: { nextState: LONG } }), code = await p.ready(a), v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(1_500); limit.max = p.shelf.text.length + 2_000; return { io, p, d, a, v, code, limit };
+};
+test('I772 a store that takes the backup of what is here and not the larger one of a request: the button says so and offers the other ways, each of them leads on, and once the store takes it the button is ready again', async () => {
+  for (const way of ['file', 'without', 'closed', 'no screen', 'more room'] as const) {
+    const { io, p, a, v, limit } = await limited(), asked: string[] = [], n = sent(io).length, screen = (typed: string | null) => ({ showCode: async () => {}, saveFile: async () => {}, ask: async (q: string) => { asked.push(q); return typed; } });
+    assert.match(said(await v.vote('2')), /^not-sent backup-first/); assert.equal(sent(io).length, n); const file = JSON.stringify([...p.shelf.data]);
+    if (way === 'more room') { limit.max = Infinity; const r = await a.setUpBackup(screen(null)); assert.ok(r.ok, r.advice.text); assert.deepEqual(asked, []); assert.equal(said(await v.vote('2')), 'ok'); const t = p.shelf.tries; assert.ok((await a.setUpBackup(screen(null))).ok); assert.equal(p.shelf.tries, t, 'it is tried once'); a.stop(); continue; }
+    const r = await a.setUpBackup(way === 'no screen' ? {} : screen(way === 'file' ? '1' : way === 'without' ? '2' : null)); assert.ok(p.shelf.data.size === JSON.parse(file).length, 'the try is taken away');
+    if (way !== 'no screen') assert.deepEqual(asked.map(textCode), ['storeSmallWays'], way); else assert.deepEqual([r.ok, textCode(r.advice.text)], [false, 'storeSmall']);
+    if (way === 'closed') { assert.deepEqual([r.ok, textCode(r.advice.text)], [false, 'storeSmall']); const again = await a.setUpBackup(screen('1')); assert.ok(again.ok, 'it is asked again'); }
+    if (way === 'no screen') assert.ok((await a.setUpBackup({ with: 'file' })).ok); if (way === 'file') { assert.ok(r.ok, r.advice.text); const back = await a.setUpBackup(screen(null)); assert.equal(textCode(back.advice.text), 'storeSmallElse', 'the file goes on being the backup'); }
+    await wait(20); assert.equal(said(await v.vote('2')), 'ok', way); assert.equal(sent(io).length, n + 1); a.stop();
+  }
+});
+test('I772 the same in a folder: another one is asked for, and there it goes on', async () => {
+  const { io, p, d } = world(), paper = new Paper(), h = paper.handle.bind(paper); let max = Infinity;
+  paper.handle = () => { const x = h(), nth = paper.picked, get = x.getFileHandle.bind(x); return Object.assign(x, { getFileHandle: async (name: string, o: any) => { const f = await get(name, o), open = f.createWritable.bind(f); return Object.assign(f, { createWritable: async () => { const w = await open(), write = w.write.bind(w); return Object.assign(w, { write: async (t: any) => { if (nth <= 1 && String(t).length > max) throw Object.assign(new Error('no'), { name: 'NoModificationAllowedError' }); return write(t); } }); } }); } }); };
+  const a = await p.open(d, { paper, hooks: { nextState: LONG } }); await p.ready(a); const v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(1_500); max = paper.text.length + 2_000; const n = sent(io).length, { picked } = paper;
+  assert.match(said(await v.vote('2')), /^not-sent backup-first/); assert.equal(sent(io).length, n); const r = await a.setUpBackup(); assert.deepEqual([r.ok, textCode(r.advice.text)], [false, 'folderSmall'], r.advice.text);
+  assert.ok((await a.setUpBackup()).ok); assert.equal(paper.picked, picked + 1, 'the window opens'); assert.equal(said(await v.vote('2')), 'ok'); assert.equal(sent(io).length, n + 1); a.stop();
+});
+test('I773 what the screen of the app throws is no silent button: a sentence comes, the error is in the answer, a file that was not saved counts for nothing, and the next press is as good as the first', async () => {
+  const no = () => { throw new Error('the app'); }, shown = { c: '' }, good = (s: any) => ({ showCode: async (c: string) => { shown.c = c; }, saveFile: async () => {}, ask: async () => shown.c.split('-')[s.codeQuestion().group - 1] });
+  for (const what of ['showCode', 'ask', 'saveFile'] as const) for (const later of [false, true]) {
+    const { p, d } = world(), a = await p.open(d, { store: false }), v = await fresh(a), r: any = await a.setUpBackup({ ...good(a), ask: async () => null, [what]: later ? async () => no() : no } as any);
+    assert.deepEqual([r.ok, r.advice.code, r.error?.message], what === 'saveFile' ? [false, 'backup-failed', 'the app'] : [true, 'backup-code-unconfirmed', 'the app'], what); if (what === 'saveFile') assert.equal(textCode(r.advice.text), 'fileUnsaved');
+    await wait(20); assert.match(said(await v.vote('1')), /^not-sent backup-first/, 'the file is taken for saved'); let group = 0; const s = await a.setUpBackup({ showCode: async (c) => { shown.c = c; }, saveFile: async () => {}, ask: async (q) => { group = 1 + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return shown.c.split('-')[group - 1] ?? null; } });
+    assert.deepEqual([s.ok, s.advice.code], [true, 'backup-ready'], s.advice.text); await wait(20); if (what !== 'saveFile') assert.equal(said(await v.vote('1')), 'ok'); a.stop();
+  }
+});
+test('I774 a second, different deployment under the same name while the first one is at work, or is still being checked: it says that a different one is pressed again after that; done so, it goes', async () => {
+  for (const open of [false, true]) {
+    const { io, p, d } = world(), a = await p.open(d); await p.ready(a); let one: Promise<any>, two: any; const other = { ...DEPLOY, initialPrivateState: { votes: 7 } } as any;
+    if (open) { edit(io, (w) => { w.landOnSubmit = false; }); assert.match(said(await after(() => a.deploy(DEPLOY))), /^waiting/); one = Promise.resolve(); two = await after(() => a.deploy(other)); } else { one = a.deploy(DEPLOY); two = await a.deploy(other); }
+    assert.equal(said(two), 'waiting previous-call-open'); assert.equal(textCode(two.advice.text), open ? 'deployOpen' : 'deployRunning'); assert.match(plain(two.advice.text), /If this one was a different deployment, press again after that\./); await one;
+    if (!open) { const n = sent(io).length; assert.equal(said(await a.deploy(other)), 'ok'); assert.equal(sent(io).length, n + 1); } a.stop();
   }
 });
 test('I384 a program carries the backup folder late, and the same request was made on both devices: when the files meet it is said, before or after the other one is decided', async () => {

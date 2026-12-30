@@ -653,7 +653,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (!backupFirst) return sdk;
     const waits = new WeakMap<object, () => Promise<void>>();
     return { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
-      const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress, ...(steps.at(o.contractAddress, o.privateStateId) && await isStep(o) ? { deploy: true as const } : {}) }) : !await isStep(o) ? await backups.nearly({ plain: true }) : openStep ? await backups.nearly({ deploy: true }) : undefined;
+      const heard = o?.privateStateId !== undefined ? await backups.nearly(await sureOf(o)) : !await isStep(o) ? await backups.nearly({ plain: true }) : openStep ? await backups.nearly({ deploy: true }) : undefined;
       const made = await sdk.createUnprovenCallTx(p, o); if (heard) waits.set(made.private.unprovenTx, heard); return made;
     }, submitTxAsync: async (p: any, o: any) => {
       const heard = waits.get(o.unprovenTx); if (!heard) return sdk.submitTxAsync(p, o);
@@ -661,13 +661,14 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return sdk.submitTxAsync({ ...p, proofProvider: first(p.proofProvider, 'proveTx'), walletProvider: first(p.walletProvider, 'balanceTx') }, o).catch((e) => { throw no ? no.e : e; }); // (as it was thrown, however midnight-js puts it)
     } };
   };
+  const sureOf = async (o: any) => ({ address: o.contractAddress as string, ...(steps.at(o.contractAddress, o.privateStateId) && await isStep(o) ? { deploy: true as const } : {}) });
   let openStep = false;
   const isStep = async (o: any) => { for (const e of (await listAll(journal)).entries) if (e.phase === 'reserved' && e.privateStateId === (o?.privateStateId ?? '') && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
     // said, by circuit; after a reload the same press went twice.)
-    holdUntold: true, tellLater: true, toldLog: told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock),
+    holdUntold: true, tellLater: true, toldLog: told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), beforeState: (at, lock) => versions.ready(at.contractAddress, at.privateStateId, lock), ...(backupFirst ? { beforePatch: async (e: JournalEntry) => backups.sure(await sureOf(e), true) } : {}), // I770
     journal: noted(journal, (e) => steps.begun(e)), // I187
     chain, ...(env.chain ? {} : { indexerUri }),
     scope: vault.scope, scopeNow: account,

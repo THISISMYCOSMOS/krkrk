@@ -111,8 +111,17 @@ const allIn = (x: PortMeta, from: number, its: string[]): boolean => {
   const { n, step } = l[i], was = l[i + 1]; if (!cameBack(x, n) || !was) return false; if (was.n <= from) return true; // (not known what was before that step: no)
   return allIn({ ...x, generation: was.n, stateHash: was.hash, by: was.step, past: l.slice(i + 2).map((v) => `${v.n} ${v.step}`) }, from, its.slice(its.indexOf(step) + 1));
 };
+/**
+ * I771: all that x did since the two last stood on one step is what presses prepared (patchState) for requests that never went, and it came to a value that m had since then as well, whatever way m came to it:
+ * whoever holds m has all of x. Not where anything else is among the steps of x, or a step is not known. 'after': m went on from that value by a request; else what m prepared later may be the older wish of the two, and a person says.
+ */
+const onlyPrepared = (x: PortMeta, m: PortMeta, from: number, how: 'here' | 'after'): boolean => {
+  const l = valuesOf(x), k = valuesOf(m), at = (v: { n: number; step: string }) => k.findIndex((w) => (v.n === from && w.n === from) || (w.step === v.step && /\S \S/.test(v.step)));
+  const i = l.findIndex((v) => at(v) >= 0); if (i < 1 || !l.slice(0, i).every((v) => v.step.split(' ')[1] === 'patch')) return false;
+  const j = k.findIndex((w, n) => n < at(l[i]) && w.hash === l[0].hash); return j >= 0 && (how === 'here' || k.slice(0, j).some((w) => !w.written));
+};
 /** I445, for two whose points portable calls apart: d has nothing that b lacks. Not known: no. (I427: also where d's last step is only the value that a press put there for its request, patchState, and its bytes were stopped: both have that very step.) */
-export const addsNothing = (d: PortMeta, b: PortMeta): boolean => { const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; return from !== undefined && allIn(d, from, stepsOf(b)); };
+export const addsNothing = (d: PortMeta, b: PortMeta): boolean => { const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; return from !== undefined && (allIn(d, from, stepsOf(b)) || onlyPrepared(d, b, from, 'here')); };
 /**
  * I411: of two that parted by their steps one has nothing of its own: the other one is the later of the two, and nothing is lost with it. Neither has (I418: one of them only took on another version): this device stays as it is. Both have: a person says; so too where
  * each came by a request of its own to an equal value and one went on (I167: two votes are two, and the value does not say it). Of a private state only: a signing key that came back
@@ -120,7 +129,7 @@ export const addsNothing = (d: PortMeta, b: PortMeta): boolean => { const from =
  */
 export function further(d: PortMeta, b: PortMeta): 'newer' | 'older' | null {
   const from = d.root === b.root && d.lineage !== b.lineage ? partedAt(d, b) : undefined; if (from === undefined) return null;
-  const mine = allIn(d, from, stepsOf(b)), its = allIn(b, from, stepsOf(d)); return mine === its ? (mine ? 'older' : null) : mine ? 'newer' : 'older';
+  const mine = allIn(d, from, stepsOf(b)) || onlyPrepared(d, b, from, 'after'), its = allIn(b, from, stepsOf(d)) || onlyPrepared(b, d, from, 'after'); return mine === its ? (mine ? 'older' : null) : mine ? 'newer' : 'older';
 }
 /** I412: b is a point of d's own past, and since then only the app's version changed what d has. */
 export const onlyConverted = (d: PortMeta, b: PortMeta): boolean => { const e = dataOf(d); return d.root === b.root && e.n === b.generation && e.n < d.generation && (e.hash === undefined ? d.lineage === b.lineage : e.hash === b.stateHash.slice(0, 22)); };

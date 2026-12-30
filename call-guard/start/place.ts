@@ -46,7 +46,7 @@ export async function storeId(app: string, networkId: string, code: string): Pro
 }
 const letters = (h: Uint8Array) => { let bits = ''; for (const b of h) bits += b.toString(2).padStart(8, '0'); return bits.padEnd(260, '0').match(/.{5}/g)!.map((x) => ABC[parseInt(x, 2)]).join(''); };
 /** What is written to see whether a place takes it (I256). It says of itself that it is no backup: nothing opens it, and no code is asked for it. */
-export const tryText = () => JSON.stringify({ format: 'call-guard-backup', v: 2, try: globalThis.crypto.randomUUID() });
+export const tryText = (/** I772: how long it is to be, at least. */ size = 0) => { const t = { format: 'call-guard-backup', v: 2, try: globalThis.crypto.randomUUID() }, n = size - JSON.stringify({ ...t, pad: '' }).length; return JSON.stringify(n > 0 ? { ...t, pad: '0'.repeat(n) } : t); };
 
 /** The store did not answer in time, or answered something that is no answer. */
 export class StoreError extends Error { constructor(why: string, cause?: unknown) { super(`call-guard/start: backupStore: ${why}`, { cause }); this.name = 'StoreError'; } }
@@ -114,8 +114,8 @@ export type StoreFile = {
   unread(): string;
   /** I209: why this store cannot be used at all. */
   unfit(): StoreUnfitError | undefined;
-  /** I256: one write at a place of its own, read back and taken away again. Throws when this store does not keep what it is given. */
-  tries(): Promise<void>;
+  /** I256: one write at a place of its own, read back and taken away again. Throws when this store does not keep what it is given. size: a text of that length (I772). */
+  tries(size?: number): Promise<void>;
   /** Takes away what is there when it is not another device's. undefined: the app gave no delete(). */
   drop?(): Promise<true | 'other' | 'gone'>;
 };
@@ -177,8 +177,8 @@ export function storeFile(d: StoreFileDeps): StoreFile {
       }
       return false;
     },
-    async tries() {
-      const { id: of } = await d.noted(); if (of === null) return; if (unfit) throw unfit; const text = tryText(), id = letters(await sha(`call-guard store try 1:${of}${d.store.apart ? '' : ` ${text}`}`)); /* I701: in an app's store a place for this one try: two devices with one code would take away what the other one looks for */
+    async tries(size) {
+      const { id: of } = await d.noted(); if (of === null) return; if (unfit) throw unfit; const text = tryText(size), id = letters(await sha(`call-guard store try 1:${of}${d.store.apart ? '' : ` ${text}`}`)); /* I701: in an app's store a place for this one try: two devices with one code would take away what the other one looks for */
       for (let i = 0, over: string | null = null; i < 3; i++) {
         const r = await at.put(id, text, over); if (r.ok) { const is = await holds(id, text, r.version); if (del) await del(id, is).catch(() => {}); return; }
         const was = await at.get(id); if (was && was.version === undefined) throw refuse(NO_VERSION); over = was?.version ?? null; // (one from an earlier try, in a store that deletes nothing)

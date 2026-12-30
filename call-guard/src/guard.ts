@@ -582,6 +582,8 @@ export interface GuardOptions {
   pressedById?: boolean;
   /** @internal ./start (I234): awaited under the lock of the private state, before a new call reads it. What it throws ends the call: not sent, nothing of it is left. */
   beforeState?: (at: { contractAddress: string; privateStateId: string }, lock: StateLock) => Promise<void>;
+  /** @internal ./start (I770): awaited right before patchState writes, and only when it changes something. What it throws ends the call: not sent, and the private state is as it was. */
+  beforePatch?: (entry: JournalEntry) => Promise<void>;
   /** @internal ./start, for deployments: a refusal by the node that comes late marks the entry refused at once (I110), as one the caller was told. */
   nodeRefusalTold?: boolean;
   /** @internal Tests only: the clocks and the pause of that window. */
@@ -2327,6 +2329,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const stored = await before.or(ps(contractAddress).get(privateStateId)); if (stored === null || stored === undefined) return; // (nothing to patch: midnight-js says so)
       assertJournalable(stored, 'stored private state');
       const was = stateHash(stored), next = await before.or(patchOf(patch, stored)); if (stateHash(next) === was) return;
+      if (opts.beforePatch) await before.or(opts.beforePatch({ contractAddress, privateStateId, ...e }));
       await before.or(settled());
       const acct = await scopeHere('right before the private state is patched'); if (!acct.ok) throw otherAccount(acct, 'not sent');
       const still = () => { if (!held()) throw new PendingCallError({ ...e, contractAddress, privateStateId }, `${LOST} before the private state was patched; not sent (I34)`); };

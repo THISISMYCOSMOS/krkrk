@@ -30,13 +30,18 @@ if (!only || only === 'I512') for (const [code, story] of [
 }
 // I711, I712, I713: three more sentences that were true and that the judge called false (F711-F713). It looks the request itself up: the same words about one that did go, or without the cause, are still a false sentence
 const FOUND = JSON.parse(readFileSync(new URL('./stress/found.json', import.meta.url), 'utf8')) as Record<string, Story>;
-for (const [rule, name, code] of [['I711', 'F711', 'did-not-land'], ['I712', 'F712', 'wallet-refused'], ['I712', 'F712b', 'wallet-refused'], ['I713', 'F713', 'landed-but-changed']]) if (!only || only === rule) {
+for (const [rule, name, code] of [['I711', 'F711', 'did-not-land'], ['I712', 'F712', 'wallet-refused'], ['I712', 'F712b', 'wallet-refused'], ['I713', 'F713', 'landed-but-changed'], ['I775', 'F775', 'landed-but-changed']]) if (!only || only === rule) {
   const teller: any = new Teller(FOUND[name]), said = teller.said, { w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED ${rule} ${name}: ${what}`); } }; let asked = false;
   const wrongs = (f: () => void) => { const n = w.bad.length, { length } = w.log; f(); w.log.length = length; return w.bad.splice(n).length; };
   /** Asked in the moment it is said: later the same request can have gone. */
   const ask = ([tab, what, advice, , row]: any[]) => {
     const say = (r = row) => wrongs(() => said.call(teller, tab, what, advice, undefined, r)), seen = [...w.seen]; want(say() === 0, 'true, and not let pass');
     if (rule === 'I713') { w.seen.delete('undo'); want(say() === 1, 'nothing was written, and it passes'); }
+    else if (rule === 'I775') {
+      const own: any[] = [...w.chain.txs.values()], t = own.find((x) => x.turned), u = own.filter((x) => x.labels[0] === 'patched(w3)')[0], { made } = u; t.turned = false; want(say() === 1, 'nobody refused the first one, and it passes'); t.turned = true;
+      for (const at of [t.made - 1, t.time + 1]) { u.made = at; want(say() === 1, 'the other value was not put there in between, and it passes'); } u.made = made; u.labels = ['reveal(w3)']; want(say() === 1, 'the later request put nothing there, and it passes'); u.labels = ['patched(w3)'];
+      if (row) want(say({ pressedAt: new Date(0).toISOString() }) === 1, 'of no press at all, and it passes');
+    }
     else {
       const mine: any = row.deployment ? [...w.chain.txs.values()].find((t: any) => t.address === row.deployment.contractAddress) : w.presses.find((p: any) => p.txs.length && p.wish === (row.payment?.paymentId ?? 'w3')).txs[0];
       for (const k of ['relayed', 'handed']) { mine[k].push(w.start); want(say() === 1, `it was ${k}, and the judge does not see that`); mine[k].pop(); }
