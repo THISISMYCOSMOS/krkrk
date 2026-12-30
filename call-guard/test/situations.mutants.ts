@@ -38,6 +38,7 @@ const M: [id: string, what: string, file: string, from: string, to: string, more
   ['Q20', 'joining for the first time writes over what is there', V, 'if (state !== null && state !== undefined) throw new VaultStateExistsError(', 'if (Date.now() < 0) throw new VaultStateExistsError('],
   ['Q21', 'a request another tab is making is taken for a dead one', D, 'return o.ownerAlive\n', 'return o.ownerAlive && Date.now() < 0\n'],
   ['Q22', 'a request another tab is making is said not to have landed', A, "case 'busy': return { advice: auto('checking', c), sendAgain: false };", "case 'busy': return { advice: show('did-not-land', c), sendAgain: true };"],
+  ['Q23', 'the recipe typed-account takes what was typed as it came (I613)', 'docs/START-DETAILS.md', "const text = typed.normalize('NFC');", 'const text = typed;'],
 ];
 const table: Record<string, any> = JSON.parse(readFileSync(join(PKG, 'docs/status/cells.json'), 'utf8')).cells;
 const left = (log: string) => { const red = new Set([...log.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])), held = Object.entries(table).filter(([id, c]) => c.status === 'kept' && !c.same && /^[bn]\./.test(id)).map(([id]) => id), no = held.filter((id) => !red.has(id)); console.log(`kept cells ${held.length}, reddened ${held.length - no.length}, by nothing ${no.length}${no.length ? `: ${no.join(' ')}` : ''}`); };

@@ -13,13 +13,14 @@ import { Person, Device, SPEC, SPEC2, edit, join, state, type Page } from './bac
 import { block } from './deploy.fixture.ts';
 import { memoryCopies } from '../start/copies.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
+import { onlyBalances } from '../src/providers.ts';
 import { rejected } from './transfer.fixture.ts';
 import { ADDR, fakeProviders, memoryWorld, rawVault, type Hooks } from './start.fixture.ts';
 
 const only = process.argv[2], Fn = Object.getPrototypeOf(async () => {}).constructor, read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); let passed = 0;
 const pages = ['docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'], found = (f: string) => new Map([...read(f).matchAll(/```ts\n\/\/ recipe: ([a-z-]+)\n([\s\S]*?)```/g)].map((m) => [m[1], m[2]]));
 const strip = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022, removeComments: true }).replace(/'[^'\n]*[가-힣ㄱ-ㅎ][^'\n]*'|'I am new in[^']*'/g, "''").replace(/\s+/g, ' ');
-const NEW = ['one-session', 'which-request', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'typed-account', 'rooms', 'redeployed', 'no-wallet'];
+const NEW = ['one-session', 'which-request', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'typed-account', 'rooms', 'redeployed', 'no-wallet', 'wallet-only-pays'];
 { const [ko, en] = pages.map(found); assert.deepEqual([...ko.keys()], NAMES); assert.deepEqual([...en.keys()], NAMES); for (const n of NAMES) assert.equal(strip(ko.get(n)!), strip(en.get(n)!), `${n}: the two languages differ`); }
 const nodePages = ['docs/START-NODE.md', 'docs/START-NODE.en.md']; { const [ko, en] = nodePages.map(found); assert.deepEqual([...ko.keys()], ['job-again']); assert.equal(strip(ko.get('job-again')!), strip(en.get('job-again')!)); }
 
@@ -140,7 +141,7 @@ if (!only || only === 'no-witness' || only === 'which-request') { // the same wi
   const cc = CompiledContract.make('nowitness', app.Contract).pipe(CompiledContract.withVacantWitnesses, CompiledContract.withCompiledFileAssets(dir)), coin = L.sampleCoinPublicKey(), enc = L.sampleEncryptionPublicKey(), config = { networkId: 'undeployed', ttlSeconds: 600 }, mine = { secret: 'ab'.repeat(32), n: 3n };
   const made = await S.createLedger9UnprovenDeployTx({ zkConfigProvider: zk, walletProvider: { getCoinPublicKey: () => coin, getEncryptionPublicKey: () => enc }, config }, { compiledContract: cc, signingKey: L.sampleSigningKey('schnorr'), initialPrivateState: mine, args: [] }); assert.deepEqual(made.private.initialPrivateState, mine);
   let now = made.private.initialPrivateState, last: any;
-  for (let i = 0; i < 3; i++) last = (await S.createLedger9UnprovenCallTxFromInitialStates(zk, { compiledContract: cc, contractAddress: made.public.contractAddress, circuitId: 'vote', args: [new Uint8Array(32).fill(i)], coinPublicKey: coin, initialContractState: made.public.initialContractState, initialZswapChainState: of('SerializedZswapChainState', new L.ZswapChainState()), ledgerParameters: of('SerializedLedgerParameters', L.LedgerParameters.initialParameters()), config, initialPrivateState: now }, enc)).private, now = last.nextPrivateState;
+  for (let i = 0; i < 3; i++) last = (await S.createLedger9UnprovenCallTxFromInitialStates(zk, { compiledContract: cc, contractAddress: made.public.contractAddress, circuitId: 'vote', args: [new Uint8Array(32).fill(i)], coinPublicKey: i === 2 ? '5e'.repeat(32) /* (an account key of the app's own: wallet-only-pays) */ : coin, initialContractState: made.public.initialContractState, initialZswapChainState: of('SerializedZswapChainState', new L.ZswapChainState()), ledgerParameters: of('SerializedLedgerParameters', L.LedgerParameters.initialParameters()), config, initialPrivateState: now }, enc)).private, now = last.nextPrivateState;
   for (const page of pages) { const { callsIn } = await run(page, 'which-request', ['callsIn'], { Transaction: L.Transaction }, (c) => c.replace(/^import .*$/gm, '')); assert.deepEqual(callsIn(last.unprovenTx), [{ contractAddress: made.public.contractAddress, circuit: 'vote' }]); assert.deepEqual(callsIn(made.private.unprovenTx), []); }
   console.log('ok which-request: the contract and the circuit out of a real transaction; none of a deployment');
   assert.deepEqual(now, mine); passed++; console.log('ok no-witness, with the real midnight-js: the private state comes back as it went in, call after call');
@@ -184,5 +185,20 @@ await recipe('no-wallet', 'the app keeps the account key: with it another device
   const a = await device(), code = await me.ready(a.opened), j = await a.opened.joinAsNew(SPEC, { votes: 0, secret: 'mine' }); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1n)).ok); await a.opened.makeBackup(); a.opened.stop(); given = shown[0];
   const b = await device(), no = await b.opened.restoreBackup(null, code); assert.ok(!no.ok); assert.equal(no.advice.code, 'backup-other-account'); assert.match(no.advice.text, /without a wallet, the account key of the device that made the backup|지갑 없이 쓰는 앱이면/); assert.deepEqual((await b.opened.vault.list()).entries, []); b.opened.stop();
   say = 'before'; const c = await device(), r = await c.opened.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); assert.equal((await state(c.opened)).secret, 'mine'); assert.ok((await c.opened.join(SPEC)).ok); c.opened.stop();
+});
+// I610: the two apps that were read (docs/fixes/s3.md): one keeps the secret of a desk in each browser and offers two wallets, one knows a player by a key of its own and plays on two contracts.
+const APPS = { desk: { specs: [SPEC], first: { votes: 0, secret: 'secret-of-this-desk', loans: 3 } }, player: { specs: [SPEC, SPEC2], first: { votes: 0, secret: 'secret-of-this-player' } } };
+for (const [app, { specs, first }] of Object.entries(APPS)) await recipe('wallet-only-pays', `${app}: the data is the app's own, whichever wallet pays: the next request, one that was cut off, and another device with the key and the code; the wallet given whole is another account`, async (page) => {
+  const io = memoryWorld(), me = new Person(io), hooks: Hooks = { nextState: (x) => ({ ...x, votes: x.votes + 1 }) }, key = '5e'.repeat(32), paid: string[] = [];
+  const open = async (d: Device, account: string, whole = false): Promise<Page> => { const p: any = fakeProviders(io, hooks), payer = { ...p.walletProvider, getCoinPublicKey: () => account, balanceTx: async (tx: any) => { paid.push(account); return tx; } }, wallet = { getConnectionStatus: async () => ({ status: 'connected', networkId: 'undeployed' }), getDustBalance: async () => ({ balance: 5n, cap: 10n }), getConfiguration: async () => ({}), getShieldedAddresses: async () => ({ shieldedCoinPublicKey: account }) };
+    return (await run(page, 'wallet-only-pays', ['opened'], { key, payer, wallet, onlyBalances, optionsFor: (o: any) => ({ providers: { ...p, walletProvider: o.walletProvider }, wallet: o.wallet }), startCallGuard: (opts: any) => me.open(d, { hooks, opts }) }, (c) => (whole ? c.replace('wallet: asks', 'wallet') : c))).opened; };
+  const LACE = 'c0'.repeat(32), AM1 = 'c1'.repeat(32), d = new Device(io), a = await open(d, LACE), code = await me.ready(a);
+  for (const spec of specs) { const j = await a.joinAsNew(spec, first); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(1n)).ok); }
+  await new Promise((y) => setTimeout(y, 300)); /* (what was told is written down) */ hooks.answer = new Promise(() => {}); const cut = await a.join(specs.at(-1)!); assert.ok(cut.ok); edit(io, (x) => { x.landOnSubmit = false; }); void cut.contract.callTx.vote(2n); for (let i = 0; i < 2_000 && paid.length <= specs.length; i++) await new Promise((y) => setTimeout(y, 5)); await new Promise((y) => setTimeout(y, 5)); // the tab closes with the bytes at the wallet
+  const d2 = await d.died(); hooks.answer = undefined; block(io); edit(io, (x) => { x.landOnSubmit = true; });
+  const b = await open(d2, AM1); assert.deepEqual(b.recovered.map((r) => r.advice.code), ['saved']); await b.recovered[0].acknowledge!();
+  for (const spec of specs) { const j = await b.join(spec); assert.ok(j.ok, (j as any).advice?.text); const was = (await state(b, spec)); assert.equal(was.secret, first.secret); assert.equal(was.votes, spec === specs.at(-1) ? 2 : 1); assert.ok((await j.contract.callTx.vote(3n)).ok); } assert.equal(paid.at(-1), AM1); await b.makeBackup(); b.stop();
+  const c = await open(new Device(io), AM1), r = await c.restoreBackup(null, code); assert.ok(r.ok, r.advice.text); for (const spec of specs) { const j = await c.join(spec); assert.ok(j.ok); assert.equal((await state(c, spec)).secret, first.secret); } c.stop(); assert.equal(landedOf(io), 2 * specs.length + 1);
+  const e = await open(await d2.died(), AM1, true), k = await e.join(specs[0]); assert.ok(!k.ok); assert.equal(k.advice.code, 'other-account'); e.stop();
 });
 console.log(`recipes unit: ${passed} ok`);

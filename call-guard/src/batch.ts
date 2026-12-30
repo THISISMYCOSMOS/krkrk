@@ -4,6 +4,8 @@
 // what call-guard is there to prevent. So the scope runs up to its proof here, the merged unproven transaction is taken there, and
 // the guard journals and submits that. Nothing is proved, sent or stored in this file.
 
+import { overlay } from './core/overlay.ts';
+
 /** One call of a batch: the circuit and its arguments. */
 export interface BatchCall { circuitId: string; args?: readonly unknown[] }
 
@@ -47,7 +49,7 @@ export async function createUnprovenBatchTx(sdk: BatchSdk, providers: any, optio
   const open = (tx: any) => tx.deserialize({ v9: sdk.Transaction });
   for (let i = 0; i < 5; i++) {
     let merged: { tx: any } | undefined, last: any; const results: unknown[] = [], segments: (number | undefined)[] = [];
-    const proofProvider = new Proxy(providers.proofProvider, { get: (p, k) => (k === 'proveTx' ? async (tx: unknown) => { merged = { tx }; throw new Error('call-guard: built'); } : typeof p[k] === 'function' ? p[k].bind(p) : p[k]) });
+    const proofProvider = overlay(providers.proofProvider, { proveTx: async (tx: unknown) => { merged = { tx }; throw new Error('call-guard: built'); } });
     try {
       // (no logger: midnight-js would log the stop above as a failed transaction)
       await sdk.withContractScopedTransaction({ ...providers, proofProvider, loggerProvider: undefined }, async (scope: any) => {

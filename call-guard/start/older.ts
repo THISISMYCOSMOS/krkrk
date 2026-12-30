@@ -64,7 +64,7 @@ export function rowsSay(rows: readonly string[] | null, at: OldAt): 'none' | 'he
   return unsure ? 'unsure' : 'none';
 }
 /** The names of all rows of a database. null: it does not open or answer (locked, damaged), or has names that are no text. */
-const rowsOf = (idb: IDBFactory, name: string, most?: number) => new Promise<string[] | null>((ok) => {
+export const rowsOf = (idb: IDBFactory, name: string, most?: number) => new Promise<string[] | null>((ok) => {
   let db: IDBDatabase | undefined, over = false; const out: string[] = [], end = (x: string[] | null) => { if (over) return; over = true; clearTimeout(timer); try { db?.close(); } catch { /* closed already */ } ok(x); }, timer = setTimeout(() => end(null), LOOK_MS);
   try {
     const r = idb.open(name); let there = true; r.onupgradeneeded = () => { there = false; r.transaction?.abort(); }; r.onerror = () => end(there ? null : []); r.onblocked = () => end(null);

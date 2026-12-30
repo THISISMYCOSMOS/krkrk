@@ -74,7 +74,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 비밀번호 | 기기 비밀(`deviceSecret`): 이 기기의 IndexedDB에 평문으로 둬요. 묻지 않아요 |
 | 일지 | IndexedDB(`<name>-call-guard@<망>-journal`), 같은 기기 비밀로 암호화 |
 | 계정 | `walletProvider.getCoinPublicKey()` = 저장소 계정 = 일지 `scope`. 요청마다 세 번(누를 때, 지갑 창 앞, 넘기기 직전) 지갑에 지금 계정을 다시 물어요(I199) |
-| 붙을 때(N1) | `join()`은 저장된 상태를 열기만 해요. 없으면 `state-missing`, **아무것도 쓰지 않아요**(새 비밀을 만들지 않음). 새로 만드는 길은 `joinAsNew()` 하나예요 |
+| 붙을 때(N1) | `join()`은 저장된 상태를 열기만 해요. 없으면 `state-missing`(이 기기에 다른 지갑 계정의 것이 있으면 그렇게 말해요: I610), **아무것도 쓰지 않아요**(새 비밀을 만들지 않음). 새로 만드는 길은 `joinAsNew()` 하나예요 |
 | TTL | `providers.config.ttlSeconds`가 없으면 600초. 앱이 정한 값은 그대로 둬요. 끝을 모르는 요청이 다음 요청을 막는 시간은 이 값 + 2분이에요: 600이면 약 12분, 3600이면 약 1시간. 이 문서의 "12분"은 600일 때예요 |
 | 시작할 때 | 끊긴 요청을 한 번 정리(`cg.recovered`)하고, 감시를 켜요(`cg.stop()`으로 끔. 스스로 끝나는 프로그램은 `await cg.stop()` 뒤에 끝내요, `onChange`를 주면 바뀔 때마다 `Recovery[]`를 줘요. 결과가 정해지지 않은 채 끝난 누름(`checking`·`unknown` 등) 뒤에는 정해졌을 때 불려요. `cg.recovered`를 읽었으면 같은 말을 `onChange`로 되풀이하지 않아요). 저장 공간을 지워지지 않게 한 번 요청해요(`navigator.storage.persist()`, 브라우저가 거절할 수 있음) |
 | 계약 주소 | `join()`·`joinAsNew()`는 그 주소에 계약이 있는지 먼저 물어요(`publicDataProvider.queryContractState`). 없으면 30초까지 다시 묻고(방금 배포한 계약) `wrong-contract`. 인덱서가 답하지 않으면 10초 뒤, 시작할 때 이미 답이 없었으면 2초 뒤 `network-down`이에요(I301). midnight-js는 없는 주소를 끝없이 기다려요 |
@@ -542,6 +542,20 @@ await showAccountKey(key);                                   // 복구 코드와
 opened = await startCallGuard(optionsFor(key));              // 이 다음에 restoreBackup()
 ```
 
+**사람을 지갑이 아니라 앱의 비밀로 알아보는 앱.** 계약이 사람을 앱이 만든 비밀로만 알고 지갑은 요금만 내는 앱(전에는 어느 지갑으로 와도 이어 갈 수 있던 앱)이에요. START대로 붙이면 데이터가 **지갑 계정**의 것이 돼요. 같은 사람이 같은 기기에 다른 지갑으로 오면 `join`이 "다른 지갑 계정으로 저장한 것"이라고 말하고, 백업도 복구되지 않아요. 첫 계정을 영영 잃으면 시작 길로는 되찾지 못해요. 그게 싫으면 **사용자가 생기기 전에** 앱의 계정 키를 주세요. 위의 `no-wallet`처럼 `key`를 만들고 보여 준 다음, 지갑은 내는 데만 써요. 그러면 지갑을 바꿔도 같은 데이터예요.
+
+```ts
+// recipe: wallet-only-pays
+const walletProvider = { getCoinPublicKey: () => key, getEncryptionPublicKey: () => payer.getEncryptionPublicKey(), balanceTx: onlyBalances((tx, ttl) => payer.balanceTx(tx, ttl)) };
+const asks = { getConnectionStatus: () => wallet.getConnectionStatus(), getDustBalance: () => wallet.getDustBalance(), getConfiguration: () => wallet.getConfiguration() };
+opened = await startCallGuard(optionsFor({ walletProvider, wallet: asks }));   // payer: 앱이 지갑으로 만든 walletProvider
+```
+
+- **회로가 `ownPublicKey()`를 쓰거나, 부른 사람에게 코인을 주는 계약에는 쓰지 마세요.** 그 키는 지갑의 것이 아니라서 다른 사람이 되고, 그 키로 온 코인은 지갑이 쓰지 못해요.
+- `wallet`에 `getShieldedAddresses`를 넣지 마세요. 넣으면 계정이 다르다고 보고 `other-account`로 멈춰요. `transfer()`는 이 세션에서 못 써요.
+- 새 기기에는 복구 코드와 **이 키가 둘 다** 있어야 해요. 한 브라우저를 여럿이 쓰면 지갑이 달라도 같은 데이터를 봐요.
+- 이미 지갑 계정으로 쓰던 사용자의 데이터는 이 키로 옮겨지지 않아요.
+
 ## 앱이 더 말해 줄 수 있는 것
 
 앱만 아는 것이 있어요. 해당하는 것만 넣으면 돼요. 안 넣은 앱은 전과 같아요.
@@ -579,6 +593,8 @@ await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: htt
 - `fetchFunc`를 빼면 midnight-js 6.0.0은 브라우저에서 `Illegal invocation`으로 회로 키를 못 받아요(Chromium 158에서 둘 다 돌려 봤어요).
 - 회로 키는 계약 종류마다 달라요. 세션을 하나 더 열지 말고 이렇게 주세요. 그래야 **백업과 복구 코드가 하나**예요.
 - `join`, `joinAsNew`, `deploy`, `replaceAuthority`에서 받아요. 이 둘만 받아요. 지갑과 저장소는 세션의 것이에요. 증명기는 자기를 만든 회로 키에 묶여 있으니 둘을 함께 주세요.
+
+**계약에서 다른 계약을 부를 때.** `providers`에 midnight-js의 `contractModuleProvider`를 함께 주면 돼요. 저장하는 것은 앱이 부른 계약의 비공개 상태예요. 안 주면 `app-config`로 멈추고 아무것도 보내지 않아요. **해 본 것:** compactc 0.37.0으로 만든 계약 둘, 진짜 거래 만들기에 가짜 체인·증명·지갑. 한 번 부르기, 이어서 두 번, 묶음 하나에 두 번, 들어간 뒤 연결이 끊긴 것까지 상태가 남았어요. **안 해 본 것:** 진짜 증명과 노드, 불린 쪽도 비공개 상태를 가진 경우.
 
 ### 상태의 모양이 바뀐 새 판: `version`, `migrate`
 

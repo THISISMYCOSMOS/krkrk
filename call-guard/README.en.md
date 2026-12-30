@@ -33,7 +33,7 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 - Needs Node 22.18 or later.
 - It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
 - `…level-private-state-provider` on the last line is the official private-state store. The start path below wraps it.
-- Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit. **In an app on midnight-js 4.x or 5.x npm installs it without a word** (the packages have other names, `@midnight-ntwrk/…`, so both SDKs lie side by side. Seen with 4.1.1; of 5.x only the names were checked). It does not work like that: move the app to 6.0 first.
+- Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit. **midnight-js 2.x to 5.x is not supported. In an app on 4.x or 5.x npm installs it without a word** (the packages have other names, `@midnight-ntwrk/…`, so both SDKs lie side by side. Seen with 4.1.1; of 5.x only the names were checked). It does not work like that: move the app to 6.0 first.
 - The file is named `proof-kit-call-guard`, but you import `@proof-kit/call-guard`.
 
 ## Attach it
@@ -164,4 +164,4 @@ Quick questions to decide: [docs/WHEN-NOT.md](docs/WHEN-NOT.md) (Korean)
 | [DESIGN.md](DESIGN.md), [docs/INVARIANTS.md](docs/INVARIANTS.md) | Design and the rules it keeps (Korean) |
 | [docs/CHANGES.md](docs/CHANGES.md) | What changed (Korean) |
 
-If something goes wrong, run the diagnostics in your app folder. It only reads: `CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <journal folder>` (on Node, with the file journal)
+If something goes wrong, run the diagnostics in your app folder. It only reads: `CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <journal folder>` (on Node, with the file journal). With `startCallGuardNode` that folder is `<dir>/<name>-call-guard@<network>/journal` (deployments are beside it in `deploys`, transfers in `payments`)

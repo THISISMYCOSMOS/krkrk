@@ -23,12 +23,11 @@ const REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'do
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
 export const NEVER: Never[] = [
-  { path: 'b', rows: ['first'], cols: ['v-silent', 'v-dust'], why: '참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요)', at: 'start/index.ts :: await deploys.before(spec.contractAddress)' },
-  { path: 'n', rows: ['first'], cols: ['v-silent', 'v-dust'], why: '참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요)', at: 'start/index.ts :: await deploys.before(spec.contractAddress)' },
-  { path: 'b', rows: [...REQUESTS, 'backup', 'first', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562, I590). 문서의 예시가 받는 암호(`typed-account`, `passphrase`)는 한 꼴로 맞춰요. 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요', at: 'start/index.ts :: env.password ?? deviceSecret(base)' },
+  { path: 'b', rows: ['key', 'pay', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요', at: 'start/index.ts :: env.password ?? deviceSecret(base)' },
 ];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
+  'b.docs.a-nfc': ['b.call.a-nfc', '사람이 친 글자를 받는 문서 예시는 `typed-account`이고, 보통 호출 칸이 그 예시를 문서에 있는 그대로 돌려요'],
   'b.docs.p-fresh': ['b.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'], 'n.docs.p-fresh': ['n.call.p-fresh', 'START의 예시는 사람의 선택만 넘겨요. 누를 때마다 새 값을 넘기는 예시는 START-DETAILS에 있고, 보통 호출과 같은 길이에요'],
   'b.cancel.w-lied-late': ['b.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'b.cancel.w-lied-other': ['b.call.w-lied-other', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-late': ['n.call.w-lied-late', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'], 'n.cancel.w-lied-other': ['n.call.w-lied-other', '넘긴 뒤에는 그만둘 수 없어서(`cancel-too-late`) 보통 호출과 같아요'],
 };

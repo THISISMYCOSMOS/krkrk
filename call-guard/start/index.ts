@@ -28,6 +28,7 @@ import { behindOf, timed } from '../src/core/time.ts';
 import { again, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
+import { overlay } from '../src/core/overlay.ts';
 import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
 import { badProviders, mayBalanceSend, ofContract, sayMaySend, type ContractProviders } from '../src/providers.ts';
@@ -39,6 +40,7 @@ import { idbCopies } from './copies.ts';
 import { createBackups, shareSheet, type BackupNeed, type BackupPlace, type BackupResult, type BackupScreen, type ConfirmResult, type RestoreResult, type SetUpResult, type ShareSheet } from './backup.ts';
 import { baseOf, leave, strayed, type Aside, type AsideStore } from './aside.ts';
 import { namesOf, oldNames, olderStores, OldStoreError, oldStoresHere, ownNames, type OldAt, type OldFound } from './older.ts';
+import { otherAccounts } from './otheraccount.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
@@ -62,7 +64,7 @@ import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { putBack, whyGone } from './removed.ts';
-import { otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
@@ -530,6 +532,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   const deploysName = `${base}-deploys`; let deployJournal: JournalStore | null | undefined = env.deployJournal ?? (env.journal ? null : undefined);
   const deploysHere = () => (deployJournal === undefined ? deployJournal = new IndexedDbJournalStore(deploysName, journalPassword) : deployJournal);
+  const accounts = otherAccounts(base, accountId, env.levelFactory); // I610
   let bare = () => {}; // I208: set when there is somebody to tell
   const made = await stage('start-failed', () => createVault({
     name: base, accountId, password, networkId,
@@ -538,7 +541,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const want = hash === 'absent' ? stateHash(null) : hash /* I472 */, fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash === want && (e.phase === 'submitting' || e.phase === 'submitted'), by = guard.decided(key, want); if (by !== undefined) return by; const e = await journal.get(key); if (fits(e)) return e!.id;
       const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => undefined))), of = beside.filter((e) => e && fits(e)); return of.length > 1 ? null : of[0]?.id ?? (beside.includes(undefined) ? null /* (I551: one could not be read, and it may be that one) */ : undefined); },
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
-    ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
+    ...(accounts.factory ? { levelFactory: accounts.factory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
     onEvent: (e) => { if (e.code === 'copy-failed') setTimeout(bare, 0); },
   }));
@@ -555,7 +558,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const t = env.timing ?? {}, connect = connector(networkId, t.connectMs !== undefined ? { ms: t.connectMs } : {});
   const send = handsOver({ wallet: opts.wallet, connect: connect.again, account: () => account('hand-over'), height: async () => (await (chain).identity?.())?.height });
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
-    providers.midnightProvider = Object.create(given.midnightProvider);
+    providers.midnightProvider = overlay(given.midnightProvider); // (I611)
     providers.midnightProvider.submitTx = async (tx: unknown) => {
       // the record of the steps names its transactions now. With backup: 'first' the envelope that hold() wrote a moment ago has them already (in the
       // journal's entry, or in the record itself): looked at before the record changes, so that one request is one write
@@ -567,7 +570,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   }
   let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
   // the app's own object, all but this: what it changes in it reaches the requests of the guard as before
-  const midnight = given.midnightProvider && new Proxy(given.midnightProvider, { get: (o: any, k) => (k === 'submitTx' ? async (tx: unknown) => { sentByApp = true; return o.submitTx(tx); } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
+  const midnight = given.midnightProvider && overlay(given.midnightProvider, { submitTx: async (tx: unknown) => { sentByApp = true; return given.midnightProvider.submitTx(tx); } }, true);
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */
@@ -645,7 +648,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const made = await sdk.createUnprovenCallTx(p, o); if (heard) waits.set(made.private.unprovenTx, heard); return made;
     }, submitTxAsync: async (p: any, o: any) => {
       const heard = waits.get(o.unprovenTx); if (!heard) return sdk.submitTxAsync(p, o);
-      let no: { e: unknown } | undefined; const first = (of: any, name: string) => of && new Proxy(of, { get: (t, k) => (typeof t[k] !== 'function' ? t[k] : k !== name ? t[k].bind(t) : async (...a: unknown[]) => { await heard().catch((e) => { no = { e }; throw e; }); return t[name](...a); }) });
+      let no: { e: unknown } | undefined; const first = (of: any, name: string) => (typeof of?.[name] !== 'function' ? of : overlay(of, { [name]: async (...a: unknown[]) => { await heard().catch((e) => { no = { e }; throw e; }); return of[name](...a); } }));
       return sdk.submitTxAsync({ ...p, proofProvider: first(p.proofProvider, 'proveTx'), walletProvider: first(p.walletProvider, 'balanceTx') }, o).catch((e) => { throw no ? no.e : e; }); // (as it was thrown, however midnight-js puts it)
     } };
   };
@@ -904,7 +907,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         if (!at.beside && !at.over) void Promise.resolve().then(() => waitForOther(slot, id, at, press.contractAddress, press.privateStateId ?? '', of.request));
       }
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
-      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
+      const none = said.advice.code === 'state-missing' && press.privateStateId !== undefined ? await noState(press.contractAddress, press.privateStateId).catch(() => null) : null; if (none) said.advice = none.advice; // I612
+      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : none?.acknowledge ? { acknowledge: none.acknowledge } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
     } finally { left(); telling.add(clears(tells)); /* I435: the last thing, with nothing to wait for between it and the answer: until then nobody knows, and the same request pressed meanwhile is the same wish */ at.end(how); backups.look(); }
   };
 
@@ -962,10 +966,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const why = await whyGone(vault, at, id), here = why === 'app';
     return { advice: removedAdvice(ctx, here, why === 'ended'), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
   };
+  /** I612: the same for whoever found nothing there and did not ask the vault why (midnight-js, at a press or at a join). null: nothing to say but what was said. */
+  const noState = async (at: string, id: string) => { const error = await vault.open(at, id).then(() => null, (e: unknown) => e), no = await removedOne(at, id, error); return no && { ...no, error }; };
   /** I551: it was there when join() looked, and a request that settled since, here or in another tab, left nothing: that is what is said, and not "if you have taken part before, restore your backup". */
   const emptied = async (spec: JoinSpec, j: JoinResult): Promise<JoinResult> => {
     if (j.ok || j.advice.code !== 'state-missing' || spec.privateStateId === undefined) return j;
-    const error = await vault.open(spec.contractAddress, spec.privateStateId).then(() => null, (e: unknown) => e), no = await removedOne(spec.contractAddress, spec.privateStateId, error).catch(() => null); return no ? { ok: false, ...no, error } : j;
+    const no = await noState(spec.contractAddress, spec.privateStateId).catch(() => null); return no ? { ok: false, ...no } : j;
   };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
@@ -1082,7 +1088,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
             if (await backups.cut()) return { ok: false, advice: show('restore-unfinished'), error };
             const no = await inOld(spec); if (no) return no;
           }
-          return { ok: false, ...await removedOne(spec.contractAddress, spec.privateStateId, error) ?? { advice: joinAdvice(error) }, error };
+          const id = spec.privateStateId, gone = await removedOne(spec.contractAddress, id, error); if (gone) return { ok: false, ...gone, error };
+          if (error instanceof VaultStateMissingError && await accounts.has(spec, () => vault.meta(spec.contractAddress, id))) return { ok: false, advice: underOtherAdvice(ctx), error }; // I610
+          return { ok: false, advice: joinAdvice(error), error };
         }
         // I66: the state of the file is here and its signing key is not: midnight-js would now make a random one and keep it
         if (await backups.keyToCome(spec.contractAddress)) return { ok: false, advice: show('restore-unfinished'), error: new Error('call-guard/start: a restore was cut off before the signing key of this contract was brought in; the same file again ends it') };

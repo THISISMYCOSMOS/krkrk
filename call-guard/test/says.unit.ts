@@ -133,6 +133,7 @@ const asks = (text: string) => text.split(/(?<=[.;?!])\s/).some((s) => AGAIN.tes
 const heardAgain = new Set<string>(), all = (why: string, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, why]));
 const NO_HARM: Record<string, string> = {
   ...all('of the data the app removed: the button is a restore, not a request (I356)', 'removedHere'),
+  ...all('of the data of another account: it asks to connect that one and to open the page (I610)', 'underOther'),
   ...all('of the backup, a restore, or opening the page: no request goes by it, and a second time does what the first one was to do', 'nothingToBackUp', 'doneSomewhere', 'join-failed', 'storage-unavailable', 'store-other-network', 'backup-failed', 'auto-backup-paused', 'backup-code-wrong', 'backup-store-unreachable', 'backup-forgotten', 'backup-parted', 'restore-unfinished', 'backup-unreadable',
     'backup-code-typo', 'backup-other-account', 'backup-other-network', 'pressAgain', 'stillOn', 'backupHeld', 'backupHeldUnsent', 'restoreWaits', 'restoreWaitsUnsent', 'restoreAsks', 'restoreHeld', 'refusedLandedFirst', 'olderCall', 'partedStopped', 'networkReset', 'networkMoved', 'storeWays', 'storeWait', 'folderRefused', 'noFolderChosen', 'notShared', 'codeShown', 'codeAgain',
     'apart', 'leftBehind', 'folderUnread', 'notInFolder', 'restoreUnreachable', 'notForgotten', 'newerFile', 'storeOff', 'requestEnded'),

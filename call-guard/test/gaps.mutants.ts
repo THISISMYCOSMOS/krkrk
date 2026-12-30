@@ -301,7 +301,7 @@ const MUTATIONS: Mutation[] = [
   one('GB1', 'I460', '요금을 내는 서버가 보냈을 수 있는데 "보내지 않았어요"라고 함', ['test/balance.unit.ts the server sent'], G, "mayBalanceSend(providers.walletProvider) ? handToPayer : undefined", "mayBalanceSend(providers.walletProvider) ? undefined : undefined"),
   one('GB2', 'I460', '시작 길이 아무 balanceTx나 보내지 않는 것으로 봄', ['test/balance.unit.ts the page dies'], S, "walletTurn, onlyBalances: paid }", "walletTurn, onlyBalances: true }"),
   one('GB3', 'I460', '낼 돈이 모자란다는 답을 "보냈을 수도 있음"으로 읽음', ['test/balance.unit.ts a plain no'], G, "? new NotSentError(String((e as Error)?.message ?? e), { cause: e }) : e);", "? e : e);"),
-  one('GB4', 'I460', '배포: 서버에 맡긴 뒤에야 적음', ['test/balance.unit.ts deploy()'], D, "const walletProvider = d.onlyBalances ? p.walletProvider : new Proxy(", "const walletProvider = true ? p.walletProvider : new Proxy("),
+  one('GB4', 'I460', '배포: 서버에 맡긴 뒤에야 적음', ['test/balance.unit.ts deploy()'], D, "const walletProvider = d.onlyBalances ? p.walletProvider : overlay(", "const walletProvider = true ? p.walletProvider : overlay("),
   one('GB5', 'I460', '열쇠 교체: 새 열쇠를 적기 전에 서버에 맡김', ['test/balance.unit.ts replaceAuthority()'], A, "if (!d.onlyBalances) await goes(a[0]);", ""),
   one('GB6', 'I460', '돌아온 거래의 바이트를 적지 않아 다시 보낼 수 없음', ['test/balance.unit.ts what comes back'], G, "if (how !== 'unpaid' && typeof sdk!.txBytes", "if (!how && typeof sdk!.txBytes"),
   one('GB7', 'I460', '지갑 연결도 보냈을 수 있다고 보아 끊긴 창 뒤에 못 누름', ['test/balance.unit.ts the wallet connector'], S, "balanceUnsealedTransaction === 'function' || !may", "balanceUnsealedTransaction === 'nothing' || !may"),
