@@ -59,11 +59,19 @@ const uid = () => globalThis.crypto.randomUUID();
 
 /** I591: the salt in this file; null: there is none, or what is there is no salt. */
 export function saltIn(f: string): string | null { const s = readOrNull(f)?.trim(); return isSalt(s) ? s : null; }
+/** I622: somebody may be putting the right salt back at this moment (as the warning of I563 says): a file that is none is one only when it has not changed for a second. Its caller is no async function, so it stands still here; only with a damaged one. */
+function settled(f: string): void {
+  const look = () => { try { const s = statSync(f); return s.size === 0 || saltIn(f) === null ? `${s.size} ${s.mtimeMs} ${s.ino}` : null; } catch { return null; } };
+  for (let i = 0, was = look(); was !== null && i < 10; i++) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_000); const now = look(); if (now === was) return; was = now; }
+}
+/** I622: a name of its own: an earlier damaged one stays. */
+const damagedName = (f: string): string => { let n = `${f}.damaged`; for (let i = 2; existsSync(n); i++) n = `${f}.damaged.${i}`; return n; };
 /** Puts a new salt where there is none that counts. false: another process did. keep: what was there stays beside it, as `salt.damaged`. One process at a time takes a damaged one away, never the new one of another. */
 export function makeSalt(f: string, keep: boolean): boolean {
+  settled(f);
   for (let i = 0; i < 20; i++) {
     if (linkNew(f, newSalt(), true)) return true; const seen = readOrNull(f); if (seen === null) continue; if (isSalt(seen.trim())) return false;
-    changeLock(f, seen, (who) => { try { return ownerState(JSON.parse(who)) === 'gone'; } catch { return true; } }, () => JSON.stringify({ ...thisOwner(), n: uid() }), () => (keep && seen ? renameSync(f, `${f}.damaged`) : rmSync(f, { force: true })));
+    changeLock(f, seen, (who) => { try { return ownerState(JSON.parse(who)) === 'gone'; } catch { return true; } }, () => JSON.stringify({ ...thisOwner(), n: uid() }), () => (keep || seen.trim() ? renameSync(f, damagedName(f)) : rmSync(f, { force: true })));
   }
   throw new Error(`call-guard: ${f} is damaged and could not be replaced`);
 }

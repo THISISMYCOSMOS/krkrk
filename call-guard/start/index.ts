@@ -570,7 +570,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   }
   let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
   // the app's own object, all but this: what it changes in it reaches the requests of the guard as before
-  const midnight = given.midnightProvider && overlay(given.midnightProvider, { submitTx: async (tx: unknown) => { sentByApp = true; return given.midnightProvider.submitTx(tx); } }, true);
+  const midnight = given.midnightProvider && overlay(given.midnightProvider, {}, true, (k, v) => (k === 'submitTx' && typeof v === 'function' ? async (...a: unknown[]) => { sentByApp = true; return v(...a); } : v)); // (I620: its submitTx too, and one that calls the one before it)
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */

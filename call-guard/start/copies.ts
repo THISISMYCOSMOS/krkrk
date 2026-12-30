@@ -31,7 +31,7 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
     db.onclose = () => { opened = undefined; }; db.onversionchange = () => { opened = undefined; db.close(); }; // closed by the browser: opened again at the next use
     const t = db.transaction(META, 'readwrite', STRICT), m = t.objectStore(META);
     let salt = await req(m.get('salt')) as string | undefined; // one readwrite transaction at a time, also across tabs
-    if (!isSalt(salt)) { salt = newSalt(); m.put(salt, 'salt'); }
+    if (!isSalt(salt)) { if (salt !== undefined) m.put(salt, 'salt.damaged'); salt = newSalt(); m.put(salt, 'salt'); }
     await done(t);
     const [seals, tag] = await Promise.all([deriveKeys(password, salt), deriveTagKey(password, salt)]); return { db, seals, tag };
   })().catch((e) => { opened = undefined; throw e; }));

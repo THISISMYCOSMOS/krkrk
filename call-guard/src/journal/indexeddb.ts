@@ -49,7 +49,7 @@ export class IndexedDbJournalStore implements JournalStore {
         const t = db.transaction(META, 'readwrite', { durability: 'strict' } as any);
         const m = t.objectStore(META);
         let salt = await req(m.get('salt')) as string | undefined;
-        if (!isSalt(salt)) { salt = newSalt(); m.put(salt, 'salt'); } // (I591; in one readwrite transaction)
+        if (!isSalt(salt)) { if (salt !== undefined) m.put(salt, 'salt.damaged'); salt = newSalt(); m.put(salt, 'salt'); } // (I591; in one readwrite transaction)
         await done(t).catch(async () => { salt = undefined; });
         if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string | undefined;
         if (salt === undefined) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)

@@ -45,5 +45,11 @@ test('I611 overlay(): what is written stays in it, or goes to the app where it i
   class K {} assert.ok(overlay(new K()) instanceof K); const none = overlay(null); none.submitTx = 1; assert.equal(none.submitTx, 1); assert.equal(overlay({ g: onlyBalances(() => 1) }).g(), 1);
 });
 
+test('I620 the app puts its own submitTx into cg.providers.midnightProvider: the requests go through it, also where it calls the one that was there', async () => {
+  const w = new World(), { s } = await w.page(); w.code = await w.p.ready(s); const j = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); const mp: any = s.providers.midnightProvider, was = mp.submitTx; let mine = 0;
+  mp.submitTx = async (tx: unknown) => { mine++; return was(tx); }; assert.ok((await j.contract.callTx.reveal(1n)).ok); assert.equal(mine, 1);
+  mp.submitTx = async () => { mine++; throw new Error('the app says no'); }; assert.equal((await j.contract.callTx.reveal(2n)).ok, false); assert.equal(mine, 2); w.stop();
+});
+
 for (const [name, f] of tests) { const t = performance.now(); try { await f(); } catch (e: any) { console.log(`RED ${name}\n   ${process.env.TRACE ? e.stack : e.message}`); process.exitCode = 1; continue; } console.log(`ok ${name} (${Math.round(performance.now() - t)} ms)`); }
 process.exit();

@@ -1,8 +1,9 @@
-// (and I591 a salt that is none, I592 one read that failed, I593 a clock that was set back, I594 an entry without an owner: docs/fixes/s1.md)
+// (and I591 a salt that is none, I592 one read that failed, I593 a clock that was set back, I594 an entry without an owner: docs/fixes/s1.md, t1.md)
 // What says that something is over, or there: a worker that ended (I580), a lock from before "the last boot" (I581), a refused request that landed and is gone from the journal (I582),
 // an envelope of another version (I583), the folder a person picked for the backups that comes back empty (I585). docs/fixes/r1.md
 //   node test/keep.unit.ts [part of a name]
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import path from 'node:path';
@@ -119,6 +120,17 @@ await part('I593 "not written for so long" does not hang on a clock that was set
   // one that goes on writes a new time, and is another one then
   assert.equal(ownerAlive({ ...o, run: 'w' }, at(3_600_000), MAX, now, 0), true); assert.equal(ownerAlive({ ...o, run: 'w' }, at(3_601_000), MAX, now, MAX + 1), true);
   const dir = tempDir('keep-clock-'), j = () => new FileJournalStore(dir, PW, { holdStaleMs: 60 }); writeFileSync(path.join(dir, 'k.hold'), JSON.stringify({ pid: 1, host: 'elsewhere', run: 'x', at: now + 3_600_000 })); assert.equal(await j().hold('k'), null); await new Promise((r) => setTimeout(r, 90)); const free = await j().hold('k'); assert.ok(free, 'a hold from before the clock was set back is there for good'); await free();
+});
+await part('I621 when something was first seen is not forgotten because many others were looked at', async () => {
+  const MAX = 30 * 60_000, now = Date.now(), o: any = { pid: 1, host: 'elsewhere', run: globalThis.crypto.randomUUID() }; assert.equal(ownerAlive(o, 'now', MAX, now, 0), true);
+  for (let i = 0; i < 12_000; i++) { ownerAlive({ ...o, run: `many ${i}` }, 'now', MAX, now, 1_000); if (i % 1_000 === 0) assert.equal(ownerAlive(o, 'now', MAX, now, 1_000), true); }
+  assert.equal(ownerAlive(o, 'now', MAX, now, MAX + 1), false);
+});
+await part('I622 a salt that is being put back while another process opens the journal is waited for; what is taken away stays, each under its own name', async () => {
+  const dir = tempDir('keep-putback-'), f = path.join(dir, 'salt'); await new FileJournalStore(dir, PW).create(entry()); const good = readFileSync(f, 'utf8'); writeFileSync(f, good.slice(0, 20));
+  const cp = spawn(process.execPath, ['-e', `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(f)}, ${JSON.stringify(good)}), 300)`]), over = new Promise((r) => cp.on('exit', r)); await new Promise((r) => cp.on('spawn', r));
+  assert.equal((await new FileJournalStore(dir, PW).get(entry().key))?.id, 'x1'); await over; assert.equal(readFileSync(f, 'utf8'), good); assert.ok(!existsSync(`${f}.damaged`));
+  for (const bad of ['one', 'two']) { writeFileSync(f, bad); new FileJournalStore(dir, PW); } assert.deepEqual([readFileSync(`${f}.damaged`, 'utf8'), readFileSync(`${f}.damaged.2`, 'utf8')], ['one', 'two']);
 });
 await part('I594 an entry that names no owner is one whose owner nobody can see: it is waited for and then dropped, and no TypeError is called "the chain could not be asked"', async () => {
   for (const owner of [undefined, null, 'x']) {

@@ -80,8 +80,8 @@ export const surelyAlive = (o: Partial<Owner>): boolean => LINUX && typeof o.sta
 const SEEN = new Map<string, number>();
 export function unwritten(seen: string, at: number, ms: number, now = Date.now(), mono = performance.now()): boolean {
   if (now - at > ms) return true;
-  const first = SEEN.get(seen); if (first !== undefined) return mono - first > ms;
-  if (SEEN.size > 1_000) SEEN.clear(); SEEN.set(seen, mono); return false;
+  const first = SEEN.get(seen); if (first !== undefined) { SEEN.delete(seen); SEEN.set(seen, first); return mono - first > ms; }
+  if (SEEN.size > 5_000) SEEN.delete(SEEN.keys().next().value!); SEEN.set(seen, mono); return false; // (I621: the one that was not asked about for longest goes)
 }
 
 /** Is the call that owns a pre-submit entry still running? */

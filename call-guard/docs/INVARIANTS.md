@@ -461,6 +461,9 @@
 | I611 | 앱이 준 객체의 메서드와 게터는 그 객체 위에서 돌아요. 클래스여도, 얼린 것이어도 같아요 **(새로, 0.2.0)** |
 | I612 | 비공개 데이터가 비워진 자리에서 누른 요청은 `join()`과 같은 말을 해요 **(새로, 0.2.0, 시작 길)** |
 | I613 | 사람이 다른 자판으로 친 같은 글자는 같은 계정, 같은 요청, 같은 배포예요 **(새로, 0.2.0, 시작 길)** |
+| I620 | 앱이 `cg.providers.midnightProvider`의 `submitTx`를 갈아 끼우면 요청도 그것을 거쳐요 **(새로, 0.2.0, 시작 길)** |
+| I621 | 처음 본 때는 다른 것을 많이 봤다고 잊히지 않아요 **(새로, 0.2.0, Node)** |
+| I622 | 소금이 아닌 파일은 1초 동안 그대로일 때만 상한 것이고, 치운 것은 남아요 **(새로, 0.2.0)** |
 
 ---
 
@@ -3795,25 +3798,25 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 
 - **형식:** 기다림(종류, 자리, strict) ⇔ 종류 ∈ {배포, 키 교체, 결제, 단계} ∨ `strict ?? (자리 ≠ 손으로 받는 파일)`. 기다림 ⇒ 넘길 때 그 자리에 저를 담은 백업이 있거나, 넘긴 거래가 0. 종류는 계약에 비공개 데이터가 있는지를 가리지 않아요. 스스로 쓰는 자리에서 계약의 첫 호출도 기다려요(I162).
 - **왜:** 비공개 데이터가 있는 계약의 단계만 보통 호출로 다뤘어요. 손으로 받는 파일이나 `strict: false`에서 백업 없이 나갔고, 기기를 잃으면 단계가 바꾼 데이터가 없어지고 새 기기에서 같은 일이 한 번 더 들어갔어요.
-- **지키는 곳:** `start/index.ts` `holding`·`askedFirst`·`guardedNow`, `start/backup.ts` `hold`(`step`), `start/steps.ts` `at`. 표: [START-DETAILS](START-DETAILS.md). **검사:** `held.unit.ts` I600(칸 96개와 문서의 표), 이야기 F64, F65(`stress/story.ts` `envelope`가 이제 손 파일과 `strict: false`에서도 단계·결제·배포를 봐요); 변이 SA1–SA3, F5, F61.
+- **지키는 곳:** `start/index.ts` `holding`·`askedFirst`·`guardedNow`, `start/backup.ts` `hold`(`step`), `start/steps.ts` `at`. 표: [START-DETAILS](START-DETAILS.md). **검사:** `held.unit.ts` I600(칸 96개와 문서의 표), 이야기 F64, F65(`stress/story.ts` `envelope`가 이제 손 파일과 `strict: false`에서도 단계·결제·배포를 봐요); 변이 SB1–SB3, F5, F61.
 - **남은 틈:** 백업으로 온 단계를 새 기기가 이어 보낼 때는 새 파일을 기다리지 않아요. 가지고 온 파일에 그 거래가 있어요.
 
 ### I602. 복구한 뒤에 누를 것 (새로, 0.2.0, 시작 길)
 
 - **형식:** `restoreBackup()`·`takeOver()`·`setUpBackup()`이 돌아올 때, `onChange`가 방금 말한 줄 가운데 다시 눌러야 이어지는 것(`carried-unsent`인 호출과 배포, 이어 갈 단계와 결제. 거절됐던 것은 아니에요)의 문장 ⊆ 결과의 `advice.text`. 그런 줄이 있으면 `underWay`("어떻게 할지 알려 드려요")는 없어요. 체인을 아직 못 물었으면 `underWay`가 그대로예요: 알게 되면 `onChange`가 말해요.
 - **왜:** 화면은 문장 하나를 보여요. 할 일을 말한 문장이 40밀리초 만에 복구의 문장으로 바뀌었고, 약속한 소식은 12분 동안 없었어요.
-- **지키는 곳:** `start/index.ts` `withAsks`·`afterRestore`. **검사:** `held.unit.ts` I602, `start.backup.ts`, `deploy.backup.ts`; 변이 SA4.
+- **지키는 곳:** `start/index.ts` `withAsks`·`afterRestore`. **검사:** `held.unit.ts` I602, `start.backup.ts`, `deploy.backup.ts`; 변이 SB4.
 
 ### I603. 안 넘긴 요청과 백업 (새로, 0.2.0, 시작 길)
 
 - **형식:** 백업이나 복구를 막는 요청에 `reserved`나 `built`가 하나라도 있음 ⇒ 문장에 분과 시각이 없고, 어디서 끝나는지 말해요(`backupHeldUnsent`, `partialUnsent`, `restoreWaitsUnsent`). I554와 같은 규칙이에요.
-- **지키는 곳:** `start/backup.ts` `unsent`·`whyLeftOut`·`fileNow`. **검사:** `held.unit.ts` I603; 변이 SA5, SA6.
+- **지키는 곳:** `start/backup.ts` `unsent`·`whyLeftOut`·`fileNow`. **검사:** `held.unit.ts` I603; 변이 SB5, SB6.
 - **남은 틈:** `restoreWaitsUnsent`는 시험으로 못 닿았어요. 진행 중인 요청이 있으면 복구가 그보다 먼저 시각 없는 `restoreHeld`로 멈춰요.
 
 ### I604. 백업을 만든 시각 (새로, 0.2.0, 시작 길)
 
 - **형식:** |파일의 `createdAt` − 체인의 시각| < 2분 ⇒ 문장의 시각과 파일 이름의 시각은 `createdAt`. 아니면 문장은 체인의 시각(I273: 그 기기의 시계가 틀렸어요).
-- **지키는 곳:** `start/backup.ts` `madeAt`·`fileOf`. **검사:** `held.unit.ts` I604, `gap.unit.ts`; 변이 SA7, SA8, L101.
+- **지키는 곳:** `start/backup.ts` `madeAt`·`fileOf`. **검사:** `held.unit.ts` I604, `gap.unit.ts`; 변이 SB7, SB8, L101.
 
 ### I610. 다른 지갑 계정의 데이터 (새로, 0.2.0, 시작 길)
 
@@ -3839,3 +3842,21 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **형식:** 앱이 친 글자로 계정을 만들거나(`typed-account`) 인자·첫 상태로 넘기고, 한 번은 NFC로 한 번은 NFD로 침 ⇒ 비공개 상태는 하나이고, 끊긴 뒤 다시 누른 것은 같은 요청이고 같은 배포예요.
 - **지키는 곳:** 문서의 `typed-account`, `src/core/request.ts`, `start/deploy.ts`. **검사:** `situations.typed.ts`(`situations.unit.ts`, `situations.more.unit.ts`의 `a-nfc` 칸); 변이 Q23.
 - **남은 틈:** 친 글자로 만든 바이트(해시, 키)는 앱이 만들기 전에 한 꼴로 맞춰야 해요. call-guard는 바이트에서 글자를 알아볼 수 없어요.
+
+### I620. 앱이 갈아 끼운 submitTx (새로, 0.2.0, 시작 길)
+
+- **형식:** 앱이 `cg.providers.midnightProvider.submitTx`에 함수를 넣음 ⇒ 그 뒤의 요청은 그 함수를 거쳐 나가요. 그 함수가 앞의 `submitTx`를 불러도 돼요. 앱이 스스로 부른 것은 앱이 보낸 것으로 적혀요.
+- **왜:** I611이 바꾼 뒤로 그 멤버만 앱의 객체에 안 쓰였어요. 넣은 함수가 말없이 무시됐어요.
+- **지키는 곳:** `src/core/overlay.ts` `shown`, `start/index.ts` `midnight`. **검사:** `shapes.unit.ts` I620; 변이 SC1.
+
+### I621. 처음 본 때 (새로, 0.2.0, Node)
+
+- **형식:** I593의 "처음 본 때"는 5,000개를 넘으면 가장 오래 안 물은 것부터 잊어요.
+- **왜:** 1,001개째에 모두 잊어서, 다시 묻고 있던 잠금이 안 풀릴 수 있었어요.
+- **지키는 곳:** `src/lock/owner.ts` `unwritten`. **검사:** `keep.unit.ts` I621; 변이 SC2.
+
+### I622. 되돌리는 중인 소금 (새로, 0.2.0)
+
+- **형식:** 소금 자리에 소금이 아닌 것이 있음 ⇒ 1초 동안 그대로일 때만 새 소금을 만들어요. 있던 것은 빈 파일이 아니면 언제나 `salt.damaged`(이미 있으면 `salt.damaged.2`…)로 남아요. IndexedDB에서는 `salt.damaged` 줄에 남아요.
+- **왜:** I563의 경고가 소금을 되돌리라고 해요. 반쯤 쓰인 사이에 다른 프로세스가 열면 맞는 소금을 치우고 새 소금을 만들었어요.
+- **지키는 곳:** `src/journal/file.ts` `settled`·`makeSalt`, `src/journal/indexeddb.ts`, `start/copies.ts`. **검사:** `keep.unit.ts` I622; 변이 SC3, SC4.
