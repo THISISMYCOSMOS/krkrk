@@ -613,7 +613,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 
 ### 비공개 상태에 넣을 수 있는 값
 
-- 평범한 객체와 배열, 문자열, 수, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열(`Float64Array` 등), `NaN`, `Infinity`. 공식 저장소가 돌려주는 그대로 돌아와요. `Map`과 `Set`은 넣은 순서가 달라도 다른 값이에요.
+- 평범한 객체와 배열, 문자열, 수, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, 다른 숫자 배열(`Float64Array` 등), `NaN`, `Infinity`. 공식 저장소가 돌려주는 그대로 돌아와요. `Map`과 `Set`은 넣은 순서가 달라도 다른 값이에요. 배열에 따로 붙인 속성(`arr.name = …`)은 남지 않아요.
 - 넣을 수 없는 것: 클래스 인스턴스, 함수, `BigInt64Array`, `ArrayBuffer`, 잘못된 `Date`, 객체 안의 `undefined`(칸을 지우거나 `null`로), 자기를 다시 가리키는 객체. 참여하거나 저장할 때 `app-config`나 `JournalValueError`로 말하고, 아무것도 쓰거나 보내지 않아요.
 
 ### 지갑이 주는 계정의 표기

@@ -613,7 +613,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 
 ### What a private state can hold
 
-- Plain objects and arrays, strings, numbers, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, other arrays of numbers (`Float64Array`, ...), `NaN`, `Infinity`. They come back as the official store gives them back. A `Map` or `Set` filled in another order is another value.
+- Plain objects and arrays, strings, numbers, `bigint`, `Uint8Array`, `Map`, `Set`, `Date`, `URL`, `RegExp`, `Buffer`, other arrays of numbers (`Float64Array`, ...), `NaN`, `Infinity`. They come back as the official store gives them back. A `Map` or `Set` filled in another order is another value. A property hung on an array (`arr.name = ...`) is not kept.
 - Not: class instances, functions, `BigInt64Array`, `ArrayBuffer`, an invalid `Date`, `undefined` inside an object (leave the field out, or `null`), an object that holds itself. Joining or storing says so (`app-config`, `JournalValueError`), and nothing is written or sent.
 
 ### How the wallet writes the account
