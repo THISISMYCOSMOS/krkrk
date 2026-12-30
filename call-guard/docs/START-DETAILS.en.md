@@ -65,7 +65,7 @@ Sentences are Korean when `navigator.language` starts with `ko`, English otherwi
 | Password | a device secret (`deviceSecret`): kept in this device's IndexedDB in plaintext. Never asked for |
 | Journal | IndexedDB (`<name>-call-guard@<network>-journal`), encrypted with the same device secret |
 | Account | `walletProvider.getCoinPublicKey()` = the store's account = the journal `scope`. The wallet is asked for its account again three times a request: at the press, before its window, right before the hand-over (I199) |
-| Joining (N1) | `join()` only opens the stored state. Nothing stored: `state-missing`, **nothing written** (no new secret). The only way to create is `joinAsNew()` |
+| Joining (N1) | `join()` only opens the stored state. Nothing stored: `state-missing` (if this device holds it under another account of the wallet, the sentence says so: I610), **nothing written** (no new secret). The only way to create is `joinAsNew()` |
 | TTL | 600 s when `providers.config.ttlSeconds` is absent. An app's own value is kept. A request nobody knows the end of holds the next one back for this time and 2 minutes more: about 12 minutes with 600, about an hour with 3600. "12 minutes" on these pages is with 600 |
 | At start | settles cut-off requests once (`cg.recovered`) and turns the watch on (`cg.stop()` ends it; a program that ends itself waits for it first, `await cg.stop()`; `onChange`, if given, gets `Recovery[]` on every change. After a press that ended without a result (`checking`, `unknown`...) it is called once the result is known. What was read from `cg.recovered` is not repeated through `onChange`). Asks once that storage not be cleared (`navigator.storage.persist()`; the browser may say no) |
 | The contract address | `join()` and `joinAsNew()` first ask whether a contract is there (`publicDataProvider.queryContractState`). If not, they ask again for up to 30 s (one deployed moments ago), then `wrong-contract`. An indexer that says nothing gives `network-down` after 10 s, or after 2 s when it was silent at the start already (I301). midnight-js waits for ever for an address nobody deployed at |
@@ -584,6 +584,8 @@ await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: htt
 - Without `fetchFunc`, midnight-js 6.0.0 cannot get the circuit keys in a browser: `Illegal invocation` (both were run in Chromium 158).
 - Each kind of contract has circuit keys of its own. Give them here instead of opening a second session: then there is **one backup and one recovery code**.
 - `join`, `joinAsNew`, `deploy` and `replaceAuthority` take it, and only these two: the wallet and the store are the session's. A proof provider is bound to the keys it was made with, so give both.
+
+**When a contract calls another contract.** Give `contractModuleProvider` of midnight-js along with the other `providers`. What is saved is the private state of the contract your app calls. Without it the call stops with `app-config` and nothing is sent. **Tried:** two contracts made with compactc 0.37.0, real building of the transactions, a stand-in chain, prover and wallet. One call, two in a row, two in one batch, and a connection lost after landing: the state was kept each time. **Not tried:** real proofs and a node, and a called contract with a private state of its own.
 
 ### A new version with another shape of the state: `version`, `migrate`
 

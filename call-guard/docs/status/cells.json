@@ -201,9 +201,10 @@
    "says": "ok > (the write is refused) > ok"
   },
   "b.call.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.a-nfc]",
+   "says": "(opened: saved) > already-done saved"
   },
   "b.plain.cut-before": {
    "status": "kept",
@@ -404,9 +405,10 @@
    "says": "ok > (written beside it) > ok"
   },
   "b.plain.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.plain.a-nfc]",
+   "says": "(opened: saved) > already-done saved"
   },
   "b.batch.cut-before": {
    "status": "kept",
@@ -608,9 +610,10 @@
    "says": "ok > (the write is refused) > ok"
   },
   "b.batch.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.batch.a-nfc]",
+   "says": "(opened: saved) > already-done saved"
   },
   "b.deploy.cut-before": {
    "status": "kept",
@@ -811,9 +814,10 @@
    "says": "ok > (opened: deployed)"
   },
   "b.deploy.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.deploy.a-nfc]",
+   "says": "(opened: deployed) > already-done deployed"
   },
   "b.key.cut-before": {
    "status": "kept",
@@ -1015,7 +1019,7 @@
   },
   "b.key.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.pay.cut-before": {
@@ -1218,7 +1222,7 @@
   },
   "b.pay.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.steps.cut-before": {
@@ -1421,9 +1425,10 @@
    "says": "ok > (the write is refused) > ok"
   },
   "b.steps.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.steps.a-nfc]",
+   "says": "(opened: steps-left) > ok"
   },
   "b.backup.cut-before": {
    "status": "kept",
@@ -1625,9 +1630,10 @@
    "says": "(the write is refused) > ok > file backup-made > (place: backup-ready)"
   },
   "b.backup.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.backup.a-nfc]",
+   "says": "ok > (NFC, typed as NFD: imported) > (NFD, typed as NFC: imported)"
   },
   "b.restore.cut-before": {
    "status": "kept",
@@ -1985,14 +1991,16 @@
    "says": "(join: unreadable)"
   },
   "b.first.v-silent": {
-   "status": "never",
-   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
-   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.v-silent]",
+   "says": "previous-call-open > (row: not-sent-yet) > cancelled > joined"
   },
   "b.first.v-dust": {
-   "status": "never",
-   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
-   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.v-dust]",
+   "says": "checking > checking > ok > joined"
   },
   "b.first.t-late": {
    "status": "kept",
@@ -2031,9 +2039,10 @@
    "says": "joined > (opened: nothing)"
   },
   "b.first.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.first.a-nfc]",
+   "says": "(one account)"
   },
   "b.recover.cut-before": {
    "status": "kept",
@@ -2236,7 +2245,7 @@
   },
   "b.recover.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.result.cut-before": {
@@ -2440,7 +2449,7 @@
   },
   "b.result.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.cancel.cut-before": {
@@ -2648,7 +2657,7 @@
   },
   "b.cancel.a-nfc": {
    "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
+   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
    "at": "start/index.ts :: env.password ?? deviceSecret(base)"
   },
   "b.docs.cut-before": {
@@ -2853,9 +2862,12 @@
    "says": "ok > (the write is refused) > ok"
   },
   "b.docs.a-nfc": {
-   "status": "never",
-   "why": "브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 \"복구\" 줄에서 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.call.a-nfc]",
+   "says": "(opened: saved) > already-done saved",
+   "same": "b.call.a-nfc",
+   "why": "사람이 친 글자를 받는 문서 예시는 `typed-account`이고, 보통 호출 칸이 그 예시를 문서에 있는 그대로 돌려요"
   },
   "n.call.cut-before": {
    "status": "kept",
@@ -4849,14 +4861,16 @@
    "says": "(join: unreadable)"
   },
   "n.first.v-silent": {
-   "status": "never",
-   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
-   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.v-silent]",
+   "says": "previous-call-open > (row: not-sent-yet) > cancelled > joined"
   },
   "n.first.v-dust": {
-   "status": "never",
-   "why": "참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 \"끊김\", \"지갑\", \"체인\" 칸이 봐요)",
-   "at": "start/index.ts :: await deploys.before(spec.contractAddress)"
+   "status": "kept",
+   "test": "test/situations.node.unit.ts",
+   "line": "[n.first.v-dust]",
+   "says": "checking > checking > ok > joined"
   },
   "n.first.t-late": {
    "status": "kept",

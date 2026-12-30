@@ -29,6 +29,16 @@ const A = 'src/core/account.ts', E = 'portable/import.ts', C = 'src/core/decide.
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
+  one('OA1', 'I610', 'otheraccount.unit I610', "다른 지갑 계정의 데이터가 있어도 없다고 말함", X,
+    "if (error instanceof VaultStateMissingError && await accounts.has(", "if (false && await accounts.has("),
+  one('OA2', 'I610', 'otheraccount.unit I610', "다른 계약이나 다른 id의 줄도 이 자리의 것으로 봄", 'start/otheraccount.ts',
+    " && m[2].replace(/^0x/, '') === slot", ""),
+  one('OA3', 'I611', 'shapes.unit', "앱의 메서드를 앱의 객체가 아닌 것 위에서 돌림", 'src/core/overlay.ts',
+    "k !== 'constructor' ? v.bind(app) : v", "false ? v.bind(app) : v"),
+  one('OA4', 'I611', 'shapes.unit', "앱의 객체를 그대로 감쌈 (얼린 객체에서 멈춤)", 'src/core/overlay.ts',
+    "return new Proxy({}, {", "return new Proxy(app, {"),
+  one('OA5', 'I612', 'otheraccount.unit I612', "비워진 자리의 요청이 백업을 복구하라고 함", X,
+    "if (none) said.advice = none.advice;", ""),
   one('R1', 'I230', 'given.unit I230', "요청 이름을 무시하고 인자로 같은 요청인지 봄", Q,
     "if (requestId !== undefined) return", "if (false && requestId !== undefined) return"),
   one('R2', 'I230', 'given.unit name', "요청 이름과 같은 글자의 인자를 같은 요청으로 봄", Q,

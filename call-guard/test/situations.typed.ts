@@ -40,7 +40,7 @@ export const typedBackup = async (x: X) => {
 export const typedFirst = async (x: X) => {
   let died = 0; for (let k = 0; k < 40; k++) {
     const y = new X(x.a, x.cell), { w } = y; let p = await w.page(); const { life } = p.d; life.at = life.steps.length + k; let done = false; void enter(p, typedOn(w, p)).catch(() => {}).finally(() => { done = true; }); await until('it is over', () => life.dead || done); const dead = life.dead; if (dead) died++;
-    p = await w.again(p); const j = await enter(p, typedOn(w, p)); assert.ok(j.ok, j.advice?.text); await one(p); const r = await j.contract.callTx.reveal(1n); assert.ok(r.ok, `cut at ${k}: ${r.advice?.code}`); await stateKept(w, p, ID); w.stop(); if (!dead) break;
+    p = await w.again(p); const j = await enter(p, typedOn(w, p)); assert.ok(j.ok, j.advice?.text); await one(p); await w.p.ready(p.s); const r = await j.contract.callTx.reveal(1n); assert.ok(r.ok, `cut at ${k}: ${r.advice?.code}`); await stateKept(w, p, ID); w.stop(); if (!dead) break;
   }
   assert.ok(died > 1, `died ${died}`); x.w.hits += died; x.say('(one account)');
 };

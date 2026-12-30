@@ -585,6 +585,8 @@ await cg.join({ ...escrow, providers: { zkConfigProvider: zk, proofProvider: htt
 - 회로 키는 계약 종류마다 달라요. 세션을 하나 더 열지 말고 이렇게 주세요. 그래야 **백업과 복구 코드가 하나**예요.
 - `join`, `joinAsNew`, `deploy`, `replaceAuthority`에서 받아요. 이 둘만 받아요. 지갑과 저장소는 세션의 것이에요. 증명기는 자기를 만든 회로 키에 묶여 있으니 둘을 함께 주세요.
 
+**계약에서 다른 계약을 부를 때.** `providers`에 midnight-js의 `contractModuleProvider`를 함께 주면 돼요. 저장하는 것은 앱이 부른 계약의 비공개 상태예요. 안 주면 `app-config`로 멈추고 아무것도 보내지 않아요. **해 본 것:** compactc 0.37.0으로 만든 계약 둘, 진짜 거래 만들기에 가짜 체인·증명·지갑. 한 번 부르기, 이어서 두 번, 묶음 하나에 두 번, 들어간 뒤 연결이 끊긴 것까지 상태가 남았어요. **안 해 본 것:** 진짜 증명과 노드, 불린 쪽도 비공개 상태를 가진 경우.
+
 ### 상태의 모양이 바뀐 새 판: `version`, `migrate`
 
 ```ts

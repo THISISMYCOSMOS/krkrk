@@ -6,8 +6,8 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 452 | 15 | 9 | 0 | 0 | 0 |
-| Node 길 | 465 | 2 | 9 | 0 | 0 | 0 |
+| 브라우저 시작 길 | 462 | 5 | 9 | 0 | 0 | 0 |
+| Node 길 | 467 | 0 | 9 | 0 | 0 | 0 |
 | 문서·도구·API | 21 | 0 | 0 | 0 | 0 | 1 |
 
 ## 빨강: 시험이 보여 준 결함
@@ -48,15 +48,15 @@
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ |
-| 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ |
+| 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 늦게 온 옛 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 두 작업이 동시에 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 멈췄다 깬 탭이나 프로세스 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 약속한 기다림을 넘김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 앱: Map·Set·Date 같은 값 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 앱: 비밀번호의 NFC·NFD | · | · | · | · | · | · | · | · | ✓ | · | · | · | · | · |
+| 앱: 비밀번호의 NFC·NFD | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ |
 
 `△!`는 안 지키면서 사람에게도 말하지 않는 칸이에요. 상태를 잃거나 두 번 될 수 있어요.
 
@@ -91,8 +91,8 @@
 | 저장: 쓰기·읽기 실패 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 저장소 지워짐 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ |
-| 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ |
+| 증명: 증명 서버 답 없음 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 증명: DUST 부족 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 늦게 온 옛 답 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 두 작업이 동시에 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 때: 멈췄다 깬 탭이나 프로세스 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -144,7 +144,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.call.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.unit.ts` `[b.call.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.call.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.a-nfc]` |
 
 ### 브라우저 시작 길: 비공개 상태 없는 호출
 
@@ -183,7 +183,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.plain.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(as an argument: ok) > ok` | `situations.unit.ts` `[b.plain.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.plain.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.plain.a-nfc]` |
 
 ### 브라우저 시작 길: 묶음
 
@@ -222,7 +222,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.batch.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > already-done saved > ok > not-sent app-bug` | `situations.unit.ts` `[b.batch.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.batch.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.batch.a-nfc]` |
 
 ### 브라우저 시작 길: 배포
 
@@ -261,7 +261,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.deploy.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (opened: deployed) > not-sent app-bug` | `situations.unit.ts` `[b.deploy.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: deployed)` | `situations.unit.ts` `[b.deploy.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: deployed) > already-done deployed` | `situations.unit.ts` `[b.deploy.a-nfc]` |
 
 ### 브라우저 시작 길: 관리 키 교체
 
@@ -300,7 +300,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: authority-replaced) > (the write is refused)` | `situations.unit.ts` `[b.key.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 이체
 
@@ -339,7 +339,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking again > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.pay.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok` | `situations.unit.ts` `[b.pay.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.pay.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 여러 단계
 
@@ -378,7 +378,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `1: waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.steps.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: steps-left) > ok > 1: not-sent app-bug` | `situations.unit.ts` `[b.steps.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.steps.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: steps-left) > ok` | `situations.unit.ts` `[b.steps.a-nfc]` |
 
 ### 브라우저 시작 길: 백업
 
@@ -417,7 +417,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > file backup-made > (place: backup-ready)` | `situations.more.unit.ts` `[b.backup.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `ok > (NFC, typed as NFD: imported) > (NFD, typed as NFC: imported)` | `situations.more.unit.ts` `[b.backup.a-nfc]` |
 
 ### 브라우저 시작 길: 복구
 
@@ -487,15 +487,15 @@
 | 저장: 쓰기·읽기 실패 | 지킴 | `joined > storage-full` | `situations.more.unit.ts` `[b.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.more.unit.ts` `[b.first.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(join: unreadable)` | `situations.old.unit.ts` `[b.first.s-old]` |
-| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요) `start/index.ts :: await deploys.before(spec.contractAddress)` |  |
-| 증명: DUST 부족 | 일어날 수 없음 | 참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요) `start/index.ts :: await deploys.before(spec.contractAddress)` |  |
+| 증명: 증명 서버 답 없음 | 지킴 | `previous-call-open > (row: not-sent-yet) > cancelled > joined` | `situations.more.unit.ts` `[b.first.v-silent]` |
+| 증명: DUST 부족 | 지킴 | `checking > checking > ok > joined` | `situations.more.unit.ts` `[b.first.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.more.unit.ts` `[b.first.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: restored)` | `situations.more.unit.ts` `[b.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.more.unit.ts` `[b.first.t-frozen]` |
 | 때: 약속한 기다림을 넘김 | 지킴 | `network-down > (in time)` | `situations.more.unit.ts` `[b.first.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `joined > ok > app-config` | `situations.more.unit.ts` `[b.first.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `joined > (opened: nothing)` | `situations.more.unit.ts` `[b.first.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(one account)` | `situations.more.unit.ts` `[b.first.a-nfc]` |
 
 ### 브라우저 시작 길: 다시 맞추기
 
@@ -534,7 +534,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (did-not-land) > ok` | `situations.more.unit.ts` `[b.recover.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (nothing)` | `situations.more.unit.ts` `[b.recover.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 반환값 받기
 
@@ -573,7 +573,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 그만두기
 
@@ -612,7 +612,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (row: not-sent-yet) > (opened: nothing) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
 
 ### 브라우저 시작 길: 문서 예시 그대로 돌리기
 
@@ -651,7 +651,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.docs.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (told: saved) > ok > not-sent app-bug` | `situations.unit.ts` `[b.docs.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (the write is refused) > ok` | `situations.unit.ts` `[b.docs.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 브라우저 시작 길의 화면과 파일에는 앱의 비밀번호를 넣는 자리가 없어요. 저장소의 비밀은 기기가 만들어요. 앱이 `cg.providers.privateStateProvider`의 `exportPrivateStates({ password })`를 직접 부른 파일은 어느 형식으로 친 비밀번호로도 열려요(I562). 사람이 치는 것은 백업 화면의 복구 코드 일부와 1·2 고르기, 그리고 복구할 때의 코드나 파일의 비밀번호예요. 앞의 것은 로마자와 숫자라 두 형식이 같고, 뒤의 것은 "복구" 줄에서 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | 사람이 친 글자를 받는 문서 예시는 `typed-account`이고, 보통 호출 칸이 그 예시를 문서에 있는 그대로 돌려요 (`b.call.a-nfc`) `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.call.a-nfc]` |
 
 ### Node 길: 보통 호출
 
@@ -1033,8 +1033,8 @@
 | 저장: 쓰기·읽기 실패 | 지킴 | `joined > storage-full` | `situations.node.unit.ts` `[n.first.s-fail]` |
 | 저장: 저장소 지워짐 | 지킴 | `ok > (join: state-missing) > joined > (then restored: restored)` | `situations.node.unit.ts` `[n.first.s-wiped]` |
 | 저장: 옛 판의 데이터(앱이 시작 길 전에 쓰던 저장소와 일지) | 지킴 | `(join: unreadable)` | `situations.old.unit.ts` `[n.first.s-old]` |
-| 증명: 증명 서버 답 없음 | 일어날 수 없음 | 참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요) `start/index.ts :: await deploys.before(spec.contractAddress)` |  |
-| 증명: DUST 부족 | 일어날 수 없음 | 참여(`join`, `joinAsNew`)는 거래를 만들지 않아서 증명 서버(`proveTx`)도 DUST를 쓰는 잔액 맞추기(`balanceTx`)도 부르지 않아요. 이 계약의 배포가 아직 안 끝났으면 먼저 마무리하지만, 그때는 증명과 잔액이 이미 끝나 적혀 있던 거래를 그대로 다시 넘겨요(넘긴 뒤의 일은 "끊김", "지갑", "체인" 칸이 봐요) `start/index.ts :: await deploys.before(spec.contractAddress)` |  |
+| 증명: 증명 서버 답 없음 | 지킴 | `previous-call-open > (row: not-sent-yet) > cancelled > joined` | `situations.node.unit.ts` `[n.first.v-silent]` |
+| 증명: DUST 부족 | 지킴 | `checking > checking > ok > joined` | `situations.node.unit.ts` `[n.first.v-dust]` |
 | 때: 늦게 온 옛 답 | 지킴 | `ok > joined > (restored: restored)` | `situations.node.unit.ts` `[n.first.t-late]` |
 | 때: 두 작업이 동시에 | 지킴 | `ok > joined > (restored: restored)` | `situations.node.unit.ts` `[n.first.t-both]` |
 | 때: 멈췄다 깬 탭이나 프로세스 | 지킴 | `joined` | `situations.node.unit.ts` `[n.first.t-frozen]` |
@@ -1486,7 +1486,7 @@
 | `restore-unfinished` | 복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요. |
 | `restored` | 백업을 이 기기에 복구했어요. 이제부터 이 기기에서만 써 주세요. 예전 기기에서도 계속 쓰면 두 기기의 데이터가 갈라질 수 있어요. |
 | `saved` | 끊겼던 요청이 체인에 반영됐고, 이 기기에 저장했어요. |
-| `state-missing` | 이 기기에는 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업(파일이나 복구 코드)으로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요. |
+| `state-missing` | 이 기기에는 지금 계정으로 저장한 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업(파일이나 복구 코드)으로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요. |
 | `steps-left` | {of}단계 가운데 {done}단계까지 됐어요. 같은 버튼을 다시 누르면 다음 단계부터 이어서 해요. |
 | `storage-full` | 이 기기에 저장할 공간이 모자라요. 이 사이트의 데이터는 지우지 말고, 다른 파일을 지워 공간을 비운 뒤 이 페이지를 새로 고쳐 주세요. |
 | `store-other-network` | 이 기기에 저장된 데이터는 다른 네트워크의 것이라 열지 않았고, 아무것도 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요. |

@@ -109,7 +109,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `refused-landed` | a request the wallet said it refused landed after all and is saved. On a press: `already-done` when it was this same request or cannot be compared with it, `not-sent` (press again) when it was surely another one | `show` | no |
 | `refused-gone` | an earlier refused request never landed; the one after it stands | `show` | no |
 | `double-landing` | the refused request and the one after it may both have landed | `show` | no |
-| `state-missing` | `join`: this device holds no state (none is created). If the app removed it through `cg.vault`, the result has an `acknowledge()`: call it and `join` again, and the data is back as it was (I356) | `show` | – |
+| `state-missing` | `join`: this device holds no state (none is created). If the app removed it through `cg.vault`, the result has an `acknowledge()`: call it and `join` again, and the data is back as it was (I356). If this device holds data of this contract under another account of the wallet, it says to connect that account (I610) | `show` | – |
 | `store-other-network` | the store belongs to another network (`VaultNetworkError`): `join` and `joinAsNew` do not open it, and a call stops before proving when the network changed after opening (nothing sent). Also the reason a call already sent could not be saved | `show` | no |
 | `join-failed` | `join`, `joinAsNew`: connecting failed for another reason | `show` | – |
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |

@@ -109,7 +109,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `refused-landed` | 거절됐다던 요청이 결국 착지해 저장함. 누름의 결과면: 이 요청이거나 견줄 수 없는 요청일 때 `already-done`, 분명히 다른 요청일 때 `not-sent`(다시 누르면 돼요) | `show` | 아니요 |
 | `refused-gone` | 거절됐던 앞 요청이 끝내 안 들어감. 그 뒤 요청은 그대로 | `show` | 아니요 |
 | `double-landing` | 거절됐다던 요청과 그 뒤 요청이 둘 다 착지했을 수 있음 | `show` | 아니요 |
-| `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음). 앱이 `cg.vault`로 지운 것이면 결과에 `acknowledge()`가 있어요: 부르고 다시 `join`하면 지우기 전 그대로 돌아와요(I356) | `show` | – |
+| `state-missing` | `join`: 이 기기에 저장된 상태가 없음(새로 만들지 않음). 앱이 `cg.vault`로 지운 것이면 결과에 `acknowledge()`가 있어요: 부르고 다시 `join`하면 지우기 전 그대로 돌아와요(I356). 이 계약의 데이터가 이 기기에 다른 지갑 계정으로 있으면 그 계정으로 연결하라고 해요(I610) | `show` | – |
 | `store-other-network` | 저장소가 다른 망의 것(`VaultNetworkError`). `join`·`joinAsNew`는 열지 않고, 연 뒤에 망이 바뀌었으면 호출이 증명하기 전에 멈춰요(아무것도 안 보냄). 이미 보낸 호출을 저장하지 못한 까닭일 때도 있어요 | `show` | 아니요 |
 | `join-failed` | `join`·`joinAsNew`: 그 밖의 까닭으로 연결 실패 | `show` | – |
 | `state-mismatch` | `join`: 저장된 상태가 체인의 계약과 안 맞음(`VaultStateMismatchError`) | `show` | – |
