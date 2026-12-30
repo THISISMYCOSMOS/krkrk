@@ -92,13 +92,13 @@ const MUTATIONS: Mutation[] = [
   one('L62', 'I291', '정리하려고 다시 쓴 봉투가 다른 기기를 멈춤', ['folder'], P, "return (w.last ?? w.n) <= (me.past", "return w.n <= (me.past"),
   one('L63', 'I291', '새것을 담고도 새것이 없다고 적음', ['folder'], B, "&& r.open.every((id) => k!.open?.includes(id))); if (over) continue;", "&& r.open.every((id) => k!.open?.includes(id))); over = false; if (over) continue;"),
   one('L64', 'I291', '여럿 가운데 가장 뒤의 것을 고르지 않음', ['folder'], B, "all.filter((x) => !all.some((y) => y !== x", "all.filter((x) => all.some((y) => y !== x"),
-  one('L65', 'I291', '다른 기기가 이어 쓴 것을 적어 두지 않음', ['folder'], B, "{ ...k, other: at === 'store' ? 'device' : 'folder' }", "(at === 'store' ? { ...k, other: 'device' } : undefined)"),
+  one('L65', 'I291', '다른 기기가 이어 쓴 것을 적어 두지 않음', ['folder'], B, "{ ...unheard(k, 'lost'), other: at === 'store' ? 'device' : 'folder' }", "(at === 'store' ? { ...k, other: 'device' } : undefined)"),
   // I292: a new device and the folder
   one('L67', 'I292', '백업이 없는 폴더를 놓지 않음 (다음 누름이 다시 묻지 않음)', ['folder'], B, "await letGo(); return no(k?.other", "return no(k?.other"),
   // I293: a file nobody can read
   one('L68', 'I293', '읽을 수 없는 파일을 옛것으로 봄', ['folder'], B, "return name === undefined ? anew() : 'unread';", "return name === undefined ? anew() : 'old';"),
   one('L69', 'I293', '읽을 수 없는 파일을 누를 때마다 물음', ['folder'], B, "() => UNREAD, (c) => ({ ...c, noted: odd })", "() => UNREAD, (c) => (answered.clear(), toldOf.clear(), c)"),
-  one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread))", "if (false as boolean)"),
+  one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread) && !await heardBefore(there.unread))", "if (false as boolean)"),
   // I294: the permission and the folder
   one('L71', 'I294', '허락이나 폴더가 없어도 지갑까지 감', ['folder', 'autofile'], B, "if (!shut && (!now.size", "if (shut || (!now.size"),
   one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on') return 'on'; // else", "return 'on'; // else"),

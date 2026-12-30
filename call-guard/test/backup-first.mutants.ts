@@ -59,7 +59,7 @@ const MUTATIONS: Mutation[] = [
   // two devices, two tabs, a store that loses things (I195-I198)
   one('F30', 'I195', "'백업 없이 계속'이 다른 기기가 이어 쓰는 것보다 먼저임", B, "if (k?.other) { if (k.other === 'gone') await heardGone(); return", "if (k?.other && !k.without) { if (k.other === 'gone') await heardGone(); return"),
   one('F31', 'I195', "없어진 백업을 적어 두지 않음", B, "if (s === 'gone') return k.other || !isThere(k) ? undefined : { ...unheard(k, 'gone'), other: 'gone' };", "if (s === 'gone') return undefined;"),
-  one('F32', 'I195', "첫 누름이 말없이 다른 기기 곁에서 이어 감", B, "if (!is || warned === is || (is === 'gone' && k.heard?.includes(is))) return null;", "return null;"),
+  one('F32', 'I195', "첫 누름이 말없이 다른 기기 곁에서 이어 감", B, "if (!is || warned === is || (is === 'gone' && k.heard?.includes(is)) || (lost && await heardBefore('lost'))) return null;", "return null;"),
   one('F33', 'I195', "다른 기기의 번호를 제 번호와 비교함", P, "return (w.last ?? w.n) <= (me.past?.[w.device] ?? 0);", "return w.n <= Math.max(0, ...sent.map(numberIn));"),
   one('F34', 'I195', "이름이 같으면 제 봉투로 봄 (복사한 브라우저)", P, "return sent.length >= SENT && own.length > 0 && w.n < Math.min(...own);", "void own; return true;"),
   one('F35', 'I196', "다른 탭이 막 넘기려는 요청을 봉투에 넣지 않음", B, "if (!e || (!going.has(e.id) && !shared[e.id])) return e;", "if (!e || !going.has(e.id)) return e;"),
@@ -76,7 +76,7 @@ const MUTATIONS: Mutation[] = [
   one('F46', 'I195', "포기한 쓰기가 늦게 도착한 것을 다시 보지 않음", P, "() => d.late()", "undefined"),
   one('F47', 'I195', "지운 뒤에 도착한 쓰기를 치우지 않음", B, "if (stock!.drop && over(", "if (false && over("),
   one('F49', 'I198', "저장소를 떠나면서 남긴 봉투가 옛것이라고 적지 않음", B, "const b = await build(true, 'store'); if (!b.ok) return;", "return; const b = await build(true, 'store'); if (!b.ok) return;"),
-  one('F50', 'I198', "옛것이라고 적힌 봉투를 말없이 가져옴", B, "if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile)", "if (false)"),
+  one('F50', 'I198', "옛것이라고 적힌 봉투를 말없이 가져옴", B, "if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile && !await heardBefore(`left ${hash}`))", "if (false)"),
   one('F51', 'I195', "답을 못 받은 첫 쓰기를 '있었다'고 적음 (없어졌다고 잘못 말함)", B, "await keep((k) => ({ ...k, sent: [`${h} ${n}`", "await keep((k) => ({ ...k, there: true, sent: [`${h} ${n}`"),
   one('F53', 'I195', "폴더를 고르면 말없이 다른 기기 곁에서 이어 감", B, "const first = here?.other === 'folder' ? null : await warn(await known(1_000)), not", "const first = null, not"),
   one('F54', 'I195', "파일로 백업하면 말없이 다른 기기 곁에서 이어 감", B, "if (first) return no(first); // another place", "// another place"),
@@ -99,7 +99,7 @@ const MUTATIONS: Mutation[] = [
   one('F71', 'I248', "묻는 창 뒤의 버튼이 저장소를 또 오래 기다림", B, "performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms", "ms"),
   one('F72', 'I249', "봉투를 쓰는 사이 새것이 들어오면 저장하지 못했다고 함", B, "|| round === 4 ||", "|| round === 0 ||"),
   one('F73', 'I249', "새것이 자꾸 들어오면 쉬지 않고 씀", B, "|| round === 4 ||", "||"),
-  one('F74', 'I198', "방금 파일로 복구한 사람에게 파일을 찾으라고 함", B, "toldLeft !== text && !hadFile)", "toldLeft !== text)"),
+  one('F74', 'I198', "방금 파일로 복구한 사람에게 파일을 찾으라고 함", B, "toldLeft !== text && !hadFile && !await heardBefore(`left ${hash}`))", "toldLeft !== text)"),
   one('F64', 'I162', "큰 정수나 바이트가 든 요청을 봉투에 적지 못함", B, "encode(v) !== encode(was)", "JSON.stringify(v) !== JSON.stringify(was)"),
   // a slow device (I296)
   one('F90', 'I296', "what the device works itself counts as the place's silence", B, "ms - (quiet(x) - was[i])", "ms - (performance.now() - from)"),

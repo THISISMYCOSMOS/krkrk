@@ -209,7 +209,7 @@ const MUTATIONS: Mutation[] = [
   one('G384', 'I354', '첫 데이터를 저장하고 실패한 참여가 저장했다고 말하지 않음', SAYS('I354: joinAsNew'), S, "return j.ok || !made ? j : {", "return true ? j : {"),
   { id: 'G385', rule: 'I354', name: '참여 실패의 문장이 다시 "비공개 데이터는 바뀌지 않았어요"라고 함', tests: SAYS('I354: joinAsNew'), patches: [{ file: AD, from: "잃은 데이터는 없으니 잠시 뒤 다시 해 주세요.", to: "비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요." }, { file: AD, from: "Could not connect to the contract. No data was lost;", to: "Could not connect to the contract. Your private data did not change;" }] },
   one('G386', 'I355', '반쯤 복구한 뒤 못 읽은 것을 "아무것도 바꾸지 않았어요"로 끝냄', SAYS('I355'), B, "(newer.ok ? came(newer) : newer.report || newer.error === undefined || !came(r))", "(!newer.ok || came(newer))"),
-  one('G387', 'I356', '앱이 지운 데이터를 되돌리는 "확인"을 안 줌', SAYS('I356'), RM, "&& (await vault.keptState(address, id)) !== null;", "&& false;"),
+  one('G387', 'I356', '앱이 지운 데이터를 되돌리는 "확인"을 안 줌', SAYS('I356'), RM, "(await vault.keptState(address, id)) !== null ? 'app' : null;", "null;"),
   one('G388', 'I356', '"확인"이 계약의 서명 키는 안 되돌림', SAYS('I356'), RM, "  await keyBack(vault, address); return vault", "  return vault"),
   one('G389', 'I356', '지운 데이터를 백업 복구가 안 되돌림 (이 기기가 더 새것이라고 함)', SAYS('I356'), RM, "  for (const r of its) if (await vault.putBack(r.target!.contractAddress, r.target!.privateStateId!)) put.add(r.key!); else take(r);\n", ""),
   one('G390', 'I356', '지운 뒤에 만든 백업에 데이터가 없다고 말하지 않음', SAYS('I356'), RM, ").length > 0 && (wanted.length ? wanted : its).every(no);", ").length < 0;"),
@@ -247,7 +247,7 @@ const MUTATIONS: Mutation[] = [
   one('VJ1', 'I411', '제 것을 거둬들인 기기에게도 어느 쪽을 쓸지 물음', ['test/parted.unit.ts I411'], M, "data && r0 === 'diverged' ? further(d, b) : null", "data && false ? further(d, b) : null"),
   one('VJ2', 'I411', '값을 바꾸지 않은 요청을 아무 일도 없던 것으로 봄', ['test/parted.unit.ts I411'], 'portable/relation.ts', "l.every((v) => v.n <= from || v.n > to || v.written)", "true"),
   one('VJ3', 'I412', '앱의 판만 올린 것을 이 기기가 한 일로 봄', ['test/parted.unit.ts I412'], 'portable/relation.ts', "while (l[i]?.converted) i++;", ""),
-  one('VJ4', 'I413', '옆으로 옮긴 뒤 들어간 요청의 걸음에 제 id를 안 적음', ['test/parted.unit.ts I413'], S, "return of.length > 1 ? null : of[0]?.id;", "return undefined;"),
+  one('VJ4', 'I413', '옆으로 옮긴 뒤 들어간 요청의 걸음에 제 id를 안 적음', ['test/parted.unit.ts I413'], S, "return of.length > 1 ? null : of[0]?.id ??", "return"),
   one('XF1', 'I424', '백업에 실려 온 배포가 누르지 않아도 스스로 나감', ['test/stress.back.unit.ts I424'], M, '(txTtl ? {} : { carriedTx: bytes })', '(txTtl ? {} : { tx: bytes })'),
   // I428-I432: a lock or a wait whose other side has ended, is another program by now, or never answers
   one('AL1', 'I428', '맥·윈도에서 끝난 워커를 끝났다고 보지 않음 (잠금이 프로세스가 끝날 때까지 남음)', ['test/lockend.unit.ts I428'], 'src/lock/owner.ts', "return o.pid === process.pid && fileGone(own[1]);", "return false;"),
