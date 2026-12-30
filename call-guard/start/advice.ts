@@ -753,13 +753,13 @@ export const SAY = {
     en: 'It could not be checked just now whether this is the same deployment as the one you started before. This one was not sent, so that there are not two contracts; please press again in a moment. If this goes on, press again once the earlier one is settled (about {min} minutes at most, until {at}).',
   },
   deployOpen: {
-    ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
-    en: 'The deployment you started before is still being checked, so this one was not sent. You are told how the earlier one ended once it is done.',
+    ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요. 이번 것이 다른 배포였다면 그 뒤에 다시 눌러 주세요.',
+    en: 'The deployment you started before is still being checked, so this one was not sent. You are told how the earlier one ended once it is done. If this one was a different deployment, press again after that.',
   },
   /** Another press of it is at work right now, here or in another tab: it may have sent nothing yet (I343). */
   deployRunning: {
-    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 다시 누르지 말고 그쪽이 끝나기를 기다려 주세요. 그쪽에서 멈췄거나 그 탭을 닫았을 때만 다시 눌러 주세요.',
-    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Please do not press again and wait for it to end. Press again only if you stopped it there or closed that tab.',
+    ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 그쪽이 끝나기를 기다려 주세요. 이번 것이 다른 배포였다면 그 뒤에 다시 눌러 주세요. 같은 배포라면 그쪽에서 멈췄거나 그 탭을 닫았을 때만 다시 눌러 주세요.',
+    en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Please wait for it to end. If this one was a different deployment, press again after that. If it was the same one, press again only if you stopped it there or closed that tab.',
   },
   /** I554: its row in another tab, while nothing of it was handed over. */
   deployElsewhere: {
@@ -1098,6 +1098,27 @@ export const SAY = {
     ko: '백업 저장소에 백업을 넣지 못했어요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
     en: 'The backup could not be put into the backup store. To wait and try again later, just close this. To go on now without a backup, type 2 (if you lose this device, your data cannot be brought back).',
   },
+  /** I772: the store took the backup of what is here, and not one as long as a request needs (it holds the state twice more: before and after). */
+  storeSmall: {
+    ko: '지금 데이터는 앱의 저장소에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 저장소가 그만한 크기를 받지 않았어요. 이대로는 요청을 보낼 수 없으니 백업 파일로 저장해 주세요.',
+    en: 'Your data as it is now is backed up in the app\'s store. But a request needs a larger backup, and the store did not take one of that size. No request can be sent like this, so please save a backup file instead.',
+  },
+  storeSmallWays: {
+    ko: '요청을 보내려면 더 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않았어요. 지금 데이터는 백업됐지만 이대로는 요청을 보낼 수 없어요. 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'A request needs a larger backup, and the app\'s store did not take one of that size. Your data as it is now is backed up, but no request can be sent like this. Type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
+  },
+  storeSmallWait: {
+    ko: '요청을 보내려면 더 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않았어요. 지금 데이터는 백업됐지만 이대로는 요청을 보낼 수 없어요. 백업 없이 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'A request needs a larger backup, and the app\'s store did not take one of that size. Your data as it is now is backed up, but no request can be sent like this. To go on without a backup, type 2 (if you lose this device, your data cannot be brought back).',
+  },
+  storeSmallElse: {
+    ko: '요청을 보내려면 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않아서 백업하는 곳을 바꾸지 않았어요. 지금 백업은 전에 저장한 파일이나 고른 폴더에 그대로 있으니 그대로 쓰면 돼요.',
+    en: 'A request needs a large backup, and the app\'s store did not take one of that size, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you chose before, and you can go on with that.',
+  },
+  folderSmall: {
+    ko: '지금 데이터는 이 폴더에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 그만한 크기가 들어가지 않았어요. 같은 버튼을 한 번 더 누르고 백업을 둘 다른 폴더를 골라 주세요.',
+    en: 'Your data as it is now is backed up in this folder. But a request needs a larger backup, and one of that size could not be saved there. Please press the same button once more and choose another folder for your backups.',
+  },
   folderFirstAllow: {
     ko: '브라우저가 백업 폴더에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
     en: 'This request was not sent, because the browser does not allow writing to the backup folder. Please press the backup button and allow it.',
@@ -1110,6 +1131,11 @@ export const SAY = {
   folderRefused: {
     ko: '이 폴더에 백업을 저장하지 못했어요. 저장된 데이터는 바뀌지 않았어요. 같은 버튼을 한 번 더 누르고 백업을 둘 다른 폴더를 골라 주세요.',
     en: 'The backup could not be saved in this folder. Your saved data did not change. Please press the same button once more and choose another folder for your backups.',
+  },
+  /** I773: saveFile of the app threw. */
+  fileUnsaved: {
+    ko: '백업 파일을 저장하지 못해서 아무것도 바꾸지 않았어요. 백업 버튼을 다시 누르고 파일을 저장해 주세요.',
+    en: 'The backup file could not be saved, so nothing was changed. Please press the backup button again and save the file.',
   },
   noFolderChosen: {
     ko: '폴더를 고르지 않아서 아무것도 바꾸지 않았어요. 같은 버튼을 다시 누르고 백업을 둘 폴더를 골라 주세요.',

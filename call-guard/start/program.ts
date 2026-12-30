@@ -19,6 +19,14 @@ export const PROGRAM: Program = {
     ko: '저장소에 닿지 못해서 백업하는 곳을 바꾸지 않았어요. 지금 백업은 전에 저장한 파일이나 정해 둔 폴더에 그대로 있어요. 저장소에 다시 해 보거나 새 백업 파일을 저장하려면 cg.setUpBackup()을 다시 부르세요.',
     en: 'The backup store could not be reached, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you set before. To try the store again, or to save a new backup file, call cg.setUpBackup() again.',
   },
+  storeSmall: {
+    ko: '지금 데이터는 저장소에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 저장소가 그만한 크기를 받지 않았어요. 저장소의 크기 한도를 늘리거나, backupDir로 폴더를 주고 다시 켜세요. 백업 없이 보내려면 cg.continueWithout()을 부르세요.',
+    en: 'The data as it is now is backed up in the store. But a request needs a larger backup, and the store did not take one of that size. Raise the size limit of the store, or start again with a folder as backupDir. To send without a backup, call cg.continueWithout().',
+  },
+  folderSmall: {
+    ko: '지금 데이터는 폴더에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 그만한 크기가 들어가지 않았어요. backupDir의 디스크에 자리를 만들고 요청을 다시 부르세요. 백업 없이 보내려면 cg.continueWithout()을 부르세요.',
+    en: 'The data as it is now is backed up in the folder. But a request needs a larger backup, and one of that size could not be saved there. Make room on the disk of backupDir and make the request again. To send without a backup, call cg.continueWithout().',
+  },
   otherDevice: {
     ko: '다른 컴퓨터에서 이어 쓰고 있어서 여기서는 보내지 않아요. 여기서 이어 쓰려면 cg.takeOver()를 한 번 부르세요. 그 뒤로는 다른 쪽이 멈춰요.',
     en: 'Another machine goes on with this data, so nothing is sent from here. To go on here, call cg.takeOver() once. From then on the other one stops.',
@@ -46,6 +54,10 @@ export const PROGRAM: Program = {
   fileFirst: {
     ko: '이 계약의 데이터가 아직 백업 파일에 없어서 보내지 않았어요. cg.makeBackup()이 준 파일을 다른 곳에 저장하고 요청을 다시 부르세요.',
     en: 'This request was not sent, because the data of this contract is in no backup file yet. Save the file of cg.makeBackup() somewhere else, and make the request again.',
+  },
+  fileUnsaved: {
+    ko: '백업 파일을 저장하지 못해서 아무것도 바꾸지 않았어요. cg.setUpBackup()을 다시 불러 파일을 저장하세요.',
+    en: 'The backup file could not be saved, so nothing was changed. Call cg.setUpBackup() again and save the file.',
   },
   fileNow: {
     ko: '이 요청이 담긴 백업 파일을 먼저 저장해야 해요. cg.setUpBackup()이 준 파일을 저장하세요. 그 파일을 받으면 요청이 바로 가고, 그 전에는 아무것도 보내지 않아요.',

@@ -8,6 +8,7 @@ import { apart, inPart } from './stress/sides.ts';
 import { createSteps } from '../start/steps.ts';
 import { createTransfers } from '../start/transfer.ts';
 import { addsNothing, further, nothingSince, onlyConverted } from '../portable/relation.ts';
+import { judged } from '../portable/import.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 import { ACTS, World, block as blockOf, codeOf, rawVault } from './situations.fixture.ts';
 
@@ -133,7 +134,7 @@ test('I427 the rule by itself: a value that a press only prepared (patchState) a
   const h = (c: string) => c.repeat(64), m = (lineage: string, l: [string, string][], from?: number): any => { const all = l.map(([c, id], i) => ({ n: i + 1, by: `${c.repeat(22)} ${id}` })).reverse(), [last, ...past] = all; return { root: 'r', lineage, generation: last.n, stateHash: h(l.at(-1)![0]), by: last.by, past: past.map((x) => `${x.n} ${x.by}`), ancestry: from === undefined ? [] : [{ lineage: 'A', generation: from }] }; };
   const b = m('B', [['a', ''], ['p', 'patch q9']], 1); assert.equal(addsNothing(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'patch q9']]), b), true);
   assert.equal(addsNothing(m('A', [['a', ''], ['n', 'q1'], ['p', 'patch q9']]), b), false, 'it did not come back'); assert.equal(addsNothing(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'q3']]), b), false, 'a request made it'); assert.equal(addsNothing(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['z', 'patch q8']]), b), false, 'another value');
-  const far = m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'patch q9']]); far.past = []; assert.equal(addsNothing(far, b), false, 'the steps are not known'); return Promise.resolve();
+  const far = m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'patch q9']]); far.past = []; assert.equal(addsNothing(far, b), false, 'the steps are not known'); assert.equal(judged(m('A', [['a', ''], ['n', 'app x'], ['a', 'app y'], ['p', 'patch q9']]), b, true, { id: 'q9', nextHash: h('q'), nextPrivateState: {} }), 'same', 'so the request of the backup is taken'); return Promise.resolve();
 });
 test('I426 the judge: a request that landed and cannot come into a value the app changed meanwhile is something the other side has; where the value stayed, it is nothing', () => {
   const at = 'aa me', tx = { labels: ['claim(w)'], who: '1', at: 'aa', height: 3, status: 'SUCCESS' }, w: any = { chain: { txs: new Map([['t1', tx]]), live: () => false, landed: () => [tx], now: () => 0 }, presses: [] };
@@ -163,6 +164,13 @@ test('I445 the rule by itself: a request that both saved is one step, whatever i
   assert.deepEqual(both(m(['b', 'q9']), on), [null, null], 'the same value by another request (I167)'); assert.deepEqual(both(m(['b', 'q1'], ['n', 'app z']), on), [null, null], 'a note is still here'); assert.deepEqual(both(m(['a', 'q8'], ['b', 'q1']), on), [null, null], 'a request of its own before it, which left the value as it was');
   assert.deepEqual(both(m(['d', 'q7'], ['e', 'q6'], ['a', 'q8'], ['b', 'q1']), on), [null, null], 'some of its own before it, which brought the value back'); assert.deepEqual(both(m(['n', 'app z'], ['b', 'q1']), on), [null, null], 'a note that was not taken back before it');
   const far = m(['n', 'app z'], ['a', 'app w'], ['n', 'app v'], ['a', 'app u'], ['b', 'q1']); assert.deepEqual(both(far, on), ['newer', 'older']); far.past = far.past.slice(0, 1); assert.deepEqual(both(far, on), [null, null], 'a step before it is not known'); assert.equal(addsNothing(on, on), false); return Promise.resolve();
+});
+test('I771 the rule by itself: a value that presses here only prepared, and that the other one had too before a request of its own, is nothing this device alone has; anything else is asked about', () => {
+  const both = (x: any, y: any) => [further(x, y), further(y, x)], x = (...l: [string, string][]) => pointOf('A', [['a', ''], ...l]), y = (...l: [string, string][]) => pointOf('B', [['a', ''], ...l], ['A', 1]), on = y(['c', 'patch a'], ['b', 'patch c'], ['d', 'q1']);
+  assert.deepEqual(both(x(['b', 'patch a']), on), ['newer', 'older']); assert.deepEqual(both(x(['e', 'patch a'], ['b', 'patch e']), on), ['newer', 'older'], 'by two presses');
+  assert.deepEqual(both(x(['e', 'patch a']), on), [null, null], 'another value'); assert.deepEqual(both(x(['b', 'app z']), on), [null, null], 'the app wrote it'); assert.deepEqual(both(x(['e', 'q7'], ['b', 'patch e']), on), [null, null], 'a request of its own before it');
+  assert.deepEqual(both(x(['b', 'patch a']), y(['c', 'patch a'], ['b', 'patch c'], ['e', 'patch b'])), [null, null], 'both only prepared something: which wish was the later one nobody knows'); const far = x(['e', 'patch a'], ['b', 'patch e']); far.past = far.past.slice(0, 1); assert.deepEqual(both(far, on), [null, null], 'a step is not known');
+  assert.equal(addsNothing(x(['b', 'patch a']), y(['c', 'patch a'], ['b', 'patch c'])), true, 'the backup carries a request made on that very value'); assert.equal(addsNothing(x(['b', 'q7']), y(['c', 'patch a'], ['b', 'patch c'])), false, 'a request made it here'); return Promise.resolve();
 });
 test('I446 the rule by itself: only what the app wrote can be taken back; a request that left the value as it was, or two that brought it back, are something this device did', () => {
   const on = pointOf('B', [['a', ''], ['b', 'q1']], ['A', 1]), b = pointOf('A', [['a', '']]), m = (...l: [string, string][]) => pointOf('A', [['a', ''], ...l]);

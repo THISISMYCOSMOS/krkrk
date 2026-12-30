@@ -292,6 +292,9 @@ test('I209 a store that cannot keep two devices apart is refused before a reques
     const n = sent(io).length, again = await ca.vote('2'); if (first) assert.equal(sent(io).length, n); else assert.ok(['ok behind', 'not-sent app-config'].includes(said(again)), said(again));
     await until('said on the page too', () => a.notices.at(-1) === 'app-config', 4_000); const s = await a.setUpBackup({ with: 'store' }) as any; assert.deepEqual([s.ok, s.advice.code], [false, 'app-config']); assert.match(String(s.error), why); a.stop();
   }
+  // it gave versions, and does not any more (another server, a header that is gone): the page that is opened then writes nothing over what is there, as it could be another device's by now
+  { const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a); assert.equal(said(await (await fresh(a)).vote('1')), 'ok'); await quiet(p, code); a.stop(); p.shelf.versions = false; const { text } = p.shelf, n = sent(io).length, b = await p.open(d), cb = await join(b);
+    const r = await cb.vote('2'); assert.match(said(r), /^not-sent/); assert.equal(sent(io).length, n); assert.equal(p.shelf.text, text, 'written over, whoever wrote it'); const s = await b.setUpBackup() as any; assert.deepEqual([s.ok, s.advice.code], [false, 'app-config']); assert.match(String(s.error), /without its version/); b.stop(); }
   // what is in such a store still comes back: a person who lost a device is not stopped by it
   const { io, p, d } = world(), a = await p.open(d), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, code); a.stop(); p.shelf.versions = false;
   const b = await p.open(new Device(io)); assert.ok((await b.restoreBackup(null, code)).ok); assert.equal((await state(b)).votes, 1); b.stop();

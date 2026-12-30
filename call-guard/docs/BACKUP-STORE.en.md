@@ -49,7 +49,7 @@ If you write your own, keep to this.
 | Deleting, too: if `If-Match` is another one, answer 412 and delete nothing | The delete button of the old device would delete the backup of the new one |
 | Take only ids of 52 characters out of `0-9a-hjkmnp-tv-z` | So that it is no file host for any name |
 | No list of what is stored. Keep the ids out of your access logs too | Whoever knows an id can fetch, replace and delete the backup there |
-| Limit the size (4 MB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Payments and `steps` that are done stay in the backup, about 2 KB each. Raise the size if your states are large or one person pays more than a thousand times. Above the limit the backup is not taken, and then no request goes out either |
+| Limit the size (4 MB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Payments and `steps` that are done stay in the backup, about 2 KB each. Raise the size if your states are large or one person pays more than a thousand times. **The backup of a request is about three times the state** (it holds the state as it is and as it will be). So a limit of 4 MB is reached with a private state of about 1.4 MB. Above the limit the backup is not taken, and then no request goes out either ([below](#above-the-size-limit)) |
 | Answer with `Cache-Control: no-store` | So that nothing on the way gives out an old backup |
 
 One request is two writes: one right before it is sent, and one about a second after its result was told. The second only leaves the finished request out, so when it fails nobody is told and it is tried again.
@@ -80,6 +80,10 @@ One request is two writes: one right before it is sent, and one about a second a
 | Restoring | Nothing is changed | Not reached and nothing under this code are different sentences |
 
 **When the store stays away** the person presses the backup button (`setUpBackup(screen)`). `ask` is called once: closing it waits, 1 saves a backup file, 2 goes on without a backup. 2 ends by itself once the store is back and has taken a backup. After 1 the backup button brings the backups back to the store. An app that gives no `ask` needs buttons for `cg.setUpBackup({ with: 'file' })` and `cg.continueWithout()`.
+
+### Above the size limit
+
+There are sizes where the backup of the data as it is fits, and the backup of a request does not. Measured with a state of 1.9 MB: 3.2 MB the first, 5.6 MB that of a request. The request then stops as `backup-first`, and the backup button does not say "ready": it writes a text of that size once to try it, and when that is not taken, `ask` offers to save a file (1) or to go on without a backup (2). Without `ask` the answer is `ok: false` with `backup-store-unreachable`. A file has no such limit. Once the server's limit is raised, requests go again from the next press on (I772).
 
 **What it costs (measured with a fake wallet and chain, one request, the middle value):** 0.03 s with a store that answers at once, 0.33 s with one that needs 0.15 s for an answer, 3.0 s with one that needs 1.5 s. It is two round trips.
 

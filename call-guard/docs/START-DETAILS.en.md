@@ -587,7 +587,7 @@ await room.callTxWith({ patchState: (s) => ({ ...s, amount }) }).deposit(id);
 - For a circuit that reads an amount or a new secret from the private state. An app that stores it first and calls then loses the way to save an earlier request that is still open (`landed-but-changed`).
 - It gets a copy of what is stored now and gives back the whole new state. It runs after the earlier requests are settled; while one is open it does not run (`previous-call-open`).
 - What is needed again later (the amount and the salt that open a commitment) must not be written over: keep [one under each commitment](#not-losing-the-secrets-your-app-makes). When a request that was refused lands late, the value from before has to be there.
-- **What it put in stays when the request is not sent.** Run twice, it must give the same: make a new secret outside of the function. Otherwise it is `app-bug` and nothing is sent.
+- **What it put in stays when the request is not sent.** Only a press that is stopped because another device goes on (`changed-elsewhere`), or because the backup is not ready, writes nothing (I770). Run twice, it must give the same: make a new secret outside of the function. Otherwise it is `app-bug` and nothing is sent.
 - The value is in the backup before the request goes. Together with `requestId`, a request that is sent on goes with the value of the first press, and the answer says so ([above](#a-name-for-the-request-requestid)).
 
 ### Contracts of more than one kind: `providers`

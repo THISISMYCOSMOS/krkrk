@@ -196,6 +196,10 @@ test('3 busy: unsettled call, unreadable entry, unscoped entry, vault foreign-ne
   assert.match(rowOf(rep2, sk(b, A1, 'nostate')).detail, /holds no state/);
 });
 
+test('3 busy (I367): both stand on the very same point, and this device sent a request of its own that the backup knows nothing of -> busy, not "the same"', async () => {
+  const { a, b } = await pair(), { file } = await backupOf(a, { keys: [S1] }), k = sk(b, A1, 's1'); await doImport(b, file); await row(b, file, { key: k, verdict: 'same', changed: false });
+  await pendingCall(b, A1, 's1', v(7)); assert.equal(rowOf(await row(b, file, { key: k, verdict: 'busy', changed: false }), k).why, 'open-call');
+});
 test('3 busy exception (3.7): the device already holds the carried call (same id) -> carried, resumed', async () => {
   const { net, a, b } = await pair();
   const p = await pendingCall(a, A1, 's1', v(2));

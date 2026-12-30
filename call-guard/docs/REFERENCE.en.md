@@ -138,7 +138,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-stale` | `onBackup`: the last file does not hold everything stored now | `show` | – |
 | `backup-made` | `makeBackup`: a file was made (whether it was saved is not known) | `show` | – |
 | `backup-partial` | `makeBackup`: a file was made, but some of the data could not be put in | `show` | – |
-| `backup-failed` | `makeBackup`: no file could be made. `setUpBackup`: the folder took nothing (one more press asks for a folder again) | `show` | – |
+| `backup-failed` | `makeBackup`: no file could be made. `setUpBackup`: the folder took nothing (one more press asks for a folder again), or the app's `saveFile` threw (`error`, I773) | `show` | – |
 | `restored` | `restoreBackup`: the backup is on this device now | `show` | – |
 | `backup-same` | `restoreBackup`: everything in the file is already here (file and code work together) | `show` | – |
 | `backup-older` | `restoreBackup`: this device is newer than the file, nothing changed. Or the backup in the store or folder is an old one (its device backs up elsewhere now): one more press brings it | `show` | – |
@@ -152,10 +152,10 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `backup-first` | the backup is not ready, could not be written first, or is gone from the store (`backup: 'first'`); nothing was sent. When it only could not be written now there is no `first`: make it again a little later | `show` | yes (`backup`) |
 | `backup-ready` | `setUpBackup`, `confirmCode`: the backup has its place; says what to do with the code | `show` | – |
 | `backup-code-wrong` | `confirmCode`: not the group that was asked for | `show` | – |
-| `backup-code-unconfirmed` | `setUpBackup`: the question about the code was closed; requests wait until the code is confirmed | `show` | – |
+| `backup-code-unconfirmed` | `setUpBackup`: the question about the code was closed, or the app's `showCode` or `ask` threw (`error`, I773); requests wait until the code is confirmed | `show` | – |
 | `backup-behind` | `onBackup`: the last change is not in the store or the folder yet; it is written again by itself | `show` | – |
 | `backup-without` | `continueWithout`, `onBackup`: the person chose to go on without a backup | `show` | – |
-| `backup-store-unreachable` | `setUpBackup`, `restoreBackup(null, code)`, `forgetBackup`: the store does not answer; nothing changed | `show` | – |
+| `backup-store-unreachable` | `setUpBackup`, `restoreBackup(null, code)`, `forgetBackup`: the store does not answer; nothing changed. `setUpBackup`: it does not take a backup as large as a request needs ([size](BACKUP-STORE.en.md#above-the-size-limit)) | `show` | – |
 | `backup-not-found` | `restoreBackup(null, code)`: there is no backup under this code in the store or the chosen folder | `show` | – |
 | `backup-forgotten` | `forgetBackup`: the uploaded backup was deleted | `show` | – |
 | `authority-replaced` | `replaceAuthority`: the maintenance signing key was replaced, and the new one is on this device | `show` | – |
