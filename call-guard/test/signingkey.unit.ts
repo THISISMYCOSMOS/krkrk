@@ -51,6 +51,17 @@ await scene('I480: signingKey: null, or what is no signing key, does not pass fo
   yes(await s.joinAsNew(OF, { votes: 0 })); const had = await key(s), no = await s.join({ ...OF, signingKey: { tag: 'schnorr' } }); assert.equal(no.ok, false); assert.deepEqual(await key(s), had); s.stop();
 });
 
+for (const how of ['the indexer was behind at the first join', 'nobody to ask', 'the app had removed it'] as const) await scene(`I530: ${how}: a given key the contract does not take is not stored over another one, that is said, and the key the contract takes is still on the device`, async () => {
+  const [k0, k1, kz] = [drawKey(), drawKey(), drawKey()], w = await world(k1), real = w.more.authority.now, texts: string[] = [], hear = (x: any) => { if (x.code === 'CALL_GUARD_KEY_NOT_STORED') texts.push(x.message); }; process.on('warning', hear); let behind = false;
+  if (how === 'nobody to ask') delete w.more.authority; else w.more.authority.now = async (a: string) => (behind ? { keys: [nameOf(k0)], threshold: 1, counter: 0n } : real(a));
+  const { s } = await w.open(); yes(await s.joinAsNew({ ...OF, signingKey: k1 }, { votes: 0 })); behind = true;
+  if (how === 'the app had removed it') { const app = s.providers.privateStateProvider; await app.getSigningKey(ADDR); await app.removeSigningKey(ADDR); behind = false; } else yes(await s.join({ ...OF, signingKey: k0 }));
+  behind = false; for (let i = 0; i < 2; i++) yes(await s.join({ ...OF, signingKey: kz })); await new Promise((r) => setTimeout(r, 5)); process.off('warning', hear);
+  assert.ok([await key(s), await s.vault.keptSigningKey(ADDR)].some((k) => k && nameOf(k) === nameOf(k1)), 'the key the contract takes is nowhere'); if (how === 'the app had removed it') return s.stop();
+  assert.equal(texts.length, how === 'nobody to ask' ? 2 : 1, 'said, once for each key'); for (const k of [k0, k1, kz]) assert.ok(!texts[0].includes(k.value), 'no key in it');
+  if (how !== 'nobody to ask') { assert.equal((await s.replaceAuthority({ contractAddress: ADDR, compiledContract: {} })).advice.code, 'authority-replaced'); assert.equal(nameOf(await key(s)), w.chain.now(ADDR).key); } s.stop();
+});
+
 /** join() with the key of another place, then replaceAuthority(): cut off at every write of the way; the file made in between is opened on an empty device. */
 await scene('I480: join({ signingKey }), then replaceAuthority(), cut off at every stage, with a backup in between: the key the contract takes is on the device or in the file, and works', async () => {
   let cuts = 0; const spec = { contractAddress: ADDR, compiledContract: {} }, wait = () => new Promise((r) => setTimeout(r, 20));

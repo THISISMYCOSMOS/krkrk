@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as L from '@midnightntwrk/ledger-v9';
 import { onlyBalances } from '../src/browser.ts';
 import { drawKey, nameOf, Contracts } from './authority.fixture.ts';
+import { NEXT_KEY } from '../start/authority.ts';
 import { fresh, join, said, state, until, wait } from './backup-first.fixture.ts';
 import { Device, SPEC as DEPLOY, block, edit, expire, landed, memoryWorld, sent } from './deploy.fixture.ts';
 import { fakeProviders, type Hooks } from './start.fixture.ts';
@@ -170,6 +171,41 @@ test('I525: replaceAuthority(): whoever pays gives it more time: its key is kept
     edit(io, (y) => { y.chainTime += 13 * 60_000; }); await s.recover(); await wait(20); free(); await wait(20); if (late) assert.deepEqual(io.read().mempool, {}, 'it went when nobody kept its key any more');
     block(io); await s.recover(); assert.equal(nameOf(await s.vault.getSigningKey(a)), chain.now(a).key, 'nobody has the key of the contract'); assert.equal(chain.now(a).counter, late ? 0n : 1n); s.stop();
   }
+});
+/** A device with one contract whose payer, asked for a key change, gives it `more` time, sends it by itself and never answers. */
+async function longer(more: number, o: any = {}) {
+  const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io), chain = new Contracts(io), rows: any[] = [], w = { io, d, chain, rows, asked: 0, silent: false, long: more }; x.walletProvider.balanceTx = async (tx: any) => { w.asked++; if (!w.silent) return tx; edit(io, (y) => { y.mempool[tx.id] = true; }); await new Promise(() => {}); };
+  const opts = { authority: chain.tools({ sent: 'waits' }), ...o, opts: { providers: x, onChange: (rs: any[]) => { rows.push(...rs.filter((r) => r.authority)); } }, timing: { waitMs: 60, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } } as any, s: any = await d.open({}, opts), made: any = await s.deploy(DEPLOY); assert.ok(made.ok, made.advice?.text);
+  const a = made.contractAddress, first = await s.vault.getSigningKey(a); chain.at.set(a, { key: nameOf(first), counter: 0n }); w.silent = true;
+  const notes = async (of = s) => (await Promise.all((await of.vault.list()).entries.filter((e: any) => e.privateStateId.startsWith(NEXT_KEY)).map((e: any) => of.vault.forContract(a).get(e.privateStateId)))).filter(Boolean);
+  return { ...w, w, s, a, first, opts, notes, press: (of = s, signingKey?: unknown): Promise<any> => of.replaceAuthority({ compiledContract: DEPLOY.compiledContract, contractAddress: a, ...(signingKey ? { signingKey } : {}) }), has: async (of = s) => nameOf(await of.vault.getSigningKey(a)) === chain.now(a).key };
+}
+const past = (io: any, ms = 13 * 60_000) => edit(io, (y) => { y.chainTime += ms; }), codes = (rs: any[]) => rs.filter((r) => r.authority).map((r) => r.advice.code);
+/** What is told by the page itself, or by its watch. */ const heard = async (w: { rows: any[] }, s: any) => { w.rows.length = 0; const rs = await s.recover(); await wait(20); return codes([...rs, ...w.rows]); };
+test('I531: whoever pays gives the key change more time, sends it by itself and never answers: "not replaced" is said once, its key stays, and is in place when it lands after all', async () => {
+  for (const then of ['open', 'opened again', 'pressed again', 'another device'] as const) {
+    const w = await longer(3_600_000), r = await w.press(); assert.equal(r.advice.code, 'authority-checking', r.advice.text); past(w.io); assert.deepEqual(await heard(w, w.s), ['authority-not-replaced']); assert.deepEqual(await heard(w, w.s), [], 'said once');
+    assert.equal((await w.notes()).length, 1, 'its key was thrown away while the contract can still take it'); let s = w.s;
+    if (then === 'opened again') { w.s.stop(); s = await (await w.d.died()).open({}, w.opts); assert.deepEqual(codes(s.recovered), [], 'said once, also after the page was closed'); }
+    if (then === 'another device') { const b = await w.s.makeBackup(); assert.ok(b.ok); w.s.stop(); s = await new Device(w.io).open({}, w.opts); const x = await s.restoreBackup(b.file, b.code); assert.ok(x.ok, x.advice?.text); await wait(20); await s.recover(); await wait(20); assert.equal((await w.notes(s)).length, 1); }
+    block(w.io); const asked = w.w.asked;
+    if (then === 'pressed again') { assert.equal((await w.press(s)).advice.code, 'authority-replaced'); assert.equal(w.w.asked, asked, 'nothing more is sent'); } else { const c = await heard(w, s); assert.deepEqual(c, ['authority-replaced'], then); }
+    assert.ok(await w.has(s), `${then}: nobody has the key of the contract`); await wait(20); assert.deepEqual(await w.notes(s), []); s.stop();
+  }
+});
+test('I531: a note is taken away once the count of the contract has passed the one it was signed for, and the same new key is used until then', async () => {
+  const w = await longer(3_600_000); for (let i = 0; i < 4; i++) { await w.press(); past(w.io); assert.deepEqual(await heard(w, w.s), ['authority-not-replaced'], `press ${i}`); const l = await w.notes(); assert.equal(l.length, 1, 'one key, not one a press'); assert.equal(l[0].txIds.length, 1, 'what was told is not looked for again'); }
+  w.chain.other(w.a); assert.deepEqual(await heard(w, w.s), []); await wait(20); assert.deepEqual(await w.notes(), [], 'none of them can land any more'); assert.deepEqual(await w.s.vault.getSigningKey(w.a), w.first); w.s.stop();
+});
+test('I531: another key is given at the next press: whichever of the two lands is on the device', async () => {
+  for (const which of [0, 1]) {
+    const w = await longer(3_600_000); await w.press(w.s, drawKey()); past(w.io); await heard(w, w.s); const n = Object.keys(w.io.read().mempool)[0]; w.s.stop(); const s = await (await w.d.died()).open({}, w.opts); await w.press(s, drawKey()); assert.equal((await w.notes(s)).length, 2); assert.equal(Object.keys(w.io.read().mempool).length, 2);
+    const id = which ? Object.keys(w.io.read().mempool).find((x) => x !== n)! : n; edit(w.io, (x) => { x.landed[id] = 999; }); await heard(w, s); assert.ok(await w.has(s), 'nobody has the key of the contract'); await wait(20); assert.deepEqual(await w.notes(s), []); s.stop();
+  }
+});
+test('I532: a key whose end was told holds nothing up: no row, also when the chain cannot be read; a press is stopped as one with nothing on its way', async () => {
+  const w = await longer(3_600_000); await w.press(); past(w.io); await heard(w, w.s); edit(w.io, (x) => { x.offline = true; }); assert.deepEqual(await heard(w, w.s), []); assert.equal((await w.press()).advice.code, 'network-down'); edit(w.io, (x) => { x.offline = false; });
+  w.s.stop(); const s = await (await w.d.died()).open({}, w.opts); w.w.silent = false; edit(w.io, (x) => { x.landOnSubmit = true; }); const r = await w.press(s); assert.equal(r.advice.code, 'authority-replaced'); assert.ok(await w.has(s)); s.stop();
 });
 test('cancel: a server that was asked cannot be stopped, and nobody says that it was', async () => {
   const w = world('lands, never answers'), s = await w.open(), c = await fresh(s), p = c.vote(1n); await until('it was asked', () => w.asked === 1);

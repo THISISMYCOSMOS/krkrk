@@ -83,8 +83,9 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
 { // never lands
   const w = await world({ sent: 'waits' }); edit(w.io, (x) => { x.landOnSubmit = false; }); await w.press(w.s); assert.equal((await live(w.s, w.a)).length, 1);
   edit(w.io, (x) => { x.chainTime += 600_500; }); await w.s.recover(); assert.equal((await live(w.s, w.a)).length, 1, 'within the margin it can still show up'); w.rows.length = 0; expire(w.io); const heard = await w.s.recover(); const ended = () => [...heard, ...w.rows].filter((r) => r.authority && r.advice.code !== 'authority-checking'); await until(() => ended().length > 0); /* told here, or by the watch if it looked first */ assert.deepEqual(ended().map((r) => [r.advice.code, r.sendAgain]).slice(0, 1), [['authority-not-replaced', true]]);
-  assert.deepEqual(await live(w.s, w.a), []); assert.deepEqual(await key(w.s, w.a), w.first); edit(w.io, (x) => { x.landOnSubmit = true; }); assert.equal(code(await w.press(w.s)), 'true authority-replaced'); w.s.stop();
-  ok('I102: one that never lands is dropped only after its TTL and the margin; the old key is still there and works');
+  await new Promise((r) => setTimeout(r, 20)); w.rows.length = 0; assert.deepEqual([...await w.s.recover(), ...w.rows].filter((r) => r.authority), [], 'said once'); const [kept] = await live(w.s, w.a); assert.ok(kept, 'I531: only the count of the contract takes its key away'); assert.deepEqual(await key(w.s, w.a), w.first);
+  edit(w.io, (x) => { x.landOnSubmit = true; }); assert.equal(code(await w.press(w.s)), 'true authority-replaced'); assert.deepEqual(await key(w.s, w.a), kept.signingKey, 'the same new key'); await until(async () => !(await live(w.s, w.a)).length); w.s.stop();
+  ok('I102, I531: one that never lands is said to be over only after its TTL and the margin; its key stays, and the old one is still there and works');
 }
 { // the wallet says no, and has relayed it or not; pressed again: the same new key
   for (const refuse of ['before', 'after-relay'] as const) {
@@ -118,7 +119,7 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
   for (const when of ['now', 'later', 'never'] as const) for (let cut = 0; ; cut++) {
     const w = await world(); edit(w.io, (x) => { x.landOnSubmit = when === 'now'; }); const life = w.d.on.life; life.at = life.steps.length + cut;
     const p = w.press(w.s); if (when === 'later') await until(() => life.dead || Object.keys(w.io.read().mempool).length > 0 && (block(w.io), true)); await p; const dead = life.dead; w.s.stop(); if (when === 'never') expire(w.io); const s = await w.again(); await s.recover();
-    const now = w.chain.now(w.a), k = await key(s, w.a); assert.equal(nameOf(k), now.key, `${when}, cut ${cut}: the key the contract takes is on the device`); if (now.counter > 0n || when === 'never') assert.deepEqual(await live(s, w.a), []); // else: written, never sent, and that is known only after its TTL
+    const now = w.chain.now(w.a), k = await key(s, w.a); assert.equal(nameOf(k), now.key, `${when}, cut ${cut}: the key the contract takes is on the device`); if (now.counter > 0n) assert.deepEqual(await live(s, w.a), []); // else: written, never sent, and that is known only after its TTL
     if (when === 'never') assert.deepEqual(k, w.first);
     edit(w.io, (x) => { x.landOnSubmit = true; }); const r = await w.press(s); assert.ok(r.ok, `${when}, cut ${cut}: ${code(r)} ${(r as any).error?.stack}`); s.stop(); if (!dead) break; cuts++;
   }
@@ -184,11 +185,11 @@ await scene('I524: an indexer that is behind: the key that is in place is not wr
 if (red) process.exit(1); if (only) process.exit(0);
 
 // ---- random histories: two devices, the second one only ever knows what a backup brought
-type Op = { t: 'press'; d: 0 | 1; wallet: 'answers' | 'refuses' | 'relays and refuses'; when: 'now' | 'later'; cut: number | null; own: boolean } | { t: 'block' | 'expire' | 'offline' } | { t: 'recover' | 'make'; d: 0 | 1; cut: number | null } | { t: 'restore'; d: 0 | 1; f: number; cut: number | null };
+type Op = { t: 'press'; d: 0 | 1; wallet: 'answers' | 'refuses' | 'relays and refuses'; when: 'now' | 'later'; cut: number | null; own: boolean } | { t: 'block' | 'expire' | 'late' | 'offline' } | { t: 'recover' | 'make'; d: 0 | 1; cut: number | null } | { t: 'restore'; d: 0 | 1; f: number; cut: number | null };
 const D = fc.constantFrom(0 as const, 0 as const, 0 as const, 1 as const), cut = fc.oneof({ weight: 2, arbitrary: fc.constant(null) }, { weight: 1, arbitrary: fc.nat(9) });
 const op: fc.Arbitrary<Op> = fc.oneof(
   { weight: 6, arbitrary: fc.record({ t: fc.constant('press' as const), d: D, wallet: fc.constantFrom('answers' as const, 'answers' as const, 'refuses' as const, 'relays and refuses' as const), when: fc.constantFrom('now' as const, 'later' as const), cut, own: fc.boolean() }) },
-  { weight: 3, arbitrary: fc.record({ t: fc.constantFrom('recover' as const, 'make' as const), d: D, cut }) }, { weight: 3, arbitrary: fc.record({ t: fc.constant('restore' as const), d: D, f: fc.nat(9), cut }) }, { weight: 4, arbitrary: fc.record({ t: fc.constantFrom('block' as const, 'block' as const, 'expire' as const, 'offline' as const) }) });
+  { weight: 3, arbitrary: fc.record({ t: fc.constantFrom('recover' as const, 'make' as const), d: D, cut }) }, { weight: 3, arbitrary: fc.record({ t: fc.constant('restore' as const), d: D, f: fc.nat(9), cut }) }, { weight: 4, arbitrary: fc.record({ t: fc.constantFrom('block' as const, 'block' as const, 'expire' as const, 'late' as const, 'late' as const, 'offline' as const) }) });
 const seen = new Map<string, number>(); const count = (k: string) => seen.set(k, (seen.get(k) ?? 0) + 1);
 async function run(ops: Op[]) {
   const w = await world({ sent: 'waits' }), ds = [w.d.on, new Device(w.io)], hooks: Hooks[] = [w.hooks, {}], ss = [w.s, await ds[1].open(hooks[1], { ...w.more, timing: { ...T, waitMs: 15 } })]; const files: { file: File; code: string }[] = [];
@@ -203,7 +204,7 @@ async function run(ops: Op[]) {
     await reopen(0);
     for (const [i, o] of ops.entries()) {
       const what = `step ${i} ${JSON.stringify(o)}`;
-      if (o.t === 'block') block(w.io); else if (o.t === 'expire') expire(w.io); else if (o.t === 'offline') edit(w.io, (x) => { x.offline = !x.offline; });
+      if (o.t === 'block') block(w.io); else if (o.t === 'expire') expire(w.io); else if (o.t === 'late') edit(w.io, (x) => { x.chainTime += 13 * 60_000; }); /* I531: its time is over, and it can land all the same: whoever paid gave it more */ else if (o.t === 'offline') edit(w.io, (x) => { x.offline = !x.offline; });
       else {
         const life = ds[o.d].life; life.at = o.cut === null ? Infinity : life.steps.length + o.cut;
         if (o.t === 'press') { hooks[o.d].refuse = o.wallet === 'refuses' ? 'before' : o.wallet === 'answers' ? undefined : 'after-relay'; edit(w.io, (x) => { x.landOnSubmit = o.when === 'now'; }); const r = await w.press(ss[o.d], o.own ? drawKey() : undefined); if (!life.dead) { count(code(r)); if (r.ok) assert.equal(nameOf(await key(ss[o.d], w.a)), w.chain.now(w.a).key, `${what}: said to be replaced`); } }
@@ -214,7 +215,7 @@ async function run(ops: Op[]) {
       }
       await check(what);
     }
-    edit(w.io, (x) => { x.offline = false; x.landOnSubmit = true; }); if (ops.length % 2) block(w.io); expire(w.io); for (const d of [0, 1]) { await reopen(d); await ss[d].recover(); assert.deepEqual(await live(ss[d], w.a), [], 'the end: nothing is left on its way'); }
+    edit(w.io, (x) => { x.offline = false; x.landOnSubmit = true; }); if (ops.length % 2) block(w.io); expire(w.io); for (const d of [0, 1]) { await reopen(d); await ss[d].recover(); await new Promise((r) => setTimeout(r, 5)); assert.deepEqual((await ss[d].recover()).filter((r) => r.authority), [], 'the end: nothing is left to be told'); for (const x of await live(ss[d], w.a)) assert.equal(x.counter, String(w.chain.now(w.a).counter), 'the end: what can not land any more is gone (I531)'); }
     await check('the end'); const now = w.chain.now(w.a); let can = 0; for (const s of ss) { const k = await key(s, w.a); if (k && nameOf(k) === now.key) can++; } assert.ok(can > 0, 'the end: the key in place is the one the contract takes'); await w.quiet(ss[0]);
   } finally { for (const s of ss) s.stop(); }
 }

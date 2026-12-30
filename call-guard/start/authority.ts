@@ -7,8 +7,8 @@
 //   I100  the new key is stored before the transaction is handed over, as a private state of that contract under an id of its own
 //         (NEXT_KEY): so it is encrypted, has its durable copy (I80), and is in every backup and in the reminder of one (I51, I90);
 //   I101  it takes the place of the old key only when the chain shows it, and until then the old one stays as it is;
-//   I102  it is removed only when its place is taken, or when its transaction can never land: the counter went on, or its TTL and
-//         the margin are over by the chain's clock and the contract, read after that, still has the old counter;
+//   I102  it is removed only when its place is taken, or when its transaction can never land: the counter went on (I531). Its TTL and the
+//         margin over by the chain's clock, and nothing on chain: that is told once, and the key stays and is looked for;
 //   I103  nothing is sent with a key the chain does not take, and nothing says "replaced" but the chain;
 //   I201  what became of a replacement is taken out of the store only after it was said: a page that dies in between, or a store that
 //         takes no writes just then, says it again when it is opened, and never goes silent;
@@ -19,6 +19,8 @@
 //         whoever maintains the contract can not be another one at the same count;
 //   I523  a record is cleared away only as it was seen: the same key may be on its way again since;
 //   I524  a key that is written over is kept beside (I204): an indexer that is behind may have said which one counts;
+//   I530  a key given to join() takes the place of another one only when the chain shows that the contract takes it;
+//   I532  a key whose end was told holds nothing up: no row, no look by the clock, and a press is let through or stopped as without it;
 //   I525  whoever pays may give it more time: it goes only while its key is kept as long.
 import { elsewhereError } from './othertab.ts';
 import type { Waits } from './waits.ts';
@@ -81,14 +83,22 @@ export function authorityTools(publicData: () => any): AuthorityTools {
 class SharedError extends NotSentError { constructor(n: AuthorityNow) { super(`call-guard/start: this contract is maintained by ${n.keys.length} keys, ${n.threshold} of which have to sign; replaceAuthority() is for exactly one; not sent`); this.name = 'SharedError'; } }
 const alone = (n: AuthorityNow): AuthorityNow => { if (n.keys.length !== 1 || n.threshold !== 1) throw new SharedError(n); return n; };
 /** I480: join({ signingKey }) stores it as midnight-js findDeployedContract does, so it is in the backup too. Not over a key the contract takes while it does not take the given one: an app that gives the
- *  first key at every join would write over the one that replaced it. What it takes the place of is kept (I204). tools: null: nobody to ask, as midnight-js. */
+ *  first key at every join would write over the one that replaced it. What it takes the place of is kept (I204), and that is one key: so only one that the chain shows takes the place of
+ *  another (I530). tools: null: nobody to ask. */
 export async function keepGiven(vault: Vault, tools: Pick<AuthorityTools, 'now' | 'nameOf'> | null, address: string, given: unknown): Promise<void> {
   const its = await tools?.nameOf(given), had = await vault.getSigningKey(address as any) as unknown; // (what is no signing key throws here, and is not stored)
   if (had !== null && had !== undefined) {
     if (H(had) === H(given)) return;
-    if (tools) { const { keys } = await tools.now(address); if (keys.includes(await tools.nameOf(had)) && !keys.includes(its!)) return; }
+    const keys = tools ? (await tools.now(address)).keys : [], ours = tools && keys.includes(await tools.nameOf(had)); if (!keys.includes(its!)) { if (!ours) sayNotStored(address, given); return; }
   }
   await putKey(vault, address, given);
+}
+const unstored = new Set<string>();
+/** I530: for the developer, once for each key: there is no other sign that the key given is not the one here. */
+function sayNotStored(address: string, given: unknown, id = `${address} ${H(given)}`): void {
+  if (unstored.has(id)) return; unstored.add(id);
+  const text = `call-guard/start: join({ signingKey }): another signing key is stored for ${address}, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored`, emit = (globalThis as any).process?.emitWarning;
+  if (typeof emit === 'function') emit.call((globalThis as any).process, text, { code: 'CALL_GUARD_KEY_NOT_STORED' }); else console.warn(text);
 }
 /** I524: over the key that is here, which is kept beside. (A view of its own: the app itself has read nothing by this.) null: removed. */
 export async function putKey(of: Vault, address: string, key: unknown): Promise<void> { const v = of.forApp(); await v.getSigningKey(address as any); await (key === null ? v.removeSigningKey(address as any) : v.setSigningKey(address as any, key as any)); }
@@ -123,9 +133,9 @@ export interface AuthorityDeps {
   waits: (row: Recovery) => () => void;
 }
 /** How the keys on their way for one contract stand. none: there is nothing on its way. over: the records that are done with once this was said (I201). */
-type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: Seen[]; outdated?: boolean };
-/** I523: a record as it was when it was judged. */
-interface Seen { id: string; next: Next }
+type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: Seen[]; outdated?: boolean; /** I532: every key on its way was told of already. */ quiet?: boolean };
+/** I523: a record as it was when it was judged. stays (I531): it is only said to be over. */
+interface Seen { id: string; next: Next; stays?: boolean }
 /** What may be said after the hand-over: their sentences do not say that nothing was sent. */
 const AFTER = new Set<AdviceCode>(['storage-full', 'store-other-network', 'device-secret-changed']);
 
@@ -160,7 +170,14 @@ export function createAuthority(d: AuthorityDeps) {
 
   /** I523: `to` in the place of a record that still is as it was seen. */
   const OTHER = {}, swap = async (address: string, { id, next }: Seen, to: unknown) => { await vault.update(address, id, (w) => { if (w === null || H(w) !== H(next)) throw OTHER; return to as any; }).catch((e) => { if (e !== OTHER) throw e; }); };
-  const drop = async (address: string, seen: Seen[] = []) => { for (const x of seen) await swap(address, x, null); };
+  /** I531: the records whose end was told, by the hash they had then: one that goes again is another. On this device only, so no backup is behind for it, and no two devices part over it. */
+  const TOLD = 'keys-told', at = (address: string, id: string) => `${address.toLowerCase()} ${id}`, marks = async () => (await vault.record<Record<string, string>>(TOLD)) ?? {};
+  const drop = async (address: string, seen: Seen[] = []) => {
+    for (const x of seen) if (!x.stays) await swap(address, x, null);
+    const old = await marks(), stay = seen.filter((x) => x.stays), over = seen.filter((x) => !x.stays && at(address, x.id) in old); if (stay.length || over.length) await vault.record<Record<string, string>>(TOLD, (m) => { const now = { ...m }; for (const x of over) delete now[at(address, x.id)]; for (const x of stay) now[at(address, x.id)] = H(x.next); return now; });
+  };
+  /** The keys on their way for a contract whose end was not told yet. */
+  const waiting = async (address: string) => { const l = await nexts(address), old = l.length ? await marks() : {}; return l.filter((x) => old[at(x.address, x.id)] !== H(x.next)); };
   /** I201: once what was said is out. It stays when the store takes no writes now, and is said again when the page is opened next. */
   const leave = (address: string, s: Stand) => {
     if (s.is === 'replaced' && !knows(address, s.hash)) { const e = done(address, s.hash); heard.set(address, e); d.told.told(e.id); }
@@ -171,11 +188,11 @@ export function createAuthority(d: AuthorityDeps) {
   const gives = new WeakMap<Recovery, () => void>(), said = (rows: readonly Recovery[]) => { for (const r of rows) { const f = gives.get(r); gives.delete(r); f?.(); } };
   /** Under the contract's lock. Writes a key only when the chain shows it, and names the ones that cannot come any more. by (I441): when the wait of its press is over: a read that has not answered then is no answer (offline); only the reads end there, never a write. */
   async function settle(address: string, by = Infinity): Promise<Stand> {
-    const mine = await nexts(address); if (!mine.length) return { is: 'none' };
+    const mine = await nexts(address); if (!mine.length) return { is: 'none' }; const old = await marks(), fresh = mine.filter((x) => old[at(address, x.id)] !== H(x.next)), quiet = !fresh.length;
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
     const seen = new Map<Next, Awaited<ReturnType<ChainReader['observe']>>>(); let now: AuthorityNow; await vault.checkNetwork(); // (read from this device: when that throws, it is not the network: I327)
     const read = <T>(p: Promise<T>): Promise<T> => (by === Infinity ? p : answered(p, 'the chain', Math.max(1_000, by - performance.now())));
-    try { for (const { next: x } of mine) seen.set(x, await read(d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since }))); now = await read(now_(address)); } catch (error) { return { is: 'offline', ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
+    try { for (const { next: x } of fresh) seen.set(x, await read(d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since }))); now = await read(now_(address)); } catch (error) { return { is: 'offline', quiet, ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
     for (const x of mine) {
       if (!now.keys.includes(await nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);
@@ -183,8 +200,9 @@ export function createAuthority(d: AuthorityDeps) {
       return { is: 'replaced', hash, over: mine.filter((y) => y === x || BigInt(y.next.counter) < now.counter) };
     }
     const never = (x: Next) => { const a = seen.get(x)!; return a.time.getTime() > x.ttl + margin && a.found?.status !== 'SucceedEntirely'; };
-    const done = mine.filter((x) => now.counter > BigInt(x.next.counter) || never(x.next));
-    const over: Seen[] = done; if (done.length < mine.length) return { is: 'open', over };
+    // I531: only the count says for certain that its key is of no use: whoever pays may have given it more time and never said so, and "never" goes by the clock of this device
+    const passed = (x: Seen) => now.counter > BigInt(x.next.counter), done = fresh.filter((x) => passed(x) || never(x.next));
+    const over: Seen[] = [...mine.filter(passed), ...done.filter((x) => !passed(x)).map((x) => ({ ...x, stays: true }))]; if (quiet) return { is: 'none', over }; if (done.length < fresh.length) return { is: 'open', over };
     return { is: await taken(address, now) !== null ? 'gone' : 'elsewhere', over };
   }
 
@@ -202,7 +220,7 @@ export function createAuthority(d: AuthorityDeps) {
     const rows: Recovery[] = [];
     for (const address of new Set((await nexts()).map((x) => x.address))) {
       const s = await d.locks.request(lockOf(address), { mode: 'exclusive', ifAvailable: true }, async (lock) => (lock ? settle(address).catch((): Stand => ({ is: 'offline' })) : null));
-      if (!s || s.is === 'none') continue;
+      if (!s || (s.is === 'offline' && s.quiet)) continue; if (s.is === 'none') { leave(address, s); continue; }
       if (s.is === 'replaced' && knows(address, s.hash)) { leave(address, s); continue; }
       const r = row(address, s.is, s.outdated); rows.push(r); if (s.is === 'open' || s.is === 'offline') leave(address, s); else gives.set(r, () => leave(address, s));
     }
@@ -269,10 +287,10 @@ export function createAuthority(d: AuthorityDeps) {
         let mine: Next | undefined;
         /** Everything before the hand-over: the new key is stored with the ids of its transaction. */
         const goes = async (tx: unknown) => {
-          let was: { state: unknown } | undefined;
+          let was: { state: unknown } | undefined; const told = (await marks())[at(address, id)];
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted'); if (count !== now.counter) throw why('nobody knows for which count of the contract this was signed; not submitted');
-            mine = await vault.update<Next>(address, id, (is) => { was = { state: is ?? null }; const w = isNext(is) ? is : undefined; return { v: 1, signingKey: fresh, counter: w && BigInt(w.counter) > now.counter ? w.counter : String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
+            mine = await vault.update<Next>(address, id, (is) => { was = { state: is ?? null }; const had = isNext(is) ? is : undefined, w = had && H(had) !== told ? had : undefined; /* (what was told is not looked for again: I531) */ return { v: 1, signingKey: fresh, counter: had && BigInt(had.counter) > now.counter ? had.counter : String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
             await there?.still(); await d.hold?.(address); await there?.still(); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)
@@ -284,8 +302,8 @@ export function createAuthority(d: AuthorityDeps) {
         midnightProvider.submitTx = async (tx: unknown) => {
           if (!given) await goes(tx);
           else { // I460: it came back paid (its old ids are in it still). I525
-            const info = inspect(tx), gone = why('nobody keeps the key of this transaction any more; not submitted'), more = (info.ttl ?? 0) > (mine?.ttl ?? 0);
-            await vault.update<Next>(address, id, (w) => { if (!isNext(w)) throw gone; return { ...w, ttl: Math.max(info.ttl ?? 0, w.ttl), txIds: [...new Set([...w.txIds, ...info.txIds])] }; }).catch((e) => { if (e === gone || more) throw e; });
+            const info = inspect(tx), told = (await marks())[at(address, id)], gone = why('nobody keeps the key of this transaction any more, or it was said to be over; not submitted'), more = (info.ttl ?? 0) > (mine?.ttl ?? 0);
+            await vault.update<Next>(address, id, (w) => { if (!isNext(w) || H(w) === told) throw gone; return { ...w, ttl: Math.max(info.ttl ?? 0, w.ttl), txIds: [...new Set([...w.txIds, ...info.txIds])] }; }).catch((e) => { if (e === gone || more) throw e; });
           }
           return d.providers.midnightProvider.submitTx(tx);
         };
@@ -317,8 +335,8 @@ export function createAuthority(d: AuthorityDeps) {
 
   /** I352: as in start/deploy.ts. */
   const elsewhere = (given: string) => { const address = given.toLowerCase(); return {
-    first: () => d.locks.request(`${lockOf(address)}:press`, { mode: 'shared' }, () => {}), open: async () => (await nexts(address)).map((x) => ({ id: x.id })),
+    first: () => d.locks.request(`${lockOf(address)}:press`, { mode: 'shared' }, () => {}), open: async () => (await waiting(address)).map((x) => ({ id: x.id })),
     same: (e: JournalEntry) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope, row: (is: 'replaced') => row(address, is),
   }; };
-  return { replace, settleAll, said, elsewhere, /** A new key of this contract is on its way. */ begun: async (address: string) => (await nexts(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
+  return { replace, settleAll, said, elsewhere, /** A new key of this contract is on its way (I532: none whose end was told). */ begun: async (address: string) => (await waiting(address.toLowerCase())).length > 0, stop: () => { stopped = true; clearTimeout(timer); } };
 }

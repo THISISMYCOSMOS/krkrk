@@ -226,7 +226,7 @@ export class World {
     if (this.take('window-error', tab)) throw new Error('Something went wrong in the wallet'); if (this.take('dust', tab)) throw Object.assign(new Error('Insufficient Funds'), { name: 'InsufficientFundsError' });
   }
   private async paid(tab: Tab, tx: any) {
-    this.hit(`payer-${this.payer}`, tab); if (this.payer === 'sends') await this.hand(tab, tx.id); if (this.payer !== 'moves') return tx;
+    this.hit(`payer-${this.payer}`, tab); if (this.payer === 'sends') { const more = this.take('payer-longer', tab); if (more) this.chain.txs.get(tx.id)!.ttl += more.x!; /* (I531: it gives it more time, and nobody hears of that) */ await this.hand(tab, tx.id); if (more) await never(); } if (this.payer !== 'moves') return tx;
     const x = this.chain.txs.get(tx.id)!; x.ttl += MOVED; return { ...tx, ttl: tx.ttl + MOVED };
   }
   /** midnight-js works out the transaction: it reads the contract from the chain for that. */
@@ -284,7 +284,7 @@ export class World {
       },
       sameDeploy: async (was: any, address: string) => { const m = this.deployed.get(was.id); if (!m) return null; const t = w.tx(tab, { kind: 'deploy', labels: [...this.chain.txs.get(was.id)!.labels], at: address, address }); this.deployed.set(t.id, m); return { id: t.id, ttl: t.ttl }; },
       authority: {
-        now: async (a: string) => { await tab.step('query'); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); if (w.take('idx-never', tab)) await never(); await wait(30); w.chain.go(); const c = w.chain.keys.get(a); if (!c) throw Object.assign(new Error('no contract'), { name: 'ContractNotFoundError' }); return { keys: [c.key, ...(c.others ?? [])], threshold: 1, counter: c.counter }; }, nameOf: async (k: any) => nameOf(k), draw: async () => ({ tag: 'schnorr', value: hex32() }),
+        now: async (a: string) => { await tab.step('query'); if (w.take('idx-down', tab)) throw new TypeError('fetch failed'); if (w.take('idx-never', tab)) await never(); await wait(30); w.chain.go(); const c = w.chain.keys.get(a); if (!c) throw Object.assign(new Error('no contract'), { name: 'ContractNotFoundError' }); if (c.counter > 0n && w.take('key-behind', tab)) return { keys: [nameOf(KEY0(tab.box.who.n))], threshold: 1, counter: 0n }; /* I530: an indexer that is behind */ return { keys: [c.key, ...(c.others ?? [])], threshold: 1, counter: c.counter }; }, nameOf: async (k: any) => nameOf(k), draw: async () => ({ tag: 'schnorr', value: hex32() }),
         replace: async (p: any, _c: unknown, address: string, to: any, read: any) => {
           await w.build(tab); const by = await p.privateStateProvider.getSigningKey(address), c = (w.chain.go(), w.chain.keys.get(address)!); if (w.take('key-count', tab)) c.counter++; /* another update by whoever has the key */ if (w.take('key-other', tab)) { c.others = [nameOf({ value: hex32() })]; c.counter++; }
           read({ keys: [c.key, ...(c.others ?? [])], threshold: 1, counter: c.counter }); const t = w.tx(tab, { kind: 'key', labels: [`key ${address.slice(0, 2)}`], at: address, by: nameOf(by), to: nameOf(to), counter: c.counter }); w.say(`${T(tab)} makes key ${address.slice(0, 2)} ${t.id.slice(0, 6)}`);
