@@ -161,6 +161,16 @@ test('replaceAuthority(): the new key is on this device before the server has it
   w.how = 'lands, no answer'; const k = drawKey(), r: any = await s.replaceAuthority({ compiledContract: DEPLOY.compiledContract, contractAddress: a, signingKey: k } as any); assert.notEqual(r.status, 'not-sent', r.advice?.text); await s.recover();
   assert.equal(nameOf(await s.vault.getSigningKey(a as any)), chain.now(a).key); assert.equal(chain.now(a).key, nameOf(k)); s.stop();
 });
+test('I525: replaceAuthority(): whoever pays gives it more time: its key is kept that long; it comes back when nobody keeps its key any more: it does not go', async () => {
+  for (const late of [false, true]) {
+    const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io), chain = new Contracts(io); let back: Promise<void> | undefined, free = () => {};
+    const s = await d.open({}, { authority: chain.tools({ sent: 'waits' }), opts: { providers: x } } as any), made: any = await s.deploy(DEPLOY); assert.ok(made.ok, made.advice?.text); const a = made.contractAddress; chain.at.set(a, { key: nameOf(await s.vault.getSigningKey(a)), counter: 0n });
+    edit(io, (y) => { y.landOnSubmit = false; }); if (late) back = new Promise<void>((r) => { free = r; }); x.walletProvider.balanceTx = async (tx: any) => { await back; return { ...tx, ttl: tx.ttl + 3_600_000 }; };
+    const r: any = await s.replaceAuthority({ compiledContract: DEPLOY.compiledContract, contractAddress: a }); assert.deepEqual([r.ok, r.sendAgain], [false, false], r.advice?.text); assert.equal(Object.keys(io.read().mempool).length, late ? 0 : 1);
+    edit(io, (y) => { y.chainTime += 13 * 60_000; }); await s.recover(); free(); await wait(20); if (late) assert.deepEqual(io.read().mempool, {}, 'it went when nobody kept its key any more');
+    block(io); await s.recover(); assert.equal(nameOf(await s.vault.getSigningKey(a)), chain.now(a).key, 'nobody has the key of the contract'); assert.equal(chain.now(a).counter, late ? 0n : 1n); s.stop();
+  }
+});
 test('cancel: a server that was asked cannot be stopped, and nobody says that it was', async () => {
   const w = world('lands, never answers'), s = await w.open(), c = await fresh(s), p = c.vote(1n); await until('it was asked', () => w.asked === 1);
   for (const x of await s.recover()) assert.equal(x.cancel, undefined, 'no button that would stop it'); assert.equal(said(await p), 'ok'); assert.equal(await votes(s), 1); s.stop();

@@ -55,7 +55,7 @@ import { createTransfers, isPaid, transferTools, PAYMENT, type TransferOutcome, 
 import { fateOf, minutesLeft } from './sides.ts';
 import { createClosing, forPerson, settledOf, type ClosingGuard } from './closing.ts';
 import { createDeploys, idOf, type DeployOutcome, type DeploySpec } from './deploy.ts';
-import { authorityTools, createAuthority, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
+import { authorityTools, createAuthority, keepGiven, NEXT_KEY, type AuthorityOutcome, type AuthoritySpec, type AuthorityTools } from './authority.ts';
 import { isElsewhere, otherTabs, type Begun } from './othertab.ts';
 import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
@@ -276,6 +276,11 @@ export type CallOutcome =
 
 /** privateStateId: left out for a contract without private state (I56): join() then needs nothing stored, and its calls are guarded all the same. */
 export interface JoinSpec { contractAddress: string; privateStateId?: string; compiledContract: unknown; circuitIds?: readonly string[];
+  /**
+   * The maintenance signing key of this contract, where the person or the app has it already (midnight-js findDeployedContract takes the same). It is stored on this device and is in its backups,
+   * unless the contract takes the key that is here and not this one (I480).
+   */
+  signingKey?: unknown;
   /** For circuits that call once() of compact/once.compact (I70-I72): the ledger is looked at before anything is proved. */
   once?: OnceSpec;
   /**
@@ -693,7 +698,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     keeps: (id, here, there) => (id === PAYMENT ? transfers.keeps(here, there) : id === STEPS && steps.keeps(here, there)),
     both: async ({ contractAddress, privateStateId }, here, there, held) => privateStateId === PAYMENT ? transfers.both(contractAddress, here, there) : privateStateId === STEPS && !held && steps.both(contractAddress, here, there),
     minutes: minutesOfThese, aside: closing.aside, fate: (e) => fateOf(chain, e, { marginMs: t.ttlMarginMs ?? 120_000, ...(env.sdk?.era ? { era: env.sdk.era } : {}) }),
-    counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!env.authority && typeof given.publicDataProvider?.queryContractState !== 'function') return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
+    counts: async (address) => { const key = await vault.getSigningKey(address as any); if (!key) return false; if (!asksKey) return undefined; return (await answered(keyTools.now(address), 'which key the contract takes', t.contractWaitMs ?? 30_000)).keys.includes(await keyTools.nameOf(key)); },
     ...(opts.onBackup ? { onBackup: opts.onBackup } : {}),
     first: backupFirst, ...(opts.strict === undefined ? {} : { strict: opts.strict }), ...(opts.backupStore ? { store: opts.backupStore } : {}), ...(opts.onBackupNeeded ? { onNeeded: opts.onBackupNeeded } : {}),
     ...(env.code ? { code: env.code } : {}), keys: env.keys ?? (env.journal ? memoryKeys() : keptKeys(idbAuto<KeptKey>(`${base}-autofile`, `${networkId} ${vault.scope} key`))),
@@ -708,7 +713,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (x.known) Object.defineProperty(row, 'result', { value: x.value, enumerable: false, writable: true, configurable: true });
     return x.known || x.why === 'not-stored' ? row : Object.assign(row, { resultMissing: x.why });
   };
-  const tools = env.authority ?? authorityTools(() => given.publicDataProvider), keyTools: AuthorityTools = Object.assign(Object.create(tools), { now: (address: string) => reads.ask(() => tools.now(address)) }); // (I300)
+  const asksKey = !!env.authority || typeof given.publicDataProvider?.queryContractState === 'function', tools = env.authority ?? authorityTools(() => given.publicDataProvider), keyTools: AuthorityTools = Object.assign(Object.create(tools), { now: (address: string) => reads.ask(() => tools.now(address)) }); // (I300)
   const deploys = createDeploys({
     ...release, ...holding(true), notGone: (id) => backups.notGone(id),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: { chain },
@@ -913,7 +918,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         async (...given: unknown[]) => { const args = asPressed(given); /* I313: this waits before the guard has them */ return guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers); }])));
     };
     try {
-      await there; const find = env.find ?? (await answered(import('@midnightntwrk/midnight-js-contracts'), 'loading midnight-js', t.contractWaitMs ?? 30_000) as any).findDeployedContract;
+      await there; if (spec.signingKey !== undefined) await keepGiven(vault, asksKey ? { now: (a) => answered(keyTools.now(a), 'which key the contract takes', t.contractWaitMs ?? 30_000), nameOf: (k) => keyTools.nameOf(k) } : null, spec.contractAddress, spec.signingKey);
+      const find = env.find ?? (await answered(import('@midnightntwrk/midnight-js-contracts'), 'loading midnight-js', t.contractWaitMs ?? 30_000) as any).findDeployedContract;
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
       deployed = await answered(Promise.resolve(find({ ...ofContract(providers, spec.providers), ...(psid.privateStateId === undefined ? { privateStateProvider: noNewKey } : {}) }, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', t.contractWaitMs ?? 30_000); // I203
@@ -996,6 +1002,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (!spec || typeof spec.contractAddress !== 'string' || !spec.contractAddress || (spec.privateStateId !== undefined && (typeof spec.privateStateId !== 'string' || !spec.privateStateId))) {
       throw new Error('call-guard/start: join({ contractAddress, privateStateId, compiledContract }) (privateStateId is left out only for a contract without private state)');
     }
+    if (spec.signingKey === null) throw new Error('call-guard/start: join: signingKey is null (leave it out where there is none)');
     checkOnce(spec.once);
     const bad = badProviders(spec.providers); if (bad) throw new Error(`call-guard/start: join: ${bad}`);
   };

@@ -29,7 +29,7 @@ import { forPerson, settledOf, type Closing, type ClosingGuard } from './closing
 import { unseen } from '../src/guard.ts';
 import { answered } from './soon.ts';
 import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
-import type { AuthorityTools } from './authority.ts';
+import { putKey, type AuthorityTools } from './authority.ts';
 import { checkVersion } from './version.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
 
@@ -189,7 +189,7 @@ export function createDeploys(d: DeployDeps) {
     const ours = e.nextPrivateState, { key } = await read(e.contractAddress, e.privateStateId); if (!isDeploymentState(ours)) return;
     if (key !== null && H(key) !== H(ours.signingKey)) {
       const { keys } = await answered(d.tools.now(e.contractAddress), 'which key the contract takes', d.timing.contractWaitMs ?? 30_000);
-      if (keys.includes(await d.tools.nameOf(ours.signingKey)) && !keys.includes(await d.tools.nameOf(key))) await vault.removeSigningKey(e.contractAddress as any);
+      if (keys.includes(await d.tools.nameOf(ours.signingKey)) && !keys.includes(await d.tools.nameOf(key))) await putKey(vault, e.contractAddress, null); // (I524)
     }
     await stateOf(e.contractAddress).set(e.privateStateId, ours, true);
   }

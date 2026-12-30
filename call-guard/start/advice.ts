@@ -36,7 +36,7 @@ export type AdviceCode =
   // I60-I65: a contract deployment (deploy()) that landed: where, and that its key and first state are on this device
   | 'deployed'
   // I100-I103: the maintenance signing key of a contract, replaced (replaceAuthority())
-  | 'authority-replaced' | 'authority-checking' | 'authority-refused' | 'authority-not-replaced' | 'authority-elsewhere'
+  | 'authority-replaced' | 'authority-checking' | 'authority-refused' | 'authority-not-replaced' | 'authority-elsewhere' | 'authority-shared'
   // I187-I189: calls that belong together (contract.steps()), cut off when some of them were done
   | 'steps-left'
   // I51-I53: the backup of this device (onBackup), makeBackup() and restoreBackup()
@@ -188,6 +188,10 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   'authority-elsewhere': {
     ko: '이 기기에는 지금 이 계약을 관리하는 키가 없어요. 다른 기기에서 키를 바꿨다면, 그 뒤에 거기서 만든 백업 파일로 복구해 주세요.',
     en: 'This device does not hold the key that manages this contract now. If it was replaced on another device, please restore a backup file made there afterwards.',
+  },
+  'authority-shared': {
+    ko: '이 계약은 관리하는 키가 하나가 아니라서 여기서는 키를 바꿀 수 없어요. 아무것도 보내지 않았어요. 다시 누르지 말고 앱 운영자에게 알려 주세요.',
+    en: 'This contract is not managed by exactly one key, so its key cannot be replaced here. Nothing was sent. Please do not press again and tell the app\'s team.',
   },
   'not-sent-yet': {
     ko: '요청을 준비하는 데 오래 걸리고 있어요. 아직 아무것도 보내지 않았으니 조금 더 기다려 주세요. 그만두면 이 요청은 보내지 않아요.',

@@ -13,7 +13,13 @@
 //   I201  what became of a replacement is taken out of the store only after it was said: a page that dies in between, or a store that
 //         takes no writes just then, says it again when it is opened, and never goes silent;
 //   I202  before the hand-over a press ends by itself, or says that it still waits and can be stopped (as I54 for the guarded requests);
-//   I330  a network that was made anew while it was made ends it, as the guarded requests.
+//   I330  a network that was made anew while it was made ends it, as the guarded requests;
+//   I521  a contract that is not maintained by exactly one key, with one signature, is refused before anything is made of it;
+//   I522  it goes only when midnight-js signed it for the count that was looked at: the record says when its key may be dropped by that count, and
+//         whoever maintains the contract can not be another one at the same count;
+//   I523  a record is cleared away only as it was seen: the same key may be on its way again since;
+//   I524  a key that is written over is kept beside (I204): an indexer that is behind may have said which one counts;
+//   I525  whoever pays may give it more time: it goes only while its key is kept as long.
 import { elsewhereError } from './othertab.ts';
 import type { Waits } from './waits.ts';
 import type { JournalEntry } from '../src/core/types.ts';
@@ -42,31 +48,50 @@ export type AuthorityOutcome =
   | { ok: true; contractAddress: string; advice: Advice }
   | { ok: false; contractAddress: string; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; /** As in CallOutcome (I161). */ setUp?: () => void; /** As in CallOutcome (I244): "OK" beside the sentence, where there is one. */ acknowledge?: () => Promise<void> };
 
-/** What the chain says of a contract's maintenance: the keys it takes (as names, see nameOf) and how many updates there were. */
-export interface AuthorityNow { keys: string[]; counter: bigint }
+/** What the chain says of a contract's maintenance: the keys it takes (as names, see nameOf), how many of them have to sign, and how many updates there were. */
+export interface AuthorityNow { keys: string[]; threshold: number; counter: bigint }
 /** What is taken from midnight-js and the ledger (replaced in tests). */
 export interface AuthorityTools {
   now(address: string): Promise<AuthorityNow>;
   /** The public name of a signing key, as in AuthorityNow.keys. */
   nameOf(key: unknown): Promise<string>;
   draw(): Promise<unknown>;
-  /** submitReplaceAuthorityTx(providers, compiledContract, address)(newKey) */
-  replace(providers: any, compiledContract: unknown, address: string, newKey: unknown): Promise<unknown>;
+  /** submitReplaceAuthorityTx(providers, compiledContract, address)(newKey). read (I522): is given what midnight-js itself read of the contract, before it signs for that count; it may throw. */
+  replace(providers: any, compiledContract: unknown, address: string, newKey: unknown, read: (its: AuthorityNow) => void): Promise<unknown>;
 }
 export function authorityTools(publicData: () => any): AuthorityTools {
   const ledger = () => import('@midnightntwrk/ledger-v9') as Promise<any>;
   const name = (k: any) => `${k.tag} ${String(k.value).toLowerCase()}`;
+  const nowOf = async (x: any): Promise<AuthorityNow> => { const a = x.contractState.deserialize({ v9: (await ledger()).ContractState }).maintenanceAuthority; return { keys: a.committee.map(name), threshold: Number(a.threshold), counter: BigInt(a.counter) }; };
   return {
     async now(address) {
       const x = await publicData().queryContractState(address); if (!x) throw Object.assign(new Error('call-guard/start: no contract is deployed at contractAddress on this network'), { name: 'ContractNotFoundError' });
-      const a = x.contractState.deserialize({ v9: (await ledger()).ContractState }).maintenanceAuthority;
-      return { keys: a.committee.map(name), counter: BigInt(a.counter) };
+      return nowOf(x);
     },
     nameOf: async (key) => name((await ledger()).signatureVerifyingKey(key)),
     draw: async () => (await ledger()).sampleSigningKey('schnorr'),
-    replace: async (p, compiled, address, key) => (await import('@midnightntwrk/midnight-js-contracts') as any).submitReplaceAuthorityTx(p, compiled, address)(key),
+    replace: async (p, compiled, address, key, read) => {
+      const publicDataProvider = new Proxy(p.publicDataProvider, { get: (o: any, k) => (k === 'queryContractState' ? async (at: string, ...more: unknown[]) => { const x = await o.queryContractState(at, ...more); if (x && at.toLowerCase() === address.toLowerCase()) read(await nowOf(x)); return x; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
+      return (await import('@midnightntwrk/midnight-js-contracts') as any).submitReplaceAuthorityTx({ ...p, publicDataProvider }, compiled, address)(key);
+    },
   };
 }
+
+/** I521: not one key with one signature. midnight-js signs with one key, and makes the new one the only one: with several it fails for ever, or throws the others out. */
+class SharedError extends NotSentError { constructor(n: AuthorityNow) { super(`call-guard/start: this contract is maintained by ${n.keys.length} keys, ${n.threshold} of which have to sign; replaceAuthority() is for exactly one; not sent`); this.name = 'SharedError'; } }
+const alone = (n: AuthorityNow): AuthorityNow => { if (n.keys.length !== 1 || n.threshold !== 1) throw new SharedError(n); return n; };
+/** I480: join({ signingKey }) stores it as midnight-js findDeployedContract does, so it is in the backup too. Not over a key the contract takes while it does not take the given one: an app that gives the
+ *  first key at every join would write over the one that replaced it. What it takes the place of is kept (I204). tools: null: nobody to ask, as midnight-js. */
+export async function keepGiven(vault: Vault, tools: Pick<AuthorityTools, 'now' | 'nameOf'> | null, address: string, given: unknown): Promise<void> {
+  const its = await tools?.nameOf(given), had = await vault.getSigningKey(address as any) as unknown; // (what is no signing key throws here, and is not stored)
+  if (had !== null && had !== undefined) {
+    if (H(had) === H(given)) return;
+    if (tools) { const { keys } = await tools.now(address); if (keys.includes(await tools.nameOf(had)) && !keys.includes(its!)) return; }
+  }
+  await putKey(vault, address, given);
+}
+/** I524: over the key that is here, which is kept beside. (A view of its own: the app itself has read nothing by this.) null: removed. */
+export async function putKey(of: Vault, address: string, key: unknown): Promise<void> { const v = of.forApp(); await v.getSigningKey(address as any); await (key === null ? v.removeSigningKey(address as any) : v.setSigningKey(address as any, key as any)); }
 
 /** A key on its way: counter is what the contract had when its transaction was made; ttl (ms) the last time any of them can land. */
 /** since (I250): when the first of txIds was made (ISO). */
@@ -98,7 +123,9 @@ export interface AuthorityDeps {
   waits: (row: Recovery) => () => void;
 }
 /** How the keys on their way for one contract stand. none: there is nothing on its way. over: the records that are done with once this was said (I201). */
-type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: string[]; outdated?: boolean };
+type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: Seen[]; outdated?: boolean };
+/** I523: a record as it was when it was judged. */
+interface Seen { id: string; next: Next }
 /** What may be said after the hand-over: their sentences do not say that nothing was sent. */
 const AFTER = new Set<AdviceCode>(['storage-full', 'store-other-network', 'device-secret-changed']);
 
@@ -128,10 +155,12 @@ export function createAuthority(d: AuthorityDeps) {
   const taken = async (address: string, now: AuthorityNow): Promise<unknown | null> => {
     const takes = async (k: unknown) => k !== null && now.keys.includes(await nameOf(k)), key = await stored(address); if (await takes(key)) return key;
     const kept = await vault.keptSigningKey(address); if (!await takes(kept).catch(() => false)) return null;
-    await vault.setSigningKey(address as any, kept as any); return kept;
+    await putKey(vault, address, kept); return kept;
   };
 
-  const drop = async (address: string, ids: string[] = []) => { for (const id of ids) await vault.forContract(address).remove(id); };
+  /** I523: `to` in the place of a record that still is as it was seen. */
+  const OTHER = {}, swap = async (address: string, { id, next }: Seen, to: unknown) => { await vault.update(address, id, (w) => { if (w === null || H(w) !== H(next)) throw OTHER; return to as any; }).catch((e) => { if (e !== OTHER) throw e; }); };
+  const drop = async (address: string, seen: Seen[] = []) => { for (const x of seen) await swap(address, x, null); };
   /** I201: once what was said is out. It stays when the store takes no writes now, and is said again when the page is opened next. */
   const leave = (address: string, s: Stand) => {
     if (s.is === 'replaced' && !knows(address, s.hash)) { const e = done(address, s.hash); heard.set(address, e); d.told.told(e.id); }
@@ -150,12 +179,12 @@ export function createAuthority(d: AuthorityDeps) {
     for (const x of mine) {
       if (!now.keys.includes(await nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);
-      if (had === null || H(had) !== hash) await vault.setSigningKey(address as any, x.next.signingKey as any);
-      return { is: 'replaced', hash, over: mine.filter((y) => y === x || BigInt(y.next.counter) < now.counter).map((y) => y.id) };
+      if (had === null || H(had) !== hash) await putKey(vault, address, x.next.signingKey);
+      return { is: 'replaced', hash, over: mine.filter((y) => y === x || BigInt(y.next.counter) < now.counter) };
     }
     const never = (x: Next) => { const a = seen.get(x)!; return a.time.getTime() > x.ttl + margin && a.found?.status !== 'SucceedEntirely'; };
     const done = mine.filter((x) => now.counter > BigInt(x.next.counter) || never(x.next));
-    const over = done.map((x) => x.id); if (done.length < mine.length) return { is: 'open', over };
+    const over: Seen[] = done; if (done.length < mine.length) return { is: 'open', over };
     return { is: await taken(address, now) !== null ? 'gone' : 'elsewhere', over };
   }
 
@@ -222,7 +251,8 @@ export function createAuthority(d: AuthorityDeps) {
         // I322: it was told while this press was on its way
         const since = await d.told.since(pressed, (e) => e.circuitId === REPLACED && e.contractAddress === address && e.scope === vault.scope); if (since.length) return its(...since.map((e) => e.nextHash));
         await drop(address, before.over); // what is left of it would be taken for this one
-        const now = await or(now_(address)), key = await taken(address, now);
+        const now = await or(now_(address)); try { alone(now); } catch (error) { return no('authority-shared', false, error); } // I521
+        const key = await taken(address, now);
         // I347: nothing of this contract was ever kept here: nothing says that another device replaced the key
         if (key === null && await vault.signingKeyMeta(address) === null && !(await vault.list()).entries.some((e) => e.contractAddress.toLowerCase() === address)) return { ...no('authority-elsewhere', false, why('nothing of this contract is on this device: join() it, or restore the backup of the device that has it, first'), 'needs-person'), advice: { ...say('authority-elsewhere'), text: SAY.keyNotOpened[ctx.lang] } } as AuthorityOutcome;
         if (key === null) return no('authority-elsewhere', false, why('the contract does not take the signing key stored here')); // I103
@@ -233,24 +263,30 @@ export function createAuthority(d: AuthorityDeps) {
         const { inspect } = await or(d.sdk());
         let handOver = () => {}; const handed = new Promise<void>((r) => { handOver = r; });
         const midnightProvider = Object.create(d.providers.midnightProvider);
+        /** I522: the count that midnight-js signed it for. */
+        let count: bigint | undefined; const read = (its: AuthorityNow) => { if (given) return; try { if (alone(its).counter !== now.counter) throw why('the contract was changed while this was made, or an indexer is behind; not sent'); count = its.counter; } catch (error) { held ??= error; throw error; } };
+        /** What this press has written, and until when its key is kept. */
+        let mine: Next | undefined;
         /** Everything before the hand-over: the new key is stored with the ids of its transaction. */
         const goes = async (tx: unknown) => {
           let was: { state: unknown } | undefined;
           try {
-            const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted');
-            was = { state: await vault.forContract(address).get(id) ?? null };
-            await vault.update<Next>(address, id, (was) => { const w = isNext(was) ? was : undefined; return { v: 1, signingKey: fresh, counter: String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
+            const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted'); if (count !== now.counter) throw why('nobody knows for which count of the contract this was signed; not submitted');
+            mine = await vault.update<Next>(address, id, (is) => { was = { state: is ?? null }; const w = isNext(is) ? is : undefined; return { v: 1, signingKey: fresh, counter: w && BigInt(w.counter) > now.counter ? w.counter : String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
             await there?.still(); await d.hold?.(address); await there?.still(); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)
-            if (was) await (was.state === null ? vault.forContract(address).remove(id) : vault.update(address, id, () => was!.state)).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
+            if (was && mine) await swap(address, { id, next: mine }, was.state).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
             if (d.onlyBalances) await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; // I120: never handed over (I460: else nobody has paid for it yet)
           }
           given = true; handOver();
         };
         midnightProvider.submitTx = async (tx: unknown) => {
           if (!given) await goes(tx);
-          else await vault.update<Next>(address, id, (w) => (isNext(w) ? { ...w, txIds: [...new Set([...w.txIds, ...inspect(tx).txIds])] } : w as any)).catch(() => {}); // I460: it came back paid (its old ids are in it still)
+          else { // I460: it came back paid (its old ids are in it still). I525
+            const info = inspect(tx), gone = why('nobody keeps the key of this transaction any more; not submitted'), more = (info.ttl ?? 0) > (mine?.ttl ?? 0);
+            await vault.update<Next>(address, id, (w) => { if (!isNext(w)) throw gone; return { ...w, ttl: Math.max(info.ttl ?? 0, w.ttl), txIds: [...new Set([...w.txIds, ...info.txIds])] }; }).catch((e) => { if (e === gone || more) throw e; });
+          }
           return d.providers.midnightProvider.submitTx(tx);
         };
         // midnight-js would store the new key by itself, over the old one: only settle() does that
@@ -258,9 +294,10 @@ export function createAuthority(d: AuthorityDeps) {
         const walletProvider = new Proxy(asked.wallet, { get: (w, k) => (k === 'balanceTx' ? async (...a: unknown[]) => { cancelled(); quiet(); if (!d.onlyBalances) await goes(a[0]); /* I460: it may send it */ return w.balanceTx(...a); } : typeof w[k] === 'function' ? w[k].bind(w) : w[k]) });
         const privateStateProvider = new Proxy(vault as any, { get: (v, k) => (k === 'setSigningKey' ? async () => {} : typeof v[k] === 'function' ? v[k].bind(v) : v[k]) });
         let ended = false, failed: unknown, /** Why it failed before anybody stopped it. */ first: unknown;
-        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh); })().then(() => { ended = true; }, async (error) => { if (!over) first = asked.said() ?? error; if (!given && walletSaid(asked.said()) !== 'no') await there?.still(true).catch(() => {}); /* (then `moved` is why it failed) */ ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
+        const sent = (async () => { await d.sure?.(address); await d.tools.replace({ ...ofContract(d.providers, spec.providers), walletProvider, midnightProvider, privateStateProvider }, spec.compiledContract, address, fresh, read); })().then(() => { ended = true; }, async (error) => { if (!over) first = asked.said() ?? error; if (!given && walletSaid(asked.said()) !== 'no') await there?.still(true).catch(() => {}); /* (then `moved` is why it failed) */ ended = true; failed = asked.said() ?? error ?? why('midnight-js gave no reason'); });
         await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = moved ?? first ?? new TurnCancelledError();
         const why_ = [moved, held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError || e instanceof NetworkChangedError); // (I161, I192, I199, I330)
+        if (!given && held instanceof SharedError) return no('authority-shared', false, held);
         if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };
         if (!given) return notSent(failed); // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };

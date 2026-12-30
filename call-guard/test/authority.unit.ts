@@ -125,6 +125,46 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
   assert.ok(cuts > 8, `${cuts}`); ok(`I100-I102: killed before each of its writes and hand-overs (${cuts} cuts), landed or not: the key the contract takes is on the device, and works`);
 }
 
+// ---- I521-I524 (docs/fixes/m1.md). Each on its own: a name as the argument runs those alone
+const only = process.argv[2]; let red = 0; const scene = async (name: string, run: () => Promise<void>) => { if (only && !name.includes(only)) return; try { await run(); ok(name); } catch (e) { red++; console.log(`RED ${name}\n    ${String((e as Error).stack).split('\n').filter((l) => l.trim()).slice(0, 10).join('\n    ')}`); } };
+const SHARED = /not managed by exactly one key/;
+for (const threshold of [1, 2]) await scene(`I521: a contract of two keys, ${threshold} of them to sign: refused before the wallet is asked, in words of its own, and nobody is thrown out`, async () => {
+  const w = await world(), other = nameOf(drawKey()), c = w.chain.at.get(w.a)!, n = sent(w.io).length; Object.assign(c, { others: [other], threshold }); let asked = 0; w.hooks.asked = () => { asked++; };
+  for (const k of [undefined, drawKey(), w.first]) { const r: any = await w.press(w.s, k); assert.equal(code(r), 'false authority-shared false'); assert.equal(r.status, 'needs-person'); assert.match(r.advice.text, SHARED); }
+  assert.equal(asked, 0); assert.equal(sent(w.io).length, n); assert.equal(w.chain.made.size, 0, 'nothing was made'); assert.deepEqual(w.chain.look(w.a).keys, [nameOf(w.first), other]); assert.deepEqual(await live(w.s, w.a), []); assert.deepEqual(await key(w.s, w.a), w.first);
+  delete c.others; c.threshold = 1; assert.equal(code(await w.press(w.s)), 'true authority-replaced', 'one key again'); w.s.stop();
+});
+await scene('I521: a second maintainer comes in after the look, before it is made: refused all the same; after it is made: the chain does not take it, and it ends', async () => {
+  let when: 'made' | undefined = 'made'; const chain = { on: undefined as Contracts | undefined }, join = () => { const c = [...chain.on!.at.values()][0]; c.others = [nameOf(drawKey())]; c.counter++; };
+  const w = await world({ onBuild: () => { if (when) join(); } }); chain.on = w.chain; const n = sent(w.io).length; assert.equal(code(await w.press(w.s)), 'false authority-shared false'); assert.equal(sent(w.io).length, n); assert.deepEqual(await live(w.s, w.a), []); w.s.stop();
+  when = undefined; const v = await world(); chain.on = v.chain; v.hooks.beforeSubmit = () => { v.hooks.beforeSubmit = undefined; join(); }; const r = await v.press(v.s); assert.equal(code(r), 'false authority-not-replaced true'); assert.equal(v.chain.look(v.a).keys.length, 2); assert.deepEqual(await key(v.s, v.a), v.first); assert.equal(code(await v.press(v.s)), 'false authority-shared false'); v.s.stop();
+});
+await scene('I522: another update of the contract (a verifier key) between the look and the making: the key that goes is kept until that very transaction can not land any more', async () => {
+  let more = true; const c: { on?: Contracts; at?: string } = {}, w = await world({ sent: 'waits', onBuild: () => { if (more) c.on!.other(c.at!); } }); Object.assign(c, { on: w.chain, at: w.a }); edit(w.io, (x) => { x.landOnSubmit = false; });
+  const r = await w.press(w.s); block(w.io); await w.s.recover(); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key, `${code(r)}: nobody has the key of the contract`);
+  more = false; edit(w.io, (x) => { x.landOnSubmit = true; }); assert.equal(code(await w.press(w.s)), 'true authority-replaced'); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key); w.s.stop();
+});
+await scene('I523: what a press that was cancelled, or a row that was read late, clears away is only what it saw: the same key on its way again stays', async () => {
+  // cancelled while the wallet is asked for its account right before the hand-over; pressed again; the first one comes back to its cleaning
+  let prove!: () => void, proof: Promise<void> | undefined = new Promise<void>((r) => { prove = r; }), free!: () => void, hang: Promise<void> | undefined; const mine = drawKey(); let hung = 0;
+  const w = await world({ sent: 'waits', prove: () => proof }, { stallMs: 10, accountMs: 60_000 });
+  const s = await w.d.on.open(w.hooks, { ...w.more, timing: { ...w.more.timing, stallMs: 10, accountMs: 60_000 }, opts: { ...w.more.opts, wallet: { getShieldedAddresses: async () => { if (hang) { hung++; await hang; } return { shieldedCoinPublicKey: undefined as any }; } } as any } }); edit(w.io, (x) => { x.landOnSubmit = false; });
+  const p = s.replaceAuthority({ ...spec, contractAddress: w.a, signingKey: mine }); await until(() => w.rows.some((r) => r.cancel)); const row = w.rows.findLast((r) => r.cancel);
+  w.hooks.asked = () => { hang = new Promise<void>((r) => { free = r; }); }; proof = undefined; prove(); await until(async () => hung > 0 && (await live(s, w.a)).length === 1); await row.cancel(); assert.equal(code(await p), 'false cancelled true');
+  w.hooks.asked = undefined; const go = free; hang = undefined; const q = s.replaceAuthority({ ...spec, contractAddress: w.a, signingKey: mine }); await until(() => Object.keys(w.io.read().mempool).length > 0); go(); await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await live(s, w.a)).length, 1, 'its key was cleared away while it was on its way'); await q; block(w.io); await s.recover(); assert.equal(nameOf(await key(s, w.a)), w.chain.now(w.a).key); s.stop(); w.s.stop();
+  // the row of an attempt that ended is read only after the next one with the same key went
+  const v = await world({ sent: 'waits' }), k = drawKey(); edit(v.io, (x) => { x.landOnSubmit = false; }); await v.press(v.s, k); v.s.stop(); expire(v.io); const t = await v.again(); await v.press(t, k); assert.equal((await live(t, v.a)).length, 1);
+  void t.recovered; await new Promise((r) => setTimeout(r, 30)); assert.equal((await live(t, v.a)).length, 1, 'reading `recovered` cleared away the key that is on its way'); block(v.io); await t.recover(); assert.equal(nameOf(await key(t, v.a)), v.chain.now(v.a).key); t.stop();
+});
+await scene('I524: an indexer that is behind: the key that is in place is not written over for good, and one on its way is kept', async () => {
+  let old = false; const w = await world({}, {}, { copies: memoryCopies(new Map()) }), app = w.s.providers.privateStateProvider as any; const was = w.chain.look(w.a), real = w.more.authority.now; w.more.authority.now = async (a: string) => (old ? was : real(a));
+  await app.getSigningKey(w.a); await app.setSigningKey(w.a, drawKey()); // (I204: the first one is kept beside)
+  assert.equal(code(await w.press(w.s)), 'true authority-replaced'); await until(async () => !(await live(w.s, w.a)).length); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key); old = true; w.hooks.balance = Promise.reject(new Error('the wallet is closed')); (w.hooks.balance as Promise<unknown>).catch(() => {}); const r = await w.press(w.s); assert.equal(r.ok, false);
+  old = false; w.hooks.balance = undefined; const y = await w.press(w.s); assert.equal(code(y), 'true authority-replaced', 'the key of the contract is still on this device'); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key); w.s.stop();
+});
+if (red) process.exit(1); if (only) process.exit(0);
+
 // ---- random histories: two devices, the second one only ever knows what a backup brought
 type Op = { t: 'press'; d: 0 | 1; wallet: 'answers' | 'refuses' | 'relays and refuses'; when: 'now' | 'later'; cut: number | null; own: boolean } | { t: 'block' | 'expire' | 'offline' } | { t: 'recover' | 'make'; d: 0 | 1; cut: number | null } | { t: 'restore'; d: 0 | 1; f: number; cut: number | null };
 const D = fc.constantFrom(0 as const, 0 as const, 0 as const, 1 as const), cut = fc.oneof({ weight: 2, arbitrary: fc.constant(null) }, { weight: 1, arbitrary: fc.nat(9) });
