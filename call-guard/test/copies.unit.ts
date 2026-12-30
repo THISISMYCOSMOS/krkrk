@@ -10,6 +10,8 @@ import { MemoryLevel } from 'memory-level';
 import { createVault, memoryLocks, VaultNetworkError, VaultUnreadOverwriteError, type CopyStore, type Vault } from '../vault/index.ts';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { memoryCopies } from '../start/copies.ts';
+import { putBack } from '../start/removed.ts';
+import { createClosing } from '../start/closing.ts';
 import { check, summary } from './vault.helpers.ts';
 
 const A = 'ab'.repeat(32), ID = 'me', PW = 'Copies-Unit-Pw-2026!x', G1 = '11'.repeat(32), G2 = '22'.repeat(32);
@@ -107,6 +109,15 @@ await check('I670: another page imported and ended before it kept what it replac
   const bare = levelPrivateStateProvider<string, any>({ midnightDbName: 'd0', accountId: 'acct', privateStoragePasswordProvider: () => PW, levelFactory: () => p.db as any }) as any; await bare.forContract(A).importPrivateStates(file, over as any); await bare.importSigningKeys(keys, over as any);
   assert.deepEqual(await p.v.open(A, ID), at(1)); assert.deepEqual(await p.v.keptState(A, ID), at(3)); assert.deepEqual(await p.v.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2);
   assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(3));
+});
+await check('I710: what the app removed is put back only where nothing is by then: another tab had put it back, and a request had gone on from there', async () => {
+  const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A); await app.create(A, ID, at(1)); await c.remove(ID); let other = false;
+  const v = new Proxy(p.v, { get: (o: any, k) => (k === 'signingKeyMeta' ? async (a: string) => { const m = await o.signingKeyMeta(a); if (!other) { other = true; assert.equal(await o.putBack(A, ID), true); await o.update(A, ID, () => at(7), { mustExist: true, keep: true }); } return m; } : o[k]) }) as Vault;
+  assert.equal(await putBack(v, A, ID), false); assert.ok(other); assert.deepEqual(await p.v.open(A, ID), at(7)); await c.get(ID); await c.remove(ID); assert.equal(await putBack(p.v, A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(7));
+});
+await check('I710: the data that was put aside takes the place of what is stored beside no request: one is open, and nothing is changed', async () => {
+  const d = new Disk(), p = await d.open(); await p.v.create(A, ID, at(1)); let open = true; const closing = createClosing({ vault: p.v, shape: () => 0, fit: async () => {}, undisturbed: async (_a, _i, fn) => { if (open) throw new Error('a request is open'); await fn(); }, over: () => {}, again: () => {} });
+  await closing.aside(A, ID, at(9)); const go = (await closing.other(A, ID))!; await go(); assert.deepEqual(await p.v.open(A, ID), at(1)); open = false; await go(); assert.deepEqual(await p.v.open(A, ID), at(9)); await (await closing.other(A, ID))!(); assert.deepEqual(await p.v.open(A, ID), at(1), 'and back');
 });
 await check('I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back', async () => {
   const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A);

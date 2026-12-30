@@ -657,7 +657,7 @@ Nothing to do. When a new version of the wallet or the SDK gives the same public
 ### When the app changes stored data itself
 
 - `set()` through `cg.vault` or `cg.providers` does not go over a stored state the app has not read: `VaultUnreadOverwriteError` (`app-bug`), nothing changed. Read it first with `get()` or `open()`, or use `update()`. Make a first value with `joinAsNew()` only.
-- `await cg.undoChange(spec)` takes back the last change the app made, an official import that overwrote the stored value too (`importPrivateStates`, `conflictStrategy: 'overwrite'`, I650); a second time goes forward again. It is `false` while a request is open or when one landed after the change. An import that overwrote a signing key has no function that takes it back; the one key before it stays in `cg.vault.keptSigningKey(address)`.
+- `await cg.undoChange(spec)` takes back the last change the app made, an official import that overwrote the stored value too (`importPrivateStates`, `conflictStrategy: 'overwrite'`, I650); a second time goes forward again. It is `false` while a request is open or when one landed after the change. If a request begins in another tab at that very moment, the answer can take up to 30 seconds (I710). An import that overwrote a signing key has no function that takes it back; the one key before it stays in `cg.vault.keptSigningKey(address)`.
 - **The official export file (`exportPrivateStates`) taken to another device** carries private states only. How far `steps()` got, payments and open requests are not in it, so the new device sends steps that are done once more. To move to another device use the backup of call-guard.
 
 ### What "backed up" means here

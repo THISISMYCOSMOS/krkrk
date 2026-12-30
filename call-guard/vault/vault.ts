@@ -117,7 +117,7 @@ export interface Vault extends SigningKeyMembers {
   /** I84: the value the app last replaced or removed here, or null. */
   keptState(contractAddress: string, privateStateId: string): Promise<unknown | null>;
   /** I84: puts the kept value back, and keeps the one it replaces: calling it twice changes nothing. Nothing kept, or something else was written since (a call landed) -> false. */
-  putBack(contractAddress: string, privateStateId: string): Promise<boolean>;
+  putBack(contractAddress: string, privateStateId: string, /** I710: only where nothing is stored now (it was removed). */ gone?: boolean): Promise<boolean>;
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
   /** @internal ./start: every private state and signing key that is stored here now, each looked at once. halt: read no further. */
   held(halt?: () => boolean): Promise<Held[]>;
@@ -903,7 +903,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const slot = signingSlot(addrOf(contractAddress));
       return copies && signingMode === 'include' ? withKey(slot, async () => { await settle(slot); return (await copies.kept(copyKey(slot)))?.value ?? null; }) : null;
     },
-    putBack: async (contractAddress, privateStateId) => {
+    putBack: async (contractAddress, privateStateId, gone) => {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       if (!copies) return false;
       await refreshNet();
@@ -913,6 +913,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         const k = await copies.kept(copyKey(slot));
         if (!k || k.value === undefined || H(k.value) !== k.meta.stateHash || (k.network && header.network && !sameNet(k.network, header.network))) return false;
         // only the change made last: a call that landed on top of it belongs to the value that is stored (its ledger says so)
+        if (gone && meta?.stateHash !== ABSENT) return false;
         if (!meta || meta.generation !== k.meta.generation + 1 || !(meta.lineage === k.meta.lineage || meta.ancestry.some((p) => p.lineage === k.meta.lineage && p.generation === k.meta.generation))) return false;
         await writeSettled(slot, meta, shaped(nextOf(meta, k.meta.stateHash), k.meta.shape ?? 0), 'write', k.value, { state }); // forward: a new generation, nothing is unwritten
         return true;

@@ -19,7 +19,7 @@ export async function whyGone(vault: Vault, address: string, id: string): Promis
 export async function putBack(vault: Vault, address: string, id: string): Promise<boolean> {
   // (the key first: once the state is there join() goes on, and midnight-js draws another key where there is none)
   if (await whyGone(vault, address, id) !== 'app') return false;
-  await keyBack(vault, address); return vault.putBack(address, id);
+  await keyBack(vault, address); return vault.putBack(address, id, true); // (I710: another tab may have put it back meanwhile, and a request may have gone on from there)
 }
 async function keyBack(vault: Vault, address: string): Promise<boolean> {
   if ((await vault.signingKeyMeta(address))?.stateHash !== ABSENT) return false;
@@ -37,7 +37,7 @@ export async function bringBack(vault: Vault, report: ImportReport, o: { byHand:
   for (const r of its) back.add(r.target!.contractAddress.toLowerCase());
   // (the keys first, as in putBack())
   for (const r of report.rows) if (r.target?.signingKey && r.key && gone(r) && back.has(r.target.contractAddress.toLowerCase())) { if (await keyBack(vault, r.target.contractAddress)) put.add(r.key); else take(r); }
-  for (const r of its) if (await vault.putBack(r.target!.contractAddress, r.target!.privateStateId!)) put.add(r.key!); else take(r);
+  for (const r of its) if (await vault.putBack(r.target!.contractAddress, r.target!.privateStateId!, true)) put.add(r.key!); else take(r);
   return { put, choices };
 }
 /** The backup knows of private data that was removed, and holds none of what is asked for here: none at all, or none for a contract this page wants. */
