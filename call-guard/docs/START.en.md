@@ -35,8 +35,8 @@ let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting
 async function attached(j: typeof voting, n = said) {
   voting = j; joined = j.ok; button(); if (j.ok || j.advice.kind !== 'auto') return; // only when it could not connect ('auto'): once more every 5 seconds
   await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // a restore or an "I am new" that ended meanwhile: that one counts
-  if (next.ok && n === said) say('Connected.'); else if (!next.ok && next.advice.kind !== 'auto') say(next.advice.text, next.acknowledge); void attached(next, n); // another sentence came meanwhile: it is not replaced
-}
+  if (next.ok && n === said) say('Connected.'); else if (!next.ok && next.advice.kind !== 'auto') say(next.advice.text, next.acknowledge); // another sentence came meanwhile: it is not replaced
+  void attached(next, n); }
 async function vote(choice: number) {
   if (!voting.ok) return; sending = true; button(); say('Sending. Approve it in your wallet when it asks.');
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws

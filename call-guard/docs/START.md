@@ -35,8 +35,8 @@ let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting
 async function attached(j: typeof voting, n = said) {
   voting = j; joined = j.ok; button(); if (j.ok || j.advice.kind !== 'auto') return; // 연결이 없어서 못 붙었을 때만('auto') 5초마다 다시 해요
   await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // 그사이 복구나 "처음 참여"가 끝났으면 그것이 맞아요
-  if (next.ok && n === said) say('연결됐어요.'); else if (!next.ok && next.advice.kind !== 'auto') say(next.advice.text, next.acknowledge); void attached(next, n); // 그사이 다른 문장이 나왔으면 그 문장을 지우지 않아요
-}
+  if (next.ok && n === said) say('연결됐어요.'); else if (!next.ok && next.advice.kind !== 'auto') say(next.advice.text, next.acknowledge); // 그사이 다른 문장이 나왔으면 그 문장을 지우지 않아요
+  void attached(next, n); }
 async function vote(choice: number) {
   if (!voting.ok) return; sending = true; button(); say('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
