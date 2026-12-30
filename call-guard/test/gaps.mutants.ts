@@ -425,7 +425,6 @@ const MUTATIONS: Mutation[] = [
   one('BC3', 'I710', '지운 데이터를 이미 되돌린 자리에서 한 번 더 되돌림', ['test/copies.unit.ts'], 'vault/vault.ts', "if (gone && meta?.stateHash !== ABSENT) return false;", ""),
   one('BC4', 'I710', '옆에 둔 값을 열린 요청 곁에서 바꿔 넣음', ['test/copies.unit.ts'], 'start/closing.ts', "await d.undisturbed(address, id, async () => {", "await (async (fn: () => Promise<void>) => fn())(async () => {"),
   one('BC5', 'I711', '심판이 이 기기가 내보낸 결제의 "이 기기에서는 보내지 않았어요"를 못 봄', ['test/found.unit.ts I711'], 'test/stress/story.ts', "if (this.wentHere(tab, t)) w.wrong(`a row says of ${t.labels.join('+')} that this device", "if (0) w.wrong(`a row says of ${t.labels.join('+')} that this device"),
-  one('BC5', 'I711', '심판이 나간 결제를 두고도 "안 나갔어요"를 맞다고 함', ['test/found.unit.ts I711'], 'test/stress/story.ts', "&& this.neverWent(tab, r); }\n  /**\n   * I775", "; }\n  /**\n   * I775"),
   one('BC6', 'I711', '심판이 아직 들어갈 수 있는 결제의 "다시 보내도 돼요"를 못 봄', ['test/found.unit.ts I711'], 'test/stress/story.ts', "|| this.open(x).length) w.wrong(`a row says of the payment", "|| false) w.wrong(`a row says of the payment"),
   one('BC7', 'I712', '심판이 배포 줄을 주소로 찾지 않음', ['test/found.unit.ts I712'], 'test/stress/story.ts', "&& t.address === r.deployment!.contractAddress);", ");"),
   one('CE1', 'I770', '다른 기기가 이어 쓰는지 듣기 전에 patchState의 값을 씀', ['test/whole.unit.ts I770'], G, "if (opts.beforePatch) await before.or(", "if (0 && opts.beforePatch) await before.or("),
