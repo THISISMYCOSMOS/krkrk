@@ -3814,7 +3814,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-device]",
-   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)"
+   "says": "(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-older)",
+   "also": [
+    "(taken over: backup-same)"
+   ]
   },
   "n.key.p-account": {
    "status": "kept",
@@ -3826,7 +3829,10 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.key.p-spell]",
-   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)"
+   "says": "(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-older)",
+   "also": [
+    "(taken over: backup-same)"
+   ]
   },
   "n.key.p-fresh": {
    "status": "kept",
@@ -4247,7 +4253,11 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.steps.s-fail]",
-   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: refused wallet-refused again > 2: refused wallet-refused again > 3: refused wallet-refused again > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again"
+   "says": "ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: refused wallet-refused again > 2: refused wallet-refused again > 3: refused wallet-refused again > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again",
+   "also": [
+    "3: refused not-sent again",
+    "3: waiting checking"
+   ]
   },
   "n.steps.s-wiped": {
    "status": "kept",
