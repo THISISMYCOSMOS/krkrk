@@ -49,7 +49,7 @@ const MUTATIONS: Mutation[] = [
   one('N26', 'I222', 'filelocks.unit', "깨던 쪽이 죽은 것을 묻지 않음", K,
     "          await breakers(lock);", "          "),
   one('N27', 'I220', 'locks.unit', "코인 등록부의 잠금이 죽은 주인을 알아보지 못함", 'src/inflight.ts',
-    "return ownerState(o) === 'gone' || Date.now()", "return Date.now()"),
+    "return is === 'gone' || (is", "return (is"),
   one('N10', 'I223', 'node.files.unit', "사본을 디스크에 적기 전에 이름을 바꿈", 'src/lock/lockfile.ts',
     "try { writeAll(fd, text); if (sync) fsyncSync(fd); }", "try { writeAll(fd, text); }"),
   one('N11', 'I223', 'node.files.unit', "Level의 쓰기를 기다리지 않음", F,

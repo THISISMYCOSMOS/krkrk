@@ -24,7 +24,7 @@ interface Patch { file: string; from: string; to: string }
 /** tests: a file of test/, and the part of it that is asked (its first argument). Any of them that fails has caught it. */
 interface Mutation { id: string; name: string; rule: string; tests: string[]; patches: Patch[]; note?: string }
 
-const L = 'src/lock/lockfile.ts', V = 'vault/vault.ts', B = 'start/backup.ts', K = 'start/filelocks.ts', I = 'start/index.ts', O = 'start/othertab.ts';
+const C = 'src/inflight.ts', L = 'src/lock/lockfile.ts', V = 'vault/vault.ts', B = 'start/backup.ts', K = 'start/filelocks.ts', I = 'start/index.ts', O = 'start/othertab.ts';
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
@@ -44,6 +44,21 @@ const MUTATIONS: Mutation[] = [
   one('W1', 'I332', 'io.unit', "디스크가 일부만 받았는데 다 적은 것으로 침", L, "'write' }); i += n; }", "'write' }); break; }"),
   one('W2', 'I332', 'io.unit', "디스크가 하나도 안 받았는데 적은 것으로 침", L, "if (!(n > 0)) throw", "if (!(n > 0)) return; if (0) throw"),
   one('W3', 'I332', 'io.unit', "동전 목록을 못 읽으면 빈 목록으로 봄", 'src/inflight.ts', "const raw = readOrNull(this.file); if (raw === null) return [];", "let raw: string | null = null; try { raw = readOrNull(this.file); } catch { /* */ } if (raw === null) return [];"),
+  one('MB1', 'I527', 'inflight.unit I527', "남이 심은 폴더를 제 것으로 씀", C, "(s.uid !== me || (s.mode & 0o022))", "false"),
+  one('MB2', 'I527', 'inflight.unit I527', "목록이 아닌 파일을 빈 목록으로 봄", C, "if (!Array.isArray(all)) throw new Error('it holds no list'); return all;", "return Array.isArray(all) ? all : [];"),
+  one('MB3', 'I527', 'inflight.unit I527', "못 읽는 기록이 있는데 겹침이 없다고 함", C, "known.length === others.length", "true"),
+  one('MB4', 'I527', 'inflight.unit I527', "코인을 알 수 없는 기록을 읽은 것으로 침", C, "&& names(e.zswap) && names(e.dust)", ""),
+  one('MB5', 'I527', 'inflight.unit I527', "프로세스마다 다른 파일이 될 경로를 받음", C, "if (!path.isAbsolute(this.given))", "if (0)"),
+  one('MB6', 'I528', 'inflight.unit I528', "같은 호출이 제 코인과 겹친다고 함", C, "others = all.filter((e) => e !== mine)", "others = all"),
+  one('MB7', 'I528', 'inflight.unit I528', "돌아온 거래가 겹치면 그 코인과 늦은 기한을 안 적음", C, "if (clear || mine)", "if (clear)"),
+  one('MB8', 'I528', 'inflight.unit I528', "다시 보내는 바이트의 코인을 안 잡음", 'src/guard.ts', "try { await claimCoins(e, info, Date.parse(e.ttl!), time.getTime()); }", "try { /* */ }"),
+  one('MB9', 'I528', 'inflight.unit I528', "아직 갈 수 있는 항목의 코인을 놓음", 'src/guard.ts', "const mine = !sent.handed && ownErr ? ownErr.err : undefined;", "await freeCoins(entry.id); const mine = !sent.handed && ownErr ? ownErr.err : undefined;"),
+  one('MB10', 'I528', 'inflight.unit I528', "돌아온 거래의 늦은 기한을 일지에 안 적음", 'src/guard.ts', "if (more) await update(entry, { txIds: info.txIds, ttl });", ""),
+  one('MB11', 'I529', 'inflight.unit I529', "기기 시계로 코인을 풂", 'src/guard.ts', "here.time ? here.time.getTime() + clock.mono() - hereAt : clock.wall()", "clock.wall()"),
+  one('MB12', 'I529', 'inflight.unit I529', "코인이 영영 안 풀림", C, "e.ttl >= 1e12 && e.ttl <= now", "false"),
+  one('MB13', 'I529', 'inflight.unit I529', "시계가 뒤로 가면 잠금을 그만큼 기다림", C, "if (performance.now() - first > STALE_MS) return true;", ""),
+  one('MB14', 'I529', 'inflight.unit I529', "시계가 앞으로 가면 일하는 쪽의 잠금을 깸", C, "(is === 'unknown' && Date.now()", "(Date.now()"),
+  one('MB15', 'I529', 'inflight.unit I529', "그만둔 죽은 호출의 코인이 기한까지 잡혀 있음", 'src/guard.ts', "await journal.remove(key, seen.id); await freeCoins(seen.id);", "await journal.remove(key, seen.id);"),
   one('W4', 'I332', 'io.unit', "못 읽은 것을 한 번만 물음", 'src/core/again.ts', "if (i === 2 || no(err)) throw err;", "throw err;"),
   one('J1', 'I334', 'io.unit', "지금 못 읽은 기록을 손상이라고 함", 'src/core/types.ts', "err instanceof JournalUnreadableError ? {} : { retry: true as const }", "{}"),
   one('J2', 'I334', 'io.unit', "못 읽은 기록이 있는 목록을 다 읽은 것으로 봄", 'src/core/again.ts', "if (u) throw new JournalNotReadError", "if (0) throw new JournalNotReadError"),
