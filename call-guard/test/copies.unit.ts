@@ -117,7 +117,7 @@ await check('I84: a refused write leaves the kept value as it was; nothing is un
 });
 await check('I84: the store itself refuses a write (a full disk), before the value is in place: the value, the one kept beside it and the copy are what they were', async () => {
   let refused = 0;
-  for (let nth = 1; nth <= 4; nth++) {
+  for (let nth = 1; nth <= 5; nth++) {
     const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A); await app.create(A, ID, at(1)); await c.set(ID, at(2)); assert.deepEqual(await p.v.keptState(A, ID), at(1));
     const db = p.db as any, puts = db._put, batches = db._batch; let n = 0; const full = () => { if (++n === nth) throw Object.assign(new Error('the disk is full'), { name: 'QuotaExceededError' }); };
     db._put = async function (...x: unknown[]) { full(); return puts.apply(this, x); }; db._batch = async function (...x: unknown[]) { full(); return batches.apply(this, x); };
@@ -126,7 +126,7 @@ await check('I84: the store itself refuses a write (a full disk), before the val
     refused++;
     assert.deepEqual(await p.v.keptState(A, ID), at(1), `write ${nth}: the kept value`); await p.save(); const q = await d.open(); assert.deepEqual(await q.v.open(A, ID), at(2), `write ${nth}: on the next page`); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(1));
   }
-  assert.equal(refused, 2, 'the mark before the value, and the value');
+  assert.equal(refused, 3, 'the note of what is written (I371), the mark before the value, and the value');
 });
 /** The second place does not answer the next `n` questions of this kind (a DOMException, as IndexedDB has them), and then it does. */
 const deaf = (d: Disk, what: 'get' | 'kept', about: (key: string) => boolean = () => true) => { const s = memoryCopies(d.copies), o = { n: 0, store: { ...s, [what]: async (k: string) => { if (o.n > 0 && about(k)) { o.n--; throw new DOMException('connection lost', 'UnknownError'); } return s[what](k); } } as CopyStore }; return o; };
