@@ -95,7 +95,7 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
   }
   // another key was asked for the second time: whichever lands is the one kept
   const w = await world({ sent: 'waits' }); edit(w.io, (x) => { x.landOnSubmit = false; }); const [a, b] = [drawKey(), drawKey()]; await w.press(w.s, a); const p = w.press(w.s, b); await until(async () => (await live(w.s, w.a)).length === 2); block(w.io);
-  assert.equal(code(await p), 'false authority-replaced false'); assert.deepEqual(await key(w.s, w.a), a); assert.deepEqual(await live(w.s, w.a), []); w.s.stop();
+  assert.equal(code(await p), 'false authority-replaced false'); assert.deepEqual(await key(w.s, w.a), a); await until(async () => !(await live(w.s, w.a)).length); /* (the note of the other one goes right after the answer) */ w.s.stop();
   ok('refused by the wallet, relayed or not, and pressed again: one new key, replaced once; two different keys: the one the chain took is kept');
 }
 { // before the hand-over: nothing is left, nothing changed
