@@ -91,6 +91,15 @@ await check('I84, I204: clear() of the app: each value can be put back; what is 
   await c.clear(); assert.equal(await c.get(ID), null); assert.deepEqual(await p.v.open(A, '(mine)'), at(2)); assert.deepEqual(await p.v.open(B, ID), at(3)); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(4));
   for (const f of [() => c.set('(mine)', at(9)), () => c.remove('(mine)'), () => app.update(A, '(mine)', () => at(9)), () => app.create(A, '(new)', at(9))]) await assert.rejects(f(), /not the app's/); assert.deepEqual(await c.get('(mine)'), at(2)); await app.clearAll(); assert.equal(await p.v.forContract(B).get(ID), null); assert.deepEqual(await p.v.open(A, '(mine)'), at(2));
 });
+await check('I650: an import that overwrites keeps what it replaces, state and signing key: it can be put back, also by the next page; what it did not change keeps what it had', async () => {
+  const K2 = { tag: 'schnorr', value: '66'.repeat(32) }, d = new Disk(), p = await d.open(), app = p.v.forApp() as any, c = app.forContract(A), over = { password: PW, conflictStrategy: 'overwrite' as const }; await app.create(A, ID, at(1)); await app.create(A, 'other', at(5));
+  await app.getSigningKey(A); await app.setSigningKey(A, K1); const file = await c.exportPrivateStates({ password: PW }), keys = await app.exportSigningKeys({ password: PW }); await c.set(ID, at(2)); await app.setSigningKey(A, K2); await c.set('other', at(6)); await c.set('other', at(5));
+  await c.importPrivateStates(file, { ...over, conflictStrategy: 'skip' }); assert.deepEqual(await p.v.keptState(A, ID), at(1), 'nothing overwritten, nothing kept anew');
+  assert.equal((await c.importPrivateStates(file, over)).overwritten, 2); assert.deepEqual(await c.get(ID), at(1)); assert.deepEqual(await p.v.keptState(A, ID), at(2)); assert.deepEqual(await p.v.keptState(A, 'other'), at(6));
+  await app.importSigningKeys(keys, over); assert.deepEqual(await app.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2);
+  await p.save(); const q = await d.open(); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(2)); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(1));
+  const g = q.v.forApp().forContract(A); await g.importPrivateStates(file, { ...over }).catch(() => {}); await g.get(ID); await g.set(ID, at(3)); await g.get('other'); await g.importPrivateStates(file, over); await q.v.forContract(A).set(ID, at(4)); assert.equal(await q.v.putBack(A, ID), false, 'something landed since');
+});
 await check('I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back', async () => {
   const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A);
   await app.create(A, ID, at(1)); assert.equal(await p.v.putBack(A, ID), false); await c.set(ID, at(2)); await c.set(ID, at(2));

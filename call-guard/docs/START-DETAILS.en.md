@@ -117,12 +117,14 @@ if (r.ok) show(r.result.result);   // what each circuit returned, in order
 - A request that waits shows in `onChange` after 0.7 s as `not-sent-yet` with `cancel()`: "Your wallet has a window open for another request. Once you finish that one, it asks you about this one."
 - A request the wallet does not answer passes the turn on after 2 minutes, and goes on waiting for its answer. When another request takes the window, its sentence in `onChange` changes: cancel it and press again. A closed tab passes the turn on at once.
 - **The time limit (I192).** A transaction is good for 10 minutes from when it is made (`ttlSeconds`). When the proof or the wait took so long that less than a minute is left, the wallet is not asked and the request ends as `not-sent`. Pressing again makes a new one.
-- Key changes and your own `deployContract()` with `cg.providers` stand in the same line. What does not go through call-guard (a plain transfer) does not.
+- Key changes, your own `deployContract()` with `cg.providers`, and verifier keys changed through `contract.deployed` of a joined contract stand in the same line (I651). What does not go through call-guard (a plain transfer) does not.
 
 **The check before sending (I173).** Give the connected wallet and it is asked before the proof, which takes seconds to minutes.
 
 ```ts
-const wallet = await window.midnight.mnLace.connect('preview');
+// Lace comes under another name (a UUID) each time the page loads; the name it had before is mnLace
+const lace = window.midnight.mnLace ?? Object.values(window.midnight).find((w) => w.rdns === 'io.lace.wallet');
+const wallet = await lace.connect('preview');
 const cg = await startCallGuard({ ...options, wallet });
 ```
 
@@ -241,7 +243,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 - **Backup.** A new key on its way is in the file too, and the restoring device finishes it.
 - **A key you already have.** A key kept elsewhere is stored on this device and in its backups when you give it to `join({ contractAddress, privateStateId, compiledContract, signingKey })` (`joinAsNew()` too, I480); `replaceAuthority()` then signs with it. Where another key is stored, the given key takes its place only when the chain shows that the contract takes the given one. Otherwise (also when it takes neither, or there is no `queryContractState` to ask) the stored key stays, the join goes on, and a `CALL_GUARD_KEY_NOT_STORED` warning says so (I530). So an app that gives the first key every time keeps the one that came after. A key that is written over is kept beside, one of them. With another key stored, the chain is asked which one is right, so without an answer `join()` ends with a connection problem.
 - **The contract changed meanwhile.** If something that raises its maintenance count (a changed verifier key) happened while this was made, nothing is sent and the answer is `not-sent`. Press again.
-- **What it does not do.** Ledger 9 contracts only, and only contracts maintained by one signing key. Where several keys maintain it, or several signatures are needed, it stops before the wallet is asked with `authority-shared` (`sendAgain: false`): midnight-js signs with one key, and the replacement would throw the other maintainers out. `deployed.contractMaintenanceTx.replaceAuthority` called directly is not protected. Changing verifier keys (`insertVerifierKey`, `removeVerifierKey`) has no secret to lose and is not wrapped. If the wallet does not answer before the hand-over, that press waits; the row that arrives after a minute has a `cancel()`.
+- **What it does not do.** Ledger 9 contracts only, and only contracts maintained by one signing key. Where several keys maintain it, or several signatures are needed, it stops before the wallet is asked with `authority-shared` (`sendAgain: false`): midnight-js signs with one key, and the replacement would throw the other maintainers out. `deployed.contractMaintenanceTx.replaceAuthority` called directly is not protected. Changing verifier keys (`insertVerifierKey`, `removeVerifierKey`) has no secret to lose and is not wrapped; it does stand in the line for the wallet's window. If the wallet does not answer before the hand-over, that press waits; the row that arrives after a minute has a `cancel()`.
 
 ## `once()`: once, on any device
 
@@ -294,7 +296,7 @@ const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded
 if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r.advice.text);
 ```
 
-`wallet` is the connected API the connector gave (`await window.midnight.<wallet>.connect(networkId)`). `paymentId` is the app's own name for this payment (an order number): the same at every press of one payment, another one for another payment. Paying one person the same amount twice can be right, so without that name the two cannot be told apart.
+`wallet` is the connected API the connector gave (`await window.midnight[<the wallet's name>].connect(networkId)`). `paymentId` is the app's own name for this payment (an order number): the same at every press of one payment, another one for another payment. Paying one person the same amount twice can be right, so without that name the two cannot be told apart.
 
 | Cut off | Opened or pressed again |
 |---|---|
@@ -653,7 +655,8 @@ Nothing to do. When a new version of the wallet or the SDK gives the same public
 ### When the app changes stored data itself
 
 - `set()` through `cg.vault` or `cg.providers` does not go over a stored state the app has not read: `VaultUnreadOverwriteError` (`app-bug`), nothing changed. Read it first with `get()` or `open()`, or use `update()`. Make a first value with `joinAsNew()` only.
-- `await cg.undoChange(spec)` takes back the last change the app made; a second time goes forward again. It is `false` while a request is open or when one landed after the change.
+- `await cg.undoChange(spec)` takes back the last change the app made, an official import that overwrote the stored value too (`importPrivateStates`, `conflictStrategy: 'overwrite'`, I650); a second time goes forward again. It is `false` while a request is open or when one landed after the change. An import that overwrote a signing key has no function that takes it back; the one key before it stays in `cg.vault.keptSigningKey(address)`.
+- **The official export file (`exportPrivateStates`) taken to another device** carries private states only. How far `steps()` got, payments and open requests are not in it, so the new device sends steps that are done once more. To move to another device use the backup of call-guard.
 
 ### What "backed up" means here
 

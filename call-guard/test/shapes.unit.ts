@@ -51,5 +51,11 @@ test('I620 the app puts its own submitTx into cg.providers.midnightProvider: the
   mp.submitTx = async () => { mine++; throw new Error('the app says no'); }; assert.equal((await j.contract.callTx.reveal(2n)).ok, false); assert.equal(mine, 2); w.stop();
 });
 
+test('I652 the guard\'s own request through a submitTx of the app that calls the one before it is no transaction of the app: a value no backup can hold is still refused, until the app sends one', async () => {
+  const w = new World(), { s } = await w.page(); w.code = await w.p.ready(s); const j = await s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); const mp: any = s.providers.midnightProvider, was = mp.submitTx; mp.submitTx = async (tx: unknown) => was(tx);
+  assert.ok((await j.contract.callTx.reveal(1n)).ok); const v = s.vault.forContract(SPEC.contractAddress), odd = { m: { a: undefined } }; await v.get(SPEC.privateStateId!); await assert.rejects(v.set(SPEC.privateStateId!, odd), { name: 'JournalValueError' });
+  await mp.submitTx({ id: 'ab'.repeat(32) }); await v.set(SPEC.privateStateId!, odd); w.stop();
+});
+
 for (const [name, f] of tests) { const t = performance.now(); try { await f(); } catch (e: any) { console.log(`RED ${name}\n   ${process.env.TRACE ? e.stack : e.message}`); process.exitCode = 1; continue; } console.log(`ok ${name} (${Math.round(performance.now() - t)} ms)`); }
 process.exit();

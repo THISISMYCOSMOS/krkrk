@@ -63,6 +63,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `oldStores` | Names of the stores this app used before. The default name of midnight-js is looked at without being named. Where one holds data of the contract being joined, or that cannot be told, `join()` and `joinAsNew()` stop. A store not named here is not always recognised (I388, [details](START-DETAILS.en.md#an-app-that-has-users-already)) |
 | `startAsNewBeside` | Names of stores to join beside as if they were not there, although they hold data. That data is not brought over (I389) |
 
+The wallet's own history (`getTxHistory`) is not used: what became of a request is asked of the chain only.
+
 The result of a stopped press has `setUp()` (for a button beside the sentence). A request that went before its backup (`strict: false`) has `backup: 'behind'`. So does the result of `steps`.
 
 ### Options of a request and of joining (start path)

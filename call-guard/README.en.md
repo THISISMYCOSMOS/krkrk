@@ -30,6 +30,7 @@ cd <your DApp folder>
 npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
 ```
 
+- It runs in a web page and in Node only. A native app (Kotlin, Swift and the like, neither a web page nor Node) cannot use it.
 - Needs Node 22.18 or later.
 - It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
 - `…level-private-state-provider` on the last line is the official private-state store. The start path below wraps it.

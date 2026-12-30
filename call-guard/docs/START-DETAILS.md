@@ -117,12 +117,14 @@ if (r.ok) show(r.result.result);   // 회로마다 돌려준 값, 순서대로
 - 기다리는 요청은 0.7초 뒤부터 `onChange`에 `not-sent-yet`과 `cancel()`로 와요: "지갑 창이 하나 열려 있어요. 그것을 끝내면 이어서 물어요."
 - 지갑이 답하지 않는 요청은 2분 뒤 차례를 넘겨요. 그 요청은 계속 답을 기다리고, 다른 요청이 창을 가져가면 `onChange`의 문장이 그만두고 다시 누르라고 바뀌어요. 탭이 닫히면 바로 넘어가요.
 - **유효 시간(I192).** 거래는 만든 때부터 10분(`ttlSeconds`)만 쓸 수 있어요. 증명이나 기다림이 길어 1분도 안 남았으면 지갑에 묻지 않고 `not-sent`로 끝나요. 다시 누르면 새로 만들어요.
-- 키 교체와 `cg.providers`로 직접 부른 `deployContract()`도 같은 줄에 서요. call-guard를 거치지 않는 요청(이체 등)은 서지 않아요.
+- 키 교체, `cg.providers`로 직접 부른 `deployContract()`, 참여한 계약의 `contract.deployed`로 하는 검증 키 갈기도 같은 줄에 서요(I651). call-guard를 거치지 않는 요청(이체 등)은 서지 않아요.
 
 **보내기 전 점검(I173).** 연결된 지갑을 주면 증명하기 전에 물어요. 증명은 몇 초에서 몇 분이 걸려요.
 
 ```ts
-const wallet = await window.midnight.mnLace.connect('preview');
+// Lace는 페이지를 열 때마다 다른 이름(UUID)으로 들어와요. 예전 이름은 mnLace예요
+const lace = window.midnight.mnLace ?? Object.values(window.midnight).find((w) => w.rdns === 'io.lace.wallet');
+const wallet = await lace.connect('preview');
 const cg = await startCallGuard({ ...options, wallet });
 ```
 
@@ -241,7 +243,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 - **백업.** 가던 새 키도 파일에 들어가고, 복구한 기기가 이어서 끝내요.
 - **이미 갖고 있는 키.** 다른 곳에 두었던 키는 `join({ contractAddress, privateStateId, compiledContract, signingKey })`로 주면 이 기기와 백업에 저장돼요(`joinAsNew()`도 같아요, I480). 그다음 `replaceAuthority()`가 그 키로 서명해요. 이미 다른 키가 저장돼 있으면, 준 키는 계약이 받는다고 체인이 말할 때만 그 자리를 차지해요. 아니면(계약이 둘 다 안 받을 때, 체인을 물을 `queryContractState`가 없을 때도) 저장된 키가 그대로 있고, 참여는 되고, `CALL_GUARD_KEY_NOT_STORED` 경고가 나와요(I530). 그래서 처음 키를 매번 줘도 바꾼 뒤의 키가 남아요. 덮을 때는 앞의 키 하나를 따로 남겨요. 다른 키가 저장돼 있을 때는 어느 쪽이 맞는지 체인에 물으니, 답이 없으면 `join()`이 연결 문제로 끝나요.
 - **그 사이에 계약이 달라졌으면.** 검증 키 갈기처럼 계약의 관리 횟수를 올리는 일이 만드는 사이에 있었으면 보내지 않고 `not-sent`로 답해요. 다시 누르면 돼요.
-- **하지 않는 것.** 원장 9 계약만 돼요. 서명 키 하나로 관리하는 계약만 돼요. 관리하는 키가 여럿이거나 서명이 여럿 필요하면 지갑에 묻기 전에 `authority-shared`(`sendAgain: false`)로 멈춰요. midnight-js는 키 하나로만 서명하고, 바꾸면 다른 관리자를 빼 버리기 때문이에요. `deployed.contractMaintenanceTx.replaceAuthority`를 직접 부르면 이 보호가 없어요. 검증 키 갈기(`insertVerifierKey`, `removeVerifierKey`)는 잃을 비밀이 없어 감싸지 않아요. 넘기기 전에 지갑이 답하지 않으면 그 누름은 기다리고, 1분 뒤에 온 줄의 `cancel()`로 그만둘 수 있어요.
+- **하지 않는 것.** 원장 9 계약만 돼요. 서명 키 하나로 관리하는 계약만 돼요. 관리하는 키가 여럿이거나 서명이 여럿 필요하면 지갑에 묻기 전에 `authority-shared`(`sendAgain: false`)로 멈춰요. midnight-js는 키 하나로만 서명하고, 바꾸면 다른 관리자를 빼 버리기 때문이에요. `deployed.contractMaintenanceTx.replaceAuthority`를 직접 부르면 이 보호가 없어요. 검증 키 갈기(`insertVerifierKey`, `removeVerifierKey`)는 잃을 비밀이 없어 감싸지 않아요. 지갑 창의 줄에는 서요. 넘기기 전에 지갑이 답하지 않으면 그 누름은 기다리고, 1분 뒤에 온 줄의 `cancel()`로 그만둘 수 있어요.
 
 ## `once()`: 어느 기기에서든 한 번
 
@@ -294,7 +296,7 @@ const r = await cg.transfer({ paymentId: order.id, outputs: [{ kind: 'unshielded
 if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r.advice.text);
 ```
 
-`wallet`은 connector가 준 연결된 API예요(`await window.midnight.<지갑>.connect(networkId)`). `paymentId`는 앱이 정하는 이 결제의 이름이에요(주문 번호). 같은 결제면 누를 때마다 같은 것을 주고, 다른 결제면 다른 것을 주세요. 같은 사람에게 같은 금액을 두 번 보내는 일이 정상일 수 있어서 이 이름 없이는 구별할 수 없어요.
+`wallet`은 connector가 준 연결된 API예요(`await window.midnight[<지갑의 이름>].connect(networkId)`). `paymentId`는 앱이 정하는 이 결제의 이름이에요(주문 번호). 같은 결제면 누를 때마다 같은 것을 주고, 다른 결제면 다른 것을 주세요. 같은 사람에게 같은 금액을 두 번 보내는 일이 정상일 수 있어서 이 이름 없이는 구별할 수 없어요.
 
 | 끊긴 곳 | 다시 열거나 다시 누르면 |
 |---|---|
@@ -653,7 +655,8 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 ### 앱이 저장된 데이터를 직접 바꿀 때
 
 - `cg.vault`와 `cg.providers`로 쓰는 `set()`은 앱이 읽지 않은 저장된 상태를 덮지 않아요: `VaultUnreadOverwriteError`(`app-bug`)이고 바뀐 것은 없어요. 먼저 `get()`이나 `open()`으로 읽거나 `update()`를 쓰세요. 첫 값은 `joinAsNew()`로만 만드세요.
-- `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요.
+- `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 저장된 값을 덮은 공식 가져오기(`importPrivateStates`, `conflictStrategy: 'overwrite'`)도요(I650). 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요. 서명 키를 덮은 가져오기는 되돌리는 함수가 없어요. 앞의 키 하나는 `cg.vault.keptSigningKey(주소)`에 남아요.
+- **공식 내보내기 파일(`exportPrivateStates`)로 다른 기기에 옮기면** 비공개 상태만 가요. `steps()`를 어디까지 했는지, 결제, 끝나지 않은 요청은 안 들어 있어서, 새 기기는 끝낸 단계를 또 보내요. 기기를 옮길 때는 call-guard의 백업을 쓰세요.
 
 ### "백업됐다"는 말의 뜻
 

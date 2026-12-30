@@ -31,6 +31,7 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 ```
 
 - Node 22.18 이상이 필요해요.
+- 웹 페이지와 Node에서만 돌아요. 웹 페이지가 아닌 휴대폰·컴퓨터 앱(Kotlin, Swift 등)에서는 쓸 수 없어요.
 - `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2도 써요. 앱에 이미 있으면 그것을 쓰고, 없으면 npm 7 이상이 자동으로 깔아요. `overrides`로 원장을 1.0.0이나 1.0.1에 묶어 둔 앱은 1.0.2로 올리세요: 더 낮은 판으로는 시험하지 않았어요.
 - 마지막 줄의 `…level-private-state-provider`는 공식 비공개 상태 저장소예요. 아래 시작 길이 이것을 감싸서 써요.
 - 시험한 midnight-js는 6.0.0뿐이에요. 그래서 6.0.x만 깔리게 했어요. 앱이 6.1 이상을 쓰면 npm이 맞지 않는다고 멈춰요. **midnight-js 2.x부터 5.x까지는 안 돼요. 4.x와 5.x를 쓰는 앱에는 npm이 말없이 깔아요**(꾸러미 이름이 `@midnight-ntwrk/…`로 달라서 두 SDK가 나란히 깔려요. 4.1.1에서 봤고, 5.x는 이름이 같은 것만 확인했어요). 그대로는 못 쓰니 앱을 6.0으로 먼저 옮기세요.

@@ -557,6 +557,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const liveness = env.liveness ?? webLocksLiveness(); // one for all the guards of this page: they wait for each other's work (I254)
   const t = env.timing ?? {}, connect = connector(networkId, t.connectMs !== undefined ? { ms: t.connectMs } : {});
   const send = handsOver({ wallet: opts.wallet, connect: connect.again, account: () => account('hand-over'), height: async () => (await (chain).identity?.())?.height });
+  let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
+  const ours = new Set<unknown>(); // I652: the transactions the guard is handing over now: a function of the app that calls the submitTx before it sends nothing of the app's own
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = overlay(given.midnightProvider); // (I611)
     providers.midnightProvider.submitTx = async (tx: unknown) => {
@@ -565,12 +567,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const file = () => backups.beforeHandOver(t.backupMs ?? 1500);
       if (backupFirst) await file();
       await steps.handing(); if (!backupFirst) await file();
-      return send(() => given.midnightProvider.submitTx(tx), () => (tx as { serialize?(): unknown } | null)?.serialize?.());
+      ours.add(tx); try { return await send(() => given.midnightProvider.submitTx(tx), () => (tx as { serialize?(): unknown } | null)?.serialize?.()); } finally { ours.delete(tx); }
     };
   }
-  let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
   // the app's own object, all but this: what it changes in it reaches the requests of the guard as before
-  const midnight = given.midnightProvider && overlay(given.midnightProvider, {}, true, (k, v) => (k === 'submitTx' && typeof v === 'function' ? async (...a: unknown[]) => { sentByApp = true; return v(...a); } : v)); // (I620: its submitTx too, and one that calls the one before it)
+  const midnight = given.midnightProvider && overlay(given.midnightProvider, {}, true, (k, v) => (k === 'submitTx' && typeof v === 'function' ? async (...a: unknown[]) => { if (!ours.has(a[0])) sentByApp = true; return v(...a); } : v)); // (I620: its submitTx too, and one that calls the one before it)
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */
@@ -927,7 +928,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const find = env.find ?? (await answered(import('@midnightntwrk/midnight-js-contracts'), 'loading midnight-js', t.contractWaitMs ?? 30_000) as any).findDeployedContract;
       // no initialPrivateState: midnight-js 6.0.0 then reads what the vault holds (vault/README limit 10)
       const psid = spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId };
-      deployed = await answered(Promise.resolve(find({ ...ofContract(providers, spec.providers), ...(psid.privateStateId === undefined ? { privateStateProvider: noNewKey } : {}) }, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', t.contractWaitMs ?? 30_000); // I203
+      deployed = await answered(Promise.resolve(find({ ...ofContract({ ...providers, walletProvider: lined().wallet /* I651: what the handle itself sends (deployed.circuitMaintenanceTx) */ }, spec.providers), ...(psid.privateStateId === undefined ? { privateStateProvider: noNewKey } : {}) }, { contractAddress: spec.contractAddress, ...psid, compiledContract: spec.compiledContract, ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}) })), 'joining the contract', t.contractWaitMs ?? 30_000); // I203
       callTx = of();
     } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
     for (const circuit of Object.keys(spec.once?.circuits ?? {})) if (!Object.hasOwn(callTx, circuit)) throw new Error(`call-guard/start: join({ once }): this contract has no circuit "${circuit}"`);
