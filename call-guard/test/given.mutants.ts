@@ -158,8 +158,8 @@ const MUTATIONS: Mutation[] = [
   one('UA3', 'I631', 'first-read.unit', "요청이 아닌 것에도 '아무것도 보내지 않았어요'", 'start/advice.ts', "  if (reached(why)) return", "  if (false) return"),
   one('UA4', 'I630', 'first-read.unit', "저장 전의 joinAsNew()가 저절로 이어진다고 말함", X, "(asNew ? adviceForFailure", "(false ? adviceForFailure"),
   one('UA5', 'I630', 'docs.run.unit', "연결이 없어 못 한 '처음 참여'가 다시 붙기를 끝냄", 'docs/START.en.md', "if (j.ok || j.advice.kind === 'auto') void attached(j);", "void attached(j);"),
-  one('UA6', 'I630', 'docs.run.unit', "README의 코드가 한 번만 붙음", 'README.md', "while (!voting.ok &&", "while (false && !voting.ok &&"),
-  one('UA7', 'I630', 'docs.node.unit', "Node 예시가 한 번만 붙음", 'docs/START-NODE.md', "while (!voting.ok &&", "while (false && !voting.ok &&"),
+  one('UA6', 'I630', 'docs.run.unit', "README의 코드가 한 번만 붙음", 'README.md', "while (!voting.ok &&", "while (Date.now() < 0 && !voting.ok &&"),
+  one('UA7', 'I630', 'docs.node.unit', "Node 예시가 한 번만 붙음", 'docs/START-NODE.md', "while (!voting.ok &&", "while (Date.now() < 0 && !voting.ok &&"),
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
