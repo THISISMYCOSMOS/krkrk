@@ -17,7 +17,7 @@ import { overlay } from './core/overlay.ts';
 import { toldLog, type Press, type PressWaits, type ToldLog } from './told.ts';
 import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, otherInput, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
-import { badProviders, mayBalanceSend, ofContract, type ContractProviders } from './providers.ts';
+import { badProviders, mayBalanceSend, ofContract, readUntil, type ContractProviders } from './providers.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
 import { decide, isPreSubmit, validTtl, otherScope, otherOrigin, said, short, UNSCOPED_WAY, LEDGER_ERA, eraOf, landedShown, type Outcome, type Observation, type ChainAnswer } from './core/decide.ts';
 import { indexerChain, type ChainReader, type ChainIdentity } from './chain/indexer.ts';
@@ -2434,7 +2434,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // sent (the slot is freed below: pre-submit). A class instance would silently become {} (state lost or corrupted).
       assertJournalable(prev, 'stored private state');
       const time = timed(clock, (tx) => sdk.inspect(tx), providers.config?.ttlSeconds, false, behind); if (options.made === undefined) time.start(); // I365
-      const unproven = await before.or(sdk.createUnprovenCallTx(all, forSdk));
+      const reads = privateStateId === '' ? all : { ...all, privateStateProvider: readUntil(all.privateStateProvider, () => before.over) }; // I800
+      const unproven = await before.or(sdk.createUnprovenCallTx(reads, forSdk));
       const made = unproven.private.nextPrivateState;
       if (privateStateId === '' && made !== undefined && made !== null) throw new PrivateStateIdMissingError(circuitId); // I56
       assertJournalable(made, 'nextPrivateState');

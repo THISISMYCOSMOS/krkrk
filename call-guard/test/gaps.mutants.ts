@@ -396,9 +396,9 @@ const MUTATIONS: Mutation[] = [
   one('CD11', 'I761', '아직 모르는 앞 요청 뒤의 다른 요청을 다시 불러도 된다고 말하지 않음', ['test/turns.unit.ts I761'], S, "error.settled?.sameRequest === false) said.sendAgain = true;", "error.settled?.sameRequest === false) said.sendAgain = false;"),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I750-I752 (docs/fixes/c3.md)
-  one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),
-  one('CJ2', 'I750', '처음 보는 서명 키를 가져오고 색인에 안 올림', ['test/copies.unit.ts'], 'vault/vault.ts', "[...new Set([...(await readIndex()).signing, ...await importedInto(o, (p, x) => p.importSigningKeys(d, x))])]", "[...(await readIndex()).signing]"),
-  one('CJ3', 'I750', '값을 쓴 뒤에야 색인에 올림 (도중에 끊기면 아무도 모름)', ['test/copies.unit.ts'], 'vault/vault.ts', "{ await slot.index(); await wrote(slot.metaRow); }", "{ await wrote(slot.metaRow); }"),
+  one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),
+  one('CJ2', 'I750', '처음 보는 서명 키를 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "[...new Set([...(await readIndex()).signing, ...await importedInto(o, (p, x) => p.importSigningKeys(d, x))])]", "[...(await readIndex()).signing]"),
+  one('CJ3', 'I750', '값을 쓴 뒤에야 색인에 올림 (도중에 끊기면 아무도 모름)', ['test/copies.unit.ts I750'], 'vault/vault.ts', "{ await slot.index(); await wrote(slot.metaRow); }", "{ await wrote(slot.metaRow); }"),
   one('CJ4', 'I751', '실려 온 호출을 상대 기기의 시계로 찾음', ['test/since.unit.ts I751 call'], 'portable/import.ts', "...(isSince(e.since) ? { since: e.since } : {}) /* I751", "/* I751"),
   one('CJ5', 'I751', '비공개 상태 없는 단계를 누를 때 상대 기기의 시계로 찾음', ['test/since.unit.ts I751 gone journal'], 'start/steps.ts', "...(isSince(e.since) ? { since: e.since } : {}) /* I751 */, ", ""),
   one('CJ6', 'I751', '결제의 기록에 높이를 안 적음 (두 번 냄)', ['test/since.unit.ts I751 pay', 'test/found.unit.ts F751'], 'start/transfer.ts', "...facts.get(f)!, ...(isSince(entry.since) ? { since: entry.since } : {})", "...facts.get(f)!"),
@@ -478,6 +478,8 @@ const MUTATIONS: Mutation[] = [
   one('GE6', 'I496', '따옴표가 든 비밀번호를 묶음에서 못 찾음', ['test/support.unit.ts'], 'support/schema.ts', " || text.includes(JSON.stringify(s).slice(1, -1))", ""),
   one('GE7', 'I497', '다른 판이 쓴 일지를 비밀번호가 틀렸다고 말함', ['test/format.unit.ts a journal entry'], 'src/core/types.ts', "form = all.includes('written by another version of call-guard') || why.startsWith('codec: written')", "form = false as boolean"),
   one('GE8', 'I432', '답 없는 데이터베이스를 두고 시크릿 창이 아닌 창에서 열라고 함', ['test/lockend.unit.ts I432'], AD, "x?.silent === true", "x?.silent === 1"),
+  // I800 (docs/fixes/d3.md)
+  one('DC1', 'I800', '취소된 누름의 준비가 늦게 이어져 새 버전의 상태를 옛 코드에 줌', ['test/version.unit.ts I800', 'test/found.unit.ts F800'], G, "readUntil(all.privateStateProvider, () => before.over)", "readUntil(all.privateStateProvider, () => false)"),
 ];
 
 

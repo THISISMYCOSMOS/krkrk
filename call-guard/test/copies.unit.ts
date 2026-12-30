@@ -3,7 +3,7 @@
 // (the copies are written strictly, Level is not). Random histories check what a person may rely on:
 //   - a value whose write was accepted is there after any cut; a refused write never appears
 //   - a value written on purpose without copies (a vault opened without them, an import) is never replaced by a copy, also A -> B -> A
-//   node test/copies.unit.ts        FC_RUNS=2000 FC_SEED=1 node test/copies.unit.ts
+//   node test/copies.unit.ts [part of a name]        FC_RUNS=2000 FC_SEED=1 node test/copies.unit.ts
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { MemoryLevel } from 'memory-level';
@@ -12,8 +12,9 @@ import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-priv
 import { memoryCopies } from '../start/copies.ts';
 import { putBack } from '../start/removed.ts';
 import { createClosing } from '../start/closing.ts';
-import { check, summary } from './vault.helpers.ts';
+import { check as all, summary } from './vault.helpers.ts';
 
+const only = process.argv[2], check: typeof all = async (name, f) => { if (!only || name.includes(only)) await all(name, f); };
 const A = 'ab'.repeat(32), ID = 'me', PW = 'Copies-Unit-Pw-2026!x', G1 = '11'.repeat(32), G2 = '22'.repeat(32);
 const K1 = { tag: 'schnorr', value: '55'.repeat(32) };
 type Rows = [string, string][];
@@ -102,6 +103,12 @@ await check('I650: an import that overwrites keeps what it replaces, state and s
   await app.importSigningKeys(keys, over); assert.deepEqual(await app.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2);
   await p.save(); const q = await d.open(); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(2)); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(1));
   const g = q.v.forApp().forContract(A); await g.importPrivateStates(file, { ...over }).catch(() => {}); await g.get(ID); await g.set(ID, at(3)); await g.get('other'); await g.importPrivateStates(file, over); await q.v.forContract(A).set(ID, at(4)); assert.equal(await q.v.putBack(A, ID), false, 'something landed since');
+});
+await check('I801: the second copy of the last write was not made (its disk was full), and then an import overwrites that value: what stood there is kept from the store itself, state and signing key', async () => {
+  const K2 = { tag: 'schnorr', value: '66'.repeat(32) }, d = new Disk(), inner = memoryCopies(d.copies); let full = false; const store: CopyStore = { ...inner, put: async (...a) => { if (full) throw new Error('full'); return inner.put(...a); } };
+  const p = await d.open({ store }), app = p.v.forApp() as any, c = app.forContract(A), over = { password: PW, conflictStrategy: 'overwrite' as const }; await app.create(A, ID, at(1)); await app.getSigningKey(A); await app.setSigningKey(A, K1); const file = await c.exportPrivateStates({ password: PW }), keys = await app.exportSigningKeys({ password: PW });
+  await c.set(ID, at(2)); full = true; await c.set(ID, at(3)); await app.setSigningKey(A, K2); full = false; await c.importPrivateStates(file, over); await app.importSigningKeys(keys, over);
+  assert.deepEqual(await c.get(ID), at(1)); assert.deepEqual(await p.v.keptState(A, ID), at(3)); assert.deepEqual(await app.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2); assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(3));
 });
 await check('I670: another page imported and ended before it kept what it replaced: a page that was open all the while still has the replaced value, state and signing key', async () => {
   const K2 = { tag: 'schnorr', value: '66'.repeat(32) }, d = new Disk(), p = await d.open(), app = p.v.forApp() as any, c = app.forContract(A), over = { password: PW, conflictStrategy: 'overwrite' as const };
