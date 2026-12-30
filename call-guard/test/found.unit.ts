@@ -82,6 +82,19 @@ for (const [rule, name, code] of [['I711', 'F711', 'not-sent'], ['I740', 'F740',
   };
   const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log(`ok ${rule} ${name}: true and let pass; what is not so is seen`);
 }
+// I803: two calls of the same circuits pressed in one moment on two contracts: the row names its contract. The same words about the one that went, or with a contract that nobody pressed on, are still seen
+if (!only || only === 'I803') {
+  const teller: any = new Teller(FOUND.F803), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I803 ${what}`); } }; let asked = false;
+  teller.heard = function (tab: any, rows: any[]) {
+    const row = rows.find((r) => r.advice.code === 'did-not-land' && teller.itsOwn(tab, { ...r, contractAddress: undefined, pressedAt: r.pressedAt }).length > 1); if (row && !asked) {
+      asked = true; const hear = (more: object) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [{ ...row, ...more }]); w.log.length = length; return w.bad.splice(n).filter((b: string) => /^a row says of/.test(b)).length; }, own = teller.itsOwn(tab, row), other = teller.itsOwn(tab, { ...row, contractAddress: undefined }).find((t: any) => !own.includes(t));
+      want(own.length === 1 && !!other, 'which transaction is it'); want(hear({}) === 0, 'true, and not let pass'); want(hear({ contractAddress: other.at }) === 1, 'of the one that went, and it passes'); want(hear({ contractAddress: 'ab'.repeat(32) }) === 1, 'of a contract nobody pressed on, and it passes');
+      const { boxes } = own[0]; own[0].boxes = [...boxes ?? [], tab.box.n]; want(hear({}) === 1, 'this device sent it, and nobody sees that'); own[0].boxes = boxes;
+    }
+    return heard.call(teller, tab, rows);
+  };
+  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I803 F803: true and let pass; what is not so is seen');
+}
 // I742: the request goes a moment before the button that picked the folder answers: judged by the folder as it was at that moment. Not in it, it is red
 if (!only || only === 'I742') {
   const teller: any = new Teller(FOUND.F742), { envelope } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I742 ${what}`); } }; let gaps = 0;

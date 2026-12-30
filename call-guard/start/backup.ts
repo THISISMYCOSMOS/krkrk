@@ -121,6 +121,11 @@ export interface BackupScreen {
   /** Download this file. */
   saveFile?: (file: File) => unknown;
 }
+/** @internal I804: what the app gives as its screen may be an object of a class: a copy made with `...` has none of its functions, and a file that is never saved would be called saved. */
+export const ownScreen = <T extends { with?: BackupPlace } & BackupScreen>(o: T): T => {
+  const { ask, showCode, saveFile } = o, at = o.with;
+  return { ...o, ...(at === undefined ? {} : { with: at }), ...(ask && { ask: ask.bind(o) }), ...(showCode && { showCode: showCode.bind(o) }), ...(saveFile && { saveFile: saveFile.bind(o) }) };
+};
 /** code: only after three wrong answers: show it once more. */
 export type ConfirmResult = { ok: true; advice: Advice } | { ok: false; advice: Advice; code?: string };
 /**
@@ -764,9 +769,9 @@ export function createBackups(d: BackupDeps) {
   const setUpBackup = (o: { with?: BackupPlace; /** @internal ./node (I555, I760) */ itself?: (what: 'left') => void } & BackupScreen = {}): Promise<SetUpResult> => setting ??= (itself = !!o.itself, goesOn = o.itself, (async () => { const s = safely(o), r = await through(s.o); return s.threw ? { ...r, error: s.threw.e } : r; })()).finally(() => { setting = null; itself = false; goesOn = undefined; told = '\0'; look(); });
   /** I773: what the app's screen throws is not the end of the button without a word: a question that was not asked is one that was closed, and a code that was not shown is not confirmed. The app gets it as `error`. */
   const safely = (o: { with?: BackupPlace } & BackupScreen) => {
-    const s: { o: { with?: BackupPlace } & BackupScreen; threw?: { e: unknown } } = { o: { ...o } }, { ask, showCode } = o;
-    if (ask) s.o.ask = async (q) => { try { return await ask.call(o, q); } catch (e) { s.threw = { e }; return null; } };
-    if (showCode) s.o.showCode = async (c, t) => { try { await showCode.call(o, c, t); return true; } catch (e) { s.threw = { e }; return false; } };
+    const s: { o: { with?: BackupPlace } & BackupScreen; threw?: { e: unknown } } = { o: ownScreen(o) }, { ask, showCode } = s.o;
+    if (ask) s.o.ask = async (q) => { try { return await ask(q); } catch (e) { s.threw = { e }; return null; } };
+    if (showCode) s.o.showCode = async (c, t) => { try { await showCode(c, t); return true; } catch (e) { s.threw = { e }; return false; } };
     return s;
   };
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */

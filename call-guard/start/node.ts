@@ -16,6 +16,7 @@ import { BUSY, type Liveness } from '../src/core/types.ts';
 import { passwordOk } from '../portable/index.ts';
 import { passwordForm } from '../src/core/password.ts';
 import type { LockManagerLike, Vault } from '../vault/index.ts';
+import { ownScreen } from './backup.ts';
 import { startCallGuard, StartError, type Advice, type AdviceCode, type BackupNeed, type BackupScreen, type BackupStore, type Lang, type StartEnvironment, type StartOptions, type StartSession } from './index.ts';
 import { textOf } from './advice.ts';
 import { baseOf, leave } from './aside.ts';
@@ -341,7 +342,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   if (byItself) { // what setUpBackup() is here, for prepare() and for who calls it because a sentence says so: the place of the start, and the code of the secret confirms itself
     const setUp = cg.setUpBackup;
     cg.setUpBackup = async (o) => {
-      const r = await setUp({ with: 'store', ...(code ? {} : screen as BackupScreen), ...o }); if (!r.ok || r.confirmed || !code) return r;
+      const r = await setUp({ with: 'store', ...(code ? {} : ownScreen(screen as BackupScreen)), ...(o && ownScreen(o)) }); if (!r.ok || r.confirmed || !code) return r;
       const c = await cg.confirmCode(code); return c.ok ? { ...r, confirmed: true, advice: c.advice } : { ok: false, advice: c.advice };
     };
   }

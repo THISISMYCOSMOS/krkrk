@@ -36,7 +36,7 @@ const LEGIT: Record<string, RegExp> = { // a sentence that says why must have th
 };
 /** Beside those, in Node: a folder that was not there or not ours to write in is said as that, and nothing else is. */
 const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/, 'backup-store-unreachable': /^(shelf|paper)|^io-.*:shelf/ };
-/** What of a row says which request it is about. */ type About = Pick<Recovery, 'pressedAt' | 'circuitId' | 'deployment' | 'payment'>;
+/** What of a row says which request it is about. */ type About = Pick<Recovery, 'pressedAt' | 'circuitId' | 'contractAddress' | 'deployment' | 'payment'>;
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
 export class Teller {
@@ -65,11 +65,12 @@ export class Teller {
   // ---------------------------------------------------------------- what is said, and whether it is so
   /** I322: a press began while the first was about to be answered, and the store is slow. */
   close(x: Wish) { if (x.f === 'deploy' && x.refused && x.boxes.size > 1) return ' (its refused deployment was made anew on one device, and another one went on)'; if (this.landed(x).some((t: any) => { const p = this.w.presses[t.press] as any; return p?.notSent && t.boxes?.[0] !== undefined && t.boxes[0] !== p.tab.box.n; })) return ' (one was "not sent", and another device sent it on)'; const l = this.landed(x).map((t: any) => this.w.presses[t.press] as any).filter(Boolean).sort((a, b) => a.at - b.at), gap = l.length > 1 && l[0].over ? l[0].over - l[1].at : 0; return gap > 0 && gap < 3_000 && [...this.w.seen].some((f) => f.startsWith('io-slow')) ? ` (the second press began ${gap} ms before the first was answered)` : ''; }
-  /** The presses a row is about: a payment by its name, a call by its time, and by its circuits where several were pressed in one moment (I712). */
+  /** The presses a row is about: a payment by its name, a call by its time, and by its contract (I803) and its circuits (I712) where several were pressed in one moment. */
   pressesOf(tab: Tab, r: About): Press[] {
     const its = this.w.presses.filter((p) => p.tab.box.who === tab.box.who); if (r.payment) return its.filter((p) => p.feature === 'pay' && p.wish === bare(r.payment!.paymentId));
-    return !r.pressedAt ? [] : its.filter((p) => Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400 && (!r.circuitId || !this.wishes.has(p.wish) || (!['pay', 'deploy', 'key'].includes(p.feature) && this.isOf(this.wishes.get(p.wish)!, r.circuitId))));
+    const l = !r.pressedAt ? [] : its.filter((p) => Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400 && (!r.circuitId || !this.wishes.has(p.wish) || (!['pay', 'deploy', 'key'].includes(p.feature) && this.isOf(this.wishes.get(p.wish)!, r.circuitId)))); const on = l.filter((p) => this.onIts(p.wish, r)); return on.length ? on : l; // (none on that contract: not let pass for that)
   }
+  /** I803: a row names the contract of its call. */ private onIts(wish: string, r: About) { const x = this.wishes.get(wish); return !x || !r.contractAddress || ['pay', 'deploy', 'key'].includes(x.f) || this.at(x.who, x.at).toLowerCase() === r.contractAddress.toLowerCase(); }
   private isOf(x: Wish, circuitId: string) { return x.labels.map((l) => l.split('(')[0]).join('+') === circuitId || x.labels.some((l) => l.startsWith(`${circuitId}(`)); }
   /** Nothing of the request this row is about went. Not taken from a fault: the chain says of every transaction its presses made that it was never handed over (a press that made none does not count). Of a deployment: every transaction for the address the row names (I712: its row has no time, and another press may have deployed under that name since). */
   neverWent(tab: Tab, r: About): boolean { const no = (t: Tx) => !t.handed.length && !t.relayed.length; if (r.deployment) { const l = this.itsOwn(tab, r); return l.length > 0 && l.every(no); } const l = this.pressesOf(tab, r); return l.some((p) => p.txs.length > 0) && l.every((p) => !p.handed.length && p.txs.every(no)); }
@@ -117,6 +118,7 @@ export class Teller {
       const mine = [...this.wishes.values()].filter((x) => x.who === tab.box.who), code = r.advice.code, address = (i: number, who: Person) => this.at(who, i);
       let xs = r.payment ? mine.filter((x) => x.f === 'pay' && x.id === bare(r.payment!.paymentId)) : r.steps ? mine.filter((x) => x.f === 'steps' && bare(r.steps!.name) === `s:${x.id}`) : r.deployment ? mine.filter((x) => x.f === 'deploy' && x.id === r.deployment!.privateStateId) : r.authority ? mine.filter((x) => x.f === 'key' && address(x.at, x.who).toLowerCase() === r.authority!.contractAddress.toLowerCase())
         : r.pressedAt ? mine.filter((x) => !['pay', 'deploy', 'key'].includes(x.f) && w.presses.some((p) => p.wish === x.id && !(p as any).unsent && p.txs.length && Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400)) : [];
+      if (xs.length > 1 && xs.some((x) => this.onIts(x.id, r))) xs = xs.filter((x) => this.onIts(x.id, r)); // I803
       if (r.circuitId && xs.length > 1) xs = xs.filter((x) => this.isOf(x, r.circuitId!));
       if (r.payment && code === 'did-not-land') for (const x of xs) if (this.count(x).some((c) => c > 0) || this.open(x).length) w.wrong(`a row says of the payment ${x.id} that nothing went and to pay again, and it ${this.count(x).some((c) => c > 0) ? 'is made' : 'can still land'}`); // I711
       if (code === 'did-not-land' && !r.payment) for (const t of this.itsOwn(tab, r)) if (r.reason === 'never-sent' && /^(This device did not send|이 기기에서는)/.test(r.advice.text) ? this.wentHere(tab, t) : t.status === 'SUCCESS' || w.chain.live(t)) w.wrong(`a row says of ${t.labels.join('+')} that it did not go and to try again, and it ${t.status === 'SUCCESS' ? 'is on the chain' : w.chain.live(t) ? 'can still land' : 'went from here'}`); // I740

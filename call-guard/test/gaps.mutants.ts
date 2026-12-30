@@ -480,6 +480,11 @@ const MUTATIONS: Mutation[] = [
   one('GE8', 'I432', '답 없는 데이터베이스를 두고 시크릿 창이 아닌 창에서 열라고 함', ['test/lockend.unit.ts I432'], AD, "x?.silent === true", "x?.silent === 1"),
   // I800 (docs/fixes/d3.md)
   one('DC1', 'I800', '취소된 누름의 준비가 늦게 이어져 새 버전의 상태를 옛 코드에 줌', ['test/version.unit.ts I800', 'test/found.unit.ts F800'], G, "readUntil(all.privateStateProvider, () => before.over)", "readUntil(all.privateStateProvider, () => false)"),
+  { id: 'DC2', rule: 'I802', name: '거절된 요청을 기다리기 전에 들은 답으로 patchState의 값을 씀', tests: ['test/whole.unit.ts I802'], patches: [{ file: G, from: "if (opts.beforePatch) await before.or(opts.beforePatch({ contractAddress, privateStateId, ...e })); // (after", to: "// (after" }, { file: G, from: "      await before.or(settled());\n", to: "      if (opts.beforePatch) await before.or(opts.beforePatch({ contractAddress, privateStateId, ...e }));\n      await before.or(settled());\n" }] },
+  one('DC3', 'I803', '심판이 한순간에 누른 두 계약의 요청을 섞어 봄', ['test/found.unit.ts I803'], 'test/stress/story.ts', "const on = l.filter((p) => this.onIts(p.wish, r));", "const on = l;"),
+  one('DC4', 'I803', '심판이 아무도 안 누른 계약의 줄을 보지 않음', ['test/found.unit.ts I803'], 'test/stress/story.ts', "return on.length ? on : l; // (none", "return on; // (none"),
+  one('DC5', 'I804', '앱이 준 화면이 클래스의 객체이면 그 함수를 잃어버림', ['test/whole.unit.ts I804'], 'start/backup.ts', "= { o: ownScreen(o) }, { ask, showCode } = s.o;", "= { o: { ...o } }, { ask, showCode } = o;"),
+  one('DC6', 'I804', 'Node에서 앱이 준 화면의 함수를 잃어버림', ['test/node.unit.ts'], 'start/node.ts', "ownScreen(screen as BackupScreen)", "(screen as BackupScreen)"),
 ];
 
 

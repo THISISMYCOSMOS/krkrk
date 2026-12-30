@@ -92,6 +92,12 @@ test('I770 another device went on: a press here with patchState ends as "not sen
     assert.match(said(r), /^not-sent changed-elsewhere/, how); assert.deepEqual(await get(), was, `${how}: a press that sent nothing has changed the data`); const t = await a.takeOver(); assert.ok(t.ok, `${how} ${votes}: ${t.advice.code}`); assert.equal(sent(io).length, 2); assert.equal(said(await ca.callTxWith(patch(votes)).vote('y')), 'ok'); assert.equal(sent(io).length, 3); a.stop(); b.stop();
   }
 });
+test('I802 the same, where the press first waits out a request that the wallet refused (I363): what the store said before that wait is old, and it is asked right before the patch is written', async () => {
+  const { io, p, d } = world(), hooks: Hooks = {}, a = await p.open(d, { hooks, more: { timing: { refusedSettleMs: 2_000, laterMs: 300 } } }), code = await p.ready(a), v = await fresh(a); assert.equal(said(await v.vote('1')), 'ok'); await wait(50);
+  const b = await p.open(new Device(io)), full = async (s: any) => { const j = await s.join(SPEC); assert.ok(j.ok); return j.contract; }, ca = await full(a), patch = (n: number) => ({ patchState: (s: any) => ({ ...s, votes: n }) }), get = async () => a.vault.forContract(SPEC.contractAddress).get(SPEC.privateStateId!), was = await get();
+  hooks.refuse = 'before'; assert.equal((await ca.callTx.vote('no')).status, 'refused'); hooks.refuse = undefined; await wait(100); const n = sent(io).length, one = after(() => ca.callTxWith(patch(42)).vote('y')); await wait(700); assert.deepEqual(await get(), was, 'it waits');
+  assert.ok((await b.restoreBackup(null, code)).ok); const cb = await full(b); await b.setUpBackup(); await wait(100); assert.match(said(await one), /^not-sent changed-elsewhere/); assert.deepEqual(await get(), was, 'a press that sent nothing has changed the data'); assert.equal(sent(io).length, n); a.stop(); b.stop(); void cb;
+});
 /** A store that takes nothing longer than limit.max, as a server with a size limit. A request needs a longer envelope than the button (its own state is in it twice more). */
 const LONG = (x: any) => ({ votes: (x?.votes ?? 0) + 1, secret: 's', notes: 'x'.repeat(20_000) }), limited = async (more: object = {}) => {
   const { io, p, d } = world(), limit = { max: Infinity, no: 0 }, make = p.shelf.data.set.bind(p.shelf.data); p.shelf.data.set = ((id: string, x: any) => { if (x.text.length > limit.max) { limit.no++; throw new Error('413'); } return make(id, x); }) as any;
@@ -123,6 +129,13 @@ test('I773 what the screen of the app throws is no silent button: a sentence com
     assert.deepEqual([r.ok, r.advice.code, r.error?.message], what === 'saveFile' ? [false, 'backup-failed', 'the app'] : [true, 'backup-code-unconfirmed', 'the app'], what); if (what === 'saveFile') assert.equal(textCode(r.advice.text), 'fileUnsaved');
     await wait(20); assert.match(said(await v.vote('1')), /^not-sent backup-first/, 'the file is taken for saved'); let group = 0; const s = await a.setUpBackup({ showCode: async (c) => { shown.c = c; }, saveFile: async () => {}, ask: async (q) => { group = 1 + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return shown.c.split('-')[group - 1] ?? null; } });
     assert.deepEqual([s.ok, s.advice.code], [true, 'backup-ready'], s.advice.text); await wait(20); if (what !== 'saveFile') assert.equal(said(await v.vote('1')), 'ok'); a.stop();
+  }
+});
+test('I804 the screen is an object of a class (its functions are on the prototype, and they use its #private fields), frozen or not: the file is saved, also after the store was not reached and the person chose the file; what its saveFile throws is still heard', async () => {
+  for (const how of ['file', 'way on', 'throws'] as const) for (const frozen of [false, true]) {
+    class Screen { #files: File[]; #n = { asked: 0, shown: 0 }; #no: boolean; constructor(files: File[], no: boolean) { this.#files = files; this.#no = no; } showCode() { this.#n.shown++; return Promise.resolve(); } ask() { this.#n.asked++; return Promise.resolve(how === 'way on' && this.#n.asked === 1 ? '1' : null); } saveFile(f: File) { if (this.#no) throw new Error('the app'); this.#files.push(f); } }
+    const { p, d } = world(), files: File[] = [], a = await p.open(d, { store: how === 'way on' }), v = await fresh(a), screen = new Screen(files, how === 'throws'); void v; if (how === 'way on') p.shelf.mode = 'error';
+    const r: any = await a.setUpBackup((frozen ? Object.freeze(screen) : screen) as any); if (how === 'throws') { assert.deepEqual([r.ok, r.advice.code, r.error?.message], [false, 'backup-failed', 'the app']); } else { assert.deepEqual([r.ok, r.how], [true, 'file'], r.advice.text); assert.equal(files.length, 1, `${how}: "saved", and the app was never given the file`); } a.stop();
   }
 });
 test('I774 a second, different deployment under the same name while the first one is at work, or is still being checked: it says that a different one is pressed again after that; done so, it goes', async () => {
