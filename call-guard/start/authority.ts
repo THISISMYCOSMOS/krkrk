@@ -191,8 +191,9 @@ export function createAuthority(d: AuthorityDeps) {
     const mine = await nexts(address); if (!mine.length) return { is: 'none' }; const old = await marks(), fresh = mine.filter((x) => old[at(address, x.id)] !== H(x.next)), quiet = !fresh.length;
     // the clock first, the contract after it: what the contract does not show then, it never will (I102)
     const seen = new Map<Next, Awaited<ReturnType<ChainReader['observe']>>>(); let now: AuthorityNow; await vault.checkNetwork(); // (read from this device: when that throws, it is not the network: I327)
-    const read = <T>(p: Promise<T>): Promise<T> => (by === Infinity ? p : answered(p, 'the chain', Math.max(1_000, by - performance.now())));
-    try { for (const { next: x } of fresh) seen.set(x, await read(d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since }))); now = await read(now_(address)); } catch (error) { return { is: 'offline', quiet, ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
+    // (I553: one end for all of them, and they are asked together: a second for each made 132 s of 120)
+    const end = Math.max(by, performance.now() + 1_000), read = <T>(p: Promise<T>): Promise<T> => (by === Infinity ? p : answered(p, 'the chain', Math.max(0, end - performance.now())));
+    try { await Promise.all(fresh.map(async ({ next: x }) => { seen.set(x, await read(d.chain.observe(x.txIds, { until: x.ttl + margin, since: x.since }))); })); now = await read(now_(address)); } catch (error) { return { is: 'offline', quiet, ...(codeOfCause(error) === 'app-outdated' ? { outdated: true } : {}) }; }
     for (const x of mine) {
       if (!now.keys.includes(await nameOf(x.next.signingKey))) continue;
       const hash = H(x.next.signingKey), had = await stored(address);

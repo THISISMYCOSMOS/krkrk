@@ -62,7 +62,7 @@ import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { putBack, whyGone } from './removed.ts';
-import { otherTabDone, newStored, removedAdvice, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
@@ -390,8 +390,8 @@ export interface StartSession {
   confirmCode(typed: string): Promise<ConfirmResult>;
   /**
    * This device goes on with this account: takes the newest backup from backupStore (or from the chosen folder), and writes there from now on. Never throws. ok: false
-   * with 'changed-elsewhere' (the other device's backup is not there any more) or 'backup-older' (what is there is an old one, I198):
-   * `advice` says so, and the same press once more goes on with what there is.
+   * with 'backup-older' (what is there is an old one, I198): `advice` says so, and the same press once more goes on with it. ok: false with
+   * 'changed-elsewhere': the other device's backup is not there any more, so there is nothing to take; setUpBackup() goes on with the data of this one (I555).
    */
   takeOver(): Promise<RestoreResult>;
   /**
@@ -976,7 +976,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           if (performance.now() >= end) throw error; await new Promise((r) => setTimeout(r, Math.min(500, t.contractWaitMs ?? 500)));
         }
       }
-    } catch (error) { return { ok: false, advice: error instanceof PendingCallError ? versionWaits(ctx, await minutesOfThese((await pendingAll().catch(() => ({ entries: [] }))).entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id))) : joinAdvice(error), error }; }
+    } catch (error) {
+      if (!(error instanceof PendingCallError)) return { ok: false, advice: joinAdvice(error), error };
+      // I554: a time only for what was handed over. What stands at the proof server or the wallet of another tab ends there, or never. Not read: the usual time, as nothing says that it was not sent.
+      const its = await pendingAll().then((l) => l.entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id), () => null), out = its?.filter((e) => e.phase !== 'reserved' && e.phase !== 'built');
+      return { ok: false, advice: out && !out.length ? versionHeld(ctx) : versionWaits(ctx, await minutesOfThese(out ?? [])), error };
+    }
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? adviceForFailure(error, 'join-failed', lang));

@@ -38,7 +38,7 @@ export interface NodeStartOptions extends StartOptions {
   dir: string;
   /** What everything in `dir` is locked with: 16 characters or more, from a secret of the machine. Never changes for the same folder. The same letters typed in another Unicode form are the same password. */
   password: Given;
-  /** Where the backups go: a folder on another disk, a mounted share. Or give backupStore. The folder it is in must be there. */
+  /** Where the backups go: a folder on another disk, a mounted share. Or give backupStore. Only this folder itself is made, never the one it is in: while that is not there, the start warns (CALL_GUARD_BACKUP) and requests that need a backup wait (I556). */
   backupDir?: string;
   /**
    * The recovery code from a secret, for a program that has nobody to show one to. Make it once with `npx call-guard code` and keep it where the
@@ -72,6 +72,14 @@ const SAYS = {
   cannotWrite: {
     ko: 'dir에 쓸 수 없어요. 폴더의 주인과 권한, 디스크가 읽기 전용인지 봐 주세요. 보낸 것은 없어요.',
     en: 'dir cannot be written to. Check who owns the folder, its permissions, and whether the disk is read-only. Nothing was sent.',
+  },
+  placeAway: {
+    ko: 'backupDir을 지금 쓸 수 없어요. 폴더를 새로 만들지 않았어요. 디스크나 공유 폴더가 붙어 있는지 봐 주세요. 백업을 기다리는 요청은 그 폴더를 쓸 수 있을 때까지 보내지 않아요.',
+    en: 'backupDir cannot be used now, and no folder was made for it. Is the disk or the share it is on mounted? Requests that wait for a backup are not sent until it can be used.',
+  },
+  placeMade: {
+    ko: 'backupDir이 없어서 새로 만들었어요. 전에 쓰던 폴더라면 디스크나 공유 폴더가 붙어 있는지 봐 주세요.',
+    en: 'backupDir was not there, so it was made now. If it was in use before, is the disk or the share it is on mounted?',
   },
   sameDisk: {
     ko: 'backupDir이 dir과 같은 디스크에 있어요. 디스크가 고장 나면 둘 다 잃어요. 다른 디스크나 공유 폴더인지, 붙어 있는지 봐 주세요.',
@@ -175,6 +183,8 @@ const langOf = (opts: NodeStartOptions): Lang => opts.lang ?? (String((globalThi
 /** An error of the file system, or of LevelDB. */
 const ofDisk = (x: unknown): boolean => { const { syscall, code } = x as { syscall?: unknown; code?: unknown }; return (typeof syscall === 'string' && !['connect', 'getaddrinfo'].includes(syscall)) || code === 'LEVEL_IO_ERROR'; };
 /** These say that dir is not one to write in. Any other error (EIO, EMFILE, ENOSPC …) says only that it did not work now. */
+/** What waiting does not mend (I556). */
+const NEVER_A_FOLDER = new Set(['ENOTDIR', 'ENAMETOOLONG', 'EINVAL', 'ELOOP']);
 const NOT_OURS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'ENOENT', 'EEXIST', 'ENAMETOOLONG']);
 async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<StartSession> {
   const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, prepareMs = 30_000, ...own } = env;
@@ -209,17 +219,28 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     const old = was ? undefined : olderFolders(opts.name, places(), path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
+  let used = existsSync(root);
   try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw e?.syscall === 'link' && e.code !== 'EIO' ? no('noLinks', `${root}: ${e.message}`, 'app-config', e) : unusable(root, e); }
   let store: BackupStore | undefined = opts.backupStore;
   if (backupDir !== undefined) {
-    const b = path.resolve(backupDir);
-    try { mkdirSync(b, { mode: 0o700 }); } catch (e: any) { if (e?.code !== 'EEXIST') throw new Error(`call-guard/start/node: backupDir ${b} cannot be made (is the disk or the share it is on there?)`, { cause: e }); }
-    let real: string, dev: number; try { real = realpathSync(b); dev = statSync(b).dev; } catch (e) { throw new Error(`call-guard/start/node: backupDir ${b} cannot be read now (is the disk or the share it is on there?)`, { cause: e }); }
-    if (inside(real, realpathSync(path.resolve(dir)))) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other');
-    // (also when a share is not mounted: its empty mount point is a folder of the disk under it)
-    if (dev === statSync(path.resolve(dir)).dev) process.emitWarning(`call-guard: ${SAYS.sameDisk[lang]} (${b})`, { code: 'CALL_GUARD_SAME_DISK' });
-    store = folderStore(b);
+    const b = path.resolve(backupDir), data = path.resolve(dir), within = (real: string) => { if (inside(real, realpathSync(data)) || inside(real, data)) throw new Error('call-guard/start/node: backupDir is inside dir: whatever takes one takes the other'); };
+    const warn = (what: 'sameDisk' | 'placeAway' | 'placeMade', more = '') => process.emitWarning(`call-guard: ${SAYS[what][lang]} (${b}${more})`, { code: what === 'sameDisk' ? 'CALL_GUARD_SAME_DISK' : 'CALL_GUARD_BACKUP' });
+    let seen = false;
+    /** I556: only the last folder of the path is ever made, so nothing is written under a share whose own folder is not there. One made later than at the first start is said: it may be the empty place of a share. */
+    const ready = () => {
+      if (seen) return; let fresh = true; try { mkdirSync(b, { mode: 0o700 }); } catch (e: any) { if (e?.code !== 'EEXIST') throw e; fresh = false; }
+      const real = realpathSync(b), { dev } = statSync(b); within(real); seen = true;
+      if (fresh && used) warn('placeMade');
+      // (also when a share is not mounted: its empty mount point is a folder of the disk under it)
+      if (dev === statSync(data).dev) warn('sameDisk');
+    };
+    within(b); // (by its name alone, also where it is not there)
+    try { ready(); } catch (e: any) {
+      if (!e?.syscall || NEVER_A_FOLDER.has(e.code)) throw e?.syscall ? new Error(`call-guard/start/node: backupDir ${b} cannot be a folder`, { cause: e }) : e;
+      used = true; warn('placeAway', `: ${e.message}`); // nothing goes before it is there: every use of it asks again
+    }
+    store = folderStore(b, ready);
   }
   const locks = own.locks ?? fileLocks(at('locks')); let copies = fileCopies(at('copies'), password);
   // I305: which of the two places of every value can be read. One process of the folder at a time
@@ -267,7 +288,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   const prepare = (): Promise<Advice | null> => (running ??= alone(async () => {
     const k = await kept(); if (isReady(k) && !k?.other) return null;
     if (passedOn(k)) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice;
-    const r = await cg.setUpBackup(); return r.ok && r.confirmed ? null : r.advice;
+    const r = await cg.setUpBackup({ itself: true } as object); return r.ok && r.confirmed ? null : r.advice;
   }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 

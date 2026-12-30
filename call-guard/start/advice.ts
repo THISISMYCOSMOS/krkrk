@@ -725,6 +725,11 @@ export const SAY = {
     ko: '먼저 누른 배포가 이 페이지나 다른 탭에서 지금 진행되고 있어서 이번 것은 보내지 않았어요. 다시 누르지 말고 그쪽이 끝나기를 기다려 주세요. 그쪽에서 멈췄거나 그 탭을 닫았을 때만 다시 눌러 주세요.',
     en: 'A deployment you started earlier is running right now, in this page or in another tab, so this one was not sent. Please do not press again and wait for it to end. Press again only if you stopped it there or closed that tab.',
   },
+  /** I554: its row in another tab, while nothing of it was handed over. */
+  deployElsewhere: {
+    ko: '배포 하나가 이 페이지나 다른 탭에서 진행되고 있고, 아직 보내지 않았어요. 그쪽에서 끝나기를 기다리거나 취소해 주세요. 그 탭을 닫으면 그 배포는 보내지 않아요.',
+    en: 'A deployment is under way in this page or in another tab, and it has not been sent yet. Please wait for it to end there, or cancel it there. If you close that tab, it is not sent.',
+  },
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
     en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
@@ -1161,6 +1166,11 @@ export const SAY = {
   versionWaits: {
     ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청을 아직 확인하고 있어요. 확인이 끝나면(길어도 {min}분쯤, {at}까지) 이 페이지를 새로 고쳐 주세요. 데이터는 그대로예요.',
     en: 'This app has a new version, but a request you made before is still being checked. Once that is done (about {min} minutes at most, until {at}), please reload this page. Your data is as it was.',
+  },
+  /** I554: nothing of that request was handed over yet: it stands at the proof server or at the wallet of a page that is open, so there is no time to promise. */
+  versionHeld: {
+    ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청이 이 페이지나 다른 탭에서 아직 진행되고 있어요. 그 요청은 아직 보내지 않았어요. 그쪽에서 끝나기를 기다리거나 취소한 뒤, 또는 그 탭을 닫은 뒤에 이 페이지를 새로 고쳐 주세요. 데이터는 그대로예요.',
+    en: 'This app has a new version, but a request you made before is still under way in this page or in another tab. That request has not been sent yet. Please wait for it to end there, or cancel it there or close that tab, and then reload this page. Your data is as it was.',
   },
   // ... and the request does not end by itself (I244): beside the same "OK" as its own row has
   versionPerson: {
@@ -1610,6 +1620,7 @@ export function adviceForVersion(error: unknown, c: AdviceContext): Advice | und
   return undefined;
 }
 /** I234: a request that was made from the old state can still land. */
+export const versionHeld = (c: AdviceContext): Advice => saying(show('previous-call-open', c), 'versionHeld', c);
 export const versionWaits = (c: AdviceContext, minutes = c.minutes ?? 12): Advice => { const a = saying(show('previous-call-open', c), 'versionWaits', c); return { ...a, text: inMinutes(a.text, minutes) }; };
 
 
@@ -1630,7 +1641,7 @@ export const maybeHere = (a: Advice): boolean => a.text === SAY.doneSomewhere.ko
 export const authorityAdvice = (code: AdviceCode, c: AdviceContext): Advice => show(code, c);
 
 /** What is known of one deployment: its settle result, and whether a later deploy() already went past it (a refused one). */
-export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean }
+export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean; /** I554: the press that makes it is at work, and nothing of it was handed over. */ unsent?: boolean }
 /** A sentence about a deployment, with its address where it names one. */
 export const deploymentWaits = (c: AdviceContext, minutes?: number): Advice => { const a = saying(show('previous-call-open', c), 'deployWaits', c); return { ...a, text: inMinutes(a.text, minutes ?? c.minutes ?? 12) }; };
 export const deploymentUnread = (c: AdviceContext, minutes?: number): Advice => { const a = saying(show('not-sent', c), 'deployUnread', c); return { ...a, text: inMinutes(a.text, minutes ?? c.minutes ?? 12) }; };
@@ -1645,6 +1656,7 @@ export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { adv
   if (d.outcome === 'dropped') return d.passed ? { advice: show('refused-gone', c), sendAgain: false } : say('did-not-land', 'deployGone', true);
   if (d.outcome === 'conflict') return say('landed-but-changed', 'deployChanged');
   if (d.outcome === 'pending' || d.outcome === 'busy') {
+    if (d.unsent) return say('checking', 'deployElsewhere');
     if (d.passed) return say('checking', 'refusedAside');
     if (d.node || d.reason === 'node-refused') return say('node-refused', 'deployNodeRefused', true);
     if (d.refused) return say('wallet-refused', d.reason === undefined ? 'deployRefused' : 'deployRefusedOrStopped', true); // (not 'hand-over-refused': it was taken before, and can land)

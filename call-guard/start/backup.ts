@@ -336,7 +336,7 @@ export function createBackups(d: BackupDeps) {
   const placed = (k: Kept, to?: Kept['place']): Kept => ({ ...without(k, 'place', 'leaves', 'auto'), ...(to ? { place: to } : {}), ...(to !== 'window' && (k.place === 'window' || k.leaves) ? { leaves: k.leaves ?? k.auto ?? {} } : {}) });
   /** Kept when it is said for the first time, and void when a press decided it while the store was asked. */
   const verdict = (s: StoreState, at: Where = 'store') => reads(() => keep((k) => {
-    if (s === 'other') return (k.other && k.other !== 'gone') || (k.sent ?? []).some((x) => hashIn(x) === fileAt(at)!.found()) ? undefined : { ...k, other: at === 'store' ? 'device' : 'folder' };
+    if (s === 'other') return (k.other && k.other !== 'gone') || (k.sent ?? []).some((x) => hashIn(x) === fileAt(at)!.found()) ? undefined : { ...unheard(k, 'lost'), other: at === 'store' ? 'device' : 'folder' };
     if (at !== 'store') return undefined;
     if (s === 'gone') return k.other || !isThere(k) ? undefined : { ...unheard(k, 'gone'), other: 'gone' };
     return k.other === 'gone' && isThere(k) ? without(k, 'other') : undefined; // its own envelope is there after all
@@ -387,6 +387,9 @@ export function createBackups(d: BackupDeps) {
   const unheard = (k: Kept, what: string): Kept => (k.heard?.includes(what) ? { ...k, heard: k.heard.filter((x) => x !== what) } : k);
   /** Only of a program: a person who comes back to a page is asked anew (I273). */
   const hear = async (what: string) => { if (ctx.program) await keep((k) => (k.heard?.includes(what) ? undefined : { ...k, heard: [what, ...(k.heard ?? [])].slice(0, 8) })).catch(() => { /* asked once more, then */ }); };
+  /** I555: what node.ts gets ready by itself is nobody's answer: it neither counts as one for the next process nor is one. */
+  let itself = false;
+  const hearNow = async (what: string) => { if (!itself) await hear(what); }, heardBefore = async (what: string) => !!ctx.program && !itself && !!(await read())?.heard?.includes(what);
   const heardGone = async () => { warned = 'gone'; await hear('gone'); };
   /** What this page has told: only after it does a press go on from this device's data although another device may have gone on with it. */
   let warned: Kept['other'];
@@ -396,11 +399,11 @@ export function createBackups(d: BackupDeps) {
   const UNREAD: Say = { code: 'backup-gap', what: 'unreadBeside' };
   /** For such a press: the first one only says what it means. null: go on. lost: the backup of the other device is not in the store any more. */
   const warn = async (k: Kept | null | undefined, lost = false): Promise<Say | null> => {
-    const is = k?.other; if (!is || warned === is || (is === 'gone' && k.heard?.includes(is))) return null;
-    warned = is; if (is === 'gone') await hear(is); return is === 'gone' ? SAYS.gone : { code: 'changed-elsewhere', what: lost ? 'otherLost' : 'apart' };
+    const is = k?.other; if (!is || warned === is || (is === 'gone' && k.heard?.includes(is)) || (lost && await heardBefore('lost'))) return null;
+    warned = is; if (is === 'gone') await hear(is); else if (lost) await hearNow('lost'); return is === 'gone' ? SAYS.gone : { code: 'changed-elsewhere', what: lost ? 'otherLost' : 'apart' };
   };
   /** The person knows, and goes on from what this device has. */
-  const decided = (k: Kept): Kept => { if (!k.other) return k; warned = undefined; return { ...without(k, 'other', 'auto'), there: false }; };
+  const decided = (k: Kept): Kept => { if (!k.other) return k; warned = undefined; return { ...without(unheard(k, 'lost'), 'other', 'auto'), there: false }; };
 
   let cutNow: NonNullable<Kept['restoring']> | null = null, restoringHere = false;
   /** A restore was cut off before its end (a mark, and nobody is restoring). I335: thrown when that cannot be read: "no" would let midnight-js draw a signing key in the place of the one that is still to come (I66). */
@@ -746,7 +749,7 @@ export function createBackups(d: BackupDeps) {
 
   let setting: Promise<SetUpResult> | null = null;
   /** One at a time: a button that is pressed twice opens one window. */
-  const setUpBackup = (o: { with?: BackupPlace } & BackupScreen = {}): Promise<SetUpResult> => setting ??= through(o).finally(() => { setting = null; told = '\0'; look(); });
+  const setUpBackup = (o: { with?: BackupPlace; /** @internal ./node (I555) */ itself?: true } & BackupScreen = {}): Promise<SetUpResult> => setting ??= (itself = !!o.itself, through(o)).finally(() => { setting = null; itself = false; told = '\0'; look(); });
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
   async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
     const from = offs, w = atHand, { other } = (await read().catch(() => null)) ?? {}; let b = await setUp(o, o.ask ? null : 'here', from);
@@ -1037,13 +1040,13 @@ export function createBackups(d: BackupDeps) {
     try { there = await lies(at, code, keys); } catch (error) { if (!(error instanceof StoreError)) throw error; /* (I335: this device cannot be read, and not the place) */ return no(folder_ ? { code: 'backup-unreadable', what: 'folderUnread' } : { code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); }
     const fresh = there?.all.filter((x) => !mine || !knows(mine, x.writer, x.hash)) ?? [];
     // another device went on, and what is there now is not of it: nothing there makes this device the one that goes on
-    if (mine?.other === its && !fresh.length && !there?.unread) { warned = its; return no({ code: 'changed-elsewhere', what: 'otherLost' }); }
+    if (mine?.other === its && !fresh.length && !there?.unread) { warned = its; await hearNow('lost'); return no({ code: 'changed-elsewhere', what: 'otherLost' }); }
     if (!there && await olderIn(at, code, keys)) { await letGo(); return no(OLDER); }
     if (!there) { const k = mine && isThere(mine) && !folder_ ? await known() : null; await letGo(); return no(k?.other ? elsewhere(k)! : { code: 'backup-not-found', ...(folder_ ? { what: 'notInFolder' as const } : {}) }); }
     if (!there.all.length) { await letGo(); const { why } = (there.error ?? {}) as { why?: string }; return no(why === 'older' ? OLDER : why === 'newer' ? { code: 'app-outdated', what: 'newerFile' } : { code: 'backup-unreadable', what: folder_ ? 'folderUnread' : 'storeDamaged' }, there.error); }
-    if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread)) { toldOf.add(there.unread); return no(UNREAD); }
+    if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread) && !await heardBefore(there.unread)) { toldOf.add(there.unread); await hearNow(there.unread); return no(UNREAD); }
     const { text, hash, writer: w } = newest(fresh.length ? fresh : there.all);
-    if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile) { toldLeft = text; return no({ code: 'backup-older', what: 'leftBehind' }); }
+    if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile && !await heardBefore(`left ${hash}`)) { toldLeft = text; await hearNow(`left ${hash}`); return no({ code: 'backup-older', what: 'leftBehind' }); }
     const choice = toldParted, r = await restore(text, code, side, keys, { ...w, hash, at, ...(there.unread ? { noted: there.unread } : {}) }); if (!r.ok) return r;
     await noteBeside(); fileAt(at)!.again(); await written(at); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended), or there is one more in the folder: what it wrote is taken as well, and the answer the person gave of the two stands
@@ -1115,6 +1118,8 @@ export function createBackups(d: BackupDeps) {
           for (const e of inside?.journal ?? []) if (e.nextHash && missing.has(e.nextHash)) fates.set(e.nextHash, await d.fate(e));
           const fate = (hash: string): Fate => fates.get(hash) ?? 'landed', apart = report.rows.filter((r) => r.key && !Object.hasOwn(anew, r.key) && !stay.has(r.key) && r.verdict !== 'foreign' && standOf(report, r, settled, fate) === 'apart');
           const which = { who: inside?.writer?.device ?? '', what: from ? 'store' : await hashOf(text), rows: JSON.stringify(apart.map((r) => [r.key, r.seen])) };
+          // I555: a program that makes one call and ends was told in the process before this one
+          const parted = `parted ${await hashOf(`${which.who} ${which.rows}`)}`; if (side !== null && apart.length && !toldParted) for (const what of (ctx.program && !itself && (await read())?.heard) || []) if (what === `${parted} ${which.what}` || (side === 'here' && what.startsWith(`${parted} `))) toldParted = { ...which, more: false };
           const chosen = side !== null && apart.length > 0 && toldParted?.rows === which.rows && toldParted.who === which.who && (side === 'here' || toldParted.what === which.what), held = chosen && report.rows.some((r) => r.verdict === 'busy'); let picked: Record<string, ImportChoice> = {};
           if (chosen && !held) { // (all of it or nothing: while a request holds another contract of the two, the answer waits, and the sentence says what for)
             const shape = (at: string, id: string) => inside!.contracts.find((c) => c.contractAddress === at)?.points.find((x) => x.privateStateId === id)?.shape;
@@ -1129,7 +1134,7 @@ export function createBackups(d: BackupDeps) {
           const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate, !!from);
           const more = report.rows.some((r) => r.changed && !isKey(r) && !back.put.has(r.key!)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
           if (from && earlier && s.code === 'backup-parted' && !s.notes?.includes('restRestored')) s.notes = ['restRestored', ...(s.notes ?? [])];
-          mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null;
+          mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null; if (toldParted && !held) await hearNow(`${parted} ${which.what}`); else if (chosen && !held && ctx.program) await keep((c) => { const l = c.heard?.filter((x) => !x.startsWith('parted ')); return l && l.length !== c.heard!.length ? { ...c, heard: l } : undefined; });
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
           if (!s.what && !chosen && (s.code === 'backup-parted' || s.code === 'backup-older')) { const other = from ? 'device' : (await known(LATER_MS))?.other; if (other) { if (s.code === 'backup-parted') { s.what = 'partedStopped'; warned = (await read())?.other ?? warned; } else if (!from) s.what = 'olderStopped'; } }
           if (from && s.ok && !s.what && s.code !== 'restored') s.what = from.device === (await read())?.device ? 'sameKept' : 'sameTaken'; // (nobody gave a file, and who goes on has changed: "nothing was changed" would be untrue)

@@ -9,7 +9,7 @@ import { memoryCopies } from '../start/copies.ts';
 import type { StartSession } from '../start/index.ts';
 import type { Hooks } from './start.fixture.ts';
 import { Contracts, drawKey, nameOf } from './authority.fixture.ts';
-import { Device, PSID, SPEC, block, clean, edit, expire, landed, memoryWorld, sent, type Made } from './deploy.fixture.ts';
+import { Device, PSID, SPEC, block, chainOf, clean, edit, expire, landed, memoryWorld, sent, type Made } from './deploy.fixture.ts';
 
 const ok = (m: string) => console.log(`ok ${m}`);
 const spec = { compiledContract: SPEC.compiledContract };
@@ -175,6 +175,14 @@ await scene('I523: what a press that was cancelled, or a row that was read late,
   // the row of an attempt that ended is read only after the next one with the same key went
   const v = await world({ sent: 'waits' }), k = drawKey(); edit(v.io, (x) => { x.landOnSubmit = false; }); await v.press(v.s, k); v.s.stop(); expire(v.io); const t = await v.again(); await v.press(t, k); assert.equal((await live(t, v.a)).length, 1);
   void t.recovered; await new Promise((r) => setTimeout(r, 30)); assert.equal((await live(t, v.a)).length, 1, 'reading `recovered` cleared away the key that is on its way'); block(v.io); await t.recover(); assert.equal(nameOf(await key(t, v.a)), v.chain.now(v.a).key); t.stop();
+});
+await scene('I553: the promised time is one end for all that is read: eleven earlier keys on their way and an indexer that answers slowly do not make 132 s of 120', async () => {
+  const w = await world({ sent: 'waits' }); edit(w.io, (x) => { x.landOnSubmit = false; }); for (let i = 0; i < 11; i++) await w.press(w.s, drawKey());
+  for (const from of [115_000, 119_900]) {
+    const c1: any = chainOf(w.io); let silent = () => false; const nap = (ms: number) => new Promise((r) => setTimeout(r, ms)), slow = { ...c1, observe: async (...x: any[]) => { if (silent()) await nap(900); return c1.observe(...x); } };
+    w.s.stop(); w.d.on = await w.d.on.died(); w.s = await w.d.on.open(w.hooks, { ...w.more, chain: slow, authority: w.chain.tools({ sent: 'waits', silent: () => silent() }), timing: { ...T, watchMinMs: 3_600_000, waitMs: 120_000, pollMs: 1_000 } });
+    const n = sent(w.io).length, p = w.press(w.s, drawKey()); while (sent(w.io).length === n) await nap(10); const t = performance.now(); silent = () => performance.now() >= t + from; const r = await p, took = performance.now() - t; assert.equal(r.advice.code, 'authority-checking'); assert.ok(took <= 121_500, `${Math.round(took)} ms`);
+  }
 });
 await scene('I524: an indexer that is behind: the key that is in place is not written over for good, and one on its way is kept', async () => {
   let old = false; const w = await world({}, {}, { copies: memoryCopies(new Map()) }), app = w.s.providers.privateStateProvider as any; const was = w.chain.look(w.a), real = w.more.authority.now; w.more.authority.now = async (a: string) => (old ? was : real(a));

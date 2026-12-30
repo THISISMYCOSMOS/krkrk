@@ -2,7 +2,7 @@
 //   node test/node.unit.ts
 import './virtual-level.ts';
 import assert from 'node:assert/strict';
-import fs, { existsSync, mkdirSync, cpSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { renameSync, existsSync, mkdirSync, cpSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -67,6 +67,25 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
     assert.deepEqual([await press(), await press(), await press()], ['not-sent backup-gap', 'ok', 'ok']);
     // the folder itself, copied to another machine: its file is byte for byte what the machine wrote, so nobody asks (docs/START-NODE.md, "새 기계"; LIMITS 32)
     cpSync(`${backupDir}-3`, `${backupDir}-4`, { recursive: true }); s = await openNode({ world: w.world, dir: `${w.dir}-4` }, { backupDir: `${backupDir}-4`, recoveryCode }); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close(); }
+  { // I555: every sentence that says "call it" and "call it again" to a program that makes one call and ends: what it was told in the process before counts
+    const runs = (w: { world: string; dir: string }, o: object) => async <R>(g: (y: StartSession) => Promise<R>): Promise<R> => { const s = await openNode(w, { recoveryCode, ...o }); try { return await g(s); } finally { await s.close(); } };
+    const vote = async (y: StartSession) => said(await (await again(y)).callTx.vote()), told = (r: any) => `${r.ok} ${r.advice.code}`, two = async () => { const { backupDir, ...w } = place(), a = runs(w, { backupDir }), b = runs({ world: w.world, dir: `${w.dir}-b` }, { backupDir }); assert.equal(await a(async (y) => said(await (await first(y)).callTx.vote())), 'ok'); return { w, backupDir, a, b }; };
+    for (const by of ['takeOver', 'setUpBackup'] as const) { const { w, backupDir, a, b } = await two(); assert.ok((await b((y) => y.takeOver())).ok); assert.equal(await b(vote), 'ok'); assert.equal(await a(vote), 'not-sent changed-elsewhere again'); clear(backupDir); const n = handed(w.world).length;
+      for (let i = 0; i < (by === 'takeOver' ? 2 : 1); i++) { const no = await a((y) => y[by]()); assert.equal(told(no), 'false changed-elsewhere'); assert.match(no.advice.text, /call cg\.setUpBackup\(\)/); } assert.equal(await a(vote), 'not-sent changed-elsewhere again'); assert.equal(handed(w.world).length, n);
+      const r = await a((y) => y.setUpBackup()); assert.ok(r.ok, `${by}: ${r.advice.text}`); assert.equal(await a(vote), 'ok');
+      assert.ok((await b((y) => y.takeOver())).ok); assert.equal(await b(vote), 'ok'); assert.equal(await a(vote), 'not-sent changed-elsewhere again'); clear(backupDir); assert.equal(told(await a((y) => y.setUpBackup())), 'false changed-elsewhere', 'another time is told anew'); }
+    { const { a, b } = await two(); for (const x of [b, a]) { assert.ok((await x((y) => y.takeOver())).ok); assert.equal(await x(vote), 'ok'); } await a((y) => y.stopKeepingBackup()); const no = await b((y) => y.takeOver()); assert.equal(told(no), 'false backup-older'); assert.match(no.advice.text, /call cg\.takeOver\(\)/); const r = await b((y) => y.takeOver()); assert.ok(r.ok, `left behind: ${r.advice.text}`); }
+    for (const by of ['takeOver', 'setUpBackup'] as const) { const { a, b } = await two(); assert.ok((await b((y) => y.takeOver())).ok); assert.equal(await b(vote), 'ok'); assert.equal(await a(vote), 'not-sent changed-elsewhere again'); await a(async (y) => { await y.continueWithout(); await y.continueWithout(); }); for (let i = 0; i < 2; i++) assert.equal(await a(vote), 'ok');
+      const no = await a((y) => y[by]()); assert.equal(told(no), 'false backup-parted'); const r = await a((y) => y[by]()); assert.ok(r.ok, `parted, ${by}: ${r.advice.text}`); assert.equal(await a(vote), 'ok'); }
+    ok('I555 one call in each process: the way that each sentence names is open in the next one (another machine whose backup is gone, one that left, data that went apart)'); }
+  { // I556: the folder that holds backupDir is not there: the program starts and says so, nothing goes and no folder is made in its place; it goes on when the share is back. At the first start, and later
+    const w = place(), at = path.join(path.dirname(w.backupDir), 'share'), backupDir = path.join(at, 'backup'), heard: string[] = [], note = (e: any) => { if (e.code === 'CALL_GUARD_BACKUP') heard.push(e.message); }; process.on('warning', note);
+    for (const which of ['first', 'later'] as const) { heard.length = 0; const s = await openNode({ world: w.world, dir: w.dir }, { backupDir, recoveryCode }); await wait(5); assert.ok(heard.some((x) => /cannot be used now, and no folder was made/.test(x) && x.includes(backupDir)), heard.join()); const { vote } = (await (which === 'first' ? first : again)(s)).callTx, n = handed(w.world).length;
+      for (let i = 0; i < 2; i++) assert.equal(said(await vote()), 'not-sent backup-first again'); assert.equal(handed(w.world).length, n, 'sent without a backup'); assert.ok(!existsSync(at), 'a folder was made where the share belongs');
+      if (which === 'later') renameSync(`${at}-away`, at); else mkdirSync(at); const x = await calls(() => vote(), () => wait(100)); assert.ok(x.r.ok, x.r.advice?.text); assert.equal(envelopes(backupDir).length, 1); assert.equal(heard.some((y) => /was not there, so it was made now/.test(y)), which === 'first'); await s.close(); renameSync(at, `${at}-away`); }
+    // the empty place of a share that is not mounted: the folder is made in it, as for an emptied one (I297), and that is said
+    mkdirSync(at); heard.length = 0; const s = await openNode({ world: w.world, dir: w.dir }, { backupDir, recoveryCode }); await wait(5); assert.ok(heard.some((x) => /was not there, so it was made now/.test(x)), heard.join()); await s.close(); process.off('warning', note);
+    ok('I556 the folder that holds backupDir is not there: started with a warning, nothing sent, nothing made; it goes on when it is back'); }
   { // the place was away when the app started for the first time: got ready by itself, or by the one function, which is enough in Node
     for (const by of ['itself', 'setUpBackup']) { const { backupDir: _, ...w } = place(), { at, store } = shelf(); at.up = false; const s = await openNode(w, { backupStore: store, recoveryCode }), vote = (await first(s)).callTx.vote, no = await vote();
       assert.ok(!no.ok); if (!no.ok) { assert.deepEqual([said(no), no.advice.first], ['not-sent backup-first again', undefined]); assert.match(no.advice.text, /in a little while.*cg\.setUpBackup\(\)/); } assert.equal((await s.setUpBackup()).advice.code, 'backup-store-unreachable'); at.up = true;
@@ -87,12 +106,12 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   const { backupDir, ...w } = place(), code = await newRecoveryCode();
   await refused(openNode(w, {}), 'app-config', /backupDir/); await refused(openNode(w, { backupDir }), 'app-config', /npx call-guard code/);
   await refused(openNode(w, { backupDir, recoveryCode: `${code.slice(0, -1)}${code.at(-1) === 'A' ? 'B' : 'A'}` }), 'app-config', /not a recovery code/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'short' }), 'app-config', /16 characters/);
-  await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'backup'), recoveryCode: code }), /inside dir/); await assert.rejects(openNode(w, { backupDir: path.join(backupDir, 'not', 'mounted'), recoveryCode: code }), /is the disk or the share/);
+  await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'backup'), recoveryCode: code }), /inside dir/); writeFileSync(`${w.dir}-file`, ''); await assert.rejects(openNode(w, { backupDir: path.join(`${w.dir}-file`, 'backup'), recoveryCode: code }), /cannot be a folder/); await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'not', 'there', 'backup'), recoveryCode: code }), /inside dir/);
   await assert.rejects(openNode(w, { backupDir, backupStore: folderStore(backupDir), recoveryCode: code }), /not both/); await assert.rejects(openNode({ ...w, dir: '' }, { backupDir }), /dir .* is required/); await assert.rejects(openNode(w, { name: '../up', backupDir }), /name must be/);
   const s = await openNode(w, { backupDir, recoveryCode: async () => code.toLowerCase() }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
   await refused(openNode(w, { backupDir, recoveryCode: await newRecoveryCode() }), 'backup-code-wrong', /started with/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'Another-Pass-2026!x' }), 'device-secret-changed', /another password/);
   const t = await openNode(w, { backupDir }); assert.equal(said(await (await again(t)).callTx.vote()), 'ok', 'a folder that has its code needs none at the start'); await t.close();
-  ok('I225 no place, no code, a weak or another password, another code, a backup folder inside the data or on a disk that is not there: each refused at the start with what to do');
+  ok('I225 no place, no code, a weak or another password, another code, a backup folder inside the data or under a file: each refused at the start with what to do');
 }
 
 { // on the same disk: it goes, and the operator is told at every start

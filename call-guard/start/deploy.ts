@@ -258,7 +258,9 @@ export function createDeploys(d: DeployDeps) {
   }
 
   const landedAt = (r: SettleResult) => r.outcome === 'stored' || r.outcome === 'conflict' || r.entry?.landed !== undefined;
-  const factsOf = (r: SettleResult) => ({ ...detailOf(r), outcome: r.outcome, address: r.entry?.contractAddress ?? '', ...(r.entry?.scope !== undefined ? { scope: r.entry.scope } : {}), ...(r.entry && passed.has(r.entry.id) ? { passed: true } : {}) });
+  /** I554: a page that is open is making it, and nothing was handed over: there is no time by which it ends. */
+  const unsent = (r: SettleResult) => r.outcome === 'busy' && (r.entry?.phase === 'reserved' || r.entry?.phase === 'built');
+  const factsOf = (r: SettleResult) => ({ ...detailOf(r), outcome: r.outcome, address: r.entry?.contractAddress ?? '', ...(r.entry?.scope !== undefined ? { scope: r.entry.scope } : {}), ...(r.entry && passed.has(r.entry.id) ? { passed: true } : {}), ...(unsent(r) ? { unsent: true } : {}) });
   function view(r: SettleResult): Recovery {
     const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
     return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
@@ -297,7 +299,7 @@ export function createDeploys(d: DeployDeps) {
       ?? mine.find((r) => r.outcome !== 'dropped' && r.outcome !== 'foreign' && !givenUp(r));
     if (!open) return null;
     const said = adviceForDeployment(factsOf(open), ctx), waits = said.advice.kind === 'auto' && open.outcome !== 'offline';
-    const stop = no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
+    const stop = no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', unsent(open) ? 'deployRunning' : 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
       named('DeploymentOpenError', `an earlier deployment is not settled (${open.outcome}${open.reason ? `, ${open.reason}` : ''}); this one was not sent`), open.outcome === 'conflict' ? open.entry!.contractAddress : undefined);
     return { ...stop, ...ending(open) };
   }
