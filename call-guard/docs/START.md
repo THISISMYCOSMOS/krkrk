@@ -94,7 +94,7 @@ function saveFile(file: File) {
 - **끊긴 요청의 결과값도 남아 있어요.** 회로가 돌려준 값이 필요하면 `cg.recovered`·`onChange`의 줄이나 `earlier`에서 `result`를 읽어요([자세히](START-DETAILS.md#회로가-돌려준-값)). 거래 id는 성공이면 `r.result.txId`, 늦게 끝난 요청이면 그 줄의 `txId`예요. 성공한 뒤에 앱이 할 일이 있으면 둘 다에서 하세요([방법](START-DETAILS.md#요청이-끝난-뒤에-앱이-할-일)).
 - **`earlier`는 앞서 누른 요청의 소식이에요.** 예: 지갑이 뒤늦게 거절한 요청을 두고 다른 것을 누르면, 거절된 요청은 **보내지 않고** 이번 것만 보내며 그렇게 말해요. 거절된 요청은 같은 것을 다시 눌러야만 이어서 보내요.
 - `advice.code`로 갈라 앱의 말로 바꿔도 돼요([코드 목록](START-DETAILS.md#advicecode)).
-- **앱에 이런 것이 있으면:** 누를 때마다 새로 만드는 인자(`requestId`), 요청 전에 비공개 상태에 넣을 값(`patchState`), 종류가 다른 계약 둘(`providers`), 상태 모양이 바뀐 새 판(`version`, `migrate`). [한 줄씩 넣는 법](START-DETAILS.md#앱이-더-말해-줄-수-있는-것)
+- **앱에 이런 것이 있으면:** 누를 때마다 새로 만드는 인자(`requestId`), 요청 전에 비공개 상태에 넣을 값, 보낸 글의 제 사본(`patchState`. `localStorage`에 둔 것은 브라우저가 죽으면 사라질 수 있어요), 종류가 다른 계약 둘(`providers`), 상태 모양이 바뀐 새 판(`version`, `migrate`). [한 줄씩 넣는 법](START-DETAILS.md#앱이-더-말해-줄-수-있는-것)
 
 ## 백업
 

@@ -764,8 +764,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   if (!opts.chain && !opts.indexerUri) throw new Error('call-guard: give indexerUri (the chain decides when a missing tx can be dropped; a local clock is never used)');
   const chain: ChainReader = opts.chain ? limited(opts.chain, Math.max(lookupMs, CHAIN_MS)) : indexerChain(opts.indexerUri!, lookupMs); // I343
   const registry = opts.coinCheck || null;
-  /** coinCheck: a call's coins are its own for as long as it can still land: until it is settled, or the wallet or the node refused it (then the wallet has them back). At its TTL they are free by themselves. */
+  /** coinCheck: a call's coins are its own for as long as it can still land: until it is settled, or the wallet or the node refused it (then the wallet has them back). Once the chain is past its TTL they are free by themselves. */
   const freeCoins = async (id: string) => { await registry?.release(id).catch(() => {}); };
+  /** I528, I529: also for its own once more (it came back paid, or its bytes go again). now: a time the chain has surely reached: a clock that was set forward gives no coin free. */
+  const claimCoins = async (e: JournalEntry, info: Pick<ReturnType<Sdk['inspect']>, 'zswap' | 'dust'>, ttl: number, now: number): Promise<void> => {
+    const conflicts = await registry?.claim({ label: e.id, pid: live.me().pid, at: now, ttl, zswap: info.zswap ?? [], dust: info.dust ?? [] });
+    if (conflicts?.length) throw new CoinConflictError(conflicts);
+  };
   const onChain = chainTimeOf(opts.chain ?? chain, clock); // I505
   const live = opts.liveness;
   if (!live) throw new Error('call-guard: liveness missing (import createCallGuard from the package entry point)');
@@ -1605,6 +1610,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     try { checkResend(e, info, again, { press: by === 'press', refusedLast: no, max: RESEND_MAX, back }); }
     catch (err) { if (e.carriedTx) noUse.add(e.id); throw err; }
     if (e.carriedTx && opts.beforeCarried) { try { await opts.beforeCarried(e); } catch (err) { carriedNo.set(e.id, err); throw err; } if (!held()) return null; }
+    // I528: the wallet had its coins back when it refused them, and another call may have them by now
+    try { await claimCoins(e, info, Date.parse(e.ttl!), time.getTime()); } catch (err) { return not(`${why(err)}, so its journaled transaction was not sent again`); }
+    if (!held()) return null;
     try { await update(e, { resent: (e.resent ?? 0) + 1, noResend: undefined, tx: bytes, carriedTx: undefined, ...(back ? { refused: undefined } : {}) }); sentAgainAt.set(e.id, performance.now()); }
     catch (err) { return not(`the count of sends again could not be journaled (${why(err)}), so it was not sent again`, { fault: true }); }
     const said = `none of its ids was on chain before its TTL, so its journaled transaction was sent again as it was (${asked ? `time ${e.resent}, on a new press ${no ? 'after the wallet had refused it' : 'of the request that came with a backup'}` : `${e.resent} of ${RESEND_MAX}`}, the same tx ids)`;
@@ -2405,11 +2413,6 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const paid = how === 'paid', was = paid ? Date.parse(entry.ttl!) : 0, older = entry.txIds ?? [];
         info.txIds = paid ? [...new Set([...older, ...txIds as string[]])] : txIds as string[]; const more = paid && (info.ttl > was || info.txIds.length > older.length);
         const ttl = new Date(Math.max(info.ttl, was)).toISOString(); // (whoever pays can move it: until the later of the two something of it can land)
-        if (registry) {
-          if (paid) await registry.release(entry.id); // (what came back paid is the same call: its own coins are no conflict)
-          const conflicts = await registry.claim({ label: entry.id, pid: entry.owner.pid, at: Date.now(), ttl: Date.parse(ttl), zswap: info.zswap, dust: info.dust });
-          if (conflicts.length) throw new CoinConflictError(conflicts);
-        }
         // I47 (T3-RESULT): the bytes as they go, so a cut-off call can be sent again exactly as it was
         let tx: string | undefined;
         if (how !== 'unpaid' && typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
@@ -2418,6 +2421,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const goes = { phase: 'submitting' as const, txIds: info.txIds, ttl, ...(tx !== undefined ? { tx, ...(info.ttl < was ? { txTtl: new Date(info.ttl).toISOString() } : {}) /* (I510) */ } : {}), ...(info.fallibleIn?.length ? { fallibleIn: [...info.fallibleIn] } : {}) };
         // whatever stops it below, that much may be on its way already. Not its bytes: with them in the entry it would be sent on by itself
         if (more) await update(entry, { txIds: info.txIds, ttl });
+        await claimCoins(entry, info, Date.parse(ttl), here.time ? here.time.getTime() + clock.mono() - hereAt : clock.wall()); // (I528: after that write: what came back paid may be on its way, whoever has its coins)
         // I161: before the looks below, which stay the last thing before the bytes go
         if (opts.beforeHandOver) {
           await before.still(); // I330: a backup of data that belongs to a chain that is gone cannot be made, and that is not the backup's fault
@@ -2492,12 +2496,11 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
     } catch (err) {
       before.end();
-      await freeCoins(entry.id);
       // this guard's own refusal inside submitTx, as thrown (midnight-js may wrap it): its class and message reach the app
       const mine = !sent.handed && ownErr ? ownErr.err : undefined;
       // Never handed over (e.g. saving the refused call that landed failed, I5): only this call's own reservation goes, so
       // no other tab waits for a call that has ended (I20, I35: the error says "not sent", an InvariantError stays itself).
-      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }
+      if (!sent.handed && isPreSubmit(entry)) { await journal.remove(key, entry.id).catch(() => {}); await freeCoins(entry.id); await coins.free(); throw mine instanceof InvariantError ? mine : notSent(mine ?? (walletErr && typeof walletErr.err === 'object' && walletErr.err !== null && !wasNotSent(err) ? walletErr.err : err)); }
       if (mine instanceof InvariantError || err instanceof InvariantError) throw mine ?? err; // change nothing more, reconcile() decides from the chain
       // Not handed over, but its 'submitting' entry was written (reading it back failed, say): settled from the chain as a sent one
       sdkFault = { err: mine ?? err };
@@ -3035,7 +3038,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (e.network && e.network !== here) {
       checkSeen(e, shownNow, seenNow, 'discard');
       stillHeld();
-      await journal.remove(key, e.id);
+      await journal.remove(key, e.id); await freeCoins(e.id);
       return done({ key, action: 'discard', entry: entryInfo(e), detail: `written on another network (genesis ${e.network.slice(0, 12)}…)${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
     // I14 (B1): the same genesis, another instance of the network (block 1 differs, or came after the entry's TTL + margin)
@@ -3043,7 +3046,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (elsewhere !== null) {
       checkSeen(e, shownNow, seenNow, 'discard');
       stillHeld();
-      await journal.remove(key, e.id);
+      await journal.remove(key, e.id); await freeCoins(e.id);
       return done({ key, action: 'discard', entry: entryInfo(e), detail: `${elsewhere.replace(/: the network was re-created.*$/, '')}: a re-created network${opts?.reason ? `; reason: ${opts.reason}` : ''}` });
     }
     // ACCEPTANCE-RC3 #1: a refused call that landed: its marker goes when it is told, not as "cannot be settled"
@@ -3147,7 +3150,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     let freed = false;
     for (const end = clock.mono() + LET_GO_MS; !(freed = await letGo()) && clock.mono() < end;) await clock.sleep(10);
     // The call had died before it was cancelled, or could not remove its own entry: it goes here, as any never-sent one
-    if (freed) await withLock(key, async () => { const s = await journal.get(key); if (s?.id === seen.id && s.cancelled) await journal.remove(key, seen.id); }).catch(() => {});
+    if (freed) await withLock(key, async () => { const s = await journal.get(key); if (s?.id === seen.id && s.cancelled) { await journal.remove(key, seen.id); await freeCoins(seen.id); } }).catch(() => {});
     return { cancelled: true, freed, detail: freed ? 'cancelled: nothing of this call was handed over, and nothing will be' : 'cancelled: nothing of this call was handed over, and nothing will be; but the tab or process that runs it has not let go yet, so the next call on this private state is refused until it does (or is closed)' };
   }
 
