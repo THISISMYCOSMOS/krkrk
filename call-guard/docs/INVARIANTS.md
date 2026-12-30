@@ -4175,7 +4175,7 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **형식:** vault의 `importPrivateStates`·`importSigningKeys`가 저장소에 쓰는 모든 이름 k: k가 색인에 올라가고 I371의 줄이 적힘 ⇒ 그 뒤에 값이 써짐. 그래서 어느 쓰기 뒤에서 끊겨도 저장소에 있는 값의 이름은 `list()`·`listSigningKeys()`·`held()`에 있어요. 파일이 안 열리면 아무것도 쓰지 않고 공식 오류가 그대로 나요.
 - **왜:** 이 기기에 처음인 이름은 누가 읽을 때까지 색인에 없었어요. 백업은 색인만 보니까 그 값을 빼고도 "만들었어요"라고 했어요. 브라우저는 저장소의 이름을 훑지 않아서 다시 열어도 그대로였어요.
 - **어떻게:** 이름은 공식 가져오기 자신에게 물어요: 먼저 메모리 저장소에 풀어 보고 그 이름을 읽어요. 그래서 공식 형식이 바뀌어도 따로 맞출 것이 없어요. 대가는 열쇠 만들기 두 번이에요.
-- **지키는 곳:** `vault/vault.ts` `importedInto`·`beforeImport`, `vault/stage.ts`. **검사:** `copies.unit.ts` I750(모든 쓰기 뒤에서 끊음, 이름을 못 훑는 저장소), 이야기 F750; 변이 CD1–CD3.
+- **지키는 곳:** `vault/vault.ts` `importedInto`·`beforeImport`, `vault/stage.ts`. **검사:** `copies.unit.ts` I750(모든 쓰기 뒤에서 끊음, 이름을 못 훑는 저장소), 이야기 F750; 변이 CJ1–CJ3.
 - **남은 틈:** 이름만 색인에 있고 값이 없는 줄이 생길 수 있어요(충돌로 거절된 가져오기). `list()`는 값이 있는 것만 말하므로 드러나지 않아요. 브라우저에서 vault 밖으로 쓴 값은 전처럼 한 번 읽어야 올라가요(V-I19).
 
 ### I751. 백업으로 온 요청은 높이부터 (새로, 0.2.0)
@@ -4183,7 +4183,7 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **형식:** 요청을 만든 기기가 높이 h를 봤음(`JournalEntry.since = h`) ⇒ 그 요청이 백업으로 간 기기도 `ChainReader.observe(ids, { since: h })`로 물어요. 호출, 비공개 상태 없는 호출, 묶음, 단계, 배포, 결제(`Sent.since`), 키 교체(`Next.since`)가 모두 같아요. `guard.open({ since })`는 `phase: 'submitted'`에만 있고, 높이도 시각도 아니면 거절해요.
 - **어느 쪽인지 모를 때:** 더 앞의 것. 두 기기의 배포를 한 기록으로 합칠 때(I380) 높이 둘이면 작은 것, 하나라도 시각이면 있는 시각 가운데 가장 앞선 것이에요(높이와 시각은 견줄 수 없어요).
 - **왜:** 높이를 안 옮겨서 만든 기기의 시계에서 30분 앞부터 찾았어요. 그 시계가 30분 넘게 빠르면 요청이 든 블록보다 뒤에서 찾기 시작해서, 조회가 뒤처진 인덱서에서 "안 들어갔어요"라고 하고 두 번째 것이 나갔어요(I184, I250이 깨짐).
-- **지키는 곳:** `portable/import.ts` `specOf`·`sinceOf`, `src/guard.ts` `open`, `start/transfer.ts`, `start/steps.ts` `another`, `start/authority.ts`. **검사:** `since.unit.ts`, 이야기 F751–F751d(실제로 두 번 들어감); 변이 CD4–CDB.
+- **지키는 곳:** `portable/import.ts` `specOf`·`sinceOf`, `src/guard.ts` `open`, `start/transfer.ts`, `start/steps.ts` `another`, `start/authority.ts`. **검사:** `since.unit.ts`, 이야기 F751–F751d(실제로 두 번 들어감); 변이 CJ4–CJB.
 - **남은 틈:** 높이가 없는 기록(높이를 안 주는 `ChainReader`, 이 규칙 전의 결제와 키 교체)은 전처럼 시각으로 찾아요: 30분 여유([LIMITS](LIMITS.md) 6).
 
 ### I752. 치워 둔 값도 지울 수 있어요 (새로, 0.2.0, 시작 길)
@@ -4191,4 +4191,4 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **형식:** `cg.forgetPutAside({ contractAddress, privateStateId })`가 끝남 ⇒ vault 기록 `closed`와 그 사본에 그 비공개 상태의 값이 없음. 다른 비공개 상태의 것과 지금 저장된 값은 그대로예요.
 - **왜:** START-DETAILS의 "완전히 지우기"를 따라 해도, 갈라진 두 쪽 가운데 안 고른 값과 "확인"으로 닫은 요청의 값(I244)이 이 기기에 남았고, 문서는 그것을 말하지 않았어요.
 - **왜 저절로 안 지우나:** 앱이 실수로 부른 `remove()`는 되돌릴 수 있어야 해요(I84, I356). 그때 이 값들까지 버리면 되돌릴 것이 줄어요.
-- **지키는 곳:** `start/closing.ts` `forget`, START-DETAILS의 `erase`(두 언어). **검사:** `recipes.unit.ts` erase; 변이 CDC, CDD.
+- **지키는 곳:** `start/closing.ts` `forget`, START-DETAILS의 `erase`(두 언어). **검사:** `recipes.unit.ts` erase; 변이 CJC, CJD.
