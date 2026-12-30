@@ -6,7 +6,7 @@
 
 | 길 | 지킴 | 일어날 수 없음 | 안 지킴 | 그중 모르게 잃거나 두 번 되는 것 | 빨강 | 빈칸 |
 |--|--|--|--|--|--|--|
-| 브라우저 시작 길 | 462 | 5 | 9 | 0 | 0 | 0 |
+| 브라우저 시작 길 | 467 | 0 | 9 | 0 | 0 | 0 |
 | Node 길 | 467 | 0 | 9 | 0 | 0 | 0 |
 | 문서·도구·API | 21 | 0 | 0 | 0 | 0 | 1 |
 
@@ -56,7 +56,7 @@
 | 때: 약속한 기다림을 넘김 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 앱: Map·Set·Date 같은 값 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 앱: 비밀번호의 NFC·NFD | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ |
+| 앱: 비밀번호의 NFC·NFD | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 `△!`는 안 지키면서 사람에게도 말하지 않는 칸이에요. 상태를 잃거나 두 번 될 수 있어요.
 
@@ -300,7 +300,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting authority-checking > (its time is over: authority-not-replaced) > ok` | `situations.unit.ts` `[b.key.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `not-sent not-sent again > ok` | `situations.unit.ts` `[b.key.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (opened: authority-replaced) > (the write is refused)` | `situations.unit.ts` `[b.key.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: authority-checking) > ok > (opened: authority-replaced)` | `situations.unit.ts` `[b.key.a-nfc]` |
 
 ### 브라우저 시작 길: 이체
 
@@ -339,7 +339,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking again > (its time is over: did-not-land) > ok` | `situations.unit.ts` `[b.pay.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(throws at once: Error) > ok` | `situations.unit.ts` `[b.pay.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `ok > (written beside it) > ok` | `situations.unit.ts` `[b.pay.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: saved) > already-done saved` | `situations.unit.ts` `[b.pay.a-nfc]` |
 
 ### 브라우저 시작 길: 여러 단계
 
@@ -534,7 +534,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > (did-not-land) > ok` | `situations.more.unit.ts` `[b.recover.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (saved)` | `situations.more.unit.ts` `[b.recover.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (nothing)` | `situations.more.unit.ts` `[b.recover.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: checking) > (saved) > already-done saved > (opened: saved)` | `situations.more.unit.ts` `[b.recover.a-nfc]` |
 
 ### 브라우저 시작 길: 반환값 받기
 
@@ -573,7 +573,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `waiting checking > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `(opened: saved) > (the value is there)` | `situations.more.unit.ts` `[b.result.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(the write is refused) > ok > (the value is there)` | `situations.more.unit.ts` `[b.result.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(opened: checking) > already-done saved > (the value is there) > (opened: saved)` | `situations.more.unit.ts` `[b.result.a-nfc]` |
 
 ### 브라우저 시작 길: 그만두기
 
@@ -612,7 +612,7 @@
 | 때: 약속한 기다림을 넘김 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.t-over]` |
 | 앱: Map·Set·Date 같은 값 | 지킴 | `ok > (row: not-sent-yet) > (opened: nothing) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.a-types]` |
 | 앱: 앱이 상태를 새 값으로 덮어씀 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.more.unit.ts` `[b.cancel.a-over]` |
-| 앱: 비밀번호의 NFC·NFD | 일어날 수 없음 | 이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요 `start/index.ts :: env.password ?? deviceSecret(base)` |  |
+| 앱: 비밀번호의 NFC·NFD | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > (opened: nothing) > ok` | `situations.more.unit.ts` `[b.cancel.a-nfc]` |
 
 ### 브라우저 시작 길: 문서 예시 그대로 돌리기
 
@@ -1485,7 +1485,7 @@
 | `refused-landed` | 거절됐다던 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 다시 보내지 않아도 돼요. |
 | `restore-unfinished` | 복구가 끝까지 되지 않았어요. 잃은 것은 없으니 같은 백업 파일로 한 번 더 복구해 주세요. |
 | `restored` | 백업을 이 기기에 복구했어요. 이제부터 이 기기에서만 써 주세요. 예전 기기에서도 계속 쓰면 두 기기의 데이터가 갈라질 수 있어요. |
-| `saved` | 끊겼던 요청이 체인에 반영됐고, 이 기기에 저장했어요. |
+| `saved` | 앞서 한 요청이 체인에 반영됐고, 이 기기에 저장했어요. |
 | `state-missing` | 이 기기에는 지금 계정으로 저장한 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업(파일이나 복구 코드)으로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요. |
 | `steps-left` | {of}단계 가운데 {done}단계까지 됐어요. 같은 버튼을 다시 누르면 다음 단계부터 이어서 해요. |
 | `storage-full` | 이 기기에 저장할 공간이 모자라요. 이 사이트의 데이터는 지우지 말고, 다른 파일을 지워 공간을 비운 뒤 이 페이지를 새로 고쳐 주세요. |

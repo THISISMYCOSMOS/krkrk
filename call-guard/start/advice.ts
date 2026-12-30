@@ -67,8 +67,8 @@ export type First = 'backup' | 'takeOver' | 'wallet' | 'space' | 'person';
 
 const T: Record<AdviceCode, Record<Lang, string>> = {
   'saved': {
-    ko: '끊겼던 요청이 체인에 반영됐고, 이 기기에 저장했어요.',
-    en: 'An interrupted request reached the chain and is now saved on this device.',
+    ko: '앞서 한 요청이 체인에 반영됐고, 이 기기에 저장했어요.',
+    en: 'A request made earlier reached the chain and is now saved on this device.',
   },
   'not-sent': {
     ko: '이 요청은 체인에 보내지 않았으니 다시 해도 괜찮아요.',
@@ -256,8 +256,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
   },
   // {address}: the contract address, the only part of a deployment that a person needs to see (deploymentAdvice)
   'deployed': {
-    ko: '끊겼던 계약 배포가 끝났고, 계약을 쓰고 관리하는 데 필요한 것(서명 열쇠 등)을 이 기기에 저장했어요. 계약 주소: {address}',
-    en: 'A contract deployment that was interrupted is done, and what you need to use and manage the contract (its signing key and so on) is saved on this device. Contract address: {address}',
+    ko: '앞서 누른 계약 배포가 끝났고, 계약을 쓰고 관리하는 데 필요한 것(서명 열쇠 등)을 이 기기에 저장했어요. 계약 주소: {address}',
+    en: 'A contract deployment started earlier is done, and what you need to use and manage the contract (its signing key and so on) is saved on this device. Contract address: {address}',
   },
   // The words say "a file was made", never "you are backed up": only the person knows whether the file and the code are safe.
   'backup-missing': {
@@ -874,8 +874,8 @@ export const SAY = {
   },
   // I56: requests without private state: nothing of them is kept on this device, so nothing is said to be saved there
   landedPlain: {
-    ko: '끊겼던 요청이 체인에 반영됐어요. 다시 하지 않아도 돼요.',
-    en: 'An interrupted request reached the chain. There is no need to make it again.',
+    ko: '앞서 한 요청이 체인에 반영됐어요. 다시 하지 않아도 돼요.',
+    en: 'A request made earlier reached the chain. There is no need to make it again.',
   },
   refusedLandedPlain: {
     ko: '거절됐다던 요청이 결국 체인에 들어갔어요. 다시 보내지 않아도 돼요.',
@@ -958,8 +958,8 @@ export const SAY = {
     en: 'This payment has already been made. Nothing was sent this time, so it did not go out twice, and there is nothing more to do.',
   },
   payLanded: {
-    ko: '끊겼던 결제가 체인에 들어갔어요. 다시 결제하지 않아도 돼요.',
-    en: 'A payment that was interrupted got onto the chain. There is no need to pay again.',
+    ko: '앞서 한 결제가 체인에 들어갔어요. 다시 결제하지 않아도 돼요.',
+    en: 'A payment made earlier got onto the chain. There is no need to pay again.',
   },
   /** I404 */
   payElsewhere: {
@@ -973,6 +973,11 @@ export const SAY = {
   paySendOn: {
     ko: '결제가 아직 체인에 보이지 않아요. 잠시 기다리거나 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
     en: 'The payment is not on the chain yet. Please wait a little or press the same payment again; the same transaction is sent on, so it does not go out twice.',
+  },
+  /** I663: it came with a backup, and this device has not handed it over: the other one may not have either. */
+  payCarried: {
+    ko: '백업에 있던 결제가 아직 체인에 보이지 않아요. 계속하려면 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
+    en: 'A payment in the backup is not on the chain yet. To go on with it, press the same payment again; the same transaction is sent on, so it does not go out twice.',
   },
   payRefused: {
     ko: '지갑이 잠겨 있거나 보내기를 거절했거나 보내기 직전에 멈춰서, 결제가 아직 체인에 들어가지 않았어요. 계속하려면 지갑을 열고 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니 두 번 나가지 않아요.',
@@ -1058,6 +1063,11 @@ export const SAY = {
   storeWays: {
     ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 지금 계속하려면 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
     en: 'The backup store does not answer. To wait and try again later, just close this. To go on now, type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
+  },
+  /** I662: the store does not answer, and the backup of this device goes on elsewhere: it is ready there. */
+  storeOutElse: {
+    ko: '저장소에 닿지 못해서 백업하는 곳을 바꾸지 않았어요. 지금 백업은 전에 저장한 파일이나 고른 폴더에 그대로 있어요. 저장소에 다시 해 보거나 새 백업 파일을 저장하려면 백업 버튼을 다시 눌러 주세요.',
+    en: 'The app\'s backup store could not be reached, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you chose before. To try the store again, or to save a new backup file, press the backup button again.',
   },
   storeWait: {
     ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
@@ -1747,7 +1757,7 @@ export const stepsAdvice = (c: AdviceContext, what: 'left' | 'other' | 'done' | 
 };
 
 /** What is known of one payment: its settle result. minutes: until its transaction can never land any more. */
-export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number }
+export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number; /** I663: it came with a backup, and this device gave the wallet nothing of it. */ carried?: boolean }
 export const paymentAdvice = (code: AdviceCode, c: AdviceContext, what: keyof typeof SAY, minutes?: number): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
   return { ...a, text: inMinutes(SAY[what][c.lang], minutes ?? 60) };
@@ -1761,7 +1771,7 @@ export function adviceForPayment(d: PaymentFacts, c: AdviceContext): { advice: A
   if (d.reason !== 'invariant') switch (d.outcome) {
     case 'stored': return say('saved', 'payLanded');
     case 'dropped': return say('did-not-land', 'payGone', true);
-    case 'pending': return d.node || d.reason === 'node-refused' ? say('node-refused', 'payNodeRefused', true) : d.refused ? say('wallet-refused', 'payRefused', true) : say('checking', 'paySendOn', true);
+    case 'pending': return d.node || d.reason === 'node-refused' ? say('node-refused', 'payNodeRefused', true) : d.refused ? say('wallet-refused', 'payRefused', true) : say('checking', d.carried ? 'payCarried' : 'paySendOn', true);
     case 'conflict': case 'undecidable': return say('partly-landed', 'payPart');
   }
   return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });

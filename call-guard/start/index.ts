@@ -127,7 +127,7 @@ export interface StartOptions {
   /**
    * Whether a request waits until the backup holds it. Without it (I248): always where the page writes the backup by itself (`backupStore`, a chosen folder): not
    * written, not sent, and the person is asked whether to wait, save a file, or go on without. true: also where the person saves a file by hand, every time.
-   * false: only the first request of a contract, deployments, payments, steps, key replacements; a later one waits 3 seconds and goes (`backup: 'behind'`), and can be lost with the device.
+   * false: only the first request of a contract, deployments, payments, steps, key replacements; a later one waits 4 seconds at most and goes (`backup: 'behind'`), and can be lost with the device.
    */
   strict?: boolean;
   /**
@@ -998,9 +998,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       }
     } catch (error) {
       if (!(error instanceof PendingCallError)) return { ok: false, advice: joinAdvice(error), error };
-      // I554: a time only for what was handed over. What stands at the proof server or the wallet of another tab ends there, or never. Not read: the usual time, as nothing says that it was not sent.
-      const its = await pendingAll().then((l) => l.entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id), () => null), out = its?.filter((e) => e.phase !== 'reserved' && e.phase !== 'built');
-      return { ok: false, advice: out && !out.length ? versionHeld(ctx) : versionWaits(ctx, await minutesOfThese(out ?? [])), error };
+      // I554: a time only for what was handed over, and only when nothing else is in the way (I664). What stands at the proof server or the wallet of another tab ends there, or never. Not read: the usual time, as nothing says that it was not sent.
+      const its = await pendingAll().then((l) => l.entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id), () => null), held = its !== null && (!its.length || its.some((e) => e.phase === 'reserved' || e.phase === 'built'));
+      return { ok: false, advice: held ? versionHeld(ctx) : versionWaits(ctx, await minutesOfThese(its ?? [])), error };
     }
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"

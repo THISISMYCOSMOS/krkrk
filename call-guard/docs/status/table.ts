@@ -22,9 +22,7 @@ export const testOf = (id: string) => { const [p, row, col] = id.split('.'); ret
 const REQUESTS = ['call', 'plain', 'batch', 'deploy', 'key', 'pay', 'steps', 'docs'];
 export interface Never { path: string; rows: string[]; cols: string[]; why: string; at: string }
 /** Cannot happen: why, and the code that says so (a file and a text in it; make.ts looks whether it is still there). */
-export const NEVER: Never[] = [
-  { path: 'b', rows: ['key', 'pay', 'recover', 'result', 'cancel'], cols: ['a-nfc'], why: '이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 "보통 호출", "묶음", "여러 단계", "처음 참여" 줄이 봐요', at: 'start/index.ts :: env.password ?? deviceSecret(base)' },
-];
+export const NEVER: Never[] = [];
 /** The same thing as another cell: what comes after is that cell. */
 export const SAME: Record<string, [string, string]> = {
   'b.docs.a-nfc': ['b.call.a-nfc', '사람이 친 글자를 받는 문서 예시는 `typed-account`이고, 보통 호출 칸이 그 예시를 문서에 있는 그대로 돌려요'],

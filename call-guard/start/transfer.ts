@@ -232,8 +232,8 @@ export function createTransfers(d: TransferDeps) {
         here.add(e.contractAddress); await news((l) => (l.some((x) => x.id === e.id) ? l : [...l, { address: e.contractAddress, id: e.id }]));
       }
       // I319: the page died between writing down that it goes and giving it to the wallet, and the chain was asked: not "checking" until its TTL. The next press takes the same transaction up
-      const never = r.outcome === 'pending' && e !== undefined && await unsentAt(e.contractAddress).catch(() => undefined) === e.id && await alone(r.key, async (lock) => !!lock);
-      out.push(row(r.key, p, r, adviceForPayment(never ? { outcome: 'dropped' } : { ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), minutes: minutesOf(r) }, ctx),
+      const k = r.outcome === 'pending' && e ? await own().catch(() => false as const) : false, never = !!k && k.unsent?.[e!.contractAddress] === e!.id && await alone(r.key, async (lock) => !!lock);
+      out.push(row(r.key, p, r, adviceForPayment(never ? { outcome: 'dropped' } : { ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), ...(k !== false && k?.sent?.[e!.contractAddress] !== e!.id ? { carried: true } : {}), minutes: minutesOf(r) }, ctx),
         r.outcome === 'stored' && r.journal !== 'removed' && e ? () => tell(r.key, e.id) : r.outcome === 'dropped' && e ? async () => { await forget(e.contractAddress); } : e && forPerson(r) ? ends(r.key, e.id) : undefined));
     }
     for (const x of await news()) {

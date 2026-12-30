@@ -55,7 +55,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup` | `'first'` (default): nothing goes before a backup is ready (I161, I162). Every request (also on a contract without private data), deployments, key replacement, `transfer()` and `steps()` wait. `'remind'`: a notice only |
 | `onBackupNeeded(need)` | Required with `'first'`. Once for each press that was stopped for the backup: show `need.advice.text` and a button that calls `setUpBackup()`. In a browser where the file is saved by hand, a deployment, a payment, steps and a key replacement call it right before they are sent, and wait until the file is saved (5 minutes). `need.cancel` is there then: calling it ends the request without sending |
 | `backupStore` | Your app's store `{ get, put, delete? }` ([BACKUP-STORE](BACKUP-STORE.en.md)). Without it: a folder or a file |
-| `strict` | not given: where the page writes the backup itself (a store, a chosen folder) every request goes after the backup holds it. With files saved by hand an ordinary call goes with the file saved before. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments, payments, steps and key replacements wait; others go after 3 seconds (`backup: 'behind'`) |
+| `strict` | not given: where the page writes the backup itself (a store, a chosen folder) every request goes after the backup holds it. With files saved by hand an ordinary call goes with the file saved before. `true`: also stops every time where the person saves a file by hand. `false`: only first requests, deployments, payments, steps and key replacements wait; others go after 4 seconds at most (`backup: 'behind'`) |
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()`. When somebody else pays the fee: [this](START-DETAILS.en.md#when-another-one-pays-the-fee-for-each-request) |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
@@ -86,7 +86,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 
 | `advice.code` | When | `kind` | `sendAgain` |
 |---|---|---|---|
-| `saved` | an interrupted request was settled and saved just now; also when that request is pressed again and stopped once (`status: 'already-done'`, this one was not sent) | `show` | no |
+| `saved` | a request made earlier (it was cut off, or made on another device) was settled and saved just now; also when that request is pressed again and stopped once (`status: 'already-done'`, this one was not sent) | `show` | no |
 | `not-sent` | an error before the hand-over to the node (`wasNotSent`). Also when the proof or a wait took so long that the transaction is nearly past its time limit (I192) | `show` | yes |
 | `contract-refused` | an `assert` of the circuit stopped it (`failed assert`). Nothing was sent, and the same press ends the same way (I142) | `show` | no |
 | `previous-done` | the request pressed first in another tab is over; this tab's press was not sent (only through `onChange`, I141). If what went in there is the same request that was pressed here, `saved` comes instead (`sendAgain: false`, I352) | `show` | yes |

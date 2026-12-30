@@ -1018,9 +1018,10 @@
    "says": "ok > (opened: authority-replaced) > (the write is refused)"
   },
   "b.key.a-nfc": {
-   "status": "never",
-   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.key.a-nfc]",
+   "says": "(opened: authority-checking) > ok > (opened: authority-replaced)"
   },
   "b.pay.cut-before": {
    "status": "kept",
@@ -1221,9 +1222,10 @@
    "says": "ok > (written beside it) > ok"
   },
   "b.pay.a-nfc": {
-   "status": "never",
-   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.unit.ts",
+   "line": "[b.pay.a-nfc]",
+   "says": "(opened: saved) > already-done saved"
   },
   "b.steps.cut-before": {
    "status": "kept",
@@ -2244,9 +2246,10 @@
    "says": "(the write is refused) > ok > (nothing)"
   },
   "b.recover.a-nfc": {
-   "status": "never",
-   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.recover.a-nfc]",
+   "says": "(opened: checking) > (saved) > already-done saved > (opened: saved)"
   },
   "b.result.cut-before": {
    "status": "kept",
@@ -2448,9 +2451,10 @@
    "says": "(the write is refused) > ok > (the value is there)"
   },
   "b.result.a-nfc": {
-   "status": "never",
-   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.result.a-nfc]",
+   "says": "(opened: checking) > already-done saved > (the value is there) > (opened: saved)"
   },
   "b.cancel.cut-before": {
    "status": "kept",
@@ -2656,9 +2660,10 @@
    "says": "(row: not-sent-yet) > not-sent cancelled again > ok"
   },
   "b.cancel.a-nfc": {
-   "status": "never",
-   "why": "이 자리에는 사람이 친 글자가 들어가지 않아요. 키 교체는 새 키를 만들고, 이체는 주소와 금액을 받고(두 형식이 같은 글자예요), 나머지는 요청의 id를 받거나 아무것도 받지 않아요. 브라우저 시작 길에는 앱의 비밀번호를 넣는 자리가 없고 저장소의 비밀은 기기가 만들어요. 친 암호로 계정을 만드는 앱(`typed-account`)이 다시 열렸을 때 같은 계정인지는 \"보통 호출\", \"묶음\", \"여러 단계\", \"처음 참여\" 줄이 봐요",
-   "at": "start/index.ts :: env.password ?? deviceSecret(base)"
+   "status": "kept",
+   "test": "test/situations.more.unit.ts",
+   "line": "[b.cancel.a-nfc]",
+   "says": "(row: not-sent-yet) > not-sent cancelled again > (opened: nothing) > ok"
   },
   "b.docs.cut-before": {
    "status": "kept",
