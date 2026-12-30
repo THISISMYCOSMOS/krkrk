@@ -763,6 +763,19 @@ export const SAY = {
     en: 'An earlier request is still being checked, so no backup file was made. Please try again once the check is done (about {min} minutes at most, until {at}).',
   },
   /** The same, held by a request of this device or one it took over: when that is decided at the latest (I271). */
+  /** I603: the request was handed to nobody: no time ends it. */
+  backupHeldUnsent: {
+    ko: '앞서 누른 요청이 이 페이지나 다른 탭에서 아직 진행되고 있고 아직 보내지 않아서, 백업 파일을 만들지 않았어요. 그쪽에서 끝나기를 기다리거나 취소한 뒤, 또는 그 탭을 닫은 뒤에 다시 해 주세요.',
+    en: 'A request you made before is still under way in this page or in another tab and has not been sent yet, so no backup file was made. Please wait for it to end there, or cancel it there or close that tab, and then try again.',
+  },
+  partialUnsent: {
+    ko: '앞서 누른 요청이 이 페이지나 다른 탭에서 아직 진행되고 있고 아직 보내지 않아서, 그 요청에 걸린 데이터는 이 백업 파일에 없어요. 파일을 저장해 두고, 그 요청이 끝나거나 취소되면 백업 파일을 하나 더 만들어 주세요.',
+    en: 'A request you made before is still under way in this page or in another tab and has not been sent yet, so the data it belongs to is not in this backup file. Save the file, and make another one once that request has ended or was cancelled.',
+  },
+  restoreWaitsUnsent: {
+    ko: '앞서 누른 요청이 이 페이지나 다른 탭에서 아직 진행되고 있고 아직 보내지 않아서, 다 복구하지 않았어요. 그쪽에서 끝나기를 기다리거나 취소한 뒤, 또는 그 탭을 닫은 뒤에 다시 눌러 주세요.',
+    en: 'A request you made before is still under way in this page or in another tab and has not been sent yet, so the backup was not fully restored. Please wait for it to end there, or cancel it there or close that tab, and then press again.',
+  },
   restoreWaits: {
     ko: '이 기기에서 아직 끝나지 않은 요청이 있어서 다 복구하지 않았어요. 길어도 {min}분쯤, {at}까지는 정해지니 그 뒤에 다시 눌러 주세요.',
     en: 'A request on this device is not finished yet, so the backup was not fully restored. It is decided in about {min} minutes at most (until {at}); please press again after that.',

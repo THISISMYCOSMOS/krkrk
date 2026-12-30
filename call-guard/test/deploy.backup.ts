@@ -34,7 +34,7 @@ const payloadOf = async (f: Made1) => openFile(await f.file.text(), f.code);
 for (const lang of ['ko', 'en'] as const) {
   const n = notices(), { io, a, s, m } = await onItsWay({}, { opts: { lang, ...n.opts } }); const f = made(await s.makeBackup());
   const [e] = (await payloadOf(f)).deployments!; assert.deepEqual([e.contractAddress, e.phase === 'submitting' || e.phase === 'submitted', e.txIds, isDeploymentState(e.nextPrivateState), e.req], [m.address, true, [m.tx], true, undefined]);
-  s.stop(); const b = new Device(io), t = await b.open({}, { opts: { lang } }); const r = await t.restoreBackup(f.file, f.code); assert.deepEqual(said(r), [true, 'restored']); assert.ok(r.advice.text.endsWith(NOTE.underWay[lang]), r.advice.text);
+  s.stop(); const b = new Device(io), t = await b.open({}, { opts: { lang } }); const r = await t.restoreBackup(f.file, f.code); assert.deepEqual(said(r), [true, 'restored']); assert.ok(!r.advice.text.includes(NOTE.underWay[lang]) && r.advice.text.includes(SAY.deployCarried[lang]), r.advice.text); // (I602)
   await none(t, m); assert.deepEqual(rows(await t.recover()), [['pending', 'checking', m.address]]); const j = await t.join({ ...SPEC, contractAddress: m.address }); assert.ok(!j.ok); await none(t, m, 'join() invented no key');
   const w = await t.deploy(SPEC); assert.ok(!w.ok && w.status === 'waiting'); assert.equal(sent(io).length, 1, 'nor is there a second contract from the new device');
   block(io); assert.deepEqual(rows(await t.recover()), [['stored', 'deployed', m.address]]); await kept(t, m); const c = await joined(t, m.address); edit(io, (x) => { x.landOnSubmit = true; }); assert.ok((await c.vote('yes')).ok);
@@ -54,7 +54,7 @@ for (const lang of ['ko', 'en'] as const) {
   const io = memoryWorld(), a = new Device(io); let s!: StartSession, during: BackupResult | undefined; const inside = async () => { during = await s.makeBackup(); };
   const sdk = sdkOf(io, {});
   s = await a.open({}, { sdk: { ...sdk, submitTxAsync: async (p: any, o: any) => { await inside(); return sdk.submitTxAsync(p, o); } } as any }); yes(await s.deploy(SPEC)); secrets.push(...a.made);
-  assert.deepEqual(said(during!), [false, 'previous-call-open']); assert.ok(during!.advice.text === inMinutes(SAY.backupHeld.en, 11), during!.advice.text);
+  assert.deepEqual(said(during!), [false, 'previous-call-open']); assert.equal(during!.advice.text, SAY.backupHeldUnsent.en, "I603");
   yes(await s.deploy(SPEC)); const f = made(during!, 'backup-partial'); assert.equal((await payloadOf(f)).deployments, undefined); assert.equal((await payloadOf(f)).contracts.length, 1); s.stop();
   ok('made while one is being proved: no file when there is nothing else, else a file that says what is not in it');
 }

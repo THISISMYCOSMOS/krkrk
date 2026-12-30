@@ -48,7 +48,7 @@ export interface ExportOptions {
   writer?: Writer;
 }
 export interface ExportResult {
-  file: string; backupId: string; carried: number;
+  file: string; backupId: string; /** As the file says it. */ createdAt: string; carried: number;
   /** deployment (I64): the key is one of the journal of deployments: being made right now (nothing sent yet), of another network, or not readable. */
   skipped: Array<{ key: string; reason: 'busy' | 'outside-range' | 'no-scope' | 'unreadable'; deployment?: 'open' | 'other-network' | 'unreadable'; /** I334: the journal did not give it now (a read error): try again. */ retry?: true }>;
   /**
@@ -276,5 +276,5 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   for (const h of deployments.flatMap(leadsTo)) if (!held.some((x) => x.key === h.key)) held.push(h);
   for (const e of requests) held.push(e.refused ? refusedOnly(e) : { key: requestKey(e.id), hashes: [] });
   for (const e of journal) if (e.refused) held.push(refusedOnly(e));
-  return { file: await sealPayload(payload, by), backupId, skipped, carried: journal.length + requests.length, held, open: [...journal, ...deployments, ...requests].map((e) => e.id) };
+  return { file: await sealPayload(payload, by), backupId, createdAt: payload.createdAt, skipped, carried: journal.length + requests.length, held, open: [...journal, ...deployments, ...requests].map((e) => e.id) };
 }
