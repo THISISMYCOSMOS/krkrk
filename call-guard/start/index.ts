@@ -53,6 +53,7 @@ import { createWaits, type Waits } from './waits.ts';
 import { limited } from '../src/chain/limit.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
+import { turnLine } from './turns.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
 import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { fateOf, minutesLeft } from './sides.ts';
@@ -203,7 +204,7 @@ export interface StartEnvironment {
   /** ./node: a program, with nobody at a button: what a few sentences say then. */
   program?: Program;
   /** ./node: runs `then` once the app has the session (default: right after startCallGuard() returned it). I302: `recovered` speaks before onChange. silent: it started without an answer of the network (I301). */
-  handed?: (then: () => void, silent: boolean) => void;
+  handed?: (then: () => void, silent: boolean, /** I760. */ odd: () => Promise<readonly string[]>) => void;
   /** ./node (I722): what a process that ended had told and could not write down (toldBefore), and what this one has told and not written yet (owes, start/soon.ts). */
   toldBefore?: readonly string[]; owes?: (ids: readonly string[], held: boolean) => () => void;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
@@ -212,7 +213,7 @@ export interface StartEnvironment {
   code?: string;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
-  timing?: { /** I274: for all that is read of the network while it starts (10 s), and after how long somebody hears of it (2 s). */ startMs?: number; startSayMs?: number; zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; askMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
+  timing?: { /** I274: for all that is read of the network while it starts (10 s), and after how long somebody hears of it (2 s). */ startMs?: number; startSayMs?: number; zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; askMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; /** I761: how long a program's request waits for one that is at the front of the line (2 min). */ turnMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
 }
 
 /** One open call after recovery, with its one recommendation. */
@@ -512,7 +513,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   // I274: one limit for all that is read of the network before the page is there, and a word when it takes long
   let waiting = false, over = () => {}, go = () => {}; const slow: Recovery = { key: '', outcome: 'offline', detail: 'startCallGuard() is waiting for the indexer', sendAgain: false, advice: { ...show('offline'), text: SAY.startWaits[lang] } };
   const reads = firstReads(env.chain ? limited(env.chain, env.timing?.chainMs) : indexerChain(indexerUri!), { ms: env.timing?.startMs ?? 10_000, sayMs: env.timing?.startSayMs ?? 2_000, wait: () => { waiting = true; try { opts.onChange?.([slow]); } catch { /* an app handler must not stop the start */ } } });
-  const chain = reads.chain; onEnd((refused) => { reads.done(); if (waiting) { waiting = false; if (refused) try { opts.onChange?.([]); } catch { /* as above */ } else over(); } if (!refused) (env.handed ?? ((f) => { setTimeout(f, 0); }))(() => go(), reads.silent()); });
+  const chain = reads.chain; onEnd((refused) => { reads.done(); if (waiting) { waiting = false; if (refused) try { opts.onChange?.([]); } catch { /* as above */ } else over(); } if (!refused) (env.handed ?? ((f) => { setTimeout(f, 0); }))(() => go(), reads.silent(), () => backups.oddNow()); });
   let asides: AsideStore | undefined, where: Aside | null = null;
   /** I245: with a way out where there is no other. */
   const asideOf = (advice: Advice, error: unknown, net?: { stored?: KnownNetwork; now?: KnownNetwork }): StartError => {
@@ -759,7 +760,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, liveness,
     end: closing.end, timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string, press: string) => backups.hold(null, { address, press }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
-  const steps = createSteps({ waits: (key) => waitsOf(key), name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
+  /** I761. */
+  const line = env.program ? turnLine({ limitMs: t.turnMs ?? 120_000, closed: () => ended }) : undefined;
+  const steps = createSteps({ ...(line ? { turn: (address: string, psid: string, id: string) => line.turn(keyOf(address, psid, vault.scope), id) } : {}), waits: (key) => waitsOf(key), name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
     entries: async () => (await journal.list()).entries.filter((e) => !guard.toldOf(e)), settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });
   /** The newest request last: an app that shows one sentence at a time then ends with what became of the last thing that was pressed. */
   const inOrder = (rs: SettleResult[]): SettleResult[] => {
@@ -901,16 +904,17 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const guarded = async (fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string; patches?: boolean }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> => {
     const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId, press.patches) };
     const id = `${slot || of.contractAddress.toLowerCase()} ${of.request.circuitId} ${of.request.text ?? ''}`, at = others.begin(id, slot || id), now = Date.now();
-    try { return await waiting_(slot, press.circuitId, (waits) => guardedNow({ ...at.pressed, now, waits }, { slot, of, id, at }, fn, press, circuits, own), (error) => ({ ok: false, ...adviceForError(error, ctx), error })); } finally { at.end(undefined); /* (stopped by the person: what is left of it is no press any more) */ }
+    const step = steps.inside(), since = line ? step ?? performance.now() : undefined; let leave = () => {}; if (line && slot && step === undefined /* (its step has the turn) */) try { const held = await steps.mayPress(); /* (I345: a step's own function that calls past its contract would wait for itself) */ if (held) throw held; leave = await line.turn(slot, id); } catch (error) { at.end('away'); return lost({ ok: false, ...adviceForError(unsent(error), ctx), error: unsent(error) }); }
+    try { return await waiting_(slot, press.circuitId, (waits) => guardedNow({ ...at.pressed, now, waits }, { slot, of, id, at, since }, fn, press, circuits, own), (error) => ({ ok: false, ...adviceForError(error, ctx), error })); } finally { at.end(undefined); /* (stopped by the person: what is left of it is no press any more) */ leave(); }
   };
   /** Not sent, and the sentence asks for another press: that one is still the same wish. What another tab was told meanwhile about this very request holds it, as if this press had been turned away (I352): it may have failed before it saw that the other tab was at it. */
   const asksOn = (r: { ok: boolean; status?: string; sendAgain?: boolean; advice?: Advice }): boolean => !r.ok && r.status === 'not-sent' && r.sendAgain === true && r.advice?.code !== 'cancelled';
-  const guardedNow = async (pressed: Press, { slot, of, id, at }: { slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string; patches?: boolean }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
+  const guardedNow = async (pressed: Press, { slot, of, id, at, since }: { since?: number; slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string; patches?: boolean }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
     let how: Parameters<Begun['end']>[0], begun = false, stopped = false, tells: unknown; const left = connect.press();
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
-      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId, ...(steps.at(press.contractAddress, press.privateStateId) ? { plain: true as const } : {}) /* (I600: hold() waits for the file that has it) */ } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
+      await backups.gate(slot ? { ...(since === undefined ? {} : { since }), address: press.contractAddress, slot, circuit: press.circuitId, ...(steps.at(press.contractAddress, press.privateStateId) ? { plain: true as const } : {}) /* (I600: hold() waits for the file that has it) */ } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) { how = 'away'; return no; }
       const result = await backups.during(() => { begun = true; return fn(pressed); }); tells = result;
@@ -927,8 +931,10 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       if (said.status === 'already-done') how = 'heard'; else if (asksOn({ ok: false, ...said })) how = 'away';
       if (error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') {
         how = 'away'; if (at.here && of.request.text !== null) { said.advice = { ...said.advice, text: SAY.sameOpen[lang] }; if (error.firstInput) said.advice = noting(said.advice, 'firstInput', ctx); } // I352
+        if (line && !at.here && !error.sameRequest) said.sendAgain = true; // I761: a program has no one who reads "please make this one again". (Should it be the same one after all, its wish began before that one was told, and is held: I352)
         if (!at.beside && !at.over) void Promise.resolve().then(() => waitForOther(slot, id, at, press.contractAddress, press.privateStateId ?? '', of.request));
       }
+      if (line && said.advice.code === 'previous-call-open' && said.advice.kind === 'auto' && error instanceof PendingCallError && error.settled?.sameRequest === false) said.sendAgain = true; // I761: the same, where the one before it is still looked for on the chain
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
       const none = said.advice.code === 'state-missing' && press.privateStateId !== undefined ? await noState(press.contractAddress, press.privateStateId).catch(() => null) : null; if (none) said.advice = none.advice; // I612
       return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : none?.acknowledge ? { acknowledge: none.acknowledge } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
@@ -1097,7 +1103,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const joinedPlain = async (address: string, write = false): Promise<boolean> => { const a = address.toLowerCase().replace(/^0x/, ''); let had = false; await vault.record<string[]>('plain', (c) => { had = !!c?.includes(a); return write && !had ? [a, ...(c ?? [])].slice(0, 500) : undefined; }, { anew: true }); return had; };
   const joinPlain = async (spec: JoinSpec, there?: Promise<void>): Promise<JoinResult> => { const j = await attach(spec, there); if (j.ok) await joinedPlain(spec.contractAddress, true).catch(() => {}); /* (not noted: looked for again next time) */ return j; };
 
-  const stop = () => { ended = true; const said = telling.now(); watch.stop(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
+  const stop = () => { ended = true; const said = telling.now(); watch.stop(); line?.wake(); deploys.stop(); transfers.stop(); authority.stop(); backups.stop(); return said; };
   const session: StartSession = {
     async join(spec, options = {}) {
       const { version, migrate } = options as Partial<VersionOptions>;

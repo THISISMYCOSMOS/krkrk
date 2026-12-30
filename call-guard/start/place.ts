@@ -112,6 +112,8 @@ export type StoreFile = {
   found(): string | undefined;
   /** I293: which files beside this device's the last look could not read ('': none). */
   unread(): string;
+  /** I760: their names. */
+  odd(): readonly string[];
   /** I209: why this store cannot be used at all. */
   unfit(): StoreUnfitError | undefined;
   /** I256: one write at a place of its own, read back and taken away again. Throws when this store does not keep what it is given. */
@@ -128,7 +130,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
   /** The store was asked whether it compares versions. */
   let heeds = false;
   type Seen = { version: string | null | undefined; state: 'on' | 'empty' };
-  let seen: Seen | null = null, other: string | undefined, unread = '', unfit: StoreUnfitError | undefined, /** Counts the writes, as they begin and end. */ turn = 0;
+  let seen: Seen | null = null, other: string | undefined, unread = '', names: string[] = [], unfit: StoreUnfitError | undefined, /** Counts the writes, as they begin and end. */ turn = 0;
   const refuse = (why: string, so?: string) => (unfit = new StoreUnfitError(why, so)), NO_VERSION = 'get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)';
   /** I209, I256: right after the first write at a place, with what is not true any more: a store that compares says no, and what it has is what it was given. is: the version it said. */
   const holds = async (id: string, text: string, is: string | undefined, more = 2): Promise<string> => {
@@ -142,21 +144,21 @@ export function storeFile(d: StoreFileDeps): StoreFile {
     if (unfit) throw unfit; // (for as long as the page is open)
     const began = turn, learn = <T extends Seen | null>(x: T): T => { if (began === turn) seen = x; return x; };
     const { id, there } = await d.noted(); if (id === null) return 'off'; // (there: before the store is asked: what another tab puts there meanwhile was not lost)
-    const x = await at.get(id).catch((e) => { learn(null); throw e; }); if (!x) { unread = ''; if (there && !d.store.apart) { learn(null); return 'gone'; } return learn({ version: null, state: 'empty' }); } // (nobody else takes away a file of this device's own)
+    const x = await at.get(id).catch((e) => { learn(null); throw e; }); if (!x) { unread = ''; names = []; if (there && !d.store.apart) { learn(null); return 'gone'; } return learn({ version: null, state: 'empty' }); } // (nobody else takes away a file of this device's own)
     if (x.version === undefined) throw refuse(NO_VERSION);
-    const { sent, known } = await d.noted(), odd: string[] = []; let mine = '';
+    const { sent, known } = await d.noted(), odd: string[] = [], of: string[] = []; let mine = '';
     if (d.store.apart && x.text === UNREAD) throw new StoreError('the file of this device cannot be read now'); // (I316: not taken for another's, or each try would leave one more file)
     for (const b of [{ text: x.text, name: undefined }, ...x.beside]) {
       const h = await hashOf(b.text); if (b.name === undefined) { if (!b.text && d.store.apart) continue; mine = h; } if (sent.includes(h)) continue;
-      const w = await d.whose(b.text, h, b.name); if (w === 'moved') return look(); if (w === 'unread') odd.push(await hashOf(`${b.name} ${h}`)); if (w === 'other') { learn(null); other = h; return 'other'; }
+      const w = await d.whose(b.text, h, b.name); if (w === 'moved') return look(); if (w === 'unread') { odd.push(await hashOf(`${b.name} ${h}`)); of.push(b.name!); } if (w === 'other') { learn(null); other = h; return 'other'; }
     }
-    unread = odd.join(' '); if (!there && sent.includes(mine)) await d.there();
+    unread = odd.join(' '); names = of; if (!there && sent.includes(mine)) await d.there();
     return learn({ version: x.version, state: mine && known === mine ? 'on' : 'empty' });
   };
   const del = at.delete, ask = async () => { const s = await look(); return typeof s === 'string' ? s : s.state; };
   return {
     ask,
-    again: () => { seen = null; }, found: () => other, unread: () => unread, unfit: () => unfit,
+    again: () => { seen = null; }, found: () => other, unread: () => unread, odd: () => names, unfit: () => unfit,
     async state() { return !seen ? ask() : (await d.noted()).id === null ? 'off' : seen?.state ?? ask(); },
     async write(text, n) {
       const { id } = await d.noted(); if (id === null) return false; if (unfit) throw unfit;

@@ -19,7 +19,7 @@
 //     --quiet                      only the summary line
 // Exit: 0 green; 1 a red or not-run cell (4.1.5) / a mutant without a red cell; 2 only unverified/incomplete cells
 // of an asserted subject (R-6); 3 a report file holds a secret (L6); 4 usage.
-import { mkdirSync, writeFileSync, mkdtempSync, rmSync, appendFileSync } from 'node:fs';
+import { existsSync, realpathSync, mkdirSync, writeFileSync, mkdtempSync, rmSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -225,6 +225,6 @@ export async function main(argv: string[]): Promise<number> {
   } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(new URL(import.meta.url))) {
   main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e) => { console.error(`call-guard lab: ${e?.stack ?? e}`); process.exitCode = 4; });
 }

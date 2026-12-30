@@ -2,7 +2,8 @@
 // First the server by itself, then devices of backup-first.fixture.ts that use it through that client.      node test/backup-store.unit.ts
 import './fast-kdf.ts';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -37,6 +38,9 @@ const ID = 'a'.repeat(52), BOX = (x: unknown) => JSON.stringify({ format: 'call-
   assert.equal((await fetch(at, { method: 'DELETE' })).status, 204); assert.equal((await fetch(at)).status, 404); assert.equal((await fetch(at, { method: 'DELETE' })).status, 204); stop();
   const few = await serve({ perMinute: 5 }); const codes: number[] = []; for (let i = 0; i < 8; i++) codes.push((await fetch(`${few.url}/backup/${ID}`, { headers: { 'X-Forwarded-For': `10.0.0.${i}` } })).status); assert.deepEqual(codes, [404, 404, 404, 404, 404, 429, 429, 429], 'a header does not make another address'); few.stop();
   const behind = await serve({ perMinute: 1, proxied: true }); assert.deepEqual(await Promise.all(['1.1.1.1, 10.0.0.1', '1.1.1.1, 10.0.0.2'].map((x) => fetch(`${behind.url}/backup/${ID}`, { headers: { 'X-Forwarded-For': x } }).then((r) => r.status))), [404, 404]); behind.stop(); for (const f of readdirSync(dir)) rmSync(path.join(dir, f));
+  { // started through a symlink it ended at once, with 0 and without a word; imported, it starts nothing
+    const run = (f: string, ...more: string[]) => new Promise<string>((r) => { const c = spawn(process.execPath, [...more, f], { env: { ...process.env, PORT: '0', DIR: path.join(dir, 'x') }, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; c.stdout.on('data', (d) => { out += d; c.kill(); }); c.on('close', () => r(out)); }), real = path.join(HERE, '../examples/backup-store.mjs'), link = path.join(dir, 'link.mjs'); symlinkSync(real, link);
+    for (const f of [real, link]) assert.match(await run(f), /^backup store: /, f); assert.match(await run(link, '--preserve-symlinks-main'), /^backup store: /); const imports = path.join(dir, 'imports.mjs'); writeFileSync(imports, `import ${JSON.stringify(real)};`); assert.equal(await run(imports), ''); for (const f of readdirSync(dir)) rmSync(path.join(dir, f), { recursive: true }); }
   ok(`the server (${lines} lines): a write with another version, or without one, changes nothing, also 12 at once (20 rounds); ids of one shape, no list, size and rate limits, delete`);
 }
 

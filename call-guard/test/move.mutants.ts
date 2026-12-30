@@ -84,7 +84,7 @@ const MUTATIONS: Mutation[] = [
   one('M41', 'I187', "다른 일의 호출을 이 단계로 셈", S,
     "if (!run) mine.push(callOf(me, e.id)); else if", "if (true) mine.push(callOf(me, e.id)); else if"),
   one('M42', 'I187', "같은 순간의 똑같은 호출을 가르지 않음", S,
-    "if (other) return stop(", "if (false) return stop("),
+    "if (other) return { ...stop(", "if (false) return { ...stop("),
   one('M43', 'I187', "다른 요청이 끝난 것을 이 단계로 셈", S,
     "run.going.find((g) => about(s.entry!, g)); if (!by)", "(run.going.find((g) => about(s.entry!, g)) ?? { id: s.entry!.id } as Call); if (!by)"),
   one('M44', 'I188', "아직 들어갈 수 있는 단계를 다시 부름", S,

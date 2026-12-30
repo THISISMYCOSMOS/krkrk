@@ -395,14 +395,14 @@ export function createBackups(d: BackupDeps) {
   /** Only of a program: a person who comes back to a page is asked anew (I273). */
   const hear = async (what: string) => { if (ctx.program) await keep((k) => (k.heard?.includes(what) ? undefined : { ...k, heard: [what, ...(k.heard ?? [])].slice(0, 8) })).catch(() => { /* asked once more, then */ }); };
   /** I555: what node.ts gets ready by itself is nobody's answer: it neither counts as one for the next process nor is one. */
-  let itself = false;
+  let itself = false, /** I760: what such a start goes on from although a person would have been asked first: said there, and the first request stops for it. */ goesOn: ((what: 'left') => void) | undefined;
   const hearNow = async (what: string) => { if (!itself) await hear(what); }, heardBefore = async (what: string) => !!ctx.program && !itself && !!(await read())?.heard?.includes(what);
   const heardGone = async () => { warned = 'gone'; await hear('gone'); };
   /** What this page has told: only after it does a press go on from this device's data although another device may have gone on with it. */
   let warned: Kept['other'];
   /** I273, I293: what a person is asked once: what this page has told of, and what a press answered: it began after the person was told, so it was not one of two at once. */
-  const toldOf = new Set<string>(), answered = new Set<string>();
-  const askOnce = async (what: string | undefined, s: () => Say, done: (k: Kept) => Kept | undefined) => { if (!what) return; if (!answered.has(what) && (toldOf.has(what) || !(await read())?.heard?.includes(what)) /* (heard in a process before this one: answered) */) { toldOf.add(what); await hear(what); throw stop(s(), false); } await keep(done); };
+  const toldOf = new Map<string, /** When. */ number>(), answered = new Set<string>();
+  const askOnce = async (what: string | undefined, s: () => Say, done: (k: Kept) => Kept | undefined) => { if (!what) return; if (!answered.has(what) && (toldOf.has(what) || !(await read())?.heard?.includes(what)) /* (heard in a process before this one: answered) */) { if (!toldOf.has(what)) toldOf.set(what, performance.now()); await hear(what); throw stop(s(), false); } await keep(done); };
   const UNREAD: Say = { code: 'backup-gap', what: 'unreadBeside' };
   /** For such a press: the first one only says what it means. null: go on. lost: the backup of the other device is not in the store any more. */
   const warn = async (k: Kept | null | undefined, lost = false): Promise<Say | null> => {
@@ -609,10 +609,10 @@ export function createBackups(d: BackupDeps) {
    * I161: at a press, before anything is built or the wallet asked. A request that is open there is never stopped here: this press may be
    * the one that settles it or sends it on, or hears that it landed (what it would send anew, hold() stops). Throws BackupFirstError.
    */
-  async function gate(at: { address?: string; slot?: string; circuit?: string; deploy?: true; /** As for sure(). */ plain?: true; /** Whether it is open, for what is in neither journal (a payment). */ open?: () => Promise<boolean>; /** The same press came by before: it is not asked for the permission twice. */ again?: true }): Promise<void> {
+  async function gate(at: { address?: string; slot?: string; circuit?: string; deploy?: true; /** As for sure(). */ plain?: true; /** Whether it is open, for what is in neither journal (a payment). */ open?: () => Promise<boolean>; /** The same press came by before: it is not asked for the permission twice. */ again?: true; /** I761: when it was pressed (performance.now()), where it waited for its turn since: what was told meanwhile it did not know of. */ since?: number }): Promise<void> {
     if (!d.first) return;
     const k = await read(), why = await notReady(at.address, !!at.deploy || !!at.plain, k);
-    if (!at.again) for (const x of toldOf) answered.add(x); // I273
+    if (!at.again) for (const [x, when] of toldOf) if (at.since === undefined || when < at.since) answered.add(x); // I273
     // the permission of the folder ends with the last tab of the site: this press may ask for it (a "no" does not stop the request here)
     if (!why && !at.again && d.auto && k?.place === 'window' && await within(d.auto.state(), () => 'off' as const).catch(() => 'off') === 'paused') await within(d.auto.ask().catch(() => {}), () => {}, d.askMs ?? 60_000);
     if (!why) { if (asks(k).length) askNow(k); return; }
@@ -760,7 +760,7 @@ export function createBackups(d: BackupDeps) {
 
   let setting: Promise<SetUpResult> | null = null;
   /** One at a time: a button that is pressed twice opens one window. */
-  const setUpBackup = (o: { with?: BackupPlace; /** @internal ./node (I555) */ itself?: true } & BackupScreen = {}): Promise<SetUpResult> => setting ??= (itself = !!o.itself, through(o)).finally(() => { setting = null; itself = false; told = '\0'; look(); });
+  const setUpBackup = (o: { with?: BackupPlace; /** @internal ./node (I555, I760) */ itself?: (what: 'left') => void } & BackupScreen = {}): Promise<SetUpResult> => setting ??= (itself = !!o.itself, goesOn = o.itself, through(o)).finally(() => { setting = null; itself = false; goesOn = undefined; told = '\0'; look(); });
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
   async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
     const from = offs, w = atHand, kept = await read().catch(() => null), { other } = kept ?? {}; let b = await setUp(o, o.ask ? null : 'here', from);
@@ -849,6 +849,12 @@ export function createBackups(d: BackupDeps) {
   }
   /** What is kept, after the store was asked once more when there is a reason to (not reached: what is known has to do). */
   async function known(ms = FILE_MS): Promise<Kept | null> { const k = await read(); if (asks(k).length && (!k!.other || k!.other === 'gone')) await within(askAll(k), () => null, performance.now() - dark < 300_000 ? Math.min(ms, 1_000) : ms).catch(() => null); return read(); }
+
+  /** I760: the files beside this device's that nobody could read, as the place is now, while no request was stopped for them yet. Nothing where this device does not go on, or the place does not answer. */
+  async function oddNow(): Promise<readonly string[]> {
+    const k = await read(), f = target(k); if (!f || k?.place !== 'store' || k.other || !stores.store!.apart) return [];
+    await within(askStore(), () => null).catch(() => null); return f.unread() && f.unread() !== (await read())?.noted ? f.odd() : [];
+  }
 
   let group: number | null = null, wrong = 0;
   /** I165: which part of the hidden code to ask for: one of its first six groups, another one each time. The seventh only checks the others, so who wrote down that one has nothing. */
@@ -1057,10 +1063,10 @@ export function createBackups(d: BackupDeps) {
     if (!there && await olderIn(at, code, keys)) { await letGo(); return no(OLDER); }
     if (!there) { const k = mine && isThere(mine) && !folder_ ? await known() : null; await letGo(); return no(k?.other ? elsewhere(k)! : { code: 'backup-not-found', ...(folder_ ? { what: 'notInFolder' as const } : {}) }); }
     if (!there.all.length) { await letGo(); const { why } = (there.error ?? {}) as { why?: string }; return no(why === 'older' ? OLDER : why === 'newer' ? { code: 'app-outdated', what: 'newerFile' } : { code: 'backup-unreadable', what: folder_ ? 'folderUnread' : 'storeDamaged' }, there.error); }
-    if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread) && !await heardBefore(there.unread)) { toldOf.add(there.unread); await hearNow(there.unread); return no(UNREAD); }
+    if (there.unread && !itself /* (I760: nobody is there to ask. It goes on from what can be read; node.ts says so, and the first request stops for it: nearly()) */ && there.unread !== had?.noted && !toldOf.has(there.unread) && !await heardBefore(there.unread)) { toldOf.set(there.unread, performance.now()); await hearNow(there.unread); return no(UNREAD); }
     const { text, hash, writer: w } = newest(fresh.length ? fresh : there.all);
-    if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile && !await heardBefore(`left ${hash}`)) { toldLeft = text; await hearNow(`left ${hash}`); return no({ code: 'backup-older', what: 'leftBehind' }); }
-    const choice = toldParted, r = await restore(text, code, side, keys, { ...w, hash, at, ...(there.unread ? { noted: there.unread } : {}) }); if (!r.ok) return r;
+    if (w.left && w.device !== mine?.device && toldLeft !== text && !hadFile && !await heardBefore(`left ${hash}`)) if (goesOn) goesOn('left'); /* (the first request stops for that one too: `gap`) */ else { toldLeft = text; await hearNow(`left ${hash}`); return no({ code: 'backup-older', what: 'leftBehind' }); }
+    const choice = toldParted, r = await restore(text, code, side, keys, { ...w, hash, at, ...(there.unread && !itself ? { noted: there.unread } : {}) }); if (!r.ok) return r;
     await noteBeside(); fileAt(at)!.again(); await written(at); told = '\0'; look();
     // the other device wrote while this one read (as a request of it ended), or there is one more in the folder: what it wrote is taken as well, and the answer the person gave of the two stands
     const came = (x: RestoreResult) => !!x.report?.rows.some((y) => y.changed && !isKey(y));
@@ -1198,7 +1204,7 @@ export function createBackups(d: BackupDeps) {
   return {
     letGo, /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
     makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
-    setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
+    setUpBackup, oddNow, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
 /** For takeOver(): '' when there is none. */
     /** null: this device has no code. Thrown (I335): it cannot be read now. */
     code: async (): Promise<string | null> => (await read())?.code ?? null,
