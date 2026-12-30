@@ -78,7 +78,7 @@ test('I640 not known to be other input: nothing is said. An argument that no tex
 test('I640 a deployment that landed unheard, pressed again with other arguments: the address is of the one before, and that is said', async () => {
   for (const [n, yes] of [[2, true], [1, false]] as const) {
     const a = await open(), spec = (k: number): any => ({ ...DEPLOY, privateStateId: 'owner', args: [k] }); await cut(a.p, () => a.p.s.deploy(spec(1))); const b = await open(a.w, await a.w.again(a.p)), r: any = await b.p.s.deploy(spec(n)); assert.equal(r.status, 'already-done', codeOf(r)); assert.ok(r.contractAddress);
-    assert.equal(/(바꾼 값은 들어 있지 않아요|what you changed this time is not in it)/.test(r.advice.text), yes, r.advice.text); a.w.stop();
+    assert.equal(/(바꾼 값이 있으면 들어 있지 않아요|if you changed something this time, that is not in it)/.test(r.advice.text), yes, r.advice.text); a.w.stop();
   }
 });
 void block;
