@@ -130,3 +130,18 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
   assert.notEqual(await tag('tag-a', 'wrong password here'), one); assert.notEqual(await tag('tag-b', 'correct horse battery'), one);
   console.log('ok I56 tag(): same after reopening; another text, password or database gives another name');
 }
+{ // I671: a salt that was gone: every tab and a later page say so of what was there then, and of nothing else; the warning names what was kept; a salt that could not be put back is none
+  const warns: string[] = [], hear = (w: Error) => { warns.push(w.message); }; process.on('warning', hear); const tick = () => new Promise((r) => setTimeout(r, 20)), k = (id: string) => keyOf('c', id), entry = (ps: string) => ({ ...e, key: k(ps), privateStateId: ps });
+  const at = (name: string, f: (meta: IDBObjectStore, entries: IDBObjectStore) => void) => new Promise<void>((ok, bad) => { const r = indexedDB.open(name, 1); r.onsuccess = () => { const t = r.result.transaction(['meta', 'entries'], 'readwrite'); f(t.objectStore('meta'), t.objectStore('entries')); t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = () => bad(t.error); }; });
+  const PW = 'correct horse battery', why = async (j: IndexedDbJournalStore, ps: string) => j.get(k(ps)).then(() => 'read', (x: Error) => (/salt was gone/.test(x.message) ? 'salt' : 'other'));
+  for (const [name, salt, says] of [['gone', undefined, /Nothing was in its place/], ['junk', 'junk', /kept beside it as "salt\.damaged"/], ['again', 'junk2', /kept beside it as "salt\.damaged\.2"/]] as const) {
+    const db = `lost-${name}`; if (name === 'again') { await new IndexedDbJournalStore(db, PW).list(); await at(db, (m) => { m.put('junk1', 'salt'); }); await new IndexedDbJournalStore(db, PW).list(); }
+    await new IndexedDbJournalStore(db, PW).create(entry('old')); await at(db, (m) => { m.delete('salt'); if (salt) m.put(salt, 'salt'); }); warns.length = 0; const [t1, t2] = [new IndexedDbJournalStore(db, PW), new IndexedDbJournalStore(db, PW)];
+    assert.deepEqual([await why(t1, 'old'), await why(t2, 'old')], ['salt', 'salt'], name); await tick(); assert.equal(warns.length, 1); assert.match(warns[0], says);
+    await t1.create(entry('new')); assert.equal(await why(t2, 'new'), 'read'); await at(db, (_, os) => { os.put('damaged', k('new')); }); const t3 = new IndexedDbJournalStore(db, PW); assert.deepEqual([await why(t3, 'old'), await why(t3, 'new'), await why(t1, 'new')], ['salt', 'other', 'other'], name);
+  }
+  const db = 'lost-abort'; await new IndexedDbJournalStore(db, PW).create(entry('old')); await at(db, (m) => { m.put('ab'.repeat(31), 'salt'); }); const P = (globalThis as any).IDBObjectStore.prototype, put = P.put; let once = true;
+  P.put = function (v: unknown, key: unknown) { const r = put.call(this, v, key); if (once && key === 'salt') { once = false; queueMicrotask(() => this.transaction.abort()); } return r; };
+  try { await assert.rejects(new IndexedDbJournalStore(db, PW).create(entry('new')), /could not store its salt/); } finally { P.put = put; } process.off('warning', hear);
+  console.log('ok I671: entries whose salt was gone are told so in every tab and after a reload, later ones are not; the warning names what is kept; no key is made from a damaged salt');
+}

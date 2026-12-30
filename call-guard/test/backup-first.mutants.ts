@@ -91,7 +91,7 @@ const MUTATIONS: Mutation[] = [
   one('F63', 'I162', "단계의 결과가 백업이 밀렸다고 말하지 않음", S, "return r.ok && last?.backup ? { ...r, backup: last.backup } : r;", "return r;"),
   // a request waits for its envelope unless the app says strict: false (I248, I249)
   one('F65', 'I248', "저장소가 없어도 지갑에 먼저 물음", B, "must = itself && (d.strict !== false || !!at.deploy || none);", "must = itself && (!!d.strict || !!at.deploy || none);"),
-  one('F66', 'I248', "저장소가 답하지 않으면 다른 길을 묻지 않음", B, "return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;", "return b;"),
+  one('F66', 'I248', "저장소가 답하지 않으면 다른 길을 묻지 않음", B, "return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o, elsewhere) : b;", "return b;"),
   one('F67', 'I248', "저장소가 돌아와도 '백업 없이'가 끝나지 않음", B, "...(c.confirmed && c.place ? ['without' as const] : [])", ""),
   one('F68', 'I248', "코드를 확인하지 않은 사람의 '백업 없이'를 끝냄", B, "...(c.confirmed && c.place ? ['without' as const] : [])", "...(c.place ? ['without' as const] : [])"),
   one('F69', 'I248', "멈춘 요청에 백업 버튼이 없음", B, "notes: ['otherWay'] });", "notes: ['otherWay'] }, false);"),

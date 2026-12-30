@@ -15,6 +15,10 @@ export const PROGRAM: Program = {
     ko: '저장소에 이 컴퓨터의 백업이 없어서 여기서는 보내지 않아요. 그동안 다른 컴퓨터에서 이어 썼다면 그쪽을 쓰세요. 아니라면 cg.setUpBackup()을 불러 다시 올리세요. 같은 말을 한 번 더 하면 한 번 더 부르세요.',
     en: 'There is no backup of this machine in the store, so nothing is sent from here. If another machine has gone on meanwhile, use that one. If not, call cg.setUpBackup() to put it there again; if that answers with this same sentence, call it once more.',
   },
+  storeOutElse: {
+    ko: '저장소에 닿지 못해서 백업하는 곳을 바꾸지 않았어요. 지금 백업은 전에 저장한 파일이나 정해 둔 폴더에 그대로 있어요. 저장소에 다시 해 보거나 새 백업 파일을 저장하려면 cg.setUpBackup()을 다시 부르세요.',
+    en: 'The backup store could not be reached, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you set before. To try the store again, or to save a new backup file, call cg.setUpBackup() again.',
+  },
   otherDevice: {
     ko: '다른 컴퓨터에서 이어 쓰고 있어서 여기서는 보내지 않아요. 여기서 이어 쓰려면 cg.takeOver()를 한 번 부르세요. 그 뒤로는 다른 쪽이 멈춰요.',
     en: 'Another machine goes on with this data, so nothing is sent from here. To go on here, call cg.takeOver() once. From then on the other one stops.',

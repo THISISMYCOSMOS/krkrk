@@ -36,7 +36,25 @@ const MUTATIONS: Mutation[] = [
   one('UC3', 'I651', 'wallet-window.unit', "참여한 손잡이에 앱의 지갑을 그대로 줌", X,
     "{ ...providers, walletProvider: lined().wallet /* I651", "{ ...providers /* I651"),
   one('UC4', 'I652', 'shapes.unit I652', "가드가 보낸 것을 앱이 보낸 것으로 적음", X,
-    "if (!ours.has(a[0])) sentByApp = true;", "sentByApp = true;"),
+    "if (!isOurs(a[0])) sentByApp = true;", "sentByApp = true;"),
+  one('VF1', 'I670', 'copies.unit', "끝난 페이지의 가져오기가 덮은 값을 다른 탭이 안 챙김", V,
+    "if (!kept) { const c = await askCopy(copyKey(slot));", "if (false) { const c = await askCopy(copyKey(slot));"),
+  one('VF2', 'I671', 'idb.unit', "소금이 없어진 항목을 새 소금을 만든 탭만 앎", 'src/journal/indexeddb.ts',
+    "if (lost.length) m.put({ salt, keys: lost }, LOST);", ""),
+  one('VF3', 'I671', 'idb.unit', "상한 소금으로 열쇠를 만듦", 'src/journal/indexeddb.ts',
+    "if (!isSalt(salt)) throw", "if (salt === undefined) throw"),
+  one('VF4', 'I672', 'nohold.unit', "자기 거래를 보낸 누름에 앞 누름의 값이 나갔다고 함", 'src/guard.ts',
+    "past.earlier?.firstInput && !(x instanceof Error)", "false && !(x instanceof Error)"),
+  one('VF5', 'I673', 'earlier.unit', "파일로 된 백업이 있는데 '백업 없이'로 바꿈", 'start/backup.ts',
+    "typed === '2' && !elsewhere ?", "typed === '2' ?"),
+  one('VF6', 'I674', 'shapes.unit I652', "앱이 감싼 가드의 거래를 앱의 것으로 봄", X,
+    "const b = bytesOf(tx); return b === undefined || [...ours].some((x) => bytesOf(x) === b);", "return false;"),
+  one('VF7', 'I675', 'first-read.unit I675', "열쇠가 틀린 서버를 끝없이 다시 물음", 'start/advice.ts',
+    "reached(whyOf(err)) && turnedAway(err) ?", "false ?"),
+  one('VF8', 'I676', 'firstinput.unit I676', "앞서 끝난 단계에 바꾼 값을 넣어도 말 안 함", 'start/steps.ts',
+    "?? (been ? doneBefore() : undefined)", ""),
+  one('VF9', 'I677', 'docs.run.unit', "저절로 붙은 소식이 복구의 문장을 지움", 'docs/START.md',
+    "if (next.ok ? n === said : m === said && next.advice.kind !== 'auto')", "if (next.ok || next.advice.kind !== 'auto')"),
   one('OA1', 'I610', 'otheraccount.unit I610', "다른 지갑 계정의 데이터가 있어도 없다고 말함", X,
     "if (error instanceof VaultStateMissingError && await accounts.has(", "if (false && await accounts.has("),
   one('OA2', 'I610', 'otheraccount.unit I610', "다른 계약이나 다른 id의 줄도 이 자리의 것으로 봄", 'start/otheraccount.ts',
@@ -161,7 +179,7 @@ const MUTATIONS: Mutation[] = [
   one('W9', 'I235', 'values.unit hand', "실수 배열을 바이트로 견줌", K,
     "return `${VIEWS.get(Object.getPrototypeOf(x))!.name}(${itemsOf(x)})`;", "return `${VIEWS.get(Object.getPrototypeOf(x))!.name}(${toHex(new Uint8Array(x.buffer, x.byteOffset, x.byteLength))})`;"),
   // ---- I630, I631: opened while the network cannot be reached
-  one('UA1', 'I630', 'first-read.unit, docs.run.unit', "연결이 없어 끝난 join()이 다시 'show'", 'start/advice.ts', "(reached(whyOf(err)) ? saying(", "(false ? saying("),
+  one('UA1', 'I630', 'first-read.unit, docs.run.unit', "연결이 없어 끝난 join()이 다시 'show'", 'start/advice.ts', ": reached(whyOf(err)) ? saying(", ": false ? saying("),
   one('UA2', 'I630', 'docs.run.unit', "다시 붙기가 그사이 끝난 복구를 덮음", 'docs/START.md', "if (voting !== j) return;", ""),
   one('UA3', 'I631', 'first-read.unit', "요청이 아닌 것에도 '아무것도 보내지 않았어요'", 'start/advice.ts', "  if (reached(why)) return", "  if (false) return"),
   one('UA4', 'I630', 'first-read.unit', "저장 전의 joinAsNew()가 저절로 이어진다고 말함", X, "(asNew ? adviceForFailure", "(false ? adviceForFailure"),
@@ -176,7 +194,7 @@ const out: string[] = [];
 const say = (s = '') => { out.push(s); console.log(s); };
 function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
 
-const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/START-NODE.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md', 'README.md', 'README.en.md', 'docs/status', 'examples'];
+const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/START-NODE.md', 'docs/START-NODE.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md', 'README.md', 'README.en.md', 'docs/status', 'examples'];
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-given-mutants-'));
   if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });

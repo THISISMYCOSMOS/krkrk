@@ -43,7 +43,7 @@ const M: [id: string, what: string, file: string, from: string, to: string, more
   ['UD1', 'a payment is another one when its name is typed in the other form (I660)', 'start/transfer.ts', 'spellings(paymentId).map(', '[paymentId].map('],
   ['UD2', 'the text of an argument counts in the form it was typed in (I660)', 'src/core/request.ts', "const NFC: Form = (s) => s.normalize('NFC'), NFD: Form = (s) => s.normalize('NFD')", 'const NFC: Form = (s) => s, NFD: Form = (s) => s'],
   ['UD3', 'a request that is over is called interrupted (I661)', A, 'A request made earlier reached the chain and is now saved', 'An interrupted request reached the chain and is now saved', [], EARLIER],
-  ['UD4', 'the store is down, and a backup that is a file is called not ready (I662)', 'start/backup.ts', "((kept.place === 'hand' && kept.holds) || kept.place === 'window')", 'Date.now() < 0', [], EARLIER],
+  ['UD4', 'the store is down, and a backup that is a file is called not ready (I662)', 'start/backup.ts', "((kept.place === 'hand' && !!kept.holds) || kept.place === 'window')", 'Date.now() < 0', [], EARLIER],
   ['UD5', 'a payment that came with a backup is waited for (I663)', 'start/transfer.ts', '? { carried: true } : {}', '? {} : {}', [], EARLIER],
   ['UD6', 'a time is promised while a request that nobody has yet is in the way too (I664)', S, "its.some((e) => e.phase === 'reserved' || e.phase === 'built')", "its.every((e) => e.phase === 'reserved' || e.phase === 'built')", [], EARLIER],
   ['UD7', 'strict: false waits longer than START says (I665)', 'start/backup.ts', 'LATER_MS = d.laterMs ?? 3_000', 'LATER_MS = d.laterMs ?? 4_000', [], EARLIER],

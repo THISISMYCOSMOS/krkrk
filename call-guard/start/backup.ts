@@ -759,8 +759,8 @@ export function createBackups(d: BackupDeps) {
     const from = offs, w = atHand, kept = await read().catch(() => null), { other } = kept ?? {}; let b = await setUp(o, o.ask ? null : 'here', from);
     // I271: this device and the backup are apart: the person says which one goes on. Asked again when either of them changed meanwhile
     while (!b.ok && b.advice.code === 'backup-parted' && o.ask) { const typed = numberOf(await o.ask(say({ code: 'backup-parted', what: 'whichSide' }).text) ?? ''); if (typed !== '1' && typed !== '2') return b; b = await setUp(o, typed === '1' ? 'here' : 'backup'); }
-    if (!b.ok && b.advice.code === 'backup-store-unreachable' && kept?.confirmed && !kept.without && !other && ((kept.place === 'hand' && kept.holds) || kept.place === 'window')) b = { ...b, advice: say({ code: 'backup-store-unreachable', what: 'storeOutElse' }) }; // I662
-    if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;
+    const elsewhere = !b.ok && b.advice.code === 'backup-store-unreachable' && !!kept?.confirmed && !kept.without && !other && ((kept.place === 'hand' && !!kept.holds) || kept.place === 'window'); if (!b.ok && elsewhere) b = { ...b, advice: say({ code: 'backup-store-unreachable', what: 'storeOutElse' }) }; // I662
+    if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o, elsewhere) : b;
     if (b.how === 'file' && b.file) await o.saveFile?.(b.file);
     if (w) given(b.how === 'store' || b.how === 'window' ? 'moved' : w.b); // I205
     if (b.confirmed && !w && !other) await o.showCode?.(b.code, say({ code: 'backup-ready', what: 'codeShown' }).text); // (not where the press did something else, whose sentence is the news: a request that waited for its file goes, or this device goes on)
@@ -776,10 +776,10 @@ export function createBackups(d: BackupDeps) {
   let dark = -Infinity;
   const numberOf = (typed: string) => typed.normalize('NFKC').replace(/\D/g, '');
   /** I248: the store does not answer, and no request goes without it: the same screen offers what else there is. Anything but the two numbers changes nothing. */
-  async function wayOn(b: Extract<SetUpResult, { ok: false }>, o: BackupScreen): Promise<SetUpResult> {
+  async function wayOn(b: Extract<SetUpResult, { ok: false }>, o: BackupScreen, /** I673: this device has a backup elsewhere: that one is not given up here. */ elsewhere = false): Promise<SetUpResult> {
     dark = performance.now(); const typed = numberOf(await o.ask!(say({ code: 'backup-store-unreachable', what: o.saveFile ? 'storeWays' : 'storeWait' }).text) ?? '');
     if (typed === '1' && o.saveFile) return through({ ...o, with: 'file' });
-    return typed === '2' ? { ok: false, advice: await continueWithout() } : b;
+    return typed === '2' && !elsewhere ? { ok: false, advice: await continueWithout() } : b;
   }
   /** I255: a sheet that never says how it ended does not keep the button for ever: the app is given the file then. */
   const shared = async (file: File) => (d.share ? within(d.share.send(file), () => 'no' as const, d.handMs ?? 300_000) : 'no' as const);

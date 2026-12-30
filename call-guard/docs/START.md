@@ -21,35 +21,35 @@
 
 ```ts
 import { startCallGuard } from '@proof-kit/call-guard/start';
-let joined = false, sending = false, checking = false;
+let joined = false, sending = false, checking = false, said = 0; const say = (text: string, ok?: () => unknown) => { said++; show(text, ok); }; // show는 앱의 것. 몇 번째 문장인지 세요
 const button = () => { sendButton.disabled = !joined || sending || checking; }; // 보내는 동안, 확인 중일 때, 못 붙었을 때만 꺼요
 const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri: INDEXER_GRAPHQL_URL, onBackup: (a) => backupNotice(a?.text),
-  onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않아요. 문장 옆 버튼이 백업을 준비해요
-  onChange: async (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과는 하나에 한 번만 와요. "아직 안 보냈어요"(cancel이 있는 줄)는 결과가 아니라서 끝날 때까지 매번 와요
+  onBackupNeeded: (need) => say(need.advice.text, onBackupButton), // 백업이 없으면 첫 요청을 보내지 않아요. 문장 옆 버튼이 백업을 준비해요
+  onChange: async (rs) => { for (const r of rs) if (r.advice.kind === 'show') say(r.advice.text, r.acknowledge); // 기다리라던 요청의 결과는 하나에 한 번만 와요. "아직 안 보냈어요"(cancel이 있는 줄)는 결과가 아니라서 끝날 때까지 매번 와요
     cancelButton.onclick = rs.find((r) => r.cancel)?.cancel ?? null; cancelButton.hidden = !cancelButton.onclick; // 아직 안 보낸 요청이 오래 걸릴 때만 보여요
     checking = rs.some((r) => r.advice.kind === 'auto'); if (rs.some((r) => r.advice.kind === 'show')) await refresh().catch(() => {}); button(); } }) // 소식이 있으면 화면이 보는 체인을 다시 읽은 뒤에, 확인 중인 것이 없으면 버튼이 돌아와요
-  .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
-for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
+  .catch((e) => { say(e.advice?.text ?? String(e), e.setAside); throw e; }); // 시작 못 함. 예: 지갑이 잠김
+for (const r of cg.recovered) say(r.advice.text, r.acknowledge); // 지난번에 끊긴 요청마다 문장 하나. 둘째 값이 있는 문장은 "확인"을 누를 때까지 남기고, 새 문장은 그 아래에
 const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if (cg.recovered.length) await refresh().catch(() => {}); // 여기서도 먼저 다시 읽어요
-let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text, voting.acknowledge); void attached(voting); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업(파일이나 복구 코드)으로 먼저 복구하고 …"
-async function attached(j: typeof voting) {
+let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting.acknowledge); void attached(voting); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업(파일이나 복구 코드)으로 먼저 복구하고 …"
+async function attached(j: typeof voting, n = said) {
   voting = j; joined = j.ok; button(); if (j.ok || j.advice.kind !== 'auto') return; // 연결이 없어서 못 붙었을 때만('auto') 5초마다 다시 해요
-  await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // 그사이 복구나 "처음 참여"가 끝났으면 그것이 맞아요
-  if (next.ok) show('연결됐어요.'); else if (next.advice.kind !== 'auto') show(next.advice.text, next.acknowledge); void attached(next);
+  const m = said; await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // 그사이 복구나 "처음 참여"가 끝났으면 그것이 맞아요
+  if (next.ok ? n === said : m === said && next.advice.kind !== 'auto') say(next.ok ? '연결됐어요.' : next.advice.text, next.ok ? undefined : next.acknowledge); void attached(next, n); // 그사이 다른 문장이 나왔으면 그 문장을 지우지 않아요
 }
 async function vote(choice: number) {
-  if (!voting.ok) return; sending = true; button(); show('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
+  if (!voting.ok) return; sending = true; button(); say('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
   const r = await voting.contract.callTx.vote(choice);      // submitCallTx 대신. 던지지 않아요
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // 다른 것을 눌러도 될 때는 켜져 있어요
-  if (!r.ok) return show(r.advice.text, r.acknowledge);     // 결과마다 문장 하나
-  show(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
+  if (!r.ok) return say(r.advice.text, r.acknowledge);     // 결과마다 문장 하나
+  say(r.earlier ? `반영됐어요. ${r.earlier.advice.text}` : '반영됐어요.'); // earlier: 앞서 누른 요청은 어떻게 됐는지
   return r.result; }                                        // 체인에 들어갔고 저장까지 끝남
-async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고, 코드를 보여 주고, 적었는지 물어요
+async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); say(b.advice.text); } // 백업할 곳을 정하고, 코드를 보여 주고, 적었는지 물어요
 async function onRestoreButton(file: File | null, code: string) { // null: 앱의 저장소에서. 저장소가 없으면 백업을 둔 폴더에서(Chrome·Edge)
-  const b = await cg.restoreBackup(file, code); show(b.advice.text);
-  const j = await cg.join(spec); if (b.ok && !j.ok) show(j.advice.text, j.acknowledge); void attached(j); }
+  const b = await cg.restoreBackup(file, code); say(b.advice.text);
+  const j = await cg.join(spec); if (b.ok && !j.ok) say(j.advice.text, j.acknowledge); void attached(j); }
 async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, freshPrivateState()); // 사람이 "처음 참여"를 눌렀을 때만
-  if (j.ok || j.advice.kind === 'auto') void attached(j); show(j.ok ? '참여했어요.' : j.advice.text); }
+  say(j.ok ? '참여했어요.' : j.advice.text); if (j.ok || j.advice.kind === 'auto') void attached(j); }
 ```
 
 **앱에 이미 있는 것:** `providers`(midnight-js providers 그대로. **`balanceTx`를 직접 짰고 요금만 내고 보내지 않으면 `onlyBalances(…)`로 감싸세요**(`@proof-kit/call-guard/start`에서 가져와요). 안 감싸면 거기서 끊긴 요청을 12분쯤 확인해요. 아래 `wallet`에 `balanceUnsealedTransaction`이 있으면 필요 없어요. **`config.ttlSeconds`는 600을 권해요:** 어떻게 됐는지 모르는 요청이 다음 요청을 막는 시간이 이 값에 2분을 더한 만큼이에요. 600이면 약 12분, 3600이면 약 1시간이에요. 앱의 값은 그대로 두고, 없으면 600이에요), `wallet`(지갑의 `connect()`가 준 것. 요청마다 지금 계정과 상태를 물어요), `INDEXER_GRAPHQL_URL`(`indexerPublicDataProvider`에 주는 http 주소), `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `refresh()`(화면에 보이는 것을 체인에서 다시 읽는 앱의 함수. 연결이 없어도 끝나야 해요), `sendButton`(보내기 버튼), `cancelButton`(그만두기 버튼. `hidden`으로 숨겨 두면 필요할 때만 보여요).
@@ -135,7 +135,7 @@ async function onCreateButton() {
 
 - 주소, 서명 키, 첫 비공개 데이터를 **보내기 전에** 이 기기에 암호화해 적어요. 도중에 끊겨도 다시 열면 "배포됐어요(주소)"와 "배포되지 않았어요" 중 하나로 끝나요. 배포됐으면 바로 쓸 수 있고, 안 됐으면 남겨 둔 키도 지워요.
 - 결과를 못 들은 채 또 누르면 모르고 계약을 두 개 만들지 않아요. 확인하는 동안은 보내지 않고, 이미 배포됐으면 한 번 멈춰 그 주소를 알려요.
-- **`join`이 `advice.kind: 'auto'`로 끝나면 사람이 할 일은 없어요.** 둘 중 하나예요: 지금 네트워크에 연결할 수 없거나, 이 기기가 배포한 그 계약의 배포를 아직 확인하고 있어요. 보내기 버튼은 꺼 두고, 위 코드의 `attached`처럼 몇 초마다 `join`을 다시 불러요. 문장은 저절로 이어서 한다고 말하니 **다시 부르는 것은 앱이 꼭 해야 해요.** `joinAsNew`는 새 데이터를 만드는 일이라 저절로 다시 부르지 않아요: 연결이 없어서 못 했으면 사람이 다시 눌러요.
+- **`join`이 `advice.kind: 'auto'`로 끝나면 사람이 할 일은 없어요.** 둘 중 하나예요: 지금 네트워크에 연결할 수 없거나, 이 기기가 배포한 그 계약의 배포를 아직 확인하고 있어요. 보내기 버튼은 꺼 두고, 위 코드의 `attached`처럼 몇 초마다 `join`을 다시 불러요. 문장은 저절로 이어서 한다고 말하니 **다시 부르는 것은 앱이 꼭 해야 해요.** 참여한 뒤에 `onChange`가 따로 오지 않으니 다른 데서는 알 수 없어요. 버튼을 누를 때 참여하는 앱도 같아요: `auto`인 동안 `join`을 계속 부르고, `ok`가 될 때까지 보내지 마세요. `joinAsNew`는 새 데이터를 만드는 일이에요: 연결이 없어서 못 했으면 `show`로 끝나고, 사람이 다시 눌러요. `auto`로 끝났을 때(이 기기의 배포를 확인하는 중)만 위 코드처럼 `join`으로 이어서 해요.
 - 배포도 백업이 준비된 뒤에 나가고, 주소와 서명 키가 백업에 먼저 담겨요. 사람이 파일을 받는 길에서는 보내기 직전에 그 계약의 주소, 서명 키, 첫 비공개 데이터가 든 파일을 받아야 나가요. 그 파일과 코드가 있으면 바로 뒤에 기기를 잃어도 다른 기기가 이어 써요. **배포 뒤의 호출이 바꾼 것은 새 파일을 받아야 담겨요.**
 - **계약 종류마다 `privateStateId`를 다르게** 주세요. 같으면 다른 종류의 앞 배포 때문에 멈추고 그 계약의 주소가 와요. 비공개 데이터가 없는 계약이면 `privateStateId`와 `initialPrivateState`를 빼고 `kind: 'token'`처럼 종류 이름을 줘요. `keepAddress`(주소를 저장하고 다른 사람에게 알리는 일)는 앱 몫이에요. [자세히](START-DETAILS.md#계약-배포).
 

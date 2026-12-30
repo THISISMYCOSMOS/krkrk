@@ -119,6 +119,16 @@ for (const f of starts) { // what is pressed while the page tries again is what 
     const n = x.said.length; joins[0](how === 'new, and it fails' ? fine('again') : none); await wait(30); assert.ok(!x.button.disabled, how); if (how !== 'new, and it fails') assert.equal(x.said.length, n, how); await x.vote('yes'); assert.deepEqual(went, [how === 'restore' ? 'restored' : how === 'new' ? 'new' : 'again']);
   }
 }
+for (const f of starts) { // I677: a sentence that came while the page tried again stays: the answer of a join that began before it does not take its place
+  const auto = { ok: false, advice: { kind: 'auto', text: 'waits' } }, none = { ok: false, advice: { kind: 'show', text: 'no data here' } }, fine = { ok: true, contract: { callTx: {} } };
+  for (const [what, end, says] of [['a wrong file', fine, 'wrong file'], ['a wrong file, and then no data', none, 'wrong file'], ['nothing else', fine, /^(연결됐어요\.|Connected\.)$/], ['news of a request', fine, 'it landed']] as const) {
+    const joins: ((r: unknown) => void)[] = []; let first = true, onChange!: (rs: unknown[]) => Promise<void>; const cg = { recovered: [], join: () => (first ? (first = false, Promise.resolve(auto)) : new Promise((r) => { joins.push(r); })), restoreBackup: async () => ({ ok: false, advice: { text: 'wrong file' } }) };
+    const x = await page(new Person(memoryWorld()), new Device(memoryWorld()), blocks(f)[0], 'vote, onRestoreButton', { setTimeout: soon, startCallGuard: async (o: any) => { onChange = o.onChange; return cg; } }); await until('it tries again', () => joins.length === 1);
+    if (/wrong/.test(String(says))) { void x.onRestoreButton(new File(['x'], 'x'), 'code'); await until('said', () => x.said.at(-1) === 'wrong file'); } else if (says === 'it landed') { await onChange([{ advice: { kind: 'show', text: 'it landed' } }]); joins[0](auto); await until('once more', () => joins.length === 2); }
+    joins.at(says === 'it landed' ? 1 : 0)!(end); await wait(30); if (typeof says === 'string') assert.equal(x.said.at(-1), says, `${f}: ${what}`); else assert.match(x.said.at(-1)!, says, `${f}: ${what}`); assert.equal(x.button.disabled, end === none, what);
+  }
+}
+ok('I677 START, both languages: what a restore or a request said while the page tried again is not replaced by "Connected."');
 ok('I630 START: a restore or "I am new" pressed while the page tries again is not undone; one that failed for want of a connection does not end the trying');
 for (const f of shorts) {
   const io = memoryWorld(), p = new Person(io), d = new Device(io), code = short(f), n = net(io), first = await page(p, d, code, 'cg, onBackupButton', {}, { more: n.more });

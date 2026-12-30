@@ -17,7 +17,7 @@ import { asPressed, requestOf, sameName, sameRequest, spellings, type Request } 
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
-import { NotNotedError, otherTabDone, adviceForError, adviceForOutcome, maybeHere, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { NotNotedError, SAY, otherTabDone, adviceForError, adviceForOutcome, maybeHere, statusOf, stepsAdvice, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import type { CallOutcome, Joined, Recovery } from './index.ts';
 import type { Waits } from './waits.ts';
 
@@ -247,6 +247,9 @@ export function createSteps(d: StepsDeps) {
     return { ...(x.txId ? { txId: x.txId } : {}), ...(v.known ? { result: v.value } : { resultMissing: v.why }), ...(e ? { earlier: e } : {}) };
   });
 
+  /** I676: a step that is done is not called again, so what was put in for it this time went nowhere. Whether it is another value nobody here knows. */
+  const doneBefore = (): Recovery => ({ key: STEPS, outcome: 'stored', detail: 'steps that an earlier press did, with the input of that press', sendAgain: false, firstInput: true, advice: { ...adviceForOutcome('stored', undefined, d.ctx).advice, text: SAY.stepsBefore[d.ctx.lang] } });
+
   /** The answer of the call of the step under way as a step that is done, or null: it is not. */
   function landed(run: Run, r: CallOutcome): Done | null {
     if (r.ok) { const txId = (r.result as { txId?: string }).txId; return { ...(txId ? { txId } : {}), result: recordResult(r.result.result) }; }
@@ -348,10 +351,11 @@ export function createSteps(d: StepsDeps) {
       try {
         // a mark of a step that is done (the page died between the two writes of finish()): an equal step after it would be held for it
         await marks(run);
+        let been = run.done.length > 0; // I676: steps an earlier press did
         for (;;) {
           const changed = other(); if (changed) return changed; if (run.done.length >= names.length) break; // (a call of the list before this one may have landed)
           let s: Awaited<ReturnType<typeof stand>>; try { s = await stand(address, run); } catch (error) { return no(unsent(error), error); } me.run = run = s.run;
-          if (s.is === 'landed') { me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
+          if (s.is === 'landed') { been = true; me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
           const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && !sameName(g.step, step) && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
           // (with a private state its entry is in the journal, or came with the backup: where the guard does not hold the step for it, only the chain can say)
           if (s.is === 'offline' || s.is === 'unread' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no({ ...adviceForOutcome(s.is === 'offline' || s.is === 'unread' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx, s.is === 'unread' ? { reason: 'not-looked-at' } : {}), ...(s.is === 'part' ? { acknowledge: () => forget(address).catch(() => {}) } : {}) }, named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'unread' ? 'the record this device keeps of it cannot be read now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
@@ -367,7 +371,7 @@ export function createSteps(d: StepsDeps) {
           if (!x) return no({ ...(r as Failure), ...((r as Failure).status === 'already-done' ? { status: 'not-sent', sendAgain: true, advice: stepsAdvice(ctx, 'other', run.done.length, run.of) } : {}) }, (r as Failure).error); // I392: that was another request, told now: "already done" is said of these steps only when all of them are
         }
         if (run.told < run.of) await save(address, { ...run, told: run.of }).catch(() => {});
-        const first = [...beside.values()].reverse().find((e) => e.firstInput); return { ok: true, results: given(run, beside).slice(0, names.length), ...(first ? { earlier: first } : {}) };
+        const first = [...beside.values()].reverse().find((e) => e.firstInput) ?? (been ? doneBefore() : undefined); return { ok: true, results: given(run, beside).slice(0, names.length), ...(first ? { earlier: first } : {}) };
       } finally { active.delete(me); }
     }
   }

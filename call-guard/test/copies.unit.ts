@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
 import { MemoryLevel } from 'memory-level';
 import { createVault, memoryLocks, VaultNetworkError, VaultUnreadOverwriteError, type CopyStore, type Vault } from '../vault/index.ts';
+import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { memoryCopies } from '../start/copies.ts';
 import { check, summary } from './vault.helpers.ts';
 
@@ -99,6 +100,13 @@ await check('I650: an import that overwrites keeps what it replaces, state and s
   await app.importSigningKeys(keys, over); assert.deepEqual(await app.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2);
   await p.save(); const q = await d.open(); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(2)); assert.equal(await q.v.putBack(A, ID), true); assert.deepEqual(await q.v.open(A, ID), at(1));
   const g = q.v.forApp().forContract(A); await g.importPrivateStates(file, { ...over }).catch(() => {}); await g.get(ID); await g.set(ID, at(3)); await g.get('other'); await g.importPrivateStates(file, over); await q.v.forContract(A).set(ID, at(4)); assert.equal(await q.v.putBack(A, ID), false, 'something landed since');
+});
+await check('I670: another page imported and ended before it kept what it replaced: a page that was open all the while still has the replaced value, state and signing key', async () => {
+  const K2 = { tag: 'schnorr', value: '66'.repeat(32) }, d = new Disk(), p = await d.open(), app = p.v.forApp() as any, c = app.forContract(A), over = { password: PW, conflictStrategy: 'overwrite' as const };
+  await app.create(A, ID, at(1)); await app.getSigningKey(A); await app.setSigningKey(A, K1); const file = await c.exportPrivateStates({ password: PW }), keys = await app.exportSigningKeys({ password: PW }); await c.set(ID, at(2)); await c.set(ID, at(3)); await app.setSigningKey(A, K2);
+  const bare = levelPrivateStateProvider<string, any>({ midnightDbName: 'd0', accountId: 'acct', privateStoragePasswordProvider: () => PW, levelFactory: () => p.db as any }) as any; await bare.forContract(A).importPrivateStates(file, over as any); await bare.importSigningKeys(keys, over as any);
+  assert.deepEqual(await p.v.open(A, ID), at(1)); assert.deepEqual(await p.v.keptState(A, ID), at(3)); assert.deepEqual(await p.v.getSigningKey(A), K1); assert.deepEqual(await p.v.keptSigningKey(A), K2);
+  assert.equal(await p.v.putBack(A, ID), true); assert.deepEqual(await p.v.open(A, ID), at(3));
 });
 await check('I84: a refused write leaves the kept value as it was; nothing is undone below a call that landed since; there and back', async () => {
   const d = new Disk(), p = await d.open(), app = p.v.forApp(), c = app.forContract(A);

@@ -2259,7 +2259,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     const withEarlier = <T>(x: T): T => {
       owes(x); if (past.until !== undefined && typeof x === 'object' && x !== null) untilOf.set(x, past.until); // I440
       // a refused call passed over that then showed landed and stopped this one: how it stands now, not how it stood before
-      const now = x instanceof PendingCallError && x.settled !== undefined && x.settled.entry?.id === past.earlier?.entry?.id ? x.settled : past.earlier;
+      const now = x instanceof PendingCallError && x.settled !== undefined && x.settled.entry?.id === past.earlier?.entry?.id ? x.settled : past.earlier?.firstInput && !(x instanceof Error) && (x as CallResult | null)?.firstInput === undefined ? alike({ ...past.earlier, firstInput: undefined }, past.earlier) /* I672: this press sent its own */ : past.earlier;
       if (past.earlier && typeof x === 'object' && x !== null) { try { Object.defineProperty(x, 'earlier', { value: now, writable: true, configurable: true, enumerable: true }); } catch { /* a frozen error of someone else's */ } }
       return x;
     };

@@ -3,7 +3,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { firstReads } from '../start/first-read.ts';
 import { fakeProviders, memoryWorld } from './start.fixture.ts';
-import { SAY, adviceForOutcome } from '../start/advice.ts';
+import { SAY, adviceForJoin, adviceForOutcome } from '../start/advice.ts';
 import { block, chainOf } from './deploy.fixture.ts';
 import { Device, Person, edit, join, fresh, said, SPEC, SPEC2, until, wait } from './backup-first.fixture.ts';
 
@@ -54,6 +54,11 @@ for (const [what, stored] of [['the state is here', true], ['a new device', fals
   assert.ok(opened < 10_500 && first < 13_000, `opened after ${Math.round(opened)} ms, joined after ${Math.round(first)} ms`); assert.deepEqual([j.ok, j.advice.code], [false, 'network-down']); assert.deepEqual([j.advice.kind, j.advice.text], ['auto', SAY.joinWaits.en], 'I630');
   j = await s.joinAsNew(SPEC2, { votes: 0 }); assert.deepEqual([j.ok, j.advice.kind, j.advice.code, j.advice.text], [false, 'show', 'network-down', SAY.downNow.en], 'I630: join() again would not do what was pressed; I631'); assert.ok(performance.now() - t < 15_500, 'joinAsNew too');
   w.set(0); j = await s.join(spec); assert.equal(j.ok || j.advice.code, stored || 'state-missing'); w.set('silent'); const u = performance.now(); j = await s.join(spec); const late = performance.now() - u; assert.equal(j.advice.code, 'network-down'); assert.ok(late > 9_000 && late < 11_000, `one that answered before is waited for as long as at the start (${Math.round(late)} ms)`); s.stop();
+});
+test('I675 a server that turns the app away does not come back by itself: join() says so and is not made again; one that is down is', () => {
+  const c: any = { lang: 'en', recover: async () => [] }, E = (o: object) => Object.assign(new Error('indexer query failed'), { name: 'IndexerQueryError', code: 'MIDNIGHT_JS_PR_INDEXER_QUERY_FAILED' }, o);
+  for (const [e, want] of [[E({ status: 401 }), 'show app-config'], [E({ status: 403 }), 'show app-config'], [E({ cause: { statusCode: 403 } }), 'show app-config'], [E({ status: 429 }), 'auto network-down'], [E({ status: 503 }), 'auto network-down'], [new TypeError('Failed to fetch'), 'auto network-down']] as const) { const a = adviceForJoin(e, c); assert.equal(`${a.kind} ${a.code}`, want); }
+  return Promise.resolve();
 });
 test('the reads themselves: no more wait once the limit is over, a failure is asked again, and after the start everything goes straight through', async () => {
   let n = 0, waited = 0; const chain: any = { observe: never, genesis: async () => { if (++n === 1) throw new Error('503'); return `g${n}`; } }, f = firstReads(chain, { ms: 80, sayMs: 20, wait: () => { waited++; } });

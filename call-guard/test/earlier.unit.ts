@@ -26,6 +26,7 @@ const code = (text: string) => textCode(text) ?? text;
   p.shelf.mode = 'error'; const none = await press(null); assert.equal(code(none.advice.text), 'backup-store-unreachable', 'nothing is ready yet, and it says so');
   const made = await press('1'); assert.ok(made.ok, made.advice.text); assert.equal(said(await c.vote('1')), 'ok');
   for (const r of [await press(null), await s.setUpBackup(), await s.setUpBackup({ with: 'store' })]) { assert.deepEqual([r.ok, r.advice.code, code(r.advice.text)], [false, 'backup-store-unreachable', 'storeOutElse']); }
+  { const r = await press('2'); assert.equal(code(r.advice.text), 'storeOutElse', 'I673: "without a backup" gives up none that the person has'); assert.notEqual((await s.setUpBackup()).advice.code, 'backup-without'); }
   assert.equal(said(await c.vote('2')), 'ok', 'it is ready: requests go'); assert.equal((await s.continueWithout()).code, 'backup-without'); assert.notEqual(code((await press(null)).advice.text), 'storeOutElse', 'without a backup there is none'); s.stop();
   ok('I662: the store does not answer and the question is closed: with a file saved before, it says that the backup is still there; without one, that it is not ready');
 }

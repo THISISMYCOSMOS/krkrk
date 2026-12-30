@@ -9,6 +9,8 @@ export interface AnchorReader { read(): Promise<AnchorRead> }
 
 type Fetch = (input: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
 
+/** I643: a number Date can hold (seconds before 1e12, else ms). */
+const isTime = (t: number): boolean => Number.isFinite(new Date(t < 1e12 ? t * 1000 : t).getTime());
 export function indexerAnchor(uri: string, timeoutMs = 10_000, fetchImpl: Fetch = (u, i) => globalThis.fetch(u, i)): AnchorReader {
   return {
     async read() {
@@ -16,10 +18,10 @@ export function indexerAnchor(uri: string, timeoutMs = 10_000, fetchImpl: Fetch 
       if (!r.ok) throw httpError(r.status);
       const j = await r.json(), no = graphqlError(j?.errors); if (no) throw no; // (I241)
       const b = j?.data?.block, g = j?.data?.g, b1 = j?.data?.b1;
-      if (!Number.isSafeInteger(b?.height) || b.height < 0 || typeof b?.hash !== 'string' || !b.hash || typeof b?.timestamp !== 'number' || !Number.isFinite(b.timestamp)) throw new Error('indexer returned no head block');
+      if (!Number.isSafeInteger(b?.height) || b.height < 0 || typeof b?.hash !== 'string' || !b.hash || typeof b?.timestamp !== 'number' || !isTime(b.timestamp)) throw new Error('indexer returned no head block');
       if (typeof g?.hash !== 'string' || !g.hash) throw new Error('indexer returned no genesis hash');
       const iso = (t: number) => new Date(t < 1e12 ? t * 1000 : t).toISOString();
-      const origin = typeof b1?.hash === 'string' && b1.hash && typeof b1.timestamp === 'number' && Number.isFinite(b1.timestamp) ? { hash: normGenesis(b1.hash), time: iso(b1.timestamp) } : undefined;
+      const origin = typeof b1?.hash === 'string' && b1.hash && typeof b1.timestamp === 'number' && isTime(b1.timestamp) ? { hash: normGenesis(b1.hash), time: iso(b1.timestamp) } : undefined;
       return { genesis: normGenesis(g.hash), height: b.height, blockHash: b.hash, chainTime: iso(b.timestamp), ...(origin ? { origin } : {}) };
     },
   };

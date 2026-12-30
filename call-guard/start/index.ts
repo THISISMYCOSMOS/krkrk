@@ -562,6 +562,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const send = handsOver({ wallet: opts.wallet, connect: connect.again, account: () => account('hand-over'), height: async () => (await (chain).identity?.())?.height });
   let sentByApp = false; // the app handed a transaction over by itself, through cg.providers
   const ours = new Set<unknown>(); // I652: the transactions the guard is handing over now: a function of the app that calls the submitTx before it sends nothing of the app's own
+  const bytesOf = (tx: unknown): string | undefined => { try { const b = (tx as { serialize?(): unknown } | null)?.serialize?.(); return b instanceof Uint8Array ? b.join() : undefined; } catch { return undefined; } };
+  /** I674: also where the app hands on an object of its own around it (a copy, a proxy): the same bytes, or bytes nobody can read while the guard hands one over. */
+  const isOurs = (tx: unknown): boolean => { if (ours.has(tx)) return true; if (!ours.size) return false; const b = bytesOf(tx); return b === undefined || [...ours].some((x) => bytesOf(x) === b); };
   if (given.midnightProvider) { // I91: the journal entry is written by now, and nothing has gone out
     providers.midnightProvider = overlay(given.midnightProvider); // (I611)
     providers.midnightProvider.submitTx = async (tx: unknown) => {
@@ -574,7 +577,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     };
   }
   // the app's own object, all but this: what it changes in it reaches the requests of the guard as before
-  const midnight = given.midnightProvider && overlay(given.midnightProvider, {}, true, (k, v) => (k === 'submitTx' && typeof v === 'function' ? async (...a: unknown[]) => { if (!ours.has(a[0])) sentByApp = true; return v(...a); } : v)); // (I620: its submitTx too, and one that calls the one before it)
+  const midnight = given.midnightProvider && overlay(given.midnightProvider, {}, true, (k, v) => (k === 'submitTx' && typeof v === 'function' ? async (...a: unknown[]) => { if (!isOurs(a[0])) sentByApp = true; return v(...a); } : v)); // (I620: its submitTx too, and one that calls the one before it)
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */

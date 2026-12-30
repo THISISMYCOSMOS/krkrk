@@ -594,6 +594,11 @@ export const SAY = {
     ko: '반영된 것은 앞서 누른 요청이고, 그때 넣은 값 그대로예요. 이번에 값을 바꿨다면 바꾼 값은 보내지 않았어요.',
     en: 'What got onto the chain is the request you pressed before, with the values it had then. If you changed a value this time, the changed one was not sent.',
   },
+  /** I676: steps(): some were done at an earlier press and were not called again. */
+  stepsBefore: {
+    ko: '앞서 끝난 단계는 그때 넣은 값 그대로예요. 이번에 그 단계의 값을 바꿨다면 바꾼 값은 보내지 않았어요.',
+    en: 'The steps that were done before have the values they had then. If you changed a value of those this time, the changed one was not sent.',
+  },
   /** The same beside a result that is not ok: this one was not sent, or is not over (I328). */
   earlierSaved: {
     ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
@@ -1420,8 +1425,10 @@ const PRESS_ONLY = new Set<keyof typeof SAY>(['indexerDown', 'proverRefused', 'p
 const named = (text: string, e: unknown): string => { const n = nameOfError(e); return n === undefined ? text.replace(/ ?\([^()]*\{name\}\)/, '') : text.replaceAll('{name}', n); };
 /** I630: the chain, or a server of the app, cannot be reached: it passes by itself. Not a wallet that is still catching up. */
 const reached = (why: Why | 'again' | undefined): boolean => typeof why === 'object' && why.code === 'network-down' && why.say !== 'walletSyncs';
+/** I675: a server that answers "not you" or "not this" does not come back by itself. */
+const turnedAway = (err: unknown): boolean => causesOf(err).some((x: any) => { const n = x?.status ?? x?.statusCode; return n === 401 || n === 403 || n === 404 || n === 410; });
 /** I630: join() that could not reach the network: nothing for a person to do, the app calls join() again. */
-export const adviceForJoin = (err: unknown, c: AdviceContext): Advice => (reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
+export const adviceForJoin = (err: unknown, c: AdviceContext): Advice => (reached(whyOf(err)) && turnedAway(err) ? { kind: 'show', code: 'app-config', text: textOf('app-config', c.lang) } : reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
 /** What failed and is no request (start, join, a backup): its own recommendation, or `otherwise` with who to turn to if it happens again. */
 export function adviceForFailure(err: unknown, otherwise: AdviceCode, lang: Lang): Advice {
   const why = whyOf(err); if (why === undefined || why === 'again') return { kind: 'show', code: otherwise, text: why === 'again' || !['join-failed', 'start-failed', 'backup-failed', 'restore-unfinished'].includes(otherwise) ? textOf(otherwise, lang) : `${textOf(otherwise, lang)} ${named(NOTE.tellIfAgain[lang], err)}` };

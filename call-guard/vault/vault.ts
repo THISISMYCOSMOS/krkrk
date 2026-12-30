@@ -551,7 +551,14 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
     if (!copies) return was;
     const undo = unwound.get(slot.key); if (undo) { await undo(was); unwound.delete(slot.key); }
-    if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state, before?.meta && before.meta.stateHash !== ABSENT && before.meta.stateHash !== OPAQUE ? copyOf(before.meta, before.state) : undefined); return was; }
+    if (looked.has(slot.key)) {
+      if (was.changed && was.meta) {
+        let kept: StateCopy | undefined = before?.meta && before.meta.stateHash !== ABSENT && before.meta.stateHash !== OPAQUE ? copyOf(before.meta, before.state) : undefined;
+        if (!kept) { const c = await askCopy(copyKey(slot)); if (c && c.meta.stateHash !== ABSENT && c.meta.stateHash !== OPAQUE && H(c.value) === c.meta.stateHash && !(c.meta.lineage === was.meta.lineage && c.meta.generation === was.meta.generation)) kept = c; } // (I670: the page that imported ended before it kept what it replaced: the copy still has it, as at the first look below)
+        await putCopy(slot, was.meta, was.state, kept);
+      }
+      return was;
+    }
     const c = await askCopy(copyKey(slot));
     if (!c) { looked.add(slot.key); if (was.meta) await putCopy(slot, was.meta, was.state); return was; }
     const same = was.meta && was.meta.lineage === c.meta.lineage && was.meta.generation === c.meta.generation && was.meta.stateHash === c.meta.stateHash;
@@ -780,7 +787,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         const r = await fetch(opts.indexerUri, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ block { height timestamp hash } g: block(offset: { height: 0 }) { hash } }' }), signal: AbortSignal.timeout(10_000) });
         if (!r.ok) throw httpError(r.status);
         const j = await r.json(), no = graphqlError(j?.errors); if (no) throw no; const b = j?.data?.block; // (I241)
-        if (!Number.isSafeInteger(b?.height) || typeof b?.hash !== 'string' || typeof b?.timestamp !== 'number') throw new Error('no block');
+        if (!Number.isSafeInteger(b?.height) || typeof b?.hash !== 'string' || typeof b?.timestamp !== 'number' || Number.isNaN(new Date(b.timestamp < 1e12 ? b.timestamp * 1000 : b.timestamp).getTime())) throw new Error('no block');
         return { height: b.height, blockHash: normGenesis(b.hash), chainTime: new Date(b.timestamp < 1e12 ? b.timestamp * 1000 : b.timestamp).toISOString() };
       }
       if (typeof opts.chain?.anchor === 'function') return await opts.chain.anchor();

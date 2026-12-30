@@ -38,6 +38,13 @@ test('I640 in steps: the answer carries it on the step and on the whole', async 
   const w = await refusing(); let n = 0; const go = (a: bigint) => w.c.steps('deposit', { pay: (c: any) => c.callTxWith(put(a)).vote(`nonce-${++n}`) }); await w.no(() => go(500n));
   const r = await go(50n); assert.ok(r.ok, codeOf(r)); assert.deepEqual([await w.amount(), w.landed()], [500n, 1]); says(r, 'steps'); assert.ok(r.results[0].earlier.firstInput); w.s.stop();
 });
+test('I676 steps: a step that an earlier press did is not called again, and the answer says that a new value for it went nowhere; steps all done in one press say nothing', async () => {
+  for (const cutAt of [0, 1]) {
+    const w = await refusing(), sent: string[] = [], go = (a: string) => w.c.steps('pay', { one: (c: any) => c.callTx.vote(`one ${a}`), two: (c: any) => { if (cutAt === 1 && a === '500') throw new Error('the app stops here'); sent.push(a); return c.callTx.vote(`two ${a}`); } });
+    if (cutAt === 0) { const r = await go('500'); assert.ok(r.ok, codeOf(r)); says(r, 'one press', false); assert.equal(r.earlier, undefined); }
+    else { await assert.rejects(go('500')); assert.equal(w.landed(), 1); const r = await go('50'); assert.ok(r.ok, codeOf(r)); assert.deepEqual(sent, ['50']); says(r, 'the first was done before'); assert.equal(w.landed(), 2); } w.s.stop();
+  }
+});
 
 const KEEP = { nextState: (x: any) => ({ ...x, votes: x.votes + 1 }) };
 async function open(w = new World(), p?: Page) { const first = !p; p ??= await w.page(); if (first) w.code = await w.p.ready(p.s); Object.assign(p.f, KEEP); const j: any = first ? await p.s.joinAsNew(SPEC, { votes: 0, secret: 's' }) : await p.s.join(SPEC), b: any = await p.s.join(PLAIN); assert.ok(j.ok && b.ok); return { w, p, c: j.contract, plain: b.contract }; }
