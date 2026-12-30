@@ -21,7 +21,7 @@ Tools built in the same repository next to the package. Since wave 5 (`dfe54ef`)
 ### support: `doctor --bundle`
 
 - Builds a diagnostic bundle for support requests: Node `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, browser `browserBundle()` in the repository's `support/browser.ts` (not a public entry point of the package, limit 26); both share the schema `call-guard-support/1` (`support/schema.json`).
-- Opens the journal read-only and includes only `EntryInfo` (no new private state); the password only as a length class. Of the indexer address it leaves out a login (`user:password@`) and what follows `?`. A key inside the path of the address cannot be recognised: look before you send the file.
+- Opens the journal read-only and includes only `EntryInfo` (no new private state); the password only as a length class. When the journal could not be read, `entriesNotRead` says why; an empty `entries` does not mean that nothing is there then. Of the indexer address it leaves out a login (`user:password@`) and what follows `?`. A key inside the path of the address cannot be recognised: look before you send the file.
 - `test/logs/support-unit.txt`: 24 checks, both producers validate, plaintext scan 0 over 4 markers.
 - Also runs as `npx call-guard doctor --bundle --journal <dir>` (see "One command" below).
 - **Honest status:** the Lace test page's export uses the new shape but was not run in a real browser.

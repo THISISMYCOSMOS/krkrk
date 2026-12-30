@@ -79,13 +79,14 @@ export function asPressed<T>(x: T, seen = new Map<object, unknown>()): T {
  * One request on a private state: its circuit, and the text of circuit and arguments (null: they cannot be told apart, or are not known). I540: with every text in it in NFC, so that the
  * same word typed in either Unicode form is one request. before: the text as an entry from before that has it (as it was given, or all in NFD). What the circuit gets is what the app gave.
  */
-export interface Request { circuitId: string; text: string | null; before?: readonly string[] }
+export interface Request { circuitId: string; text: string | null; before?: readonly string[]; /** I640: of a request with a name: its arguments. */ args?: string; /** I640: this press puts a value of its own into the private state (patchState). */ patched?: true }
 /**
  * I230: requestId, the app's own name for the request, stands in the place of the arguments: an argument that is new at every press (a random
  * nonce, the time) would make every press another request. The '#' keeps a name apart from every list of arguments. Never journaled in clear, as they are not.
  */
-export function requestOf(circuitId: string, args: unknown, requestId?: string): Request {
-  if (requestId !== undefined) return { circuitId, text: `#${text([circuitId, requestId], new Set(), NFC)}` };
+export function requestOf(circuitId: string, args: unknown, requestId?: string, patches = false): Request {
+  if (patches) return { ...requestOf(circuitId, args, requestId), patched: true };
+  if (requestId !== undefined) { const its = Array.isArray(args) ? requestOf(circuitId, args).text : null; return { circuitId, text: `#${text([circuitId, requestId], new Set(), NFC)}`, ...(its === null ? {} : { args: its }) }; }
   if (args !== undefined && !Array.isArray(args)) return { circuitId, text: null };
   try {
     const of = (as: Form) => text([circuitId, ...(args ?? [])], new Set(), as), given = of(GIVEN); if (ASCII.test(given)) return { circuitId, text: given };
@@ -101,17 +102,24 @@ export const badRequestId = (x: unknown): string | null => (x === undefined || (
 export const slotText = (scope: string | undefined, contractAddress: string, r: Request, perRequest: boolean): string =>
   `call-guard request ${JSON.stringify([scope ?? null, contractAddress.toLowerCase(), r.circuitId, perRequest ? r.text : null])}`;
 const mac = (key: string, t: string) => sha256hex(`${key}${sha256hex(`${key}${t}`)}`);
-/** JournalEntry.req for a new entry; undefined when there is no text. */
+/** JournalEntry.req for a new entry; undefined when there is no text. I640: a request with a name has a third part, the same of its arguments: they say nothing about which request it is, only whether what went is what was put in now. */
 export function fingerprint(r: Request): string | undefined {
   if (r.text === null) return undefined;
   const key = toHex(globalThis.crypto.getRandomValues(new Uint8Array(32)));
-  return `${key}.${mac(key, r.text)}`;
+  return `${key}.${mac(key, r.text)}${r.args === undefined ? '' : `.${mac(key, r.args)}`}`;
 }
-const FORM = /^([0-9a-f]{64})\.([0-9a-f]{64})$/;
+const FORM = /^([0-9a-f]{64})\.([0-9a-f]{64})(?:\.([0-9a-f]{64}))?$/;
 export const isFingerprint = (x: unknown): x is string => typeof x === 'string' && FORM.test(x);
 /** Was the entry this very request? undefined: the same circuit, but its arguments (or these) are not known. */
 export function sameRequest(e: { circuitId?: string; req?: string }, r: Request): boolean | undefined {
   if (e.circuitId !== r.circuitId) return false;
   const m = FORM.exec(e.req ?? '');
   return !m || r.text === null ? undefined : [r.text, ...(r.before ?? [])].some((t) => mac(m[1], t) === m[2]);
+}
+/**
+ * I640: this same request, pressed with other input than the entry was made with: whatever becomes of the entry, what was put in now was not sent. patched: a patchState of this press
+ * counts as other input, for what it made at the first press is not known any more (whoever still has that compares it and says so). Arguments that cannot be compared: false.
+ */
+export function otherInput(e: { circuitId?: string; req?: string }, r: Request, patched = !!r.patched): boolean {
+  const m = FORM.exec(e.req ?? ''); return sameRequest(e, r) === true && (patched || (m![3] !== undefined && r.args !== undefined && mac(m![1], r.args) !== m![3]));
 }

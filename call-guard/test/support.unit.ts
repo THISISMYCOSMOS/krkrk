@@ -3,7 +3,7 @@
 // node test/support.unit.ts
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,6 +112,19 @@ assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, 
   const w = await browserBundle({ g: globalThis, callGuardVersion: 'x', entries: [], indexer: url }); ok((w as any).network.indexer === 'http://127.0.0.1:9/api/v4/graphql', 'the same from the page');
   const plain = await collectBundle({ journalDir: dir, password: PW, indexer: 'http://127.0.0.1:9/api' }); ok((plain as any).network.indexer === 'http://127.0.0.1:9/api', 'an address without them stays as it is');
   for (const pw of ['a "quoted" password 1', 'back\\slash password 1']) assert.throws(() => buildBundle({ producer: 'cli', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [], checks: [], extra: { config: { journalPass: pw } }, secrets: [pw] }), /forbidden string/, pw); checks++;
+}
+
+// --- I641, I642: what the bundle says of Node is what package.json says; a read that failed is no "missing"; lists that are empty because nobody looked say so
+{
+  const real = process.versions.node, node = async (v: string) => { Object.defineProperty(process.versions, 'node', { value: v, configurable: true, enumerable: true }); try { return ((await collectBundle({ journalDir: dir, password: PW })) as any).environment.checks.find((c: any) => c.name === 'node').status; } finally { Object.defineProperty(process.versions, 'node', { value: real, configurable: true, enumerable: true }); } };
+  assert.equal(JSON.parse(readFileSync(path.join(here, '../package.json'), 'utf8')).engines.node, '>=22.18'); assert.deepEqual(await Promise.all(['20.19.0', '22.3.0', '22.17.9'].map(async (v) => node(v))), ['fail', 'fail', 'fail']); for (const v of ['22.18.0', '22.21.1', '24.0.0']) assert.equal(await node(v), 'ok', v); checks += 3;
+  const at = (b: any, name: string) => b.environment.checks.find((c: any) => c.name === name), base = mkdtempSync(path.join(tmpdir(), 'cg-support-')), loop = path.join(base, 'loop'), file = path.join(base, 'file'), of = (journalDir: string, password = PW) => collectBundle({ journalDir, password }) as any; symlinkSync(loop, loop); writeFileSync(file, 'x');
+  const l = await of(loop); assert.deepEqual([at(l, 'journal-folder').status, at(l, 'journal-folder').detail], ['unknown', 'could not be read (ELOOP)']); assert.match(l.entriesNotRead, /ELOOP/);
+  assert.match(at(await of(path.join(base, 'none')), 'journal-folder').detail, /^missing/); assert.equal(at(await of(file), 'journal-folder').detail, 'not a folder'); checks += 4;
+  assert.match((await of(dir, 'tiny pw 1')).entriesNotRead, /fewer than 12/); assert.match((await of(path.join(base, 'none'))).entriesNotRead, /no journal folder/); assert.ok(!('entriesNotRead' in cli)); checks += 3;
+  const d4 = mkdtempSync(path.join(tmpdir(), 'cg-support-')); assert.match((await of(d4)).entriesNotRead, /no salt/); mkdirSync(path.join(d4, 'salt')); const s4 = await of(d4); assert.deepEqual([at(s4, 'journal-salt').status, validate(s4)], ['unknown', []]); assert.match(s4.entriesNotRead, /EISDIR/); checks += 3;
+  const doctor = (...a: string[]) => spawnSync(process.execPath, ['--no-warnings', path.join(here, '../bin/call-guard.ts'), 'doctor', '--journal', ...a], { env: { ...process.env, CALL_GUARD_PASSWORD: PW }, encoding: 'utf8' }), d = doctor(loop), o = doctor(d4, '--bundle', '--out', path.join(base, 'b.json'));
+  assert.ok(d.status === 1 && /could not be read \(ELOOP\)/.test(d.stderr), d.stderr); assert.ok(o.status === 0 && /was not read/.test(o.stdout) && !/0 entries/.test(o.stdout), o.stdout + o.stderr); checks += 2;
 }
 
 // --- end to end: the CLI script writes a file that validates and is clean

@@ -107,7 +107,7 @@ export interface JournalEntry {
   passedBy?: string;       // I35 (S8): set only on a refused call moved aside: the id of the later call on this private state whose bytes went while this one was still open (journaled before they went). Its landing is a possible double landing: never saved or "already saved" by itself (conflict, reason 'double-landing')
   passedRefused?: string[]; // I35 (S8): the ids of the refused calls moved aside that were still open when this call's bytes went (journaled with its 'submitting' write, or at open()). Its "already saved" is not proof that it was this call's save: conflict ('double-landing')
   landed?: string;         // ISO time the call was seen landed with its private state saved, and nobody told yet: from then on the entry is a marker; the chain is not asked about it again. On a refused call (I35, ACCEPTANCE-RC3 #1): acknowledge() or the next callTx / open() (RefusedCallLandedError, once) removes it. On any other call (I50, GuardOptions.holdUntold): acknowledge() or the next press of the same request (once); written together with refused: '' (it reads as a settled call to be told, not as one to decide) and without tx and nextPrivateState, which nothing needs any more
-  req?: string;            // I50: which request this was: <random 32-byte key>.<keyed SHA-256 of the circuit and its arguments>, hex (core/request.ts). Never the arguments. A new key per entry, so two entries never show that their requests were equal. Never in EntryInfo, events, errors, backups or the support bundle. Absent: journaled by open() without args, or arguments that cannot be told apart
+  req?: string;            // I50: which request this was: <random 32-byte key>.<keyed SHA-256 of the circuit and its arguments>, hex (core/request.ts); of a request with a name (requestId) also .<the same of its arguments> (I640). Never the arguments. A new key per entry, so two entries never show that their requests were equal. Never in EntryInfo, events, errors, backups or the support bundle. Absent: journaled by open() without args, or arguments that cannot be told apart
   mayCancel?: true;        // I54: whoever runs this call asks the journal under the decision lock (goLockOf) before every step on, so cancel() can stop it for sure until its bytes go. Absent: written by open(): cancel() refuses
   cancelled?: string;      // I54: ISO time a person stopped this call before anything was handed over (only ever on 'reserved' / 'built'). From then on it can never be handed over; whoever runs it lets go, and the entry goes
   result?: RecordedResult; // I55: what the circuit returned, journaled with the candidate state ('built') and kept on the marker of a landed call until it is told. PRIVATE like nextPrivateState: never in EntryInfo, events, errors or the support bundle; only guard.circuitResult() gives it. Absent: open() without it
@@ -152,6 +152,8 @@ export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
   return Object.freeze(out) as EntryInfo;
 }
 
+/** I645: why an entry does not open that was sealed under a salt that is not there any more. */
+export const SALT_LOST = 'the salt was gone or damaged';
 export class JournalUnreadableError extends NotSentError { // I35: callTx is blocked before anything is sent
   key: string;
   constructor(key: string, cause: unknown) {
@@ -161,6 +163,7 @@ export class JournalUnreadableError extends NotSentError { // I35: callTx is blo
     const envelope = !form && /^unsupported journal envelope(?: v\d+\b|: )/.test(why); // (nobody could try the password on it)
     super(envelope ? `call-guard: journal entry ${key.slice(0, 12)}… is in an envelope of another version of call-guard (${why}), so this version cannot tell whether the password is right. Calls on this private state are blocked: use the version that wrote it, and do not discard() it, it can be a request that is open.`
       : form ? `call-guard: journal entry ${key.slice(0, 12)}… was written by another version of call-guard (${why}); the password is right and it is not damaged. Calls on this private state are blocked: use the version that wrote it, and do not discard() it, it can be a request that is open.`
+      : all.includes(SALT_LOST) ? `call-guard: journal entry ${key.slice(0, 12)}… cannot be read: ${SALT_LOST} when this journal was opened, and what was written before that cannot be opened without it (the password may be right). Calls on this private state are blocked until the salt is put back or the entry is removed with discard().`
       : `call-guard: journal entry ${key.slice(0, 12)}… cannot be read (wrong password or damaged file): ${why}. Calls on this private state are blocked until it is fixed or removed with discard().`);
     this.name = 'JournalUnreadableError'; this.key = key;
   }

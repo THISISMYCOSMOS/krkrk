@@ -40,7 +40,7 @@ const MUTATIONS: Mutation[] = [
   one('OA5', 'I612', 'otheraccount.unit I612', "비워진 자리의 요청이 백업을 복구하라고 함", X,
     "if (none) said.advice = none.advice;", ""),
   one('R1', 'I230', 'given.unit I230', "요청 이름을 무시하고 인자로 같은 요청인지 봄", Q,
-    "if (requestId !== undefined) return", "if (false && requestId !== undefined) return"),
+    "if (requestId !== undefined) { const its", "if (false && requestId !== undefined) { const its"),
   one('R2', 'I230', 'given.unit name', "요청 이름과 같은 글자의 인자를 같은 요청으로 봄", Q,
     "text: `#${text([circuitId, requestId], new Set(), NFC)}`", "text: `${text([circuitId, requestId], new Set(), NFC)}`"),
   one('R3', 'I230', 'given.unit moment', "개인 상태 없는 요청의 자리를 인자로 정함", G,

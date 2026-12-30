@@ -728,8 +728,7 @@ const MUTATIONS: Mutation[] = [
     { file: SI, from: '  const recovered = [...firstKeys, ...first.map((r) => view(r))];\n', to: '  const recovered = [...firstKeys, ...first.map((r) => view(r))]; for (const x of recovered) await x.acknowledge?.();\n' }],
     alt: [[{ file: SI, from: '  const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far];\n', to: '  const recovered = [...firstKeys, ...first.map((r) => view(r)), ...far]; for (const x of recovered) await x.acknowledge?.();\n' }]] },
   { id: 'X198', name: 'I50: 앞 호출이 같은 요청이었는지 말하지 않음 (earlier.sameRequest)', inv: 'I50/I22', patches: [
-    { file: G, from: 'return same === undefined ? x : { ...x, sameRequest: same };', to: 'return same === undefined ? x : { ...x };' }],
-    alt: [[{ file: G, from: 'return same === undefined ? x : alike({ ...x, sameRequest: same }, x);', to: 'return x;' }]] },
+    { file: G, from: 'return same === undefined ? x : alike({ ...x, sameRequest: same, ', to: 'return same === undefined ? x : alike({ ...x, ' }] },
   // R10 (independent review 2026-12-23): who may cause bytes the wallet refused to go again, and what another request does with them
   { id: 'X200', name: 'I47: 다른 요청을 눌러도 지갑이 거절한 앞 호출의 바이트를 다시 보냄 (거절한 것이 들어감)', inv: 'I47', patches: [
     { file: G, from: "same === true ? 'press' : 'call', told && !past.told);", to: "'press', told && !past.told);" }] },

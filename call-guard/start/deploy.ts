@@ -289,13 +289,14 @@ export function createDeploys(d: DeployDeps) {
   /** I424: a press of deploy() for the same contract hands over the very bytes of this one. */
   const forPress = (r: SettleResult) => !r.entry?.refused && (r.reason === 'carried-unsent' || r.reason === 'hand-over-refused');
   const givenUp = (r: SettleResult) => r.outcome === 'pending' && !!r.entry?.refused;
-  const doneAt = (at: string): No => no({ advice: deploymentAdvice('deployed', ctx, at, 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at}; this one was not sent. Call deploy() again to deploy one more`), at);
+  const doneAt = (at: string, /** I640: it was asked for with other values than this press. */ other = false): No => no({ advice: deploymentAdvice('deployed', ctx, at, other ? 'deployHeldOther' : 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at}; this one was not sent. Call deploy() again to deploy one more`), at);
   /** Why no new deployment goes now, from the ones before it; null: none is in the way. */
-  async function inTheWay(rs: SettleResult[], id: string): Promise<No | null> {
+  async function inTheWay(rs: SettleResult[], id: string, asked: string[]): Promise<No | null> {
     const mine = rs.filter((r) => own(r.entry) && sameKind(r.entry!, id)), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
     const landed = newest(mine.filter((r) => r.outcome === 'stored'));
     if (landed) { // told here, once: it is not a request that is done twice for not having been heard of
-      return telling(doneAt(landed.entry!.contractAddress), landed.key, landed.entry!.id);
+      const e = await seen!.journal.get(landed.key).catch(() => null);
+      return telling(doneAt(landed.entry!.contractAddress, e?.id === landed.entry!.id && sameAsked(e, asked) === false), landed.key, landed.entry!.id);
     }
     const unread = rs.find((r) => !r.entry && r.outcome === 'offline'); if (unread) throw new NotSentError(`call-guard/start: the record of an earlier deployment could not be read (${unread.detail}); not sent, try again`); // I334
     const lost = rs.find((r) => r.outcome === 'unreadable'); // whose it is cannot be told
@@ -371,9 +372,9 @@ export function createDeploys(d: DeployDeps) {
         if (r) { tag([r]); await refresh(); if (r.outcome === 'stored') return await given(spec, address, its.key, journal); return { ...no(adviceForDeployment(factsOf(r), ctx), named('DeploymentOpenError', `the deployment that waited for this press was sent on, and is not settled yet (${r.outcome}${r.reason ? `, ${r.reason}` : ''})`)), ...ending(r) }; }
         address = ''; before = await settle();
       }
-      const way = await inTheWay(before, id);
+      const way = await inTheWay(before, id, asked);
       if (way) return way;
-      const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && sameKind(e, id)); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
+      const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && sameKind(e, id)); if (since) return doneAt(since.contractAddress, sameAsked(since, asked) === false); // I322: it was told while this press was on its way
       const refused = before.filter((r) => own(r.entry) && sameKind(r.entry!, id) && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
 
       const { at: at_, ours: ours_, unproven } = fresh ?? await make(); let at = at_, ours = ours_;
@@ -395,15 +396,15 @@ export function createDeploys(d: DeployDeps) {
         for (; past.size;) {
           look = performance.now();
           const rs = (await settle()).filter((r) => r.entry && past.has(r.entry.id));
-          const stop = await inTheWay(rs.filter((r) => r.outcome !== 'offline' && r.outcome !== 'busy'), id);
+          const stop = await inTheWay(rs.filter((r) => r.outcome !== 'offline' && r.outcome !== 'busy'), id, asked);
           if (stop) throw new Stopped(stop);
           // One that landed and was told in another tab meanwhile has no record any more: its ids say what became of it
           const gone = refused.map((r) => r.entry!).filter((e) => past.has(e.id) && e.txIds?.length && !rs.some((r) => r.entry!.id === e.id));
-          const asked = await Promise.all(gone.map((e) => seenOf(e.txIds!))), there = asked.findIndex((a) => a?.found?.status === 'SucceedEntirely');
+          const answers = await Promise.all(gone.map((e) => seenOf(e.txIds!))), there = answers.findIndex((a) => a?.found?.status === 'SucceedEntirely');
           if (there >= 0) throw new LandedAfterAll(gone[there].contractAddress);
-          const left = Math.max(...refused.map((r) => r.entry!).filter((e) => past.has(e.id)).map((e) => { const i = gone.indexOf(e); return leftOf(e, refusedAt.get(e.id) ?? began, i >= 0 ? asked[i]?.time?.getTime() : Date.parse(rs.find((r) => r.entry!.id === e.id)?.chainTime ?? '')); }));
+          const left = Math.max(...refused.map((r) => r.entry!).filter((e) => past.has(e.id)).map((e) => { const i = gone.indexOf(e); return leftOf(e, refusedAt.get(e.id) ?? began, i >= 0 ? answers[i]?.time?.getTime() : Date.parse(rs.find((r) => r.entry!.id === e.id)?.chainTime ?? '')); }));
           if (left <= 0) {
-            if (asked.every((a) => a) && rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
+            if (answers.every((a) => a) && rs.every((r) => r.outcome === 'dropped' || givenUp(r))) break;
             throw new Stopped({ ...no({ advice: deploymentAdvice('network-down', ctx), sendAgain: true }, named('DeploymentOpenError', 'whether the deployment the wallet refused landed cannot be told now; this one was not sent')), status: 'not-sent' });
           }
           await new Promise((r) => setTimeout(r, Math.min(left, pollMs)));
@@ -428,7 +429,7 @@ export function createDeploys(d: DeployDeps) {
       if (on) await d.notGone?.(on).catch(() => {});
       if (error instanceof Stopped) return error.no;
       if (ended instanceof Stopped) return ended.no;
-      if (ended instanceof LandedAfterAll) return await settle().then((rs) => inTheWay(rs, id)).catch(() => null) ?? doneAt(ended.at); // (null: another tab stored and told it)
+      if (ended instanceof LandedAfterAll) return await settle().then((rs) => inTheWay(rs, id, asked)).catch(() => null) ?? doneAt(ended.at); // (null: another tab stored and told it)
       if (!address) return notSent(error);
       if (error instanceof CallNotStoredError && error.reason === 'node-refused' && error.entry?.id) refusedAt.set(error.entry.id, performance.now()); // I110
       if (wasRefused(error)) { const e = (error as { refusedEntry?: { id?: string } }).refusedEntry; if (e?.id) refusedAt.set(e.id, performance.now()); }
@@ -469,7 +470,7 @@ export function createDeploys(d: DeployDeps) {
       first: () => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'shared' }, () => {}),
       open: async () => ((await (await known())?.pending())?.entries ?? []).filter((e) => own(e) && sameKind(e, idOf(spec)) && !e.refused),
       same: (e: JournalEntry) => e.circuitId === DEPLOYMENT && own(e) && sameKind(e, idOf(spec)),
-      held: (address: string) => deploymentAdvice('deployed', ctx, address, 'deployHeld'),
+      held: (e: JournalEntry) => deploymentAdvice('deployed', ctx, e.contractAddress, sameAsked(e, askedBy(spec)) === false ? 'deployHeldOther' : 'deployHeld'), // (I640)
     }),
     /** What deploy() gave is with the app now. */
     said(r: object) { const f = tells.get(r); tells.delete(r); f?.(); },

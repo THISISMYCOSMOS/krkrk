@@ -64,7 +64,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 
 | Where | Type | What |
 |---|---|---|
-| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | The app's name for it. The same circuit and name are the same request, whatever the arguments are (I230) |
+| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | The app's name for it. The same circuit and name are the same request, whatever the arguments are (I230). When what landed has the values of an earlier press, the answer says so: `earlier.firstInput` (I640) |
 | the same | `o.patchState?: (stored) => next` | Written on the stored state after the earlier requests are settled, before the proof (I231) |
 | the spec of `join`, `joinAsNew`, `deploy`, `replaceAuthority` | `providers?: { zkConfigProvider?, proofProvider? }` | Circuit keys and prover of this contract (I233) |
 | the spec of `join`, `joinAsNew` | `signingKey?` | The maintenance signing key of this contract, when it was kept elsewhere. It is stored on this device and in the backup ([more](START-DETAILS.en.md#replacing-the-maintenance-signing-key), I480) |
@@ -192,7 +192,7 @@ import { createCallGuard, FileJournalStore, PendingCallError, RefusedCallLandedE
 
 const providers = { /* your existing midnight-js providers */ config: { networkId: 'preview', ttlSeconds: 600 } };
 const guard = createCallGuard(providers, {
-  journal: new FileJournalStore('./call-guard-journal', password), // 12+ characters
+  journal: new FileJournalStore('./call-guard-journal', password), // 12+ characters, counted in NFC
   indexerUri: 'https://indexer.preview.midnight.network/api/v4/graphql',
   scope: providers.walletProvider.getCoinPublicKey(), // one journal per wallet account (I27). An app already in use without scope: "Switching to scope" below first
 });
@@ -314,7 +314,7 @@ Fixes N1 of [ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/cla
 
 - **The call ends without the wallet's answer (I49).** After the hand-over the chain is watched too: once the transaction shows, the state is saved and the call returns (there may be no `submitted` event then). If it does not show, the call ends after `waitMs` with `pending`, `reason: 'no-wallet-answer'`. A late answer sends and saves nothing.
 - **The private state's lock is let go while waiting (I18).** Another tab's `reconcile()` sees a call that waits for its block as `pending`, not `busy`, and saves it if it landed. A separate call lock is held for the whole call, so a new press in another tab is still refused at once (`PendingCallError`). A `hold` or `withLock` of your own must return `null` / `BUSY` at once when taken, never wait.
-- **`earlier`.** A call that settled an earlier one out of its slot carries that result as `CallResult.earlier` (also on the error, and on the result of `open()`). `earlier.outcome` `stored` means **both** calls landed.
+- **`earlier`.** A call that settled an earlier one out of its slot carries that result as `CallResult.earlier` (also on the error, and on the result of `open()`). `earlier.outcome` `stored` means **both** calls landed. **`firstInput` (I640).** When a call sent on the transaction of an earlier press that was refused, and that one had other values than this press, the result has `CallResult.firstInput: true`: there is one landing, and what was put in now was not sent. An error that stopped this call without sending it has `settled.firstInput`. On the start path both come as `earlier.firstInput` and in the sentence. Where the arguments cannot be compared, nothing is said.
 - **`stopAfterLanded(earlier, { circuitId, sameRequest? })` (guard option).** Asked when the earlier call landed and was saved. Return `true` and the new call is not sent: `PendingCallError` with the earlier call as `settled`. Without it the new call goes. `sameRequest` says whether it is the same request (R7). The start path uses `holdUntold` below instead.
 - **A refusal nobody was told is not `refused` (I35).** A refused resend, or a refusal that comes after the call ended, is `noResend`. If that transaction lands, the person's next action is not stopped with `RefusedCallLandedError`.
 - **Nothing is sent on a network without block 1 yet (I14)**: `NotSentError`.

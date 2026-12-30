@@ -15,7 +15,7 @@ import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall
 import { sameScope } from './core/account.ts';
 import { overlay } from './core/overlay.ts';
 import { toldLog, type Press, type PressWaits, type ToldLog } from './told.ts';
-import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
+import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, otherInput, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
 import { badProviders, mayBalanceSend, ofContract, type ContractProviders } from './providers.ts';
 import { recordResult, takeResult, givenResult, type RecordedResult, type CircuitResult } from './core/result.ts';
@@ -156,6 +156,8 @@ export class PendingCallError extends NotSentError {
   settled?: SettleResult;
   /** I352: only without `settled`: the request under way there is this very one. Left out: it is another one, or nobody can say. */
   sameRequest?: true;
+  /** I640: as SettleResult.firstInput, beside sameRequest. */
+  firstInput?: true;
   constructor(entry: Partial<JournalEntry> | EntryInfo, why: string, settled?: SettleResult) {
     const info = entryInfo(entry as Partial<JournalEntry>);
     super(`call-guard: ${why} ("${info.circuitId}", journal ${String(info.id).slice(0, 8)}, phase ${info.phase}).`);
@@ -273,6 +275,8 @@ export type CallResult = NonNullable<ChainAnswer['found']> & {
    * earlier.sameRequest (I50) says whether it was this same request (circuit and arguments).
    */
   earlier?: SettleResult;
+  /** I640: this press had other input (arguments, or a patchState that makes another value) than what landed: it sent on the transaction of an earlier press of this same request, with the input of that one. Nothing put in now was sent. */
+  firstInput?: true;
   result: unknown;
   private: { result: unknown; nextPrivateState: unknown };
   public: Record<string, unknown> & { txId: string; status: string; blockHeight?: number };
@@ -298,6 +302,8 @@ export interface SettleResult {
    * not known (journaled by open() without args, or arguments that cannot be compared).
    */
   sameRequest?: boolean;
+  /** I640: only beside sameRequest true: this press may have had other input than that call (its arguments are others, or it has a patchState). What it put in was not sent. */
+  firstInput?: true;
   /** I260: only beside sameRequest true of a press that was held: how many more landings of this same request wait to be told, one per press. */
   more?: number;
 }
@@ -1851,7 +1857,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** An earlier call's result as a callTx / open() hands it out: with whether it was this same request (I50). */
   const beside = (x: SettleResult, e: JournalEntry, next: Request | null): SettleResult => {
     const same = next === null ? undefined : sameRequest(e, next);
-    return same === undefined ? x : alike({ ...x, sameRequest: same }, x);
+    return same === undefined ? x : alike({ ...x, sameRequest: same, ...(otherInput(e, next!) ? { firstInput: true as const } : {}) }, x);
   };
   /** I50: the press that is held, once: the request landed before, and this error is where the person hears it. */
   const heldBack = (e: JournalEntry & { unsaved?: true }, x: SettleResult, more = 0) => new PendingCallError(e, `${x.sameRequest ? 'the same request' : 'an earlier request of this circuit (its arguments are not known)'} landed before${stateless(e) || e.unsaved ? '' : ' and its private state is saved'}, and nobody was told until now; this call was not sent, so it is not done twice (I50). ${more ? `${more} more of this same request landed too: the next press says so (I260)` : 'Call again to do it once more'}`, alike({ ...x, reason: 'landed-untold', ...(more ? { more } : {}) }, x));
@@ -2033,8 +2039,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     twins?: { s: JournalEntry; x: SettleResult }[];
     /** When this press began, if it may take its refused twin up again (I170); and what became of that one, once it landed. */
     began?: number; mine?: Settled;
-    /** I231: the patchState of this press, where no requestId says that the inputs of the first press count. */
-    patch?: PatchState;
+    /** I231: the patchState of this press. named: a requestId says that the inputs of the first press count; other (I640): and they are not those of this one. */
+    patch?: PatchState; named?: boolean; other?: boolean;
     /** I206 (tellLater): what this press tells of; their markers stay until told(). */
     told?: { key: string; id: string }[];
     /** I322: when this press began. says: what a press of a guard that is used directly tells of when it ends. */
@@ -2070,8 +2076,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (other.txTtl && !(Date.parse(was.chainTime ?? '') < bytesUntil(other))) return false; // I510
     if (stateless(other)) return true;
     const st = await readStored(other, 'sending it on'); if (!st.ok) throw otherAccount(st, 'not sent'); /* (I535: nobody knows whether it can go on: no reason to make it anew) */ if (st.shown !== undefined || st.hash !== other.prevHash) return false;
-    if (!past.patch) return true; const now = await ps(other.contractAddress).get(other.privateStateId), with_ = await patchOf(past.patch, now);
-    return stateHash(with_) === st.hash || canonical(with_).normalize('NFC') === canonical(now).normalize('NFC') /* I540 */; // I231: with other inputs it is another transaction, unless the app gave both one requestId
+    if (!past.patch) return true; const now = await ps(other.contractAddress).get(other.privateStateId), same = async () => { const with_ = await patchOf(past.patch!, now); return stateHash(with_) === st.hash || canonical(with_).normalize('NFC') === canonical(now).normalize('NFC') /* I540 */; };
+    if (!past.named) return same(); // I231: with other inputs it is another transaction, unless the app gave both one requestId
+    past.other = !(await same().catch(() => false)); return true; // I640
   }
   async function takeBack(other: JournalEntry, was: SettleResult, held: () => boolean, past: Past): Promise<boolean> {
     if (!(await canTakeBack(other, was, past))) return false;
@@ -2246,7 +2253,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     } catch (err) { throw notSent(err); }
     const cleanup: string[] = []; // I30: filled by withLock after callTxLocked ended; the same array sits on the result / error
     const sent = { handed: false }; // I35: set right before the node's submitTx is called
-    const past: Past = { pressed, from: performance.now(), ...(waits ? { waits } : {}), ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}), ...(options.patchState && options.requestId === undefined ? { patch: options.patchState } : {}) };
+    const past: Past = { pressed, from: performance.now(), ...(waits ? { waits } : {}), ...(options.made === undefined ? { began: clock.mono() } : {}), ...(later && options.untold !== true ? { told: [] } : {}), ...(options.patchState ? { patch: options.patchState, named: options.requestId !== undefined } : {}) };
     const owes = <T>(x: T): T => { if (options.untold !== true) { for (const id of past.says ?? []) log.told(id); for (const id of past.stays ?? []) toldHere.add(id); } if (past.told?.length && typeof x === 'object' && x !== null) owed.set(x, past.told); return x; };
     /** ACCEPTANCE-RC3-R2 CE1b: an earlier call this one settled away is named on its result, whatever that is (`earlier`). */
     const withEarlier = <T>(x: T): T => {
@@ -2256,7 +2263,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (past.earlier && typeof x === 'object' && x !== null) { try { Object.defineProperty(x, 'earlier', { value: now, writable: true, configurable: true, enumerable: true }); } catch { /* a frozen error of someone else's */ } }
       return x;
     };
-    const asked = () => requestOf(options.circuitId, options.args, options.requestId);
+    const asked = () => requestOf(options.circuitId, options.args, options.requestId, !!options.patchState);
     let r: CallResult | typeof BUSY;
     try {
       await sdkNow(); // I343: before anything is held: a chunk of the app that never arrives keeps no other press out
@@ -2279,13 +2286,13 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       // I170 / I174: the bytes of this very request went again for this press. What then fails before it could be asked how they stand (the
       // account changed, the journal...) is no "not sent": the entry is there, and says what comes of them
       const again = !sent.handed && (past.wait?.mine || past.wait?.took) ? past.wait.entry : undefined;
-      if (again && !(err instanceof PendingCallError || err instanceof CallNotStoredError || err instanceof WalletRefusedError || err instanceof InvariantError)) throw withEarlier(new PendingCallError(again, `the transaction of this same request was handed over again, and then: ${why(err)}. How it stands could not be asked; reconcile() or watch() settles it, and nothing new was sent`));
+      if (again && !(err instanceof PendingCallError || err instanceof CallNotStoredError || err instanceof WalletRefusedError || err instanceof InvariantError)) throw withEarlier(Object.assign(new PendingCallError(again, `the transaction of this same request was handed over again, and then: ${why(err)}. How it stands could not be asked; reconcile() or watch() settles it, and nothing new was sent`), otherInput(again, asked()) ? { firstInput: true as const } : {}));
       throw withEarlier(sent.handed || again ? err : notSent(err));
     }
     if (r === BUSY) {
       poke('busy'); // B1: the holder may leave an entry behind (another tab or process): watch() looks again after offlineMs
-      const other = await glance(key), same = other && other.landed === undefined && sameRequest(other, requestOf(options.circuitId, options.args, options.requestId)) === true;
-      throw Object.assign(new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)'), same ? { sameRequest: true as const } : {});
+      const other = await glance(key), same = other && other.landed === undefined && sameRequest(other, asked()) === true;
+      throw Object.assign(new PendingCallError(other ?? UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)'), same ? { sameRequest: true as const, ...(otherInput(other, asked()) ? { firstInput: true as const } : {}) } : {});
     }
     return r;
   }
@@ -2339,7 +2346,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   /** callTx under the private state's lock, up to the hand-over. Returns what is left, run once that lock is released (I49), or 'wait' (takeSlot). */
   async function callTxLocked(options: CallOptions, key: string, held: () => boolean, heldCall: () => boolean, cleanup: string[], sent: { handed: boolean }, past: Past): Promise<(() => Promise<CallResult>) | 'wait'> {
     const { contractAddress, circuitId } = options, privateStateId = idOf(options, 'callTx');
-    const { requestId, patchState, providers: its, ...forSdk } = options, all = ofContract(providers, its), request = requestOf(circuitId, options.args, requestId), req = fingerprint(request); // I50: neither the arguments nor requestId are ever journaled
+    const { requestId, patchState, providers: its, ...forSdk } = options, all = ofContract(providers, its), request = requestOf(circuitId, options.args, requestId, !!patchState), req = fingerprint(request); // I50: neither the arguments nor requestId are ever journaled
     const began = clock.mono();
     const sdk = await sdkNow(); // I46: the loaded SDK reads the era this guard has used since it was created (LEDGER_ERA)
     const hereAt = clock.mono(), here = await identifyIn(past, request), behind = behindOf(here.time, clock.wall()); // before anything is reserved: no indexer (or one without block 1, I14), no call
@@ -2384,7 +2391,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       const e = past.wait!.entry, r = past.mine!, back = givenResult(e.result);
       built = { result: back.known ? back.value : undefined, pub: REFUSED_PUB.get(e.id) ?? {}, next: e.nextPrivateState };
       const seen = r.found ? undefined : await lookIn(e, past);
-      return async () => done({ ...r, found: r.found ?? (seen?.ok ? seen.answer.found : null) ?? { txId: e.txIds![0], status: 'SucceedEntirely' } });
+      const first = otherInput(e, request, past.other === true) ? { firstInput: true as const } : {}; // I640
+      return async () => Object.assign(await done({ ...r, found: r.found ?? (seen?.ok ? seen.answer.found : null) ?? { txId: e.txIds![0], status: 'SucceedEntirely' } }), first);
     }
 
     const before = untilHandOver(entry, here, hereAt, waited && waited + clock.mono() - taken); // I54, I330

@@ -5,7 +5,7 @@
 // with durability 'strict' first; the vault puts it back when its store turns out to have gone behind it.
 // Encrypted with the same password as the journal, under names that say nothing (HMAC). Not in a backup file: it holds nothing
 // the vault does not, except the one value the app replaced last (kept, I84).
-import { inTime } from '../src/core/opening.ts';
+import { inTime, putAside } from '../src/core/opening.ts';
 import { deriveKeys, isSalt, unsealAny } from '../src/core/seal.ts';
 import { decode, deriveTagKey, encode, newSalt, seal, tagWith } from '../src/seal.ts';
 import { CopyDamagedError, type CopyStore, type StateCopy } from '../vault/index.ts';
@@ -31,7 +31,7 @@ export function idbCopies(dbName: string, password: string, idb: IDBFactory = (g
     db.onclose = () => { opened = undefined; }; db.onversionchange = () => { opened = undefined; db.close(); }; // closed by the browser: opened again at the next use
     const t = db.transaction(META, 'readwrite', STRICT), m = t.objectStore(META);
     let salt = await req(m.get('salt')) as string | undefined; // one readwrite transaction at a time, also across tabs
-    if (!isSalt(salt)) { if (salt !== undefined) m.put(salt, 'salt.damaged'); salt = newSalt(); m.put(salt, 'salt'); }
+    if (!isSalt(salt)) { if (salt !== undefined) await putAside(m, salt); salt = newSalt(); m.put(salt, 'salt'); }
     await done(t);
     const [seals, tag] = await Promise.all([deriveKeys(password, salt), deriveTagKey(password, salt)]); return { db, seals, tag };
   })().catch((e) => { opened = undefined; throw e; }));

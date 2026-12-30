@@ -158,7 +158,7 @@ if (r.ok) show(r.results.map((x) => x.result)); else show(r.advice.text);   // r
 
 - **The name.** It names this one piece of work. Give the same name at every press of it, and another name to other work.
 - **The name of each step.** Your app names every step, like `reveal` and `item`. What is done is written down by that name, not by its place. So a new version of your app may add, leave out or reorder steps that are not done yet, and the work goes on. Keep the names and the order of those that are done. A list with another name in the place of a done step is `app-bug` and nothing is called. A list that is shorter than what is done, with the same names in the same order, is all done: `ok`, and nothing is called either. With `app-bug`, `r.error.done` holds the names of what is done. A step that keeps its name and does something else cannot be noticed: give it another name. An array, or a name that is only a number, is refused.
-- **One step is one call.** Call one of `c.callTx`, `c.callTxWith()` or `c.batch()` and return its answer. The function of a step that is done is not called again. What a later step needs from an earlier one it reads from the chain or the private state, not from `r.results`.
+- **One step is one call.** Call one of `c.callTx`, `c.callTxWith()` or `c.batch()` and return its answer. The function of a step that is done is not called again, so it is not known whether you gave it other values this time. When another value means other work, put the value into the name of the `steps`. What a later step needs from an earlier one it reads from the chain or the private state, not from `r.results`.
 - **Two contracts: one `steps` on each.** The function of a step calls only through the `c` it is given; a call of another contract inside a step, or a deployment, payment or key replacement there, stops with `app-bug` before anything is sent (I345). Minting on the token contract and then joining on the game contract goes as below. The same button pressed again gives the stored result of the part that is done and does only the rest. When the page closed after the first contract's part was done, nothing says at the next opening that the other part is left: keep the number of what was begun in the private state or on the screen.
 
 ```ts
@@ -568,6 +568,8 @@ await room.callTxWith({ requestId: `deposit:${roomId}` }).deposit(randomNonce())
 
 - With a random number or the time among the arguments, every press looks like another request. With a name, **the same circuit and the same name are the same request**, whatever the arguments are.
 - While the first one can still land, nothing new is sent. When it landed and nobody was told, the next press is stopped once (`already-done`). Where one the wallet refused is sent on, it goes with **the arguments of the first press**.
+- **Pressed again with another value, the new value does not go, and the answer says so.** Press 500, refuse it in the wallet, press again with 50: 500 lands (so that nothing is sent twice). `r.earlier.advice.text` then reads "What got onto the chain is the request you pressed before, with the values it had then. …". The code of START shows it as it is. An answer that stopped without sending (`already-done`, `previous-call-open` and so on) has the same added to its `advice.text`. In code: `r.earlier?.firstInput`. There is one landing then, also with `ok: true`; read the value to show from the chain or the private state. It is said too when only a random number was made anew: which argument a person typed we do not know.
+- When another value should be another request, put it into the name: `deposit:${roomId}:${amount}`.
 - Once its result was told, the same name is a new request. Once for ever is [`once()`](#once-once-on-any-device).
 - The same in `batch(calls, { requestId })` and inside `steps`. 1 to 200 characters; it is never written down as it is, only a fingerprint.
 
@@ -581,7 +583,7 @@ await room.callTxWith({ patchState: (s) => ({ ...s, amount }) }).deposit(id);
 - It gets a copy of what is stored now and gives back the whole new state. It runs after the earlier requests are settled; while one is open it does not run (`previous-call-open`).
 - What is needed again later (the amount and the salt that open a commitment) must not be written over: keep [one under each commitment](#not-losing-the-secrets-your-app-makes). When a request that was refused lands late, the value from before has to be there.
 - **What it put in stays when the request is not sent.** Run twice, it must give the same: make a new secret outside of the function. Otherwise it is `app-bug` and nothing is sent.
-- The value is in the backup before the request goes. Together with `requestId`, a request that is sent on goes with the value of the first press.
+- The value is in the backup before the request goes. Together with `requestId`, a request that is sent on goes with the value of the first press, and the answer says so ([above](#a-name-for-the-request-requestid)).
 
 ### Contracts of more than one kind: `providers`
 

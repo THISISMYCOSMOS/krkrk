@@ -64,7 +64,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 | 자리 | 타입 | 무엇 |
 |---|---|---|
-| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | 앱이 준 이름. (회로, 이름)이 같으면 인자가 달라도 같은 요청이에요(I230) |
+| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | 앱이 준 이름. (회로, 이름)이 같으면 인자가 달라도 같은 요청이에요(I230). 앞 누름의 값으로 들어간 것이면 답이 그렇게 말해요: `earlier.firstInput`(I640) |
 | 〃 | `o.patchState?: (stored) => next` | 앞 요청이 끝난 뒤, 저장된 값 위에, 증명 전에 써요(I231) |
 | `join`·`joinAsNew`·`deploy`·`replaceAuthority`의 spec | `providers?: { zkConfigProvider?, proofProvider? }` | 이 계약의 회로 키와 증명기(I233) |
 | `join`·`joinAsNew`의 spec | `signingKey?` | 다른 곳에 있던 이 계약의 관리 서명 키. 이 기기와 백업에 저장해요([자세히](START-DETAILS.md#관리-서명-키-바꾸기), I480) |
@@ -212,7 +212,7 @@ import { createCallGuard, FileJournalStore, PendingCallError, RefusedCallLandedE
 
 const providers = { /* 기존 midnight-js providers */ config: { networkId: 'preview', ttlSeconds: 600 } }; // 로컬 devnet은 'undeployed'
 const guard = createCallGuard(providers, {
-  journal: new FileJournalStore('./call-guard-journal', password), // 비밀번호 12자 이상. 짧으면 여기서 Error
+  journal: new FileJournalStore('./call-guard-journal', password), // 비밀번호 12자 이상(NFC로 모아서 센 수). 짧으면 여기서 Error
   indexerUri: 'https://indexer.preview.midnight.network/api/v4/graphql', // 로컬 devnet: 'http://localhost:8088/api/v4/graphql'
   scope: providers.walletProvider.getCoinPublicKey(), // 지갑 계정마다 일지를 나눔 (I27). 이미 scope 없이 쓰던 앱은 아래 "계정 이전 절차"부터
 });
@@ -434,7 +434,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가�
 
 - **지갑이 답하지 않아도 끝나요(I49).** 넘긴 뒤 체인을 함께 봐서, 거래가 보이면 지갑의 답 없이 저장하고 돌아와요(이때 `submitted` 사건은 없을 수 있어요). 안 보이면 `waitMs` 뒤 `pending`, `reason: 'no-wallet-answer'`예요. 늦게 온 답은 아무것도 보내거나 저장하지 않아요.
 - **기다리는 동안 비공개 상태의 잠금을 놓아요(I18).** 다른 탭의 `reconcile()`은 블록을 기다리는 호출을 `busy`가 아니라 `pending`으로 보고, 착지했으면 저장해요. 호출마다 따로 잡는 호출 잠금이 있어서 다른 탭의 새 누름은 여전히 바로 `PendingCallError`예요. 직접 만든 `hold`·`withLock`은 잡혀 있으면 기다리지 말고 바로 `null`·`BUSY`를 줘야 해요.
-- **`earlier`.** 자리에 남은 앞 호출을 정리하고 간 호출은 그 결과를 `CallResult.earlier`(오류와 `open()`의 결과에도)에 실어요. `earlier.outcome`이 `stored`면 앞 호출과 이번 호출이 **둘 다** 들어간 것이에요.
+- **`earlier`.** 자리에 남은 앞 호출을 정리하고 간 호출은 그 결과를 `CallResult.earlier`(오류와 `open()`의 결과에도)에 실어요. `earlier.outcome`이 `stored`면 앞 호출과 이번 호출이 **둘 다** 들어간 것이에요. **`firstInput`(I640).** 거절됐던 앞 누름의 거래를 이어 보냈고 그 값이 이번 누름의 값과 다르면 결과에 `CallResult.firstInput: true`가 있어요. 들어간 것은 하나이고, 이번에 넣은 값은 보내지 않았어요. 이번 것을 보내지 않고 멈춘 오류에는 `settled.firstInput`이 있어요. 시작 길에서는 둘 다 `earlier.firstInput`과 문장으로 나와요. 인자를 견줄 수 없으면 아무 말도 하지 않아요.
 - **`stopAfterLanded(earlier, { circuitId, sameRequest? })`(guard 옵션).** 앞 호출이 착지해 저장됐을 때 불려요. `true`를 주면 새 호출을 보내지 않고 `PendingCallError`(`settled`가 앞 호출)예요. 안 주면 보내요. 같은 요청인지는 `sameRequest`가 말해요(R7). 시작 길은 이것 대신 아래 `holdUntold`를 써요.
 - **알리지 않은 거절은 `refused`가 아니에요(I35).** 다시 보낸 것의 거절과 호출이 끝난 뒤 온 거절은 `noResend`예요. 그 거래가 착지해도 사람이 원한 다음 동작을 `RefusedCallLandedError`로 막지 않아요.
 - **block 1이 아직 없는 망에는 보내지 않아요(I14).** `NotSentError`예요.

@@ -8,3 +8,8 @@ export function inTime<T>(open: Promise<T>, name: string, late: (it: T) => void,
     step(); open.then((it) => { clearTimeout(timer); if (over) late(it); else ok(it); }, (e) => { clearTimeout(timer); bad(e); });
   });
 }
+/** I622, I644: what was in the place of a salt and is none goes under a name of its own: an earlier damaged one stays. Inside the transaction that puts the new one. */
+export async function putAside(meta: IDBObjectStore, salt: unknown): Promise<void> {
+  const there = (n: string) => new Promise<boolean>((ok, bad) => { const r = meta.getKey(n); r.onsuccess = () => ok(r.result !== undefined); r.onerror = () => bad(r.error); });
+  let n = 'salt.damaged'; for (let i = 2; await there(n); i++) n = `salt.damaged.${i}`; meta.put(salt, n);
+}
