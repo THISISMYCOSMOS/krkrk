@@ -20,8 +20,8 @@ export interface Over {
   /** The indexer's head before the first of them was made (JournalEntry.since), or, where that is not known, the device's time then (ISO). Neither: no absence is concluded. */
   since?: number | string;
 }
-/** The time of a block as the indexer gives it: ms, or s before 1e12. Not a number: no answer. */
-export const timeOf = (ts: unknown, what: string): Date => { if (typeof ts !== 'number' || !Number.isFinite(ts)) throw new Error(`indexer returned no ${what} timestamp`); return new Date(ts < 1e12 ? ts * 1000 : ts); };
+/** The time of a block as the indexer gives it: ms, or s before 1e12. Not a number, or one that is no time (I643): no answer. */
+export const timeOf = (ts: unknown, what: string): Date => { if (typeof ts !== 'number' || !Number.isFinite(ts)) throw new Error(`indexer returned no ${what} timestamp`); const at = new Date(ts < 1e12 ? ts * 1000 : ts); if (Number.isNaN(at.getTime())) throw new Error(`indexer returned a ${what} timestamp that is no time (${ts})`); return at; };
 type Post = (query: string) => Promise<any>;
 type Block = { timestamp: Date; transactions?: unknown };
 

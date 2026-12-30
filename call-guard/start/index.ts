@@ -27,7 +27,7 @@ import { webLocksLiveness } from '../src/lock/weblocks.ts';
 import { behindOf, timed } from '../src/core/time.ts';
 import { again, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
-import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
+import { asPressed, otherInput, requestOf, sameRequest } from '../src/core/request.ts';
 import { overlay } from '../src/core/overlay.ts';
 import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
@@ -64,7 +64,7 @@ import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { putBack, whyGone } from './removed.ts';
-import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForJoin, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForJoin, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, noting, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
@@ -221,6 +221,8 @@ export interface Recovery {
   txId?: string;
   /** Why, machine-readable (SettleReason), when the guard gave one: e.g. 'double-landing', 'refused-until-ttl', 'resent'. */
   reason?: string;
+  /** I640: only in `earlier`: the press that carries it was the same request (requestId, or the same arguments), possibly with other input, and nothing of its own was sent. With ok: true this row is that one landing, not a second one: its txId is that of `result`. */
+  firstInput?: true;
   /** When this request was pressed (ISO, this device's clock). `advice.text` ends with it too, so that a person can tell two requests apart. */
   pressedAt?: string;
   /** Safe to start the same request again (after dropped; S8 / I47: one the wallet refused, through this start path only). A program does so by itself only without advice.first (I297). */
@@ -269,6 +271,7 @@ export interface Recovery {
 /**
  * earlier (ACCEPTANCE-RC3-R2 CE1b): this press found an earlier request of the same private state still open, and this is what became of
  * it (or how it stands). With ok: true and advice 'saved', BOTH requests are on chain: show earlier.advice.text too.
+ * With earlier.firstInput (I640) there is one landing: the request of an earlier press, with what was put in then; earlier.advice.text says so.
  * setUp: this press was stopped for the backup; calls onBackupNeeded once more (for a button beside the sentence).
  * acknowledge (I244): what "OK" beside the sentence does: as on Recovery; with 'contract-refused', the next press uses the data that was put aside.
  * backup: 'behind': the request went, and its backup could not be written in time; it is tried again by itself, and onBackup says so until then.
@@ -838,11 +841,16 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
   });
 
+  /** I640: what this press gave is the landing of an earlier press of the same request, with the input of that one. */
+  const firstInput = (row: { earlier?: Recovery }, r: CallResult, key: string): { earlier?: Recovery } => {
+    if (!r.firstInput) return row; if (row.earlier) return { earlier: Object.assign(row.earlier, { advice: noting(row.earlier.advice, 'firstInput', ctx) }) };
+    return { earlier: { key, outcome: 'stored', txId: r.txId, detail: 'the transaction of an earlier press of this same request, with the input of that press', sendAgain: false, firstInput: true, advice: adviceForEarlier({ advice: show('saved'), sendAgain: false }, ctx, false, true, true).advice } };
+  };
   const beside = (x: SettleResult | undefined, ok = false) => {
     if (!x) return {};
     const r = view(x, true); if (ok) heard.add(nameOf(view(x), x)); // said with this result: onChange does not say it again
-    const said = adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key), ok);
-    return { earlier: withResult({ ...r, ...said, ...(x.sameRequest === true ? {} : { advice: aboutWhen(said.advice, r.pressedAt, lang) }) }, x) }; // I372: another request than the one just pressed: which one
+    const said = adviceForEarlier(r, ctx, x.outcome === 'pending' && !!x.entry?.refused && isSideKey(x.key), ok, x.firstInput);
+    return { earlier: withResult({ ...r, ...said, ...(x.firstInput ? { firstInput: true as const } : {}), ...(x.sameRequest === true ? {} : { advice: aboutWhen(said.advice, r.pressedAt, lang) }) }, x) }; // I372: another request than the one just pressed: which one
   };
   // A press that was turned away because ANOTHER tab runs a request on the same private state: the watch asks the chain seldom, so the
   // journal on this device is looked at until that request is out of it (nothing goes over the network for this).
@@ -853,13 +861,13 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const waitForOther = (slot: string, id: string, at: Begun, address: string, psid: string, request: ReturnType<typeof requestOf>) => { let key = slot; const is = (e: JournalEntry) => (e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === psid && !otherScope(e, vault.scope) ? sameRequest(e, request) : false); return others.wait({
     slot: slot || id, id, pressed: at.pressed, same: is, open: async () => { const l = (await listAll(journal)).entries.filter((x) => (slot ? lockKeyOf(x.key) === slot && !guard.toldOf(x) : is(x) !== false)).filter((x) => !isSideKey(x.key)); for (const x of l) key = lockKeyOf(x.key); return l.map((x) => ({ id: x.id, landed: x.landed, its: is(x) !== false })); },
     look: async (seen) => { const rs = await watch.check(); if (ended) return true; await changed('calls', rs); return tells(rs, seen); },
-    tell: (e, same, heard) => tellRows([{ key, circuitId: request.circuitId, ...(e ? { outcome: 'stored', acknowledge: heard } : { outcome: 'busy' }), detail: `the request of another tab ${slot ? 'on this private state ' : ''}is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, advice: otherTabDone(ctx, !!e, same) } as Recovery]),
+    tell: (e, same, heard) => tellRows([{ key, circuitId: request.circuitId, ...(e ? { outcome: 'stored', acknowledge: heard } : { outcome: 'busy' }), detail: `the request of another tab ${slot ? 'on this private state ' : ''}is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, advice: e && otherInput(e, request) ? noting(otherTabDone(ctx, true, same), 'firstInput', ctx) : otherTabDone(ctx, !!e, same) } as Recovery]),
   }); };
   /** The same for what is no call of a circuit: its own lock says when the other tab is through. */
   const deployId = (spec: DeploySpec) => `deploy ${idOf(spec ?? {} as DeploySpec)}`, awayOf = (r: { ok: boolean; status?: string; error?: unknown }): Parameters<Begun['end']>[0] => (r.ok || r.status === 'already-done' ? 'heard' : isElsewhere(r.error) ? 'away' : undefined);
   const waitForDeploy = (spec: DeploySpec, at: Begun) => { const { held, ...there } = deploys.elsewhere(spec), id = deployId(spec); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
     look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); return tells(rs, seen); },
-    tell: (e, _same, heard) => tellRows([{ key: e?.key ?? id, detail: `the deployment of another tab is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, ...(e ? { outcome: 'stored', acknowledge: heard, advice: held(e.contractAddress), deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: true } } : { outcome: 'busy', advice: otherTabDone(ctx, false) }) } as Recovery]) }); };
+    tell: (e, _same, heard) => tellRows([{ key: e?.key ?? id, detail: `the deployment of another tab is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, ...(e ? { outcome: 'stored', acknowledge: heard, advice: held(e), deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: true } } : { outcome: 'busy', advice: otherTabDone(ctx, false) }) } as Recovery]) }); };
   /** The same for steps and payments, whose own record says how far they are; pressed again, both leave out what is done. */
   const waitForWork = (id: string, at: Begun, { first, row }: { first: () => Promise<unknown>; row: () => Promise<Recovery | null> }) => others.wait({ slot: id, id, pressed: at.pressed, first, open: async () => [], same: () => undefined, look: async () => { const r = await row(); if (!r || r.outcome === 'offline') { await pause(); throw new Error('a call of it is still checked'); /* (asked again until it is over, or the next press here) */ } if (!ended) tellRows([r]); return true; }, tell: () => {} });
   const waitForKey = (address: string, id: string, at: Begun) => { const { row, ...there } = authority.elsewhere(address); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
@@ -876,14 +884,14 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   /** What ended a press before the guard had it (a read of this device's records that failed): nothing was sent, and the person is told so. */
   const unsent = (error: unknown) => (wasNotSent(error) || error instanceof InvariantError ? error : new NotSentError(`call-guard/start: ${String((error as Error | undefined)?.message ?? error)}; not sent`, { cause: error }));
-  const guarded = async (fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> => {
-    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId) };
+  const guarded = async (fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string; patches?: boolean }, circuits = [press.circuitId], own?: ContractProviders): Promise<CallOutcome> => {
+    const slot = press.privateStateId === undefined ? '' : keyOf(press.contractAddress, press.privateStateId, vault.scope), of = { contractAddress: press.contractAddress, request: requestOf(press.circuitId, press.args, press.requestId, press.patches) };
     const id = `${slot || of.contractAddress.toLowerCase()} ${of.request.circuitId} ${of.request.text ?? ''}`, at = others.begin(id, slot || id), now = Date.now();
     try { return await waiting_(slot, press.circuitId, (waits) => guardedNow({ ...at.pressed, now, waits }, { slot, of, id, at }, fn, press, circuits, own), (error) => ({ ok: false, ...adviceForError(error, ctx), error })); } finally { at.end(undefined); /* (stopped by the person: what is left of it is no press any more) */ }
   };
   /** Not sent, and the sentence asks for another press: that one is still the same wish. What another tab was told meanwhile about this very request holds it, as if this press had been turned away (I352): it may have failed before it saw that the other tab was at it. */
   const asksOn = (r: { ok: boolean; status?: string; sendAgain?: boolean; advice?: Advice }): boolean => !r.ok && r.status === 'not-sent' && r.sendAgain === true && r.advice?.code !== 'cancelled';
-  const guardedNow = async (pressed: Press, { slot, of, id, at }: { slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
+  const guardedNow = async (pressed: Press, { slot, of, id, at }: { slot: string; of: { contractAddress: string; request: ReturnType<typeof requestOf> }; id: string; at: Begun }, fn: (pressed: Press) => Promise<CallResult>, press: Parameters<typeof once.elsewhere>[0] & { requestId?: string; patches?: boolean }, circuits: string[], own?: ContractProviders): Promise<CallOutcome> => {
     let how: Parameters<Begun['end']>[0], begun = false, tells: unknown; const left = connect.press();
     try {
       await account('start'); // I199: before the state is read
@@ -893,7 +901,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) { how = 'away'; return no; }
       const result = await backups.during(() => { begun = true; return fn(pressed); }); tells = result;
       await dropNews((x) => x.entry!.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && x.entry!.privateStateId === (press.privateStateId ?? '')); // this one came through: it is the last word now
-      how = 'heard'; return { ok: true, result, ...beside(result.earlier, true), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
+      how = 'heard'; return { ok: true, result, ...firstInput(beside(result.earlier, true), result, slot || id), ...backups.beside(undefined, slot, ...(slot ? [] : [of])) };
     } catch (thrown) {
       tells = thrown;
       const error = begun ? thrown : unsent(thrown);
@@ -904,7 +912,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
       if (said.status === 'already-done') how = 'heard'; else if (asksOn({ ok: false, ...said })) how = 'away';
       if (error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') {
-        how = 'away'; if (at.here && of.request.text !== null) said.advice = { ...said.advice, text: SAY.sameOpen[lang] }; // I352
+        how = 'away'; if (at.here && of.request.text !== null) { said.advice = { ...said.advice, text: SAY.sameOpen[lang] }; if (error.firstInput) said.advice = noting(said.advice, 'firstInput', ctx); } // I352
         if (!at.beside && !at.over) void Promise.resolve().then(() => waitForOther(slot, id, at, press.contractAddress, press.privateStateId ?? '', of.request));
       }
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
@@ -921,7 +929,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const of = (options: CallTxOptions = {}): Joined['callTx'] => {
       let pressed: Press | undefined; const own = givenWith(options, 'callTxWith', spec.privateStateId !== undefined), wrapped = guard.wrap(deployed, { pressed: () => pressed, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), ...(spec.circuitIds ? { circuitIds: spec.circuitIds } : {}), ...own, ...its });
       return Object.freeze(Object.fromEntries(Object.entries(wrapped.callTx as Record<string, (...a: unknown[]) => Promise<CallResult>>).map(([circuit, f]) => [circuit,
-        async (...given: unknown[]) => { const args = asPressed(given); /* I313: this waits before the guard has them */ return guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, [circuit], spec.providers); }])));
+        async (...given: unknown[]) => { const args = asPressed(given); /* I313: this waits before the guard has them */ return guarded((at) => { pressed = at; try { return f(...args); } finally { pressed = undefined; } } /* (f asks for it before it waits for anything) */, { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), circuitId: circuit, args, ...(own.requestId === undefined ? {} : { requestId: own.requestId }), patches: !!own.patchState }, [circuit], spec.providers); }])));
     };
     try {
       await there; if (spec.signingKey !== undefined) await keepGiven(vault, asksKey ? { now: (a) => answered(keyTools.now(a), 'which key the contract takes', t.contractWaitMs ?? 30_000), nameOf: (k) => keyTools.nameOf(k) } : null, spec.contractAddress, spec.signingKey);
@@ -941,7 +949,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       }
       const own = givenWith(options, 'batch', spec.privateStateId !== undefined);
       const at = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }) };
-      return guarded((pressed) => guard.batch({ pressed, ...at, compiledContract: deployed.compiledContract, calls: given, ...own, ...its }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }) }, given.map((c: { circuitId: string }) => c.circuitId), spec.providers);
+      return guarded((pressed) => guard.batch({ pressed, ...at, compiledContract: deployed.compiledContract, calls: given, ...own, ...its }), { ...at, circuitId: batchName(given), args: batchArgs(given), ...(own.requestId === undefined ? {} : { requestId: own.requestId }), patches: !!own.patchState }, given.map((c: { circuitId: string }) => c.circuitId), spec.providers);
     };
     once.add(spec, spec.once);
     missing.delete(spec.contractAddress.toLowerCase());

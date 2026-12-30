@@ -2,6 +2,7 @@
 // What says that something is over, or there: a worker that ended (I580), a lock from before "the last boot" (I581), a refused request that landed and is gone from the journal (I582),
 // an envelope of another version (I583), the folder a person picked for the backups that comes back empty (I585). docs/fixes/r1.md
 //   node test/keep.unit.ts [part of a name]
+import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,6 +13,9 @@ import { JournalUnreadableError } from '../src/core/types.ts';
 import { createGuardCore } from '../src/guard.ts';
 import { FileJournalStore } from '../src/journal/file.ts';
 import { MemoryJournalStore } from '../src/journal/memory.ts';
+import { IndexedDbJournalStore } from '../src/journal/indexeddb.ts';
+import { timeOf } from '../src/chain/never.ts';
+import { idbCopies } from '../start/copies.ts';
 import { nodeLiveness, ownerAlive, ownerState, thisOwner } from '../src/lock/owner.ts';
 import { fileCopies } from '../start/files.ts';
 import { autoFolder, folderStore, type AutoRecord } from '../start/autofile.ts';
@@ -131,6 +135,30 @@ await part('I622 a salt that is being put back while another process opens the j
   const cp = spawn(process.execPath, ['-e', `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(f)}, ${JSON.stringify(good)}), 300)`]), over = new Promise((r) => cp.on('exit', r)); await new Promise((r) => cp.on('spawn', r));
   assert.equal((await new FileJournalStore(dir, PW).get(entry().key))?.id, 'x1'); await over; assert.equal(readFileSync(f, 'utf8'), good); assert.ok(!existsSync(`${f}.damaged`));
   for (const bad of ['one', 'two']) { writeFileSync(f, bad); new FileJournalStore(dir, PW); } assert.deepEqual([readFileSync(`${f}.damaged`, 'utf8'), readFileSync(`${f}.damaged.2`, 'utf8')], ['one', 'two']);
+});
+await part('I643 a number of an indexer that is no time is no answer, as one that is no number', async () => {
+  for (const t of [8.64e15 + 1, 1e300, -1e300, Infinity, NaN, '5', undefined]) assert.throws(() => timeOf(t, 'block'), /timestamp/, String(t)); assert.deepEqual([timeOf(1_700_000_000, 'x'), timeOf(1_700_000_000_000, 'x'), timeOf(8.64e15, 'x')].map((d) => d.getTime()), [1.7e12, 1.7e12, 8.64e15]);
+});
+await part('I644, I645 in IndexedDB too: what was in the place of a salt stays, each under its own name; a journal with entries says that its salt is gone, and an entry does not say "wrong password" for it', async () => {
+  const said: string[] = [], hear = (w: any) => { if (w.code === 'CALL_GUARD_NO_SALT') said.push(w.message); }; process.on('warning', hear); const heard = async () => { await new Promise((r) => setTimeout(r, 20)); return said.splice(0); };
+  await heard(); const meta = <T>(db: string, f: (m: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((ok, bad) => { const r = indexedDB.open(db, 1); r.onerror = () => bad(r.error); r.onsuccess = () => { const t = r.result.transaction('meta', 'readwrite'), q = f(t.objectStore('meta')); t.oncomplete = () => { r.result.close(); ok(q.result); }; }; });
+  for (const [db, use] of [['keep-j', () => new IndexedDbJournalStore('keep-j', PW).tag('x')], ['keep-c', () => idbCopies('keep-c', PW).get('x')]] as const) {
+    await use(); for (const bad of ['one', 'two', 'three']) { await meta(db, (m) => m.put(bad, 'salt')); await use(); }
+    assert.deepEqual(await Promise.all(['salt.damaged', 'salt.damaged.2', 'salt.damaged.3', 'salt.damaged.4'].map((k) => meta(db, (m) => m.get(k)))), ['one', 'two', 'three', undefined], db); assert.match(String(await meta(db, (m) => m.get('salt'))), /^[0-9a-f]{64}$/);
+  }
+  assert.deepEqual(await heard(), [], 'a journal without entries has nothing to say');
+  for (const bad of [undefined, 'ab']) {
+    const db = `keep-lost-${bad}`; await new IndexedDbJournalStore(db, PW).create(entry()); const good = await meta(db, (m) => m.get('salt')); await meta(db, (m) => (bad === undefined ? m.delete('salt') : m.put(bad, 'salt')) as IDBRequest<any>);
+    const s = new IndexedDbJournalStore(db, PW), e: any = await s.get(entry().key).catch((x) => x), w = await heard(); assert.equal(w.length, 1, `${bad}: not said once`); assert.ok(w[0].includes(db) && /1 entry .*salt .*password may be right/.test(w[0]), w[0]);
+    assert.equal(e.name, 'JournalUnreadableError'); for (const m of [e.message, (await s.list()).unreadable[0].error]) { assert.match(m, /salt was gone or damaged/); assert.doesNotMatch(m, /wrong password/); }
+    assert.equal(await s.create(entry({ key: 'cd'.repeat(32), id: 'x2' })), true); await meta(db, (m) => m.put(good, 'salt')); assert.equal((await new IndexedDbJournalStore(db, PW).get(entry().key))?.id, 'x1', 'the salt put back opens it'); assert.deepEqual(await heard(), []);
+    await assert.rejects(new IndexedDbJournalStore(db, 'another password 1').get(entry().key), /wrong password/);
+  }
+  const dir = tempDir('keep-lost-'); await new FileJournalStore(dir, PW).create(entry()); rmSync(path.join(dir, 'salt')); await assert.rejects(new FileJournalStore(dir, PW).get(entry().key), (e: any) => /salt was gone or damaged/.test(e.message) && !/wrong password/.test(e.message)); await heard(); process.off('warning', hear);
+});
+await part('I646 how long a lock was watched is not forgotten because many others were looked at', async () => {
+  const j: any = new FileJournalStore(tempDir('keep-watch-'), PW), real = performance.now.bind(performance); let t = 1_000; (performance as any).now = () => t;
+  try { assert.equal(j.watched('its'), false); for (let s = 0; s < 9; s++) { t += 1_000; assert.equal(j.watched('its'), false); for (let i = 0; i < 600; i++) j.watched(`other ${s} ${i}`); } t += 1_000; assert.equal(j.watched('its'), true); } finally { (performance as any).now = real; }
 });
 await part('I594 an entry that names no owner is one whose owner nobody can see: it is waited for and then dropped, and no TypeError is called "the chain could not be asked"', async () => {
   for (const owner of [undefined, null, 'x']) {

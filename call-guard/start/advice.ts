@@ -589,6 +589,11 @@ export const SAY = {
     ko: '앞서 보낸 요청도 체인에 들어가 이 기기에 저장했어요. 이번 요청과 따로 반영됐어요.',
     en: 'The request you sent before this one got onto the chain too and is saved on this device. It counts separately from this one.',
   },
+  /** I640: the transaction of an earlier press of this very request, with what was put in then: another value of this press was not sent. (Whether it is another one for the person nobody here knows: a random number made anew by the app is one too.) */
+  firstInput: {
+    ko: '반영된 것은 앞서 누른 요청이고, 그때 넣은 값 그대로예요. 이번에 값을 바꿨다면 바꾼 값은 보내지 않았어요.',
+    en: 'What got onto the chain is the request you pressed before, with the values it had then. If you changed a value this time, the changed one was not sent.',
+  },
   /** The same beside a result that is not ok: this one was not sent, or is not over (I328). */
   earlierSaved: {
     ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
@@ -705,6 +710,11 @@ export const SAY = {
   deployHeld: {
     ko: '앞서 누른 배포가 이미 끝나 있었어요. 계약이 두 개 생기지 않게 이번 것은 보내지 않았으니, 하나 더 배포하려면 다시 눌러 주세요. 이미 배포된 계약 주소: {address}',
     en: 'The deployment you started before is already done. This one was not sent, so there are not two contracts; press again only if you want one more. Address of the contract that is there: {address}',
+  },
+  /** I640: the same, pressed again with other arguments. */
+  deployHeldOther: {
+    ko: '앞서 누른 배포가 이미 끝나 있었어요. 그 계약은 그때 넣은 값으로 만든 것이라, 이번에 바꾼 값은 들어 있지 않아요. 계약이 두 개 생기지 않게 이번 것은 보내지 않았으니, 하나 더 배포하려면 다시 눌러 주세요. 이미 배포된 계약 주소: {address}',
+    en: 'The deployment you started before is already done. That contract was made with the values given then, so what you changed this time is not in it. This one was not sent, so there are not two contracts; press again only if you want one more. Address of the contract that is there: {address}',
   },
   deployNotJoined: {
     ko: '계약은 배포됐고 필요한 것(서명 열쇠 등)도 이 기기에 저장했는데, 지금 계약에 연결하지 못했어요. 다시 배포하지 말고 이 페이지를 새로 고쳐 주세요. 계약 주소: {address}',
@@ -1235,6 +1245,11 @@ export const SAY = {
 } satisfies Record<string, Record<Lang, string>>;
 /** What else is worth knowing about a backup or a restore that worked, added to its sentence (no second recommendation). */
 export const NOTE = {
+  /** I640: a press that sent nothing of its own, for a request pressed before with other input. */
+  firstInput: {
+    ko: '앞서 누른 요청은 그때 넣은 값 그대로예요. 이번에 값을 바꿨다면 바꾼 값은 보내지 않았어요.',
+    en: 'The request you pressed before has the values you gave it then. If you changed a value this time, the changed one was not sent.',
+  },
   /** I354: joinAsNew() that stored the first state and then failed. */
   newKept: {
     ko: '처음 쓰는 데이터는 이 기기에 저장했으니, 다음에는 그 데이터로 이어서 해요. 전에 참여한 적이 있으면 지금도 백업으로 복구할 수 있어요.',
@@ -1455,8 +1470,8 @@ export class BackupFirstError extends NotSentError {
  * `earlier` on a call's result: an earlier request this press found open and settled. Landed: it counts beside this one, where this one is done as well (ok).
  * givenUp (I47): the wallet had refused it, and this different request went past it: pressing it again asks the chain about it first (S8).
  */
-export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false, ok = true) => (
-  r.advice.code === 'saved' ? { ...r, advice: saying(r.advice, ok ? 'earlierLanded' : 'earlierSaved', c) }
+export const adviceForEarlier = (r: { advice: Advice; sendAgain: boolean }, c: AdviceContext, givenUp = false, ok = true, /** I640 */ first = false) => (
+  r.advice.code === 'saved' || (first && r.advice.code === 'refused-landed') ? { ...r, advice: saying(r.advice, first ? 'firstInput' : ok ? 'earlierLanded' : 'earlierSaved', c) }
   : givenUp ? { ...r, advice: saying(show('wallet-refused', c), 'earlierGivenUp', c), sendAgain: true }
   : r);
 
@@ -1577,8 +1592,15 @@ export function adviceForPrecheck(stop: PrecheckStop, c: AdviceContext, network:
 /** The proof could not be asked for (midnight-js names the provider it was). */
 const atProver = (e: unknown): boolean => { const x = (causesOf(e) as ({ name?: unknown; method?: unknown } | null | undefined)[]).find((y) => y?.name === 'ProviderFailedError'); return x?.method === 'proveTx'; };
 
-/** One advice for anything callTx threw. Order matters: the most specific class first. */
+/** I640: `a` with what else is to be said. */
+export const noting = (a: Advice, what: keyof typeof NOTE, c: AdviceContext): Advice => ({ ...a, text: `${a.text} ${NOTE[what][c.lang]}` });
+/** One advice for anything callTx threw. I640: and that what this press put in was not sent, where the request it found was made with other input. */
 export function adviceForError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
+  const r = adviceOfError(e, c), x = e as { settled?: SettleResult; firstInput?: true } | null | undefined;
+  return x?.settled?.firstInput || x?.firstInput ? { ...r, advice: noting(r.advice, 'firstInput', c) } : r;
+}
+/** Order matters: the most specific class first. */
+function adviceOfError(e: unknown, c: AdviceContext): { status: CallStatus; advice: Advice; sendAgain: boolean } {
   const pick = (r: { advice: Advice; sendAgain: boolean }) => ({ status: statusOf(r.advice.code), ...r });
   if (e instanceof BackupFirstError) return { status: 'not-sent', advice: e.advice, sendAgain: e.advice.code !== 'app-config' && e.advice.code !== 'backup-gap' }; // I161, I209; I273: an app that presses again by itself would answer for the person
   if (e instanceof AccountChangedError) { const a = saying(show('other-account', c), 'accountChanged', c); return { status: 'not-sent', advice: { ...a, text: a.text.replaceAll('{account}', e.needed) }, sendAgain: true }; } // I199

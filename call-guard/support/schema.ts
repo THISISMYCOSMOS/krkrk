@@ -41,6 +41,8 @@ export const SUPPORT_SCHEMA = {
     version: { type: 'object', required: ['callGuard'], additionalProperties: false, properties: { callGuard: str, build: str, node: str, userAgent: str } },
     network: { type: 'object', required: ['source'], additionalProperties: false, properties: { source: str, genesis: optStr, networkId: optStr, indexer: optStr, note: str } },
     entries: { type: 'array', items: entryInfoSchema },
+    // I642: only when the journal was not read: why. `entries` and `unreadable` are empty then because nobody looked, not because nothing is there.
+    entriesNotRead: str,
     unreadable: { type: 'array', items: { type: 'object', required: ['key', 'error'], additionalProperties: false, properties: { key: str, error: str, /* I334: it could not be read just now: not damaged */ retry: { type: 'boolean' } } } },
     // Optional: only when a vault is present (generation numbers, lineage ids; never the state).
     vault: {
@@ -112,6 +114,8 @@ export interface BundleInput {
   network: { source: string; genesis?: string | null; networkId?: string | null; indexer?: string | null; note?: string };
   entries: readonly object[];
   unreadable?: readonly { key: string; error: string; retry?: true }[];
+  /** I642: the journal was not read, and why. */
+  entriesNotRead?: string;
   vault?: { present: boolean; generations: readonly { id: string; generation: number; lineage?: string; stateHash?: string }[]; note?: string };
   checks: readonly { name: string; status: 'ok' | 'warn' | 'fail' | 'unknown'; detail: string }[];
   extra?: Record<string, unknown>;
@@ -133,7 +137,7 @@ export function buildBundle(i: BundleInput) {
   const { value: extra, dropped } = redact(i.extra ?? {});
   const out: Record<string, unknown> = {
     format: FORMAT, producer: i.producer, exportedAt: (i.now ?? new Date()).toISOString(), version: i.version, network: { ...i.network, ...(typeof i.network.indexer === 'string' ? { indexer: plainAddresses(i.network.indexer) } : {}) },
-    entries: i.entries.map(pickEntryInfo), unreadable: (i.unreadable ?? []).map(({ key, error, retry }) => ({ key, error, ...(retry ? { retry } : {}) })), environment: { checks: [...i.checks] }, redactions: dropped,
+    entries: i.entries.map(pickEntryInfo), ...(i.entriesNotRead === undefined ? {} : { entriesNotRead: i.entriesNotRead }), unreadable: (i.unreadable ?? []).map(({ key, error, retry }) => ({ key, error, ...(retry ? { retry } : {}) })), environment: { checks: [...i.checks] }, redactions: dropped,
   };
   if (i.vault) out.vault = i.vault;
   if (Object.keys(extra).length) out.extra = extra;
@@ -144,7 +148,7 @@ export function buildBundle(i: BundleInput) {
   if (errs.length) throw new Error(`support bundle does not match ${FORMAT}: ${errs.slice(0, 5).join('; ')}`);
   return out as unknown as SupportBundle;
 }
-export interface SupportBundle { format: typeof FORMAT; producer: 'cli' | 'browser'; exportedAt: string; entries: Record<string, unknown>[]; [k: string]: unknown }
+export interface SupportBundle { format: typeof FORMAT; producer: 'cli' | 'browser'; exportedAt: string; entries: Record<string, unknown>[]; entriesNotRead?: string; [k: string]: unknown }
 
 /** Optional vault section: the vault (built in parallel) implements this; absent => no `vault` section. */
 export interface VaultProbe { generations(): Promise<{ id: string; generation: number; lineage?: string; stateHash?: string }[]> }

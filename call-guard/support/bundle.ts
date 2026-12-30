@@ -2,10 +2,10 @@
 // listInfo() (EntryInfo: no nextPrivateState), never writes. Wiring into bin/ is the coordinator's (see the report).
 //   CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]
 import { passwordForm, passwordForms } from '../src/core/password.ts';
-import { existsSync, readFileSync, statSync, accessSync, constants } from 'node:fs';
+import { existsSync, readFileSync, accessSync, constants } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore, type EntryInfo } from '../src/journal.ts';
-import { saltIn } from '../src/journal/file.ts';
+import { folderAt, saltIn } from '../src/journal/file.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { buildBundle, plainAddresses, vaultSection, type VaultProbe } from './schema.ts';
 
@@ -22,19 +22,23 @@ const pkgVersion = () => {
 
 export async function collectBundle(o: BundleOptions) {
   const checks: { name: string; status: 'ok' | 'warn' | 'fail' | 'unknown'; detail: string }[] = [];
-  const major = Number(process.versions.node.split('.')[0]);
-  checks.push({ name: 'node', status: major >= 22 ? 'ok' : 'fail', detail: `${process.versions.node} on ${process.platform}/${process.arch} (needs >=22.18)` });
-  const dirOk = existsSync(o.journalDir) && statSync(o.journalDir).isDirectory();
-  checks.push({ name: 'journal-folder', status: dirOk ? 'ok' : 'fail', detail: dirOk ? 'exists' : 'missing (nothing was created)' });
+  const [major, minor] = process.versions.node.split('.').map(Number); // I641
+  checks.push({ name: 'node', status: major > 22 || (major === 22 && minor >= 18) ? 'ok' : 'fail', detail: `${process.versions.node} on ${process.platform}/${process.arch} (needs >=22.18)` });
+  /** I642: a read that failed is said as one: it says nothing about what is there. */
+  const failed = (err: unknown) => `could not be read (${String((err as { code?: unknown } | null)?.code ?? (err as Error | null)?.name ?? 'error')})`;
+  let at: ReturnType<typeof folderAt> | undefined, notRead: string | undefined;
+  try { at = folderAt(o.journalDir); if (at !== 'folder') notRead = 'there is no journal folder'; checks.push({ name: 'journal-folder', status: at === 'folder' ? 'ok' : 'fail', detail: at === 'folder' ? 'exists' : at === 'file' ? 'not a folder' : 'missing (nothing was created)' }); }
+  catch (err) { notRead = `the journal folder ${failed(err)}`; checks.push({ name: 'journal-folder', status: 'unknown', detail: failed(err) }); }
   const long = passwordForm(o.password).length >= 12; // I590
   checks.push({ name: 'password', status: long ? 'ok' : 'fail', detail: `length ${long ? '>= 12' : '< 12'}` }); // length class only
   let entries: EntryInfo[] = []; let unreadable: { key: string; error: string; retry?: true }[] = [];
-  if (dirOk) {
+  if (at === 'folder') {
     let w = true; try { accessSync(o.journalDir, constants.W_OK); } catch { w = false; }
     checks.push({ name: 'journal-writable', status: w ? 'ok' : 'warn', detail: w ? 'yes' : 'no (read-only folder)' });
-    const salt = path.join(o.journalDir, 'salt'), hasSalt = saltIn(salt) !== null; // (I591: one that is no salt is as good as none)
-    checks.push({ name: 'journal-salt', status: hasSalt ? 'ok' : 'fail', detail: hasSalt ? 'present' : `${existsSync(salt) ? 'damaged' : 'missing'}: entries cannot be decrypted` });
-    if (hasSalt && long) ({ entries, unreadable } = await FileJournalStore.open(o.journalDir, o.password, { readOnly: true }).listInfo());
+    const salt = path.join(o.journalDir, 'salt'); let hasSalt = false, unread = false; try { hasSalt = saltIn(salt) !== null; /* (I591: one that is no salt is as good as none) */ } catch (err) { unread = true; notRead = `its salt ${failed(err)}`; checks.push({ name: 'journal-salt', status: 'unknown', detail: failed(err) }); }
+    if (!unread) checks.push({ name: 'journal-salt', status: hasSalt ? 'ok' : 'fail', detail: hasSalt ? 'present' : `${existsSync(salt) ? 'damaged' : 'missing'}: entries cannot be decrypted` });
+    if (hasSalt && long) try { ({ entries, unreadable } = await FileJournalStore.open(o.journalDir, o.password, { readOnly: true }).listInfo()); } catch (err) { notRead = `the journal folder ${failed(err)}`; }
+    else notRead ??= hasSalt ? 'the password has fewer than 12 characters' : 'the journal has no salt that is whole';
   }
   let genesis: string | null = null; let note: string | undefined;
   if (o.indexer) {
@@ -45,6 +49,6 @@ export async function collectBundle(o: BundleOptions) {
   return buildBundle({
     producer: 'cli', version: { callGuard: pkgVersion(), node: process.versions.node },
     network: { source: o.indexer ? 'indexer' : 'journal', genesis, networkId: o.networkId ?? null, indexer: o.indexer ?? null, ...(note ? { note } : {}) },
-    entries, unreadable, vault, checks, now: o.now, secrets: passwordForms(o.password),
+    entries, unreadable, ...(notRead === undefined ? {} : { entriesNotRead: notRead }), vault, checks, now: o.now, secrets: passwordForms(o.password),
   });
 }

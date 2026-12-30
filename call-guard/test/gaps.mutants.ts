@@ -174,7 +174,7 @@ const MUTATIONS: Mutation[] = [
   one('G327', 'I322', '누르는 사이에 알린 것을 그 누름에 말하지 않음 (표시가 이미 치워짐)', RACE('I322'), G, "    if (holdUntold) { // I322: it was told", "    if (false as boolean) { // I322: it was told"),
   one('G328', 'I322', '다른 탭이 방금 알린 것을 안 봄', RACE('I322'), 'src/told.ts', "((await store?.read()) ?? [])", "((await store?.read(), null as readonly ToldRow[] | null) ?? [])"),
   one('G329', 'I322', '키 교체: 누르는 사이에 알린 교체를 안 봄 (두 번 바꿈)', RACE('I322'), A, "if (since.length) return its(...since.map((e) => e.nextHash));", "void since;"),
-  one('G330', 'I322', '배포: 누르는 사이에 알린 배포를 안 봄 (둘이 생김)', RACE('I322'), D, "if (since) return doneAt(since.contractAddress);", "void since;"),
+  one('G330', 'I322', '배포: 누르는 사이에 알린 배포를 안 봄 (둘이 생김)', RACE('I322'), D, "if (since) return doneAt(since.contractAddress, sameAsked(since, asked) === false);", "void since;"),
   one('G331', 'I322', '누른 때를 누름이 기다린 뒤에 잼', RACE('I322'), S, "{ pressed = at; try { return f(...args); }", "{ pressed = told.press(); void at; try { return f(...args); }"),
   one('G332', 'I322', '알린 때를 못 적었는데 표시를 치움', RACE('I322'), G, "catch (err) { return { journal: 'kept', note: `; that it was told could not", "catch (err) { if (false as boolean) return { journal: 'kept', note: `; that it was told could not"),
   one('G333', 'I323', '끝난 키의 표지를 갈라진 상태로 봄 (빈 기기가 백업을 못 받음)', RACE('I323'), B, "&& d.isNote(r.target?.privateStateId ?? '')) out", "&& d.isNote('')) out"),
@@ -205,7 +205,7 @@ const MUTATIONS: Mutation[] = [
   // I352-I360: what is said to a person is so, and the way on it gives does no harm
   one('G380', 'I352', '다른 탭 때문에 멈춘 누름이 처음 누른 때를 잊음 (다시 누르면 한 번 더 감)', SAYS('I352'), OT, "pressed = wishes.get(id) ?? d.told.press()", "pressed = d.told.press()"),
   one('G381', 'I352', '다른 탭에서 들어갔는데도 "다시 눌러 주세요"라고 함', SAYS('I352'), OT, "if (!over()) o.tell(e, e && o.same(e),", "if (!over()) o.tell(undefined, undefined,"),
-  one('G382', 'I352', '한 페이지에서 두 번 누르면 다시 누르라고 함', SAYS('I352'), S, "if (at.here && of.request.text !== null) said.advice", "if (false) said.advice"),
+  one('G382', 'I352', '한 페이지에서 두 번 누르면 다시 누르라고 함', SAYS('I352'), S, "if (at.here && of.request.text !== null) { said.advice", "if (false) { said.advice"),
   one('G383', 'I352', '알림을 듣고 "확인"을 눌렀는데 다음 누름을 새 요청으로 안 봄', SAYS('I352'), OT, "async () => { wishes.delete(o.id); }", "async () => {}"),
   one('G384', 'I354', '첫 데이터를 저장하고 실패한 참여가 저장했다고 말하지 않음', SAYS('I354: joinAsNew'), S, "return j.ok || !made ? j : {", "return true ? j : {"),
   { id: 'G385', rule: 'I354', name: '참여 실패의 문장이 다시 "비공개 데이터는 바뀌지 않았어요"라고 함', tests: SAYS('I354: joinAsNew'), patches: [{ file: AD, from: "잃은 데이터는 없으니 잠시 뒤 다시 해 주세요.", to: "비공개 데이터는 바뀌지 않았으니 잠시 뒤 다시 해 주세요." }, { file: AD, from: "Could not connect to the contract. No data was lost;", to: "Could not connect to the contract. Your private data did not change;" }] },

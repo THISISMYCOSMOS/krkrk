@@ -32,7 +32,7 @@ export type Steps = Readonly<Record<string, Step>>;
 export interface StepResult { txId?: string; result?: unknown; resultMissing?: 'not-recorded' | 'not-encodable' | 'not-stored' | 'elsewhere'; /** CallOutcome.earlier of this step's call, at this press only. */ earlier?: Recovery }
 /** ok: false: `step` (from 1) of `of` is the one it stopped at, with that call's own advice; `results` are of the steps before it. sendAgain: these steps can be pressed again; those that are done are not called. */
 export type StepsOutcome =
-  | { ok: true; results: StepResult[]; /** As in CallOutcome, of the last one of them: the backup has not all of it. */ backup?: 'behind' }
+  | { ok: true; results: StepResult[]; /** I640: a call of this press sent on what an earlier press had put in (firstInput); the last one of them. Any other `earlier` is in `results`. */ earlier?: Recovery; /** As in CallOutcome, of the last one of them: the backup has not all of it. */ backup?: 'behind' }
   | { ok: false; step: number; of: number; results: StepResult[]; status: CallStatus; sendAgain: boolean; advice: Advice; error: unknown; earlier?: Recovery; /** As in CallOutcome. */ setUp?: () => void; backup?: 'behind'; acknowledge?: () => Promise<void> };
 
 export interface StepsDeps {
@@ -361,13 +361,13 @@ export function createSteps(d: StepsDeps) {
           const r = await (me.out as Promise<CallOutcome> | undefined)?.catch(() => undefined), x = r && landed(me.run, r);
           if (r && !x && run.privateStateId === undefined) await fill(me).catch(() => {}); // how it stands now (the wallet refused it): a backup brings that too
           run = me.run; me.call = undefined;
-          if (x) { if (r.earlier && r.ok) beside.set(i, r.earlier); me.run = run = await finish(address, run, { step, ...x }, !r.ok && (r.error instanceof PendingCallError || r.error instanceof RefusedCallLandedError) ? r.error.settled : undefined); }
+          if (x) { if (r.earlier && (r.ok || r.earlier.firstInput)) beside.set(i, r.earlier); me.run = run = await finish(address, run, { step, ...x }, !r.ok && (r.error instanceof PendingCallError || r.error instanceof RefusedCallLandedError) ? r.error.settled : undefined); }
           if (threw) throw threw.e; // the app's own function: what is done is written down
           if (!r) throw new Error(`call-guard/start: steps(): step ${i + 1} ('${step}') made no call; each step makes one call of the contract it is given (c.callTx, c.callTxWith, c.batch). Another contract has a steps() of its own, after this one`);
           if (!x) return no({ ...(r as Failure), ...((r as Failure).status === 'already-done' ? { status: 'not-sent', sendAgain: true, advice: stepsAdvice(ctx, 'other', run.done.length, run.of) } : {}) }, (r as Failure).error); // I392: that was another request, told now: "already done" is said of these steps only when all of them are
         }
         if (run.told < run.of) await save(address, { ...run, told: run.of }).catch(() => {});
-        return { ok: true, results: given(run, beside).slice(0, names.length) };
+        const first = [...beside.values()].reverse().find((e) => e.firstInput); return { ok: true, results: given(run, beside).slice(0, names.length), ...(first ? { earlier: first } : {}) };
       } finally { active.delete(me); }
     }
   }

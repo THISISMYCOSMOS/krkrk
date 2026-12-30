@@ -68,7 +68,7 @@ for (const lang of ['ko', 'en'] as const) {
   await kept(s2, m); const j2 = await s2.join({ ...SPEC, contractAddress: m.address }); assert.ok(j2.ok); assert.deepEqual(j2.contract.deployed.deployTxData.private.signingKey, m.key, 'the contract\'s key, not an invented one');
   // I63: not said yet, so shown again at the next start, and the next deploy() is held for it, once, whatever its arguments
   s2.stop(); const d3 = await d2.died(), s3 = await d3.open({}, { opts: { lang } }); assert.deepEqual(rows(s3.recovered), [['stored', 'show', 'deployed', false, m.address, true]]);
-  const h = no(await press(s3, { args: ['other'] })); assert.deepEqual([h.status, h.advice.code, h.sendAgain, h.contractAddress, h.advice.text], ['already-done', 'deployed', false, m.address, at(SAY.deployHeld[lang], m.address)]);
+  const h = no(await press(s3, { args: ['other'] })); assert.deepEqual([h.status, h.advice.code, h.sendAgain, h.contractAddress, h.advice.text], ['already-done', 'deployed', false, m.address, at(SAY.deployHeldOther[lang], m.address)]);
   assert.equal(sent(io).length, 1); edit(io, (w) => { w.landOnSubmit = true; });
   const again = yes(await press(s3)); assert.notEqual(again.contractAddress, m.address); assert.equal(sent(io).length, 2); s3.stop();
   ok(`cut off and landed (${lang}): told at the next start with the address, key and state stored; join() while it is open stores nothing; the next deploy() waits while it is open, is held once after it landed, and only then deploys one more`);

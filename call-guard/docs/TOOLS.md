@@ -21,7 +21,7 @@ call-guard 꾸러미 옆에 같은 저장소에서 만드는 도구들이에요.
 ### support: `doctor --bundle`
 
 - 지원 요청용 진단 묶음을 만들어요. Node는 `CALL_GUARD_PASSWORD=... node support/cli.ts --journal <dir> [--indexer <url>] [--out file.json]`, 브라우저는 저장소의 `support/browser.ts`에 있는 `browserBundle()`이에요(꾸러미의 공개 진입점이 아니에요, 한계 29). 둘 다 같은 스키마(`call-guard-support/1`, `support/schema.json`)를 써요.
-- 일지를 읽기 전용으로 열고 `EntryInfo`(새 비공개 상태 없음)만 담아요. 비밀번호는 길이 등급만 적어요. 인덱서 주소에서는 로그인(`사용자:비밀번호@`)과 `?` 뒤를 빼요. 주소의 길 안에 든 열쇠는 알아볼 수 없으니 보내기 전에 보세요.
+- 일지를 읽기 전용으로 열고 `EntryInfo`(새 비공개 상태 없음)만 담아요. 비밀번호는 길이 등급만 적어요. 일지를 못 읽었으면 `entriesNotRead`에 까닭이 있어요. 그때 `entries`가 빈 것은 없다는 뜻이 아니에요. 인덱서 주소에서는 로그인(`사용자:비밀번호@`)과 `?` 뒤를 빼요. 주소의 길 안에 든 열쇠는 알아볼 수 없으니 보내기 전에 보세요.
 - 시험(`test/logs/support-unit.txt`): 24개 검사, 두 생산자 모두 스키마 통과, 표식 4개로 찾은 평문 0건.
 - `npx call-guard doctor --bundle --journal <dir>`로도 돌아요(아래 "명령 하나").
 - **정직한 상태:** Lace 시험 페이지의 내보내기를 새 꼴로 바꿨지만 실제 브라우저로는 안 돌렸어요.

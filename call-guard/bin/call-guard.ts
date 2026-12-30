@@ -13,10 +13,10 @@
 // The journal is opened with FileJournalStore.open(dir, pw, { readOnly: true }) (never mkdirs, never writes the salt or a
 // lock) and read with listInfo(): EntryInfo has no nextPrivateState, so no plaintext private state is ever in hand here.
 import { passwordForm } from '../src/core/password.ts';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FileJournalStore, type EntryInfo } from '../src/journal.ts';
-import { saltIn } from '../src/journal/file.ts';
+import { folderAt, saltIn } from '../src/journal/file.ts';
 import { indexerChain } from '../src/chain/indexer.ts';
 import { stuckReason } from '../src/core/invariants.ts';
 import { isLandedMark } from '../src/core/types.ts';
@@ -53,7 +53,7 @@ if (!pw) fail(`set CALL_GUARD_PASSWORD to the journal password the DApp uses\n${
 // --bundle records a short password or a missing folder as a failed check in the bundle (that is what support needs to see).
 const wantBundle = argv.includes('--bundle');
 if (!wantBundle && passwordForm(pw!).length < 12) fail(`CALL_GUARD_PASSWORD is ${passwordForm(pw!).length} characters; journal passwords are at least 12. Use the same password the DApp gives FileJournalStore.`);
-if (!wantBundle && (!existsSync(dir!) || !statSync(dir!).isDirectory())) fail(`no journal folder at ${dir} (nothing was created)`);
+if (!wantBundle) { let at: string | undefined; try { at = folderAt(dir!); } catch (e) { fail(`the journal folder ${dir} could not be read (${(e as { code?: string }).code ?? 'error'})`, 1); } if (at !== 'folder') fail(`no journal folder at ${dir} (nothing was created)`); } // (I642)
 
 const short = (s: string | undefined, n = 12) => (s ? `${s.slice(0, n)}…` : '?');
 const isEmptyFile = (f: string) => { try { return readFileSync(path.join(dir!, f), 'utf8').trim() === ''; } catch { return false; } };
@@ -126,7 +126,7 @@ async function bundle() {
   const text = JSON.stringify(b, null, 2) + '\n';
   const out = flag('out');
   if (argv.includes('--out') && !out) fail(`--out needs a file name\n${USAGE_ALL}`);
-  if (out) { writeFileSync(out, text); console.log(`call-guard doctor --bundle: wrote ${path.resolve(out)} (${b.entries.length} entr${b.entries.length === 1 ? 'y' : 'ies'}; no private state, no password)`); }
+  if (out) { writeFileSync(out, text); console.log(`call-guard doctor --bundle: wrote ${path.resolve(out)} (${b.entriesNotRead !== undefined ? `the journal was not read: ${b.entriesNotRead}` : `${b.entries.length} entr${b.entries.length === 1 ? 'y' : 'ies'}`}; no private state, no password)`); }
   else process.stdout.write(text);
 }
 

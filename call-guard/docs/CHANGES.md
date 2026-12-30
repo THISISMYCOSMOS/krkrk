@@ -24,6 +24,10 @@
 - **덮어쓴 가져오기, 검증 키 갈기의 지갑 창 (I650–I653).** `docs/fixes/u3.md`에 있어요. **바뀐 동작:**
   - 덮어쓰는 공식 가져오기 뒤에도 `cg.undoChange()`가 앞의 값을 돌려줘요. 서명 키는 앞의 것이 `keptSigningKey()`에 남아요.
   - `contract.deployed`로 하는 검증 키 갈기도 지갑 창의 줄에 서요.
+- **앞 누름의 값, 지원 묶음, IndexedDB의 소금 (I640–I646).** `docs/fixes/u2.md`에 있어요. **바뀐 동작:**
+  - 같은 `requestId`를 다른 값으로 다시 눌러 앞 누름의 거래가 들어가면, 답이 그 값 그대로라고 말해요(`earlier.advice.text`, `earlier.firstInput`, `CallResult.firstInput`). 이때 `earlier`는 두 번째 거래가 아니에요. 보내지 않고 멈춘 답과 배포도 말해요. `steps`의 `ok` 답에도 `earlier`가 올 수 있어요.
+  - `doctor --bundle`은 Node 22.18보다 낮으면 `fail`이에요. 못 읽은 폴더를 없다고 하지 않고, 일지를 안 읽었으면 `entriesNotRead`에 까닭을 적어요.
+  - IndexedDB 일지에서 항목은 있는데 소금이 없으면 `CALL_GUARD_NO_SALT`를 말해요. 상한 소금은 저마다 남아요.
 - **다른 지갑 계정과 앱이 준 객체 (I610–I613).** `docs/fixes/s3.md`에 있어요. **바뀐 동작:**
   - `join()`은 이 계약의 데이터가 이 기기에 다른 지갑 계정으로 있으면 그렇다고 말해요. 코드는 전처럼 `state-missing`이에요.
   - `#private`가 있는 클래스나 얼린 객체를 provider로 줘도 돼요.

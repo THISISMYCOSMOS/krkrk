@@ -48,7 +48,7 @@ const MUTATIONS: Mutation[] = [
   one('PC2', 'I560', 'password.unit I560', "시작 길에서 비밀번호를 바꿈", V, "changePassword: { value: async () => { throw keeps('changePassword'); } }, ", ''),
   one('PC3', 'I561', 'inflight.unit I561', "받은 목록 파일의 권한을 바꿈", C, "chmodSync(tmp, is.mode & 0o777);", ''),
   one('PC4', 'I562', 'doors.unit', "친 꼴 그대로만 열어 봄", V, "const forms = passwordForms(o?.password ?? await opts.password()), no", "const forms = [o?.password ?? await opts.password()], no"),
-  one('PC5', 'I563', 'password.unit I563', "소금이 없어진 것을 말하지 않음", 'src/journal/file.ts', "&& lost) process", "&& 0) process"),
+  one('PC5', 'I563', 'password.unit I563', "소금이 없어진 것을 말하지 않음", 'src/journal/file.ts', "&& (this.lost = lost > 0)) process", "&& 0) process"),
   one('PC6', 'I564', 'password.unit I564', "지키지 못하는 payFees를 말없이 버림", 'start/transfer.ts', "if ('payFees' in spec &&", "if (0 && 'payFees' in spec &&"),
   one('QA1', 'I570', 'told.unit', "앞서 말한 항목이면 약속한 settled 사건을 안 보냄", 'src/guard.ts', "if (v === null || v === BUSY || !joined) emit(", "if (v !== null && v !== BUSY && !joined) emit("),
   one('QA2', 'I570', 'told.unit', "없어진 항목을 들어갔다고 말함", 'src/guard.ts', "?? { outcome: 'busy', detail: 'another call, tab", "?? { outcome: 'stored', detail: 'another call, tab"),
@@ -131,6 +131,21 @@ const MUTATIONS: Mutation[] = [
   one('SC2', 'I621', 'keep.unit I621', "처음 본 때를 한꺼번에 잊음", 'src/lock/owner.ts', "SEEN.delete(SEEN.keys().next().value!);", "SEEN.clear();"),
   one('SC3', 'I622', 'keep.unit I622', "되돌리는 중인 소금을 상한 것으로 봄", 'src/journal/file.ts', "  settled(f);\n", ""),
   one('SC4', 'I622', 'keep.unit I622', "앞서 치운 소금을 덮음", 'src/journal/file.ts', "for (let i = 2; existsSync(n); i++)", "for (let i = 2; false; i++)"),
+  one("UB1", "I640", "firstinput.unit I640", "인자의 지문을 안 적음", "src/core/request.ts", "${r.args === undefined ? '' : `.${mac(key, r.args)}`}", ""),
+  one("UB2", "I640", "firstinput.unit I640", "이어 보낸 것이 앞의 값이라고 안 함", "src/guard.ts", "const first = otherInput(e, request, past.other === true) ?", "const first = false ?"),
+  one("UB3", "I640", "firstinput.unit I640", "patchState만 다른 것을 못 봄", "src/guard.ts", "past.other = !(await same().catch(() => false));", "await same().catch(() => false);"),
+  one("UB4", "I640", "firstinput.unit I640", "멈춘 답이 말하지 않음", "start/advice.ts", "return x?.settled?.firstInput || x?.firstInput ?", "return x?.firstInput ?"),
+  one("UB5", "I640", "firstinput.unit I640", "견줄 수 없는데 다르다고 함", "src/core/request.ts", "m![3] !== undefined && r.args !== undefined && mac(m![1], r.args) !== m![3]", "mac(m![1], r.args ?? '') !== m![3]"),
+  one("UB6", "I640", "firstinput.unit I640", "단계의 답에 안 실림", "start/steps.ts", "...(first ? { earlier: first } : {})", ""),
+  one("UB7", "I640", "firstinput.unit I640", "다른 값의 배포를 말하지 않음", "start/deploy.ts", "e?.id === landed.entry!.id && sameAsked(e, asked) === false", "false"),
+  one("UB8", "I641", "support.unit", "Node의 큰 번호만 봄", "support/bundle.ts", "major > 22 || (major === 22 && minor >= 18)", "major >= 22"),
+  one("UB9", "I642", "support.unit", "못 읽은 폴더를 없다고 함", "src/journal/file.ts", "if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') return 'missing'; throw err;", "return 'missing';"),
+  one("UB10", "I642", "support.unit", "안 읽은 목록을 말하지 않음", "support/bundle.ts", "...(notRead === undefined ? {} : { entriesNotRead: notRead }), ", ""),
+  one("UB11", "I643", "keep.unit I643", "날짜가 안 되는 시각을 받음", "src/chain/never.ts", "if (Number.isNaN(at.getTime()))", "if (false)"),
+  one("UB12", "I644", "keep.unit I644", "IndexedDB에서 앞서 치운 소금을 덮음", "src/core/opening.ts", "for (let i = 2; await there(n); i++)", "for (let i = 2; false; i++)"),
+  one("UB13", "I645", "keep.unit I644", "IndexedDB 일지가 소금이 없어진 것을 말하지 않음", "src/journal/indexeddb.ts", "this.lost = lost; warn(", "this.lost = lost; void ("),
+  one("UB14", "I645", "keep.unit I644", "소금 탓을 비밀번호 탓이라고 함", "src/core/types.ts", "all.includes(SALT_LOST) ?", "false ?"),
+  one("UB15", "I646", "keep.unit I646", "지켜본 시간을 한꺼번에 잊음", "src/journal/file.ts", "WATCHED.delete(WATCHED.keys().next().value!);", "WATCHED.clear();"),
   one('SB1', 'I600', 'held.unit table:', "비공개 데이터가 있는 계약의 단계가 백업보다 먼저 감", B, "!!at.steps || !!at.step || (plain", "!!at.steps || (plain"),
   one('SB2', 'I600', 'held.unit table:', "그 단계가 지갑 창 뒤에야 멈춤", I, "&& await isStep(o) ? { deploy: true as const } : {}) }) :", "&& await isStep(o) ? {} : {}) }) :"),
   one('SB3', 'I600', 'held.unit table:', "strict: true인 손 파일에서 단계마다 새 파일과 새 누름이 듦", I, "? { plain: true as const } : {}) /* (I600", "? {} : {}) /* (I600"),
@@ -175,7 +190,7 @@ const out: string[] = [];
 const say = (s = '') => { out.push(s); console.log(s); };
 function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
 
-const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/status', 'examples'];
+const COPIED = ['src', 'portable', 'vault', 'start', 'support', 'flow', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/status', 'examples', 'bin'];
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-io-mutants-'));
   if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });

@@ -25,7 +25,7 @@ import path from 'node:path';
 import { encode, decode } from '../core/codec.ts';
 import { checkPassword } from '../core/password.ts';
 import { deriveKeys, deriveTagKey, isSalt, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
-import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError, unread } from '../core/types.ts';
+import { type JournalEntry, type JournalStore, type JournalList, type EntryInfo, type Owner, type HoldRelease, entryInfo, JournalUnreadableError, JournalOwnershipError, SALT_LOST, unread } from '../core/types.ts';
 import { nodeLiveness, ownerState, thisOwner, sameSpace, surelyAlive, unwritten } from '../lock/owner.ts';
 import { beside, changeLock, linkNew, readOrNull, replaceFile } from '../lock/lockfile.ts';
 
@@ -59,6 +59,8 @@ const uid = () => globalThis.crypto.randomUUID();
 
 /** I591: the salt in this file; null: there is none, or what is there is no salt. */
 export function saltIn(f: string): string | null { const s = readOrNull(f)?.trim(); return isSalt(s) ? s : null; }
+/** I642: what is at this place. Throws when it cannot be looked at (no rights, a loop of links): that is no "nothing is there". */
+export function folderAt(dir: string): 'folder' | 'file' | 'missing' { try { return statSync(dir).isDirectory() ? 'folder' : 'file'; } catch (err: any) { if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') return 'missing'; throw err; } }
 /** I622: somebody may be putting the right salt back at this moment (as the warning of I563 says): a file that is none is one only when it has not changed for a second. Its caller is no async function, so it stands still here; only with a damaged one. */
 function settled(f: string): void {
   const look = () => { try { const s = statSync(f); return s.size === 0 || saltIn(f) === null ? `${s.size} ${s.mtimeMs} ${s.ino}` : null; } catch { return null; } };
@@ -119,6 +121,8 @@ export class FileJournalStore implements JournalStore {
   private me: Owner;
   /** I31 (REPORT §2 마): the salt the key was derived from, compared with the salt file by reopenable(). */
   private salt: string;
+  /** I645: there were entries when a new salt had to be drawn. */
+  private lost = false;
 
   /** Open (read-only) an existing journal: throws if the folder or its salt file is missing; never writes anything. */
   static open(dir: string, password: string, opts: FileJournalOptions = {}) { return new FileJournalStore(dir, password, opts); }
@@ -135,7 +139,7 @@ export class FileJournalStore implements JournalStore {
     if ((this.lock = opts.lock)) (this as { hold?: unknown }).hold = undefined;
     const saltFile = path.join(dir, 'salt');
     if (this.readOnly) {
-      if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`call-guard: no journal folder at ${dir}`);
+      if (folderAt(dir) !== 'folder') throw new Error(`call-guard: no journal folder at ${dir}`);
       if (saltIn(saltFile) === null) throw new Error(`call-guard: the journal folder ${dir} has no salt file${existsSync(saltFile) ? ' that is whole' : ''}, so it cannot be decrypted`);
     } else {
       mkdirSync(dir, { recursive: true });
@@ -143,7 +147,7 @@ export class FileJournalStore implements JournalStore {
       if (saltIn(saltFile) === null) {
         // I563, I591 (one that is no salt is as good as none): entries, and still no salt (another process links it before its first entry): they stay as they are, and why nobody can read them is said here: afterwards it looks like a wrong password
         const lost = readdirSync(dir).filter((f) => f.endsWith('.entry')).length;
-        if (makeSalt(saltFile, lost > 0) && lost) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone or damaged: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
+        if (makeSalt(saltFile, lost > 0) && (this.lost = lost > 0)) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone or damaged: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
         syncDir(dir);
       }
       this.sweep();
@@ -210,7 +214,7 @@ export class FileJournalStore implements JournalStore {
     if (raw === null) return { kind: 'none' };
     const keys = await this.k; let e: JournalEntry; // (its failing says nothing about this file)
     try { e = decode<JournalEntry>(await unsealAny(keys, raw)); }
-    catch (err) { throw new JournalUnreadableError(key, err); }
+    catch (err) { throw new JournalUnreadableError(key, this.lost ? new Error(SALT_LOST) : err); }
     // An entry sealed for another key (a file copied or renamed in the folder) is not this private state's call.
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its file name`));
     return { kind: 'entry', e };
@@ -357,8 +361,8 @@ export class FileJournalStore implements JournalStore {
 
   /** This very content was looked at for long enough (I429). */
   private watched(seen: string): boolean {
-    const t = performance.now(), w = WATCHED.get(seen) ?? { last: t, for: 0 }; w.for += Math.min(LOOK_MS, t - w.last); w.last = t;
-    if (w.for < Math.min(WATCH_MS, this.holdStaleMs)) { if (WATCHED.size > 1_000) WATCHED.clear(); WATCHED.set(seen, w); return false; }
+    const t = performance.now(), w = WATCHED.get(seen) ?? { last: t, for: 0 }; w.for += Math.min(LOOK_MS, t - w.last); w.last = t; WATCHED.delete(seen);
+    if (w.for < Math.min(WATCH_MS, this.holdStaleMs)) { if (WATCHED.size > 1_000) WATCHED.delete(WATCHED.keys().next().value!); WATCHED.set(seen, w); return false; } // (I621: the one that was not looked at for longest goes)
     return true;
   }
 

@@ -206,6 +206,9 @@
         }
       }
     },
+    "entriesNotRead": {
+      "type": "string"
+    },
     "unreadable": {
       "type": "array",
       "items": {

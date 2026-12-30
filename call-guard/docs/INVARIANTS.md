@@ -470,6 +470,13 @@
 | I651 | 참여한 계약의 손잡이가 스스로 지갑에 묻는 것도 지갑 창의 줄에 서요 **(새로, 0.2.0, 시작 길)** |
 | I652 | 가드가 보낸 것은 앱이 보낸 것으로 적지 않아요 **(새로, 0.2.0, 시작 길)** |
 | I653 | 문서에 적힌 지갑 연결 줄은 UUID로 들어온 Lace에서도 돌아요 **(새로, 0.2.0, 문서)** |
+| I640 | 이어 보낸 것이 앞 누름의 값이면 답이 그렇게 말해요 **(새로, 0.2.0)** |
+| I641 | 지원 묶음의 `node` 검사는 `package.json`이 요구하는 판(22.18)으로 정해요 **(새로, 0.2.0, Node)** |
+| I642 | 지원 묶음과 `doctor`는 못 읽은 것을 없다고 하지 않고, 안 읽은 목록은 안 읽었다고 말해요 **(새로, 0.2.0, Node)** |
+| I643 | 인덱서가 준 시각이 날짜가 안 되면 답이 아니에요 **(새로, 0.2.0)** |
+| I644 | IndexedDB에서도 상한 소금은 저마다 제 이름으로 남아요 **(새로, 0.2.0)** |
+| I645 | 소금이 없어져 안 열리는 항목은 비밀번호 탓이라고 하지 않아요 **(새로, 0.2.0)** |
+| I646 | 잠금을 지켜본 시간은 다른 것을 많이 봤다고 잊히지 않아요 **(새로, 0.2.0, Node)** |
 
 ---
 
@@ -3863,7 +3870,7 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 
 ### I622. 되돌리는 중인 소금 (새로, 0.2.0)
 
-- **형식:** 소금 자리에 소금이 아닌 것이 있음 ⇒ 1초 동안 그대로일 때만 새 소금을 만들어요. 있던 것은 빈 파일이 아니면 언제나 `salt.damaged`(이미 있으면 `salt.damaged.2`…)로 남아요. IndexedDB에서는 `salt.damaged` 줄에 남아요.
+- **형식:** 소금 자리에 소금이 아닌 것이 있음 ⇒ 1초 동안 그대로일 때만 새 소금을 만들어요. 있던 것은 빈 파일이 아니면 언제나 `salt.damaged`(이미 있으면 `salt.damaged.2`…)로 남아요. IndexedDB에서도 같은 이름의 줄에 남아요(I644).
 - **왜:** I563의 경고가 소금을 되돌리라고 해요. 반쯤 쓰인 사이에 다른 프로세스가 열면 맞는 소금을 치우고 새 소금을 만들었어요.
 - **지키는 곳:** `src/journal/file.ts` `settled`·`makeSalt`, `src/journal/indexeddb.ts`, `start/copies.ts`. **검사:** `keep.unit.ts` I622; 변이 SC3, SC4.
 
@@ -3904,3 +3911,43 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **형식:** `START-DETAILS`의 연결 코드는 `mnLace`로 들어온 지갑과 UUID로 들어온 지갑(`rdns`가 `io.lace.wallet`)에 다 연결돼요. 한국어와 영어가 같아요.
 - **왜:** 지금 Lace는 페이지를 열 때마다 새 UUID로 들어와서, 적힌 줄이 `TypeError`로 멈췄어요. 가짜 지갑으로 확인했어요. 실제 Lace로는 안 돌렸어요.
 - **검사:** `docs.run.unit.ts` I653(문서만의 일이라 변이는 없어요).
+
+### I640. 앞 누름의 값 (새로, 0.2.0)
+
+- **형식:** 같은 요청(`requestId`가 같거나 인자가 같음)을 다시 눌렀고, 들어간(또는 들어갈) 것이 앞 누름의 거래이며, 이번 입력이 다름 ⇒ 답이 그렇게 말해요. `ok: true`면 `CallResult.firstInput`과 `earlier.firstInput`, 아니면 `settled.firstInput`과 `advice.text`에 붙는 문장. 배포는 문장만이에요.
+- **다름:** 항목의 `req` 셋째 칸(인자의 지문)이 이번 인자의 것과 다름, 또는 이번 누름에 `patchState`가 있음. 이어 보내는 자리에서는 `patchState`를 저장된 상태에 대 보고 바뀔 때만 다른 것으로 봐요. 견줄 수 없으면(셋째 칸이 없음, 글로 못 적는 인자) 말하지 않아요. 무엇이 사람이 넣은 값인지 모르니 문장은 "값을 바꿨다면"이라고 해요.
+- **안 바뀌는 것:** 무엇을 보내는지(I170, I230). 같은 요청인지는 여전히 `req`의 앞 두 칸만 정해요.
+- **왜:** 500을 거절하고 50을 누르면 500이 들어가는데 답은 그냥 `ok`였어요.
+- **지키는 곳:** `src/core/request.ts` `otherInput`, `src/guard.ts` `beside`·`canTakeBack`, `start/advice.ts` `adviceForError`·`adviceForEarlier`, `start/index.ts` `firstInput`, `start/steps.ts`, `start/deploy.ts` `doneAt`. **검사:** `firstinput.unit.ts`; 변이 UB1–UB7.
+- **남은 틈:** `steps`에서 이미 끝난 단계는 함수를 부르지 않아 이번 값을 몰라요. `once()`로 다른 기기에서 끝난 것도 그래요.
+
+### I641. 묶음의 Node 판 (새로, 0.2.0, Node)
+
+- **형식:** `node` 검사가 `ok` ⇔ 판이 22.18 이상.
+- **지키는 곳:** `support/bundle.ts`. **검사:** `support.unit.ts`; 변이 UB8.
+
+### I642. 못 읽은 것과 없는 것 (새로, 0.2.0, Node)
+
+- **형식:** 폴더나 소금을 볼 수 없음(권한, 고리 링크) ⇒ 상태 `unknown`과 그 까닭. `missing`은 `ENOENT`·`ENOTDIR`만. 일지를 안 읽음 ⇒ 묶음에 `entriesNotRead`(까닭)가 있어요.
+- **지키는 곳:** `src/journal/file.ts` `folderAt`, `support/bundle.ts`, `bin/call-guard.ts`. **검사:** `support.unit.ts`; 변이 UB9, UB10.
+
+### I643. 날짜가 안 되는 시각 (새로, 0.2.0)
+
+- **형식:** 블록 시각이 유한한 수여도 `Date`가 못 담으면 오류예요. 그 답은 답이 아닌 것으로 봐요.
+- **지키는 곳:** `src/chain/never.ts` `timeOf`. **검사:** `keep.unit.ts` I643; 변이 UB11.
+
+### I644. IndexedDB의 상한 소금 (새로, 0.2.0)
+
+- **형식:** I622의 이름 짓기가 IndexedDB의 두 자리(일지, 둘째 사본)에도 있어요: `salt.damaged`, `salt.damaged.2`….
+- **지키는 곳:** `src/core/opening.ts` `putAside`. **검사:** `keep.unit.ts` I644; 변이 UB12.
+
+### I645. 소금 탓인 것 (새로, 0.2.0)
+
+- **형식:** 항목이 있는데 새 소금을 만듦 ⇒ IndexedDB 일지도 `CALL_GUARD_NO_SALT`를 한 번 말해요(페이지에서는 콘솔). 그렇게 연 일지에서 안 열리는 항목의 오류는 소금이 없어졌다고 말하고, 비밀번호가 틀렸다고 하지 않아요.
+- **지키는 곳:** `src/journal/indexeddb.ts`, `src/journal/file.ts`, `src/core/types.ts` `JournalUnreadableError`. **검사:** `keep.unit.ts` I645; 변이 UB13, UB14.
+- **남은 틈:** 다시 열면 새 소금이 이미 있어서 전처럼 "비밀번호가 다르거나 상했다"고 해요.
+
+### I646. 지켜본 시간 (새로, 0.2.0, Node)
+
+- **형식:** I429의 지켜본 시간은 1,000개를 넘으면 가장 오래 안 본 것부터 잊어요.
+- **지키는 곳:** `src/journal/file.ts` `watched`. **검사:** `keep.unit.ts` I646; 변이 UB15.
