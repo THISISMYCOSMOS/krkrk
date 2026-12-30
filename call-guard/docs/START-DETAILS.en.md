@@ -129,7 +129,7 @@ const cg = await startCallGuard({ ...options, wallet });
 - **It stops a request only when it is certain.** No answer or an error: the request goes on. It waits half a second at most.
 - The proof server is not asked beforehand. When it cannot be reached, `network-down` names it before any wallet window opens.
 - **0 DUST does not stop you for good.** A new or restored wallet may answer 0 while it synchronises. Press again after 30 seconds and the request goes on: the wallet decides. If that transaction reaches the node, this page no longer believes the 0.
-- Leave `wallet` out when somebody else pays the fee: the DUST of this wallet does not matter then.
+- When somebody else pays the fee, do not give the whole `wallet`: the DUST of this wallet does not matter then. Give only what tells the account ([how](#when-another-party-pays-the-fee-for-each-request)).
 - **If your app asks the wallet for permissions beforehand (`hintUsage`),** name what call-guard calls by itself, too: `getShieldedAddresses` (the present account, at every press), `getConnectionStatus`, `getDustBalance`, `getConfiguration` (after a refusal of the node), and with `transfer()` also `makeTransfer` and `submitTransaction`. Without permission for `getShieldedAddresses` requests stop with `wallet-permission`. Not run with a real wallet that has permissions for each method.
 - While an earlier request is still open there is no check: that press hears how the earlier one ended or sends the same transaction on, which takes no new DUST.
 
@@ -295,6 +295,7 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 | The same `paymentId` with another recipient, token or amount | Not sent. `app-bug` |
 
 - **Nothing goes by itself.** A payment that was cut off goes at the next press only: the person may have closed the page to stop it. Opened again, `cg.recovered` and `onChange` have a `Recovery` with `payment: { paymentId, txId? }`.
+- **This wallet always pays the fee.** `payFees: false` is not taken: it throws before the wallet is asked, and nothing was sent (I564).
 - **Paid stays paid.** The same `paymentId` pressed months later is `already-done`.
 - **Backups.** Who got how much, and for what, is kept encrypted beside the private data and is in the backup file. A file made while a payment was on its way lets the other device send the same transaction on. One payment counts as one piece of data in a backup (up to ten thousand in one file).
 - **When the node refuses it,** no new transaction is made at once, unlike for a call (I110). The same one is sent again, and a new one is made only when its time to live is over (an hour in Lace 2.5.3): waiting is better than paying twice.
@@ -422,7 +423,8 @@ async function unlock(passphrase) {                // from the passphrase screen
 }
 ```
 
-- A wrong passphrase throws, and what is stored stays as it is. Nobody can open it when the passphrase is forgotten.
+- A wrong passphrase throws, and what is stored stays as it is. When the passphrase is forgotten, nobody can open what is on this device.
+- **The passphrase cannot be changed later.** The store, the journal and the second copies are all locked with it, and `vault.changePassword()` changes the store only. So it refuses, and nothing changes (I560). An app that needs a "change passphrase" screen gives a long random value of its own here and locks only that value with the passphrase of the person. Locking and keeping that value is up to the app.
 - **It does not open the store your app used before.** Even with the same passphrase it makes a new store, and it neither looks for old data nor says that there is some. Given as it is to people who have data in `levelPrivateStateProvider`, it treats them as new ([an app that has users already](#an-app-that-has-users-already)).
 - **You do without what only the start path has:** backup first, the recovery code, one sentence per result, `deploy`, `transfer`, `steps`. Backups are for your app to make with `@proof-kit/call-guard/portable`.
 
@@ -483,7 +485,19 @@ const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.sec
 const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // only from the "I am new" button. Throws, and writes nothing, when there is one
 ```
 
-When the secret always comes out the same from something the person enters (a credential file, a phrase), calling `joinAsNew` at `state-missing` without asking makes no new secret. The rest of the private state is new, so ask first when it holds anything else.
+**When the secret always comes out the same from something the person enters** (a credential file, a phrase, a password). Calling `joinAsNew` at `state-missing` without asking makes no new secret. The rest of the private state is new, so ask first when it holds anything else. **Each thing entered needs a `privateStateId` of its own.** With one id for all, the second person joins the data of the first, and requests go out with the first one's secret. call-guard does not know what was entered, so it cannot notice (I566).
+
+```ts
+// recipe: typed-account
+const enter = async (typed) => {
+  const state = stateFrom(typed);                                // the same password always makes the same secret
+  const spec = { contractAddress, privateStateId: `account-${publicKeyOf(state)}`, compiledContract };
+  const j = await cg.join(spec);
+  return j.ok || j.advice.code !== 'state-missing' ? j : cg.joinAsNew(spec, state);
+};
+```
+
+`stateFrom` and `publicKeyOf` (the key made from that secret that the contract knows in public) are functions of your app. The id is written to the disk as it is: never put the password or a hash of it there. With one wallet account there is one backup file and one code, so whoever knows the code can read the data of every id.
 
 **A new contract for each room or game.** Do not call `joinAsNew` by yourself because the room is new: somebody who comes to the same room with a second device would start with a new secret and not be told. Call `join` first, and show two buttons for `state-missing`: "I am new in this room" and "I was in it on another device" (`askNewOrBefore`).
 
@@ -644,7 +658,7 @@ All this path knows is that a file with everything stored now was made on this d
 
 1. **A tab closed, reloaded or killed after sending**: next time it opens, the chain is read and the new private state saved (`saved`). The plain SDK loses it here.
 2. **Cut off before sending**: dropped next time (`did-not-land`, `sendAgain: true`), state unchanged.
-3. **No second send while waiting for the chain** (`checking`, `offline`, `previous-call-open` have `sendAgain: false`). When the app leaves the button on and the person presses again at once, or presses **after a reload or a restart**, the same request having landed stops that press once and says so (table above); one that is not visible yet gives `previous-call-open` and nothing is sent.
+3. **No second send while waiting for the chain** (`checking`, `offline`, `previous-call-open` have `sendAgain: false`; only a payment has true with `checking` too: pressed again, the same transaction goes). When the app leaves the button on and the person presses again at once, or presses **after a reload or a restart**, the same request having landed stops that press once and says so (table above); one that is not visible yet gives `previous-call-open` and nothing is sent.
 4. **No silent new secret on a device that holds no private data** (N1): what the official examples' `existing ?? fresh` does is refused.
 5. Two tabs sending on the same private state at once: one goes. Store writes are locked between tabs too.
 6. A request made with another account or on another network is never saved into, or removed from, this account.
@@ -668,7 +682,7 @@ All this path knows is that a file with everything stored now was made on this d
 3. **Private state in another store (e.g. the app's own `levelPrivateStateProvider`) is not brought over.** Where data of this contract can be seen, the join stops and says so. A store that is not in `oldStores` and cannot be read shows as `state-missing`. This version does not bring it over ([An app that has users already](#an-app-that-has-users-already)).
 4. **A person's decision is not made for them.** It gets a sentence and "go on with this device's data" (`acknowledge()`); changing the data to what the chain has (`cg.guard.resolve`) is outside the start path. From `device-secret-changed`, and from the `store-other-network` of a network that was made anew, the person goes on with `setAside()` (above, "When it cannot start"). On a network that was made anew an old backup cannot be used.
 5. Calling `joinAsNew()` without the person's "I am new" removes protection 4: someone with an earlier device starts over with a new secret and cannot use the old one.
-6. **One page is one account.** When the wallet was switched, a press sends nothing and says which account to go back to (`other-account`, `sendAgain: true`). To go on with the new account, reload or call `startCallGuard` again. A wallet does not announce a switch, so it is asked: without `wallet`, and with a `walletProvider` that keeps the keys it got first, there is no telling. Several circuits in one transaction are not sent (`not-sent`).
+6. **One page is one account.** When the wallet was switched, a press sends nothing and says which account to go back to (`other-account`, `sendAgain: true`). To go on with the new account, reload or call `startCallGuard` again. A wallet does not announce a switch, so it is asked: without `wallet`, and with a `walletProvider` that keeps the keys it got first, there is no telling.
 7. **`sendAgain: true` after a wallet refusal holds on this device and this journal only.** 0.1.1-rc2 adversarial review (2026-12-22) item 1 (after the wallet answers "rejected" the request can still land) is fixed in S8 (`wallet-refused` instead of `not-sent`). Sent again from another device, another tool or a cleared journal, the earlier request cannot be asked about and both may land. A `{ code: 'Rejected' }` without `type` (not a real DApp connector error) is not read as a refusal: `checking` (wait, `sendAgain: false`). An app that knows nothing was sent throws `NotSentError`. With the same journal too, a refused request that lands more than 30 s after the refusal can land together with the next one (`double-landing`; measured numbers: limit 21 in [LIMITS.en](LIMITS.en.md)). **A refusal given in the wallet while no page was open is heard by nobody**: the next start hands that request to the wallet once more; when the wallet asks again, refuse again.
 8. **"The same request again" is recognised on this device, in this journal, with the same arguments only.** In these cases the earlier request is not known and both can be sent. What must not happen twice has to be stopped by the contract: call [`once()`](#once-once-on-any-device) in the circuit, or make a nullifier of your own. What `once()` leaves: requests with other arguments but the same name are the same request; and the device that lost when two pressed at once keeps its record until its time + 2 minutes (about 12), so other requests on that private state and a restore have to wait until then.
    - Pressed on another device or in another browser, or after storage was cleared.
@@ -683,9 +697,9 @@ All this path knows is that a file with everything stored now was made on this d
    - **Use one device at a time.** When you come back to the old device after going on with the new one, the file of the new one is restored there as it is, as long as the old device made no new request meanwhile. The two go separate ways only when each made a new request.
    - When a person who took part before presses `joinAsNew()`, **sends a request**, and restores afterwards, that is `backup-parted`. Restoring once more goes on with the data of the backup. Before any request, the restore puts the data of the file in its place.
    - (Calls only: for deployments both the mark and refused ones go into the file.) A request that was still being checked goes in with which request it was and when it was pressed: the restored device goes on checking it until it is settled. While it is not on the chain, **pressing the same request again** sends the same transaction on (I152; never by itself). Once it has landed, the device stops only that request, once, and lets another go. Requests the wallet refused go in too, and the restored device watches them in the same way (I151). The mark "nobody heard the result of this request" (I50) is not put in the file. With only such a mark, the data is in the file (not what that request returned) together with a note of which data had such a request (`untold`), and the sentences on the device that made it and on the one that restores it both say so. **The restored device still does not know that request: pressed there, the same request is not stopped and goes once more.** Only while a request is being made on this device (before it is handed to the wallet) can its data not be put in, and that is said (`previous-call-open`, `backup-partial`).
-   - The new device does not send a carried request again. It saves it when it shows up on the chain, and drops it once its time is over.
+   - The new device does not send a carried request again by itself. It saves it when it shows up on the chain, and drops it once its time is over.
 11. **There is no way to change the recovery code.** If a code leaks, have the files made with it deleted. Whoever finds a lost device can learn its code, but needs that device or a file to see the data. A forgotten code can be seen again on the device where the backup was set up, by pressing the backup button there (`showCode` is called again; an app without that screen finds it in the result's `code`). A file without its code cannot be opened by anyone.
-12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is not opened by `restoreBackup()`. A file too big for the memory of the browser is said to be one that could not be read to its end, not a damaged one.
+12. Backup and restore need the network (the indexer is asked which network the file belongs to). A file made through `@proof-kit/call-guard/portable` with a password of the app's own is opened too, by `restoreBackup(file, password)` (composed or decomposed letters, either way). A file too big for the memory of the browser is said to be one that could not be read to its end, not a damaged one.
 13. **What your app calls on the wallet's connector itself is not guarded**: `makeTransfer`, `makeIntent` (swaps), `balanceSealedTransaction`, `submitTransaction`. Pay with [`cg.transfer`](#paying-out-of-the-wallet-once-transfer). Nothing wraps a swap: when its answer did not come, let the person look at the wallet's history before pressing again.
 
 ## Tests

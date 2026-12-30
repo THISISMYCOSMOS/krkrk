@@ -19,7 +19,7 @@ import { ADDR, fakeProviders, memoryWorld, rawVault, type Hooks } from './start.
 const only = process.argv[2], Fn = Object.getPrototypeOf(async () => {}).constructor, read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'); let passed = 0;
 const pages = ['docs/START-DETAILS.md', 'docs/START-DETAILS.en.md'], found = (f: string) => new Map([...read(f).matchAll(/```ts\n\/\/ recipe: ([a-z-]+)\n([\s\S]*?)```/g)].map((m) => [m[1], m[2]]));
 const strip = (code: string) => ts.transpile(code, { target: ts.ScriptTarget.ES2022, removeComments: true }).replace(/'[^'\n]*[가-힣ㄱ-ㅎ][^'\n]*'|'I am new in[^']*'/g, "''").replace(/\s+/g, ' ');
-const NEW = ['one-session', 'which-request', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'rooms', 'redeployed', 'no-wallet'];
+const NEW = ['one-session', 'which-request', 'after-success', 'what-is-here', 'erase', 'passphrase'], NAMES = ['two-contracts', ...NEW, 'secret-argument', 'secret-in-a-call', 'no-witness', 'shared-secret', 'typed-account', 'rooms', 'redeployed', 'no-wallet'];
 { const [ko, en] = pages.map(found); assert.deepEqual([...ko.keys()], NAMES); assert.deepEqual([...en.keys()], NAMES); for (const n of NAMES) assert.equal(strip(ko.get(n)!), strip(en.get(n)!), `${n}: the two languages differ`); }
 const nodePages = ['docs/START-NODE.md', 'docs/START-NODE.en.md']; { const [ko, en] = nodePages.map(found); assert.deepEqual([...ko.keys()], ['job-again']); assert.equal(strip(ko.get('job-again')!), strip(en.get('job-again')!)); }
 
@@ -151,6 +151,16 @@ await recipe('shared-secret', 'one secret under an address of the app: in the ba
   assert.equal(await a.mine(), undefined); await a.iAmNew(); const secret = await a.mine(); assert.match(secret, /^secret-/); await assert.rejects(a.iAmNew()); assert.equal(await a.mine(), secret, 'not written over');
   const code = await me.ready(s); for (const spec of [SPEC, SPEC2]) { const j = await s.joinAsNew(spec, { votes: 0, secret: 's' }); assert.ok(j.ok); const r = await (j.contract.callTx as any).vote(1n); assert.ok(r.ok, r.advice?.text); } assert.equal(await me.allHeld(), 2); s.stop();
   const t = await another({ io, me, code }), b = await run(page, 'shared-secret', ['mine'], { cg: t, newSecret }); assert.equal(await b.mine(), secret); t.stop();
+});
+
+await recipe('typed-account', 'each typed account has an id of its own: its requests go with its own secret, and typed again it is the same one (I566)', async (page) => {
+  let used: any; const hooks: any = { bytes: true, nextState: (c: any) => { used = c.secret; return c; } }, w = await world(hooks);
+  const names = { cg: w.s, contractAddress: ADDR, compiledContract, stateFrom: (t: string) => ({ secret: `secret of ${t}` }), publicKeyOf: (x: any) => `key-of-${x.secret.length}-${x.secret.at(-1)}` };
+  const { enter } = await run(page, 'typed-account', ['enter'], names);
+  for (const typed of ['seller-A', 'buyer-B', 'seller-A']) { const j = await enter(typed); assert.ok(j.ok, j.advice?.text); used = undefined; assert.ok((await j.contract.callTx.vote(`from ${typed} ${++n}`)).ok); assert.equal(used, `secret of ${typed}`); }
+  // with one id for all of them the second account sends with the secret of the first: what this recipe is for
+  const { enter: one } = await run(page, 'typed-account', ['enter'], names, (code) => code.replace('`account-${publicKeyOf(state)}`', "'account'")); for (const typed of ['seller-A', 'buyer-B']) { const j = await one(typed); assert.ok(j.ok); assert.ok((await j.contract.callTx.vote(`one id ${++n}`)).ok); assert.equal(used, 'secret of seller-A'); }
+  w.s.stop();
 });
 
 await recipe('rooms', 'a second device in a room is asked and not started over; its restore brings the secret', async (page) => {

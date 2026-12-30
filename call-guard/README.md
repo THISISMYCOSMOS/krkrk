@@ -31,9 +31,9 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 ```
 
 - Node 22.18 이상이 필요해요.
-- `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2도 써요. 앱에 이미 있으면 그것을 쓰고, 없으면 npm 7 이상이 자동으로 깔아요. `overrides`로 원장을 1.0.0이나 1.0.1에 묶어 둔 앱은 1.0.2로 올리세요: 더 낮은 판으로는 시험하지 않았어요.
+- `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2도 써요. 앱에 이미 있으면 그것을 쓰고, 없으면 npm 7 이상이 자동으로 깔아요. `overrides`로 원장을 1.0.0이나 1.0.1에 묶어 둔 앱은 1.0.2로 올리세요: 더 낮은 판으로는 시험하지 않았어요.
 - 마지막 줄의 `…level-private-state-provider`는 공식 비공개 상태 저장소예요. 아래 시작 길이 이것을 감싸서 써요.
-- 시험한 midnight-js는 6.0.0뿐이에요. 그래서 6.0.x만 깔리게 했어요. 앱이 6.1 이상을 쓰면 npm이 맞지 않는다고 멈춰요. **midnight-js 4.x를 쓰는 앱에는 npm이 말없이 깔아요**(4.1.1에서 봤어요. 꾸러미 이름이 달라서 두 SDK가 나란히 깔려요). 그대로는 못 쓰니 앱을 6.0으로 먼저 옮기세요.
+- 시험한 midnight-js는 6.0.0뿐이에요. 그래서 6.0.x만 깔리게 했어요. 앱이 6.1 이상을 쓰면 npm이 맞지 않는다고 멈춰요. **midnight-js 4.x와 5.x를 쓰는 앱에는 npm이 말없이 깔아요**(꾸러미 이름이 `@midnight-ntwrk/…`로 달라서 두 SDK가 나란히 깔려요. 4.1.1에서 봤고, 5.x는 이름이 같은 것만 확인했어요). 그대로는 못 쓰니 앱을 6.0으로 먼저 옮기세요.
 - 파일 이름은 `proof-kit-call-guard`지만 import 이름은 `@proof-kit/call-guard`예요.
 
 ## 붙이기
@@ -97,10 +97,10 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 - 계약 배포 도중의 끊김은 시작 길의 `cg.deploy`로 배포할 때만 지켜요.
 
 **비밀번호**
-- 시작 길은 저장소 비밀번호를 이 기기에 평문으로 둬요. 이 기기를 쓰는 다른 사람이나 같은 사이트의 코드에게는 보호가 없어요(한계 23).
+- 브라우저의 시작 길은 저장소 비밀번호를 이 기기에 평문으로 둬요. 이 기기를 쓰는 다른 사람이나 같은 사이트의 코드에게는 보호가 없어요(한계 23).
 
 **기다림**
-- 증명 서버나 지갑이 1분 넘게 답하지 않으면 아직 안 보냈다고 알리고, 사람이 그만둘 수 있어요. 그만둔 요청은 보내지 않아요. 저절로 끊지는 않아요(버튼 한 줄: [START](docs/START.md), 한계 12).
+- 증명 서버나 지갑이 1분 넘게 답하지 않으면 아직 안 보냈다고 알리고, 사람이 그만둘 수 있어요. 그만둔 요청은 보내지 않아요. 요금을 내는 서버가 보내기까지 하는 앱은 서버에 맡긴 뒤로는 그만둘 수 없어요. 저절로 끊지는 않아요(버튼 한 줄: [START](docs/START.md), 한계 12).
 - 보낸 결과를 모르는 동안 같은 상태의 다음 요청은 기다려요. 거래의 유효 시간(시작 길 기본 10분)에 2분을 더한 만큼, 약 12분이에요. 체인 시각으로 재서 수십 초 더 걸릴 수 있어요. 체인에 연결이 안 되면 연결될 때까지예요.
 - 드물게 앱이 정할 수 없는 경우가 있어요. 거래가 일부만 들어갔거나, 그사이 저장된 값이 바뀐 때예요. 아무것도 지우지 않고 멈추고, 사람이 정할 때까지(시작 길은 문장 옆 "확인", 그 밖에는 앱 운영자) 그 상태의 다음 요청도 멈춰요([정하는 법](docs/REFERENCE.md#사건과-나머지-api)).
 

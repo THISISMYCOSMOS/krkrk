@@ -10,7 +10,7 @@ For a Midnight browser DApp built by following the official guide (a server, a s
 What you get:
 
 - When a tab is closed or killed in the middle of a request, the next start reads the chain and saves the private data.
-- When a request whose result nobody heard is pressed again, it is stopped once and says so. It is not sent twice without knowing.
+- When a request whose result nobody heard is pressed again as it was on the same device, it is stopped once and says so. It is not sent twice without knowing.
 - A device that holds no private data does not quietly start over.
 - It has people set up **a backup first**, before their first request is sent. When the device is lost, another one brings back what the last backup holds, with the same account. An app that works without a wallet has to [keep its account key safe itself](START-DETAILS.en.md#not-losing-the-secrets-your-app-makes).
 

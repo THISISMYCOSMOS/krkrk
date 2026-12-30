@@ -87,7 +87,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `steps-left` | `contract.steps()`로 하던 일이 도중까지 됨(`Recovery.steps`). 다시 누르면 다음 단계부터(I187–I191) | `show` | 예 |
 | `checking` | 보냈고 아직 모름(`pending`·`busy`) | `auto` | 아니요 |
 | `offline` | 체인에 물을 수 없음(`offline`) | `auto` | 아니요 |
-| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음. | `auto` | 아니요 |
+| `previous-call-open` | 같은 상태의 앞 요청이 아직 열려 있어 보내지 않음. `join`이 상태의 모양을 바꾸려고 기다리다 끝난 때도(이때는 `show`) | `auto` | 아니요 |
 | `not-sent-yet` | 증명이나 지갑의 균형 맞추기가 1분(`timing.stallMs`) 넘게 답하지 않음. 또는 이 사이트의 다른 요청이 띄운 지갑 창이 끝나기를 기다림(I171, 0.7초 뒤부터). 또는 그 창을 다른 요청이 가져감. 아직 아무것도 안 보냄. `onChange`의 `Recovery`에 `cancel()`이 있어요(I54) | `show` | 아니요 |
 | `cancelled` | 사람이 그만둬서 보내지 않음(`CallCancelledError`, I54) | `show` | 예 (`person`) |
 | `cancel-too-late` | 그만두려 했지만 이미 지갑에 넘김. 요청은 그대로 이어져요(I54) | `show` | 아니요 |
@@ -168,8 +168,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 명령은 [README의 "설치"](../README.md#설치)에 있어요. 저장소 폴더 안에서 빌드하면 `node_modules/`·`dist/`가 저장소에 생겨요(둘 다 `.gitignore`에 있어 커밋되지는 않아요). 그래서 임시 폴더에 복사해서 빌드해요.
 
 - `--pack-destination`은 아무 폴더나 돼요. 빼면 tgz가 꾸러미 폴더에 생겨요. 파일 이름의 `proof-kit-call-guard`는 npm이 `@proof-kit/call-guard`를 파일 이름으로 바꾼 것이고, import는 `@proof-kit/call-guard`예요.
-- 필요 조건: Node 22.18 이상. peer 의존성 `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2. npm 7 이상은 peer 의존성을 자동으로 깔아요(DApp에 이미 있으면 그걸 써요). `node_modules`에 `@midnight-ntwrk/…`(하이픈 있는 철자, 예: `compact-runtime`)도 보이는데, midnight-js가 스스로 끌어오는 꾸러미라 정상이에요.
-- 시험한 midnight-js는 6.0.0뿐이에요. 허용 범위도 `~6.0.0`이라 6.1 이상과는 npm이 깔지 않고 멈춰요.
+- 필요 조건: Node 22.18 이상. peer 의존성 `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2. npm 7 이상은 peer 의존성을 자동으로 깔아요(DApp에 이미 있으면 그걸 써요). `node_modules`에 `@midnight-ntwrk/…`(하이픈 있는 철자, 예: `compact-runtime`)도 보이는데, midnight-js가 스스로 끌어오는 꾸러미라 정상이에요.
+- 시험한 midnight-js는 6.0.0뿐이에요. 허용 범위도 `~6.0.0`이라 6.1 이상과는 npm이 깔지 않고 멈춰요. 4.x와 5.x는 꾸러미 이름이 달라서 말없이 나란히 깔려요: 앱을 6.0으로 먼저 옮기세요.
 - 설치 확인: `CALL_GUARD_PASSWORD=... npx call-guard doctor --journal <일지 폴더>` (읽기만 함)
 
 ## 쓰는 법
@@ -330,7 +330,7 @@ onAccountChange(async (account) => { session = await connect(account); }); // �
 - 내보내는 오류 판별: `wasNotSent(e)`, `wasRefused(e)`, `NotSentError`(보내지 않은 오류의 부모 클래스), `ClockBehindError`(기기 시계가 늦어 거래가 만들 때 이미 끝남, `TooLateError`의 자식, `behindMs`), `TooLateError`(유효 시간이 거의 끝나 보내지 않음, I192), `NetworkChangedError`(요청을 만드는 동안 망이 새로 만들어졌거나 바뀌어 보내지 않음, I330), `WalletRefusedError`, `RefusedCallLandedError`, `StaleDecisionError`(`resolve`·`discard`가 낡은 결정을 거부함), `PendingCallError`, `CallNotStoredError`, `InvariantError`, `JournalUnreadableError`, `JournalValueError`. 클래스마다 `name`이 제 이름이에요.
 - 옵션 `oneProcess?: true`(Node, 기본 없음, 0.2.0): 이 일지를 쓰는 프로세스가 하나뿐이라는 말이에요. `hold()`가 없는 직접 만든 `JournalStore`는 이것이 있어야 받아요(I226). 같은 일지 폴더는 프로세스 여럿과 `worker_threads`가 함께 써도 돼요(I221). 한 vault에 일지 폴더가 둘이면 `CALL_GUARD_OTHER_JOURNAL` 경고가 나와요.
 - 곁 검사(Node, 기본 꺼짐 `coinCheck: true`): 계약 호출의 코인은 증명 뒤 잔액 맞추기에서 정해져서 증명 시간은 못 아끼고, 노드 거부와 지갑 코인 잠김만 막아요.
-  - **목록의 자리.** 쓰는 중인 코인을 파일 하나에 적어요: OS 사용자마다 제 홈의 `.midnight-call-guard/coins-in-use.json`(그 사용자만 쓰는 폴더, I527). 다른 자리를 쓰려면 환경 변수 `CALL_GUARD_INFLIGHT`에 **전체 경로**를 적어요. 같은 지갑을 쓰는 프로세스는 모두 같은 값이어야 해요. 그 파일을 다른 OS 사용자가 못 쓰게 하는 것은 앱의 몫이에요.
+  - **목록의 자리.** 쓰는 중인 코인을 파일 하나에 적어요: OS 사용자마다 제 홈의 `.midnight-call-guard/coins-in-use.json`(그 사용자만 쓰는 폴더, I527). 다른 자리를 쓰려면 환경 변수 `CALL_GUARD_INFLIGHT`에 **전체 경로**를 적어요. 같은 지갑을 쓰는 프로세스는 모두 같은 값이어야 해요. 그 파일을 다른 OS 사용자가 못 쓰게 하는 것은 앱의 몫이에요. 이미 있는 파일의 권한은 그대로 둬요(I561). 새로 만드는 파일은 만든 사용자만 읽고 써요. 여러 OS 사용자가 함께 쓰려면 모두 쓸 수 있는 폴더에(`/tmp`처럼 남의 파일을 못 바꾸는 폴더는 안 돼요) 함께 쓸 권한으로 빈 목록 파일(`[]`)을 먼저 만들어 두세요.
   - **목록을 볼 수 없으면** 보내지 않고 `NotSentError`로 파일 이름과 할 일을 말해요. 홈에 쓸 수 없는 컨테이너나 서비스 사용자면 `CALL_GUARD_INFLIGHT`를 주세요. 파일이 깨졌거나 다른 판의 기록이 있으면, 진행 중인 요청이 없을 때 그 파일을 지우면 돼요.
   - **못 보는 것.** 다른 컴퓨터, 다른 OS 사용자(파일을 따로 써요), 브라우저, `coinCheck`를 켜지 않은 프로세스, `open()`으로 적은 거래, 지갑 앱이 스스로 보낸 거래예요. 지갑이 거절했다던 거래의 코인은 바로 풀려요. 그 거래를 지갑이 그래도 보냈다면 겹침을 못 막고, 둘 중 하나는 노드가 거절해요. 겹쳐도 두 거래가 다 들어가지는 않아요: 같은 코인은 체인이 한 번만 받아요.
   - **거절된 요청을 다시 눌렀는데 그 코인을 다른 호출이 쥐고 있으면** 붙잡아요(`PendingCallError`, `cause`가 `CoinConflictError`). 앞 거래가 아직 들어갈 수 있어서 다른 코인으로 새로 만들지 않아요(I535). 코인이 풀리면 같은 거래로, 유효 시간이 끝나면 새 거래로 가요.

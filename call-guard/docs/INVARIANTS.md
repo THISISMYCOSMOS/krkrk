@@ -416,6 +416,13 @@
 | I530 | `join({ signingKey })`로 준 키는 계약이 받는다고 체인이 말할 때만 저장된 다른 키의 자리를 차지해요. 아니면 개발자에게 말하고 저장된 키를 둬요 **(새로, 0.2.0, 시작 길)** |
 | I531 | 가던 새 키의 기록은 계약의 관리 횟수가 지난 뒤에만 지워요. 유효 시간이 지난 것은 한 번 말하고, 키는 남겨 두고 계속 견줘요 **(새로, 0.2.0, 시작 길)** |
 | I532 | 끝났다고 말한 키의 기록은 아무것도 막지 않고, 다시 누르면 같은 키를 써요 **(새로, 0.2.0, 시작 길)** |
+| I560 | `changePassword()`는 일지와 둘째 사본이 옛 비밀번호로 남는 곳에서는 거절하고 아무것도 안 바꿔요 **(새로, 0.2.0, vault)** |
+| I561 | `CALL_GUARD_INFLIGHT`로 준 파일의 권한과 그룹은 목록을 써도 그대로예요 **(새로, 0.2.0, Node)** |
+| I562 | 공식 내보내기 파일도 비밀번호를 친 꼴(NFC·NFD)이 달라도 열려요 **(새로, 0.2.0, vault)** |
+| I563 | 일지 폴더에 항목이 있는데 소금 파일이 없으면 그렇게 말해요 **(새로, 0.2.0, Node)** |
+| I564 | `transfer()`가 지키지 못하는 `payFees`는 지갑에 묻기 전에 거절해요 **(새로, 0.2.0, 시작 길)** |
+| I565 | 진단 묶음의 칸은 `EntryInfo`의 칸을 말없이 빼지 않아요 **(새로, 0.2.0)** |
+| I566 | 사람이 넣은 것이 계정인 앱의 예시는 계정마다 `privateStateId`가 달라요 **(새로, 0.2.0, 문서)** |
 
 ---
 
@@ -3516,3 +3523,46 @@ R7(2026-12-23)에서 X171–X199 29개를 더하고, 고친 코드에 맞춰 X36
 | X338 | I56 | open()이 같은 요청의 자리를 안 씀 (회로마다 한 자리) |
 
 I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어요(대상이 `start/`라 따로 돌려요, `npm run test:start-mutants`). 결과는 `test/logs/start-backup-mutants.txt`. I60–I65의 변이 57개(D1–D57)는 `test/deploy.mutants.ts`에 있어요(`npm run test:deploy-mutants`, 결과는 `test/logs/deploy-mutants.txt`). I70–I73의 변이 21개(O1–O21)는 `test/once.mutants.ts`에 있어요(`npm run test:once-mutants`, 결과는 `test/logs/once-mutants.txt`). I80–I84와 I90–I93의 변이 31개(C1–C32, C23은 빼냄)는 `test/copies.mutants.ts`에 있어요(`npm run test:copies-mutants`, 결과는 `test/logs/copies-mutants.txt`). I220–I226의 변이 29개(N1–N29)는 `test/node.mutants.ts`에 있어요(`npm run test:node-mutants`, 결과는 `test/logs/node-mutants.txt`). I332–I338의 변이 23개는 `test/io.mutants.ts`에 있어요(`npm run test:io-mutants`, 결과는 `test/logs/io-mutants.txt`). I230 이후의 변이는 `test/given.mutants.ts`에 있어요(`npm run test:given-mutants`). I160–I169와 I195–I198의 변이 64개(F1–F64)는 `test/backup-first.mutants.ts`에 있어요(`npm run test:backup-first-mutants`).
+
+### I560. 비밀번호를 바꾸면 남는 것 (새로, 0.2.0, vault)
+
+- **형식:** `forApp()`(시작 길의 `cg.vault`, `cg.providers`)의 `changePassword`·`changeSigningKeysPassword`는 늘, `createVault()`의 것은 `{ onlyStore: true }`가 없으면 `VaultConfigError`. 쓴 것 0.
+- **왜:** 저장소만 바뀌고 일지와 사본은 옛 비밀번호로 남아서, 그때 열려 있던 요청을 저장하지 못하고 "손상됐다"고 말했어요. vault는 일지를 모르니 함께 옮길 수 없어요.
+- **남는 것:** `onlyStore`로 상태와 서명 키를 차례로 바꾸다 그 사이에 끊기면 어느 비밀번호로도 안 열려요. 공식 `levelPrivateStateProvider`의 `changeSigningKeysPassword()`로 마저 바꾸면 열려요.
+- **지키는 곳:** `vault/vault.ts` `keeps`, `alone`. **검사:** `password.unit.ts` I560; 변이 PC1–PC2.
+
+### I561. 받은 목록 파일의 권한 (새로, 0.2.0, Node)
+
+- **형식:** 파일이 이미 있음 ⇒ 쓴 뒤의 `mode & 0o777`이 전과 같음. 새 파일은 0600.
+- **왜:** 첫 `claim`이 0600으로 바꿔서 다른 OS 사용자의 `coinCheck`가 모두 멈췄어요.
+- **지키는 곳:** `src/inflight.ts` `write`. **검사:** `inflight.unit.ts` I561; 변이 PC3.
+
+### I562. 공식 내보내기 파일의 비밀번호 꼴 (새로, 0.2.0, vault)
+
+- **형식:** `importPrivateStates`·`importSigningKeys`는 준 글자 그대로, 안 열리면 NFC와 NFD로 열어 봐요. 셋 다 아니면 처음 오류.
+- **왜:** 저장소와 백업은 됐는데(V-I22) 공식 내보내기 파일만 다른 자판에서 안 열렸어요. 읽을 때만 달라서 예전 파일도 열려요.
+- **지키는 곳:** `vault/vault.ts` `inForms`. **검사:** `password.unit.ts` I562; 변이 PC4.
+
+### I563. 소금이 없는 일지 (새로, 0.2.0, Node)
+
+- **형식:** 항목이 있음 ∧ `salt` 없음 ⇒ 경고 `CALL_GUARD_NO_SALT` 한 번. 항목은 그대로.
+- **왜:** 말없이 새 소금을 만들어서, 맞는 비밀번호가 틀린 것처럼 보였어요.
+- **지키는 곳:** `src/journal/file.ts` `key`. **검사:** `password.unit.ts` I563; 변이 PC5.
+
+### I564. `payFees` (새로, 0.2.0, 시작 길)
+
+- **형식:** `payFees`가 `true`나 없음이 아님 ⇒ 지갑에 묻기 전에 던짐. 적은 것도 보낸 것도 0.
+- **왜:** 말없이 무시하고 이 지갑이 수수료를 냈어요.
+- **지키는 곳:** `start/transfer.ts` `check`. **검사:** `password.unit.ts` I564; 변이 PC6.
+
+### I565. 진단 묶음의 칸 (새로, 0.2.0)
+
+- **형식:** `entryInfo()`가 내는 칸은 모두 묶음에 실려요. `unreadable`의 `retry`도요.
+- **왜:** `mayCancel`·`cancelled`·`carried`·`retry`가 빠져서, 지금 못 읽은 항목이 손상된 것처럼 보였어요.
+- **지키는 곳:** `support/schema.ts`. **검사:** `support.unit.ts`; 변이 PC7.
+
+### I566. 넣은 것이 계정인 앱 (새로, 0.2.0, 문서)
+
+- **형식:** START-DETAILS의 `typed-account`: 넣은 것이 다르면 `privateStateId`가 다르고, 요청은 넣은 쪽의 비밀로 나가요.
+- **왜:** 문서는 이름 하나로 `joinAsNew`를 부르라고 했어요. 둘째 계정이 첫 계정의 비밀로 요청했어요. 라이브러리는 무엇을 넣었는지 몰라서 막지 못해요.
+- **지키는 곳:** `docs/START-DETAILS.md`, `.en.md`. **검사:** `recipes.unit.ts` typed-account(이름을 하나로 바꾸면 첫 계정의 비밀로 나가는 것까지).
