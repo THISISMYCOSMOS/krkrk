@@ -59,6 +59,7 @@ const MUTATIONS: Mutation[] = [
   one('QA7', 'I573', 'form-read.unit I573', "잘린 파일을 다른 비밀번호라고 함", 'start/files.ts', "?.name === 'OperationError'", " !== undefined"),
   one('QA8', 'I573', 'form-read.unit I573', "다른 판의 check를 지움", 'start/files.ts', "if (bad && !any && noBox(was!))", "if (bad && !any)"),
   one('QA9', 'I574', 'form-read.unit I574', "못 읽은 일지를 없는 것으로 읽음", 'start/transfer.ts', "going !== undefined || onward /*", "null /*"),
+  one('QA10', 'I551', 'found.unit F63', "참여하는 사이에 요청이 비운 자리를 처음 온 사람의 빈자리로 말함", I, "if (j.ok || j.advice.code !== 'state-missing' || spec", "if (true || spec"),
   one('PC7', 'I565', 'support.unit', "진단 묶음에서 칸을 말없이 뺌", 'support/schema.ts', "cancelled: str, carried: { type: 'boolean' },", ''),
   one('MB1', 'I527', 'inflight.unit I527', "남이 심은 폴더를 제 것으로 씀", C, "(s.uid !== me || (s.mode & 0o022))", "false"),
   one('MB2', 'I527', 'inflight.unit I527', "목록이 아닌 파일을 빈 목록으로 봄", C, "if (!Array.isArray(all)) throw new Error('it holds no list'); return all;", "return Array.isArray(all) ? all : [];"),

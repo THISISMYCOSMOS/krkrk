@@ -962,6 +962,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const why = await whyGone(vault, at, id), here = why === 'app';
     return { advice: removedAdvice(ctx, here, why === 'ended'), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
   };
+  /** I551: it was there when join() looked, and a request that settled since, here or in another tab, left nothing: that is what is said, and not "if you have taken part before, restore your backup". */
+  const emptied = async (spec: JoinSpec, j: JoinResult): Promise<JoinResult> => {
+    if (j.ok || j.advice.code !== 'state-missing' || spec.privateStateId === undefined) return j;
+    const error = await vault.open(spec.contractAddress, spec.privateStateId).then(() => null, (e: unknown) => e), no = await removedOne(spec.contractAddress, spec.privateStateId, error).catch(() => null); return no ? { ok: false, ...no, error } : j;
+  };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
     try {
@@ -1075,7 +1080,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         return fitted(spec);
       };
       // I346: a read of this device that fails is an answer like any other, wherever in there it was. (What attach() throws is for the developer.)
-      return await kept().catch((error): JoinResult => ({ ok: false, advice: joinAdvice(error), error })) ?? (spec.privateStateId === undefined ? joinPlain(spec) : attach(spec, there));
+      return await kept().catch((error): JoinResult => ({ ok: false, advice: joinAdvice(error), error })) ?? (spec.privateStateId === undefined ? joinPlain(spec) : emptied(spec, await attach(spec, there)));
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
       checkSpec(spec); spec = specNow(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
@@ -1095,7 +1100,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };
       }
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
-      const j = await fitted(spec) ?? await attach(spec); return j.ok || !made ? j : { ...j, advice: newStored(j.advice, ctx) }; // I354
+      const j = await fitted(spec) ?? await emptied(spec, await attach(spec)); return j.ok || !made ? j : { ...j, advice: newStored(j.advice, ctx) }; // I354
     },
     async replaceAuthority(given) {
       const its = `key ${String(given?.contractAddress).toLowerCase()}`, at = others.begin(its, its), spec = specNow(given), left = connect.press(); try {

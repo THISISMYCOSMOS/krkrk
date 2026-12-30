@@ -117,7 +117,7 @@ class LandedAfterAll extends Error { readonly at: string; constructor(at: string
 class Stopped extends Error { readonly no: No; constructor(no: No) { super('call-guard/start: deploy() stopped before anything was sent'); this.name = 'Stopped'; this.no = no; } }
 const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
 /** What tells one kind of contract from another in the deployment record. I572: kind in one Unicode form; a record from before that can have the other (sameKind). */
-export const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind!.normalize('NFC');
+export const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + String(s.kind).normalize('NFC');
 const sameKind = (e: { privateStateId: string }, id: string) => e.privateStateId === id || (hasNoState(id) && sameName(e.privateStateId, id));
 /**
  * I470: what a person asked for with deploy(), so that the same can be known again: the entry has a keyed fingerprint of it, as that of a call has (I50). undefined: these values

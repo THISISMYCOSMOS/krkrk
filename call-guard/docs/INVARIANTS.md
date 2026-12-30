@@ -3188,6 +3188,7 @@
 
 - **형식:** 빈자리의 표시에 그것을 만든 요청이 적혀 있음 ⇒ 앱이 지운 것이 아님. 더 오래된 백업이 그 자리를 채우지 않고, "확인"도 없고, `requestEnded` 문장이 나옴. I356은 앱이 지운 것에만이에요.
 - **지키는 곳:** `portable/format.ts` `endedHere`, `start/removed.ts` `gone`·`whyGone`·`onlyEnded`, `start/index.ts` `removedOne`. **검사:** `says.unit.ts` I551; 변이 PB3.
+- **참여하는 사이에 비워져도 같아요:** `join()`이 볼 때는 있었는데 그사이 정리된 요청이 비웠으면, 한 번 더 보고 같은 문장을 말해요(`start/index.ts` `emptied`; 이야기 F63, 변이 QA10).
 - **이야기:** `chaos.ts --leaves`가 상태를 비우는 요청을 넣어요(기기 하나). 기기가 여럿일 때는 `relation.model.ts`의 `gone`과 위의 시험이 봐요.
 
 ### I552. 여럿을 기다릴 때의 시각 (새로, 0.2.0, 시작 길)
