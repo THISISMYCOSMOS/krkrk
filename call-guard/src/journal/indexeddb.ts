@@ -11,7 +11,7 @@ import { checkPassword } from '../core/password.ts';
 import { deriveKeys, deriveTagKey, isSalt, tagWith, newSalt, seal, unsealAny } from '../core/seal.ts';
 import { type JournalEntry, type JournalStore, type JournalList, JournalUnreadableError, JournalOwnershipError, SALT_LOST, unread } from '../core/types.ts';
 
-const ENTRIES = 'entries'; const META = 'meta'; /** I645, I671: in META, the keys of the entries that were there when a new salt had to be drawn: nobody can open those, in no tab, while that salt is the one (the old one may be put back). */ const LOST = 'salt.lost';
+const ENTRIES = 'entries'; const META = 'meta'; /** I645, I671: in META, the entries that were there (key, and the end of its box: a later one has the same key) when a new salt had to be drawn: nobody can open those, in no tab, while that salt is the one (the old one may be put back). */ const LOST = 'salt.lost'; const tail = (box: unknown) => String(box).slice(-24);
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
 const done = (t: IDBTransaction) => new Promise<void>((ok, bad) => { t.oncomplete = () => ok(); t.onerror = () => bad(t.error ?? new Error('transaction failed')); t.onabort = () => bad(t.error ?? new Error('transaction aborted')); });
 /** Commit nothing from t (already finished or aborted: nothing to do). */
@@ -48,11 +48,11 @@ export class IndexedDbJournalStore implements JournalStore {
       }), dbName, (db) => db.close());
       this.salted = this.db.then(async (db) => {
         // Salt: created once, inside one transaction (add fails if another tab created it first).
-        const t = db.transaction([META, ENTRIES], 'readwrite', { durability: 'strict' } as any); let lost: string[] = [], aside: string | undefined;
+        const t = db.transaction([META, ENTRIES], 'readwrite', { durability: 'strict' } as any); let lost: Record<string, string> = {}, some = 0, aside: string | undefined;
         const m = t.objectStore(META);
         let salt = await req(m.get('salt')) as string | undefined;
-        if (!isSalt(salt)) { lost = (await req(t.objectStore(ENTRIES).getAllKeys())).map(String).filter((k) => !k.endsWith('#id')); if (salt !== undefined) aside = await putAside(m, salt); salt = newSalt(); if (lost.length) m.put({ salt, keys: lost }, LOST); m.put(salt, 'salt'); } // (I591; in one readwrite transaction)
-        await done(t).then(() => { if (lost.length) { warn(`call-guard: the journal database ${dbName} holds ${lost.length} entr${lost.length === 1 ? 'y' : 'ies'} and its salt was gone or damaged: they cannot be read without it (the password may be right). ${aside === undefined ? 'Nothing was in its place' : `What was in its place is kept beside it as "${aside}"`}; a new one was made for new entries`); } }, () => { salt = undefined; });
+        if (!isSalt(salt)) { const os = t.objectStore(ENTRIES), [ks, vs] = await Promise.all([req(os.getAllKeys()), req(os.getAll())]); ks.map(String).forEach((k, i) => { if (!k.endsWith('#id')) { lost[k] = tail(vs[i]); some++; } }); if (salt !== undefined) aside = await putAside(m, salt); salt = newSalt(); if (some) m.put({ salt, boxes: lost }, LOST); m.put(salt, 'salt'); } // (I591; in one readwrite transaction)
+        await done(t).then(() => { if (some) { warn(`call-guard: the journal database ${dbName} holds ${some} entr${some === 1 ? 'y' : 'ies'} and its salt was gone or damaged: they cannot be read without it (the password may be right). ${aside === undefined ? 'Nothing was in its place' : `What was in its place is kept beside it as "${aside}"`}; a new one was made for new entries`); } }, () => { salt = undefined; });
         if (!salt) salt = await req(db.transaction(META).objectStore(META).get('salt')) as string | undefined;
         if (!isSalt(salt)) throw new Error('call-guard: the journal database could not store its salt'); // (a key without it would be another one after a reload)
         return (this.salt = salt);
@@ -127,7 +127,7 @@ export class IndexedDbJournalStore implements JournalStore {
   private async open(key: string, raw: unknown, id: unknown): Promise<JournalEntry | null> {
     if (raw === undefined || raw === null) return null;
     const keys = await this.key(); let e: JournalEntry; // (its failing says nothing about this entry: I334)
-    try { e = decode<JournalEntry>(await unsealAny(keys, String(raw))); } catch (err) { const gone = await req((await this.db).transaction(META).objectStore(META).get(LOST)).catch(() => undefined) as { salt: string; keys: string[] } | undefined; throw new JournalUnreadableError(key, gone?.salt === this.salt && gone?.keys.includes(key) ? new Error(SALT_LOST) : err); }
+    try { e = decode<JournalEntry>(await unsealAny(keys, String(raw))); } catch (err) { const gone = await this.db.then((db) => req(db.transaction(META).objectStore(META).get(LOST))).catch(() => undefined) as { salt: string; boxes: Record<string, string> } | undefined; throw new JournalUnreadableError(key, gone?.salt === this.salt && gone?.boxes?.[key] === tail(raw) ? new Error(SALT_LOST) : err); }
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its record key`));
     if (idOf(id) === undefined) throw noId(key);
     if (e.id !== id) throw new JournalUnreadableError(key, new Error('its #id field does not match the entry'));

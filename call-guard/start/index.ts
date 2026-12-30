@@ -64,7 +64,7 @@ import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { putBack, whyGone } from './removed.ts';
-import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForJoin, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, noting, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForJoin, turnedAway, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, noting, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
@@ -1008,7 +1008,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   // asNew: joinAsNew() before it has stored anything (I630): calling join() again would not do what was pressed, so the person presses once more
-  const joinAdvice = (error: unknown, asNew = false) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? (asNew ? adviceForFailure(error, 'join-failed', lang) : adviceForJoin(error, ctx)));
+  let turned = 0; // (I675)
+  const joinAdvice = (error: unknown, asNew = false) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? (asNew ? adviceForFailure(error, 'join-failed', lang) : adviceForJoin(error, ctx, turned = turnedAway(error) ? turned + 1 : 0)));
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default

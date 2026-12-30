@@ -3,7 +3,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { firstReads } from '../start/first-read.ts';
 import { fakeProviders, memoryWorld } from './start.fixture.ts';
-import { SAY, adviceForJoin, adviceForOutcome } from '../start/advice.ts';
+import { SAY, adviceForJoin, adviceForOutcome, turnedAway } from '../start/advice.ts';
 import { block, chainOf } from './deploy.fixture.ts';
 import { Device, Person, edit, join, fresh, said, SPEC, SPEC2, until, wait } from './backup-first.fixture.ts';
 
@@ -57,7 +57,7 @@ for (const [what, stored] of [['the state is here', true], ['a new device', fals
 });
 test('I675 a server that turns the app away does not come back by itself: join() says so and is not made again; one that is down is', () => {
   const c: any = { lang: 'en', recover: async () => [] }, E = (o: object) => Object.assign(new Error('indexer query failed'), { name: 'IndexerQueryError', code: 'MIDNIGHT_JS_PR_INDEXER_QUERY_FAILED' }, o);
-  for (const [e, want] of [[E({ status: 401 }), 'show app-config'], [E({ status: 403 }), 'show app-config'], [E({ cause: { statusCode: 403 } }), 'show app-config'], [E({ status: 429 }), 'auto network-down'], [E({ status: 503 }), 'auto network-down'], [new TypeError('Failed to fetch'), 'auto network-down']] as const) { const a = adviceForJoin(e, c); assert.equal(`${a.kind} ${a.code}`, want); }
+  for (const [e, want] of [[E({ status: 401 }), 'show app-config'], [E({ status: 403 }), 'show app-config'], [E({ cause: { statusCode: 403 } }), 'show app-config'], [E({ status: 429 }), 'auto network-down'], [E({ status: 503 }), 'auto network-down'], [new TypeError('Failed to fetch'), 'auto network-down']] as const) { for (const turned of [1, 2, 3]) { const a = adviceForJoin(e, c, turnedAway(e) ? turned : 0); assert.equal(`${a.kind} ${a.code}`, turned < 3 ? 'auto network-down' : want); } }
   return Promise.resolve();
 });
 test('the reads themselves: no more wait once the limit is over, a failure is asked again, and after the start everything goes straight through', async () => {

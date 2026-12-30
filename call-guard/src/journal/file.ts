@@ -122,7 +122,7 @@ export class FileJournalStore implements JournalStore {
   /** I31 (REPORT §2 마): the salt the key was derived from, compared with the salt file by reopenable(). */
   private salt: string;
   /** I645: there were entries when a new salt had to be drawn. */
-  private lost = new Set<string>();
+  private lost = new Map<string, string>();
 
   /** Open (read-only) an existing journal: throws if the folder or its salt file is missing; never writes anything. */
   static open(dir: string, password: string, opts: FileJournalOptions = {}) { return new FileJournalStore(dir, password, opts); }
@@ -147,7 +147,7 @@ export class FileJournalStore implements JournalStore {
       if (saltIn(saltFile) === null) {
         // I563, I591 (one that is no salt is as good as none): entries, and still no salt (another process links it before its first entry): they stay as they are, and why nobody can read them is said here: afterwards it looks like a wrong password
         const names = readdirSync(dir).filter((f) => f.endsWith('.entry')), lost = names.length;
-        if (makeSalt(saltFile, lost > 0) && lost && (this.lost = new Set(names.map((f) => f.slice(0, -6))))) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone or damaged: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
+        if (makeSalt(saltFile, lost > 0) && lost && (this.lost = new Map(names.map((f) => [f.slice(0, -6), readOrNull(path.join(dir, f)) ?? ''])))) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone or damaged: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
         syncDir(dir);
       }
       this.sweep();
@@ -214,7 +214,7 @@ export class FileJournalStore implements JournalStore {
     if (raw === null) return { kind: 'none' };
     const keys = await this.k; let e: JournalEntry; // (its failing says nothing about this file)
     try { e = decode<JournalEntry>(await unsealAny(keys, raw)); }
-    catch (err) { throw new JournalUnreadableError(key, this.lost.has(key) ? new Error(SALT_LOST) : err); }
+    catch (err) { throw new JournalUnreadableError(key, this.lost.get(key) === raw ? new Error(SALT_LOST) : err); }
     // An entry sealed for another key (a file copied or renamed in the folder) is not this private state's call.
     if (e?.key !== key) throw new JournalUnreadableError(key, new Error(`entry key ${String(e?.key).slice(0, 12)}… does not match its file name`));
     return { kind: 'entry', e };

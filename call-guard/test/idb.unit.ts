@@ -139,6 +139,7 @@ assert.equal(await s.create({ ...e, id: 'c' }), true); assert.equal((await s.lis
     await new IndexedDbJournalStore(db, PW).create(entry('old')); await at(db, (m) => { m.delete('salt'); if (salt) m.put(salt, 'salt'); }); warns.length = 0; const [t1, t2] = [new IndexedDbJournalStore(db, PW), new IndexedDbJournalStore(db, PW)];
     assert.deepEqual([await why(t1, 'old'), await why(t2, 'old')], ['salt', 'salt'], name); await tick(); assert.equal(warns.length, 1); assert.match(warns[0], says);
     await t1.create(entry('new')); assert.equal(await why(t2, 'new'), 'read'); await at(db, (_, os) => { os.put('damaged', k('new')); }); const t3 = new IndexedDbJournalStore(db, PW); assert.deepEqual([await why(t3, 'old'), await why(t3, 'new'), await why(t1, 'new')], ['salt', 'other', 'other'], name);
+    await t3.remove(k('old')); await t3.create(entry('old')); assert.equal(await why(t1, 'old'), 'read'); assert.equal(await why(new IndexedDbJournalStore(db, 'another password'), 'old'), 'other', 'a later one under the same key');
   }
   const db = 'lost-abort'; await new IndexedDbJournalStore(db, PW).create(entry('old')); await at(db, (m) => { m.put('ab'.repeat(31), 'salt'); }); const P = (globalThis as any).IDBObjectStore.prototype, put = P.put; let once = true;
   P.put = function (v: unknown, key: unknown) { const r = put.call(this, v, key); if (once && key === 'salt') { once = false; queueMicrotask(() => this.transaction.abort()); } return r; };

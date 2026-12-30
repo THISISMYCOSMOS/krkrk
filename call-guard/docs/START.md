@@ -34,8 +34,8 @@ const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if 
 let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting.acknowledge); void attached(voting); // 저장된 비공개 데이터로 붙음. 없으면 "… 백업(파일이나 복구 코드)으로 먼저 복구하고 …"
 async function attached(j: typeof voting, n = said) {
   voting = j; joined = j.ok; button(); if (j.ok || j.advice.kind !== 'auto') return; // 연결이 없어서 못 붙었을 때만('auto') 5초마다 다시 해요
-  const m = said; await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // 그사이 복구나 "처음 참여"가 끝났으면 그것이 맞아요
-  if (next.ok ? n === said : m === said && next.advice.kind !== 'auto') say(next.ok ? '연결됐어요.' : next.advice.text, next.ok ? undefined : next.acknowledge); void attached(next, n); // 그사이 다른 문장이 나왔으면 그 문장을 지우지 않아요
+  await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // 그사이 복구나 "처음 참여"가 끝났으면 그것이 맞아요
+  if (next.ok && n === said) say('연결됐어요.'); else if (!next.ok && next.advice.kind !== 'auto') say(next.advice.text, next.acknowledge); void attached(next, n); // 그사이 다른 문장이 나왔으면 그 문장을 지우지 않아요
 }
 async function vote(choice: number) {
   if (!voting.ok) return; sending = true; button(); say('보내는 중이에요. 지갑 창이 뜨면 승인해 주세요.');
@@ -47,7 +47,7 @@ async function vote(choice: number) {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); say(b.advice.text); } // 백업할 곳을 정하고, 코드를 보여 주고, 적었는지 물어요
 async function onRestoreButton(file: File | null, code: string) { // null: 앱의 저장소에서. 저장소가 없으면 백업을 둔 폴더에서(Chrome·Edge)
   const b = await cg.restoreBackup(file, code); say(b.advice.text);
-  const j = await cg.join(spec); if (b.ok && !j.ok) say(j.advice.text, j.acknowledge); void attached(j); }
+  const j = await cg.join(spec); if (b.ok && !j.ok) say(j.advice.text, j.acknowledge); void attached(j, b.ok ? said : -1); }
 async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, freshPrivateState()); // 사람이 "처음 참여"를 눌렀을 때만
   say(j.ok ? '참여했어요.' : j.advice.text); if (j.ok || j.advice.kind === 'auto') void attached(j); }
 ```

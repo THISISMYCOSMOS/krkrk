@@ -34,8 +34,8 @@ const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if 
 let voting = await cg.join(spec); if (!voting.ok) say(voting.advice.text, voting.acknowledge); void attached(voting); // with the private data stored here. None: "… restore your backup first …"
 async function attached(j: typeof voting, n = said) {
   voting = j; joined = j.ok; button(); if (j.ok || j.advice.kind !== 'auto') return; // only when it could not connect ('auto'): once more every 5 seconds
-  const m = said; await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // a restore or an "I am new" that ended meanwhile: that one counts
-  if (next.ok ? n === said : m === said && next.advice.kind !== 'auto') say(next.ok ? 'Connected.' : next.advice.text, next.ok ? undefined : next.acknowledge); void attached(next, n); // another sentence came meanwhile: it is not replaced
+  await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // a restore or an "I am new" that ended meanwhile: that one counts
+  if (next.ok && n === said) say('Connected.'); else if (!next.ok && next.advice.kind !== 'auto') say(next.advice.text, next.acknowledge); void attached(next, n); // another sentence came meanwhile: it is not replaced
 }
 async function vote(choice: number) {
   if (!voting.ok) return; sending = true; button(); say('Sending. Approve it in your wallet when it asks.');
@@ -47,7 +47,7 @@ async function vote(choice: number) {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); say(b.advice.text); } // finds a place for the backup, shows the code, asks whether it was written down
 async function onRestoreButton(file: File | null, code: string) { // null: from the app's store; without one, from the folder of the backups (Chrome, Edge)
   const b = await cg.restoreBackup(file, code); say(b.advice.text);
-  const j = await cg.join(spec); if (b.ok && !j.ok) say(j.advice.text, j.acknowledge); void attached(j); }
+  const j = await cg.join(spec); if (b.ok && !j.ok) say(j.advice.text, j.acknowledge); void attached(j, b.ok ? said : -1); }
 async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, freshPrivateState()); // only when the person pressed "I am new"
   say(j.ok ? 'You have joined.' : j.advice.text); if (j.ok || j.advice.kind === 'auto') void attached(j); }
 ```

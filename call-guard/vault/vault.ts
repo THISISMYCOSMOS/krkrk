@@ -554,7 +554,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     if (looked.has(slot.key)) {
       if (was.changed && was.meta) {
         let kept: StateCopy | undefined = before?.meta && before.meta.stateHash !== ABSENT && before.meta.stateHash !== OPAQUE ? copyOf(before.meta, before.state) : undefined;
-        if (!kept) { const c = await askCopy(copyKey(slot)); if (c && c.meta.stateHash !== ABSENT && c.meta.stateHash !== OPAQUE && H(c.value) === c.meta.stateHash && !(c.meta.lineage === was.meta.lineage && c.meta.generation === was.meta.generation)) kept = c; } // (I670: the page that imported ended before it kept what it replaced: the copy still has it, as at the first look below)
+        if (!kept && !lacking.has(slot.metaRow) /* (its copy is older than what was replaced) */) { const c = await askCopy(copyKey(slot)); if (c && c.meta.stateHash !== ABSENT && c.meta.stateHash !== OPAQUE && H(c.value) === c.meta.stateHash && !(c.meta.lineage === was.meta.lineage && c.meta.generation === was.meta.generation)) kept = c; } // (I670: the page that imported ended before it kept what it replaced: the copy still has it, as at the first look below)
         await putCopy(slot, was.meta, was.state, kept);
       }
       return was;

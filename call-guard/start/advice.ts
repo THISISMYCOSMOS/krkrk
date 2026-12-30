@@ -1425,10 +1425,10 @@ const PRESS_ONLY = new Set<keyof typeof SAY>(['indexerDown', 'proverRefused', 'p
 const named = (text: string, e: unknown): string => { const n = nameOfError(e); return n === undefined ? text.replace(/ ?\([^()]*\{name\}\)/, '') : text.replaceAll('{name}', n); };
 /** I630: the chain, or a server of the app, cannot be reached: it passes by itself. Not a wallet that is still catching up. */
 const reached = (why: Why | 'again' | undefined): boolean => typeof why === 'object' && why.code === 'network-down' && why.say !== 'walletSyncs';
-/** I675: a server that answers "not you" or "not this" does not come back by itself. */
-const turnedAway = (err: unknown): boolean => causesOf(err).some((x: any) => { const n = x?.status ?? x?.statusCode; return n === 401 || n === 403 || n === 404 || n === 410; });
+/** I675: a server that answers "not you" does not come back by itself. Once may be a passing trouble: the third join in a row says so. */
+export const turnedAway = (err: unknown): boolean => causesOf(err).some((x: any) => { const n = x?.status ?? x?.statusCode; return n === 401 || n === 403; });
 /** I630: join() that could not reach the network: nothing for a person to do, the app calls join() again. */
-export const adviceForJoin = (err: unknown, c: AdviceContext): Advice => (reached(whyOf(err)) && turnedAway(err) ? { kind: 'show', code: 'app-config', text: textOf('app-config', c.lang) } : reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
+export const adviceForJoin = (err: unknown, c: AdviceContext, /** I675: how many joins in a row were turned away. */ turned = 0): Advice => (reached(whyOf(err)) && turned >= 3 ? { kind: 'show', code: 'app-config', text: textOf('app-config', c.lang) } : reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
 /** What failed and is no request (start, join, a backup): its own recommendation, or `otherwise` with who to turn to if it happens again. */
 export function adviceForFailure(err: unknown, otherwise: AdviceCode, lang: Lang): Advice {
   const why = whyOf(err); if (why === undefined || why === 'again') return { kind: 'show', code: otherwise, text: why === 'again' || !['join-failed', 'start-failed', 'backup-failed', 'restore-unfinished'].includes(otherwise) ? textOf(otherwise, lang) : `${textOf(otherwise, lang)} ${named(NOTE.tellIfAgain[lang], err)}` };
