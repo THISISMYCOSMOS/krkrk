@@ -170,7 +170,7 @@ export class Teller {
       if (!tab.box.code && who.codes.length && tab.box.n % 3 !== 2) await this.restore(tab); // (most people have their code at hand on a second device; some begin another backup)
       for (let i = 0; i < 4 && !tab.dead; i++) {
         const since = this.seenBy(tab), b: any = await this.ask(tab, 'setUpBackup', () => tab.s!.setUpBackup(), 420_000); if (!b) return false; this.said(tab, 'backup button', b.advice); if (b.advice.code === 'backup-parted') await this.parted(tab, since);
-        if (b.ok) { if (b.file) this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); if (who.place === 'folder') tab.box.byHand = b.how !== 'window'; if (!b.confirmed) { const q = here.run({ tab }, () => tab.s!.codeQuestion()), c: any = await this.ask(tab, 'confirmCode', () => tab.s!.confirmCode(b.code.split('-')[q.group - 1])); if (!c) return false; this.said(tab, 'the code', c.advice); if (!c.ok) { await wait(2_000); continue; } } return true; }
+        if (b.ok) { if (b.file) this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); if (who.place === 'folder') tab.box.byHand = b.how !== 'window' && !this.w.node; /* (Node writes into its folder by itself) */ if (!b.confirmed) { const q = here.run({ tab }, () => tab.s!.codeQuestion()), c: any = await this.ask(tab, 'confirmCode', () => tab.s!.confirmCode(b.code.split('-')[q.group - 1])); if (!c) return false; this.said(tab, 'the code', c.advice); if (!c.ok) { await wait(2_000); continue; } } return true; }
         if (/press the backup button once more/.test(b.advice.text)) continue; if (b.advice.first === 'takeOver' || b.advice.code === 'changed-elsewhere') { await this.takeOver(tab); continue; } await wait(3_000);
       }
       return false;
