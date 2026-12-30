@@ -2,7 +2,7 @@
 // Results are places to check ("확인할 곳"), not vulnerabilities. Reads files only; nothing is sent anywhere.
 //   npx call-guard audit <folder> [--json] [--include-tests] [--notes]
 import path from 'node:path';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { audit, type AuditReport } from './scan.ts';
 import { RULES } from './rules.ts';
 
@@ -60,6 +60,6 @@ export async function main(argv: string[], log: (s: string) => void = console.lo
 }
 
 // Direct run: node audit/cli.ts <folder>
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(new URL(import.meta.url))) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }

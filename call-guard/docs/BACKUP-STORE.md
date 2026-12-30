@@ -34,7 +34,7 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
 
 ## 서버
 
-[`examples/backup-store.mjs`](../examples/backup-store.mjs)를 복사해 쓰세요. Node만 있으면 되고 52줄이에요.
+[`examples/backup-store.mjs`](../examples/backup-store.mjs)를 복사해 쓰세요. Node만 있으면 되고 53줄이에요.
 
 ```sh
 DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs

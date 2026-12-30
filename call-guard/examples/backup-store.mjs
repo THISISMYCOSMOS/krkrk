@@ -6,9 +6,9 @@
 // (UPDATE ... SET text = $1, version = version + 1 WHERE id = $2 AND version = $3) and answer 412 when no row changed.
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const ID = /^\/backup\/([0-9a-hjkmnp-tv-z]{52})$/; // nothing else has an address here, and there is no list
 const tagOf = (text) => `"${createHash('sha256').update(text).digest('hex').slice(0, 32)}"`;
@@ -46,7 +46,8 @@ export function backupStore({ dir, origin = '*', maxBytes = 4 * 1024 * 1024, per
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+const real = (f) => (f && existsSync(f) ? realpathSync(f) : ''); // started, and not imported: also through a symlink
+if (real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   const { DIR = './backups', PORT = '8787', ORIGIN = '*', PROXIED } = process.env;
   backupStore({ dir: DIR, origin: ORIGIN, proxied: PROXIED === '1' }).listen(Number(PORT), () => console.log(`backup store: http://localhost:${PORT}/backup/<id>, files in ${DIR}`));
 }

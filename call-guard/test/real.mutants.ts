@@ -98,7 +98,7 @@ const MUTATIONS: Mutation[] = [
   // I293: a file nobody can read
   one('L68', 'I293', '읽을 수 없는 파일을 옛것으로 봄', ['folder'], B, "return name === undefined ? anew() : 'unread';", "return name === undefined ? anew() : 'old';"),
   one('L69', 'I293', '읽을 수 없는 파일을 누를 때마다 물음', ['folder'], B, "() => UNREAD, (c) => ({ ...c, noted: odd })", "() => UNREAD, (c) => (answered.clear(), toldOf.clear(), c)"),
-  one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && there.unread !== had?.noted && !toldOf.has(there.unread) && !await heardBefore(there.unread))", "if (false as boolean)"),
+  one('L70', 'I293', '새 기기가 읽을 수 없는 파일을 말하지 않고 복구함', ['folder'], B, "if (there.unread && !itself /* (I760: nobody is there to ask. It goes on from what can be read; node.ts says so, and the first request stops for it: nearly()) */ && there.unread !== had?.noted && !toldOf.has(there.unread) && !await heardBefore(there.unread))", "if (false as boolean)"),
   // I294: the permission and the folder
   one('L71', 'I294', '허락이나 폴더가 없어도 지갑까지 감', ['folder', 'autofile'], B, "if (!shut && (!now.size", "if (shut || (!now.size"),
   one('L72', 'I294', '없어진 폴더를 그대로 씀 (다시 고르게 하지 않음)', ['folder'], F, "if (await answered(state(), 'the folder', 2_000).catch(() => 'lost') === 'on') return 'on'; // else", "return 'on'; // else"),

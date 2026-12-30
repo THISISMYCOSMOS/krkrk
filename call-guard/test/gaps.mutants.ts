@@ -382,6 +382,18 @@ const MUTATIONS: Mutation[] = [
   one('BD5', 'I722', '멈췄다는 답을 듣고 오류로 끝난 프로그램이 영영 멈춤', ['test/exits.unit.ts call, fails'], 'start/files.ts', "x.held || code === 0", "code === 0"),
   one('BD6', 'I722', '끝난 프로세스가 적은 것을 호출이 안 봄', ['test/exits.unit.ts call, exit'], S, "toldLog: told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), beforeState", "toldLog: told, beforeState"),
   one('BD7', 'I722', '끝난 프로세스가 적은 것을 배포가 안 봄', ['test/exits.unit.ts deploy, exit'], S, "telling, told, ...(env.toldBefore ? { toldBefore: env.toldBefore } : {}), during", "telling, told, during"),
+  // I760, I761
+  one('CD1', 'I760', '새 기계가 못 읽는 파일 때문에 시작마다 멈춤', ['test/turns.unit.ts I760'], B, "&& !itself /* (I760: nobody", "/* (I760: nobody"),
+  one('CD2', 'I760', '못 읽는 파일이 있는 채로 첫 요청이 말없이 나감', ['test/turns.unit.ts I760'], B, "(there.unread && !itself ? { noted", "(there.unread ? { noted"),
+  one('CD3', 'I760', '떠난 기기의 백업에서 새 기계가 못 시작함', ['test/turns.unit.ts I760'], B, "if (goesOn) goesOn('left'); /* (the first request stops for that one too: `gap`) */ else {", "{"),
+  one('CD4', 'I760', '못 읽는 파일을 시작할 때 말하지 않음', ['test/turns.unit.ts I760'], 'start/node.ts', "const x = await odd(); if (x.length)", "const x = await odd(); if (false)"),
+  one('CD5', 'I761', '프로그램의 요청이 줄을 서지 않음', ['test/turns.unit.ts I761'], S, "const line = env.program ?", "const line = (undefined as any) ?"),
+  one('CD6', 'I761', '돌려보낸 요청을 다시 불러도 된다고 말하지 않음', ['test/turns.unit.ts I761'], S, "if (line && !at.here && !error.sameRequest) said.sendAgain = true;", ""),
+  one('CD7', 'I761', '단계가 끝으로 적히기 전에 차례를 넘김', ['test/turns.unit.ts I761'], 'start/steps.ts', "`steps ${address}`); } catch", "`steps ${address}`); leave(); leave = () => {}; } catch"),
+  one('CD8', 'I761', '줄에 서 있던 요청을 물음의 답으로 침', ['test/turns.unit.ts I761'], B, "if (at.since === undefined || when < at.since) answered.add(x);", "answered.add(x);"),
+  one('CD9', 'I761', '닫힌 뒤에도 줄에 서 있던 요청이 나감', ['test/turns.unit.ts I761'], 'start/turns.ts', "if (d.closed()) {", "if (false) {"),
+  one('CD10', 'I761', '같은 요청이 자리를 함께 쓰지 않음', ['test/turns.unit.ts I761'], 'start/turns.ts', "let me = line.find((x) => x.id === id);", "let me = line.find((x) => false);"),
+  one('CD11', 'I761', '아직 모르는 앞 요청 뒤의 다른 요청을 다시 불러도 된다고 말하지 않음', ['test/turns.unit.ts I761'], S, "error.settled?.sameRequest === false) said.sendAgain = true;", "error.settled?.sameRequest === false) said.sendAgain = false;"),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I700-I703
   one('BT1', 'I700', '백업을 읽는 동안 다른 탭이 쓴 단계의 기록을 두고 물음', ['test/parted.unit.ts I700'], 'start/steps.ts', "put = fits(p); return put ? merge(p, b!) : p!; }); return put", "put = fits(p) && H(p) === H(here); return put ? merge(p, b!) : p!; }); return put"),

@@ -87,6 +87,16 @@ const SAYS = {
     ko: 'backupDir이 없어서 새로 만들었어요. 전에 쓰던 폴더라면 디스크나 공유 폴더가 붙어 있는지 봐 주세요.',
     en: 'backupDir was not there, so it was made now. If it was in use before, is the disk or the share it is on mounted?',
   },
+  /** I760. */
+  unread: {
+    ko: 'backupDir에 지금 읽을 수 없는 백업 파일이 있어요. 폴더가 아직 동기화되는 중이거나, 파일이 깨졌거나, 이 앱의 새 판이 만든 파일일 수 있어요. 이 기기는 읽을 수 있는 가장 새 백업에서 이어 가요. 읽을 수 있는 백업이 없으면 가져온 데이터도 없어요. 그 파일이 더 새것일 수 있으니, 다른 기기에서도 썼다면 요청을 보내기 전에, 그리고 --new로 새로 참여하기 전에 그 파일부터 살펴봐 주세요. 첫 요청은 이 일로 한 번 멈추고(backup-gap), 다시 부르면 그 파일 없이 나가요:',
+    en: 'There is a backup file in backupDir that cannot be read now. The folder may still be syncing, the file may be damaged, or a newer version of this app made it. This device goes on from the newest backup that can be read; if there is none, no data was brought here. That file can be a newer one: if another device was used, look at it before you send requests, and before you join as new (--new). The first request stops once for this (backup-gap); made again, it goes without that file:',
+  },
+  /** I760. */
+  left: {
+    ko: '이 기기는 예전 백업에서 이어 가요. 그 백업을 만든 기기가 그 뒤로는 여기에 백업하지 않아요. 그 기기의 다른 백업 파일이 있으면 요청을 보내기 전에 cg.restoreBackup()으로 복구하세요. 첫 요청은 이 일로 한 번 멈춰요(backup-gap).',
+    en: 'This device goes on from an old backup: the device that made it does not back up here any more. If you have another backup file of that device, restore it with cg.restoreBackup() before you send requests. The first request stops once for this (backup-gap).',
+  },
   sameDisk: {
     ko: 'backupDir이 dir과 같은 디스크에 있어요. 디스크가 고장 나면 둘 다 잃어요. 다른 디스크나 공유 폴더인지, 붙어 있는지 봐 주세요.',
     en: 'backupDir is on the same disk as dir: if that disk breaks, both are gone. Is it meant to be another disk or a share, and is that mounted?',
@@ -298,7 +308,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   };
   const pieces = wrap ? wrap(made) : made;
 
-  let cg!: StartSession, go = () => {}, silent = false;
+  let cg!: StartSession, go = () => {}, silent = false, odd = async (): Promise<readonly string[]> => [];
   /** What start/backup.ts keeps (Kept): only read here. */
   const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; there?: unknown; confirmed?: unknown; other?: string; without?: string }>('backup');
   const isReady = (k: Awaited<ReturnType<typeof kept>>) => !!k?.without || (!!k?.code && !!k.place && k.confirmed === true);
@@ -321,13 +331,13 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   const prepare = (): Promise<Advice | null> => (running ??= alone(async () => {
     const k = await kept(); if (isReady(k) && !k?.other) return null;
     if (passedOn(k)) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice;
-    const r = await cg.setUpBackup({ itself: true } as object); return r.ok && r.confirmed ? null : r.advice;
+    const r = await cg.setUpBackup({ itself: () => process.emitWarning(`call-guard: ${SAYS.left[lang]}`, { code: 'CALL_GUARD_BACKUP' }) } as object); return r.ok && r.confirmed ? null : r.advice;
   }).finally(() => { running = undefined; }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
   /** The words for a page fit no program. */
   const here = (e: unknown): unknown => { const what = e instanceof StartError && !e.setAside ? ({ 'start-failed': 'notStarted', 'storage-unavailable': 'noStorage' } as const)[e.advice.code as 'start-failed'] : undefined; return what ? new StartError({ ...(e as StartError).advice, text: SAYS[what][lang] }, (e as StartError).cause) : e; };
-  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then, quiet) => { go = then; silent = quiet; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } }).catch((e) => { throw here(e); });
+  cg = await startCallGuard({ ...rest, lang, ...(store ? { backupStore: store } : {}), ...(first ? { onBackupNeeded: needed } : {}) }, { ...pieces, handed: (then, quiet, files) => { go = then; silent = quiet; odd = files; }, store: (v) => { vault = v; return pieces.store?.(v) ?? v; } }).catch((e) => { throw here(e); });
   if (byItself) { // what setUpBackup() is here, for prepare() and for who calls it because a sentence says so: the place of the start, and the code of the secret confirms itself
     const setUp = cg.setUpBackup;
     cg.setUpBackup = async (o) => {
@@ -343,6 +353,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
       if (byItself) { const why = silent ? { text: textOf('network-down', lang) } /* I301: it would only wait once more */ : await prepare(); if (why) process.emitWarning(`call-guard: ${why.text}`, { code: 'CALL_GUARD_BACKUP' }); } // (a store that is not there now: tried again at the first request)
       else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
     }
+    if (!silent) { const x = await odd(); if (x.length) process.emitWarning(`call-guard: ${SAYS.unread[lang]} ${x.map((n) => path.join(path.resolve(backupDir ?? ''), n)).join(', ')}`, { code: 'CALL_GUARD_BACKUP' }); } // I760: at each start, until a request was stopped for it
   } catch (e) { cg.stop(); throw e; }
   if (ended.length) void Promise.all([pieces.journal!, pieces.deployJournal!].map((j) => j.list())).then((l) => { if (!l.some((x) => x.unreadable.length)) atEnd.clear(new Set(l.flatMap((x) => x.entries.map((e) => e.id)))); }).catch(() => {}); // (else the next start does it)
   setTimeout(go, 0); return cg;
