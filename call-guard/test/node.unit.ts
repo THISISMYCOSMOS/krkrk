@@ -87,12 +87,12 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   const { backupDir, ...w } = place(), code = await newRecoveryCode();
   await refused(openNode(w, {}), 'app-config', /backupDir/); await refused(openNode(w, { backupDir }), 'app-config', /npx call-guard code/);
   await refused(openNode(w, { backupDir, recoveryCode: `${code.slice(0, -1)}${code.at(-1) === 'A' ? 'B' : 'A'}` }), 'app-config', /not a recovery code/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'short' }), 'app-config', /16 characters/);
-  await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'backup'), recoveryCode: code }), /inside dir/); await assert.rejects(openNode(w, { backupDir: path.join(backupDir, 'not', 'mounted'), recoveryCode: code }), /is the disk or the share/);
+  await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'backup'), recoveryCode: code }), /inside dir/); writeFileSync(`${w.dir}-file`, ''); await assert.rejects(openNode(w, { backupDir: path.join(`${w.dir}-file`, 'backup'), recoveryCode: code }), /cannot be a folder/); await assert.rejects(openNode(w, { backupDir: path.join(w.dir, 'not', 'there', 'backup'), recoveryCode: code }), /inside dir/);
   await assert.rejects(openNode(w, { backupDir, backupStore: folderStore(backupDir), recoveryCode: code }), /not both/); await assert.rejects(openNode({ ...w, dir: '' }, { backupDir }), /dir .* is required/); await assert.rejects(openNode(w, { name: '../up', backupDir }), /name must be/);
   const s = await openNode(w, { backupDir, recoveryCode: async () => code.toLowerCase() }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
   await refused(openNode(w, { backupDir, recoveryCode: await newRecoveryCode() }), 'backup-code-wrong', /started with/); await refused(openNode(w, { backupDir, recoveryCode: code, password: 'Another-Pass-2026!x' }), 'device-secret-changed', /another password/);
   const t = await openNode(w, { backupDir }); assert.equal(said(await (await again(t)).callTx.vote()), 'ok', 'a folder that has its code needs none at the start'); await t.close();
-  ok('I225 no place, no code, a weak or another password, another code, a backup folder inside the data or on a disk that is not there: each refused at the start with what to do');
+  ok('I225 no place, no code, a weak or another password, another code, a backup folder inside the data or under a file: each refused at the start with what to do');
 }
 
 { // on the same disk: it goes, and the operator is told at every start

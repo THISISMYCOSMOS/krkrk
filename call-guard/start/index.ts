@@ -61,8 +61,8 @@ import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { canPutBack, putBack } from './removed.ts';
-import { otherTabDone, newStored, removedAdvice, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { putBack, whyGone } from './removed.ts';
+import { otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
@@ -390,8 +390,8 @@ export interface StartSession {
   confirmCode(typed: string): Promise<ConfirmResult>;
   /**
    * This device goes on with this account: takes the newest backup from backupStore (or from the chosen folder), and writes there from now on. Never throws. ok: false
-   * with 'changed-elsewhere' (the other device's backup is not there any more) or 'backup-older' (what is there is an old one, I198):
-   * `advice` says so, and the same press once more goes on with what there is.
+   * with 'backup-older' (what is there is an old one, I198): `advice` says so, and the same press once more goes on with it. ok: false with
+   * 'changed-elsewhere': the other device's backup is not there any more, so there is nothing to take; setUpBackup() goes on with the data of this one (I555).
    */
   takeOver(): Promise<RestoreResult>;
   /**
@@ -536,7 +536,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
     finished: isPaid, signingKeys: 'include', because: async (key, hash) => { // I167; I413: one that was refused can have been moved beside the slot before it landed, and is that request all the same
       const want = hash === 'absent' ? stateHash(null) : hash /* I472 */, fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash === want && (e.phase === 'submitting' || e.phase === 'submitted'), by = guard.decided(key, want); if (by !== undefined) return by; const e = await journal.get(key); if (fits(e)) return e!.id;
-      const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => null))), of = beside.filter(fits); return of.length > 1 ? null : of[0]?.id; },
+      const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => undefined))), of = beside.filter((e) => e && fits(e)); return of.length > 1 ? null : of[0]?.id ?? (beside.includes(undefined) ? null /* (I551: one could not be read, and it may be that one) */ : undefined); },
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
@@ -959,8 +959,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   /** I356: the app removed it itself: there is an "OK" that brings it back, or the person hears that a backup from after that has not got it either. */
   const removedOne = async (at: string, id: string, error: unknown): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
-    if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const here = await canPutBack(vault, at, id);
-    return { advice: removedAdvice(ctx, here), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
+    if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const why = await whyGone(vault, at, id), here = why === 'app';
+    return { advice: removedAdvice(ctx, here, why === 'ended'), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
   };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;
@@ -976,7 +976,12 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           if (performance.now() >= end) throw error; await new Promise((r) => setTimeout(r, Math.min(500, t.contractWaitMs ?? 500)));
         }
       }
-    } catch (error) { return { ok: false, advice: error instanceof PendingCallError ? versionWaits(ctx, await minutesOfThese((await pendingAll().catch(() => ({ entries: [] }))).entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id))) : joinAdvice(error), error }; }
+    } catch (error) {
+      if (!(error instanceof PendingCallError)) return { ok: false, advice: joinAdvice(error), error };
+      // I554: a time only for what was handed over. What stands at the proof server or the wallet of another tab ends there, or never. Not read: the usual time, as nothing says that it was not sent.
+      const its = await pendingAll().then((l) => l.entries.filter((e) => e.landed === undefined && e.contractAddress.toLowerCase() === at.toLowerCase() && e.privateStateId === id), () => null), out = its?.filter((e) => e.phase !== 'reserved' && e.phase !== 'built');
+      return { ok: false, advice: out && !out.length ? versionHeld(ctx) : versionWaits(ctx, await minutesOfThese(out ?? [])), error };
+    }
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? adviceForFailure(error, 'join-failed', lang));

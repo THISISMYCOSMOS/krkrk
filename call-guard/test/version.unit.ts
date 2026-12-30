@@ -75,6 +75,15 @@ test('a request that was cut off, or refused, can still land: nothing is changed
     if (!refused) { block(w.io); await okay(q, 2, seen); assert.equal((await fits(q)).votes, 2); } else { expire(w.io); await okay(q, 2, seen); assert.equal((await fits(q)).votes, 1); } assert.deepEqual(seen, ['0>2']); w.stop();
   }
 });
+test('I554: the request of another tab stands at the proof server or at the wallet: nothing was sent, so no time is promised, and it is said where it ends; so for a deployment', async () => {
+  for (const at of ['prove', 'window'] as const) {
+    const { w, p } = await used(0); w.stallMs = 20; const n = w.all().length, hits = w.hits; p.f[at] = w.never('no answer'); void press(p); await until('it stands there', () => w.hits > hits); const q = await w.page(p.d, { timing: { contractWaitMs: 60 } });
+    for (let i = 0; i < 2; i++) { const j = await join(q, 2); assert.equal(said(j), 'previous-call-open versionHeld', at); sentence((j as any).advice); assert.doesNotMatch((j as any).advice.text, /minutes/); await wait(30); }
+    await until('a cancel there', () => p.s.rows.some((r) => r.cancel)); await p.s.rows.findLast((r) => r.cancel)!.cancel!(); p.f.calm(); await until('it goes on', async () => (await join(q, 2)).ok); assert.equal(w.all().length, n); w.stop();
+  }
+  const w = new World(); w.stallMs = 20; const a = await w.page(); w.code = await w.p.ready(a.s); a.f.prove = w.never('no answer'); void a.s.deploy({ ...DEPLOY, privateStateId: 'owner1' }); await until('asked', () => w.hits > 0);
+  const b = await w.page(a.d), row = [...b.s.recovered, ...await b.s.recover()].find((r) => r.deployment)!; assert.equal(textCode(row.advice.text), 'deployElsewhere', row.advice.text); sentence(row.advice); const more: any = await b.s.deploy({ ...DEPLOY, privateStateId: 'owner1' }); assert.equal(textCode(more.advice.text), 'deployRunning', more.advice.text); w.stop();
+});
 test('I462 how many minutes at most is read off the request that is waited for, by the chain\'s clock: a device whose clock was ahead, and the same sentence later', async () => {
   const { w, p } = await used(0), b: any = await p.s.makeBackup(); assert.ok(b.ok, b.advice.text); w.later(); edit(w.io, (x) => { x.chainTime += 20 * 60_000; }); assert.ok(!(await press(p)).ok); edit(w.io, (x) => { x.chainTime -= 20 * 60_000; }); leave(p);
   const told = async (go: (q: Page) => Promise<any>) => { const q = await w.page(p.d, { timing: { contractWaitMs: 60 } }), r = await go(q); assert.ok(!r.ok); leave(q); const [, min, at] = /about (\d+) minutes at most.*until (\d\d:\d\d)/.exec(r.advice.text) ?? [], end = new Date(Date.now() + Number(min) * 60_000); assert.ok(min, r.advice.text); assert.ok(Math.abs((Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) - end.getHours() * 60 - end.getMinutes() + 2160) % 1440 - 720) <= 1, r.advice.text); return Number(min); };

@@ -22,7 +22,7 @@ import { badProviders, ofContract } from '../src/providers.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, OPAQUE, type LockManagerLike, type Vault } from '../vault/index.ts';
 import type { WalletTurn } from './wallet.ts';
-import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, deploymentWaits, detailOf, minutesOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
+import { adviceForError, adviceForDeployError, adviceForDeployment, deploymentAdvice, deploymentUnread, deploymentWaits, detailOf, minutesOf, statusOf, type Advice, type AdviceContext, type CallStatus } from './advice.ts';
 import { goingOn, withEarlier, type SameDeploy } from './again.ts';
 import { checkOnce } from './once.ts';
 import { forPerson, settledOf, type Closing, type ClosingGuard } from './closing.ts';
@@ -258,7 +258,9 @@ export function createDeploys(d: DeployDeps) {
   }
 
   const landedAt = (r: SettleResult) => r.outcome === 'stored' || r.outcome === 'conflict' || r.entry?.landed !== undefined;
-  const factsOf = (r: SettleResult) => ({ ...detailOf(r), outcome: r.outcome, address: r.entry?.contractAddress ?? '', ...(r.entry?.scope !== undefined ? { scope: r.entry.scope } : {}), ...(r.entry && passed.has(r.entry.id) ? { passed: true } : {}) });
+  /** I554: a page that is open is making it, and nothing was handed over: there is no time by which it ends. */
+  const unsent = (r: SettleResult) => r.outcome === 'busy' && (r.entry?.phase === 'reserved' || r.entry?.phase === 'built');
+  const factsOf = (r: SettleResult) => ({ ...detailOf(r), outcome: r.outcome, address: r.entry?.contractAddress ?? '', ...(r.entry?.scope !== undefined ? { scope: r.entry.scope } : {}), ...(r.entry && passed.has(r.entry.id) ? { passed: true } : {}), ...(unsent(r) ? { unsent: true } : {}) });
   function view(r: SettleResult): Recovery {
     const e = r.entry, { advice, sendAgain } = adviceForDeployment(factsOf(r), ctx);
     return { key: r.key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), sendAgain, advice,
@@ -297,25 +299,27 @@ export function createDeploys(d: DeployDeps) {
       ?? mine.find((r) => r.outcome !== 'dropped' && r.outcome !== 'foreign' && !givenUp(r));
     if (!open) return null;
     const said = adviceForDeployment(factsOf(open), ctx), waits = said.advice.kind === 'auto' && open.outcome !== 'offline';
-    const stop = no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
+    const stop = no(waits ? { advice: deploymentAdvice('previous-call-open', ctx, '', unsent(open) ? 'deployRunning' : 'deployOpen'), sendAgain: false } : { ...said, sendAgain: false },
       named('DeploymentOpenError', `an earlier deployment is not settled (${open.outcome}${open.reason ? `, ${open.reason}` : ''}); this one was not sent`), open.outcome === 'conflict' ? open.entry!.contractAddress : undefined);
     return { ...stop, ...ending(open) };
   }
   /**
    * I73: the refused deployment that this press would make once more: the same first private state, code and first ledger, and no other
    * key asked for. Then this press goes on with that one, so the two can never be two contracts. null: there is none. waiting (I470): one that waits for its press, instead.
+   * I550: whether it is the same could not be told (a read of the record that failed, midnight-js or the ledger that did not load, bytes that do not open): that is no "there is none", so nothing goes.
    */
   async function sameAgain(refused: SettleResult[], journal: JournalStore, spec: DeploySpec, ours: DeploymentState, unproven: unknown, waiting = false): Promise<{ was: JournalEntry; ours: DeploymentState; tx: unknown } | null> {
-    const sdk = d.sdk ?? await d.loadSdk(); if (!sdk.fromBytes) return null;
     for (const r of refused) {
       try {
+        const sdk = d.sdk ?? await d.loadSdk();
         const was = await journal.get(r.key), its = was?.nextPrivateState, hex = was?.tx ?? (waiting ? was?.carriedTx : undefined);
         if (!was || was.id !== r.entry!.id || !!was.refused === waiting || was.landed || !hex || was.txTtl /* (I510: bytes with less time than the record: withEarlier() would not have them) */ || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
         if (('state' in its) !== ('state' in ours) || its.shape !== ours.shape || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
+        if (!sdk.fromBytes) throw named('InvalidArgumentError', 'this midnight-js cannot read a transaction from its bytes');
         const bytes = Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
         const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId);
         if (tx) return { was, ours: its, tx };
-      } catch { /* not to be told: a new one goes, as when it is another */ }
+      } catch (cause) { throw new Stopped(no({ advice: deploymentUnread(ctx, minutesOf(r)), sendAgain: true }, new NotSentError(`call-guard/start: whether this is the earlier deployment, that can still land, cannot be told now (${String((cause as Error | undefined)?.message ?? cause)}); not sent, try again`, { cause }))); }
     }
     return null;
   }
@@ -355,7 +359,7 @@ export function createDeploys(d: DeployDeps) {
         const e = await journal.get(r.key), known = e?.id !== r.entry!.id || sameRequest(e, requestOf(DEPLOYMENT, undefined)) !== false ? undefined : sameRequest(e, requestOf(DEPLOYMENT, undefined, asked)); // (undefined: an entry of an earlier version, or values nobody can compare: then what this press would make is compared with what waits)
         if (known ?? await sameAgain([r], journal, spec, (fresh ??= await make()).ours, fresh.unproven, true) !== null) { its = r; break; }
       }
-      if (waits.length && !its) return no({ advice: deploymentWaits(ctx, minutesOf(waits[0])), sendAgain: false }, named('DeploymentOpenError', 'an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent'));
+      if (waits.length && !its) return no({ advice: deploymentWaits(ctx, Math.max(...waits.map((r) => minutesOf(r) ?? ctx.minutes ?? 12))) /* (I552: any of them is in the way) */, sendAgain: false }, named('DeploymentOpenError', 'an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent'));
       if (its) {
         const { id: its_, contractAddress } = its.entry!; address = contractAddress; let r: SettleResult | null; sending.add(its.key); try { r = await g.sendOn(its_); } finally { sending.delete(its.key); }
         if (r) { tag([r]); await refresh(); if (r.outcome === 'stored') return await given(spec, address, its.key, journal); return { ...no(adviceForDeployment(factsOf(r), ctx), named('DeploymentOpenError', `the deployment that waited for this press was sent on, and is not settled yet (${r.outcome}${r.reason ? `, ${r.reason}` : ''})`)), ...ending(r) }; }

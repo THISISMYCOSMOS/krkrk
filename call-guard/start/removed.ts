@@ -1,21 +1,24 @@
 // call-guard/start: the way back after the app itself removed a private state (cg.vault: remove(), clear(), clearAll()). A removal is a change like any other: it is newer
 // than every backup made before it, so a restore said "this device is newer, just go on", and join() said "restore your backup first" (INVARIANTS I356). A person who is
 // told either way gets the data back by a button: the value the device kept beside it (I84), or else the one of the backup.
+// What a request that landed left empty is another matter (I551): nothing brings the state from before it back, or that request would be undone here and not on the chain.
 import type { ImportChoice, ImportReport, ImportRow } from '../portable/index.ts';
+import { endedHere } from '../portable/format.ts';
 import { ABSENT, type Vault } from '../vault/index.ts';
 
 /** What the app may have removed: a private state of its own, not a record of this path. */
 const ofApp = (r: ImportRow): boolean => r.key !== undefined && r.target?.privateStateId !== undefined && !r.target.signingKey && !r.target.privateStateId.startsWith('(');
-const gone = (r: ImportRow): boolean => r.device?.stateHash === ABSENT;
+const gone = (r: ImportRow): boolean => r.device?.stateHash === ABSENT && !r.device.ended;
 
-/** Is the last thing that happened to it here a removal, and is the value from before it still beside it? */
-export async function canPutBack(vault: Vault, address: string, id: string): Promise<boolean> {
-  return (await vault.meta(address, id))?.stateHash === ABSENT && (await vault.keptState(address, id)) !== null; // (thrown, I335: not known now)
+/** The last thing that happened to it here: 'app': a removal, and the value from before it is still beside it; 'ended': a request that landed left nothing (I551); null: neither. */
+export async function whyGone(vault: Vault, address: string, id: string): Promise<'app' | 'ended' | null> {
+  const m = await vault.meta(address, id); if (m?.stateHash !== ABSENT) return null; // (thrown, I335: not known now)
+  return endedHere(m) ? 'ended' : (await vault.keptState(address, id)) !== null ? 'app' : null;
 }
 /** The state as it was right before it was removed, and the contract's signing key where that was removed too. false: nothing here to put back. */
 export async function putBack(vault: Vault, address: string, id: string): Promise<boolean> {
   // (the key first: once the state is there join() goes on, and midnight-js draws another key where there is none)
-  if ((await vault.meta(address, id))?.stateHash !== ABSENT || (await vault.keptState(address, id)) === null) return false;
+  if (await whyGone(vault, address, id) !== 'app') return false;
   await keyBack(vault, address); return vault.putBack(address, id);
 }
 async function keyBack(vault: Vault, address: string): Promise<boolean> {
@@ -41,4 +44,8 @@ export async function bringBack(vault: Vault, report: ImportReport, o: { byHand:
 export const onlyRemoved = (report: ImportReport, missing: ReadonlySet<string>): boolean => {
   const its = report.rows.filter(ofApp), no = (r: ImportRow) => r.backup?.stateHash === ABSENT && (!r.device || gone(r)), wanted = its.filter((r) => missing.has(r.target!.contractAddress.toLowerCase()));
   return (wanted.length ? wanted : its).length > 0 && (wanted.length ? wanted : its).every(no);
+};
+/** I551: what is asked for here ended with a request that landed: on this device, or on the one that made the backup where this one has nothing. */
+export const onlyEnded = (report: ImportReport, missing: ReadonlySet<string>): boolean => {
+  const its = report.rows.filter((r) => ofApp(r) && missing.has(r.target!.contractAddress.toLowerCase())); return its.length > 0 && its.every((r) => !r.changed && (r.device ? r.device.ended : r.backup?.ended));
 };

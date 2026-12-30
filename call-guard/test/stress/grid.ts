@@ -1,6 +1,6 @@
 // Every story of a kind instead of random ones: a cell is a story, and its name says all of it (docs/STRESS.md). The stories are told and judged by story.ts as those of chaos.ts are.
 // Nothing here is random: where something has to be chosen (which place of a disk, how many times it goes well first), the hash of the cell's name chooses.
-//   node test/stress/grid.ts --set G1|..|G10 [--part i/n] [--only <text in the cell's name>] [--count] [--jobs 2] [--log file.jsonl] [--long] [--sample 60] [--minutes 5]
+//   node test/stress/grid.ts --set G1|..|G11 [--part i/n] [--only <text in the cell's name>] [--count] [--jobs 2] [--log file.jsonl] [--long] [--sample 60] [--minutes 5]
 // --late (G1): the fault comes with what is done after the press, not with the press.
 //   node test/stress/grid.ts --map [--log map.jsonl]            which cell has the shape of each story in found.json and found-node.json
 //   node test/stress/grid.ts --set G1 --plant F7 [...]          (G8, G9: of plants-node.json) the same over a copy of the product with one defect of plants.json put back; each red is told again without it
@@ -9,6 +9,7 @@
 // G5 one fault, and another request after it. G6 one fault among three devices that share a backup. G7 a disk that fails the 2nd, 3rd or 6th time it is asked. G8 one fault under Node (node.ts).
 // G9 under Node: the shapes that a plant nobody saw asked for, and two faults: a death (or the power) at each kind of file write of a press, and a disk that fails the process that comes after it.
 // G10: whoever pays is not known only to pay (I460): it only does, gives the transaction a later TTL, or sends it too.
+// G11: refused by the wallet and on its way all the same; pressed again, and one read of this device fails once in that press.
 // A cell whose fault never happened, or whose two things did not meet at the moment its name says, is "not reached", and is never counted as green.
 import '../virtual-clock.ts';
 import './per-tab.ts'; // (before the product)
@@ -192,7 +193,14 @@ function g10(): Cell[] {
     if (payer === 'sends' && f === 'key') for (const a of ['reopen', 'pressed', 'otherTab', 'reopen, pressed']) add(`lands after it was told as over/${a}`, ['payer-longer', 'pool-slow'], (c) => story(c, 'store', 1, 2, [does(0, 'open', 0, 1), { ...bad(P - 10, 'payer-longer', 3_600 * S), b: 0 }, bad(P - 10, 'pool-slow', 900 * S), press(P, f), does(P + 760 * S, 'recover'), does(P + 780 * S, 'recover'), ...(a.startsWith('reopen') ? [{ t: P + 800 * S, d: 0, b: 0, k: 'kill', in: 1, back: 1 * S } as Ev] : []), ...(a.endsWith('pressed') ? [press(P + 820 * S, f)] : []), does(P + 960 * S, 'recover', 0, a === 'otherTab' ? 1 : 0)]));
   } return out;
 }
-export const cellsOf = async (set: string): Promise<Cell[]> => { const l = { G1: () => g1(), G2: g2, G3: g3, G4: g4, G5: g5, G6: g6, G7: g7, G8: g8, G9: g9, G10: () => g10() }[set]; if (!l) throw new Error(`no set ${set}: G1 to G10`); return l(); };
+/** G11 (I550): the wallet says no and a node has it all the same; the same is pressed again, and one read of this device fails once in that press (the n-th); then the first one gets into a block. */
+const READ_AT = [1, 2, 3, 4, 5, 6, 8, 11];
+function g11(): Cell[] {
+  const out: Cell[] = []; for (const f of FEATURES) for (const p of ['journal', 'store'] as const) for (const n of READ_AT) for (const b of [0, 1]) { const cell = `G11/${f}/refused, and pressed again with io-read@${p}#${n}/${b ? 'otherTab' : 'sameTab'}`, again = P + 3_500; // (the person of story.ts presses it again 2.7 s after the answer, which comes some 2 s after the press; another tab is a little sooner)
+    out.push({ cell, story: () => story(cell, 'store', 1, 2, [does(0, 'open', 0, 1), bad(P - 10, 'relay-reject'), bad(P - 10, 'pool-slow', 60 * S), press(P, f), { t: again - 1, d: 0, b, k: 'fault', f: 'io-read', ms: 60 * S, n: 1, p, skip: n - 1 } as Ev, ...(b ? [press(again, f, { b })] : [])]), reached: seenAll(['relay-reject', 'pool-slow', `io-read:${p}`]) }); }
+  return out;
+}
+export const cellsOf = async (set: string): Promise<Cell[]> => { const l = { G1: () => g1(), G2: g2, G3: g3, G4: g4, G5: g5, G6: g6, G7: g7, G8: g8, G9: g9, G10: () => g10(), G11: g11 }[set]; if (!l) throw new Error(`no set ${set}: G1 to G11`); return l(); };
 
 // ---------------------------------------------------------------- what is wrong
 /** By the words of story.ts. What none of them fits is a false sentence only if it says so: "other" is to be read. */

@@ -63,7 +63,7 @@ const MUTATIONS: Mutation[] = [
   one('N15', 'I290', 'node.files.unit', "기기마다 파일 하나가 아니라 모두 한 파일에 씀", 'start/autofile.ts',
     "`${id}-${by}.cgbackup`", "`${id}${by && ''}.cgbackup`"),
   one('N16', 'I224', 'node.unit', "같은 디스크의 백업 폴더를 말하지 않음", N,
-    "if (dev === statSync(path.resolve(dir)).dev)", "if (false)"),
+    "if (dev === statSync(data).dev)", "if (false)"),
   one('N17', 'I225', 'node.procs.unit newcut', "이어받다 끊긴 새 기계가 멈춤", N,
     "!!k?.other && k.confirmed === true;", "!!k?.other;"),
   one('N18', 'I225', 'node.unit', "쓰던 기계가 다른 기계의 것을 스스로 넘겨받음", N,

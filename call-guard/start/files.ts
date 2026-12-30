@@ -101,11 +101,11 @@ export function levelIn(folder: string, locks: LockManagerLike, waitMs = 10_000)
  * A backupStore that is a folder (I224, I290): another disk, a mounted share, a folder something else copies away. The same as the folder a person picks in a browser
  * (autofile.ts): each device has one file there, written beside its name and then given it, and nobody else's is ever written over or taken away.
  */
-export const folderStore = (dir: string): BackupStore => inFolder({
-  names: async () => readdirSync(dir, { withFileTypes: true }).filter((f) => !f.isDirectory()).map((f) => f.name),
-  read: async (name) => readOrNull(path.join(dir, name)),
-  async write(name, text) { put(path.join(dir, name), text); },
-  async remove(name) { rmSync(path.join(dir, name), { force: true }); syncDir(dir); },
+export const folderStore = (dir: string, /** I556: throws while the folder is not there to be used. */ ready: () => void = () => {}): BackupStore => inFolder({
+  names: async () => { ready(); return readdirSync(dir, { withFileTypes: true }).filter((f) => !f.isDirectory()).map((f) => f.name); },
+  read: async (name) => { ready(); return readOrNull(path.join(dir, name)); },
+  async write(name, text) { ready(); put(path.join(dir, name), text); },
+  async remove(name) { ready(); rmSync(path.join(dir, name), { force: true }); syncDir(dir); },
 });
 
 /** I390: whether a store the app had before call-guard/start holds anything, by its files alone: nothing is opened (another process may have it open), nothing is made. What cannot be read counts as data. */
