@@ -189,12 +189,13 @@ export function sinceOf(a: JournalEntry, b: JournalEntry): number | string {
  * I380: one refused deployment keeps its record when it is made once more (./start, I73), so the two devices can each have it with transactions the other one knows nothing of. One record with all of
  * them, on every device: it landed when any of them did, and it is over only when none of them can land any more. null: this device's has them all, or it saw the deployment land.
  */
-function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
+export function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
   const bare = (x: string) => x.toLowerCase().replace(/^0x/, ''), has = new Set((dev.txIds ?? []).map(bare)); if (dev.landed !== undefined || !(e.txIds ?? []).some((x) => !has.has(bare(x)))) return null;
   const ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0, since = sinceOf(dev, e);
   // (the one that nobody refused holds the next press up: I63; one that landed has no state in it any more)
   const [on, other] = e.landed === undefined && (!dev.refused === !e.refused ? ends(e) > ends(dev) : !e.refused) ? [e, dev] : [dev, e], ids = new Set((on.txIds ?? []).map(bare));
-  return { ...(on === e ? asCarried(e) : on), txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since };
+  const its = on === e ? asCarried(e) : on, later = ends(other) > ends(on); // I790: the bytes of `on` keep the time they were made with (I510), or a press of it would find them to be another transaction (I47)
+  return { ...its, txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(later ? { ttl: other.ttl, ...(!its.refused && (its.tx || its.carriedTx) && !its.txTtl ? { txTtl: on.ttl } : {}) } : {}), since };
 }
 interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[]; /** I242: what this device has cannot be opened. */ damaged?: true }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash, ...(endedHere(m) ? { ended: true as const } : {}) });

@@ -102,6 +102,13 @@ test('I746 the transaction of this device can never land, and the one of the oth
   const [r] = await rows(); assert.equal(r?.outcome, 'dropped'); assert.equal(r.advice.code, 'checking', r.advice.text); assert.match(r.advice.text, /다른 기기|Another device/); const [again] = await rows(); assert.equal(again.advice.code, 'checking', 'told once more, from what is kept');
   edit(w.io, (x) => { x.mempool = {}; x.chainTime += 2 * 86_400_000; }); await wait(200); const [end] = await rows(); assert.equal(end.advice.code, 'did-not-land'); a.stop(); b.stop();
 });
+test('I791 while the one of the other device can still land, the press and the row say one thing, until when; from then on a press goes', async () => {
+  const { w, a, b, press } = await twoPay(); assert.ok((await a.takeOver()).ok); assert.equal(await press(a), 'waiting previous-call-open'); const p = await record(a, '(payment)') as any; assert.equal(p.also?.length, 1);
+  const r = await after(() => pay(a)) as any, [row] = (await a.recover()).filter((x) => x.payment), left = Math.ceil((p.also[0].ttl - w.io.read().chainTime) / 60_000);
+  const minutes = (t: string) => Number(/(\d+)분쯤 뒤\(\d\d:\d\d\)|in about (\d+) minutes \(at \d\d:\d\d\)/.exec(t)?.slice(1).find((x) => x) ?? NaN); assert.equal(row.outcome, 'pending', 'its own can land too'); assert.equal(row.advice.code, 'checking', row.advice.text);
+  for (const t of [r.advice.text, row.advice.text]) { assert.match(t, /다른 기기|Another device/); assert.ok(Math.abs(minutes(t) - left) <= 3, `${minutes(t)}, not about ${left}: ${t}`); }
+  edit(w.io, (x) => { x.mempool = {}; x.chainTime += minutes(r.advice.text) * 60_000; }); w.later(false); let s = ''; for (let i = 0; i < 4 && s !== 'ok'; i++) { s = await press(a); await wait(100); } assert.equal(s, 'ok'); assert.equal(w.bob(), 5n); a.stop(); b.stop();
+});
 test('I399, I404 the other device saw its transaction for that payment land: this one, which knew of it, takes that over and nobody is asked', async () => {
   const { w, a, b, press, back } = await twoPay(); assert.ok((await a.takeOver()).ok); await wait(200); back(); w.lands(); await b.recover(); await wait(300); assert.ok((await record(b, '(payment)') as any).done, 'it saw it'); const t = await a.takeOver(); assert.ok(t.ok, t.advice.code);
   assert.ok((await record(a, '(payment)') as any).done); assert.match(await press(a), /^already-done/); assert.equal(w.bob(), 5n); a.stop(); b.stop();

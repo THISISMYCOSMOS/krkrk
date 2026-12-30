@@ -88,6 +88,8 @@ export interface TransferDeps {
   chain: { chain: ChainReader } | { indexerUri: string };
   /** What became of a transaction that this device did not make (start/sides.ts). Throws when the chain cannot be read now. */
   fate: (e: JournalEntry) => Promise<'landed' | 'gone' | 'open'>;
+  /** I791: in how many minutes the last of these can never land any more (start/sides.ts). */
+  minutes: (es: readonly JournalEntry[]) => Promise<number>;
   /** The journal of payments; null: this environment gave none (StartEnvironment.journal without transferJournal). */
   journal: () => JournalStore | null;
   /** Whether that journal is there already (nothing is made for an app that never pays). */
@@ -202,7 +204,7 @@ export function createTransfers(d: TransferDeps) {
   };
 
   // ---- what a person is told of payments nobody waits for
-  const name = (r: Recovery) => `${r.key} ${r.pressedAt} ${r.advice.text}`;
+  const name = (r: Recovery) => `${r.key} ${r.pressedAt} ${r.outcome} ${r.advice.code}`; // (not the words: a time can be in them, I791)
   const own = (fn?: (k: Gone) => Gone | undefined) => vault.record<Gone>('payments', fn && ((k) => fn(k ?? { v: 1, gone: [] })));
   /** I336: what could not be written down is kept here and goes with the next look: the journal has let go of the entry by then, so nothing else would ever say it. */
   let owed: ((x: Gone['gone']) => Gone['gone'])[] = [];
@@ -221,9 +223,12 @@ export function createTransfers(d: TransferDeps) {
   function row(key: string, p: Payment | null, r: Pick<SettleResult, 'outcome' | 'detail' | 'reason'>, said: { advice: Advice; sendAgain: boolean }, acknowledge?: () => Promise<void>): Recovery {
     return { key, outcome: r.outcome, detail: r.detail, ...(r.reason !== undefined ? { reason: r.reason } : {}), ...said, ...(p?.at ? { pressedAt: p.at } : {}), payment: { ...(p?.paymentId !== undefined ? { paymentId: p.paymentId } : {}), ...(p?.done ? { txId: p.done } : {}) }, ...(acknowledge ? { acknowledge } : {}) };
   }
-  /** I746: the transaction of this device can never land, and one that another device made for the same payment still can, or did: then nobody is told to pay again. Not to be asked now: it may. */
-  const besideOpen = async (address: string, p: Payment | null): Promise<boolean> => { for (const x of p?.also ?? []) if (await d.fate(entryOf(address, p!, x)).catch(() => 'open' as const) !== 'gone') return true; return false; };
-  const goneAdvice = async (address: string, p: Payment | null) => (await besideOpen(address, p) ? { advice: paymentAdvice('checking', ctx, 'payElsewhereRow'), sendAgain: true } : adviceForPayment({ outcome: 'dropped' }, ctx));
+  /** I746: the transaction of this device can never land, and one that another device made for the same payment still can, or did: then nobody is told to pay again. Not to be asked now: it may. null: none can. */
+  const besideOpen = async (address: string, p: Payment | null): Promise<{ advice: Advice; sendAgain: boolean } | null> => {
+    const open: JournalEntry[] = []; let other = false; for (const x of p?.also ?? []) { const e = entryOf(address, p!, x), fate = await d.fate(e).catch(() => null); if (fate === 'open') open.push(e); else if (fate !== 'gone') other = true; }
+    // I791: while it can still land a press sends nothing, so the row names the time from which it does (on the chain already, or not to be asked now: a press at any time says more)
+    return other ? { advice: paymentAdvice('checking', ctx, 'payElsewhereRow'), sendAgain: true } : open.length ? { advice: paymentAdvice('checking', ctx, 'payElsewhereRowAt', await d.minutes(open)), sendAgain: true } : null;
+  };
   async function view(rs: SettleResult[]): Promise<Recovery[]> {
     const out: Recovery[] = [], here = new Set<string>();
     for (const r of rs) {
@@ -235,14 +240,14 @@ export function createTransfers(d: TransferDeps) {
       }
       // I319: the page died between writing down that it goes and giving it to the wallet, and the chain was asked: not "checking" until its TTL. The next press takes the same transaction up
       const k = r.outcome === 'pending' && e ? await own().catch(() => false as const) : false, never = !!k && k.unsent?.[e!.contractAddress] === e!.id && await alone(r.key, async (lock) => !!lock);
-      out.push(row(r.key, p, r, r.outcome === 'dropped' ? await goneAdvice(e!.contractAddress, p) : adviceForPayment(never ? { outcome: 'pending', unsent: true } : { ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), ...(k !== false && k?.sent?.[e!.contractAddress] !== e!.id ? { carried: true } : {}), minutes: minutesOf(r) }, ctx),
+      out.push(row(r.key, p, r, (e && (r.outcome === 'dropped' || (r.outcome === 'pending' && r.reason !== 'invariant')) ? await besideOpen(e.contractAddress, p) : null) ?? (r.outcome === 'dropped' ? adviceForPayment({ outcome: 'dropped' }, ctx) : adviceForPayment(never ? { outcome: 'pending', unsent: true } : { ...detailOf(r), outcome: r.outcome, ...(e?.scope !== undefined ? { scope: e.scope } : {}), ...(k !== false && k?.sent?.[e!.contractAddress] !== e!.id ? { carried: true } : {}), minutes: minutesOf(r) }, ctx)),
         r.outcome === 'stored' && r.journal !== 'removed' && e ? () => tell(r.key, e.id) : r.outcome === 'dropped' && e ? async () => { await forget(e.contractAddress); } : e && forPerson(r) ? ends(r.key, e.id) : undefined));
     }
     for (const x of await news()) {
       if (here.has(x.address) || making.has(keyAt(x.address))) continue;
       let unread = false; const p = await read(x.address).catch(() => { unread = true; return null; }); if (!unread && p?.going?.id !== x.id) { // (I332: one that cannot be read now is still news)
         await forget(x.address); continue; }
-      out.push(row(keyAt(x.address), p, { outcome: 'dropped', detail: 'this payment never landed' }, await goneAdvice(x.address, p), async () => { await forget(x.address); }));
+      out.push(row(keyAt(x.address), p, { outcome: 'dropped', detail: 'this payment never landed' }, await besideOpen(x.address, p) ?? adviceForPayment({ outcome: 'dropped' }, ctx), async () => { await forget(x.address); }));
     }
     waiting = out.filter((r) => r.outcome === 'pending' || r.outcome === 'offline');
     return out;
@@ -290,7 +295,7 @@ export function createTransfers(d: TransferDeps) {
         const fates = await Promise.all(was.also.map(async (x) => ({ x, fate: await d.fate(entryOf(address, was!, x)) }))), there = fates.find((f) => f.fate === 'landed'), open = fates.filter((f) => f.fate === 'open').map((f) => f.x);
         was = await vault.update<Payment>(address, PAYMENT, (p) => { if (!p || H(p) !== H(was)) throw new NotSentError('call-guard/start: the record of this payment changed; not sent'); const { also: _also, going, ...rest } = p; return there ? { ...rest, done: there.x.txIds[0] } : { ...rest, ...(going ? { going } : {}), ...(open.length ? { also: open } : {}) }; }).then(() => here());
         if (was?.done !== undefined) return paid(was);
-        if (was?.also?.length) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payElsewhere'), sendAgain: false }, named('PaymentOpenError', 'two devices each made this payment, and either transaction can still land; nothing was sent'));
+        if (was?.also?.length) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payElsewhere', await d.minutes(was.also.map((x) => entryOf(address, was!, x)))), sendAgain: false }, named('PaymentOpenError', 'two devices each made this payment, and either transaction can still land; nothing was sent'));
       }
       // I184: only a transaction the chain shows can never land makes room for another one
       const open = before !== undefined && before.outcome !== 'dropped';
