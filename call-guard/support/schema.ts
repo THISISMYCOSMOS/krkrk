@@ -14,6 +14,8 @@ const entryInfoSchema = {
     // I35: when the wallet said it refused this call (ISO time) / that call was seen landed and its state is saved: the app
     // has not told the user yet. Without them a marker reads as a call still waiting for the chain.
     refused: str, refusedBy: str, landed: str,
+    // I565: it can be cancelled / a person stopped it before anything was handed over (ISO time) / it came with a backup and nothing of it was sent from this device.
+    mayCancel: { type: 'boolean' }, cancelled: str, carried: { type: 'boolean' },
     // I47: how often its journaled bytes were sent again / when the wallet refused the last hand-over after the call had ended (ISO time):
     // why an entry still open waits for a press. A count and a time: no wallet text, no tx bytes (`tx` stays out).
     resent: { type: 'integer', minimum: 0 }, noResend: str,
@@ -39,7 +41,7 @@ export const SUPPORT_SCHEMA = {
     version: { type: 'object', required: ['callGuard'], additionalProperties: false, properties: { callGuard: str, build: str, node: str, userAgent: str } },
     network: { type: 'object', required: ['source'], additionalProperties: false, properties: { source: str, genesis: optStr, networkId: optStr, indexer: optStr, note: str } },
     entries: { type: 'array', items: entryInfoSchema },
-    unreadable: { type: 'array', items: { type: 'object', required: ['key', 'error'], additionalProperties: false, properties: { key: str, error: str } } },
+    unreadable: { type: 'array', items: { type: 'object', required: ['key', 'error'], additionalProperties: false, properties: { key: str, error: str, /* I334: it could not be read just now: not damaged */ retry: { type: 'boolean' } } } },
     // Optional: only when a vault is present (generation numbers, lineage ids; never the state).
     vault: {
       type: 'object', required: ['present', 'generations'], additionalProperties: false,
@@ -109,7 +111,7 @@ export interface BundleInput {
   version: { callGuard: string; build?: string; node?: string; userAgent?: string };
   network: { source: string; genesis?: string | null; networkId?: string | null; indexer?: string | null; note?: string };
   entries: readonly object[];
-  unreadable?: readonly { key: string; error: string }[];
+  unreadable?: readonly { key: string; error: string; retry?: true }[];
   vault?: { present: boolean; generations: readonly { id: string; generation: number; lineage?: string; stateHash?: string }[]; note?: string };
   checks: readonly { name: string; status: 'ok' | 'warn' | 'fail' | 'unknown'; detail: string }[];
   extra?: Record<string, unknown>;
@@ -131,7 +133,7 @@ export function buildBundle(i: BundleInput) {
   const { value: extra, dropped } = redact(i.extra ?? {});
   const out: Record<string, unknown> = {
     format: FORMAT, producer: i.producer, exportedAt: (i.now ?? new Date()).toISOString(), version: i.version, network: { ...i.network, ...(typeof i.network.indexer === 'string' ? { indexer: plainAddresses(i.network.indexer) } : {}) },
-    entries: i.entries.map(pickEntryInfo), unreadable: (i.unreadable ?? []).map(({ key, error }) => ({ key, error })), environment: { checks: [...i.checks] }, redactions: dropped,
+    entries: i.entries.map(pickEntryInfo), unreadable: (i.unreadable ?? []).map(({ key, error, retry }) => ({ key, error, ...(retry ? { retry } : {}) })), environment: { checks: [...i.checks] }, redactions: dropped,
   };
   if (i.vault) out.vault = i.vault;
   if (Object.keys(extra).length) out.extra = extra;

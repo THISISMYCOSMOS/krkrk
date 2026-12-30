@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FileJournalStore, keyOf } from '../src/journal.ts';
+import { entryInfo } from '../src/core/types.ts';
 import { sideKey } from '../src/core/types.ts';
 import { SUPPORT_SCHEMA, validate, buildBundle, findSecrets, type VaultProbe } from '../support/schema.ts';
 import { collectBundle } from '../support/bundle.ts';
@@ -45,6 +46,13 @@ const withVault = await collectBundle({ journalDir: dir, password: PW, vault: pr
 ok(validate(withVault).length === 0 && (withVault as any).vault.generations[0].generation === 7, 'vault section with generation numbers validates');
 const badVault = await collectBundle({ journalDir: dir, password: PW, vault: { generations: async () => { throw new Error('boom'); } } });
 ok(validate(badVault).length === 0 && (badVault as any).vault.present === true, 'unreadable vault is reported, not thrown');
+
+// --- I565: every field the guard shows of an entry is in the bundle (or is named here as left out), and "try again" stays apart from "damaged"
+{
+  const full: any = mk('all00001', { phase: 'built', ttl: 't', network: 'n', origin: 'o', scope: 's', era: 'v9', refused: 'r', refusedBy: 'node', slot: 'k', resent: 1, noResend: 't', passedBy: 'x', landed: 't', mayCancel: true, cancelled: 't', pressedAt: 't', carriedTx: 'beef', txIds: ['1'], passedRefused: ['2'] }), info = entryInfo(full);
+  const b = buildBundle({ producer: 'browser', version: { callGuard: '1' }, network: { source: 'journal' }, entries: [info], unreadable: [{ key: 'k', error: 'EIO', retry: true }, { key: 'l', error: 'damaged' }], checks: [] });
+  assert.deepEqual(b.entries[0], JSON.parse(JSON.stringify(info)), 'the whole of EntryInfo'); checks++; assert.deepEqual((b as any).unreadable, [{ key: 'k', error: 'EIO', retry: true }, { key: 'l', error: 'damaged' }]); checks++;
+}
 
 // --- B2: an entry sent again whose resend the wallet refused (I47): `resent` and `noResend` are in the bundle, the tx bytes and the state are not
 {

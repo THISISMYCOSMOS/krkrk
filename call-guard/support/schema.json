@@ -145,6 +145,15 @@
           "landed": {
             "type": "string"
           },
+          "mayCancel": {
+            "type": "boolean"
+          },
+          "cancelled": {
+            "type": "string"
+          },
+          "carried": {
+            "type": "boolean"
+          },
           "resent": {
             "type": "integer",
             "minimum": 0
@@ -212,6 +221,9 @@
           },
           "error": {
             "type": "string"
+          },
+          "retry": {
+            "type": "boolean"
           }
         }
       }

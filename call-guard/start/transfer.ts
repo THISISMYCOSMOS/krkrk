@@ -329,6 +329,7 @@ export function createTransfers(d: TransferDeps) {
   function check(spec: TransferSpec): void {
     if (!d.wallet || typeof d.wallet.makeTransfer !== 'function' || typeof d.wallet.submitTransaction !== 'function') throw new Error('call-guard/start: transfer() needs startCallGuard({ wallet }): the connected API of the wallet (await window.midnight.<wallet>.connect(networkId))');
     if (!spec || typeof spec.paymentId !== 'string' || !spec.paymentId.trim()) throw new Error('call-guard/start: transfer({ paymentId, outputs }): paymentId is your own name for this payment (an order number), the same at every press of it');
+    if ('payFees' in spec && spec.payFees !== undefined && spec.payFees !== true) throw new Error('call-guard/start: transfer({ payFees }): the wallet that pays also pays the fee, always; a payment whose fee somebody else pays is not made here. Nothing was sent'); // I564
     if (!Array.isArray(spec.outputs) || !spec.outputs.length || spec.outputs.some((o: any) => !o || (o.kind !== 'shielded' && o.kind !== 'unshielded') || typeof o.type !== 'string' || typeof o.value !== 'bigint' || o.value <= 0n || typeof o.recipient !== 'string' || !o.recipient.trim())) throw new Error("call-guard/start: transfer({ outputs }): a list of { kind: 'shielded' | 'unshielded', type, value (a bigint above 0), recipient }");
   }
 
