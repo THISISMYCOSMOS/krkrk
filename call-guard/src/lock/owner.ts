@@ -39,16 +39,20 @@ const THREAD = ((): string => {
 /** Two threads of one process read the clocks at different moments, so theirs can differ by a little (I428). */
 export const sameStart = (a: string, b: string): boolean => a === b || (a[0] === 'm' && b[0] === 'm' && Math.abs(Number(a.slice(1)) - Number(b.slice(1))) < 50);
 
+/** I544: which pid numbers these are: a container has its own, and two containers can have one host name (`--network host`, or `hostname:` set alike). undefined: no /proc, or not to be read. */
+const SPACE = ((): string | undefined => { try { return LINUX ? readlinkSync('/proc/self/ns/pid') : undefined; } catch { return undefined; } })();
+
 /** Who this is: the pid, the machine, a random id of this load of the package; `start` and `thread`: see above. */
-export const thisOwner = (): Owner => ({ pid: process.pid, host: HOST, run: RUN, start: START, thread: THREAD });
+export const thisOwner = (): Owner => ({ pid: process.pid, host: HOST, run: RUN, start: START, thread: THREAD, ...(SPACE === undefined ? {} : { space: SPACE }) });
 
 /** A worker thread that ended while its process goes on (its process is known to be there). */
 const fileGone = (its: string): boolean => { try { return fileAt(Number(its.split('.')[0])) !== its; } catch (e: any) { return e?.code === 'EBADF'; } };
 const threadGone = (o: Partial<Owner>): boolean => { const own = /^w\d+\.(\d+\.\d+\.\d+\.\d+)$/.exec(String(o.thread ?? '')); if (own) return o.pid === process.pid && fileGone(own[1]); const [tid, ticks] = String(o.thread ?? '').split('.'); return LINUX && !!ticks && startOf(`/proc/${o.pid}/task/${tid}/stat`) !== ticks; };
 
-/** 'gone': provably. 'alive': seen. 'unknown': another machine, or a worker thread that nothing says has ended (not Linux). */
+/** 'gone': provably. 'alive': seen. 'unknown': another machine, other pid numbers (I544: a container beside this one, or this one before it was started again: nobody here can tell which), or a worker thread that nothing says has ended (not Linux). */
 export function ownerState(o: Partial<Owner>): 'alive' | 'gone' | 'unknown' {
   if (o.host !== HOST) return 'unknown'; // can't see that machine
+  if (o.space !== undefined && o.space !== SPACE) return 'unknown'; // its pid is no pid here
   if (o.pid === process.pid) {
     if (o.run === RUN) return 'alive';
     if (typeof o.start !== 'string' || !sameStart(o.start, START)) return 'gone'; // the process that had this pid before this one

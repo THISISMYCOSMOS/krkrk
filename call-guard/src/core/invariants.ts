@@ -132,7 +132,7 @@ export function checkSubmittable(durable: JournalEntry | null, id: string, txIds
  *   REPORT §2 아: on an answer whose indexer has no block 1 below its head (pruned) only a save of the landing it shows;
  * - I37: a delete that is not "already saved" (the drop proofs above) only when the entry's ledger era is the guard's.
  * - I35 (S8): no save of a refused call a later call went past (passedBy), and no "already saved" delete of it or of a
- *   call that went past refused calls (passedRefused): those are a person's ('double-landing').
+ *   call that went past refused calls (passedRefused) of which the chain shows one (pastLanded, I541): those are a person's ('double-landing').
  */
 export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marginMs: number) {
   if (d.action === 'none') return;
@@ -164,7 +164,7 @@ export function checkDecision(e: JournalEntry, o: Observation, d: Decision, marg
   invariant(proven, 'I1', `delete without chain proof (${found?.status ?? 'empty answer'}, ttl ${e.ttl})`);
   // I56: without private state nothing is ever saved, and there is no "already saved" to doubt
   // I35 (S8): "already saved" is no proof for a refused call a later call went past, or for a call that went past one
-  invariant(!(found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash) || stateless(e) || !(e.passedBy || e.passedRefused?.length), 'I35', 'delete as "already saved" of a call that may have landed twice with a refused call of this private state');
+  invariant(!(found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash) || stateless(e) || !(e.passedBy || (e.passedRefused?.length && o.pastLanded)), 'I35', 'delete as "already saved" of a call that may have landed twice with a refused call of this private state');
   const saved = found?.status === 'SucceedEntirely' && o.storedHash === e.nextHash;
   invariant(saved || !otherEra(e, o), 'I37', `drop of an entry written for ledger era ${eraOf(e)} on an answer read by era ${String(o.era)}`);
 }
@@ -213,14 +213,14 @@ export function checkCleanupClaim(said: string, reread: { id?: string } | null |
  * call's starting state or its candidate, with tx ids and a valid TTL, is reconcile()'s). Checked right before the
  * irreversible step.
  */
-export function checkSeen(e: Pick<JournalEntry, 'id' | 'prevHash' | 'nextHash' | 'ttl' | 'txIds' | 'passedBy' | 'passedRefused'> | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string, status?: string) {
+export function checkSeen(e: Pick<JournalEntry, 'id' | 'prevHash' | 'nextHash' | 'ttl' | 'txIds' | 'passedBy' | 'passedRefused'> | null, storedHash: string | undefined, seen: { id?: string; storedHash?: string } | undefined, action: string, status?: string, pastLanded = false) {
   invariant(!!e && typeof seen?.id === 'string' && e.id === seen.id, 'I32', `${action} of entry ${String(e?.id).slice(0, 8)}, but the entry shown was ${String(seen?.id).slice(0, 8)}`);
   // discard() leaves the store alone, so the stored state it was shown matters only when the person passed it (DiscardOptions.storedHash)
   if (action === 'discard') { invariant(seen.storedHash === undefined || storedHash === seen.storedHash, 'I32', `discard over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`); return; }
   invariant(storedHash !== undefined && storedHash === seen.storedHash, 'I32', `${action} over stored state ${String(storedHash).slice(0, 12)}, but the state shown was ${String(seen.storedHash).slice(0, 12)}`);
   // I35 (S8): a refused call a later call went past (passedBy), or a call that went past one (passedRefused), is a
   // person's where decide() makes it 'double-landing'
-  const touched = !!e.passedBy || !!e.passedRefused?.length;
+  const touched = !!e.passedBy || (!!e.passedRefused?.length && pastLanded);
   const settles = status === 'SucceedEntirely' && !!e.txIds?.length && typeof e.ttl === 'string' && Number.isFinite(Date.parse(e.ttl)) && (storedHash === e.nextHash ? !touched : storedHash === e.prevHash && !e.passedBy);
   invariant((status === 'SucceedEntirely' || status === 'FailFallible') && !settles, 'I32', `${action} of a call that is not a person's decision (chain ${status ?? 'nothing'}, stored state ${settles ? "is the call's starting state or its candidate" : 'unknown'}): reconcile() settles it`);
 }

@@ -21,6 +21,7 @@ import { otherTabDone, adviceForPayment, adviceForPaymentError, detailOf, minute
 import { accountText, sameAccount } from '../src/core/account.ts';
 import { goingOn } from './again.ts';
 import { again as reads, listAll } from '../src/core/again.ts';
+import { spellings } from '../src/core/request.ts';
 import { forPerson, settledOf, type Closing } from './closing.ts';
 import type { Recovery } from './index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -130,7 +131,11 @@ const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parse
 export function createTransfers(d: TransferDeps) {
   const { vault, ctx } = d;
   /** Names the payment on every device of this account (a backup has to be known by it), and does not show its number. */
-  const placeOf = (paymentId: string) => H(['call-guard payment', accountText(vault.scope), paymentId]);
+  const placeOf = async (paymentId: string): Promise<string> => {
+    const [first, ...before] = spellings(paymentId).map((n) => H(['call-guard payment', accountText(vault.scope), n])); if (!before.length) return first;
+    // I540: one name in either Unicode form is one payment. A record from before that is where it was: one that is paid counts first, then the newest way to write it
+    const all = [first, ...before], had = await Promise.all(all.map(read)); return all[had.findIndex((p) => p?.done !== undefined)] ?? all[had.findIndex((p) => p !== null)] ?? first;
+  };
   const keyAt = (address: string) => keyOf(address, PAYMENT, vault.scope);
   const read = async (address: string): Promise<Payment | null> => { const x: any = await vault.forContract(address).get(PAYMENT); return x?.v === 1 ? x : null; };
   /** Payments a press of this page is making now, by slot: that press says how they end. */
@@ -335,7 +340,7 @@ export function createTransfers(d: TransferDeps) {
   return {
     check,
     /** There is a record of this payment here: it may be under way, or paid. (Or it was only made: then hold() stops it.) */
-    begun: async (paymentId: string): Promise<boolean> => (await read(placeOf(paymentId))) !== null,
+    begun: async (paymentId: string): Promise<boolean> => (await read(await placeOf(paymentId))) !== null,
     /** Two devices each have a record of this payment (I399). keeps: the other one's brings nothing. yields: the one here has nothing more than the other one, or is of a payment that never went: the other one counts. */
     /** I404: each of the two has a transaction of its own under way for this one payment. There is nothing for a person to choose: the record here takes the other one in. false: it is not so. */
     both: async (address: string, here: unknown, there: unknown): Promise<boolean> => {
@@ -347,17 +352,17 @@ export function createTransfers(d: TransferDeps) {
     yields: async (address: string, here: unknown, there: unknown): Promise<boolean> => { const p = here as Payment | null; return (covers(there as Payment | null, p) && !covers(p, there as Payment | null)) || (p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id); },
     async transfer(spec: TransferSpec, w?: Waits): Promise<TransferOutcome> {
       check(spec);
-      const { paymentId } = spec, outputs = plain(spec.outputs), address = placeOf(paymentId), key = keyAt(address), pressedAt = new Date().toISOString();
+      const { paymentId } = spec, outputs = plain(spec.outputs), pressedAt = new Date().toISOString();
       const stop = (r: { advice: Advice; sendAgain: boolean }, error: unknown): No => ({ ok: false, paymentId, status: statusOf(r.advice.code), ...r, error });
-      const mine = !making.has(key);
+      let key = '', mine = false;
       try {
         const journal = d.journal();
         if (!journal) throw named('InvalidArgumentError', 'StartEnvironment.journal was given without transferJournal, so a payment could not be recorded; not sent');
-        return await d.during(() => alone(key, async (lock) => {
+        return await d.during(async () => { const address = await placeOf(paymentId); key = keyAt(address); mine = !making.has(key); return alone(key, async (lock) => {
           if (!lock) return stop({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, elsewhereError('this payment is being made right now (this page or another tab); this press sent nothing', 'PaymentOpenError'));
           making.add(key); waiting = waiting.filter((r) => r.key !== key);
           return run({ paymentId, outputs }, journal, address, pressedAt, w);
-        }));
+        }); });
       } catch (error) { return stop(adviceForPaymentError(new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }), ctx), error); }
       finally {
         if (mine && making.delete(key)) { seen?.over(key); void settleAll().then((rows) => { if (rows.length) say(rows); }, () => {}); } // its row, if it is still open: onChange has it from now on
@@ -365,9 +370,10 @@ export function createTransfers(d: TransferDeps) {
     },
     settleAll, look,
     /** I352: as in start/steps.ts. */
-    elsewhere: (paymentId: string) => { const address = placeOf(paymentId), key = keyAt(address); return {
-      first: () => d.locks.request(`call-guard-start:${d.name}:payment:${key}`, { mode: 'shared' }, () => {}),
+    elsewhere: (paymentId: string) => { const place = placeOf(paymentId); place.catch(() => {}); return {
+      first: async () => d.locks.request(`call-guard-start:${d.name}:payment:${keyAt(await place)}`, { mode: 'shared' }, () => {}),
       row: async (): Promise<Recovery | null> => {
+        const address = await place, key = keyAt(address);
         const j = d.journal(); if (j) await listAll(j); /* (I334: thrown when it cannot be read now, and asked again) */ const rows = await settleAll(), its = rows.find((r) => r.key === key); if (its) return its; const p = await read(address);
         if (p?.done !== undefined) return row(key, p, { outcome: 'stored', detail: 'another tab made this payment' }, { advice: paymentAdvice('saved', ctx, 'payAlready'), sendAgain: false });
         return { ...row(key, p, { outcome: 'busy', detail: 'the other tab is through with this payment, and it did not go; what was pressed here did nothing' }, { advice: otherTabDone(ctx, false), sendAgain: true }), payment: { paymentId } };

@@ -8,6 +8,7 @@
 // journal, and that guard asks the chain about the refused entry before it sends anything new (if it landed, the new call
 // is not sent: RefusedCallLandedError -> 'refused-landed'). The advice text says so; it never says "nothing changed".
 import { CallNotStoredError, NotSentError, PendingCallError, RefusedCallLandedError, InvariantError, JournalValueError, JournalUnreadableError, CallCancelledError, ClockBehindError, TooLateError, wasNotSent, wasRefused, isSideKey, type CallStage, type SettleResult, type Outcome } from '../src/browser.ts';
+import { wasTaken } from '../src/core/types.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
 import { causesOf } from '../src/core/errors.ts';
 import type { PrecheckStop } from './precheck.ts';
@@ -653,6 +654,11 @@ export const SAY = {
   refusedMayLand: {
     ko: '앞서 누른 같은 요청은 한 번 나간 뒤에 거절돼서, 그 요청이 아직 체인에 들어갈 수 있어요. 두 번 반영되지 않게 이번 것은 보내지 않았으니, 확인이 끝나면(길어도 {min}분쯤, {at}까지) 다시 눌러 주세요.',
     en: 'This same request went out once before and was refused later, so it can still get onto the chain. This one was not sent, so it is not done twice; please press again once the check is done (about {min} minutes at most, until {at}).',
+  },
+  /** I542: the same request, that the wallet refused; this press would have sent the same transaction on, and that could not be done right now (a read or a write that failed, its coin is in use). */
+  refusedNotOnNow: {
+    ko: '앞서 거절된 이 요청을 이어서 보내려고 했는데 지금은 못 했어요. 이번에는 아무것도 보내지 않았어요. 잠시 뒤 다시 눌러 주세요. 계속 안 되면 확인이 끝난 뒤(길어도 {min}분쯤, {at}까지) 눌러 주세요. 그때는 새로 보내요.',
+    en: 'This request was refused before, and it could not be sent on right now. Nothing was sent this time. Please press again in a moment. If that keeps failing, press once the check is done (about {min} minutes at most, until {at}); it is then made anew.',
   },
   /** The same, but not known whether it had the same arguments. */
   refusedMayLandUnknown: {
@@ -1549,8 +1555,9 @@ export function adviceForError(e: unknown, c: AdviceContext): { status: CallStat
     if (s?.outcome === 'pending' && s.reason === 'resent' && s.sameRequest === true) return pick({ advice: saying(auto('checking', c), 'sentOn', c), sendAgain: false });
     if (s?.outcome === 'pending' && s.reason === 'carried-unsent' && s.sameRequest !== true) { const a = saying(show('previous-call-open', c), 'carriedUnsentOther', c); return pick({ advice: { ...a, text: inMinutes(a.text, minutesOf(s) ?? c.minutes ?? 12) }, sendAgain: false }); } // I152
     if (s?.outcome === 'pending' && s.reason === 'refused-until-ttl' && s.sameRequest !== false) { // I174: until when it can still land
-      const a = saying(show('previous-call-open', c), s.sameRequest ? 'refusedMayLand' : 'refusedMayLandUnknown', c);
-      return pick({ advice: { ...a, text: inMinutes(a.text, minutesOf(s) ?? c.minutes ?? 12) }, sendAgain: false });
+      const now = !!s.sameRequest && !!s.entry && !wasTaken(s.entry); // I542: refused at every hand-over, and only not to be sent on at this moment (heldRefused() of the guard)
+      const a = saying(show('previous-call-open', c), now ? 'refusedNotOnNow' : s.sameRequest ? 'refusedMayLand' : 'refusedMayLandUnknown', c);
+      return pick({ advice: { ...a, text: inMinutes(a.text, minutesOf(s) ?? c.minutes ?? 12) }, sendAgain: now });
     }
     // the earlier call settled into something a person must see: that call's advice; else wait for it
     if (s && s.outcome !== 'stored' && s.outcome !== 'dropped' && s.outcome !== 'pending' && s.outcome !== 'busy') {

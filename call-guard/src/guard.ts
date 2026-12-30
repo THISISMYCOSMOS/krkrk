@@ -6,7 +6,7 @@
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
 import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken, neverEntered, bytesUntil } from './core/types.ts';
 import { keyOf, stateHash, sha256hex } from './core/hash.ts';
-import { assertJournalable, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
+import { assertJournalable, canonical, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { JournalNotReadError, listAll } from './core/again.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged, causesOf } from './core/errors.ts';
 import { behindOf, chainTimeOf, ClockBehindError, timed, type Timed } from './core/time.ts';
@@ -1276,6 +1276,17 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * RefusedCallLandedError, the held press of the same request), so its entry goes; otherwise it stays as a marker
    * (markLanded): always for a refused call, with holdUntold for any.
    */
+  /**
+   * I541: does the chain show one of the refused calls that `e` went past? One that is gone from the journal can no longer land, or a person has decided about it. What cannot be asked now
+   * is not "both landed": it is marked, and says so itself when it is seen.
+   */
+  async function pastLanded(e: JournalEntry): Promise<boolean> {
+    for (const id of e.passedRefused ?? []) {
+      const s = await journal.get(sideKey(lockKeyOf(e.key), id)).catch(() => null); if (!s || s.id !== id) continue;
+      if (isLandedMark(s) && !isUntoldMark(s)) return true; const c = await look(s); if (c.ok && landedShown(s, c.answer.found)) return true;
+    }
+    return false;
+  }
   async function settle(e: JournalEntry, held: () => boolean, ans?: Look | (() => Promise<Look>), mayResend: false | By = false, told = false): Promise<Settled> {
     let o: Observation;
     let outOfRange: JournalValueError | undefined, unread: string | undefined; // (I311)
@@ -1295,7 +1306,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const st = await readStored(e, 'settling'); if (!st.ok) return keep(st);
         storedHash = st.hash; outOfRange = st.outOfRange; unread = st.shown;
       }
-      o = { pre: false, chain: c, storedHash, scope, era: eraNow() };
+      o = { pre: false, chain: c, storedHash, scope, era: eraNow(), ...(storedHash !== undefined && storedHash === e.nextHash && await pastLanded(e) ? { pastLanded: true } : {}) };
     }
     let d = decide(e, o, margin);
     checkDecision(e, o, d, margin);
@@ -1532,7 +1543,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         let mine = false; await takeLock(callLockOf(e.key), async () => { for (mine = true; more();) r = await retake(e.key, write); });
         if (!mine) r = await retake(e.key, write); // a call runs (this one's own, say): it is that call's while it does
       }
-      if (no) await freeCoins(e.id);
+      if (no && await journal.get(e.key).then((x) => x?.id !== e.id || (x.resent ?? 0) <= nth, () => false)) await freeCoins(e.id); // (I542: a "no" to an earlier hand-over says nothing about the last one: its coins are in use)
       if (no) poke(0); // the person was told "checking": from now on it waits for them (a running watch says so)
     } catch (err) { if (err instanceof InvariantError) { emit({ kind: 'warning', key: e.key, code: 'invariant', detail: err.message }); fail(err); } }
   }
@@ -2039,7 +2050,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (other.txTtl && !(Date.parse(was.chainTime ?? '') < bytesUntil(other))) return false; // I510
     if (stateless(other)) return true;
     const st = await readStored(other, 'sending it on'); if (!st.ok) throw otherAccount(st, 'not sent'); /* (I535: nobody knows whether it can go on: no reason to make it anew) */ if (st.shown !== undefined || st.hash !== other.prevHash) return false;
-    return !past.patch || stateHash(await patchOf(past.patch, await ps(other.contractAddress).get(other.privateStateId))) === st.hash; // I231: with other inputs it is another transaction, unless the app gave both one requestId
+    if (!past.patch) return true; const now = await ps(other.contractAddress).get(other.privateStateId), with_ = await patchOf(past.patch, now);
+    return stateHash(with_) === st.hash || canonical(with_).normalize('NFC') === canonical(now).normalize('NFC') /* I540 */; // I231: with other inputs it is another transaction, unless the app gave both one requestId
   }
   async function takeBack(other: JournalEntry, was: SettleResult, held: () => boolean, past: Past): Promise<boolean> {
     if (!(await canTakeBack(other, was, past))) return false;
@@ -2263,7 +2275,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const stateLock = (key: string, held: () => boolean, mine: JournalEntry): StateLock => ({
     still: () => { if (!held()) throw new PendingCallError(mine, `${LOST} before the private state was brought to this version; nothing was changed (I34)`); },
     alone: async () => {
-      const l = await journal.list(), bad = l.unreadable.find((u) => lockKeyOf(u.key) === key); if (bad?.retry) throw new JournalNotReadError(bad.error); if (bad) throw new JournalUnreadableError(bad.key, new Error('an earlier call of this private state cannot be read'));
+      const l = await journal.list(), bad = l.unreadable.find((u) => lockKeyOf(u.key) === key); if (bad?.retry) throw new JournalNotReadError(bad.error); if (bad) throw new JournalUnreadableError(bad.key, new Error(bad.error));
       const open = l.entries.find((e) => lockKeyOf(e.key) === key && e.id !== mine.id && !isLandedMark(e)); if (open) throw new PendingCallError(open, 'an earlier call of this private state can still land, and was made from it as it is; not changed');
     },
   });
@@ -2947,7 +2959,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (now !== seen.storedHash) throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, 'the stored private state changed since the decision was shown');
     // I32 (나): only while it is still a person's decision: decide() on the same observation settle() would make. Anything
     // else (stored / already saved) is reconcile()'s to carry out; a seen made up from the current values does not pass.
-    const d = decide(e, { pre: false, chain: c, storedHash: st.hash, scope, era: eraNow() }, margin);
+    const both = st.hash !== undefined && st.hash === e.nextHash && await pastLanded(e), d = decide(e, { pre: false, chain: c, storedHash: st.hash, scope, era: eraNow(), pastLanded: both }, margin);
     if (d.outcome !== 'conflict' && d.outcome !== 'undecidable') throw new StaleDecisionError(key, seen, { id: e.id, storedHash: now }, `this call is not a person's decision now: reconcile() settles it by itself (${d.outcome}: ${d.detail.slice(0, 80)})`);
     // I32 (다) / I36 (A16-U3b): 'drop' over a call the chain shows landed (SucceedEntirely: every conflict) leaves the device
     // without that call unless the stored state already holds it (saved, then changed). call-guard cannot tell which: a
@@ -2955,7 +2967,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     // 'store' and migrating again keeps it). So only on the person's explicit word (allowLanded); otherwise nothing changes.
     const droppedLanded = action === 'drop' && s === 'SucceedEntirely';
     if (droppedLanded && !allowLanded) throw new Error(`call-guard: the chain shows this call landed (SucceedEntirely) and 'drop' keeps the stored state shown without it, unless that state already holds this call (saved, then changed); nothing is changed (I32). A stored state migrated to a new format before this entry settled holds the call's starting state: resolve(key, 'store', seen), then migrate again (docs/REFERENCE.md "앱을 올릴 때", I36). If the stored state shown already holds this call, or you accept losing its private state: resolve(key, 'drop', seen, { allowLanded: true })`);
-    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s);
+    checkSeen(e, now, seen, typeof action === 'string' ? action : 'set', s, both);
     checkLandedDrop(typeof action === 'string' ? action : 'set', s, allowLanded);
     // I362: it is done, whatever becomes of the state, and its entry goes: a press of this very request from before this moment is the same wish (as in acknowledge()). Not to be noted: nothing is decided
     if (s === 'SucceedEntirely') { log.told(e.id, knew); await log.keep(action === 'drop' ? { ...e, unsaved: true } : e); }

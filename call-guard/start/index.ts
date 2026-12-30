@@ -943,7 +943,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     backups.look(); // findDeployedContract may have stored a signing key
     const joined: Joined = { contractAddress: spec.contractAddress, ...(spec.privateStateId === undefined ? {} : { privateStateId: spec.privateStateId }), callTx, callTxWith: of, batch, steps: async (name, list) => {
       let last: CallOutcome | undefined; const heardOf = <A extends unknown[]>(f: (...a: A) => Promise<CallOutcome>) => async (...a: A) => (last = await f(...a)), each = (fs: Joined['callTx']): Joined['callTx'] => Object.fromEntries(Object.entries(fs).map(([c, f]) => [c, heardOf(f)]));
-      const its = `steps ${spec.contractAddress.toLowerCase()} ${spec.privateStateId ?? ''} ${name}`, at = others.begin(its, its);
+      const its = `steps ${spec.contractAddress.toLowerCase()} ${spec.privateStateId ?? ''} ${String(name).normalize('NFC')}`, at = others.begin(its, its);
       try {
         const r = await steps.steps({ ...joined, callTx: each(callTx), callTxWith: (o) => each(of(o)), batch: heardOf(batch) }, name, list); if (!r.ok && isElsewhere(r.error) && !at.here) void Promise.resolve().then(() => waitForWork(its, at, steps.elsewhere(joined, name)));
         return r.ok && last?.backup ? { ...r, backup: last.backup } : r;
@@ -1115,7 +1115,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       } finally { left(); at.end(undefined); backups.look(); }
     },
     async transfer(given) {
-      transfers.check(given); const spec = specNow(given), its = `payment ${spec.paymentId}`, at = others.begin(its, its), left = connect.press();
+      transfers.check(given); const spec = specNow(given), its = `payment ${spec.paymentId.normalize('NFC')}`, at = others.begin(its, its), left = connect.press();
       try {
         return await waiting_('payment', undefined, async (w) => {
           const no = await gated({ deploy: true, open: () => transfers.begun(spec.paymentId) }); if (no) return { ...no, paymentId: spec.paymentId }; // I161: a payment is lost with the device as a call is

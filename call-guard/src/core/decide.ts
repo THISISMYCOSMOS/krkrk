@@ -90,7 +90,7 @@ export const landedShown = (e: { fallibleIn?: readonly number[] }, found: ChainA
  */
 export type Observation =
   | { pre: true; ownerAlive: boolean; scope?: string; era?: string }
-  | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string; /** I241: it answered, and this version cannot read it (a class name). */ fault?: string }; storedHash?: string; scope?: string; era?: string };
+  | { pre: false; chain: { ok: true; answer: ChainAnswer; network?: string } | { ok: false; why: string; /** I241: it answered, and this version cannot read it (a class name). */ fault?: string }; storedHash?: string; scope?: string; era?: string; /** I541: the chain shows a refused call that this one went past (passedRefused). Absent: it shows none now. */ pastLanded?: boolean };
 
 /** B8: the ledger era call-guard builds and reads today (midnight-js CURRENT_LEDGER_ERA for ledger-v9). */
 export const LEDGER_ERA = 'v9';
@@ -195,11 +195,13 @@ export function decide(e: EntryFacts, o: Observation, marginMs: number): Decisio
     // I35 (S8): a refused call and a later call that went while it was open started from one stored state. When one of
     // them lands, "already saved" (the stored state is its candidate) may be the other's save of an equal candidate, and
     // a save may be followed by the other landing: a double landing that would pass in silence. A person decides.
-    const passed = !!e.passedBy, past = !!e.passedRefused?.length;
+    // I541: only where the chain shows the refused one too. That one is marked (passedBy, journaled before this call went): it is never saved by itself, and lands it later, its
+    // own entry says so. So a stored state that is this call's candidate is its own save, or the circuit handed the state back as it was.
+    const passed = !!e.passedBy, past = !!e.passedRefused?.length && o.pastLanded === true;
     const twice = (why: string): Decision => ({ outcome: 'conflict', action: 'none', detail: `landed in ${at}, ${why}: both may have landed (a double landing); not saved: decide with resolve() which one the device keeps`, reason: 'double-landing' });
     if (o.storedHash === e.nextHash) {
       if (passed) return twice(`although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state already is its candidate (the later call's?)`);
-      if (past) return twice(`and the stored private state already is its candidate, but it went while a call the wallet refused (${e.passedRefused!.length}) was still open: that call's save of an equal candidate looks the same`);
+      if (past) return twice(`and the stored private state already is its candidate, but it went while a call the wallet refused was still open, and the chain shows that one too`);
       return { outcome: 'stored', action: 'delete', detail: `landed in ${at}; already saved` };
     }
     if (passed && o.storedHash !== e.prevHash) return twice(`although the wallet said it refused it, after a later call on this private state went while it was open, and the stored private state moved on from there`);

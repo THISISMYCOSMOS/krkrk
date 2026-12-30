@@ -56,7 +56,8 @@ export async function seal(key: CryptoKey, plain: string, iterations = PBKDF2_IT
 export async function unseal(key: CryptoKey, box: string, iterations?: number): Promise<string> {
   const o = JSON.parse(box);
   if (o?.v !== 3) throw new Error(`unsupported journal envelope v${String(o?.v).slice(0, 12)}`);
-  if (o.kdf !== 'pbkdf2-sha256' || !Number.isSafeInteger(o.it) || o.it <= 0) throw new Error(`unsupported journal envelope: key derivation ${String(o.kdf).slice(0, 24)} with ${String(o.it).slice(0, 12)} iterations (this version reads pbkdf2-sha256)`);
+  if (typeof o.kdf !== 'string' || !Number.isSafeInteger(o.it) || o.it <= 0) throw new Error('the journal envelope is damaged: it names no key derivation'); // (I543: no version writes that)
+  if (o.kdf !== 'pbkdf2-sha256') throw new Error(`unsupported journal envelope: key derivation ${String(o.kdf).slice(0, 24)} with ${String(o.it).slice(0, 12)} iterations (this version reads pbkdf2-sha256)`);
   if (iterations !== undefined && o.it !== iterations) throw new Error(`unsupported journal envelope: it names ${o.it} pbkdf2-sha256 iterations, this version's journals use ${iterations}`);
   const plain = await subtle().decrypt({ name: 'AES-GCM', iv: fromHex(o.iv) }, key, unb64(o.data));
   return new TextDecoder().decode(plain);

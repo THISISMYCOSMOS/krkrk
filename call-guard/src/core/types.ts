@@ -8,7 +8,7 @@ export type Phase =
   | 'submitted';  // node accepted it: only the chain decides
 
 /** `start` and `thread` (I221, Node only): when that process started and which of its threads it is. A pid alone is given out again, and worker threads share one. Absent: a browser. */
-export interface Owner { pid: number; host: string; run: string; start?: string; thread?: string }
+export interface Owner { pid: number; host: string; run: string; start?: string; thread?: string; /** I544: the pid namespace (Linux). */ space?: string }
 
 /**
  * Why a settle ended where it did: SettleResult.reason, CallNotStoredError.reason and the 'settled' event's reason
@@ -155,8 +155,12 @@ export function entryInfo(e: Partial<JournalEntry>): EntryInfo {
 export class JournalUnreadableError extends NotSentError { // I35: callTx is blocked before anything is sent
   key: string;
   constructor(key: string, cause: unknown) {
-    const why = String((cause as Error)?.message ?? cause).slice(0, 120), form = why.startsWith('codec: written'); // (it opened with this password, and is in a form this version does not know)
-    super(form ? `call-guard: journal entry ${key.slice(0, 12)}… was written by another version of call-guard (${why}); the password is right and it is not damaged. Calls on this private state are blocked: use the version that wrote it, and do not discard() it, it can be a request that is open.`
+    // (I543: also from a list, whose text is this very sentence already, cut: only what it was about is said again)
+    const all = String((cause as Error)?.message ?? cause), why = all.replace(/^call-guard: journal entry .{1,16} (?:was written by another version of call-guard \(|is in an envelope of another version of call-guard \(|cannot be read \(wrong password or damaged file\): )(.*?)(?:\)(?:; the password|, so this version).*|\. Calls on .*)?$/s, '$1').slice(0, 120);
+    const form = all.includes('written by another version of call-guard') || why.startsWith('codec: written'); // (it opened with this password, and is in a form this version does not know)
+    const envelope = !form && /^unsupported journal envelope(?: v\d+\b|: )/.test(why); // (nobody could try the password on it)
+    super(envelope ? `call-guard: journal entry ${key.slice(0, 12)}… is in an envelope of another version of call-guard (${why}), so this version cannot tell whether the password is right. Calls on this private state are blocked: use the version that wrote it, and do not discard() it, it can be a request that is open.`
+      : form ? `call-guard: journal entry ${key.slice(0, 12)}… was written by another version of call-guard (${why}); the password is right and it is not damaged. Calls on this private state are blocked: use the version that wrote it, and do not discard() it, it can be a request that is open.`
       : `call-guard: journal entry ${key.slice(0, 12)}… cannot be read (wrong password or damaged file): ${why}. Calls on this private state are blocked until it is fixed or removed with discard().`);
     this.name = 'JournalUnreadableError'; this.key = key;
   }

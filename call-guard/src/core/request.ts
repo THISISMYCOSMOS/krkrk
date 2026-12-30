@@ -10,14 +10,24 @@ import { sha256hex } from './hash.ts';
 import { toHex } from './codec.ts';
 
 class NoText extends Error {}
+/** How the text in the arguments is taken: as one Unicode form, or as it was given. */
+type Form = (s: string) => string;
+const NFC: Form = (s) => s.normalize('NFC'), NFD: Form = (s) => s.normalize('NFD'), GIVEN: Form = (s) => s, ASCII = /^[\0-\x7f]*$/;
+/**
+ * I540: a name the app gives one piece of work, in every way it may have been typed; the first is the one that counts from here on (NFC), the others are where a record from before that
+ * can lie. One and the same text has two Unicode forms (typed on one keyboard, pasted from another place), and nobody can see which one it is.
+ */
+export const spellings = (s: string): string[] => (ASCII.test(s) ? [s] : [...new Set([NFC(s), s, NFD(s)])]);
+/** I540: these two are one name. */
+export const sameName = (a: string | undefined, b: string | undefined): boolean => a === b || (a !== undefined && b !== undefined && NFC(a) === NFC(b));
 /** Arguments as text: equal exactly for equal values. Throws for what it cannot tell apart (a function, a class instance, a cycle). */
-function text(x: unknown, seen: Set<object>): string {
+function text(x: unknown, seen: Set<object>, as: Form): string {
   switch (typeof x) {
     case 'undefined': return 'u';
     case 'boolean': return x ? 't' : 'f';
     case 'number': return `d${Object.is(x, -0) ? '-0' : String(x)}`;
     case 'bigint': return `i${x.toString()}`;
-    case 'string': return `s${JSON.stringify(x)}`;
+    case 'string': return `s${JSON.stringify(as(x))}`;
     case 'object': break;
     default: throw new NoText();
   }
@@ -26,11 +36,12 @@ function text(x: unknown, seen: Set<object>): string {
   if (seen.has(x) || seen.size > 200) throw new NoText();
   seen.add(x);
   try {
-    if (Array.isArray(x)) return `[${Array.from(x, (v) => text(v, seen)).join(',')}]`;
+    if (Array.isArray(x)) return `[${Array.from(x, (v) => text(v, seen, as)).join(',')}]`;
     // plain objects only: a class instance can hold its value out of sight (a wasm handle is a pointer that differs every time)
     const proto = Object.getPrototypeOf(x);
     if (proto !== null && Object.getPrototypeOf(proto) !== null) throw new NoText();
-    return `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${text((x as Record<string, unknown>)[k], seen)}`).join(',')}}`;
+    const keys = Object.keys(x), one = new Set(keys.map(as)).size === keys.length ? as : GIVEN; // (two keys that are one text: they are two all the same)
+    return `{${keys.map((k) => [one(k), k]).sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, k]) => `${JSON.stringify(n)}:${text((x as Record<string, unknown>)[k], seen, as)}`).join(',')}}`;
   } finally { seen.delete(x); }
 }
 
@@ -54,16 +65,22 @@ export function asPressed<T>(x: T, seen = new Map<object, unknown>()): T {
   const c = keep(Object.create(proto)); for (const k of Object.keys(x)) c[k] = asPressed((x as Record<string, unknown>)[k], seen); return c;
 }
 
-/** One request on a private state: its circuit, and the text of circuit and arguments (null: they cannot be told apart, or are not known). */
-export interface Request { circuitId: string; text: string | null }
+/**
+ * One request on a private state: its circuit, and the text of circuit and arguments (null: they cannot be told apart, or are not known). I540: with every text in it in NFC, so that the
+ * same word typed in either Unicode form is one request. before: the text as an entry from before that has it (as it was given, or all in NFD). What the circuit gets is what the app gave.
+ */
+export interface Request { circuitId: string; text: string | null; before?: readonly string[] }
 /**
  * I230: requestId, the app's own name for the request, stands in the place of the arguments: an argument that is new at every press (a random
  * nonce, the time) would make every press another request. The '#' keeps a name apart from every list of arguments. Never journaled in clear, as they are not.
  */
 export function requestOf(circuitId: string, args: unknown, requestId?: string): Request {
-  if (requestId !== undefined) return { circuitId, text: `#${text([circuitId, requestId.normalize('NFC')], new Set())}` };
+  if (requestId !== undefined) return { circuitId, text: `#${text([circuitId, requestId], new Set(), NFC)}` };
   if (args !== undefined && !Array.isArray(args)) return { circuitId, text: null };
-  try { return { circuitId, text: text([circuitId, ...(args ?? [])], new Set()) }; } catch { return { circuitId, text: null }; }
+  try {
+    const of = (as: Form) => text([circuitId, ...(args ?? [])], new Set(), as), given = of(GIVEN); if (ASCII.test(given)) return { circuitId, text: given };
+    const t = of(NFC), before = [...new Set([given, of(NFD)])].filter((x) => x !== t); return { circuitId, text: t, ...(before.length ? { before } : {}) };
+  } catch { return { circuitId, text: null }; }
 }
 /** I230: why this is no name for a request, or null. */
 export const badRequestId = (x: unknown): string | null => (x === undefined || (typeof x === 'string' && x.trim() !== '' && x.length <= 200) ? null : 'requestId must be a text of 1 to 200 characters, the same at every press of the same request');
@@ -86,5 +103,5 @@ export const isFingerprint = (x: unknown): x is string => typeof x === 'string' 
 export function sameRequest(e: { circuitId?: string; req?: string }, r: Request): boolean | undefined {
   if (e.circuitId !== r.circuitId) return false;
   const m = FORM.exec(e.req ?? '');
-  return !m || r.text === null ? undefined : mac(m[1], r.text) === m[2];
+  return !m || r.text === null ? undefined : [r.text, ...(r.before ?? [])].some((t) => mac(m[1], t) === m[2]);
 }

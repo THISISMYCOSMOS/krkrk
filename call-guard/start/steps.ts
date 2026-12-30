@@ -13,7 +13,7 @@ import { batchArgs } from '../src/batch.ts';
 import { landedShown } from '../src/core/decide.ts';
 import { accountText } from '../src/core/account.ts';
 import { settleLeft } from '../src/guard.ts';
-import { asPressed, requestOf, sameRequest, type Request } from '../src/core/request.ts';
+import { asPressed, requestOf, sameName, sameRequest, spellings, type Request } from '../src/core/request.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { givenResult, recordResult, type RecordedResult } from '../src/core/result.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
@@ -76,7 +76,10 @@ export const noted = (journal: JournalStore, before: (e: JournalEntry) => Promis
 export function createSteps(d: StepsDeps) {
   const { vault, ctx } = d;
   /** The same on every device of this account, so that a backup carries it over; does not show the name. */
-  const placeOf = (at: At, name: string) => H(['call-guard steps', accountText(vault.scope), at.contractAddress.toLowerCase(), at.privateStateId ?? null, name]);
+  const placeOf = async (at: At, name: string): Promise<string> => { // (I540: as the name of a payment, start/transfer.ts: the record that is furthest counts)
+    const all = spellings(name).map((n) => H(['call-guard steps', accountText(vault.scope), at.contractAddress.toLowerCase(), at.privateStateId ?? null, n])); if (all.length === 1) return all[0];
+    const had = (await Promise.all(all.map((a) => read(a)))).map((r) => (r ? r.done.length * 2 + (r.going.length ? 1 : 0) : -1)), most = Math.max(...had); return most < 0 ? all[0] : all[had.indexOf(most)];
+  };
   const lockOf = (address: string) => `call-guard-start:${d.name}:steps:${vault.scope}:${address}`;
   const active = new Set<Press>(), /** Entry ids of calls that can never land any more, or never went: no older copy of the record brings one back while this page is at it (a new look does: read()). */ over = new Set<string>(), /** What could not be written, only that: another tab may have gone on since. */ kept = new Map<string, Run>(), /** By place: the entry ids and transaction ids of its steps. What became of those is told by these steps. */ ids = new Map<string, Set<string>>();
 
@@ -321,11 +324,12 @@ export function createSteps(d: StepsDeps) {
     if (!names.length || names.some((n) => typeof list[n] !== 'function')) throw new Error('call-guard/start: steps(name, { reveal: (c) => c.callTx.reveal(id), claim: (c) => c.callTx.claim(id) }): the steps in their order, each a function that makes one call, under a name of your own. Not an array: which of them are done is known by name, also in a later version of your app');
     if (names.some((n) => /^\d+$/.test(n))) throw new Error('call-guard/start: steps(name, { ... }): a step is named with a number only (JavaScript puts those first, whatever their order is): give it a word');
     list = { ...list }; // I342
-    const address = placeOf(at, name), beside = new Map<number, Recovery>();
+    const beside = new Map<number, Recovery>();
     let run: Run = { v: 1, name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), of: names.length, at: new Date().toISOString(), done: [], going: [], told: 0 };
     const no = (r: { advice: Advice; sendAgain: boolean; status?: CallStatus; earlier?: Recovery; setUp?: () => void; backup?: 'behind'; acknowledge?: () => Promise<void> }, error: unknown): StepsOutcome =>
       ({ ok: false, step: Math.min(run.done.length + 1, run.of), of: run.of, results: given(run, beside), status: r.status ?? statusOf(r.advice.code), sendAgain: r.sendAgain, advice: r.advice, error, ...(r.earlier ? { earlier: r.earlier } : {}), ...(r.setUp ? { setUp: r.setUp } : {}), ...(r.backup ? { backup: r.backup } : {}), ...(r.acknowledge ? { acknowledge: r.acknowledge } : {}) });
     const held = await mayPress(); if (held) return no(adviceForError(held, ctx), held); // I345
+    let address: string; try { address = await placeOf(at, name); } catch (error) { return no(unsent(error), error); }
     // (a look holds lockOf() for a moment: waited for, and not taken for another press)
     let begun = false; const go = (lock: boolean) => { begun = true; return press(lock); };
     try { return await d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, (lock) => (lock ? d.locks.request(lockOf(address), { mode: 'exclusive' }, () => go(true)) : go(false))); }
@@ -335,7 +339,7 @@ export function createSteps(d: StepsDeps) {
       if (!lock) { const error = new PendingCallError({ id: address, circuitId: name }, 'these steps are being done right now (this page or another tab); nothing was sent'); Object.assign(error, { elsewhere: true }); /* (isElsewhere() of start/othertab.ts) */ return no(adviceForError(error, ctx), error); }
       /** I191: what is done is not what this list begins with. (A record from before the names: only a list as long as it was goes on.) */
       const other = (): StepsOutcome | null => {
-        const old = [...run.done, ...run.going].some((x) => x.step === undefined) && run.of !== names.length; if (!old && !run.done.some((x, i) => i < names.length && x.step !== undefined && x.step !== names[i])) return null;
+        const old = [...run.done, ...run.going].some((x) => x.step === undefined) && run.of !== names.length; if (!old && !run.done.some((x, i) => i < names.length && x.step !== undefined && !sameName(x.step, names[i]))) return null;
         const done = run.done.map((x, i) => x.step ?? `(step ${i + 1})`);
         return no({ advice: stepsAdvice(ctx, 'changed'), sendAgain: false }, Object.assign(named('StepsChangedError', `steps('${name}'): done already: ${done.join(', ') || 'none'}${old ? ` (of ${run.of})` : ''}; called with ${names.join(', ')} now; not sent. Begin with those that are done, under their names and in their order, or give other work another name`), { done }));
       };
@@ -348,7 +352,7 @@ export function createSteps(d: StepsDeps) {
           const changed = other(); if (changed) return changed; if (run.done.length >= names.length) break; // (a call of the list before this one may have landed)
           let s: Awaited<ReturnType<typeof stand>>; try { s = await stand(address, run); } catch (error) { return no(unsent(error), error); } me.run = run = s.run;
           if (s.is === 'landed') { me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
-          const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && g.step !== step && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
+          const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && !sameName(g.step, step) && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
           // (with a private state its entry is in the journal, or came with the backup: where the guard does not hold the step for it, only the chain can say)
           if (s.is === 'offline' || s.is === 'unread' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no({ ...adviceForOutcome(s.is === 'offline' || s.is === 'unread' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx, s.is === 'unread' ? { reason: 'not-looked-at' } : {}), ...(s.is === 'part' ? { acknowledge: () => forget(address).catch(() => {}) } : {}) }, named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'unread' ? 'the record this device keeps of it cannot be read now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
           me.run = run; me.step = step; me.call = me.out = undefined; me.lost = s.lost;
@@ -398,13 +402,13 @@ export function createSteps(d: StepsDeps) {
   return {
     steps, mayPress, begun, handing, ahead, clear,
     /** I352: for a press that was turned away because another tab is at these steps: when that one is through, and how far they are then. null: a call of it is still checked. */
-    elsewhere: (at: Pick<Joined, 'contractAddress' | 'privateStateId'>, name: string) => { const address = placeOf(at as At, name); return {
-      first: () => d.locks.request(`${lockOf(address)}:press`, { mode: 'shared' }, () => {}),
-      row: (): Promise<Recovery | null> => d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => {
+    elsewhere: (at: Pick<Joined, 'contractAddress' | 'privateStateId'>, name: string) => { const place = placeOf(at as At, name); place.catch(() => {}); return {
+      first: async () => d.locks.request(`${lockOf(await place)}:press`, { mode: 'shared' }, () => {}),
+      row: async (): Promise<Recovery | null> => { const address = await place; return d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => {
         const left = await look(address), was = await read(address), run = was && await went(address, was), n = run?.done.length ?? 0, row = { key: address, steps: { name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), done: n, of: run?.of ?? 0 } }; if (left) return left;
         if (run && n >= run.of) return { ...row, outcome: 'stored', detail: 'another tab did these steps', sendAgain: false, advice: stepsAdvice(ctx, 'done', n, run.of), pressedAt: run.at };
         return run?.going.some((g) => g.txIds) ? null : { ...row, outcome: 'busy', detail: 'the other tab is through with these steps; what was pressed here did nothing', sendAgain: true, advice: otherTabDone(ctx, false) };
-      }),
+      }); },
     }; },
     /** I244: the person has ended this call, which landed in part: the step is not done by it, and the next press makes it anew. (One that landed whole is done: the chain says so.) */
     forget: async (id: string): Promise<void> => { for (const address of await recorded()) await forget(address, id); },
