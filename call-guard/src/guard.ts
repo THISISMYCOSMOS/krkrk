@@ -1277,12 +1277,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * (markLanded): always for a refused call, with holdUntold for any.
    */
   /**
-   * I541: does the chain show one of the refused calls that `e` went past? One that is gone from the journal can no longer land, or a person has decided about it. What cannot be asked now
+   * I541: does the chain show one of the refused calls that `e` went past? One that is gone from the journal can no longer land, or it landed and a person has decided about it (the log says so). What cannot be asked now
    * is not "both landed": it is marked, and says so itself when it is seen.
    */
   async function pastLanded(e: JournalEntry): Promise<boolean> {
     for (const id of e.passedRefused ?? []) {
-      const s = await journal.get(sideKey(lockKeyOf(e.key), id)).catch(() => null); if (!s || s.id !== id) continue;
+      const s = await journal.get(sideKey(lockKeyOf(e.key), id)).catch(() => null); if (!s || s.id !== id) { if (await log.has(id).catch(() => false)) return true; continue; }
       if (isLandedMark(s) && !isUntoldMark(s)) return true; const c = await look(s); if (c.ok && landedShown(s, c.answer.found)) return true;
     }
     return false;

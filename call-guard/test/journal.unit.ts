@@ -235,7 +235,7 @@ await assert.rejects(s.get(keyOf('c', 'other')), JournalUnreadableError); assert
   const file = path.join(d, `${key}.entry`); const good = readFileSync(file, 'utf8');
   for (const [name, change] of [['another kdf', { kdf: 'argon2id' }], ['no kdf', { kdf: undefined }], ['another count', { it: 1000 }], ['no count', { it: undefined }], ['a bad count', { it: '600000' }]] as const) {
     writeFileSync(file, JSON.stringify({ ...JSON.parse(good), ...change }));
-    await assert.rejects(st.get(key), (x: any) => x instanceof JournalUnreadableError && /unsupported journal envelope/.test(x.message), name);
+    await assert.rejects(st.get(key), (x: any) => x instanceof JournalUnreadableError && (/^(no kdf|no count|a bad count)$/.test(name) ? /damaged: it names no key derivation/ : /unsupported journal envelope/).test(x.message) /* I543: no version of call-guard writes one without them */, name);
     assert.equal((await st.list()).unreadable.length, 1, name); assert.equal(await st.create({ ...e, key, id: 'v2' }), false, `${name}: the slot is not free`);
   }
   writeFileSync(file, good); assert.equal((await st.get(key))?.id, 'v1');

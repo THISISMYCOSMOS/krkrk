@@ -69,7 +69,7 @@ const chainA = fc.oneof(
   fc.record({ ok: fc.constant(false as const), why: fc.constantFrom('timeout', 'ECONNREFUSED') }),
   fc.record({ ok: fc.constant(true as const), answer: fc.record({ time: fc.integer({ min: -2 * H, max: 2 * H }).map((d) => new Date(T0 + d)), found: foundA, origin: originA }), network: fc.option(fc.constantFrom('gA', 'gB'), { nil: undefined }) }),
 );
-const postObsA = fc.record({ pre: fc.constant(false as const), chain: chainA, storedHash: hashA, scope: scopeA, era: obsEraA });
+const postObsA = fc.record({ pre: fc.constant(false as const), chain: chainA, storedHash: hashA, scope: scopeA, era: obsEraA, pastLanded: fc.option(fc.boolean(), { nil: undefined }) /* I541 */ });
 const preObsA = fc.record({ pre: fc.constant(true as const), ownerAlive: fc.boolean(), scope: scopeA, era: obsEraA });
 const marginA = fc.integer({ min: 0, max: 300_000 });
 // I27/I29, restated independently of src (decide.ts otherScope): not this guard's account, "no scope" being a value of its own.
@@ -89,10 +89,10 @@ const otherInstance = (e: EntryFacts, o: Observation, m: number) => {
   return !!b1 && validTtl(e.ttl) && b1.time.getTime() > Date.parse(e.ttl) + m;
 };
 // I35 (S8), restated independently of src: a refused call a later call went past, or a call that went past refused
-// calls (a non-empty list), both started from one stored state; "already saved" is no proof for either, and the first is
+// calls (a non-empty list) one of which the chain shows too (I541), both started from one stored state; "already saved" is no proof for either, and the first is
 // never saved by itself
 const passedR = (e: EntryFacts) => typeof e.passedBy === 'string' && e.passedBy !== '';
-const touchedR = (e: EntryFacts) => passedR(e) || (Array.isArray(e.passedRefused) && e.passedRefused.length > 0);
+const touchedR = (e: EntryFacts, o: { pastLanded?: boolean }) => passedR(e) || (Array.isArray(e.passedRefused) && e.passedRefused.length > 0 && o.pastLanded === true);
 const unconfirmed = (e: EntryFacts, o: Observation) => !o.pre && o.chain.ok && !!e.origin && (o.chain.answer.origin === undefined || o.chain.answer.origin === null);
 const caseA = fc.oneof(fc.tuple(preA as fc.Arbitrary<EntryFacts>, preObsA as fc.Arbitrary<Observation>), fc.tuple(submittedA as fc.Arbitrary<EntryFacts>, postObsA as fc.Arbitrary<Observation>));
 
@@ -124,7 +124,7 @@ await prop('I1 delete only with chain proof or a dead pre-submit owner', fc.tupl
   assert.ok(o.chain.ok, 'delete without an answer');
   const found = o.chain.answer.found;
   const late = o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m;
-  const proof = found ? gone(e, o) || (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e)) : late;
+  const proof = found ? gone(e, o) || (found.status === 'FailEntirely' && late) || (found.status === 'SucceedEntirely' && o.storedHash === e.nextHash && !touchedR(e, o)) : late;
   assert.ok(proof, JSON.stringify({ e, o, d }));
 });
 // I2 + I8: save only on SucceedEntirely over exactly the state the call started from.
@@ -137,7 +137,7 @@ await prop('I2/I8 save only on SucceedEntirely and only over prevHash', fc.tuple
     assert.ok(!passedR(e), 'I35 (S8) a refused call a later call went past is never saved by itself');
   }
   const landed = o.chain.ok && o.chain.answer.found?.status === 'SucceedEntirely' && e.txIds?.length && e.ttl && !(e.network && o.chain.network && e.network !== o.chain.network) && !notOurs(e, o) && !otherInstance(e, o, m) && !unconfirmed(e, o);
-  assert.equal(d.outcome === 'conflict', !!landed && !(o.storedHash === e.nextHash ? !touchedR(e) : o.storedHash === e.prevHash && !passedR(e)), JSON.stringify({ e, o, d }));
+  assert.equal(d.outcome === 'conflict', !!landed && !(o.storedHash === e.nextHash ? !touchedR(e, o as any) : o.storedHash === e.prevHash && !passedR(e)), JSON.stringify({ e, o, d }));
 });
 // I56: without private state a landing is all there is to know: whatever is stored, and whatever went past it, the decision is the one of
 // a call whose state is already saved and that nothing went past. So never a save and never a conflict.
@@ -198,7 +198,7 @@ await prop('reason: exactly the decision table\'s', fc.tuple(caseA, marginA), ([
   const want = d.outcome === 'dropped' ? (o.pre ? 'never-sent' : st === 'FailEntirely' ? 'fail-entirely' : st === 'FailFallible' ? (gone(e, o) ? 'no-effect' : 'BAD') : 'expired')
     : d.outcome === 'pending' ? (st === 'FailEntirely' ? 'fail-entirely-until-ttl' : 'not-on-chain')
     : d.outcome === 'undecidable' ? (!e.txIds?.length || !validTtl(e.ttl) ? 'no-tx-ids-or-ttl' : st === 'FailFallible' ? 'fail-fallible' : 'cross-era')
-    : d.outcome === 'conflict' ? (!o.pre && (o.storedHash === e.nextHash ? touchedR(e) : passedR(e)) ? 'double-landing' : undefined)
+    : d.outcome === 'conflict' ? (!o.pre && (o.storedHash === e.nextHash ? touchedR(e, o as any) : passedR(e)) ? 'double-landing' : undefined)
     : undefined;
   assert.equal(d.reason, want, JSON.stringify({ e, o, d }));
   if (d.reason === 'cross-era') assert.ok(acrossEras(e, o) && !o.pre && o.chain.ok && o.chain.answer.time.getTime() > Date.parse(e.ttl!) + m, 'cross-era only across eras, past TTL + margin');
@@ -736,7 +736,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
     get state(): Map<string, any> { return this.stores.get(this.acct)!; },
     delta: new Map<string, number>([['init-a', 0], ['init-b', 0]]),
     parent: new Map<string, string | null>([['init-a', null], ['init-b', null]]),
-    byId: new Map<string, Tx>(), byTag: new Map<string, Tx>(), txs: [] as Tx[],
+    /** I541: the transaction of a journal entry, by its id. */ entryTx: new Map<string, Tx>(), byId: new Map<string, Tx>(), byTag: new Map<string, Tx>(), txs: [] as Tx[],
     human: new Set<string>(),       // tags the developer handled with resolve/discard
     humanSet: new Set<string>(),    // states written by resolve({ set })
     external: new Set<string>(),    // states written outside call-guard
@@ -792,6 +792,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
   const listed = (tx: Tx, at: number) => tx.network !== W.genesis || tx.inst !== W.inst || !tx.arrived ? [] : tx.lands.filter((l) => l.at <= tx.ttl && l.at + tx.lagSec * 1000 <= at);
   const seen = (tx: Tx, ...st: St[]) => listed(tx, W.now).some((l) => st.includes(l.status)); // what a caught-up indexer shows now
   const visible = (tx: Tx) => seen(tx, 'SucceedEntirely');
+  const pastSeen = (e: JournalEntry) => (e.passedRefused ?? []).some((id) => { const t = W.entryTx.get(id); return !!t && visible(t); });
   const landed = (tx: Tx) => tx.arrived && tx.lands.some((l) => l.status === 'SucceedEntirely' && l.at <= tx.ttl && l.at <= W.now); // on its own network
 
   async function hook(point: string) {
@@ -879,6 +880,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       }
       if (e.noResend && !(cur as any)?.noResend) count(`I47 the last hand-over was refused${e.resent ? ' (a send again)' : ' (the call itself, late)'}`);
       if (e.refused) for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) tx.markedRefused = true; }
+      for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) W.entryTx.set(e.id, tx); }
       await inner.put(e);
       if (taken) { W.tookBack = e.id; for (const i of e.txIds ?? []) { const tx = W.byId.get(i); if (tx) tx.markedRefused = false; } count(`I170 a refused call is taken up again by a press of the same request${e.resent! > 1 ? ' (not the first time)' : ''}`); }
       await hook(`put:${e.phase}:after`);
@@ -1301,7 +1303,9 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       // I35 (S8): a refused call a later call went past is never stored by itself; neither it nor a call that went past one
       // is "already saved" (the stored state may be the other's equal candidate): 'double-landing' for a person
       if (r.entry?.passedBy && r.outcome === 'stored') bad(`I35/S8 the refused call ${tx?.tag} that a later call went past was settled stored (${r.detail.slice(0, 60)})`);
-      if (r.entry?.passedRefused?.length && r.outcome === 'stored' && /already saved/.test(r.detail)) bad(`I35/S8 ${tx?.tag}, which went past a refused call, was settled as already saved`);
+      // I541: only where the chain shows the refused one too, to an indexer that hid nothing at the time; and never said where no refused one ever landed
+      if (r.entry?.passedRefused?.length && r.outcome === 'stored' && /already saved/.test(r.detail)) count('I541 went past a refused call, already saved: settled');
+      if (r.reason === 'double-landing' && !r.entry?.passedBy && !(r.entry?.passedRefused ?? []).some((id: string) => { const t = W.entryTx.get(id); return !!t && landed(t); })) bad(`I541 double-landing said of ${tx?.tag}, and no refused call it went past ever landed`);
       if (r.reason === 'double-landing') { count('I35/S8 double-landing kept for a person'); if (!(r.entry?.passedBy || r.entry?.passedRefused?.length)) bad("reason 'double-landing' for an entry without passedBy / passedRefused"); }
     }
   }
@@ -1712,7 +1716,7 @@ async function scenario(window: boolean, steps: Step[], scoped = false, pinned =
       const matches = !!e && e.id === sn.id && sn.storedHash === hNow;
       // I32 (나), restated from the model's chain: a call reconcile() settles by itself (landed SucceedEntirely over its
       // starting state or its candidate, with ids and a valid TTL, on this network) is not a person's decision
-      const autoNow = !!e?.landed || !!e && !!tx && whole(tx) && !!e.fallibleIn?.length && seen(tx, 'FailFallible') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && eraOf(e) === W.era /* I150 */ || !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
+      const autoNow = !!e?.landed || !!e && !!tx && whole(tx) && !!e.fallibleIn?.length && seen(tx, 'FailFallible') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && eraOf(e) === W.era /* I150 */ || !!e && !!tx && seen(tx, 'SucceedEntirely') && !!e.txIds?.length && validTtl(e.ttl) && !foreignE(e) && (hNow === e.nextHash ? !touchedR(e, { pastLanded: pastSeen(e) }) : hNow === e.prevHash && !passedR(e)); // I35 (S8): 'double-landing' is a person's
       // I32 (다): the person's explicit word for keeping the stored state over a landed call ('drop' only)
       const allow = s.action === 'drop' && s.allow === true;
       W.inResolve = true;

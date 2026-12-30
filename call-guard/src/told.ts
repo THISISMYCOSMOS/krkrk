@@ -40,6 +40,8 @@ export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
       const { result: _result, ...bare } = row; // (what a circuit returned is private, and only the page that has it gives it)
       await store.add({ page, at: its(e.id)?.at ?? Date.now(), e: bare as Told }); put.add(e.id); if (put.size > 4 * TOLD_ROWS) put.delete(put.values().next().value!);
     },
+    /** I541: did it land, and was the person told of it (or decided about it)? As far as this page and TOLD_ROWS go. */
+    has: async (id: string): Promise<boolean> => here.some((e) => e.id === id) || ((await store?.read()) ?? []).some((r) => r.e.id === id),
     /** What landed and was told only after that press had begun, the newest first. */
     async since(p: Press, which: (e: JournalEntry) => boolean): Promise<Told[]> {
       const mine = here.filter((e) => !((its(e.id)?.n ?? Infinity) <= p.n) && which(e));
