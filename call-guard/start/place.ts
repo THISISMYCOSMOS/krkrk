@@ -131,8 +131,9 @@ export function storeFile(d: StoreFileDeps): StoreFile {
   let seen: Seen | null = null, other: string | undefined, unread = '', unfit: StoreUnfitError | undefined, /** Counts the writes, as they begin and end. */ turn = 0;
   const refuse = (why: string, so?: string) => (unfit = new StoreUnfitError(why, so)), NO_VERSION = 'get() gave a text without its version (a server on another address has to send Access-Control-Expose-Headers: ETag)';
   /** I209, I256: right after the first write at a place, with what is not true any more: a store that compares says no, and what it has is what it was given. is: the version it said. */
-  const holds = async (id: string, text: string, is: string | undefined): Promise<string> => {
+  const holds = async (id: string, text: string, is: string | undefined, more = 2): Promise<string> => {
     const [again, x] = await Promise.all([at.put(id, text, null).catch(() => null), at.get(id)]);
+    if (again?.ok && more) return holds(id, text, again.version, more - 1); // I701: another device can have taken it away between the two. It is there again now, so a store that compares says no to the next one; one that does not says yes each time
     const version = x?.version; if (x && version === undefined) throw refuse(NO_VERSION); if (again?.ok) throw refuse('put() wrote although ifVersion was null and something was there');
     if (!x) throw new StoreError('get() found nothing where put() had just written'); if ((is === undefined || version === is) && x.text !== text) throw refuse('get() gives back another text than put() was given', 'nothing could be restored from it');
     return version!;
@@ -177,7 +178,7 @@ export function storeFile(d: StoreFileDeps): StoreFile {
       return false;
     },
     async tries() {
-      const { id: of } = await d.noted(); if (of === null) return; if (unfit) throw unfit; const id = letters(await sha(`call-guard store try 1:${of}`)), text = tryText();
+      const { id: of } = await d.noted(); if (of === null) return; if (unfit) throw unfit; const text = tryText(), id = letters(await sha(`call-guard store try 1:${of}${d.store.apart ? '' : ` ${text}`}`)); /* I701: in an app's store a place for this one try: two devices with one code would take away what the other one looks for */
       for (let i = 0, over: string | null = null; i < 3; i++) {
         const r = await at.put(id, text, over); if (r.ok) { const is = await holds(id, text, r.version); if (del) await del(id, is).catch(() => {}); return; }
         const was = await at.get(id); if (was && was.version === undefined) throw refuse(NO_VERSION); over = was?.version ?? null; // (one from an earlier try, in a store that deletes nothing)

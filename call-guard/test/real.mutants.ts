@@ -64,7 +64,7 @@ const MUTATIONS: Mutation[] = [
   one('L23', 'I256', '아무것도 없는 기기에서 저장소에 써 보지 않음', READY, B, "(b ? undefined : whyNot ?? late) : await within(", "(b ? undefined : whyNot ?? late) : at === 'store' ? undefined : await within("),
   one('L24', 'I256', '써 본 글이 그대로 오는지 안 봄', READY, P, "if ((is === undefined || version === is) && x.text !== text) throw", "if (false) throw"),
   one('L25', 'I256', '써 본 글을 안 치움', READY, P, "if (del) await del(id, is).catch(() => {}); return; }", "void is; return; }"),
-  one('L26', 'I256', '백업 자리에 써 봄 (새 기기가 빈 백업을 찾음)', READY, P, "const id = letters(await sha(`call-guard store try 1:${of}`)), text", "const id = of, text"),
+  one('L26', 'I256', '백업 자리에 써 봄 (새 기기가 빈 백업을 찾음)', READY, P, "id = letters(await sha(`call-guard store try 1:", "id = of; void letters(await sha(`call-guard store try 1:"),
   one('L27', 'I256', '고른 폴더에 써 보지 않음', READY, B, "(b ? undefined : whyNot ?? late) : await within(", "(b ? undefined : whyNot ?? late) : at === 'window' ? undefined : await within("),
   one('L28', 'I256', '폴더에 써 본 글을 남겨 둠', READY, F, "await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; });", "void name;"),
   one('L29', 'I256', '폴더에 쓴 것을 되읽지 않음', READY, F, "if (await f.read(own(id, by)) !== text) throw", "if (false as boolean) throw"),

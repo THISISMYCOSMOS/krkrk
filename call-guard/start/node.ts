@@ -22,7 +22,7 @@ import { baseOf, leave } from './aside.ts';
 import { drawCode, readCode } from './code.ts';
 import { freshSalt, hasCopies, levelLock, oldRows, putBeside, small, readLevel } from './damage.ts';
 import { fileLocks } from './filelocks.ts';
-import { asideFile, fileCopies, backupsIn, folderStore, wroteIn, holdsData, levelIn, WrongPasswordError } from './files.ts';
+import { asideFile, fileCopies, backupsIn, folderStore, wroteIn, holdsData, levelIn, notNow, WrongPasswordError } from './files.ts';
 import { oldNames, olderFolders, ownNames, rowsSay, type OldAt, type OldFound } from './older.ts';
 import { PROGRAM, WITH_CODE } from './program.ts';
 import { quietly } from './soon.ts';
@@ -213,18 +213,21 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
 
   const aside = own.aside ?? asideFile(path.join(path.resolve(dir), `${baseOf(opts.name, networkId)}-aside.json`), SAYS), was = await aside.get().catch((e) => { throw e?.syscall ? unusable(dir, e) : no('whichFolder', e.message, 'unreadable', e); });
   const root = path.join(path.resolve(dir), baseOf(opts.name, networkId, was?.now)), at = (x: string) => path.join(root, x), probe = at(`.probe-${globalThis.crypto.randomUUID()}`);
-  const before = oldNames(opts), cwd = process.cwd(), top = path.resolve(dir), places = () => [top, ...(() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch { return []; } })(), cwd];
-  /** I388: the folders of the app before this version: what they hold of this contract. */
+  const before = oldNames(opts), cwd = process.cwd(), top = path.resolve(dir), places = () => [top, ...(() => { try { return readdirSync(top, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => path.join(top, x.name)); } catch (e) { if (notNow(e)) throw e; return []; } })(), cwd];
+  /** I388: the folders of the app before this version: what they hold of this contract. I702: thrown when one of them cannot be read just now and none that can be has anything: whether there is data is not known, and nobody has to decide that yet. */
   const older = async (of: OldAt): Promise<OldFound> => {
-    const found: OldFound = { here: [], unsure: [] }, dirs = { here: [] as string[], unsure: [] as string[] }, all = places();
-    for (const n of before) { const says: string[] = []; for (const f of new Set(path.isAbsolute(n) ? [n] : all.map((p) => path.join(p, n)))) if (holdsData(f)) { const s = rowsSay(await oldRows(f), of); says.push(s); if (s !== 'none') dirs[s].push(f); } if (says.includes('here')) found.here.push(n); else if (says.includes('unsure')) found.unsure.push(n); }
+    const found: OldFound = { here: [], unsure: [] }, dirs = { here: [] as string[], unsure: [] as string[] }; let no: unknown;
+    const now = async <T>(or: T, look: () => T | Promise<T>): Promise<T> => { try { return await look(); } catch (e) { if (!notNow(e)) throw e; no ??= e; return or; } }, all = await now([cwd], places);
+    for (const n of before) { const says: string[] = []; for (const f of new Set(path.isAbsolute(n) ? [n] : all.map((p) => path.join(p, n)))) await now(undefined, async () => { if (holdsData(f)) { const s = rowsSay(await oldRows(f), of); says.push(s); if (s !== 'none') dirs[s].push(f); } }); if (says.includes('here')) found.here.push(n); else if (says.includes('unsure')) found.unsure.push(n); }
     // a folder of any other name right in these places counts only where a row of it names this contract (a big one is not a store of private states)
-    const known = new Set([...before, ...(opts.startAsNewBeside ?? [])]), own_ = ownNames(opts.name, networkId), names = (p: string) => { try { return readdirSync(p, { withFileTypes: true }).filter((x) => x.isDirectory() && !known.has(x.name) && !known.has(path.join(p, x.name)) && !own_(x.name)).map((x) => path.join(p, x.name)); } catch { return []; } };
-    for (const f of new Set(all.flatMap(names))) if (small(f) && rowsSay(await oldRows(f), of) === 'here') { found.here.push(f); dirs.here.push(f); }
+    const known = new Set([...before, ...(opts.startAsNewBeside ?? [])]), own_ = ownNames(opts.name, networkId), names = (p: string) => { try { return readdirSync(p, { withFileTypes: true }).filter((x) => x.isDirectory() && !known.has(x.name) && !known.has(path.join(p, x.name)) && !own_(x.name)).map((x) => path.join(p, x.name)); } catch (e) { if (notNow(e)) throw e; return []; } };
+    // (where the program was started a folder that nobody named can be anything, a share that is long gone too: one that cannot be read stops nothing)
+    const away_ = (p: string) => p === cwd && p !== top; for (const p of all) for (const f of await (away_(p) ? Promise.resolve().then(() => names(p)).catch(() => []) : now([], () => names(p)))) if (!found.here.includes(f)) { const has = async () => small(f) && rowsSay(await oldRows(f), of) === 'here'; if (await (away_(p) ? has().catch(() => false) : now(false, has))) { found.here.push(f); dirs.here.push(f); } }
+    if (no && !found.here.length) throw new Error('call-guard/start/node: a folder in which this app may have kept data without call-guard cannot be read just now, so the contract was not joined; try again', { cause: no });
     const which = found.here.length ? 'here' : 'unsure'; return found[which].length ? { ...found, text: `${SAYS[which === 'here' ? 'oldStore' : 'oldStoreUnread'][lang]} ${dirs[which].join(', ')}` } : found;
   };
   if (!existsSync(root) && !existsSync(path.join(path.resolve(dir), baseOf(opts.name, networkId)))) { // I331
-    const old = was ? undefined : olderFolders(opts.name, places(), path.join).find((x) => existsSync(path.join(x, 'CURRENT')));
+    const old = was ? undefined : olderFolders(opts.name, places(), path.join).find((x) => { try { return !!statSync(path.join(x, 'CURRENT')); } catch (e) { if (notNow(e)) throw e; /* I702: not read is not "none there" */ return false; } });
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
   let used = existsSync(root), vault!: Vault;

@@ -4,6 +4,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { storeFile } from '../start/place.ts';
 import path from 'node:path';
 import type { BackupStore } from '../start/index.ts';
 import { Device, Paper, Person, QUICK, fresh, plain, said, type Page } from './backup-first.fixture.ts';
@@ -67,5 +68,22 @@ ok('the try is written at a place of its own and taken away: a new device with t
   const tmp = mkdtempSync(path.join(tmpdir(), 'cg-ready-')), warned: string[] = []; process.on('warning', (w: any) => { if (w.code === 'CALL_GUARD_BACKUP') warned.push(w.message); });
   const { p, d } = world(), store = WRONG['refuses every write'](p.shelf.for(d.life)), s = await openNode({ world: path.join(tmp, 'world'), dir: path.join(tmp, 'data') }, { backupStore: store, recoveryCode: CODE }); await new Promise((r) => setTimeout(r, 20));
   assert.equal(warned.length, 1, 'the start of a program warns that its backups cannot be written'); await s.close(); rmSync(tmp, { recursive: true, force: true }); ok('Node: a backup place that takes nothing is told at the start');
+}
+{ // I701: another device with the same code is at the same place in the same moment: that says nothing against the store
+  const world_ = (heeds = true, versions = true) => {
+    const data = new Map<string, { text: string; version: string }>(), hold: ((what: string, id: string) => Promise<void> | undefined)[] = []; let n = 0; const wait_ = async (what: string, id: string) => { for (const h of hold) await h(what, id); };
+    const store = { get: async (id: string) => { await wait_('get', id); const x = data.get(id); return x ? { ...x } : null; }, put: async (id: string, text: string, o: any) => { await wait_(o?.ifVersion === null ? 'put new' : 'put', id); if (heeds && o?.ifVersion !== undefined && (data.get(id)?.version ?? null) !== o.ifVersion) return { ok: false as const, conflict: true as const }; const version = `v${++n}`; data.set(id, { text, version }); return versions ? { ok: true as const, version } : { ok: true as const }; },
+      delete: async (id: string, o: any) => { await wait_('delete', id); if (o?.ifVersion !== undefined && data.get(id)?.version !== o.ifVersion) return { ok: false as const, conflict: true as const }; data.delete(id); } };
+    const device = () => { const sent: string[] = []; return storeFile({ store, ms: 5_000, noted: async () => ({ id: 'the place', there: false, sent }), sending: async (h) => { sent.unshift(h); }, there: async () => {}, whose: async () => 'other', late: () => {} }); }; return { data, hold, device };
+  };
+  for (const versions of [true, false]) for (let i = 0; i < 40; i++) { // two that try it at once, in many orders
+    const w = world_(true, versions), a = w.device(), b = w.device(); let k = i; w.hold.push(async () => { for (let j = (k = (k * 7 + 3) % 23); j > 0; j--) await Promise.resolve(); if (k % 3 === 0) await new Promise((r) => setImmediate(r)); });
+    const r = await Promise.all([a, b].map((f) => f.tries().then(() => undefined, (e: Error) => e.message))); assert.deepEqual(r, [undefined, undefined], `order ${i}`); assert.ok(!a.unfit() && !b.unfit()); assert.equal(w.data.size, 0, 'both took theirs away');
+  }
+  { // the place of the backups itself: taken away (forgetBackup() on the other one) between the write and the question
+    const w = world_(), a = w.device(); let puts = 0; w.hold.push(async (what, id) => { if (what === 'put new' && ++puts === 2) w.data.delete(id); }); assert.equal(await a.write('the text', 1), true); assert.equal(a.unfit(), undefined); assert.equal(w.data.get('the place')?.text, 'the text'); assert.equal(puts, 3);
+  }
+  const bad = world_(false).device(); await assert.rejects(bad.tries(), /although ifVersion was null/); assert.ok(bad.unfit(), 'a store that does not compare is still found');
+  ok('I701 a store in which another device takes away what was just written is not called unfit; one that does not compare versions is');
 }
 process.exit(0);

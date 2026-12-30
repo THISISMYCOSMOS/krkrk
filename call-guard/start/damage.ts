@@ -9,6 +9,7 @@ import path from 'node:path';
 import { Level } from 'level';
 import { StorageEncryption } from '@midnightntwrk/midnight-js-level-private-state-provider';
 import { causesOf } from '../src/core/errors.ts';
+import { notNow } from './files.ts';
 
 /** LevelDB on a file of its own that is not whole. A folder that is in use, not ours to read, or on a disk that is full or fails: not this. */
 const broken = (e: unknown): boolean => causesOf(e).some((x) => { const { code, message } = x as { code?: string; message?: string }; return code === 'LEVEL_CORRUPTION' || (code === 'LEVEL_IO_ERROR' && /(\.ldb|MANIFEST-\d+): (Invalid argument|No such file or directory)/.test(message ?? '')); });
@@ -31,22 +32,22 @@ export async function readLevel(folder: string, untouched = false): Promise<Leve
 }
 /**
  * I390: the names of the rows of a store the app had before call-guard/start: LevelDB, or a folder of a journal. null: it cannot be read. Nothing is opened, locked or made where it lies (the old program may be
- * at work on it): a copy in the system's folder for temporary files is read, and removed. A copy during which a file changed is made again.
+ * at work on it): a copy in the system's folder for temporary files is read, and removed. A copy during which a file changed is made again. Thrown: it cannot be read just now (I702).
  */
 export async function oldRows(folder: string): Promise<string[] | null> {
-  let top: string | undefined;
+  let top: string | undefined, no: unknown;
   try {
     const files = readdirSync(folder); if (!files.includes('CURRENT')) return files.filter((x) => x !== 'salt' && x !== '.DS_Store').map((x) => x.replace(/\.entry$/, ''));
     const now = () => readdirSync(folder).filter((x) => x !== 'LOCK').sort().map((x) => { const s = statSync(path.join(folder, x)); return `${x} ${s.size} ${s.mtimeMs}`; }).join('\n'); top = mkdtempSync(path.join(tmpdir(), 'call-guard-look-'));
     for (let i = 0; i < 3; i++) {
-      const at = path.join(top, String(i)), was = now(); try { cpSync(folder, at, { recursive: true, filter: (x) => path.basename(x) !== 'LOCK' }); } catch { continue; } if (now() !== was) continue;
+      const at = path.join(top, String(i)), was = now(); try { cpSync(folder, at, { recursive: true, filter: (x) => path.basename(x) !== 'LOCK' }); } catch (e) { no = e; continue; } if (now() !== was) continue;
       const level = new Level<string, string>(at, { createIfMissing: false }), out: string[] = []; try { await level.open(); for await (const k of level.keys()) out.push(k); return out; } finally { await level.close().catch(() => {}); }
     }
-    return null;
-  } catch { return null; } finally { if (top) try { rmSync(top, { recursive: true, force: true }); } catch { /* the system clears it */ } }
+    if (notNow(no)) throw no; return null;
+  } catch (e) { if (notNow(e)) throw e; return null; } finally { if (top) try { rmSync(top, { recursive: true, force: true }); } catch { /* the system clears it */ } }
 }
-/** A LevelDB or a journal of at most 64 MB. */
-export const small = (folder: string): boolean => { try { const of = readdirSync(folder); return (of.includes('CURRENT') || of.includes('salt')) && of.reduce((n, x) => n + statSync(path.join(folder, x)).size, 0) <= 64 << 20; } catch { return false; } };
+/** A LevelDB or a journal of at most 64 MB. Thrown: as oldRows. */
+export const small = (folder: string): boolean => { try { const of = readdirSync(folder); return (of.includes('CURRENT') || of.includes('salt')) && of.reduce((n, x) => n + statSync(path.join(folder, x)).size, 0) <= 64 << 20; } catch (e) { if (notNow(e)) throw e; return false; } };
 export const levelLock = (folder: string): string => `call-guard-level:${path.resolve(folder)}`; // (as levelIn)
 export const hasCopies = (dir: string): boolean => list(dir).some((f) => f.endsWith('.copy'));
 /** Beside, whole, under a name of its own. */
