@@ -507,6 +507,9 @@
 | I720 | 체인으로만 아는 백업의 시각은 "그 시각이나 그 뒤"라고 해요 **(새로, 0.2.0, 시작 길)** |
 | I721 | 다시 연 페이지에서 확인 중인 요청이 있으면 끝날 때까지 모든 `onChange`가 그렇게 말해요 **(새로, 0.2.0, 시작 길)** |
 | I722 | `cg.close()` 없이 스스로 끝난 프로그램이 들은 결과는 다음 실행을 영영 멈추지 않아요 **(새로, 0.2.0, Node)** |
+| I730 | 계약 하나는 주소를 어떻게 써도 하나예요: 대문자, `0x`, 앞뒤 빈칸 **(새로, 0.2.0)** |
+| I731 | 기기의 시계를 뒤로 돌려도, 답을 못 듣고 누른 같은 요청은 두 번 나가지 않아요 **(새로, 0.2.0, 시작 길)** |
+| I732 | 연결이 끊긴 번호(WebSocket 1001, 1011 등)는 노드의 거절이 아니에요 **(새로, 0.2.0)** |
 
 ---
 
@@ -529,7 +532,7 @@
 - **예외(사람의 결정, I21):** `discard(key, { force: true, reason })`는 체인 증명 없이 지울 수 있어요. 단 `stuckReason(e)`가 이름을 붙이는 **손상된 항목**(guard가 쓰지 않는 꼴, I21)만이고, 16진수 번호가 하나라도 있으면 체인에 먼저 물어서 답이 없으면 거부, `SucceedEntirely`·`FailFallible`이 보이면 거부(`resolve()`로)해요. 체인이 정할 수 있는 항목에는 쓸 수 없어요(unit `settle.unit.ts` "I21 force refused", prop `I21 force discard…`, model `force` 단계의 "I21/I1 force discard removed an entry reconcile/resolve could settle").
 - **높이가 다른 복제본(F31, 고침):** 전에는 R2 도중에 `H1`을 지나며 따라잡는 복제본이 조회는 옛 높이에서, 머리는 새 높이에서 풀어 빈 답을 줄 수 있었어요(11,520번 가운데 240번). 이제 빈 답만으로는 정하지 않아요. 들어갈 수 있던 블록을 모두 봐요(I250).
 - **전제(확정, Fable F 권장 1):** 인덱서는 **확정된(finalized) 블록만** 넣어요. 그래서 인덱서가 보여 준 `SucceedEntirely`(→ `stored`)와 "TTL+여유 넘은 머리 시간"(→ `dropped`의 근거)은 되돌려지지 않아요. 근거(코드 읽기, 2026-12-20): midnight-indexer 태그 `v4.4.0`(`adb2315`)의 `chain-indexer/src/domain/node.rs:36-43`("A stream of finalized [Block]s"), `chain-indexer/src/application.rs:422`(`node.finalized_blocks(highest_block)`가 유일한 블록 원천), `chain-indexer/src/infra/subxt_node.rs:129-136`(`subscribe_finalized_blocks`). 우리가 돌린 이미지는 `indexer-standalone:4.4.101`이라 태그와 정확히 같은 판은 확인하지 못했어요(같은 4.4 줄). 직접 만든 `ChainReader`나 다른 인덱서가 확정 전 블록을 보여 주고 그 블록이 되돌려지면, 착지하지 않은 거래를 `stored`로 저장하거나(I8) 머리 시간이 되돌려져 `dropped`가 틀릴 수 있어요. `DESIGN.md` "판정"의 같은 문단 참고.
-- **기계로 못 보는 것:** 거절 판정은 오류 문구(`1010`, `Invalid Transaction`)에 기대요. 문구가 바뀌면 거절이 전송 오류로 떨어져요. 둘이 같은 길(체인으로 정함)이라 판정에는 차이가 없고 오류 문장만 달라요. 인덱서의 두 전제(블록과 거래를 함께 넣음, 높이 단조)는 실제 인덱서에서 시험하지 않았어요.
+- **기계로 못 보는 것:** 거절 판정은 오류 문구(`1010`, `Invalid Transaction`)에 기대요. 문구가 바뀌면 거절이 전송 오류로 떨어져요. 어느 쪽이든 항목은 남고 끝은 체인으로 정하지만, **다음 누름이 달라요**(I110): 맨 처음 넘긴 것의 거절이면 30초 동안 안 보인 뒤 새 거래로 가고, 전송 오류면 유효 시간 + 여유까지 붙들어요. 그래서 거절이 아닌 것을 거절로 읽으면 두 번 보낼 수 있어요(I732). 인덱서의 두 전제(블록과 거래를 함께 넣음, 높이 단조)는 실제 인덱서에서 시험하지 않았어요.
 
 ### I2. 시작 때와 다른 저장 상태를 덮어쓰지 않아요
 
@@ -880,7 +883,7 @@
   4. 거절을 일지에 적지 못하면(잠금을 잃음, 쓰기 실패, 다시 읽기 실패·불일치) "안 보냄"이 **아니에요**: `CallNotStoredError`(잠금을 잃었으면 `busy`·`unknown`, 아니면 `pending`)의 `detail`에 "the wallet said it refused to send it, but …"가 붙고, 그 항목은 보낸 호출처럼 체인으로 정해요.
   5. 거절로 읽는 것은 `type: 'DAppConnectorAPIError'`이고 `code`가 `Rejected`·`PermissionRejected`인 오류, 또는 앱의 `NotSentError`뿐이에요. `type` 없는 `Rejected`는 모호한 쪽(`CallNotStoredError`, `cause` 있음)이에요.
   6. 다른 원장 시대로 적힌 거절된 항목은 옆으로 옮기지 않아요. 그 시대의 거래를 못 보는 인덱서의 빈 답은 증명이 아니라서예요(I37): 다음 호출은 `PendingCallError`로 기다려요(모델이 찾은 반례, seed -1658283551).
-  7. 노드 거절이라는 말(`isNodeRejection`, 오류 문장에만 씀)은 "Invalid Transaction" 또는 `1010:` 꼴의 코드이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect)이 없을 때만이에요. 찾은 구멍: "request timed out after 1010 ms"를 노드 거절로 읽어 (지금은 없앤 `fastDrop`에서) 착지한 호출을 지웠어요.
+  7. 노드 거절이라는 말(`isNodeRejection`)은 "Invalid Transaction" 또는 `1010:` 꼴의 코드이고, 전송 낱말(timeout·ECONN·ETIMEDOUT·socket·network·disconnect·connection·closed 등)이 없을 때만이에요. 번호로 오는 거절은 I110과 I732예요. I110부터는 문장만이 아니라 다음 누름이 언제 새 거래로 가는지도 정해요. 찾은 구멍: "request timed out after 1010 ms"를 노드 거절로 읽어 (지금은 없앤 `fastDrop`에서) 착지한 호출을 지웠어요.
   8. **이중 착지는 조용히 지나가지 않아요(`double-landing`).** 찾은 구멍(S8 인수 탐침 2, REPORT `s4-refusal-shapes` 다시 돌림): 거절된 호출 R이 실은 넘겨졌고, 다음 호출 N이 R을 지나 나간 뒤 R이 착지했어요. 두 후보가 같으면(`{votes: 1}`) 나중에 정리되는 쪽이 저장값을 자기 후보로 읽어 "이미 저장됨"으로 지웠어요: 체인 2번, 기기 1번, 아무도 모름(탐침 2: `reconcile` → `stored(refused call)/removed`). 반대 순서(R이 먼저 저장, 그 뒤 N이 같은 후보로 착지)도 같았어요. 고른 동작: N의 바이트가 나가기 직전(`recheckAside` 뒤, `callTx`) 또는 `open()`이 돌려주기 전에, 아직 열린 옆의 거절된 항목마다 `passedBy: N.id`를 적고(`markPassed`), N은 그 id들을 `passedRefused`로 `submitting` 쓰기에 같이 적어요(`open()`은 그 뒤 한 번 더 써요). 둘 다 바이트가 나가기 전에 지속돼요. 판정(`decide`): `SucceedEntirely`일 때 `passedBy`가 있는 항목은 저장값이 후보든 시작 상태든 혼자 저장하거나 지우지 않고, `passedRefused`가 있는 항목은 "이미 저장됨"을 믿지 않아요. 둘 다 `conflict`, `reason: 'double-landing'`이고 사람이 `resolve`로 기기가 무엇을 가질지 정해요(`checkSeen`도 이 경우를 사람 몫으로 봐요). 쓰기가 실패하면 보내지 않아요(`NotSentError`; `open()`이면 자기 항목을 지우고 "do not submit"). 같은 까닭으로 자리 항목을 다시 보내기(I47) 전에 옆의 거절된 항목을 체인에 물어, 착지로 보이거나 물을 수 없으면 다시 보내지 않아요(`asideStops`). **대가:** 거절된 호출을 지나간 호출이 저장한 뒤 항목 지우기에 실패하면, 다음 정리의 "이미 저장됨"도 사람 몫이 돼요(드문 이중 고장에서 사람 한 번; 30000개 모델이 이 꼴을 찾아 P-intent 고정 예로 넣음). `open({ phase: 'submitted' })`(다른 기기에서 이미 보낸 호출을 옮겨 옴, B7)도 옆의 거절된 호출을 같은 방법으로 표시해요. 표시하지 못하면 자기 항목을 지우고 `NotSentError`예요. 지나간 표시가 있는 호출이 들어갔는데 저장값이 후보도 바탕도 아니면, 그 옆의 거절된 호출이 먼저 저장된 것일 수 있어서 역시 `double-landing`이에요. **I541에서 좁힘:** `passedRefused`가 있는 항목이 "이미 저장됨"을 믿지 않는 것은 그 거절된 호출이 체인에 보일 때뿐이에요. 위의 **대가**도 그때만이에요.
   - **RC3 #3(0.1.1-rc3, ACCEPTANCE-RC3 #3): 거절은 "안 보냄"이 아니에요.** 찾은 구멍: 바이트를 넘긴 뒤 거절이라 답한 지갑의 호출이 체인에 있는데도 `wasNotSent(e) = true`였어요(인수 시험 d1 40/40, s4 20/20). README의 규칙("`wasNotSent`면 새 요청")대로 다른 길(다른 기기, 다른 일지, guard 밖)로 다시 보내면 두 번 착지해요. 고른 동작: `WalletRefusedError`는 `NotSentError`의 하위가 아니에요. `wasNotSent`는 거짓이고, 새 판별 `wasRefused(e)`가 참이에요(`Symbol.for('call-guard.refused')` 표식). flow·ui·start는 `wasRefused`로 갈라요. `RefusedCallLandedError`는 그대로 `wasNotSent` 참이에요(**이** 호출은 안 보냈으니까요). 회귀 시험: unit `calltx.unit.ts` "I35/F1+S8 wallet refused (3 kinds …): … wasRefused true, wasNotSent false", model(`wasNotSent`면 `submitTx`가 불린 적 없음, 예외 없음), `ui/core.prop.ts` P4, `flow.run.ts`·`flow.table.ts`; 변이 X113, flow F25.
   - **RC3 #1(0.1.1-rc3, ACCEPTANCE-RC3 #1): 거절됐다던 호출이 들어간 사실은 조용히 사라지지 않아요.** 찾은 구멍: 거절됐다던 호출 R이 뒤늦게 착지하면 `watch()`·`reconcile()`이 저장하고 항목을 지웠어요. 화면이 그 결과를 받지 않았거나(START.md의 최소 예제는 `onChange`가 없음) 새로고침했으면, "거절"만 본 사람이 다시 눌러 둘 다 착지했어요(시작 길 20/20, devnet 3/3: 체인 +2, 기기 +2). 고른 동작: 착지를 저장한 뒤에도 항목을 지우지 않고 `landed`(시각)를 적어 **표시**로 남겨요(`reason: 'refused-landed'`, `journal: 'kept'`). 표시는 다시 체인에 묻지 않고(이미 정리됨), 다시 보내지 않고(I47), 옮기지도 않아요. 없어지는 길은 둘뿐이에요:
@@ -1333,7 +1336,7 @@
 ### I110. 노드가 거절한 호출은 지우지 않고, 다시 보내지 않고, 다음 요청을 막지 않아요 (새로, 노드 거절)
 
 - **형식:** `submitTx`가 노드의 거절로 끝나고(아래) 체인에 없으면 `refused ∧ refusedBy = 'node'`를 적고 `CallNotStoredError(pending, node-refused)`. 호출이 끝난 뒤 온 거절(다시 보낸 것 포함)은 `noResend ∧ refusedBy = 'node'`. 어느 쪽이든 같은 바이트는 다시 나가지 않아요. **맨 처음 넘긴 것의 거절이면**(다시 넘긴 사본의 거절은 I405) 다음 누름(같은 요청도)은 I35의 길로 가요: 거절부터 30초가 지날 때까지 체인에 묻고, 안 보이면 새 거래로 보내요. 스스로 보내는 것은 없어요.
-- **무엇이 거절인가:** 노드 풀이 받지 않았다는 RPC 번호(1010 등, 지갑 SDK의 `classifySubmissionFailure`와 같은 목록)와 풀에서 무효로 떨어진 것. 지갑 SDK는 이 번호를 겉 오류에 싣지 않아서(effect의 `FiberFailure`) 안쪽까지 읽어요. **`Custom error: 244`(이미 블록에 있는 거래의 사본)는 거절로 보지 않아요:** 들어간 거래라 예전처럼 기다려요. 1012·1013과 끊긴 연결도 아니에요.
+- **무엇이 거절인가:** 노드 풀이 받지 않았다는 RPC 번호(1010 등, 지갑 SDK의 `classifySubmissionFailure`와 같은 목록)와 풀에서 무효로 떨어진 것. 지갑 SDK는 이 번호를 겉 오류에 싣지 않아서(effect의 `FiberFailure`) 안쪽까지 읽어요. **`Custom error: 244`(이미 블록에 있는 거래의 사본)는 거절로 보지 않아요:** 들어간 거래라 예전처럼 기다려요. 1012·1013과 끊긴 연결도 아니에요. 같은 번호가 WebSocket이 닫힌 번호로 온 것도 아니에요(I732).
 - **까닭:** 전에는 노드가 거절하면 유효 시간 + 여유(약 12분)까지 같은 비공개 상태의 모든 요청이 막혔어요. 지갑이 거절하면 30초인데요.
 - **두 번 들어가지 않는 근거:** devnet에서 들어간 거래의 사본을 1초마다 다시 냈더니 늘 `244`(또는 1012·1013)였어요. 자기가 들어가면서 그 사본이 낡아지는 회로에서도요(`test/logs/devnet-node-refused.txt`). 그래도 항목은 남기고, 늦게 보이면 `refused-landed`나 `double-landing`으로 말해요.
 - **지키는 곳:** `src/guard.ts`의 `turnedAway`, `refusedCall`, `lateAnswer`, `resend`, `takeSlot`; `core/invariants.ts`.
@@ -2342,7 +2345,7 @@
 - **형식:** 누름은 누른 순간을 적음. 같은 요청이 들어간 것을 처음 알린 때가 그 순간보다 뒤면, 그 누름은 `already-done`(또는 `ok`)이고 아무것도 안 나감. 알린 것은 표시를 치우기 전에 이 기기의 기록에 적음(못 적으면 표시를 남김). 알림을 들은 **뒤의** 누름은 새 요청(I50 그대로). 앱이 `acknowledge()`로 알릴 때는 **부른 순간**이 알린 때. 다 적기를 안 기다리고 바로 누른 것도 새 요청이고, 배포는 제 페이지가 적는 동안 기다림. 키 교체는 계약이 이름이라, 앱이 누를 때마다 다른 키를 줘도 같은 요청임. 앞의 키가 들어갔으면 `ok: false`, `authority-replaced`로 답하고(준 키는 안 쓰임), 들은 뒤의 누름은 새 교체임.
 - **왜:** 들어간 줄 모르고 여러 번 누르면, 첫 누름이 답을 받으면서 표시를 치웠어요. 바로 뒤의 누름은 아무 표시도 못 봐서 새 거래를 보냈어요.
 - **지키는 곳:** `src/told.ts`, `src/guard.ts` `callTx`·`clearMark`·`acknowledge`, `start/index.ts`, `start/deploy.ts`, `start/authority.ts`. **검사:** `race.unit.ts` "I322"(호출, 묶음, 단계, 이체, 키, 배포, 비공개 상태 없는 호출 × 한 화면과 세 탭, 누를 때마다 새 인자); `authority.unit.ts`; `test/ui/core.guard.ts`; 변이 G326–G332, G357, G358, G364, G365.
-- **남은 틈:** ① guard를 직접 쓰는 앱은 한 페이지(프로세스) 안에서만 지켜요. 탭 사이는 시작 길이 넣어 주는 기록이 있어야 해요. ② 답을 받은 뒤 표시를 치우기 전에 페이지가 꺼지면 다음에 한 번 더 말해요(I206과 같음, 안전한 쪽).
+- **남은 틈:** ① guard를 직접 쓰는 앱은 한 페이지(프로세스) 안에서만 지켜요. 탭 사이는 시작 길이 넣어 주는 기록이 있어야 해요. ② 답을 받은 뒤 표시를 치우기 전에 페이지가 꺼지면 다음에 한 번 더 말해요(I206과 같음, 안전한 쪽). ③ 탭 사이의 순서는 벽시계로 견줘요. 시계를 뒤로 돌리는 것은 I731이 봐요.
 
 ### I323. 가던 새 키의 표지는 메모예요 (새로, 0.2.0, 백업)
 
@@ -3400,7 +3403,7 @@ model이 실제로 잡는지 코드를 일부러 망가뜨려 확인했어요(�
 
 - 다른 **프로세스** 둘의 동시 정리: T10 2차부터 같은 파일 일지 폴더면 2proc가 봐요(3경우 × 50회 × 씨앗 2개, 50/50). 남는 것은 다른 일지 폴더·`hold` 없는 직접 만든 저장소, 다른 호스트(NFS)의 잠금 한도, 잠금 깨기 3자 경합(I2·I9·I18 남은 틈). 3개 이상 프로세스는 시험하지 않았어요.
 - 파일 일지의 실제 전원 차단(I3): fsync 순서는 unit이 보지만, 디스크에 닿는지는 OS 전제. 디렉터리 fsync를 못 하는 플랫폼에선 rename이 사라질 수 있음.
-- 노드 거절 문구 판정(I1). 거절과 전송 오류가 같은 길이라 오류 문장 말고는 영향 없음.
+- 노드 거절 문구와 번호의 판정(I1, I110, I732). 문구가 바뀌어 거절을 못 알아보면 다음 누름이 30초가 아니라 유효 시간 + 여유까지 기다려요(안전한 쪽). 거꾸로 읽으면 두 번 보낼 수 있어서, 확실한 것만 거절로 봐요.
 - 인덱서가 부하 분산기 뒤 높이가 다른 복제본인 경우(I250): 가짜 인덱서로만 봤어요. 실제로 이런 인덱서로는 시험하지 않았어요. 인덱서의 두 전제(블록과 거래를 함께 넣음, 높이 단조)는 실제 인덱서 하나씩으로 시험했어요: Preview 8/8(rc5 조회, 구간·호출 정보 검사 P5 포함, `test/logs/indexer-live-F5.txt`; 앞선 7/7 `test/logs/indexer-live.txt`), 로컬 devnet 8/8(`test/logs/indexer-live-devnet-F5.txt`; 두 망의 제네시스가 다름은 `test/logs/indexer-live-devnet.txt`).
 - (I16의 IndexedDB 쪽은 이제 실제 Chromium 시험 `test/browser/plaintext.ts`가 봐요: C-B3, `test/logs/browser-plaintext-F5.txt`.)
 - I1의 확정 전제(인덱서는 확정된 블록만 넣음): 인덱서 코드 읽기로만 확인(I1 "전제").
@@ -4166,3 +4169,24 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **왜:** 한 번 부르고 바로 끝나는 일은 0.1초 뒤에 적는 것을 늘 놓쳐서, 실행할 때마다 `already-done`을 듣고 그 요청을 영영 못 보냈어요. 오류로 끝난 프로그램은 결과를 썼는지 알 수 없으니 한 번은 멈춰요. 멈췄다는 답까지 세지 않으면 다시 영영 멈춰요.
 - **지키는 곳:** `start/files.ts` `toldAtEnd`, `start/soon.ts` `afterwards`, `src/guard.ts` `toldBefore`. **검사:** `exits.unit.ts`(호출, 비공개 상태 없는 호출, 묶음, 배포, 단계; 실행마다 진짜 프로세스); 변이 BD4–BD7.
 - **남은 틈:** 결과를 받고 그것을 저장하는 도중에 앱이 스스로 `process.exit(0)`을 부르면 들은 것으로 세요. 같은 일이 다시 배달되는 프로그램은 `steps`를 쓰세요. 실행마다 강제로 죽으면 매번 멈춰요.
+
+### I730. 계약 주소의 표기 (새로, 0.2.0)
+
+- **형식:** 공개된 입구가 받은 주소가 앞뒤 빈칸과 `0x`를 떼고 64자리 16진수이면, 그 뒤로는 소문자 64자리 하나만 써요. 일지의 키, 잠금, 저장소, 백업, 요청의 이름, `row.request.contractAddress`가 모두 같은 글자예요. 주소가 아닌 것은 그대로 두고, 쓰는 자리가 틀렸다고 말해요.
+- **왜:** 원장과 midnight-js는 대문자 주소도 같은 계약으로 받아요. 비공개 상태도 하나예요. 그런데 일지의 키는 받은 글자 그대로 만들어서, 탭 하나가 대문자로 쓰면 자리와 잠금이 둘이 되고 같은 요청이 두 번 들어갔어요. 대문자로만 쓰는 앱은 누를 때마다 백업이 안 됐다고 들었어요.
+- **지키는 곳:** `src/core/hash.ts` `addressOf`와 `keyOf`, `src/guard.ts` `callTx`·`open`·`quiet`, `start/given.ts` `specNow`, `vault/vault.ts` `addrOf`, `start/once.ts`, `start/otheraccount.ts`, `start/older.ts`, `portable/export.ts`, `portable/import.ts`. **검사:** `address.unit.ts`(브라우저 길), `address.node.unit.ts`(Node), `found.json` F730; 변이 CZ1–CZ5, VF10.
+- **남은 틈:** 이 규칙 전의 후보가 대문자 키로 적은 일지는 찾지 않아요(0.2.0이 처음 공개하는 판이에요). 직접 만든 저장소가 주소를 스스로 견주면 그 비교는 앱의 몫이에요.
+
+### I731. 뒤로 돌린 시계 (새로, 0.2.0, 시작 길)
+
+- **형식:** 다른 탭이 같은 요청의 끝을 알렸고, 그 소식을 이 페이지가 처음 본 것이 누름보다 뒤임 ⇒ 그 사이에 시계가 뒤로 간 만큼을 더해서 견줘요(`알린 때 + 뒤로 간 만큼 ≥ 누른 때`이면 아무것도 안 나감). 누르기 전에 이미 본 소식은 시계와 상관없이 그 누름을 붙들지 않아요. 뒤로 간 만큼은 아무도 못 돌리는 시계(`performance.now()`)와 견줘서 알아요.
+- **왜:** I322는 두 탭의 누름과 알림을 벽시계로 견줘요. 그 사이에 시계를 뒤로 맞추면(시간 서버도 해요) 늦게 알린 것이 먼저 알린 것으로 보여서, 기다리던 누름이 새 거래를 보냈어요.
+- **지키는 곳:** `src/told.ts` `setBack`, `seen`, `since`. **검사:** `clockback.unit.ts`, `found.unit.ts` I731(심판), `found.json` F731; 변이 CZ6–CZ8, CZ13.
+- **남은 틈:** 시계를 뒤로 맞춘 뒤 페이지가 다시 보기 전에 기기가 그보다 오래 잠들면 뒤로 간 것이 가려져요. 이것과 다른 탭의 착지가 그 누름의 기다림 안에 모두 겹치면 두 번 나갈 수 있어요. 시계를 돌리기 전에 알린 소식을 이 페이지가 누른 뒤에야 처음 보면, 새 요청을 한 번 붙들 수 있어요(다시 누르면 나가요).
+
+### I732. 끊긴 연결의 번호 (새로, 0.2.0)
+
+- **형식:** 1010, 1011, 1014 같은 번호는 노드의 대답에 실려 왔을 때만 거절이에요: polkadot의 `RpcError`, 지갑 SDK의 `SubmissionError`가 `cause`로 든 것, 또는 풀이 하는 말(`Priority is too low` 등)이 함께 있는 오류. 닫힘 사건(`type: 'close'`, `wasClean`)이거나 끊긴 연결의 말이 있으면 아니에요. 모르면 거절이 아니에요.
+- **왜:** 1001, 1002, 1010, 1011, 1014, 1015는 WebSocket이 닫힐 때의 번호이기도 해요. 노드가 거래를 받은 뒤 연결이 끊겼는데 거절로 읽으면, 30초 뒤의 누름이 새 거래를 보내고(I110) 앞의 거래도 들어갈 수 있어요.
+- **지키는 곳:** `src/guard.ts` `isNodeRejection`, `fromPool`. **검사:** `noderefused.unit.ts` I732, `found.json` F732; 변이 CZ9–CZ12, X86.
+- **남은 틈:** 번호만 옮기고 이름과 말을 버리는 지갑의 진짜 거절은 이제 거절로 안 보여요. 그 요청은 유효 시간 + 여유까지 기다려요(두 번 보내지 않는 쪽).

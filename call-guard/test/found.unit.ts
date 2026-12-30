@@ -50,4 +50,16 @@ for (const [rule, name, code] of [['I711', 'F711', 'did-not-land'], ['I712', 'F7
   teller.said = function (...a: any[]) { if (a[4] && a[2].code === code && !asked) { asked = true; ask(a); } return said.apply(this, a); }; const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it');
   console.log(`ok ${rule} ${name}: true and let pass; what is not so is seen`);
 }
+// I730, I731: "the backup could not be saved" with nothing wrong at all, and "the earlier request is over, press again" about the very request that another tab was told went in: false. The same words where they are true pass
+if (!only || only === 'I731') {
+  const teller: any = new Teller(FOUND.F731), said = teller.said, { w } = teller, { otherTabDone, textOf } = await import('../start/advice.ts'), want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I731 ${what}`); } }; let asked = false;
+  const wrongs = (f: () => void) => { const n = w.bad.length, { length } = w.log; f(); w.log.length = length; return w.bad.splice(n).length; };
+  teller.said = function (...a: any[]) {
+    const [tab, what, advice, , row] = a; if (row && tab.n === 1 && advice.code === 'saved' && !asked) {
+      asked = true; const over = otherTabDone({ lang: 'en' } as any, false), say = () => wrongs(() => said.call(teller, tab, what, over, undefined, row)), x = teller.wishes.get('w1'), { told } = x, p = w.presses.find((y: any) => y.tab.n === 0 && y.wish === 'w1');
+      want(say() === 1, 'it went in from the other tab, and "press again" passes'); x.told = undefined; want(say() === 0, 'nobody was told yet'); x.told = told; const by = p.tab; p.tab = tab; want(say() === 0, 'it was this tab itself'); p.tab = by;
+      const first = () => wrongs(() => said.call(teller, tab, 'call', { code: 'backup-first', text: textOf('backup-first', 'en') })), seen = [...w.seen]; want(first() === 0, 'something was wrong'); w.seen.clear(); want(first() === 1, 'nothing was wrong, and the backup "could not be saved" passes'); for (const f of seen) w.seen.add(f);
+    }
+    return said.apply(this, a); }; const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I730, I731: what is not so is seen, and what is so passes');
+}
 process.exit(bad ? 1 : 0);

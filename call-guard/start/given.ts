@@ -3,6 +3,7 @@
 // options, where a mistake is the developer's and is thrown before any person sees the page.
 import type { PatchState } from '../src/browser.ts';
 import { asPressed, badRequestId } from '../src/core/request.ts';
+import { addressOf } from '../src/core/hash.ts';
 
 /** What one request takes beside its arguments. Keys: hex or the wallet's own (bech32m) form. */
 export interface CallTxOptions {
@@ -44,6 +45,7 @@ export function specNow<T extends object>(spec: T): T {
   if (typeof spec !== 'object' || spec === null) return spec;
   const out = { ...spec } as Record<string, unknown>;
   for (const k of ['args', 'initialPrivateState', 'signingKey', 'additionalCoinEncPublicKeyMappings', 'once', 'circuitIds', 'outputs']) if (k in out) out[k] = asPressed(out[k]);
+  if ('contractAddress' in out) out.contractAddress = addressOf(out.contractAddress); // I730
   if (typeof out.providers === 'object' && out.providers !== null) out.providers = { ...out.providers };
   return out as T;
 }

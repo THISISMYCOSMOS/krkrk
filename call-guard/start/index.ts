@@ -28,6 +28,7 @@ import { behindOf, timed } from '../src/core/time.ts';
 import { again, listAll } from '../src/core/again.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { asPressed, otherInput, requestOf, sameRequest } from '../src/core/request.ts';
+import { addressOf } from '../src/core/hash.ts';
 import { overlay } from '../src/core/overlay.ts';
 import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
@@ -1016,7 +1017,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** I675, I681: how often in a row an indexer turned this app away (401, 403), for each contract; one join that went through ends it. */
   const turned = new Map<string, { n: number; at: number }>();
   const counted = async <T extends JoinResult<any>>(spec: JoinSpec, joining: Promise<T>): Promise<T> => {
-    const at = JSON.stringify([String(spec?.contractAddress).toLowerCase(), spec?.privateStateId]), began = performance.now(), j = await joining, last = turned.get(at);
+    const at = JSON.stringify([String(addressOf(spec?.contractAddress)).toLowerCase(), spec?.privateStateId]), began = performance.now(), j = await joining, last = turned.get(at);
     const n = j.ok || !turnedAway(j.error) ? 0 : !last ? 1 : began < last.at ? last.n /* (at once with the one before it: the same trouble) */ : last.n + 1;
     if (!n) turned.delete(at); else if (n !== last?.n) turned.set(at, { n, at: performance.now() }); return n >= 3 && !j.ok && j.advice.code === 'network-down' ? { ...j, advice: show('app-config') } : j;
   };
@@ -1145,7 +1146,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const j = await fitted(spec) ?? await emptied(spec, await attach(spec)); return j.ok || !made ? j : { ...j, advice: newStored(j.advice, ctx) }; // I354
     },
     async replaceAuthority(given) {
-      const its = `key ${String(given?.contractAddress).toLowerCase()}`, at = others.begin(its, its), spec = specNow(given), left = connect.press(); try {
+      const spec = specNow(given), its = `key ${String(spec?.contractAddress).toLowerCase()}`, at = others.begin(its, its), left = connect.press(); try {
         return await waiting_(`authority:${String(spec?.contractAddress).toLowerCase()}`, undefined, async (w) => {
           let how: Parameters<Begun['end']>[0]; try {
             const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) { how = 'away'; return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() }; }

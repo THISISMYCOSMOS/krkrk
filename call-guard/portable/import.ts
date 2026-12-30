@@ -16,6 +16,7 @@
 import { again, listAll } from '../src/core/again.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { addressOf } from '../src/core/hash.ts';
 import { H, ADDRESS, FINGERPRINT, endedHere, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
@@ -243,7 +244,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
   // N3 (가): the target contracts, as contract addresses (lower case, no 0x); anything else is the app's mistake
   let allowed: Set<string> | null = null;
   if (ctx.contracts !== undefined) {
-    const list = Array.isArray(ctx.contracts) ? ctx.contracts.map((a) => typeof a === 'string' ? a.toLowerCase().replace(/^0x/, '') : '') : null;
+    const list = Array.isArray(ctx.contracts) ? ctx.contracts.map((a) => typeof a === 'string' ? addressOf(a).toLowerCase().replace(/^0x/, '') : '') : null;
     if (!list || list.some((a) => !ADDRESS.test(a))) throw new PortableConfigError('ctx.contracts must be a list of contract addresses (64 hex digits); nothing was judged');
     allowed = new Set(list);
   }

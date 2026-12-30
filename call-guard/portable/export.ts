@@ -3,6 +3,7 @@
 // (official.ts); the payload checked as an import would (2.2.2) and sealed.
 import { again, listAll } from '../src/core/again.ts';
 import { JournalUnreadableError, keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
+import { addressOf } from '../src/core/hash.ts';
 import { otherScope } from '../src/core/decide.ts';
 import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type Carried, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
@@ -131,7 +132,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   let targets: Array<{ contractAddress: string; privateStateId: string; key: string; chosen: boolean }>;
   if (o.keys) {
     targets = o.keys.map((k) => {
-      const a = typeof k?.contractAddress === 'string' ? k.contractAddress.toLowerCase() : '';
+      const a = typeof k?.contractAddress === 'string' ? addressOf(k.contractAddress).toLowerCase() : '';
       if (!ADDRESS.test(a) || typeof k.privateStateId !== 'string' || !k.privateStateId) throw new BackupExportError('a chosen key is not { contractAddress, privateStateId }');
       return { contractAddress: a, privateStateId: k.privateStateId, key: keyOf(a, k.privateStateId, scope), chosen: true };
     });

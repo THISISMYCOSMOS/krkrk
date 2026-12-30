@@ -2,13 +2,13 @@
 // somebody else's account. But whoever comes back with another wallet read "this device holds no private data": not so. Said now: that there is some, under another account, and to connect that one. Not whose, not how
 // many, not since when: whoever sits at this device with a wallet of their own learns no more than that.
 // midnight-js keeps every account in one database, in a part whose name ends with a hash of the account, and the names of the rows are not sealed ("!<part>!<contract>:<private state id>"): no value is read.
-import { sha256hex } from '../src/core/hash.ts';
+import { addressOf, sha256hex } from '../src/core/hash.ts';
 import { rowsOf } from './older.ts';
 import type { OldAt } from './older.ts';
 
 const partOf = (accountId: string) => `:${sha256hex(accountId).slice(0, 32)}`;
 export const underOther = (rows: readonly string[] | null, at: OldAt, accountId: string): boolean => {
-  const slot = `${at.contractAddress.toLowerCase().replace(/^0x/, '')}:${at.privateStateId}`, mine = partOf(accountId);
+  const slot = `${addressOf(at.contractAddress).toLowerCase().replace(/^0x/, '')}:${at.privateStateId}`, mine = partOf(accountId);
   return !!rows?.some((k) => { const m = /^!([^!]+)!([^]*)$/.exec(k); return !!m && !m[1].endsWith(mine) && m[2].replace(/^0x/, '') === slot; });
 };
 /**

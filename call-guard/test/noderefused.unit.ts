@@ -71,6 +71,25 @@ for (const e of [await reject(Object.assign(new Error('x'), { code: 1013 })), aw
 { const loop: any = new Error('a'); loop.cause = loop; assert.equal(isNodeRejection(loop), false); }
 ok('read off what the wallet SDK really rejects with; 1012, 1013, lost connections and loops are not a refusal');
 
+// ---- I732: 1001, 1002, 1010, 1011, 1014 and 1015 are close codes of a WebSocket too. The number alone is no word of the node
+const { default: RpcError } = await import('@polkadot/rpc-provider/coder/error'), CODES = [1001, 1002, 1010, 1011, 1014, 1015, 1016, 1018, 1019, 1020, 1021]; class CloseEvent { type = 'close'; get code() { return this.is; } get wasClean() { return false; } reason: string; is: number; constructor(is: number, reason = '') { this.is = is; this.reason = reason; } }
+const CLOSED: Record<string, (n: number) => unknown> = {
+  'a close event': (n) => new CloseEvent(n), 'a close event with a reason': (n) => new CloseEvent(n, 'Invalid Transaction'), 'its fields copied': (n) => ({ code: n, reason: '', wasClean: true }), 'only code and reason': (n) => ({ code: n, reason: 'going away' }), 'the number alone': (n) => ({ code: n }), 'an error with the number': (n) => Object.assign(new Error('Internal Error'), { code: n }),
+  'an error with words of transport': (n) => Object.assign(new Error('WebSocket disconnected'), { code: n }), 'the number in the words': (n) => Object.assign(new Error(`connection closed: ${n}: Mandatory extension`), { code: n }), 'the words of the socket': (n) => new Error(`${n}: Missing Extension`),
+  'as a cause': (n) => new Error('submit failed', { cause: new CloseEvent(n) }), 'under the tag of the SDK': (n) => bare(new CloseEvent(n)), 'under the tag of the SDK, as an error': (n) => bare(Object.assign(new Error('WebSocket is not connected'), { code: n })), 'one that calls itself RpcError': (n) => new RpcError(`${n}: disconnected from ws://node`, n),
+};
+for (const [what, f] of Object.entries(CLOSED)) for (const n of CODES) assert.equal(isNodeRejection(f(n)), false, `${what}, ${n}`);
+for (const n of CODES) { // what the node does say
+  for (const [what, e] of [['polkadot', new RpcError(`${n}: some words of the pool`, n)], ['the wallet SDK', bare(new RpcError(`${n}: x`, n))], ['run by effect', await reject(new RpcError(`${n}: x`, n))], ['the cause that the SDK reads itself', bare(Object.assign(new Error('x'), { code: n }))]] as const) assert.equal(isNodeRejection(e), true, `${what}, ${n}`);
+}
+for (const [n, m] of [[1001, 'Extrinsic has invalid format: Codec error'], [1002, 'Verification Error: Runtime error'], [1010, 'Invalid Transaction'], [1011, 'Unknown Transaction Validity'], [1014, 'Priority is too low: (1 vs 1)'], [1015, 'Cycle Detected'], [1016, 'Immediately Dropped']] as const) for (const e of [{ code: n, message: m }, Object.assign(new Error(`${n}: ${m}`), { code: n })]) assert.equal(isNodeRejection(e), true, m); // a JSON-RPC error as an app without polkadot has it, or a bundle that took the class its name
+for (const [what, f] of Object.entries(CLOSED)) for (const code of [1001, 1011]) for (const psid of ['p', '']) {
+  const w = world(), g = w.guard({ refusedSettleMs: 30_000, pollMs: 500 }); w.wallet = 'node'; w.says = () => f(code); const { e } = await g.press(['yes'], 'vote', psid), [x] = await w.entries(); assert.deepEqual([x.refused, x.refusedBy, adviceForError(e, ctx).advice.code], [undefined, undefined, 'checking'], what);
+  w.wallet = 'ok'; const { e: again } = await g.press(['yes'], 'vote', psid); assert.ok(again instanceof PendingCallError || again instanceof CallNotStoredError, `${what}: ${again}`); assert.equal(new Set(w.ids()).size, 1, `${what}: no new transaction beside one that the node may have`); // (the same bytes may go again: they are in a block once)
+  w.chain.add(w.ids()[0]); await g.reconcile(); assert.deepEqual([w.books(), await w.entries()], [[1, psid ? 1 : 0], []], what);
+}
+ok('I732: a connection that closes with one of these numbers is no refusal: the request waits for the chain, and no second transaction goes; the node, polkadot and the wallet SDK are read as before');
+
 for (const [what, err] of Object.entries(SAYS)) for (const [args, same] of [[['yes'], true], [['no'], false]] as const) for (const where of ['the same tab', 'after a reload']) {
   const w = world(); const g = w.guard({ refusedSettleMs: 30_000, pollMs: 500 }); w.wallet = 'node'; w.says = () => err;
   const { e } = await g.press(); const x = (await w.j.get(K))!;

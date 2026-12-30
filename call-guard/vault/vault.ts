@@ -14,6 +14,7 @@ import superjson from 'superjson';
 import { Level } from 'level';
 import { InvalidArgumentError } from '@midnightntwrk/midnight-js-protocol/errors';
 import { keyOf, indexerChain, type ChainReader } from '../src/browser.ts';
+import { addressOf } from '../src/core/hash.ts';
 import { graphqlError, httpError } from '../src/chain/schema.ts';
 import { again } from '../src/core/again.ts';
 import { inTime } from '../src/core/opening.ts';
@@ -460,7 +461,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
 
   // ---- slots: a state key (contract, id) or a signing key (contract).
   const addrOf = (a: string) => {
-    const v = lvl.forContract(a);                         // Level's own check (InvalidArgumentError), lower-cases
+    const v = lvl.forContract(addressOf(a));              // (I730) Level's own check (InvalidArgumentError)
     if (v.contractAddress === META) throw new InvalidArgumentError('call-guard vault: the META address (32 zero bytes) is reserved for vault meta');
     return v.contractAddress;
   };

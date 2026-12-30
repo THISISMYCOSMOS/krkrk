@@ -1,7 +1,7 @@
 // call-guard/start: data that a version before 0.2.0 left on this device (INVARIANTS I331). Its stores have other names (one set for every network: `<name>-call-guard`), so nothing here would open them, and a
 // person who has used the app for months would read "this device holds no data" and "join as new". So the start looks for these names, opens none of them, and stops with a sentence until the person decides.
 // Whose they are is not asked (the account stands in no name): one more account on the same browser is asked as well, once.
-import { keyOf } from '../src/core/hash.ts';
+import { addressOf, keyOf, sha256hex } from '../src/core/hash.ts';
 import { lockKeyOf } from '../src/core/types.ts';
 import { inTime } from '../src/core/opening.ts';
 import { baseOf } from './aside.ts';
@@ -55,7 +55,7 @@ export class OldStoreError extends Error {
  * may be this contract's under a scope of the app, so nobody can say.
  */
 export function rowsSay(rows: readonly string[] | null, at: OldAt): 'none' | 'here' | 'unsure' {
-  if (!rows) return 'unsure'; const address = at.contractAddress.toLowerCase().replace(/^0x/, ''), id = at.privateStateId, slots = id === undefined ? [] : [keyOf(at.contractAddress, id), keyOf(address, id)]; let unsure = false;
+  if (!rows) return 'unsure'; const address = addressOf(at.contractAddress).toLowerCase().replace(/^0x/, ''), id = at.privateStateId, slots = id === undefined ? [] : [at.contractAddress, address, address.toUpperCase()].map((a) => sha256hex(`${a}\0${id}`)) /* (a guard before I730 named it by the address as it was given) */; let unsure = false;
   for (const k of rows) {
     if (NO_DATA.test(k)) continue; const m = /^!([^!]+)!([^]*)$/.exec(k);
     if (!m) { if (slots.includes(lockKeyOf(k.replace(/#id$/, '')))) return 'here'; unsure = true; continue; }

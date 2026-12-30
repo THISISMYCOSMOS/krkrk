@@ -219,7 +219,7 @@ export class World {
     if (this.chain.taken(x)) { this.hit('node-coin', tab); (x as any).no ??= now(); throw NODE['node-1010'](); }
     const slow = this.take('pool-slow', tab); if (this.take('pool-drop', tab)) { if (x.ready === undefined) x.dropped = true; } else x.dropped = false; if (this.take('land-fail', tab)) x.fate ??= 'FAILURE'; if (this.take('land-part', tab)) x.fate ??= 'PARTIAL_SUCCESS';
     this.chain.relay(x, 400 + (slow?.x ?? 0)); await tab.step('answered');
-    if (this.take('relay-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('relay-lost', tab)) throw api('Disconnected', 'the connection was lost'); if (this.take('node-1013', tab)) throw NODE['node-1013'](); if (this.take('relay-error', tab)) throw new Error('Transaction submission failed');
+    if (this.take('relay-reject', tab)) throw api('Rejected', 'User rejected'); if (this.take('relay-lost', tab)) throw api('Disconnected', 'the connection was lost'); if (this.take('node-1013', tab)) throw NODE['node-1013'](); if (this.take('relay-error', tab)) throw new Error('Transaction submission failed'); if (this.take('relay-1011', tab)) throw Object.assign(new Error('Internal Error'), { code: 1011 }) /* I732: what the socket closed with, passed on as it is */;
     if (this.take('relay-never', tab)) await never(); const late = this.take('relay-late', tab); await wait(300 + (late?.x ?? 0)); if (tab.dead) return never(); return id;
   }
   /** I35, I460: what goes for the first time was not made without one of this device that is on the chain by now for all to see. Asked where nothing but the wallet, the node and the pool went wrong, and not of a server that sends by itself. */

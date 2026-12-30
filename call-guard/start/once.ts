@@ -6,6 +6,7 @@
 //   - An unreadable ledger says nothing: the request goes (null, never "done"), because the contract refuses a second one anyway.
 //   - After a failed call the ledger is read again. What the circuit's assert said is never read: only the ledger says "done".
 //   - The whole contract state is read, by address: the indexer never learns which id was asked for.
+import { addressOf } from '../src/core/hash.ts';
 import { InvariantError, RefusedCallLandedError, PendingCallError, CallNotStoredError, NotSentError, wasRefused, type Sdk, type SettleResult } from '../src/browser.ts';
 
 /** What a circuit gives once(): the 32 random bytes this person has on every device, and the name of the request. */
@@ -42,7 +43,7 @@ export async function onceId(contractAddress: string, { secret, name }: OnceRequ
   bytes(secret, 'the secret');
   if (secret.every((x) => x === 0)) throw new OnceConfigError('the secret is all zeros, not random bytes');
   const n = typeof name === 'string' ? pad(name) : bytes(name, 'a name that is not text');
-  if (!/^[0-9a-f]{64}$/i.test(contractAddress)) throw new OnceConfigError('contractAddress is not 64 hex digits');
+  contractAddress = addressOf(contractAddress); if (!/^[0-9a-f]{64}$/.test(contractAddress)) throw new OnceConfigError('contractAddress is not 64 hex digits');
   const r = await runtime();
   return r.persistentHash(new r.CompactTypeVector(4, new r.CompactTypeBytes(32)), [pad('call-guard:once:v1'), Uint8Array.from(contractAddress.match(/../g)!, (x) => parseInt(x, 16)), secret, n]);
 }
@@ -68,7 +69,7 @@ export function createOnce(d: Deps) {
   const specs = new Map<string, OnceSpec>();
   /** Presses that were told 'done-elsewhere' while their transaction is still open (it can only fail now): entry id -> has no private state (plain), and the id on the ledger it stands for. */
   const lost = new Map<string, { plain: boolean; id: string }>();
-  const nameOf = (c: { contractAddress: string; privateStateId?: string }) => JSON.stringify([c.contractAddress.toLowerCase(), c.privateStateId ?? null]);
+  const nameOf = (c: { contractAddress: string; privateStateId?: string }) => JSON.stringify([addressOf(c.contractAddress).toLowerCase(), c.privateStateId ?? null]);
   const requestOf = (c: Call) => { const s = specs.get(nameOf(c)); return s && Object.hasOwn(s.circuits, c.circuitId) ? { s, of: s.circuits[c.circuitId] } : undefined; };
 
   async function idOf(c: Call, of: OnceSpec['circuits'][string], privateState: unknown): Promise<Uint8Array> {

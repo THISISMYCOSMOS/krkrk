@@ -52,7 +52,7 @@ const MUTATIONS: Mutation[] = [
   one('VF7', 'I675', 'first-read.unit I675', "열쇠가 틀린 서버를 끝없이 다시 물음", X,
     "return n >= 3 && !j.ok", "return false && !j.ok"),
   one('VF10', 'I681', 'first-read.unit I675', "계약 여럿의 403을 한 줄로 셈", X,
-    "const at = JSON.stringify([String(spec?.contractAddress).toLowerCase(), spec?.privateStateId]), began", "const at = '', began"),
+    "const at = JSON.stringify([String(addressOf(spec?.contractAddress)).toLowerCase(), spec?.privateStateId]), began", "const at = '', began"),
   one('VF11', 'I681', 'first-read.unit I675', "붙은 뒤에도 앞의 403을 셈", X,
     "if (!n) turned.delete(at); else if", "if (!n) return j; else if"),
   one('VF13', 'I681', 'first-read.unit I675', "동시에 건 셋을 세 번 잇달아로 셈", X,

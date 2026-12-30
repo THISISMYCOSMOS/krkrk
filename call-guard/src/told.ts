@@ -4,10 +4,10 @@
 import type { JournalEntry } from './core/types.ts';
 
 /**
- * When a press began: n among what happened on this page; at for the other pages of this device (epoch ms, one clock). From ./start it is when the wish began, which can be an
+ * When a press began: n among what happened on this page; at for the other pages of this device (epoch ms, one clock, which can be set: I731); back: by how much this page had seen it set back by then. From ./start it is when the wish began, which can be an
  * earlier press that was turned away (I352); now: when this one did (I372).
  */
-export interface Press { n: number; at: number; now?: number; /** @internal ./start (I343) */ waits?: PressWaits }
+export interface Press { n: number; at: number; back?: number; now?: number; /** @internal ./start (I343) */ waits?: PressWaits }
 /** I343: whoever waited with this press until the guard has a row of its own for it. take(): the guard goes on with it now; gives how long it waited (ms), or throws CallCancelledError when it was stopped meanwhile. */
 export interface PressWaits { take(): number }
 export interface ToldRow { page: string; at: number; e: Told }
@@ -19,10 +19,20 @@ export type ToldLog = ReturnType<typeof toldLog>;
 /** Rows that are kept: a press outlives no more than this many landings of others. */
 export const TOLD_ROWS = 64;
 
+/**
+ * I731: by how much (ms) the clock of the device has been set back since this page began, as far as this page looked (at every press and every look at what others told): it is held against the clock that nobody sets.
+ * Below 20 ms it is no more than how finely a browser tells the time. One that goes on by itself while the other stands still (a device asleep) is not set back.
+ */
+export function setBack(wall = () => Date.now(), mono = () => performance.now()) {
+  let off = wall() - mono(), back = 0;
+  return (): number => { const now = wall() - mono(); if (off - now > 20) { back += off - now; off = now; } else off = Math.max(off, now); return back; };
+}
+
 /** before: what the store held when this page began: all of it was told before anybody pressed here, whatever the clocks say. */
 export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
-  const older = new Set(before.map((r) => r.e.id)), page = globalThis.crypto.randomUUID(), told = new Map<string, Press>(), here: Told[] = [], put = new Set<string>(); let n = 0;
-  const now = (): Press => ({ n: ++n, at: Date.now() });
+  const older = new Set(before.map((r) => r.e.id)), page = globalThis.crypto.randomUUID(), told = new Map<string, Press>(), here: Told[] = [], put = new Set<string>(), back = setBack(); let n = 0;
+  const seen = new Map<string, number>(); // I731: when this page first saw the row of another one: whoever presses after that presses after it was told, whatever the clock says
+  const now = (): Press => ({ n: ++n, at: Date.now(), back: back() });
   const its = (id: string) => told.get(id);
   return {
     /** A press begins: before anything is waited for. */
@@ -43,7 +53,9 @@ export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
     /** What landed and was told only after that press had begun, the newest first. */
     async since(p: Press, which: (e: JournalEntry) => boolean): Promise<Told[]> {
       const mine = here.filter((e) => !((its(e.id)?.n ?? Infinity) <= p.n) && which(e));
-      const other = ((await store?.read()) ?? []).filter((r) => r.page !== page && !older.has(r.e.id) && r.at >= p.at && !here.some((e) => e.id === r.e.id) && which(r.e)).map((r) => r.e);
+      const rows = ((await store?.read()) ?? []).filter((r) => r.page !== page && !older.has(r.e.id)), was = back() - (p.back ?? 0);
+      for (const { e } of rows) if (!seen.has(e.id)) { seen.set(e.id, ++n); if (seen.size > 4 * TOLD_ROWS) seen.delete(seen.keys().next().value!); }
+      const other = rows.filter((r) => seen.get(r.e.id)! > p.n && r.at + was >= p.at && !here.some((e) => e.id === r.e.id) && which(r.e)).map((r) => r.e);
       return [...mine, ...other].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     },
   };

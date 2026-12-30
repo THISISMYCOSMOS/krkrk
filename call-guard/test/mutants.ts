@@ -467,7 +467,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X85', name: "REPORT §1: 착지 안 보인 거절 호출을 옆으로 옮기지 않고 지움 (TTL 전에 늦게 착지하면 아무도 안 봄)", inv: 'I35/I1', patches: [
     { file: G, from: '    if (!(await journal.create(side))) {\n      const there = await journal.get(side.key);', to: '    if (false) {\n      const there = await journal.get(side.key);' }] },
   { id: 'X86', name: 'REPORT §1: "Invalid Transaction"·"1010:" 이 아닌 1010(시간 초과 1010 ms)도 노드 거절로 읽음 (오류가 "노드가 거절"이라고 잘못 말함)', inv: 'I35/I1', patches: [
-    { file: G, from: "    if (/Invalid Transaction|(?:^|[\\s([\"'`])1010\\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m)) return true;", to: '    if (/Invalid Transaction|1010/i.test(m)) return true;' }] },
+    { file: G, from: "    if (/Invalid Transaction|(?:^|[\\s([\"'`])1010\\s*:/i.test(m) && !TRANSPORT.test(m)) return true;", to: '    if (/Invalid Transaction|1010/i.test(m)) return true;' }] },
   { id: 'X87', name: 'T3-RESULT: 일지에 적은 바이트를 TTL 전에 다시 보내지 않음 (끊긴 호출이 앱이 짜지 않으면 착지 못 함)', inv: 'I47', patches: [
     { file: G, from: "    if (typeof bytes !== 'string' || !bytes || (e.refused && !back) ||", to: "    if (true || typeof bytes !== 'string' || !bytes || (e.refused && !back) ||" }] },
   { id: 'X88', name: 'T3-RESULT: 지갑이 거절한 호출도 다시 보냄 (사람이 거절한 거래를 몰래 보냄)', inv: 'I47/I35', patches: [

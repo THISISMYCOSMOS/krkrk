@@ -40,10 +40,17 @@ export function sha256hex(text: string): string {
 }
 
 /**
+ * I730: one contract, one spelling: 64 hex digits in lower case, without 0x and white space. The ledger and midnight-js take capitals as well, and the private state under them is one: two spellings
+ * would be two slots, two locks and two requests. Every public entrance takes the address through here. What is no address stays as it is: whoever uses it says so.
+ */
+export const addressOf = <T>(x: T): T => { const hex = typeof x === 'string' ? /^\s*(?:0x)?([0-9a-f]{64})\s*$/i.exec(x) : null; return (hex ? hex[1].toLowerCase() : x) as T; };
+
+/**
  * Journal key. Without scope: sha256(contract \0 psid). With scope (I27, the
  * account): sha256(scope \0 contract \0 psid), so two accounts sharing one journal store never share a slot.
  */
-export const keyOf = (contractAddress: string, privateStateId: string, scope?: string): string =>
+export const keyOf = (address: string, privateStateId: string, scope?: string): string => keyFor(addressOf(address), privateStateId, scope);
+const keyFor = (contractAddress: string, privateStateId: string, scope?: string): string =>
   sha256hex(scope === undefined ? `${contractAddress}\u0000${privateStateId}` : `${scope}\u0000${contractAddress}\u0000${privateStateId}`);
 /**
  * Fingerprint of a private state: SHA-256 of its canonical text (object keys sorted, bigint and bytes tagged as in the

@@ -6,7 +6,7 @@
 //   - a new key per entry: two entries (or two devices) never show that their requests were equal;
 //   - what it does not hide: whoever can open the entry can try guesses against it (a yes / no is guessed at once). The same
 //     person reads the call's private state and its transaction there, and all of it is encrypted by the journal store.
-import { sha256hex } from './hash.ts';
+import { addressOf, sha256hex } from './hash.ts';
 import { toHex } from './codec.ts';
 
 class NoText extends Error {}
@@ -100,7 +100,7 @@ export const badRequestId = (x: unknown): string | null => (x === undefined || (
  * cannot be told apart): one slot for the circuit. For JournalStore.tag(), never journaled or shown.
  */
 export const slotText = (scope: string | undefined, contractAddress: string, r: Request, perRequest: boolean): string =>
-  `call-guard request ${JSON.stringify([scope ?? null, contractAddress.toLowerCase(), r.circuitId, perRequest ? r.text : null])}`;
+  `call-guard request ${JSON.stringify([scope ?? null, addressOf(contractAddress).toLowerCase(), r.circuitId, perRequest ? r.text : null])}`;
 const mac = (key: string, t: string) => sha256hex(`${key}${sha256hex(`${key}${t}`)}`);
 /** JournalEntry.req for a new entry; undefined when there is no text. I640: a request with a name has a third part, the same of its arguments: they say nothing about which request it is, only whether what went is what was put in now. */
 export function fingerprint(r: Request): string | undefined {

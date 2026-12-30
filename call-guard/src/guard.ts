@@ -5,7 +5,7 @@
 // The decisions themselves live in core/decide.ts (pure); this file gathers observations and carries out actions.
 // No node: or browser APIs here: the Node (index.ts) and browser (browser.ts) entry points inject journal and liveness.
 import { stateless, type JournalEntry, type JournalStore, type Liveness, type EntryInfo, type SettleReason, entryInfo, JournalUnreadableError, BUSY, sideKey, lockKeyOf, callLockOf, goLockOf, isSideKey, isLandedMark, isUntoldMark, wasTaken, neverEntered, bytesUntil } from './core/types.ts';
-import { keyOf, stateHash, sha256hex } from './core/hash.ts';
+import { addressOf, keyOf, stateHash, sha256hex } from './core/hash.ts';
 import { assertJournalable, canonical, JournalValueError, encode, decode, toHex, fromHex } from './core/codec.ts';
 import { JournalNotReadError, listAll } from './core/again.ts';
 import { NotSentError, wasNotSent, wasRefused, markRefused, isDamaged, causesOf } from './core/errors.ts';
@@ -663,15 +663,15 @@ export type ScopeWhen = 'start' | 'wallet' | 'hand-over' | 'store';
  * The node said the tx is invalid: it was not accepted and never will be. Transport errors are NOT this. REPORT §1
  * (2026-12-22): a bare 1010 anywhere in the text was read as the node's code ("request timed out after 1010 ms"). Now only
  * "Invalid Transaction" or 1010 as the code ("1010: ..."), and never with a transport word in the text.
- * It only words the error (CallNotStoredError.detail): a 1010 is no proof that the call did not land. The node answers
- * 1010 (Custom error: 244) for the copy of a tx that is already in a block (ACCEPTANCE-RC3 #4), so the entry is kept and
- * settled from the chain like after any submit error.
+ * A 1010 is no proof that the call did not land: the node answers 1010 (Custom error: 244) for the copy of a tx that is already in a block
+ * (ACCEPTANCE-RC3 #4), so the entry is always kept. But it decides more than the words of the error (I110): after a refusal of its first hand-over
+ * the next press asks the chain for 30 s and then sends a NEW transaction, where any other submit error holds it until the TTL is over. So what is no refusal must not read as one (I732).
  */
 export const isNodeRejection = (e: any): boolean => {
-  for (const x of causesOf(e)) {
+  const all = causesOf(e); for (const x of all) {
     const m = typeof x === 'object' && x !== null ? String((x as any).message ?? '') : String(x);
-    if (/Invalid Transaction|(?:^|[\s(["'`])1010\s*:/i.test(m) && !/ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect/i.test(m)) return true;
-    if (POOL_REFUSALS.has((x as any)?.code) || POOL_DROPS.has((x as any)?._tag)) return true;
+    if (/Invalid Transaction|(?:^|[\s(["'`])1010\s*:/i.test(m) && !TRANSPORT.test(m)) return true;
+    if (POOL_REFUSALS.has((x as any)?.code) && fromPool(x, m, all) || POOL_DROPS.has((x as any)?._tag)) return true;
   }
   return false;
 };
@@ -682,6 +682,16 @@ export const isNodeRejection = (e: any): boolean => {
  * in the pool), 1040 (no reason), TransactionDroppedError (dropped for want of room: a peer may still include it).
  */
 const POOL_REFUSALS = new Set<unknown>([1001, 1002, 1010, 1011, 1014, 1015, 1016, 1018, 1019, 1020, 1021]);
+/** Words of a connection that broke: whatever number stands beside them, the node may have the bytes. */
+const TRANSPORT = /ECONN|ETIMEDOUT|socket|network|timed? ?out|timeout|disconnect|\bconnection\b|\bclosed?\b|\bclosing\b|going away|extension/i;
+/** What the author RPC says with these codes (polkadot-sdk, rpc-api/src/author/error.rs). */
+const POOL_SAYS = /invalid format|Verification Error|Invalid Transaction|Unknown Transaction Validity|Priority is too low|Cycle Detected|Immediately Dropped|not propagable|does not provide any tags|Invalid block ID|not accepting future transactions/i;
+/**
+ * I732: 1001, 1002, 1010, 1011, 1014 and 1015 are close codes of a WebSocket as well, and then nobody refused anything. So the number alone says nothing: it has to come in an answer of the node, which is polkadot's RpcError,
+ * the cause that the wallet SDK's SubmissionError names (where the SDK itself reads it), or an error with the pool's own words. Not known: the request waits, as after any lost connection.
+ */
+const fromPool = (x: any, said: string, all: unknown[]): boolean => x.type !== 'close' && !('wasClean' in x) && !TRANSPORT.test(`${said} ${typeof x.reason === 'string' ? x.reason : ''}`)
+  && (x.name === 'RpcError' || POOL_SAYS.test(said) || all.some((y: any) => y?._tag === 'SubmissionError' && y.cause === x));
 const POOL_DROPS = new Set<unknown>(['TransactionInvalidError', 'TransactionUsurpedError']);
 /**
  * I110: the node refused these bytes, and not because it has them already. Custom error 244 (IntentAlreadyExists) is what it
@@ -2244,7 +2254,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * providers (I233): zkConfigProvider and proofProvider of this contract, in the place of the guard's.
    */
   async function callTx({ pressed = log.press(), waits = pressed.waits, ...options }: CallOptions): Promise<CallResult> {
-    const contractAddress: string = options.contractAddress, psid = idOf(options, 'callTx');
+    const contractAddress: string = addressOf(options.contractAddress), psid = idOf(options, 'callTx'); options = { ...options, contractAddress }; // I730
     // midnight-js refuses a privateStateId that is there but undefined: left out for it too
     if (psid === '' && 'privateStateId' in options) { const { privateStateId: _none, ...rest } = options; options = rest; }
     let key: string;
@@ -2310,7 +2320,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   });
   /** @internal ./start (I234): fn under the lock of a private state, beside no call that builds on it. PendingCallError when another one has it for long. */
   async function quiet<T>(contractAddress: string, privateStateId: string, fn: (lock: StateLock) => Promise<T>): Promise<T> {
-    const key = await slotOf(contractAddress, privateStateId, { circuitId: '', text: null }, scope), r = await retake(key, async (held) => ({ v: await fn(stateLock(key, held, UNKNOWN_CALL)) }));
+    const key = await slotOf(addressOf(contractAddress), privateStateId, { circuitId: '', text: null }, scope), r = await retake(key, async (held) => ({ v: await fn(stateLock(key, held, UNKNOWN_CALL)) }));
     if (r === BUSY) throw new PendingCallError(UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab)');
     return r.v;
   }
@@ -3221,7 +3231,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function open(spec: OpenSpec): Promise<OpenRecord> {
     try {
       if (!spec || typeof spec !== 'object') throw new Error('call-guard: open(spec) needs { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState }');
-      const { contractAddress, circuitId } = spec, privateStateId = idOf(spec, 'open()'), none = privateStateId === '';
+      const { circuitId } = spec, contractAddress = addressOf(spec.contractAddress) /* I730 */, privateStateId = idOf(spec, 'open()'), none = privateStateId === '';
       if (none && ((spec.nextPrivateState ?? undefined) !== undefined || (spec.prevPrivateState ?? undefined) !== undefined || spec.prevHash !== undefined)) throw new PrivateStateIdMissingError(String(circuitId).slice(0, 40)); // I56
       for (const [k, v] of [['contractAddress', contractAddress], ['circuitId', circuitId]] as const) if (typeof v !== 'string' || !v) throw new Error(`call-guard: open() needs ${k} (a non-empty string); nothing journaled, do not submit`);
       const phase = spec.phase ?? 'submitting';
