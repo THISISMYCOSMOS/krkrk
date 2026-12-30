@@ -52,9 +52,14 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // what became of one that had to wait, or "nothing sent yet"
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // news of what was cut off last time
-const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+let voting = await cg.join(spec);                       // only opens the saved state
 if (!voting.ok) show(voting.advice.text);               // e.g. this device holds no private data
-else {
+while (!voting.ok && voting.advice.kind === 'auto') {   // no connection: once more every 5 seconds
+  await new Promise((r) => setTimeout(r, 5_000)); voting = await cg.join(spec);
+  if (!voting.ok && voting.advice.kind !== 'auto') show(voting.advice.text);
+}
+if (voting.ok) {
   sending = sendButton.disabled = true; show('Sending.');
   const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
   sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // while it is checked; onChange turns it on again

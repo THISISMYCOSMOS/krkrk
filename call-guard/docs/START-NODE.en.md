@@ -17,8 +17,13 @@ const cg = await startCallGuardNode({ providers, name: 'my-dapp', indexerUri: IN
 }).catch((e) => { log(e.advice?.text ?? String(e)); throw e; }); // it cannot start: the wallet is locked, the password is another one
 for (const r of cg.recovered) log(r.advice.text); // one sentence for each request that was cut off last time
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-const voting = process.argv.includes('--new') ? await cg.joinAsNew(spec, freshPrivateState()) : await cg.join(spec); // --new: the very first time only
-if (!voting.ok) { log(voting.advice.text); await cg.close(); throw new Error(voting.advice.code); }
+let voting = process.argv.includes('--new') ? await cg.joinAsNew(spec, freshPrivateState()) : await cg.join(spec); // --new: the very first time only
+if (!voting.ok) log(voting.advice.text);
+while (!voting.ok && voting.advice.kind === 'auto') {    // no connection: once more every 5 seconds until it is back
+  await new Promise((r) => setTimeout(r, 5_000)); voting = await cg.join(spec);
+  if (!voting.ok && voting.advice.kind !== 'auto') log(voting.advice.text);
+}
+if (!voting.ok) { await cg.close(); throw new Error(voting.advice.code); }
 const { contract } = voting;
 async function vote(choice: number) {
   const r = await contract.callTx.vote(choice);            // instead of submitCallTx. It does not throw
@@ -26,6 +31,8 @@ async function vote(choice: number) {
   return r;                                                // code that calls it again by itself: see "Code that tries again" below
 }
 ```
+
+Started while the network cannot be reached, it writes one sentence and waits until it is back. For a script that must not wait for ever, limit the rounds of the `while`. With `--new` and no connection it ends with nothing made: start it again.
 
 `providers` (your midnight-js providers as they are), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data) and `log` are the app's. Sentences come in Korean when this computer's language is Korean, else in English; give `lang: 'en'` (or `'ko'`) to fix it.
 

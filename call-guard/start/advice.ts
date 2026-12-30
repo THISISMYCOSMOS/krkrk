@@ -560,6 +560,16 @@ export const SAY = {
     ko: '이 브라우저에는 이 앱에 필요한 기능이 없어서 멈췄어요. 브라우저를 업데이트하거나 다른 브라우저에서 이 페이지를 열어 주세요.',
     en: 'This browser lacks something this app needs, so this was stopped. Please update the browser, or open this page in another one.',
   },
+  /** I630: 'network-down' for a join(): the app calls it again by itself. True whatever became of an earlier request. */
+  joinWaits: {
+    ko: '지금은 네트워크에 연결할 수 없어서 아직 시작하지 못했어요. 연결이 돌아오면 저절로 이어서 해요. 앞서 누른 요청이 있으면 다시 보내지 마세요.',
+    en: 'The network cannot be reached right now, so this page has not connected yet. It goes on by itself once the connection is back. If you made a request before, do not send it again.',
+  },
+  /** I631: 'network-down' for what is no request (a start, joinAsNew(), a backup, a restore): an earlier request may be on its way, so nothing is said to be unsent. */
+  downNow: {
+    ko: '지금은 네트워크에 연결할 수 없어서 멈췄어요. 인터넷 연결을 확인하고 다시 해 주세요. 앞서 누른 요청이 있으면 그 요청은 다시 보내지 마세요.',
+    en: 'The network cannot be reached right now, so this was stopped. Please check your internet connection and try again. If you made a request before, do not send that one again.',
+  },
   /** 'network-down' for a wallet that is not through with the chain yet. */
   walletSyncs: {
     ko: '지갑이 아직 네트워크와 맞추는 중이라 멈췄고, 아무것도 보내지 않았어요. 지갑의 동기화가 끝나면 다시 해 주세요.',
@@ -1383,9 +1393,14 @@ export function codeOfCause(err: unknown): AdviceCode | undefined { const why = 
 /** Texts that speak of "this request": not for a join, a start or a backup that failed. */
 const PRESS_ONLY = new Set<keyof typeof SAY>(['indexerDown', 'proverRefused', 'proverBusy']);
 const named = (text: string, e: unknown): string => { const n = nameOfError(e); return n === undefined ? text.replace(/ ?\([^()]*\{name\}\)/, '') : text.replaceAll('{name}', n); };
+/** I630: the chain, or a server of the app, cannot be reached: it passes by itself. Not a wallet that is still catching up. */
+const reached = (why: Why | 'again' | undefined): boolean => typeof why === 'object' && why.code === 'network-down' && why.say !== 'walletSyncs';
+/** I630: join() that could not reach the network: nothing for a person to do, the app calls join() again. */
+export const adviceForJoin = (err: unknown, c: AdviceContext): Advice => (reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
 /** What failed and is no request (start, join, a backup): its own recommendation, or `otherwise` with who to turn to if it happens again. */
 export function adviceForFailure(err: unknown, otherwise: AdviceCode, lang: Lang): Advice {
   const why = whyOf(err); if (why === undefined || why === 'again') return { kind: 'show', code: otherwise, text: why === 'again' || !['join-failed', 'start-failed', 'backup-failed', 'restore-unfinished'].includes(otherwise) ? textOf(otherwise, lang) : `${textOf(otherwise, lang)} ${named(NOTE.tellIfAgain[lang], err)}` };
+  if (reached(why)) return { kind: 'show', code: 'network-down', text: SAY.downNow[lang] };
   const code = why.code === 'app-bug' ? 'app-config' : why.code; return { kind: 'show', code, text: why.say && !PRESS_ONLY.has(why.say) ? SAY[why.say][lang] : textOf(code, lang) };
 }
 /** A settle that threw (SettleResult.fault): waiting for the chain will not end these; the others stay 'offline'. */

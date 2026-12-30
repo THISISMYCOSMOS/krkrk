@@ -23,9 +23,14 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onBackupNeeded: (need) => show(need.advice.text, onBackupButton), // without a backup the first request is not sent, and this sentence comes
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text);   // what became of one that had to wait
     sendButton.disabled = rs.some((r) => r.advice.kind === 'auto'); } });
-const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // only opens the saved state
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+let voting = await cg.join(spec);                       // only opens the saved state
 if (!voting.ok) show(voting.advice.text);               // e.g. this device holds no private data
-else {
+while (!voting.ok && voting.advice.kind === 'auto') {   // no connection: once more every 5 seconds
+  await new Promise((r) => setTimeout(r, 5_000)); voting = await cg.join(spec);
+  if (!voting.ok && voting.advice.kind !== 'auto') show(voting.advice.text);
+}
+if (voting.ok) {
   const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
   sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // off only while it is checked; onChange turns it on again
   if (!r.ok) show(r.advice.text);                       // one sentence for the person
@@ -115,7 +120,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `state-mismatch` | `join`: the stored state does not fit the contract on chain (`VaultStateMismatchError`) | `show` | – |
 | `wrong-contract` | no contract at that address, or it does not fit the app. After a refusal of the node, when the contract's verifier keys are not the ones of this page any more: "reload this page" (I246) | `show` | – |
 | `changed-elsewhere` | another tab has just changed the store (`VaultRaceError`), or another device goes on with the same backup (`backupStore`, or the chosen backup folder). For another tab there is no `first`: just make it again. Also a result of `takeOver`, `setUpBackup`, `continueWithout`, `forgetBackup`: show the sentence. `setUpBackup` and `continueWithout` go on when the same button is pressed once more. From `takeOver` it means that there is no backup to take: to go on with the data that is here, call `setUpBackup` (I555) | `show` | yes (`takeOver`) |
-| `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that | `show` | yes |
+| `network-down` | the network, wallet or proof server could not be reached before anything was sent. The sentence names the proof server or the indexer when it was that. From `join()` it is `auto`: call `join()` again every few seconds (I630) | `show` | yes |
 | `app-config` | the app is set up wrongly (`VaultConfigError` and the like); trying again changes nothing | `show` | no |
 | `recipient-key-missing` | the app gave no encryption key for the recipient of a shielded coin (`callTxWith()`). Nothing was sent, and it stays so until the key is given | `show` | no |
 | `signing-keys-off` | the vault keeps no signing keys (`VaultSigningKeysOffError`) | `show` | no |

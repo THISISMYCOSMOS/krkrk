@@ -12,9 +12,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import type { StartOptions, StartSession } from '../start/index.ts';
-import { Device, SPEC, memoryWorld, sent } from './deploy.fixture.ts';
+import { Device, SPEC, block, edit, memoryWorld, sent, type More } from './deploy.fixture.ts';
 import { Person } from './backup-first.fixture.ts';
-import { ADDR } from './start.fixture.ts';
+import { ADDR, fakeFind, type Hooks } from './start.fixture.ts';
+import { SAY } from '../start/advice.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), read = (f: string) => readFileSync(path.join(root, f), 'utf8');
 const IMPORT = "import { startCallGuard } from '@proof-kit/call-guard/start';\n";
@@ -36,11 +37,11 @@ let passed = 0; const ok = (what: string) => { passed++; console.log(`ok ${what}
 
 const Fn = Object.getPrototypeOf(async () => {}).constructor;
 /** A page made of the doc's code. */
-async function page(p: Person, d: Device, code: string, gives: string, given: Record<string, unknown> = {}) {
+async function page(p: Person, d: Device, code: string, gives: string, given: Record<string, unknown> = {}, o: { hooks?: Hooks; more?: More } = {}) {
   const said: string[] = [], notices: (string | undefined)[] = [], shown: string[] = [], files: File[] = [], asked: string[] = [], button = { disabled: false }, cancel: any = { hidden: true, onclick: null }; let s!: StartSession;
   const box: any = { hidden: true, p: {}, b: {}, button: {}, querySelector: (x: string) => box[x] };
   const names: Record<string, unknown> = {
-    startCallGuard: async (o: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = o; return s = await p.open(d, { store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, ...opts } as any }); },
+    startCallGuard: async (given: StartOptions) => { const { providers: _p, indexerUri: _i, name: _n, ...opts } = given; return s = await p.open(d, { ...o, store: false, opts: { onBackupNeeded: undefined, onBackup: undefined, ...opts } as any }); },
     providers: {}, wallet: undefined, INDEXER_GRAPHQL_URL: 'http://indexer.test', contractAddress: ADDR, compiledContract: SPEC.compiledContract, choice: 'yes', freshPrivateState: () => ({ votes: 0, secret: 'mine' }), refresh: async () => {}, sendButton: button, cancelButton: cancel,
     show: (x: string) => { said.push(x); }, backupNotice: (x?: string) => { notices.push(x); }, codeBox: box,
     prompt: (q: string) => { asked.push(q); const g = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)); return g < 0 || asked.length > 1 ? null : shown.at(-1)!.split('-')[g]; },
@@ -84,4 +85,39 @@ for (const f of shorts) {
   const io2 = gone(io), nd = new Device(io), empty = await page(p, nd, code, gives); assert.ok((await empty.s.restoreBackup(last.file, last.code)).ok); empty.s.stop(); const held = await page(p, nd, code, gives); assert.equal(gone(io), io2); assert.match(held.said.at(-1)!, /press again/); assert.ok(!held.button.disabled, `${f}: told to press again, and the button is off`); held.s.stop();
 }
 ok('the short examples of README and REFERENCE, both languages, run as they stand: they start with the default, the press waits for the backup, its button makes one, the press goes');
+// ---- I630, I631: opened while the indexer cannot be reached
+/** The 5 seconds of the page pass at once; everything else keeps its time. */
+const soon = (f: () => void, ms: number) => { const t = setTimeout(f, ms === 5_000 ? 10 : ms); t.unref(); return t; }, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const until = async (what: string, f: () => unknown, ms = 10_000) => { for (const end = performance.now() + ms; performance.now() < end;) { if (await f()) return; await wait(5); } assert.fail(`never: ${what}`); };
+/** midnight-js asks the indexer to find a contract. */
+const net = (io: ReturnType<typeof memoryWorld>) => { const its = { asked: 0, off: (offline: boolean) => edit(io, (w) => { w.offline = offline; }), more: { find: async (a: any, b: any) => { its.asked++; if (io.read().offline) throw new TypeError('Failed to fetch'); return fakeFind()(a, b); } } as More }; return its; };
+const UNSENT = /nothing was sent|not sent|아무것도 보내지/, ON = /^(연결됐어요\.|Connected\.)$/;
+for (const f of starts) for (const before of [false, true]) { // before: a request was handed over, and its page ended before the answer (F2)
+  const code = blocks(f)[0], io = memoryWorld(), p = new Person(io), n = net(io), gives = 'vote, onBackupButton, onNewParticipantButton', hooks: Hooks = {}; let d = new Device(io);
+  const a = await page(p, d, code, gives, {}, { hooks, more: n.more }); await a.onNewParticipantButton(); await a.onBackupButton(); await a.vote('yes'); assert.equal(gone(io), 1, a.said.at(-1));
+  if (before) { edit(io, (w) => { w.landOnSubmit = false; }); hooks.answer = new Promise(() => {}); void a.vote('no').catch(() => {}); await until('handed over', () => gone(io) === 2); }
+  a.s.stop(); d = await d.died(); n.off(true); const b = await page(p, d, code, gives, { setTimeout: soon }, { more: { ...n.more, timing: { watchMinMs: 1_000 /* (as shipped) */ } } }), told = b.said.length;
+  assert.ok(b.button.disabled); assert.equal(b.said.at(-1), SAY.joinWaits.en); await until('asked again', () => n.asked >= 5); await wait(50); assert.equal(b.said.length, told, 'the same sentence is not said again and again'); for (const x of b.said) assert.doesNotMatch(x, UNSENT);
+  if (before) block(io); n.off(false); await until('connected', () => b.said.some((x) => ON.test(x))); await until('the button is back', () => !b.button.disabled, 25_000); /* (what is on its way is asked for again every 15 s while there is no connection) */ assert.equal(gone(io), before ? 2 : 1, 'nothing went by itself');
+  if (before) { await b.vote('no'); assert.equal(gone(io), 2, `the same press is not sent twice: ${b.said.at(-1)}`); }
+  const went = gone(io); await b.vote('maybe'); assert.equal(gone(io), went + 1, b.said.at(-1)); b.s.stop();
+}
+ok('I630 START, both languages, opened with the indexer away: one true sentence, also with a request handed over before; the indexer is back: connected and the button on, with no reload');
+for (const f of starts) { // what is pressed while the page tries again is what counts, whichever ends first
+  const auto = { ok: false, advice: { kind: 'auto', text: 'waits' } }, none = { ok: false, advice: { kind: 'show', text: 'no data here' } }, fine = (name: string) => ({ ok: true, contract: { callTx: { vote: async () => { went.push(name); return { ok: true }; } } } }); let went: string[] = [];
+  for (const how of ['restore', 'new', 'new, and it fails'] as const) {
+    went = []; const joins: ((r: unknown) => void)[] = []; let first = true, anew: unknown = fine('new'); const cg = { recovered: [], join: () => (first ? (first = false, Promise.resolve(auto)) : new Promise((r) => { joins.push(r); })), joinAsNew: async () => anew, restoreBackup: async () => ({ ok: true, advice: { text: 'restored' } }) };
+    const x = await page(new Person(memoryWorld()), new Device(memoryWorld()), blocks(f)[0], 'vote, onRestoreButton, onNewParticipantButton', { setTimeout: soon, startCallGuard: async () => cg }); await until('it tries again', () => joins.length === 1);
+    if (how === 'restore') { const r = x.onRestoreButton(null, 'code'); await until('joined after the restore', () => joins.length === 2); joins[1](fine('restored')); await r; } else { if (how !== 'new') anew = { ok: false, advice: { kind: 'show', text: 'press again' } }; await x.onNewParticipantButton(); }
+    const n = x.said.length; joins[0](how === 'new, and it fails' ? fine('again') : none); await wait(30); assert.ok(!x.button.disabled, how); if (how !== 'new, and it fails') assert.equal(x.said.length, n, how); await x.vote('yes'); assert.deepEqual(went, [how === 'restore' ? 'restored' : how === 'new' ? 'new' : 'again']);
+  }
+}
+ok('I630 START: a restore or "I am new" pressed while the page tries again is not undone; one that failed for want of a connection does not end the trying');
+for (const f of shorts) {
+  const io = memoryWorld(), p = new Person(io), d = new Device(io), code = short(f), n = net(io), first = await page(p, d, code, 'cg, onBackupButton', {}, { more: n.more });
+  assert.ok((await first.s.joinAsNew({ contractAddress: ADDR, privateStateId: 'voter', compiledContract: SPEC.compiledContract }, { votes: 0, secret: 'mine' })).ok); await first.onBackupButton(); assert.ok((await first.s.makeBackup()).ok); first.s.stop();
+  n.off(true); const said: string[] = [], was = n.asked, opened = page(p, d, code, 'cg', { setTimeout: soon, show: (x: string) => { said.push(x); } }, { more: n.more }); await until('asked again', () => n.asked >= was + 4); assert.deepEqual(said, [SAY.joinWaits.en], f); assert.equal(gone(io), 0);
+  n.off(false); const b = await opened; assert.equal(gone(io), 1, `${f}: ${said.at(-1)}`); assert.ok(!b.button.disabled); b.s.stop();
+}
+ok('I630 README and REFERENCE, both languages, opened with the indexer away: said once, and they go on when it is back');
 console.log(`docs run unit: ${passed} ok`);

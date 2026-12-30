@@ -52,9 +52,14 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   onChange: (rs) => { for (const r of rs) if (r.advice.kind === 'show') show(r.advice.text, r.acknowledge); // 기다리던 요청의 결과, 또는 "아직 안 보냈어요"
     sendButton.disabled = sending || rs.some((r) => r.advice.kind === 'auto'); } });
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge);                              // 지난번에 끊긴 요청의 소식
-const voting = await cg.join({ contractAddress, privateStateId: 'voter', compiledContract });  // 저장된 상태를 열기만 해요
+const spec = { contractAddress, privateStateId: 'voter', compiledContract };
+let voting = await cg.join(spec);                       // 저장된 상태를 열기만 해요
 if (!voting.ok) show(voting.advice.text);               // 예: 이 기기에 비공개 데이터가 없어요
-else {
+while (!voting.ok && voting.advice.kind === 'auto') {   // 연결이 없어서 못 붙었어요: 5초마다 다시 해요
+  await new Promise((r) => setTimeout(r, 5_000)); voting = await cg.join(spec);
+  if (!voting.ok && voting.advice.kind !== 'auto') show(voting.advice.text);
+}
+if (voting.ok) {
   sending = sendButton.disabled = true; show('보내는 중이에요.');
   const r = await voting.contract.callTx.vote(choice);  // submitCallTx 대신. 오류를 던지지 않아요
   sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // 확인 중이면 onChange가 다시 켜요

@@ -64,7 +64,7 @@ import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
 import { putBack, whyGone } from './removed.ts';
-import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
+import { underOtherAdvice, otherTabDone, newStored, removedAdvice, adviceForVersion, versionHeld, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForJoin, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
 export type { Advice, AdviceCode, CallStatus, First, Lang } from './advice.ts';
@@ -995,7 +995,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     }
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
-  const joinAdvice = (error: unknown) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? adviceForFailure(error, 'join-failed', lang));
+  // asNew: joinAsNew() before it has stored anything (I630): calling join() again would not do what was pressed, so the person presses once more
+  const joinAdvice = (error: unknown, asNew = false) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? (asNew ? adviceForFailure(error, 'join-failed', lang) : adviceForJoin(error, ctx)));
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default
@@ -1110,11 +1111,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       try { // no first state is stored for an address nobody deployed at, nor beside one that the app kept before (I388)
         await contractThere(spec.contractAddress); if (await vault.open(spec.contractAddress, spec.privateStateId).then(() => false, (e) => { if (e instanceof VaultStateMissingError) return true; throw e; /* I571: not read is not "there": create() below reads for itself, and would then begin beside the data of the app before */ })) { const no = await inOld(spec); if (no) return no; }
       }
-      catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
+      catch (error) { return { ok: false, advice: joinAdvice(error, true), error }; }
       let made = false; try { await backups.startingAnew(spec.contractAddress, spec.privateStateId, initialPrivateState); await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); made = true; await backups.startedAnew(spec.contractAddress, spec.privateStateId); }
       catch (error) {
         // a state is already stored: keep it (nothing was written) and join with it
-        if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error), error };
+        if (!(error instanceof VaultStateExistsError)) return { ok: false, advice: joinAdvice(error, true), error };
       }
       try { await backups.goOn(); } catch { /* the reminder of a cut-off restore stays: harmless */ }
       const j = await fitted(spec) ?? await emptied(spec, await attach(spec)); return j.ok || !made ? j : { ...j, advice: newStored(j.advice, ctx) }; // I354

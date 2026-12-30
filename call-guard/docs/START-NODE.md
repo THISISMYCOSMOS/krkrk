@@ -17,8 +17,13 @@ const cg = await startCallGuardNode({ providers, name: 'my-dapp', indexerUri: IN
 }).catch((e) => { log(e.advice?.text ?? String(e)); throw e; }); // 시작 못 함. 예: 지갑이 잠김, 비밀번호가 다름
 for (const r of cg.recovered) log(r.advice.text); // 지난번에 끊긴 요청마다 문장 하나
 const spec = { contractAddress, privateStateId: 'voter', compiledContract };
-const voting = process.argv.includes('--new') ? await cg.joinAsNew(spec, freshPrivateState()) : await cg.join(spec); // --new: 맨 처음 한 번만
-if (!voting.ok) { log(voting.advice.text); await cg.close(); throw new Error(voting.advice.code); }
+let voting = process.argv.includes('--new') ? await cg.joinAsNew(spec, freshPrivateState()) : await cg.join(spec); // --new: 맨 처음 한 번만
+if (!voting.ok) log(voting.advice.text);
+while (!voting.ok && voting.advice.kind === 'auto') {    // 연결이 없어요: 돌아올 때까지 5초마다 다시 해요
+  await new Promise((r) => setTimeout(r, 5_000)); voting = await cg.join(spec);
+  if (!voting.ok && voting.advice.kind !== 'auto') log(voting.advice.text);
+}
+if (!voting.ok) { await cg.close(); throw new Error(voting.advice.code); }
 const { contract } = voting;
 async function vote(choice: number) {
   const r = await contract.callTx.vote(choice);            // submitCallTx 대신. 던지지 않아요
@@ -26,6 +31,8 @@ async function vote(choice: number) {
   return r;                                                // 스스로 다시 부르는 코드는 아래 "다시 부르는 코드"를 따라요
 }
 ```
+
+네트워크에 연결할 수 없는 때 켜면 문장을 한 번 남기고 돌아올 때까지 기다려요. 끝없이 기다리면 안 되는 스크립트면 `while`에 횟수를 정하세요. `--new`로 켰는데 연결이 없으면 만든 것 없이 끝나니 다시 켜요.
 
 `providers`(midnight-js providers 그대로), `INDEXER_GRAPHQL_URL`, `contractAddress`, `compiledContract`, `freshPrivateState()`(첫 비공개 데이터), `log`는 앱 것이에요. 문장은 이 컴퓨터의 언어가 한국어면 한국어, 아니면 영어예요. 서버는 영어인 때가 많으니, 정해 두려면 `lang: 'ko'`를 함께 주세요.
 

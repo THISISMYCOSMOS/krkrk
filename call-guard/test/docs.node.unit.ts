@@ -50,6 +50,17 @@ if (process.argv[2] !== 'cut') for (const [i, f] of pages.entries()) {
   secret = 'Another-Machine-2026!x'; // (the password of the other machine is its own)
   const b = await run('elsewhere'); assert.equal((await b.s.vault.forContract(ADDR).get('voter') as any).secret, 'mine', 'the new machine has the data'); const r = await b.vote(3); assert.equal(r.status, 'already-done', 'F4: the new machine is told once of what landed with nobody told'); assert.equal(handed(world).length, 3, 'and has not sent it again'); assert.ok((await b.vote(4)).ok); await b.s.close();
 }
+if (process.argv[2] !== 'cut') for (const f of pages) { // I630: the indexer is away at the start: said once, asked again, and gone on with; an end that needs a person closes and throws
+  for (const last of ['ok', 'state-missing']) {
+    let joins = 0, closed = 0; const log: string[] = [], waited: number[] = [], auto = { ok: false, advice: { kind: 'auto', code: 'network-down', text: 'waits' } };
+    const cg = { recovered: [], close: async () => { closed++; }, join: async () => (++joins < 4 ? auto : last === 'ok' ? { ok: true, contract: { callTx: { vote: async () => ({ ok: true }) } } } : { ok: false, advice: { kind: 'show', code: last, text: 'no data here' } }) };
+    const names: Record<string, unknown> = { startCallGuardNode: async () => cg, process: { env: {}, argv: [] }, setTimeout: (r: () => void, ms: number) => { waited.push(ms); setImmediate(r); }, providers: {}, INDEXER_GRAPHQL_URL: '', contractAddress: ADDR, compiledContract: {}, freshPrivateState: () => ({}), log: (x: string) => { log.push(x); } };
+    const app = new Fn(...Object.keys(names), `${js(example(f))}\nreturn { vote };`)(...Object.values(names));
+    if (last === 'ok') { assert.ok((await (await app).vote(1)).ok); assert.equal(log.filter((x) => x === 'waits').length, 1); assert.equal(closed, 0); } else { await assert.rejects(app, /state-missing/); assert.deepEqual([log, closed], [['waits', 'no data here'], 1]); }
+    assert.deepEqual([joins, waited], [4, [5_000, 5_000, 5_000]]);
+  }
+}
+if (process.argv[2] !== 'cut') ok('I630 START-NODE, both languages: a join that cannot reach the network is made again until it can');
 if (process.argv[2] !== 'cut') ok('docs/START-NODE.md and START-NODE.en.md, run as they stand: nothing is made up without --new, the backup is there before the first request, --new left in writes over nothing, a new machine with the code (and another password) goes on, and is stopped once at a request that landed with nobody told');
 
 /** The pieces by hand, in a folder: the example, and what it showed. The app's own store is a file here. */

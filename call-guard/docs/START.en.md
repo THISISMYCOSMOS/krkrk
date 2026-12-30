@@ -31,25 +31,25 @@ const cg = await startCallGuard({ providers, wallet, name: 'my-dapp', indexerUri
   .catch((e) => { show(e.advice?.text ?? String(e), e.setAside); throw e; }); // cannot start, e.g. the wallet is locked
 for (const r of cg.recovered) show(r.advice.text, r.acknowledge); // one sentence per request cut off last time. Keep one that has a second value until "OK" is pressed, and newer ones below it
 const spec = { contractAddress, privateStateId: 'voter', compiledContract }; if (cg.recovered.length) await refresh().catch(() => {}); // here, too, read again first
-let voting = await cg.join(spec); joined = voting.ok; button(); if (!voting.ok) show(voting.advice.text, voting.acknowledge); // with the private data stored here. None: "… restore your backup first …"
+let voting = await cg.join(spec); if (!voting.ok) show(voting.advice.text, voting.acknowledge); void attached(voting); // with the private data stored here. None: "… restore your backup first …"
+async function attached(j: typeof voting) {
+  voting = j; joined = j.ok; button(); if (j.ok || j.advice.kind !== 'auto') return; // only when it could not connect ('auto'): once more every 5 seconds
+  await new Promise((r) => setTimeout(r, 5_000)); const next = await cg.join(spec); if (voting !== j) return; // a restore or an "I am new" that ended meanwhile: that one counts
+  if (next.ok) show('Connected.'); else if (next.advice.kind !== 'auto') show(next.advice.text, next.acknowledge); void attached(next);
+}
 async function vote(choice: number) {
-  if (!voting.ok) return;
-  sending = true; button(); show('Sending. Approve it in your wallet when it asks.');
+  if (!voting.ok) return; sending = true; button(); show('Sending. Approve it in your wallet when it asks.');
   const r = await voting.contract.callTx.vote(choice);      // instead of submitCallTx; never throws
   sending = false; checking = !r.ok && r.advice.kind === 'auto'; button(); // on whenever pressing something else is fine
   if (!r.ok) return show(r.advice.text, r.acknowledge);     // one sentence per result
   show(r.earlier ? `Done. ${r.earlier.advice.text}` : 'Done.'); // earlier: what became of the one pressed before
-  return r.result;                                          // on chain and saved
-}
+  return r.result; }                                        // on chain and saved
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // finds a place for the backup, shows the code, asks whether it was written down
 async function onRestoreButton(file: File | null, code: string) { // null: from the app's store; without one, from the folder of the backups (Chrome, Edge)
   const b = await cg.restoreBackup(file, code); show(b.advice.text);
-  voting = await cg.join(spec); joined = voting.ok; button(); if (b.ok && !voting.ok) show(voting.advice.text, voting.acknowledge);
-}
-async function onNewParticipantButton() {                   // only when the person pressed "I am new"
-  voting = await cg.joinAsNew(spec, freshPrivateState()); joined = voting.ok; button();
-  show(voting.ok ? 'You have joined.' : voting.advice.text);
-}
+  const j = await cg.join(spec); if (b.ok && !j.ok) show(j.advice.text, j.acknowledge); void attached(j); }
+async function onNewParticipantButton() { const j = await cg.joinAsNew(spec, freshPrivateState()); // only when the person pressed "I am new"
+  if (j.ok || j.advice.kind === 'auto') void attached(j); show(j.ok ? 'You have joined.' : j.advice.text); }
 ```
 
 **What your app already has:** `providers` (the midnight-js providers as they are. **If you wrote `balanceTx` yourself and it only pays and never sends, wrap it in `onlyBalances(…)`** (from `@proof-kit/call-guard/start`): without it a request that was cut off there is checked for about 12 minutes. Not needed when the `wallet` below has `balanceUnsealedTransaction`: then it pays. **Use 600 for `config.ttlSeconds`:** a request nobody knows the end of holds the next one back for this time and two minutes more: about 12 minutes with 600, about an hour with 3600. Your own value is kept; without one it is 600), `wallet` (what the wallet's `connect()` gave: it is asked for its account and state at each request), `INDEXER_GRAPHQL_URL` (the http address you give `indexerPublicDataProvider`), `contractAddress`, `compiledContract`, `freshPrivateState()` (the first private data), `refresh()` (your app's function that reads what the page shows from the chain again; it has to end without a connection, too), `sendButton`, `cancelButton` (start it `hidden`: it shows only when it is needed).
@@ -135,7 +135,7 @@ async function onCreateButton() {
 
 - The address, the signing key and the first private data are written on this device, encrypted, **before anything is sent**. A deployment that is cut off ends as "deployed (address)" or "not deployed" when the page is opened again. If it is deployed you can use it at once; if not, the key kept for it is removed.
 - Pressing again without having heard the result does not make a second contract unnoticed: nothing is sent while it is being checked, and once it is deployed the next press is stopped once and tells you that address.
-- **`join` ends with `advice.kind: 'auto'` in one case only:** the deployment of that very contract from this device is still being checked. Keep the send button off, and call `join` again when `onChange` brings its row with `deployment.onChain` true.
+- **When `join` ends with `advice.kind: 'auto'`, there is nothing for the person to do.** It is one of two: the network cannot be reached now, or the deployment of that very contract from this device is still being checked. Keep the send button off, and call `join` again every few seconds, as `attached` in the code above does. The sentence says that it goes on by itself, so **your app has to make that call.** `joinAsNew` makes new data and is not called again by itself: when there was no connection, the person presses again.
 - A deployment waits for the backup as well, and its address and signing key are in the backup before it goes. Where the person downloads a file, it goes only after the file that holds its address, signing key and first private data was saved. With that file and the code another device can go on, even if this one is lost right after. **What calls change after the deployment is in a file only once a new one is saved.**
 - **Give each kind of contract its own `privateStateId`.** With the same one, an earlier deployment of the other kind stops this one and that contract's address is what you get. For a contract without private data leave out `privateStateId` and `initialPrivateState` and name the kind: `kind: 'token'`. `keepAddress` (saving the address, telling others) is your app's part. [More](START-DETAILS.en.md#deploying-a-contract).
 

@@ -464,6 +464,8 @@
 | I620 | 앱이 `cg.providers.midnightProvider`의 `submitTx`를 갈아 끼우면 요청도 그것을 거쳐요 **(새로, 0.2.0, 시작 길)** |
 | I621 | 처음 본 때는 다른 것을 많이 봤다고 잊히지 않아요 **(새로, 0.2.0, Node)** |
 | I622 | 소금이 아닌 파일은 1초 동안 그대로일 때만 상한 것이고, 치운 것은 남아요 **(새로, 0.2.0)** |
+| I630 | 네트워크에 못 닿아 끝난 `join()`은 `auto`이고, 문서의 코드는 저절로 다시 붙어요 **(새로, 0.2.0, 시작 길)** |
+| I631 | 요청이 아닌 것이 연결이 없어 멈추면 "아무것도 보내지 않았어요"라고 하지 않아요 **(새로, 0.2.0, 시작 길)** |
 
 ---
 
@@ -3860,3 +3862,16 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 - **형식:** 소금 자리에 소금이 아닌 것이 있음 ⇒ 1초 동안 그대로일 때만 새 소금을 만들어요. 있던 것은 빈 파일이 아니면 언제나 `salt.damaged`(이미 있으면 `salt.damaged.2`…)로 남아요. IndexedDB에서는 `salt.damaged` 줄에 남아요.
 - **왜:** I563의 경고가 소금을 되돌리라고 해요. 반쯤 쓰인 사이에 다른 프로세스가 열면 맞는 소금을 치우고 새 소금을 만들었어요.
 - **지키는 곳:** `src/journal/file.ts` `settled`·`makeSalt`, `src/journal/indexeddb.ts`, `start/copies.ts`. **검사:** `keep.unit.ts` I622; 변이 SC3, SC4.
+
+### I630. 연결이 없을 때 연 페이지 (새로, 0.2.0, 시작 길)
+
+- **형식:** `join()`이 체인이나 앱의 파일 서버에 못 닿아 끝남 ⇒ `advice.kind`는 `auto`, 코드는 `network-down`, 문장은 `joinWaits`예요. 문서의 코드는 5초마다 `join()`을 다시 부르고, 연결이 돌아오면 새로 고침 없이 버튼이 켜져요. 기다리는 동안 끝난 복구나 "처음 참여"의 결과를 덮지 않아요.
+- **아닌 것:** 사람이나 앱이 고쳐야 하는 까닭(다른 계정, 틀린 주소, 틀린 설정)과 네트워크와 맞추는 중인 지갑은 `show` 그대로예요. 첫 데이터를 저장하기 전의 `joinAsNew()`도 `show`예요: `join()`을 다시 불러서는 누른 일이 되지 않아요. 저장한 뒤면 `auto`예요.
+- **왜:** 예시는 `join()`을 한 번만 불렀고 문장은 "다시 해 주세요"였는데, 화면에 다시 할 버튼이 없었어요.
+- **지키는 곳:** `start/advice.ts` `adviceForJoin`, `start/index.ts` `joinAdvice`, START·README·REFERENCE·START-NODE의 코드. **검사:** `docs.run.unit.ts`·`docs.node.unit.ts` I630, `first-read.unit.ts` I301; 변이 UA1, UA2, UA4–UA7.
+
+### I631. 앞 요청이 있을 수 있는 때의 문장 (새로, 0.2.0, 시작 길)
+
+- **형식:** 시작, 붙기, 백업, 복구가 네트워크에 못 닿아 멈춤 ⇒ 무엇을 보냈는지 말하지 않고, 앞서 누른 요청은 다시 보내지 말라고 해요(`joinWaits`, `downNow`). 요청 자신의 `network-down`은 전처럼 "보내지 않았어요"예요.
+- **왜:** 지갑에 넘긴 요청이 있는 채로 다시 열면 "확인을 미뤘어요" 바로 뒤에 "아무것도 보내지 않았어요"가 왔어요.
+- **지키는 곳:** `start/advice.ts` `adviceForFailure`. **검사:** `docs.run.unit.ts` I630, `first-read.unit.ts` I301, `start.backup.ts` I53; 변이 UA3.

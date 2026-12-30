@@ -3,7 +3,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { firstReads } from '../start/first-read.ts';
 import { fakeProviders, memoryWorld } from './start.fixture.ts';
-import { adviceForOutcome } from '../start/advice.ts';
+import { SAY, adviceForOutcome } from '../start/advice.ts';
 import { block, chainOf } from './deploy.fixture.ts';
 import { Device, Person, edit, join, fresh, said, SPEC, SPEC2, until, wait } from './backup-first.fixture.ts';
 
@@ -51,8 +51,8 @@ test('I300 a wallet that is silent while a request is sent again is under the sa
 });
 for (const [what, stored] of [['the state is here', true], ['a new device', false]] as const) test(`I301 a silent indexer and a join (${what}): start and join end under one limit with a sentence that is so; it answers again: the same page joins`, async () => {
   const w = await world(), t = performance.now(), s = await w.again(SHIPPED, {}, true), opened = performance.now() - t, spec = stored ? SPEC : SPEC2; let j: any = await s.join(spec); const first = performance.now() - t;
-  assert.ok(opened < 10_500 && first < 13_000, `opened after ${Math.round(opened)} ms, joined after ${Math.round(first)} ms`); assert.deepEqual([j.ok, j.advice.code], [false, 'network-down']); assert.match(j.advice.text, /network cannot be reached.*nothing was sent/);
-  j = await s.joinAsNew(SPEC2, { votes: 0 }); assert.deepEqual([j.ok, j.advice.code], [false, 'network-down']); assert.ok(performance.now() - t < 15_500, 'joinAsNew too');
+  assert.ok(opened < 10_500 && first < 13_000, `opened after ${Math.round(opened)} ms, joined after ${Math.round(first)} ms`); assert.deepEqual([j.ok, j.advice.code], [false, 'network-down']); assert.deepEqual([j.advice.kind, j.advice.text], ['auto', SAY.joinWaits.en], 'I630');
+  j = await s.joinAsNew(SPEC2, { votes: 0 }); assert.deepEqual([j.ok, j.advice.kind, j.advice.code, j.advice.text], [false, 'show', 'network-down', SAY.downNow.en], 'I630: join() again would not do what was pressed; I631'); assert.ok(performance.now() - t < 15_500, 'joinAsNew too');
   w.set(0); j = await s.join(spec); assert.equal(j.ok || j.advice.code, stored || 'state-missing'); w.set('silent'); const u = performance.now(); j = await s.join(spec); const late = performance.now() - u; assert.equal(j.advice.code, 'network-down'); assert.ok(late > 9_000 && late < 11_000, `one that answered before is waited for as long as at the start (${Math.round(late)} ms)`); s.stop();
 });
 test('the reads themselves: no more wait once the limit is over, a failure is asked again, and after the start everything goes straight through', async () => {

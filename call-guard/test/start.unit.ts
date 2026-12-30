@@ -633,7 +633,7 @@ const held = (r: CallOutcome) => { const h = notOk(r); assert.deepEqual([h.statu
 // ---- 5c. ACCEPTANCE-RC3: join() that fails says what to do about that failure (was: join-failed, "try again in a moment", for all)
 {
   const io = memoryWorld(); const d = device(io); const s = await d.start(); assert.ok((await s.joinAsNew(SPEC, { votes: 0, secret: 'mine' })).ok);
-  const codeOf = (j: JoinResult) => { assert.equal(j.ok, false); const a = (j as Extract<JoinResult, { ok: false }>).advice; oneSentence(a); assert.equal(a.kind, 'show'); return a.code; };
+  const codeOf = (j: JoinResult) => { assert.equal(j.ok, false); const a = (j as Extract<JoinResult, { ok: false }>).advice; oneSentence(a); assert.equal(a.kind, a.code === 'network-down' ? 'auto' : 'show'); return a.code; }; // I630
   const named = (name: string, more: object = {}) => Object.assign(new Error(`${name} (test)`), { name }, more);
   const vault = rawVault(s.vault); const open = vault.open;
   const rows: [unknown, AdviceCode][] = [
