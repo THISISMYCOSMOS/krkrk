@@ -3750,7 +3750,7 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어�
 
 ### I602. 복구한 뒤에 누를 것 (새로, 0.2.0, 시작 길)
 
-- **형식:** `restoreBackup()`·`takeOver()`·`setUpBackup()`이 돌아올 때, `onChange`가 방금 말한 줄 가운데 다시 누르라고 하고 "확인"이 없는 것의 문장 ⊆ 결과의 `advice.text`. 그런 줄이 있으면 `underWay`("어떻게 할지 알려 드려요")는 없어요. 체인을 아직 못 물었으면 `underWay`가 그대로예요: 알게 되면 `onChange`가 말해요.
+- **형식:** `restoreBackup()`·`takeOver()`·`setUpBackup()`이 돌아올 때, `onChange`가 방금 말한 줄 가운데 다시 눌러야 이어지는 것(`carried-unsent`인 호출과 배포, 이어 갈 단계와 결제. 거절됐던 것은 아니에요)의 문장 ⊆ 결과의 `advice.text`. 그런 줄이 있으면 `underWay`("어떻게 할지 알려 드려요")는 없어요. 체인을 아직 못 물었으면 `underWay`가 그대로예요: 알게 되면 `onChange`가 말해요.
 - **왜:** 화면은 문장 하나를 보여요. 할 일을 말한 문장이 40밀리초 만에 복구의 문장으로 바뀌었고, 약속한 소식은 12분 동안 없었어요.
 - **지키는 곳:** `start/index.ts` `withAsks`·`afterRestore`. **검사:** `held.unit.ts` I602, `start.backup.ts`, `deploy.backup.ts`; 변이 SA4.
 

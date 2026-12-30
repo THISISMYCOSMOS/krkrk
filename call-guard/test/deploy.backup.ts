@@ -54,7 +54,7 @@ for (const lang of ['ko', 'en'] as const) {
   const io = memoryWorld(), a = new Device(io); let s!: StartSession, during: BackupResult | undefined; const inside = async () => { during = await s.makeBackup(); };
   const sdk = sdkOf(io, {});
   s = await a.open({}, { sdk: { ...sdk, submitTxAsync: async (p: any, o: any) => { await inside(); return sdk.submitTxAsync(p, o); } } as any }); yes(await s.deploy(SPEC)); secrets.push(...a.made);
-  assert.deepEqual(said(during!), [false, 'previous-call-open']); assert.ok(during!.advice.text === inMinutes(SAY.backupHeld.en, 11), during!.advice.text);
+  assert.deepEqual(said(during!), [false, 'previous-call-open']); assert.equal(during!.advice.text, SAY.backupHeldUnsent.en, "I603");
   yes(await s.deploy(SPEC)); const f = made(during!, 'backup-partial'); assert.equal((await payloadOf(f)).deployments, undefined); assert.equal((await payloadOf(f)).contracts.length, 1); s.stop();
   ok('made while one is being proved: no file when there is nothing else, else a file that says what is not in it');
 }

@@ -14,7 +14,7 @@ import { nodeLiveness } from '../src/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 import { fromVault, inspectBackup } from '../portable/index.ts';
 import { browserBundle } from '../support/browser.ts';
-import { ADDR, PSID, COIN, PW, GENESIS, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo, rawVault } from './start.fixture.ts';
+import { ADDR, PSID, COIN, PW, GENESIS, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type Hooks, type WorldIo, rawVault, bare } from './start.fixture.ts';
 
 let passed = 0;
 const T0 = performance.now();
@@ -195,8 +195,8 @@ let fileMid: File; const B = device(io, 'B');
   // a call that is being made this moment has nothing to carry yet
   const refused = (await D.journal.list()).entries[0], { refused: _r, txIds: _t, ttl: _l, ...making } = refused as any;
   await D.journal.remove(refused.key, refused.id); await D.journal.create({ ...making, phase: 'built' });
-  let r = await d.makeBackup(); assert.deepEqual(said(r), [false, 'previous-call-open']); assert.equal(r.advice.text, at(SAY.backupHeld.en), 'the only state is held: no file, and how long it takes'); assert.match(r.advice.text, /about 11 minutes/);
-  await newcomer(d, SPEC2); const part = made(await d.makeBackup()); assert.equal(part.advice.code, 'backup-partial'); assert.equal(part.advice.text, at(textOf('backup-partial', 'en'))); assert.equal((await settled(d)).at(-1), 'backup-stale', 'the notice stays: that file does not hold everything');
+  let r = await d.makeBackup(); assert.deepEqual(said(r), [false, 'previous-call-open']); assert.equal(r.advice.text, SAY.backupHeldUnsent.en, 'the only state is held: no file, and where it ends (I603: nothing was handed over, so no time)');
+  await newcomer(d, SPEC2); const part = made(await d.makeBackup()); assert.equal(part.advice.code, 'backup-partial'); assert.equal(part.advice.text, SAY.partialUnsent.en); assert.equal((await settled(d)).at(-1), 'backup-stale', 'the notice stays: that file does not hold everything');
   { const t = await device(w).open(); const x = await t.restoreBackup(part.file, part.code); assert.deepEqual(said(x), [true, 'restored']); assert.deepEqual([await state(t), (await state(t, SPEC2.contractAddress)).votes], [null, 0]); t.stop(); }
   edit(w, (x) => { x.chainTime += 3_600_000; }); await d.recover(); assert.equal(made(await d.makeBackup()).advice.code, 'backup-made', 'nothing is held any more: a whole file'); assert.equal((await settled(d)).at(-1), null);
   // a refused call that landed and was not told: the file holds it and says so; a restore onto that device tells first

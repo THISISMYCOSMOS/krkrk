@@ -1036,7 +1036,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
     for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
     const { odd, part } = looks(), keys = brought ? [...await part(() => authority.settleAll()), ...await part(() => transfers.carried()), ...await part(() => steps.settleAll())] : []; keys.unshift(...odd); if (keys.length) { backups.look(); tellRows(keys); }
-    return [...new Set([...rowsOf(last).map((x) => x.r), ...keys].filter((r) => r.advice.kind === 'show' && r.sendAgain && !r.acknowledge && !r.cancel).map((r) => r.advice.text))];
+    return [...new Set([...rowsOf(last).map((x) => x.r).filter((r) => r.reason === 'carried-unsent'), ...keys].filter((r) => r.advice.code !== 'wallet-refused' /* (refused there: nobody waits for it) */ && r.advice.kind === 'show' && r.sendAgain && !r.acknowledge && !r.cancel).map((r) => r.advice.text))];
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
   const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (thrown) { const error = unsent(thrown); return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
