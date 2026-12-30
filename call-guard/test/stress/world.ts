@@ -275,7 +275,7 @@ export class World {
         if (has && calls[0][0] === 'patched' && cur.amount !== String(calls[0][1][0])) w.wrong(`patchState: the request ${labels[0]} was made from a state without its patch (${cur.amount})`);
         const once = calls[0][0] === 'claim' ? Buffer.from(await onceId(o.contractAddress, { secret: SECRET, name: String(calls[0][1][0]) })).toString('hex') : undefined; if (once && w.chain.top && w.chain.once.has(once)) throw new Error('failed assert: some words');
         const t = w.tx(tab, { kind: 'call', labels, at: o.contractAddress, ...(once ? { once } : {}) }); w.say(`${T(tab)} makes ${labels.join('+')} ${t.id.slice(0, 6)}`);
-        return { private: { ...(has ? { nextPrivateState: w.same ? cur : { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id, ids: [...cur.ids ?? [], t.id] }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
+        return { private: { ...(has ? { nextPrivateState: calls[0][0] === 'leave' ? null /* I551 */ : w.same ? cur : { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id, ids: [...cur.ids ?? [], t.id] }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
       },
       async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(await p.proofProvider.proveTx(o.unprovenTx))); },
     };
@@ -314,7 +314,7 @@ export class World {
   }
   heard: (tab: Tab, rows: Recovery[]) => void = () => {}; deployed = new Map<string, { address: string; key: any; state: any }>();
 }
-export const T = (t: Tab) => `d${t.box.n}.${t.n}${t.dead ? '(dead)' : ''}`, CIRCUITS = ['reveal', 'claimItem', 'claimProceeds', 'fresh', 'patched', 'claim'];
+export const T = (t: Tab) => `d${t.box.n}.${t.n}${t.dead ? '(dead)' : ''}`, CIRCUITS = ['reveal', 'claimItem', 'claimProceeds', 'fresh', 'patched', 'claim', 'leave'];
 /** The world whose requests the fetch() of this process serves. A tab knows its own. */
 globalThis.fetch = (async (u: any, i: any) => { const t = here.getStore()?.tab; if (!t) throw new TypeError('fetch failed: nobody asks'); return t.world.fetch(String(u), i); }) as any;
 /** BroadcastChannel of the one browser a tab is in, on the virtual clock. */

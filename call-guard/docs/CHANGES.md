@@ -21,6 +21,11 @@
 
 **바뀐 동작과 새로 생긴 것**
 
+- **못 읽은 것과 글자의 꼴 (I570–I574).** `docs/fixes/q1.md`에 있어요. **바뀐 동작:**
+  - 멈춘 `reconcile()`이 약속한 `settled` 사건은 언제나 와요. 전에 말한 것이면 `stored`, 그사이 없어졌으면 `busy`예요.
+  - `joinAsNew()`는 저장소를 한 번 못 읽으면 아무것도 만들지 않고 그 이유로 답해요.
+  - 글자의 유니코드 꼴만 다른 `cg.deploy()`는 같은 배포예요. 줄의 `deployment.kind`는 NFC로 나와요.
+  - Node에서 상한 `check` 파일을 다른 비밀번호라고 하지 않아요.
 - **비밀번호와 그 옆의 것 (I560–I566).** `docs/fixes/p3.md`에 하나씩 있어요.
   - `changePassword()`와 `changeSigningKeysPassword()`는 일지와 사본이 옛 비밀번호로 남는 곳에서 거절해요. 저장소만 바꾸는 것이 맞는 앱은 `createVault()`에 `{ onlyStore: true }`를 적으세요. 시작 길에서는 늘 거절해요.
   - `cg.transfer({ payFees: false })`는 말없이 무시하지 않고 던져요. 보낸 것은 없어요.

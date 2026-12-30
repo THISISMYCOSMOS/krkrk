@@ -20,6 +20,16 @@ const NFC: Form = (s) => s.normalize('NFC'), NFD: Form = (s) => s.normalize('NFD
 export const spellings = (s: string): string[] => (ASCII.test(s) ? [s] : [...new Set([NFC(s), s, NFD(s)])]);
 /** I540: these two are one name. */
 export const sameName = (a: string | undefined, b: string | undefined): boolean => a === b || (a !== undefined && b !== undefined && NFC(a) === NFC(b));
+/** I572: a value (inside I26: plain) with every text in it, the names of its fields too, in NFC, as it was given and in NFD, as text() below takes them; one alone where they do not differ. For whoever has another hash of it. */
+export function inForms<T>(x: T): T[] {
+  let odd = false; const walk = (v: unknown, as: Form): unknown => {
+    if (typeof v === 'string') { const s = as(v); if (s !== v) odd = true; return s; }
+    if (typeof v !== 'object' || v === null || ArrayBuffer.isView(v)) return v;
+    if (Array.isArray(v)) return v.map((y) => walk(y, as));
+    const keys = Object.keys(v), one = new Set(keys.map(as)).size === keys.length ? as : GIVEN; return Object.fromEntries(keys.map((k) => { const n = one(k); if (n !== k) odd = true; return [n, walk((v as Record<string, unknown>)[k], as)]; }));
+  };
+  const c = walk(x, NFC) as T, d = walk(x, NFD) as T; return odd ? [c, x, d] : [x];
+}
 /** Arguments as text: equal exactly for equal values. Throws for what it cannot tell apart (a function, a class instance, a cycle). */
 function text(x: unknown, seen: Set<object>, as: Form): string {
   switch (typeof x) {

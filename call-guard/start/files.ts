@@ -16,6 +16,8 @@ import type { BackupStore } from './place.ts';
 /** `f` holds `text`, on the disk. */
 const put = (f: string, text: string) => { replaceFile(f, text, true, 0o600); syncDir(path.dirname(f)); };
 
+/** I573: a whole box that does not open is of another password; one that is cut short, or of a version not known here, says nothing about passwords. */
+const otherKey = (e: unknown) => (e as Error | null)?.name === 'OperationError', notOurs = (e: unknown) => (otherKey(e) ? new WrongPasswordError(e) : e), noBox = (raw: string) => { try { return typeof JSON.parse(raw) !== 'object'; } catch { return true; } };
 export class WrongPasswordError extends Error { constructor(cause: unknown) { super('call-guard/start: this folder was locked with another password', { cause }); this.name = 'WrongPasswordError'; } }
 /** vault CopyStore in a folder: one sealed file per key, with the value and the one the app replaced last (kept) together, so both change at once. */
 export function fileCopies(dir: string, password: string): CopyStore & { ready(): Promise<unknown> } {
@@ -25,16 +27,17 @@ export function fileCopies(dir: string, password: string): CopyStore & { ready()
     if (readOrNull(f) === null) { linkNew(f, newSalt(), true); syncDir(dir); }
     const salt = readFileSync(f, 'utf8').trim(), [seals, tag] = await Promise.all([deriveKey(password, salt), deriveTagKey(password, salt)]);
     // the password, told at the start: else it would come out one by one, as a state, a journal and a key that cannot be read
-    const was = readOrNull(c); if (was !== null) { await unseal(seals, was).catch((e) => { throw new WrongPasswordError(e); }); checked = true; }
-    else { // I430: it is gone, or nothing was kept here yet. What was kept says whose password it is; where nothing was, the first thing kept does (put), and not whoever comes first
-      let no: unknown; for (const x of readdirSync(dir)) if (x.endsWith('.copy')) { const raw = readOrNull(path.join(dir, x)); if (raw === null) continue; try { await unseal(seals, raw); no = undefined; await mark(seals); break; } catch (e) { if (e instanceof WrongPasswordError || (e as any)?.syscall) throw e; no = e; } }
-      if (no) throw new WrongPasswordError(no);
+    const was = readOrNull(c); let bad: unknown; if (was !== null) await unseal(seals, was).then(() => { checked = true; }, (e) => { bad = e; });
+    if (!checked) { // I430: it is gone, or nothing was kept here yet. (I573: or it is damaged: then what was kept says the same, and it is written anew.) What was kept says whose password it is; where nothing was, the first thing kept does (put), and not whoever comes first
+      let no: unknown, any = false; for (const x of readdirSync(dir)) if (x.endsWith('.copy')) { const raw = readOrNull(path.join(dir, x)); if (raw === null) continue; any = true; try { await unseal(seals, raw); } catch (e) { if (!otherKey(no)) no = e; continue; } no = bad = undefined; if (was !== null) rmSync(c, { force: true }); await mark(seals); break; }
+      if (bad && !any && noBox(was!)) { rmSync(c, { force: true }); bad = undefined; } // (nothing was kept: nothing to lose)
+      if (no) throw notOurs(no); if (bad) throw notOurs(bad);
     }
     return { seals, tag };
   })().catch((e) => { opened = undefined; throw e; }));
   /** Says from here on which password this folder is locked with; another one was here first: refused. */
   const mark = async (seals: CryptoKey): Promise<void> => {
-    if (checked) return; if (linkNew(c, await seal(seals, 'call-guard'), true)) syncDir(dir); else await unseal(seals, readFileSync(c, 'utf8')).catch((e) => { throw new WrongPasswordError(e); }); checked = true;
+    if (checked) return; if (linkNew(c, await seal(seals, 'call-guard'), true)) syncDir(dir); else await unseal(seals, readFileSync(c, 'utf8')).catch((e) => { throw notOurs(e); }); checked = true;
   };
   void open().catch(() => {}); // its two keys are drawn while the app starts (as idbCopies)
   type Row = { name: string; copy: StateCopy; kept?: StateCopy };

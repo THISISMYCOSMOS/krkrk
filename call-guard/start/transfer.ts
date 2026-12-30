@@ -275,7 +275,7 @@ export function createTransfers(d: TransferDeps) {
       throw named('PaymentMismatchError', 'this paymentId was used before with another recipient, token or amount; not sent. Give each payment a paymentId of its own');
     };
     const or = <T>(p: T | Promise<T>): Promise<T> => (w ? w.or(p) : Promise.resolve(p)); // I343
-    let ended: unknown, over = false, going: Promise<void> | undefined; // ended: what last() or goes() threw, as thrown
+    let ended: unknown, over = false, onward = false /* it goes on with one that may have gone before */, going: Promise<void> | undefined; // ended: what last() or goes() threw, as thrown
     try {
       await vault.checkNetwork();
       let was = await here();
@@ -297,7 +297,7 @@ export function createTransfers(d: TransferDeps) {
         return no({ ...said, sendAgain: before.outcome === 'offline' && said.advice.code === 'offline' }, named('PaymentOpenError', `whether this payment landed cannot be told now (${before.outcome}${before.reason ? `, ${before.reason}` : ''}); nothing was sent`), undefined, before);
       }
       if (was?.going && before === undefined) return no({ advice: paymentAdvice('previous-call-open', ctx, 'payOpen'), sendAgain: false }, named('PaymentOpenError', 'the journal does not hold the transaction of this payment; nothing was sent'));
-      const on = open ? was : null; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await or(d.ready?.());
+      const on = open ? was : null; onward = open; if (on) seen!.goOn((await seen!.journal.get(key))!, true); else await or(d.ready?.());
 
       /** Right before the bytes are journaled and handed over: the record of what goes. */
       const last = async (f: object) => {
@@ -321,7 +321,7 @@ export function createTransfers(d: TransferDeps) {
     } catch (error) {
       const now = await read(address).catch(() => null); if (now?.done !== undefined && fits(now)) return paid(now); // another tab, or the watch, saw it land meanwhile
       // (last() runs before anything is handed over: what it threw means that nothing went, whatever it is)
-      const e = ended !== undefined ? (wasNotSent(ended) ? ended : new NotSentError(String((ended as Error | undefined)?.message ?? ended), { cause: ended })) : (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => null)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
+      const e = ended !== undefined ? (wasNotSent(ended) ? ended : new NotSentError(String((ended as Error | undefined)?.message ?? ended), { cause: ended })) : (error instanceof CallNotStoredError || wasNotSent(error) ? error : made && (await seen!.journal.get(key).catch(() => going !== undefined || onward /* I574: not read is not "it is not there": it may have gone */)) ? error : new NotSentError(String((error as Error | undefined)?.message ?? error), { cause: error }));
       return no(adviceForPaymentError(e, ctx), error, undefined, settledOf(e));
     } finally {
       over = true; await going?.catch(() => {}); // (this press has its lock until the wallet has it, or never gets it: I319)

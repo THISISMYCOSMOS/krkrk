@@ -1086,7 +1086,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
         return joinPlain(spec);
       }
       try { // no first state is stored for an address nobody deployed at, nor beside one that the app kept before (I388)
-        await contractThere(spec.contractAddress); if (await vault.open(spec.contractAddress, spec.privateStateId).then(() => false, (e) => e instanceof VaultStateMissingError)) { const no = await inOld(spec); if (no) return no; }
+        await contractThere(spec.contractAddress); if (await vault.open(spec.contractAddress, spec.privateStateId).then(() => false, (e) => { if (e instanceof VaultStateMissingError) return true; throw e; /* I571: not read is not "there": create() below reads for itself, and would then begin beside the data of the app before */ })) { const no = await inOld(spec); if (no) return no; }
       }
       catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
       let made = false; try { await backups.startingAnew(spec.contractAddress, spec.privateStateId, initialPrivateState); await vault.create(spec.contractAddress, spec.privateStateId, initialPrivateState, { shape: versions.of(spec.contractAddress, spec.privateStateId) }); made = true; await backups.startedAnew(spec.contractAddress, spec.privateStateId); }

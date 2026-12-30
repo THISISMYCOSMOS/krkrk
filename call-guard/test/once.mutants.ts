@@ -59,7 +59,7 @@ const MUTATIONS: Mutation[] = [
   one('O13', 'I72', "앱 함수의 오류 문장을 그대로 내보냄 (비밀이 샐 수 있음)", O,
     "String((error as Error | undefined)?.name ?? typeof error).slice(0, 40)", "String(error)"),
   one('O14', 'I73', "거절된 배포를 다시 눌러도 새 계약을 만듦", S,
-    "const again = refused.length ? await", "const again = false ? await"),
+    "let again = refused.length ? await", "let again = false ? await"),
   one('O15', 'I73', "코드나 첫 원장이 다른 배포도 앞 계약으로 이어 감", G,
     "if (a.length !== b.length || a.some((x, i) => x !== b[i])) return null;", ""),
   one('O16', 'I73', "첫 비공개 데이터가 다른데도 앞 배포로 이어 감", S,

@@ -243,5 +243,16 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   }
   console.log('ok I500 a result that was told while its entry could not be removed (its own call, the held press, acknowledge()) is not told again on this page, and the next press goes');
 }
+{ // I570: reconcile() was stopped in the middle of an entry and said "it sends its own 'settled' event": the event comes, whatever there was left to say. (docs/fixes/q1.md)
+  for (const how of ['told before', 'told before, a deadline', 'gone meanwhile', 'to be settled']) {
+    const w = world(); let g = w.guard(); const { remove, get } = { remove: w.j.remove.bind(w.j), get: w.j.get.bind(w.j) };
+    if (how.startsWith('told')) { let once = true; w.j.remove = async (k: string, i?: string) => { if (once) { once = false; throw new Error('EIO'); } return remove(k, i); }; const r = await g.press(); assert.ok(r.v ?? r.e); assert.equal((await w.entries()).length, 1, 'its entry stayed'); }
+    else { const e = await w.cut(); w.chain.add(id(e)); g = w.guard(); }
+    const e = (await w.entries())[0], stop = new AbortController(); let go!: () => void; const held = new Promise<void>((r) => { go = r; }); let first = false; const list = w.j.list.bind(w.j); w.j.list = async () => { const l = await list(); first = true; return l; }; w.j.get = async (k: string) => { if (first) { first = false; stop.abort(); await held; } return get(k); };
+    const from = w.events.length, [r] = await g.reconcile(how.endsWith('deadline') ? { deadlineMs: 20 } : { signal: stop.signal }); assert.deepEqual([r.outcome, r.journal, r.entry?.id], ['busy', 'unknown', e.id]); if (how.startsWith('gone')) await remove(e.key, e.id); go(); await sleep(50);
+    const its = w.events.slice(from).filter((x: any) => x.kind === 'settled' && x.entry.id === e.id) as any[]; assert.equal(its.length, 1, `${how}: ${its.length} events`); assert.equal(its[0].outcome, how.startsWith('gone') ? 'busy' : 'stored'); assert.equal(Number(w.state.total), how.startsWith('gone') ? 0 : 1);
+  }
+  n++; console.log("ok I570 the entry that was being settled when reconcile() stopped sends its 'settled' event once: also when it was told before (stored), and when it is gone (busy: nobody here knows how it ended)");
+}
 console.log(`\ntold: ${n} ok (I50)`);
 process.exit(0); // wallets that never answered

@@ -232,7 +232,7 @@ const MUTATIONS: Mutation[] = [
   one('Z15', 'I388', '예전 저장소를 보고도 참여함', ['before'], 'start/index.ts',
     "if (!found?.here.length && !found?.unsure.length) return null;", 'return null;'),
   one('Z16', 'I388', 'joinAsNew()가 예전 저장소를 안 봄', ['before'], 'start/index.ts',
-    '(e) => e instanceof VaultStateMissingError)) { const no = await inOld(spec); if (no) return no; }', '(e) => e instanceof VaultStateMissingError)) { /* */ }'),
+    'and would then begin beside the data of the app before */ })) { const no = await inOld(spec); if (no) return no; }', 'and would then begin beside the data of the app before */ })) { /* */ }'),
   one('Z17', 'I388', 'midnight-js가 스스로 쓰는 이름을 안 봄', ['before'], 'start/older.ts',
     '...new Set([MIDNIGHT, ...(o.oldStores ?? [])])', '...new Set([...(o.oldStores ?? [])])'),
   one('Z18', 'I389', 'startAsNewBeside에 무엇이든 있으면 다 지나감', ['before'], 'start/older.ts',

@@ -28,7 +28,7 @@ import { checkOnce } from './once.ts';
 import { forPerson, settledOf, type Closing, type ClosingGuard } from './closing.ts';
 import { unseen } from '../src/guard.ts';
 import { answered } from './soon.ts';
-import { asPressed, requestOf, sameRequest } from '../src/core/request.ts';
+import { asPressed, inForms, requestOf, sameName, sameRequest } from '../src/core/request.ts';
 import { putKey, type AuthorityTools } from './authority.ts';
 import { checkVersion } from './version.ts';
 import type { JoinResult, Joined, JoinSpec, Recovery } from './index.ts';
@@ -116,13 +116,17 @@ type No = Extract<DeployOutcome, { ok: false }>;
 class LandedAfterAll extends Error { readonly at: string; constructor(at: string) { super('call-guard/start: the deployment the wallet refused landed'); this.at = at; } }
 class Stopped extends Error { readonly no: No; constructor(no: No) { super('call-guard/start: deploy() stopped before anything was sent'); this.name = 'Stopped'; this.no = no; } }
 const named = (name: string, message: string) => Object.assign(new Error(`call-guard/start: ${message}`), { name });
-/** What tells one kind of contract from another in the deployment record. */
-export const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind;
+/** What tells one kind of contract from another in the deployment record. I572: kind in one Unicode form; a record from before that can have the other (sameKind). */
+export const idOf = (s: DeploySpec) => s.privateStateId ?? NO_STATE_ID + s.kind!.normalize('NFC');
+const sameKind = (e: { privateStateId: string }, id: string) => e.privateStateId === id || (hasNoState(id) && sameName(e.privateStateId, id));
 /**
  * I470: what a person asked for with deploy(), so that the same can be known again: the entry has a keyed fingerprint of it, as that of a call has (I50). undefined: these values
  * cannot be told apart. Not in it: the code of the contract (as in a call) and additionalCoinEncPublicKeyMappings.
+ * I572: with every text in NFC, as a call (I540); the others are what an entry from before that can have.
  */
-const askedBy = (s: DeploySpec): string | undefined => { const h = H([s.args ?? [], s.initialPrivateState ?? null, s.signingKey ?? null, s.version ?? 0]); return h === OPAQUE ? undefined : h; };
+const askedBy = (s: DeploySpec): string[] => { const x = [s.args ?? [], s.initialPrivateState ?? null, s.signingKey ?? null, s.version ?? 0]; return H(x) === OPAQUE ? [] : [...new Set(inForms(x).map(H))]; };
+/** Is `e` a deployment asked for in the same way? undefined: an entry of an earlier version, or values nobody can compare. */
+const sameAsked = (e: JournalEntry, asked: string[]): boolean | undefined => (sameRequest(e, requestOf(DEPLOYMENT, undefined)) !== false || !asked.length ? undefined : asked.some((a) => sameRequest(e, requestOf(DEPLOYMENT, undefined, a)) === true));
 /** Stands for "something else is stored there": never equal to what a deployment stores, never written. */
 const OTHER = { v: 1, other: true };
 
@@ -287,7 +291,7 @@ export function createDeploys(d: DeployDeps) {
   const doneAt = (at: string): No => no({ advice: deploymentAdvice('deployed', ctx, at, 'deployHeld'), sendAgain: false }, named('DeployedBeforeError', `an earlier deployment landed at ${at}; this one was not sent. Call deploy() again to deploy one more`), at);
   /** Why no new deployment goes now, from the ones before it; null: none is in the way. */
   async function inTheWay(rs: SettleResult[], id: string): Promise<No | null> {
-    const mine = rs.filter((r) => own(r.entry) && r.entry!.privateStateId === id), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
+    const mine = rs.filter((r) => own(r.entry) && sameKind(r.entry!, id)), newest = (l: SettleResult[]) => l.sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1))[0];
     const landed = newest(mine.filter((r) => r.outcome === 'stored'));
     if (landed) { // told here, once: it is not a request that is done twice for not having been heard of
       return telling(doneAt(landed.entry!.contractAddress), landed.key, landed.entry!.id);
@@ -337,9 +341,9 @@ export function createDeploys(d: DeployDeps) {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
       await Promise.all(oks); let before = await settle();
-      const make = async () => {
+      const make = async (spec_ = spec) => {
         const build = d.build(ofContract(d.providers, spec.providers), {
-          compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec.initialPrivateState }), ...(spec.args !== undefined ? { args: spec.args } : {}),
+          compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec_.initialPrivateState }), ...(spec_.args !== undefined ? { args: spec_.args } : {}),
           ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
           ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
         }), tx = await (w ? w.or(build) : build); // I343: midnight-js reads the files of the contract here, without a limit
@@ -353,10 +357,10 @@ export function createDeploys(d: DeployDeps) {
       };
       let fresh: Awaited<ReturnType<typeof make>> | undefined;
       // I424, I470: one that came with a backup, or whose last hand-over the wallet refused, waits for its press. Is this the very request, that one goes and no new one is made. Another one does not go beside it, and is told
-      const waits = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && r.outcome === 'pending' && forPress(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
+      const waits = before.filter((r) => own(r.entry) && sameKind(r.entry!, id) && r.outcome === 'pending' && forPress(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
       let its: SettleResult | undefined;
       for (const r of waits) {
-        const e = await journal.get(r.key), known = e?.id !== r.entry!.id || sameRequest(e, requestOf(DEPLOYMENT, undefined)) !== false ? undefined : sameRequest(e, requestOf(DEPLOYMENT, undefined, asked)); // (undefined: an entry of an earlier version, or values nobody can compare: then what this press would make is compared with what waits)
+        const e = await journal.get(r.key), known = e?.id !== r.entry!.id ? undefined : sameAsked(e, asked); // (undefined: then what this press would make is compared with what waits)
         if (known ?? await sameAgain([r], journal, spec, (fresh ??= await make()).ours, fresh.unproven, true) !== null) { its = r; break; }
       }
       if (waits.length && !its) return no({ advice: deploymentWaits(ctx, Math.max(...waits.map((r) => minutesOf(r) ?? ctx.minutes ?? 12))) /* (I552: any of them is in the way) */, sendAgain: false }, named('DeploymentOpenError', 'an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent'));
@@ -367,11 +371,16 @@ export function createDeploys(d: DeployDeps) {
       }
       const way = await inTheWay(before, id);
       if (way) return way;
-      const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === id); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
-      const refused = before.filter((r) => own(r.entry) && r.entry!.privateStateId === id && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
+      const [since] = await d.told.since(pressed, (e) => e.circuitId === DEPLOYMENT && own(e) && sameKind(e, id)); if (since) return doneAt(since.contractAddress); // I322: it was told while this press was on its way
+      const refused = before.filter((r) => own(r.entry) && sameKind(r.entry!, id) && givenUp(r)).sort((a, b) => (a.entry!.createdAt < b.entry!.createdAt ? 1 : -1));
 
       const { at: at_, ours: ours_, unproven } = fresh ?? await make(); let at = at_, ours = ours_;
-      const again = refused.length ? await sameAgain(refused, journal, spec, ours, unproven) : null;
+      let again = refused.length ? await sameAgain(refused, journal, spec, ours, unproven) : null;
+      // I572: the very same was asked for, with its texts in the other Unicode form: what was refused is found by what it was made of then
+      if (!again && refused.length) for (const [args, initialPrivateState] of inForms([spec.args, spec.initialPrivateState] as const).filter((x) => x[0] !== spec.args || x[1] !== spec.initialPrivateState)) {
+        const its: SettleResult[] = []; for (const r of refused) { const e = await journal.get(r.key); if (e?.id === r.entry!.id && sameAsked(e, asked) === true) its.push(r); } if (!its.length) break;
+        const old = await make({ ...spec, args, initialPrivateState } as DeploySpec); if ((again = await sameAgain(its, journal, spec, old.ours, old.unproven))) break;
+      }
       if (again) { ours = again.ours; at = again.was.contractAddress; on = again.was.id; seen!.goOn(again.was); }
       const past = new Set(refused.map((r) => r.entry!.id).filter((x) => x !== again?.was.id));
       making.set(begun.slot = scoped(at, id), ours);
@@ -412,7 +421,7 @@ export function createDeploys(d: DeployDeps) {
         if (typeof finalized === 'object' && finalized !== null) { goesPast.set(finalized, past); if (again) goesOn.set(finalized, again.was); }
       };
       address = at;
-      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, ...(asked === undefined ? {} : { requestId: asked }), untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : unproven, last: (f: unknown, paid?: true) => last(f).catch((e: unknown) => { if (!paid) ended = e; /* (else it may have gone: the guard says how it stands) */ throw e; }) } } } });
+      await g.callTx({ contractAddress: at, privateStateId: id, circuitId: DEPLOYMENT, ...(asked.length ? { requestId: asked[0] } : {}), untold: true, ...(w ? { waits: w } : {}), ...(spec.providers === undefined ? {} : { providers: spec.providers }), made: { public: {}, private: { result: undefined, nextPrivateState: ours, unprovenTx: { tx: again ? again.tx : unproven, last: (f: unknown, paid?: true) => last(f).catch((e: unknown) => { if (!paid) ended = e; /* (else it may have gone: the guard says how it stands) */ throw e; }) } } } });
     } catch (error) {
       if (on) await d.notGone?.(on).catch(() => {});
       if (error instanceof Stopped) return error.no;
@@ -456,8 +465,8 @@ export function createDeploys(d: DeployDeps) {
     /** I352: for a press that was turned away: when the other tab is through, what is left of it, and whether what was told is it. */
     elsewhere: (spec: DeploySpec) => ({
       first: () => d.locks.request(`call-guard-start:${d.name}:deploy:${scoped(DEPLOYMENT, idOf(spec))}`, { mode: 'shared' }, () => {}),
-      open: async () => ((await (await known())?.pending())?.entries ?? []).filter((e) => own(e) && e.privateStateId === idOf(spec) && !e.refused),
-      same: (e: JournalEntry) => e.circuitId === DEPLOYMENT && own(e) && e.privateStateId === idOf(spec),
+      open: async () => ((await (await known())?.pending())?.entries ?? []).filter((e) => own(e) && sameKind(e, idOf(spec)) && !e.refused),
+      same: (e: JournalEntry) => e.circuitId === DEPLOYMENT && own(e) && sameKind(e, idOf(spec)),
       held: (address: string) => deploymentAdvice('deployed', ctx, address, 'deployHeld'),
     }),
     /** What deploy() gave is with the app now. */

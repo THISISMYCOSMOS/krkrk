@@ -31,10 +31,12 @@ node test/stress/chaos.ts --stories 1000 --workers 2 --seed 1 --table   # 표: �
 node test/stress/chaos.ts --features once,pay --faults kill             # 좁혀서
 node test/stress/chaos.ts --story '<json>' --verbose                    # 하나를 사건마다
 node test/stress/chaos.ts --payer any --stories 1000                    # 요금을 내는 쪽이 보낼 수도 있는 이야기만(any, pays, moves, sends). 안 적으면 열여섯에 하나
+node test/stress/chaos.ts --typed --stories 300                         # 모든 이야기의 글자가 두 유니코드 꼴로 와요(I540, I572). 안 적으면 여섯에 하나
+node test/stress/chaos.ts --leaves --stories 300                        # 요청 하나가 비공개 상태를 비우고 새로 참여해요(I551, 기기 하나). 안 적으면 될 때 다섯에 하나
 node test/stress/chaos.ts --found                                       # 찾은 결함이 아직 있는지
 ```
 
-찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F61)로 있어요(`docs/fixes/p-press.md`, `p-back.md`, `q-press.md`, `q-dev.md`, `r-dev.md`, `s-fix.md`, `t-fix.md`, `u-fix.md`, `v-fix.md`, `v-judge.md`, `x-fix.md`, `y-fix.md`, `z-dep.md`, `b-fix.md`, `grid.md`, `f1.md`, `f2.md`, `p1.md`). 고친 것은 `--found`에서 `gone`이에요. F6만은 막은 것이 아니라 말해 주는 것이에요(I384). `chaos.ts`의 `KNOWN`은 비어 있어서, 남은 결함은 모두 빨강이에요. 이야기 여섯에 하나는 글자를 누를 때마다 다른 유니코드 꼴로 치고(`typed`, I540), 사람 하나·기기 하나인 이야기 넷에 하나는 회로가 비공개 상태를 안 바꿔요(`same`, I541). `same`인 이야기에서는 상태와 장부를 견줄 수 없어서 횟수와 문장만 봐요.
+찾은 제품 결함은 `test/stress/found.json`에 줄인 이야기(F1~F62)로 있어요(`docs/fixes/p-press.md`, `p-back.md`, `q-press.md`, `q-dev.md`, `r-dev.md`, `s-fix.md`, `t-fix.md`, `u-fix.md`, `v-fix.md`, `v-judge.md`, `x-fix.md`, `y-fix.md`, `z-dep.md`, `b-fix.md`, `grid.md`, `f1.md`, `f2.md`, `p1.md`). 고친 것은 `--found`에서 `gone`이에요. F6만은 막은 것이 아니라 말해 주는 것이에요(I384). `chaos.ts`의 `KNOWN`은 비어 있어서, 남은 결함은 모두 빨강이에요. 이야기 여섯에 하나는 글자를 누를 때마다 다른 유니코드 꼴로 치고(`typed`, I540), 사람 하나·기기 하나인 이야기 넷에 하나는 회로가 비공개 상태를 안 바꿔요(`same`, I541). `same`인 이야기에서는 상태와 장부를 견줄 수 없어서 횟수와 문장만 봐요.
 
 ## 이 시험이 볼 줄 아는지 (`plants.ts`)
 

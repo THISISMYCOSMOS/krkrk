@@ -329,7 +329,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'X40', name: "멈출 때 판정 중이던 항목을 journal 'kept'로 보고 (백그라운드에서 지워질 수 있는데)", inv: 'I31/B1', patches: [
     { file: G, from: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown'", to: "sends its own 'settled' event`, ms: performance.now() - t, journal: 'kept'" }] },
   { id: 'X41', name: "멈춘 뒤 백그라운드 판정이 끝나도 'settled' 사건 없음", inv: 'I22/B1', patches: [
-    { file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }],
+    { file: G, from: `          run.then((v) => { if (v === null || v === BUSY || !joined) emit(settledEvent(resultOf(e, (v === BUSY ? null : v ?? over) ?? { outcome: 'busy', detail: 'another call, tab or process has this entry or has settled it meanwhile; reconcile() shows whether it is still there', journal: 'unknown' }, performance.now() - t))); },`, to: '          run.then(() => {},' }],
     alt: [[{ file: G, from: '          run.then((v) => { if (v !== null && v !== BUSY && !joined) emit(settledEvent(resultOf(e, v, performance.now() - t))); },', to: '          run.then(() => {},' }]] },
   { id: 'X42', name: '다른 원장 시대의 빈 답·FailEntirely로 삭제 (시대를 넘은 답을 착지 안 함의 증거로 씀)', inv: 'I37', patches: [
     { file: D, from: '  if (late && cross) return crossEra(', to: '  if (false) return crossEra(' },

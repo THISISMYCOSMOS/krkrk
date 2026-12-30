@@ -2742,12 +2742,12 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         // is this entry's result (offline, or unreadable), kept, and the other entries go on.
         // I35: an entry moved aside out of a slot is settled under that slot's lock (lockKeyOf). I47: reconcile() may send
         // a sent call's journaled bytes again (mayResend).
-        let read = false; let joined = false;
+        let read = false; let joined = false; let over: Settled | null = null; // I570: news of nobody, but the end of it all the same
         const once = async (ans: Parameters<typeof settle>[2], mayResend: false | 'after' | 'press'): Promise<Settled | null | typeof BUSY> => {
           if (inFlight.has(e.id)) return BUSY; // I49: this guard's own callTx is waiting for it, and settles it as soon as the chain shows it
           const x = await ownSettle(e, () => stop.reason() !== null, async (held) => {
             const cur = await journal.get(e.key); if (cur?.id !== e.id) return null; read = true;
-            if (toldOf(cur)) { if (isOver(cur)) await clearMark(cur, held); return null; } // I206: not news here
+            if (toldOf(cur)) { over = { outcome: 'stored', detail: 'it landed and its private state was saved; that was told before', journal: (isOver(cur) ? await clearMark(cur, held) : null)?.journal ?? 'unknown' }; return null; } // I206: not news here
             try { return await reopened(cur, await settle(cur, held, ans ?? await fresh(cur), mayResend)); } finally { Object.assign(e, cur); } // the result shows the entry as it was left (landed, resent, refused)
           });
           if (x.joined && mayResend === 'press' && stop.reason() === null) return once(ans, mayResend); // (a look that nobody pressed for does not send it)
@@ -2770,7 +2770,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const raced = await Promise.race([run.then((v): Ran => ({ v }), (x: unknown): Ran => ({ x })), stop.at.then(() => null)]);
         if (raced === null && sentAgain === null) { // B1: stopped while this entry was being settled: it goes on in the background, under its lock
           out.push({ key: e.key, entry: info, outcome: 'busy', detail: `${stop.reason()} while this entry was being settled; that goes on in the background and sends its own 'settled' event`, ms: performance.now() - t, journal: 'unknown', ...times(e, {}) });
-          run.then((v) => { if (v !== null && v !== BUSY && !joined) emit(settledEvent(resultOf(e, v, performance.now() - t))); },
+          // I570: the event was promised, so it comes, also when there was nothing left to settle: told before, or gone or held elsewhere (then nobody here knows how it ended, and nothing is claimed)
+          run.then((v) => { if (v === null || v === BUSY || !joined) emit(settledEvent(resultOf(e, (v === BUSY ? null : v ?? over) ?? { outcome: 'busy', detail: 'another call, tab or process has this entry or has settled it meanwhile; reconcile() shows whether it is still there', journal: 'unknown' }, performance.now() - t))); },
             (err) => {
               if (joined) return; // the pass whose settle this is says so
               emit(settledEvent(resultOf(e, failed(err, read), performance.now() - t)));
