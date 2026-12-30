@@ -171,6 +171,12 @@ test('4 the envelope with the request is replaced before the hand-over (another 
   d.journal.put = async (e) => { if (e.phase === 'submitting' && !once) { once = true; p.shelf.data.set(id, old); await vault.record('backup', (k: any) => ({ ...k, auto: was.auto, holds: was.holds })); p.shelf.mode = 'silent'; } return put(e); };
   assert.equal(said(await c.vote('1')), 'ok behind'); s.stop();
 });
+test('4 the envelope with a step is replaced before the hand-over (another page put an earlier one there) and the store is down: it goes, and its result says so', async () => {
+  let vault: any; const { p, d } = world(), s = await p.open(d, { more: { store: (v) => vault = v as any, timing: { backupMs: 100, fileMs: 500 } } }), code = await p.ready(s), j: any = await s.joinAsNew(SPEC, { votes: 0, secret: MARK }), c = j.contract.callTx; assert.equal(said(await c.vote('0')), 'ok'); await quiet(p, code); await wait(30);
+  const [id] = [...p.shelf.data.keys()], old = p.shelf.data.get(id)!, was = await vault.record('backup'), put = d.journal.put.bind(d.journal); let once = false;
+  d.journal.put = async (e) => { if (e.phase === 'submitting' && !once) { once = true; p.shelf.data.set(id, old); await vault.record('backup', (k: any) => ({ ...k, auto: was.auto, holds: was.holds })); p.shelf.mode = 'silent'; } return put(e); };
+  const r: any = await j.contract.steps('one', { vote: (y: any) => y.callTx.vote('1') } as any); assert.equal(told(r), 'ok'); assert.equal(r.backup, 'behind', 'I187'); s.stop();
+});
 
 test('a state with bigints and bytes in it, as contracts have them: every request goes, with its envelope, and comes back as it was', async () => {
   const { io, p, d } = world(), a = await p.open(d, { hooks: { nextState: (cur) => ({ ...cur, votes: cur.votes + 1 }) } }), code = await p.ready(a), own = { votes: 0, secret: MARK, big: 5n, raw: new Uint8Array([1, 2, 255]), deep: { list: [7n, { b: new Uint8Array(3) }] } };
@@ -245,12 +251,10 @@ test('4 steps on a contract without private data are all that knows what is done
   const w = new Together(), hooks: Hooks = {}; w.opts = opts; w.more = QUICK; const s = await w.open(undefined, { hooks }); await w.p.ready(s); const c = await room(s, { plain: true }); let n = 0; hooks.asked = () => { if (++n === 2) w.p.shelf.mode = 'error'; };
   const r = await c.steps(NAME, THREE); assert.equal(told(r), '2: not-sent backup-first again'); assert.deepEqual([n, ...w.a.times()], [2, 1, 0, 0]); w.p.shelf.mode = 'up'; assert.equal(told(await c.steps(NAME, THREE)), 'ok'); assert.deepEqual(w.a.times(), [1, 1, 1]); s.stop();
 } });
-test('4 steps on a contract with private data, the store down: none goes; strict: false: each goes as any later request does, and the result of the steps says that the backup is behind', async () => {
-  const v = new Together(); v.more = QUICK; const y = await v.open(); await v.p.ready(y); const cy = await room(y, { fresh: true }); assert.equal(said(await cy.callTx.reveal(0n)), 'ok'); await wait(60); v.p.shelf.mode = 'error'; assert.equal(told(await cy.steps(NAME, THREE)), '1: not-sent backup-first again'); assert.deepEqual(v.a.times(), [1, 0, 0]);
+test('4 steps on a contract with private data, the store down: none goes, whatever strict says (I600)', async () => { for (const opts of [{}, { strict: false }]) {
+  const v = new Together(); v.opts = opts; v.more = QUICK; const y = await v.open(); await v.p.ready(y); const cy = await room(y, { fresh: true }); assert.equal(said(await cy.callTx.reveal(0n)), 'ok'); await wait(60); v.p.shelf.mode = 'error'; assert.equal(told(await cy.steps(NAME, THREE)), '1: not-sent backup-first again'); assert.deepEqual(v.a.times(), [1, 0, 0]);
   v.p.shelf.mode = 'up'; assert.equal(told(await cy.steps(NAME, THREE)), 'ok'); assert.deepEqual(v.a.times(), [2, 1, 1]); y.stop();
-  const w = new Together(); w.opts = { strict: false }; w.more = { timing: { ...QUICK.timing, laterMs: 3_000, retryMs: 60_000 } }; const s = await w.open(); await w.p.ready(s); const c = await room(s, { fresh: true }); assert.equal(said(await c.callTx.reveal(0n)), 'ok'); await wait(60);
-  w.p.shelf.mode = 'error'; const r = await c.steps(NAME, THREE); assert.equal(told(r), 'ok'); assert.equal(r.backup, 'behind'); w.p.shelf.mode = 'up'; const x = await c.steps(`${NAME} 2`, THREE); assert.equal(told(x), 'ok'); assert.equal(x.backup, undefined); s.stop();
-});
+} });
 test('8 replaceAuthority() while a deployment is open: that one does not open the gate', async () => {
   const { io, p, d } = world(), chain = new Contracts(io), tools = chain.tools(); let replaced = 0; const s = await p.open(d, { more: { ...QUICK, authority: { ...tools, now: async (a) => { replaced++; return tools.now(a); } } } }); await p.ready(s); const x = await s.deploy(DEPLOY); assert.ok(x.ok); if (!x.ok) throw 0; chain.at.set(x.contractAddress, { key: nameOf(await s.vault.getSigningKey(x.contractAddress as any) as any), counter: 0n });
   edit(io, (w) => { w.landOnSubmit = false; }); await s.deploy({ ...DEPLOY, privateStateId: 'second' }); await wait(30); assert.equal((await s.forgetBackup()).code, 'backup-forgotten'); replaced = 0; assert.equal(said(await s.replaceAuthority({ contractAddress: x.contractAddress, compiledContract: {} })), STOP.gone); assert.equal(replaced, 0, 'stopped before anything was read or drawn'); s.stop();
