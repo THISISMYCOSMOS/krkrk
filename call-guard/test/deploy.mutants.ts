@@ -139,7 +139,7 @@ const MUTATIONS: Mutation[] = [
   one('D48', 'I65', "진행 중인 배포를 \"다시 해도 된다\"고 말함", A,
     "    return say('checking', d.reason === 'no-wallet-answer' ? 'walletSilent' : 'deployChecking');", "    return say('did-not-land', 'deployGone', true);"),
   one('D49', 'I65', "없어진 배포를 다시 해도 된다고 말하지 않음", A,
-    ": say('did-not-land', 'deployGone', true);", ": say('did-not-land', 'deployGone', false);"),
+    "? 'deployNeverSent' : 'deployGone', true);", "? 'deployNeverSent' : 'deployGone', false);"),
   one('D50', 'I65', "이 페이지가 지금 하고 있는 배포를 onChange로도 알림", S,
     "(r.entry !== undefined && (making.has(r.entry.key) || sending.has(r.entry.key))) || ", ""),
   one('D51', 'I65', "거절이라고 했는데 올라간 배포를 그냥 배포라고만 말함", A,

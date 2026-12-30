@@ -216,7 +216,7 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 | `advice.code` | When | What stays on this device |
 |---|---|---|
 | `deployed` | the contract is on chain | its first private data and signing key; `join()` that address and use it |
-| `did-not-land` | cut off before sending, or its time ran out without landing | nothing |
+| `did-not-land` | cut off before this device sent it, or its time ran out without landing | nothing |
 | `checking`, `previous-call-open` | not known yet; no new deployment is sent | the encrypted deployment record |
 | `wallet-refused` | the wallet refused. Pressed again, it first asks whether the earlier one landed (30 s from the refusal), and if not goes on with **the same contract** | the encrypted deployment record (until its time + 2 minutes) |
 | `refused-landed`, `refused-gone` | as for a call | the data and key when it landed, otherwise nothing |
@@ -301,7 +301,7 @@ if (r.ok || r.status === 'already-done') markPaid(order.id, r.txId); else show(r
 | Cut off | Opened or pressed again |
 |---|---|
 | Before the wallet gave a transaction (refused in its window too) | Nothing was sent. `not-sent`; the next press has the wallet make a new one |
-| After that, before it was handed over | The transaction that was written down goes at the next press. The wallet's window does not open again |
+| After that, before it was handed over | The row says `not-sent` (this device did not send it; another one that took over the backup may have). The transaction that was written down goes at the next press. The wallet's window does not open again |
 | Handed over and no answer, the wallet locked, refused by the node | On chain: `already-done` with its `txId`. If not: `checking`, `wallet-refused` or `node-refused` with `sendAgain: true`, and the same transaction is sent on |
 | Not on chain when its time to live and two minutes are over | `did-not-land`. The next press makes a new one |
 | The same `paymentId` with another recipient, token or amount | Not sent. `app-bug` |

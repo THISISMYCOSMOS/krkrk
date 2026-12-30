@@ -766,6 +766,16 @@ export const SAY = {
     ko: '배포 하나가 이 페이지나 다른 탭에서 진행되고 있고, 아직 보내지 않았어요. 그쪽에서 끝나기를 기다리거나 취소해 주세요. 그 탭을 닫으면 그 배포는 보내지 않아요.',
     en: 'A deployment is under way in this page or in another tab, and it has not been sent yet. Please wait for it to end there, or cancel it there. If you close that tab, it is not sent.',
   },
+  /** I740: cut off before this device handed it over. The backup may hold it already, and another device may have sent it on from there: this device cannot know that. */
+  neverSent: {
+    ko: '이 기기에서는 이 요청을 보내지 않았어요. 다른 기기에서 이어서 한 것이 아니면 다시 해도 괜찮아요.',
+    en: 'This device did not send this request. Unless you went on with it on another device, it is fine to try again.',
+  },
+  /** I740 */
+  deployNeverSent: {
+    ko: '이 기기에서는 배포를 보내지 않았고, 여기 남겨 둔 열쇠와 데이터도 지웠어요. 다른 기기에서 이어서 한 것이 아니면 다시 배포해도 괜찮아요.',
+    en: 'This device did not send the deployment, and the key and data kept for it here are removed. Unless you went on with it on another device, it is fine to deploy again.',
+  },
   deployGone: {
     ko: '배포가 체인에 들어가지 않았어요. 계약은 생기지 않았고 이 기기에 남겨 둔 열쇠와 데이터도 지웠으니, 다시 배포해도 괜찮아요.',
     en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
@@ -971,6 +981,11 @@ export const SAY = {
     ko: '이 결제를 다른 기기에서도 보냈고, 그것이 아직 들어갈 수 있어요. 두 번 내지 않도록 이번에는 보내지 않았어요. 잠시 뒤에 다시 눌러 주세요.',
     en: 'This payment was sent from another device too, and that one can still get onto the chain. So that you do not pay twice, nothing was sent now. Please press again in a while.',
   },
+  /** I746: the same, of a row: nobody pressed. */
+  payElsewhereRow: {
+    ko: '이 결제를 다른 기기에서도 만들었고, 그것이 체인에 들어갔거나 아직 들어갈 수 있어요. 새로 결제하지 말고, 잠시 뒤에 같은 결제를 다시 눌러 주세요. 두 번 나가지 않아요.',
+    en: 'Another device made this payment too, and that one is on the chain or can still get there. Please do not make a new payment; press the same payment again in a while. It does not go out twice.',
+  },
   payOpen: {
     ko: '이 결제를 지금 보내고 있어서 이번에 누른 것은 보내지 않았어요. 앞의 것이 끝날 때까지 기다려 주세요.',
     en: 'This payment is being made right now, so this press sent nothing. Please wait until the earlier one is done.',
@@ -991,6 +1006,11 @@ export const SAY = {
   payNodeRefused: {
     ko: '네트워크가 결제를 받지 않았어요. 같은 결제를 다시 누르면 같은 거래를 한 번 더 보내고, 그래도 안 되면 {min}분쯤 뒤({at})에 새로 결제할 수 있어요.',
     en: 'The network did not accept the payment. Press the same payment again to send the same transaction once more; if that does not work either, you can make it anew in about {min} minutes (at {at}).',
+  },
+  /** I740: as neverSent. The press goes on with the same transaction. */
+  payUnsent: {
+    ko: '이 기기에서는 이 결제를 보내지 않았어요. 계속하려면 같은 결제를 다시 눌러 주세요. 같은 거래를 이어서 보내니, 다른 기기에서 이미 보냈어도 두 번 나가지 않아요.',
+    en: 'This device did not send this payment. To go on with it, press the same payment again; the same transaction is sent on, so it does not go out twice, even if another device has sent it already.',
   },
   payGone: {
     ko: '결제가 이루어지지 않았어요. 받는 사람에게 나간 것이 없으니 다시 결제해도 괜찮아요.',
@@ -1540,7 +1560,7 @@ export function adviceForOutcome(outcome: Outcome, entryScope: string | undefine
   if (fault !== undefined && fault !== 'again' && STAYS.has(fault.code)) return { advice: fault.code === 'app-outdated' ? saying(show(fault.code, c), 'outdatedOpen', c) : fault.say ? saying(show(fault.code, c), fault.say, c) : show(fault.code, c), sendAgain: false };
   switch (outcome) {
     case 'stored': return { advice: d.plain ? saying(show('saved', c), 'landedPlain', c) : show('saved', c), sendAgain: false };
-    case 'dropped': return { advice: show('did-not-land', c), sendAgain: true };
+    case 'dropped': return { advice: d.reason === 'never-sent' ? saying(show('did-not-land', c), 'neverSent', c) : show('did-not-land', c), sendAgain: true };
     // I49: the wallet was handed the request and has not answered (it may never): the chain is asked instead
     case 'pending': if (d.reason === 'no-wallet-answer') return { advice: saying(auto('checking', c), 'walletSilent', c), sendAgain: false };
     case 'busy': return { advice: auto('checking', c), sendAgain: false };
@@ -1736,7 +1756,7 @@ export const deploymentAdvice = (code: AdviceCode, c: AdviceContext, address = '
 export function adviceForDeployment(d: DeploymentFacts, c: AdviceContext): { advice: Advice; sendAgain: boolean } {
   const say = (code: AdviceCode, what: keyof typeof SAY | undefined, sendAgain = false) => ({ advice: deploymentAdvice(code, c, d.address, what), sendAgain });
   if (d.outcome === 'stored') return say('deployed', d.refused || d.reason === 'refused-landed' ? 'deployRefusedLanded' : undefined);
-  if (d.outcome === 'dropped') return d.passed ? { advice: show('refused-gone', c), sendAgain: false } : say('did-not-land', 'deployGone', true);
+  if (d.outcome === 'dropped') return d.passed ? { advice: show('refused-gone', c), sendAgain: false } : say('did-not-land', d.reason === 'never-sent' ? 'deployNeverSent' : 'deployGone', true);
   if (d.outcome === 'conflict') return say('landed-but-changed', 'deployChanged');
   if (d.outcome === 'pending' || d.outcome === 'busy') {
     if (d.unsent) return say('checking', 'deployElsewhere');
@@ -1766,7 +1786,7 @@ export const stepsAdvice = (c: AdviceContext, what: 'left' | 'other' | 'done' | 
 };
 
 /** What is known of one payment: its settle result. minutes: until its transaction can never land any more. */
-export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number; /** I663: it came with a backup, and this device gave the wallet nothing of it. */ carried?: boolean }
+export interface PaymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; minutes?: number; /** I663: it came with a backup, and this device gave the wallet nothing of it. */ carried?: boolean; /** I740: it was made here, and this device gave the wallet nothing of it. */ unsent?: boolean }
 export const paymentAdvice = (code: AdviceCode, c: AdviceContext, what: keyof typeof SAY, minutes?: number): Advice => {
   const a = code === 'previous-call-open' ? auto(code, c) : show(code, c);
   return { ...a, text: inMinutes(SAY[what][c.lang], minutes ?? 60) };
@@ -1780,7 +1800,7 @@ export function adviceForPayment(d: PaymentFacts, c: AdviceContext): { advice: A
   if (d.reason !== 'invariant') switch (d.outcome) {
     case 'stored': return say('saved', 'payLanded');
     case 'dropped': return say('did-not-land', 'payGone', true);
-    case 'pending': return d.node || d.reason === 'node-refused' ? say('node-refused', 'payNodeRefused', true) : d.refused ? say('wallet-refused', 'payRefused', true) : say('checking', d.carried ? 'payCarried' : 'paySendOn', true);
+    case 'pending': return d.unsent ? say('not-sent', 'payUnsent', true) : d.node || d.reason === 'node-refused' ? say('node-refused', 'payNodeRefused', true) : d.refused ? say('wallet-refused', 'payRefused', true) : say('checking', d.carried ? 'payCarried' : 'paySendOn', true);
     case 'conflict': case 'undecidable': return say('partly-landed', 'payPart');
   }
   return adviceForOutcome(d.outcome, d.scope, c, { ...(d.reason !== undefined ? { reason: d.reason } : {}), ...(d.fault !== undefined ? { fault: d.fault } : {}) });
