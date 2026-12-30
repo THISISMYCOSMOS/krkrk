@@ -14,7 +14,7 @@
 // keys it decides to write: every device value is read again before the first write, keys the device holds are written
 // before fresh keys and carried calls last, and the first failure stops the writes and puts back the keys written.
 import { again, listAll } from '../src/core/again.ts';
-import { wasTaken } from '../src/core/types.ts';
+import { isSince, wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { H, ADDRESS, FINGERPRINT, endedHere, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
@@ -62,12 +62,12 @@ const asCarried = (e: JournalEntry): JournalEntry => { const { tx, carriedTx, tx
 const specOf = (e: JournalEntry) => ({ contractAddress: e.contractAddress.toLowerCase(), circuitId: e.circuitId, txIds: e.txIds!, ttl: e.ttl!, id: e.id, phase: 'submitted' as const, era: eraOf(e), ...(e.result !== undefined ? { result: e.result } : {}),
   ...(e.fallibleIn?.length ? { fallibleIn: e.fallibleIn } : {}), ...(e.refused ? { refused: e.refused, ...(wasTaken(e) ? { taken: true as const } : e.refusedBy ? { refusedBy: e.refusedBy } : {}) } : {}), ...(e.slot !== undefined ? { aside: { ...(e.passedBy ? { passedBy: e.passedBy } : {}) } } : {}), ...(e.passedRefused?.length ? { passedRefused: e.passedRefused } : {}),
   ...(!e.refused && e.refusedBy === undefined && !e.txTtl /* (I510: with less time than the request: only the device that has them sends them) */ && HEX_BYTES.test(e.tx || e.carriedTx || '') ? { tx: e.tx || e.carriedTx } : {}), // I152: sent from here only on a press of that request
-  ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}), ...(Number.isFinite(Date.parse(e.pressedAt ?? '')) ? { pressedAt: e.pressedAt } : {}) }); // I144, I372
+  ...(FINGERPRINT.test(e.req ?? '') ? { req: e.req } : {}), ...(Number.isFinite(Date.parse(e.createdAt)) ? { createdAt: e.createdAt } : {}), ...(isSince(e.since) ? { since: e.since } : {}) /* I751: not by the clock of the other device */, ...(Number.isFinite(Date.parse(e.pressedAt ?? '')) ? { pressedAt: e.pressedAt } : {}) }); // I144, I372
 const TELL_FIRST = 'on this device a call the wallet said it refused landed after all and the person has not been told yet (I35): tell them and guard.acknowledge() it, or call once more, then import';
 /** The guard surface portable uses: all public (0.1, src/ unchanged). */
 export interface GuardLike {
   pending(): Promise<{ entries: ReadonlyArray<DeviceEntry>; unreadable: ReadonlyArray<{ key: string; retry?: true }> }>;
-  open(spec: { contractAddress: string; /** Left out, with a `slot`: a call without private state (I200). */ privateStateId?: string; slot?: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState?: unknown; prevHash?: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; pressedAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; taken?: true; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
+  open(spec: { contractAddress: string; /** Left out, with a `slot`: a call without private state (I200). */ privateStateId?: string; slot?: string; circuitId: string; txIds: readonly string[]; ttl: string; nextPrivateState?: unknown; prevHash?: string; id: string; phase: 'submitted'; era: string; result?: JournalEntry['result']; req?: string; createdAt?: string; since?: number | string; pressedAt?: string; fallibleIn?: readonly number[]; refused?: string; refusedBy?: 'node'; taken?: true; aside?: { passedBy?: string }; passedRefused?: readonly string[]; tx?: string }): Promise<{ key: string; opened: boolean }>;
   reconcile(): Promise<ReadonlyArray<{ key: string; outcome: string; journal?: string; entry?: { id: string } }>>;
   /** I243: takes back this device's mark that a call is done, when the state it left is not here any more. */
   acknowledge?(key: string, seen: { id: string }): Promise<unknown>;
@@ -179,16 +179,21 @@ export interface ImportReport {
 
 interface Asked { row: ImportRow; entry: JournalEntry }
 interface Deployed { row: ImportRow; entry: JournalEntry; journal: JournalStore; /** I380: this device's record of the same deployment, which `entry` takes the place of. */ was?: JournalEntry }
+/** I751: since when either of the two can be on chain: the earlier one. A height and a time cannot be compared: then the earlier of all the times there are, which the walk begins 30 minutes before (I250). */
+export function sinceOf(a: JournalEntry, b: JournalEntry): number | string {
+  const x = a.since ?? a.createdAt, y = b.since ?? b.createdAt; if (typeof x === 'number' && typeof y === 'number') return Math.min(x, y);
+  return [x, y, a.createdAt, b.createdAt].filter((t): t is string => typeof t === 'string' && Number.isFinite(Date.parse(t))).reduce((m, t) => (Date.parse(t) < Date.parse(m) ? t : m));
+}
 /**
  * I380: one refused deployment keeps its record when it is made once more (./start, I73), so the two devices can each have it with transactions the other one knows nothing of. One record with all of
  * them, on every device: it landed when any of them did, and it is over only when none of them can land any more. null: this device's has them all, or it saw the deployment land.
  */
 function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
   const bare = (x: string) => x.toLowerCase().replace(/^0x/, ''), has = new Set((dev.txIds ?? []).map(bare)); if (dev.landed !== undefined || !(e.txIds ?? []).some((x) => !has.has(bare(x)))) return null;
-  const ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0, from = (x: JournalEntry) => x.since ?? x.createdAt;
+  const ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0, since = sinceOf(dev, e);
   // (the one that nobody refused holds the next press up: I63; one that landed has no state in it any more)
   const [on, other] = e.landed === undefined && (!dev.refused === !e.refused ? ends(e) > ends(dev) : !e.refused) ? [e, dev] : [dev, e], ids = new Set((on.txIds ?? []).map(bare));
-  return { ...(on === e ? asCarried(e) : on), txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since: from(on) < from(other) ? from(on) : from(other) };
+  return { ...(on === e ? asCarried(e) : on), txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since };
 }
 interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[]; /** I242: what this device has cannot be opened. */ damaged?: true }
 const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash, ...(endedHere(m) ? { ended: true as const } : {}) });

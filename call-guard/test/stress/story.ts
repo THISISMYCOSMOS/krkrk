@@ -5,6 +5,7 @@ import { keyring, readStates } from '../../portable/official.ts';
 import { ADVICE_CODES } from '../../start/advice.ts';
 import type { Recovery } from '../../start/index.ts';
 import { VaultUnreadOverwriteError } from '../../vault/index.ts';
+import { withStage } from '../../vault/stage.ts';
 import { rawVault } from '../start.fixture.ts';
 import { bare, hex32, Box, here, KEY0, MARK, nameOf, newIdb, now, OldData, Person, PLAIN, PSID, SECRET, side, Tab, T, wait, World, type Payer, type Place, type Press } from './world.ts';
 import type { Tx } from './chain.ts';
@@ -16,7 +17,7 @@ export type Ev = { /** ms after the one before it in time began: absolute. */ t:
   | { k: 'press'; w: string; f: Feature; at: number; /** Pressed again so many ms later, impatiently. */ twice?: number; /** The app wipes what it gave as soon as it gave it. */ wipe?: true }
   | { k: 'fault'; f: string; ms: number; n: number; p?: string; x?: number; skip?: number; at?: string; next?: true }
   | { k: 'kill'; in?: number; what?: string; nth?: number; back: number; /** Node: the power goes there, and so many writes with it. */ power?: number }
-  | { k: 'power'; back: number } | { k: 'leftover'; x: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
+  | { k: 'power'; back: number } | { k: 'leftover'; x: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number] | 'bring'; x?: number });
 export interface Who { place: Place; devices: number; tabs: number; /** Node: see Person.byScreen. */ screen?: true; strict?: boolean; old?: true; idb?: true; /** The app gives the contract's first signing key at every join (I480). */ gives?: true | 'then another'; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
 export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** What the person answers to a question that was needless (I414); left out: the backup, and then the story is told once more with the other answer (chaos.ts). */ pick?: 'here' | 'backup'; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true; /** Every guard has coinCheck, and a transaction spends a coin (Node, see World.coins). */ coins?: true; /** Who pays is no wallet connector, and nobody says that it only pays (I460, world.ts); left out: it is marked with onlyBalances(). */ payer?: Payer; /** I540: the texts the person types have an accent, and every other press types them in the other Unicode form. */ typed?: true; /** I541: the circuits hand the private state back as it was. */ same?: true; /** I551: one request leaves no private state at all, and the person takes part anew after it. */ leaves?: true }
 export interface Result { bad: string[]; allowed: Record<string, number>; hits: Map<string, number>; log: string[]; presses: number; minutes: number; /** How often a side was asked for although both would do (I414). */ needless?: number }
@@ -345,6 +346,12 @@ export class Teller {
       case 'forget': { if (who.place !== 'store') return; this.without.add(who); const a = await this.ask(tab, 'forgetBackup', () => s.forgetBackup()); if (a) this.said(tab, 'forgetBackup', a); return; }
       case 'ack': for (const r of [...s.recovered, ...tab.rows]) if (r.acknowledge) { const xs = r.outcome; w.say(`${T(tab)} says OK to ${r.advice.code} (${xs})`); await this.ask(tab, 'OK', () => r.acknowledge!()); } return;
       case 'cancel': await this.stop(tab); return;
+      case 'bring': { // I750: the app brings in an official export of data and of a signing key that this device never had. What got into the store is named by whoever asks for all of it, or no backup has it (only stories by hand have this)
+        const at = 'e5'.repeat(32), PW_ = 'Bring-In-Pw-2026!x', data = { shape: 0, secret: 'brought', log: [], amount: '', note: '' }, key = { tag: 'schnorr', value: '5e'.repeat(32) };
+        const [states, keys] = await withStage('from', () => PW_, async (p) => { await p.forContract(at as any).set('brought', data); await p.setSigningKey(at as any, key as any); return [await p.forContract(at as any).exportPrivateStates(), await p.exportSigningKeys()]; });
+        await this.ask(tab, 'official import', async () => { await s.vault.forContract(at as any).importPrivateStates(states, { password: PW_ }); await s.vault.importSigningKeys(keys, { password: PW_ }); }); if (tab.dead) return;
+        if (!(await s.vault.list()).entries.some((e) => e.contractAddress === at)) w.wrong('private data was brought in, and nobody names it: no backup has it'); if (!(await s.vault.listSigningKeys()).includes(at)) w.wrong('a signing key was brought in, and nobody names it: no backup has it'); return;
+      }
       case 'undo': case 'over': {
         const c = await this.joined(tab, 0); if (!c || tab.dead) return; const at = this.at(who, 0), v = s.vault.forContract(at as any);
         if (ev.what === 'over') { let e: any; const fresh = this.reload(tab); if (!await this.opened(fresh).catch(() => false)) return; const j = await this.joined(fresh, 1); if (!j) return; await this.ask(fresh, 'set over an unread state', async () => { try { await fresh.s!.vault.forContract(this.at(who, 0) as any).set(PSID, { shape: 0, secret: 'lost', log: [], amount: '', note: '' }); } catch (x) { e = x; } }); if (!e && !fresh.dead) w.wrong('the app wrote over a state it had not read'); else if (e && !(e instanceof VaultUnreadOverwriteError)) w.say(`(writing over it: ${e.name})`); return; }

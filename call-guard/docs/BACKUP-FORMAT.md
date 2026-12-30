@@ -30,7 +30,7 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 | `source` | `{ vaultId, scope, callGuard, app? }`. `scope` = 지갑 계정 = guard scope |
 | `contracts[]` | `{ contractAddress(소문자), export: PrivateStateExport \| null, points: KeyPoint[] }`. `export`가 `null`이면 지움 표시만 |
 | `signingKeys?` | `{ export: SigningKeyExport, points: Array<KeyPoint & { contractAddress }> }`. 기본 꺼짐. 지운 서명 키는 산 키 옆에 지움 표시 점으로 |
-| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era`, 그리고 있으면 회로가 돌려준 값 `result`(I55)와 요청 지문 `req`(I144) 포함. 꼴이 다른 `req`는 없는 것으로 봐요). S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) 비공개 상태가 없는 호출(I56)의 항목은 `requests`에 있어요 |
+| `journal[]` | 내보낸 키의 `submitting`·`submitted` 항목 전체(`nextPrivateState`·`era`·`since`(I250: 거래를 만들기 전에 본 블록 높이. 가져온 기기는 거기부터 찾아요, I751), 그리고 있으면 회로가 돌려준 값 `result`(I55)와 요청 지문 `req`(I144) 포함. 꼴이 다른 `req`는 없는 것으로 봐요). S8 표시(`refused`·`slot`·`passedBy`·`passedRefused`)가 있는 항목은 싣지 않아요(아래 4절 4, 5절) 비공개 상태가 없는 호출(I56)의 항목은 `requests`에 있어요 |
 | `untold?` | 문자열 배열(선택, R10). 결과를 아무도 못 들은 착지(I50)가 있던 키. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `missing?` | 수(선택, I144). `partial: true`로 만들 때 빠진 값의 개수. 알리는 데만 쓰고 판정에는 쓰지 않아요 |
 | `deployments?` | 항목 배열(선택, I64, 2026-12-24). 시작 길의 배포 기록([JOURNAL-FORMAT](JOURNAL-FORMAT.md) 6절)에서 가던 배포는 항목 전체(주소·서명 키·첫 상태·거래), 들어갔는데 아무도 못 들은 배포는 표시만. 없으면 칸도 없어요 |
@@ -40,6 +40,8 @@ P5의 "형식 문서 한 장"이에요(`portable/BACKUP-FORMAT.md` 초안을 이
 `KeyPoint` = `{ v: 2, root, lineage, generation(≥1), ancestry(최근 먼저, ≤16), stateHash, tombstone?, privateStateId }`. `stateHash`는 `stateHash(S)` 또는 지움 표시의 `'absent'`. 범위 밖(`'opaque'`) 상태는 싣지 않아요(내보내기 `skipped: 'outside-range'`).
 
 점에 선택 칸이 셋 있어요(I167). `by`: 이 값을 만든 요청, `<stateHash 앞 22자> <일지 항목 id>`. `past`: 그 앞 세대들의 `<세대> <by>`, 16개까지. `ancestry[].to`: 갈라진 뒤의 첫 `by`. `by`의 해시가 `stateHash`와 안 맞으면 없는 것으로 봐요.
+
+**높이 `since` (I751).** 일지 항목(`journal`·`requests`·`deployments`)에는 전부터 실렸는데, 가져온 기기가 배포 말고는 쓰지 않았어요. 이제 모두 써요. 시작 길의 결제와 키 교체는 일지가 아니라 `contracts[].export` 안의 비공개 값으로 가요: 결제는 `going.since`·`also[].since`, 키 교체는 `since`예요(높이, 모르면 ISO 시각). 파일의 `v`는 그대로예요. 이 칸이 없는 파일도 열려요: 그때는 만든 시각(`createdAt`, 결제는 `at`)에서 30분 앞부터 찾아요. 높이도 시각도 아닌 값은 없는 것으로 봐요.
 
 ## 4. 열 때 검사 (어기면 파일 전체 `unreadable`, 바뀐 것 0)
 

@@ -401,6 +401,7 @@ for (const { contractAddress, privateStateId } of (await cg.vault.list()).entrie
 ```ts
 // recipe: erase
 async function erase(contractAddress, privateStateId) {
+  await cg.forgetPutAside({ contractAddress, privateStateId });  // 사람이 두 쪽 가운데 하나를 골랐거나 "확인"을 눌렀을 때 옆에 치워 둔 값
   const states = cg.vault.forContract(contractAddress);
   if (await states.get(privateStateId) === null) return;
   await states.set(privateStateId, { erased: true });  // 되돌리기용으로 남는 것이 이 값이 돼요
@@ -408,6 +409,8 @@ async function erase(contractAddress, privateStateId) {
   return cg.setUpBackup({ showCode, ask, saveFile });  // 백업에서도 빠지게 새로 써요
 }
 ```
+
+`cg.forgetPutAside()`는 두 기기의 데이터가 갈라졌을 때 고르지 않은 쪽, 그리고 `acknowledge()`로 닫은 요청이 만든 값을 버려요. 계약이 요청을 거절하면 그 값으로 바꿔 보도록 데이터마다 네 개까지 이 기기에 남겨 두던 것이에요. 지금 저장된 데이터는 건드리지 않아요. 되돌릴 수 없어요 (I752).
 
 **지워지지 않는 것:** 예전에 내려받은 백업 파일, 다른 기기의 것, 끝나지 않은 요청의 기록. 브라우저와 디스크가 지운 자리를 언제 덮어쓰는지는 앱이 정할 수 없어요. 앱의 저장소에 올린 백업을 통째로 지우려면 `cg.forgetBackup()`이에요.
 

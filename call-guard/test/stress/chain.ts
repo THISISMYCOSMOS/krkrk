@@ -42,17 +42,17 @@ export class Chain {
   live(x: Tx) { this.go(); return x.height === undefined && x.ready !== undefined && !x.dropped && x.ttl >= this.now() && !this.spent(x); }
   landed(f: (x: Tx) => boolean) { this.go(); return [...this.txs.values()].filter((x) => x.status === 'SUCCESS' && f(x)); }
 }
-export interface View { /** How many blocks it is behind, per request. */ lag: () => number; junk?: () => boolean }
+export interface View { /** How many blocks it is behind, per request. */ lag: () => number; /** I751: how many blocks its lookup by id is behind the blocks it shows (F31: a replica that catches up inside one request). Only stories by hand have it. */ behind?: () => number; junk?: () => boolean }
 const blk = (b: Block | undefined, top: number) => (b && b.h <= top ? { height: b.h, hash: b.hash, timestamp: b.time } : null);
 /** The answer of an indexer to the questions of src/chain/{indexer,never}.ts. */
 export function graphql(c: Chain, body: string, v: View): unknown {
   const { query: q, variables: vars = {} } = JSON.parse(body); if (/__typename \}"?$/.test(q) && q.length < 20) return { data: { __typename: 'Query' } };
   if (v.junk?.()) return { data: { block: { height: 'x' }, head: null } };
-  const top = Math.max(1, c.top - v.lag()), data: Record<string, unknown> = {};
+  const top = Math.max(1, c.top - v.lag()), found = top - (v.behind?.() ?? 0), data: Record<string, unknown> = {};
   for (const m of q.matchAll(/(?:(\w+): )?block(?:\(offset: \{ height: (\d+) \}\))? \{/g)) { // (what is asked of a transaction's own block is answered below: here it does no harm)
     const h = m[2] === undefined ? top : Number(m[2]), b = blk(c.blocks[h], top), full = /^ timestamp transactions \{/.test(q.slice(m.index! + m[0].length, m.index! + m[0].length + 30));
     data[m[1] ?? 'block'] = b && full ? { ...b, transactions: c.blocks[h].txs.map((x) => ({ identifiers: [x.id], transactionResult: { status: x.status } })) } : b;
   }
-  for (const m of q.matchAll(/(\w+): transactions\(offset: \{ identifier: \$(\w+) \}\)/g)) { const x = c.txs.get(vars[m[2]]); data[m[1]] = x?.height !== undefined && x.height <= top ? [{ block: { height: x.height }, transactionResult: { status: x.status, segments: null }, contractActions: [] }] : []; }
+  for (const m of q.matchAll(/(\w+): transactions\(offset: \{ identifier: \$(\w+) \}\)/g)) { const x = c.txs.get(vars[m[2]]); data[m[1]] = x?.height !== undefined && x.height <= found ? [{ block: { height: x.height }, transactionResult: { status: x.status, segments: null }, contractActions: [] }] : []; }
   return { data };
 }

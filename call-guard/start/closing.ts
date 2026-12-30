@@ -90,6 +90,8 @@ export function createClosing(d: ClosingDeps) {
       } catch { /* as it was: the next refusal offers it again */ }
     };
   }
-  return { end, other, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: async (address: string, id: string, value: unknown, shape?: number) => put(keyOf(address, id, d.vault.scope), as(value, shape ?? await shapeOf(address, id))) };
+  /** I752: nothing that was put aside for this private state is kept any more (nor in the second copy of the record: vault.record() writes both). */
+  const forget = async (address: string, id: string): Promise<void> => { const its = new Set([address, address.toLowerCase()].map((a) => keyOf(a, id, d.vault.scope))); await d.vault.record<Closed>('closed', (c) => (c && Object.keys(c.by).some((k) => its.has(k)) ? { ...c, by: Object.fromEntries(Object.entries(c.by).filter(([k]) => !its.has(k))) } : undefined)); };
+  return { end, other, forget, /** Put aside by another decision of the person (a restore that takes the backup's side). */ aside: async (address: string, id: string, value: unknown, shape?: number) => put(keyOf(address, id, d.vault.scope), as(value, shape ?? await shapeOf(address, id))) };
 }
 export type Closing = ReturnType<typeof createClosing>;

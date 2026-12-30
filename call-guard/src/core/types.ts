@@ -92,7 +92,7 @@ export interface JournalEntry {
   ttl?: string;            // ISO; once CHAIN time passes it (plus a margin) the tx can no longer land
   network?: string;        // genesis hash of the network the call was made on
   origin?: string;         // I14: hash of block 1 of the chain the call was made on (a re-created network can keep its genesis, B1 2026-12-21). callTx and open() send and journal nothing on a chain that has no block 1 yet or an indexer that has lost it, so absent means: written through a chain reader without identity()
-  since?: number | string; // I250: the indexer's head (height) before the transaction was made: no block up to it can hold one of txIds. A time (ISO) where the height is not known: an entry that goes on with an earlier one of an older version. Absent (0.2.0-dev and earlier, a reader without heights, an entry that came with a backup or open()): createdAt stands for it
+  since?: number | string; // I250: the indexer's head (height) before the transaction was made: no block up to it can hold one of txIds. A time (ISO) where the height is not known: an entry that goes on with an earlier one of an older version. Absent (0.2.0-dev and earlier, a reader without heights, open() that was given none; one that came with a backup has that of the device that made it, I751): createdAt stands for it
   scope?: string;          // I27: the account the call was made for (GuardOptions.scope). Absent: an entry of a scope-less guard
   era?: string;            // B8: the ledger era the call was built for (Sdk.era, e.g. 'v9'). Absent: read as 'v9' (I37)
   refused?: string;        // I35 (REPORT §1): ISO time the wallet refused to send it (DApp connector Rejected / PermissionRejected, or the app's NotSentError) AND callTx reported that (WalletRefusedError), or a clearly different request went past a call whose last hand-over it had refused (then equal to noResend, and that request's result names it: CallResult.earlier). Kept until chain time passes TTL + margin; sent again only by a press of the same request, with the same bytes (I170, I174); does not block another call (it is moved aside)
@@ -129,6 +129,8 @@ export const wasTaken = (e: Pick<JournalEntry, 'noResend' | 'refusedBy' | 'resen
  */
 export const neverEntered = (e: Pick<JournalEntry, 'refusedBy' | 'resent'>): boolean => e.refusedBy === 'node' && !e.resent;
 
+/** I751: what JournalEntry.since can be: a height, or a time. */
+export const isSince = (x: unknown): x is number | string => (typeof x === 'number' ? Number.isSafeInteger(x) && x >= 0 : typeof x === 'string' && Number.isFinite(Date.parse(x)));
 /** I510: until when the bytes of an entry can be sent (its own TTL, or their earlier one), epoch ms. */
 export const bytesUntil = (e: Pick<JournalEntry, 'ttl' | 'txTtl'>): number => Date.parse(e.txTtl ?? e.ttl ?? '');
 

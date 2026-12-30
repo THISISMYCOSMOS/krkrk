@@ -201,7 +201,7 @@ export class World {
     const tab = here.getStore()?.tab; if (tab?.dead) return never(); await wait(30); if (tab) await tab.step('fetch');
     if (this.take('idx-down', tab)) throw new TypeError('fetch failed'); if (this.take('idx-500', tab)) return { ok: false, status: 503, json: async () => ({}) };
     if (this.take('idx-never', tab)) return new Promise((_, no) => { init.signal?.addEventListener('abort', () => no(init.signal.reason)); });
-    const lag = this.take('idx-lag', tab), shrink = this.take('idx-shrink', tab), flap = this.take('idx-flap', tab), n = ++this.asks, body = graphql(this.chain, init.body, { lag: () => 1 + (lag?.x ?? 0) + (shrink?.x ?? 0) + (flap && n % 2 ? flap.x! : 0), junk: () => !!this.take('idx-junk', tab) }); // (finalized blocks only: one behind)
+    const lag = this.take('idx-lag', tab), shrink = this.take('idx-shrink', tab), flap = this.take('idx-flap', tab), n = ++this.asks, body = graphql(this.chain, init.body, { lag: () => 1 + (lag?.x ?? 0) + (shrink?.x ?? 0) + (flap && n % 2 ? flap.x! : 0), behind: () => (/\$i0/.test(String(init.body)) ? this.take('idx-behind', tab)?.x ?? 0 : 0), junk: () => !!this.take('idx-junk', tab) }); // (finalized blocks only: one behind)
     if (tab?.dead) return never(); return { ok: true, status: 200, json: async () => body };
   }
   tx(tab: Tab, x: Partial<Tx> & Pick<Tx, 'kind' | 'labels' | 'at'>, ms = 600_000): Tx {

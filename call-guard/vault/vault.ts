@@ -25,7 +25,7 @@ import { asPressed } from '../src/core/request.ts';
 import pkg from '../package.json' with { type: 'json' };
 import { H, ABSENT, OPAQUE, digestOf, oddHash, uncarried } from './hash.ts';
 import { webLocks } from './locks.ts';
-import { withStage } from './stage.ts';
+import { withStage, type Stage } from './stage.ts';
 // The journal rule of CONTRACTS 2.2.2 lives with the backup format (portable/format.ts imports only src/, never vault/): one
 // function for what archive() carries and what an import accepts, so an archive never holds an entry the import refuses.
 import { appStep, entryFault, stepOf, stepHere } from '../portable/format.ts';
@@ -683,6 +683,13 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     try { await clear(); } catch (e) { for (const [slot] of marks) await settle(slot).catch(() => {}); throw e; }
     for (const [slot, nx] of marks) { await writeRow(slot.metaRow, nx, true); if (copies) await putCopy(slot, nx, null, null); }
   };
+  /**
+   * I750: the names an official import would write, asked of the official import itself, over a store in memory: it alone knows how its file is read. A file that does not open is refused
+   * here, with the same error and before anything is written.
+   */
+  const importedInto = <O extends { password?: string }>(o: O | undefined, go: (p: Stage, o: O) => Promise<unknown>): Promise<string[]> => inForms(o, (x) => withStage(scope, password, async (p, names) => { await go(p, { ...x, conflictStrategy: 'overwrite' } as unknown as O); return names(); }));
+  /** I750: a value gets into the store after its name is in the index, never the other way round: the page can end between the two, and in a browser nobody reads the store's own names. The note of I371 comes before it as well. */
+  const beforeImport = async (slots: Slot[]) => { for (const slot of slots) { await slot.index(); await wrote(slot.metaRow); } };
   const contractSlots = (idx: IndexRow, addr: string) => idx.keys.filter((e) => e.contractAddress === addr).map((e) => stateSlot(e.contractAddress, e.privateStateId));
   const lineOf = (key: string, m: KeyMeta) => `${key}:${m.lineage}:${m.generation}:${m.stateHash}`;
 
@@ -704,11 +711,12 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         await beforeWrite();
         return allExcl(async () => {
           await assertNetwork();
-          const slots = contractSlots(await readIndex(), addr), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
+          const has = contractSlots(await readIndex(), addr), its = (await importedInto(o, (p, x) => p.forContract(addr).importPrivateStates(d, x))).map((k) => stateSlot(addr, k.slice(addr.length + 1)));
+          const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))], was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
           for (const slot of slots) { const r = await settle(slot); was.set(slot, r); if (o?.conflictStrategy === 'overwrite') over?.(slot, r); } // ①
-          for (const slot of slots) await wrote(slot.metaRow); // (I371: before the values, for this page can end between them and ③)
+          await beforeImport(slots); // (before the values, for this page can end between them and ③)
           try { return await inForms(o, (x) => lv.importPrivateStates(d, x)); }   // ② official, as is
-          finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); }    // ③ +1 where the hash moved, and what stood there is kept (I650); new ids: first access
+          finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); }    // ③ +1 where the hash moved, and what stood there is kept (I650); new ids get their first point
         });
       },
     };
@@ -743,8 +751,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       await beforeWrite();
       return allExcl(async () => {
         await assertNetwork();
-        const slots = signingSlots(await readIndex()), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
-        for (const slot of slots) { was.set(slot, await settle(slot)); await wrote(slot.metaRow); } // (I371: before the values)
+        const slots = [...new Set([...(await readIndex()).signing, ...await importedInto(o, (p, x) => p.importSigningKeys(d, x))])].map(signingSlot), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
+        for (const slot of slots) was.set(slot, await settle(slot));
+        await beforeImport(slots);
         try { return await inForms(o, (x) => lvl.importSigningKeys(d, x)); } finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); } // (I650)
       });
     },

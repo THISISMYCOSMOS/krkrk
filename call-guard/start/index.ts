@@ -426,6 +426,11 @@ export interface StartSession {
    * builds on the change, so the older value would no longer fit the contract; `vault.keptState()` still gives it to look at).
    */
   undoChange(spec: JoinSpec): Promise<boolean>;
+  /**
+   * Forgets what the person's own decisions put aside for this private state: the side not taken after 'backup-parted', and what a request made that they closed with "OK" (acknowledge). Until then
+   * such a value stays on this device, to be offered once the contract refuses a request. The private state that is stored is not touched. For an app that erases (START-DETAILS, "erase"). Cannot be taken back.
+   */
+  forgetPutAside(spec: Pick<JoinSpec, 'contractAddress' | 'privateStateId'>): Promise<void>;
   /** The providers with the vault in place (for anything the start path does not do; a deployContract() with them is not protected: use deploy()). */
   providers: any;
   /** The pieces, for anything the start path does not do. */
@@ -1185,6 +1190,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       return code === null ? { ok: false, advice: show('backup-not-found') } : restoreBackup(null, code);
     },
     get recovered() { transfers.heard(firstKeys); authority.said(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
+    async forgetPutAside(spec) { if (!spec || typeof spec.contractAddress !== 'string' || typeof spec.privateStateId !== 'string') throw new Error('call-guard/start: forgetPutAside({ contractAddress, privateStateId })'); await closing.forget(spec.contractAddress, spec.privateStateId); }, // I752
     async undoChange(spec) {
       checkSpec(spec); spec = specNow(spec); if (spec.privateStateId === undefined) return false;
       const open = await openOn(spec.contractAddress, spec.privateStateId);
