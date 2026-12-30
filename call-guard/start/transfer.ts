@@ -83,7 +83,7 @@ export interface TransferDeps {
   /** I161: may a new transaction be asked for? Throws when the backup is not ready: before the wallet opens a window for it. */
   ready?: () => Promise<void>;
   /** I162: the backup that holds the record of this payment is written, or it throws and nothing goes out. */
-  hold?: (address: string) => Promise<void>;
+  hold?: (address: string, /** I691: the id of its entry. */ press: string) => Promise<void>;
   chain: { chain: ChainReader } | { indexerUri: string };
   /** What became of a transaction that this device did not make (start/sides.ts). Throws when the chain cannot be read now. */
   fate: (e: JournalEntry) => Promise<'landed' | 'gone' | 'open'>;
@@ -186,7 +186,7 @@ export function createTransfers(d: TransferDeps) {
     });
   }
   /** Right before the bytes go. What this device gave the wallet before waits for no backup: the envelope of its first time held it. One that came with a backup passes the gate of any press here (I424). */
-  const held = async ({ id, contractAddress: address }: JournalEntry): Promise<void> => { const k = await own(); if (k?.unsent?.[address] === id || k?.sent?.[address] !== id) await d.hold?.(address); };
+  const held = async ({ id, contractAddress: address }: JournalEntry): Promise<void> => { const k = await own(); if (k?.unsent?.[address] === id || k?.sent?.[address] !== id) await d.hold?.(address, id); };
   /** The guard, when there can be a payment to settle on this device; else null. */
   const known = async () => { const j = made || await d.exists() ? d.journal() : null; return j ? guardOf(j) : null; };
   async function reconcile(g: ReturnType<typeof guardOf>): Promise<SettleResult[]> {

@@ -37,7 +37,7 @@ const MUTATIONS: Mutation[] = [
   one('F6', 'I162', "뒤의 요청을 봉투 없이 보냄", B, "must = (byItself ? d.strict !== false : !!d.strict) || fresh", "must = fresh"),
   one('F7', 'I162', "쓰인 봉투에 그 요청이 있는지 보지 않음", B, "if (entry && !at.came) { going.set(entry.id, entry); unheld.add(entry.id); }", ""),
   one('F8', 'I162', "넘기기 바로 전에 기다리지 않음", S, "await backups.hold(e, { address: (own", "void backups.hold(e, { address: (own"),
-  one('F9', 'I162', "새 서명 키를 봉투 없이 넘김", A, "await d.hold?.(address);", ""),
+  one('F9', 'I162', "새 서명 키를 봉투 없이 넘김", A, "await d.hold?.(address, press);", ""),
   one('F10', 'I162', "봉투 없이 간 요청의 결과에 'behind'를 적지 않음", B, "const late = behind.has(slot) ||", "const late ="),
   one('F11', 'I163', "다른 기기가 쓴 봉투를 제 것으로 봄 (덮어씀)", B, "if (ours && !knows(k, w, hash) && (d.first || !store.apart)) {", "if (false as boolean) {"),
   one('F12', 'I163', "버전을 비교하지 않고 씀", P, "await at.put(id, text, version, ", "await at.put(id, text, undefined, "),

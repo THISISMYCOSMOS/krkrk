@@ -78,7 +78,7 @@
   "patches": [
    {
     "file": "start/transfer.ts",
-    "from": "k?.sent?.[address] !== id) await d.hold?.(address);",
+    "from": "k?.sent?.[address] !== id) await d.hold?.(address, id);",
     "to": "k?.sent?.[address] !== id) await 0;"
    }
   ]

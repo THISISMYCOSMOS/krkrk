@@ -685,7 +685,7 @@ export function createBackups(d: BackupDeps) {
    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
    */
   const mayHave = new Set<string>(); // I367: private states ('': what has none, and all that is new) whose request may be in an envelope since its press began
-  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true; /** I600: a step of a contract with private state: its state and its entry are in the envelope as those of any call, but it never goes without. */ step?: true }): Promise<void> {
+  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true; /** I600: a step of a contract with private state: its state and its entry are in the envelope as those of any call, but it never goes without. */ step?: true; /** I691: of what comes without its entry: a payment (that entry's id), a new signing key (its press). */ press?: string }): Promise<void> {
     if (!d.first) return;
     const plain = entry?.privateStateId === '' && !at.steps && !at.deploy, slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
     const k = (await read())!, fresh = !entry || !!at.deploy, why = await notReady(at.address, fresh || !!at.steps || !!at.step || plain, k); if (why) throw stop(why, why.what !== 'notWritten');
@@ -697,7 +697,7 @@ export function createBackups(d: BackupDeps) {
     const off = async () => { if (!entry || at.came || (at.deploy && await notGone(entry.id))) return; going.delete(entry.id); unheld.delete(entry.id); await keep((c) => ({ ...c, stopped: [entry.id, ...(c.stopped ?? [])].slice(0, 16) })); };
     const inIt = async (b: Extract<Built, { ok: true }>) => (!entry || (at.came ? b.open.includes(entry.id) : Object.hasOwn(b.going, entry.id))) /* (as it goes: its place, its key and what it leads to can be there from an earlier transaction, I320) */ && !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
     if (!byItself) for (;;) {
-      let how: Given; try { how = await byHand(); } catch (error) { await off(); throw error; }
+      let how: Given; try { how = await byHand(entry?.id ?? at.press ?? ''); } catch (error) { await off(); throw error; }
       if (how === 'moved') return hold(entry, at);
       if (how === 'no') { await off(); throw stop({ code: 'backup-first', what: 'fileNotSaved' }, false); }
       if (await inIt(how)) return; // (else one that was made before this request came)
@@ -727,11 +727,15 @@ export function createBackups(d: BackupDeps) {
    */
   type Given = 'moved' | 'no' | Extract<Built, { ok: true }>;
   let atHand: { b: Extract<Built, { ok: true }>; file: File; ends: Set<(how: Given) => void> } | undefined;
-  const byHand = async (): Promise<Given> => {
-    const b = await build(true); if (!b.ok) throw stop({ code: 'backup-first', what: 'notWritten' }, false);
+  /** I691: who waits for the file, by entry id (a new signing key has none: by its press), and those that were stopped before they asked for it. */
+  const waitsFor = new Map<string, () => void>(), quit = new Set<string>();
+  /** I691: its press was stopped with the button of its row (I54): nobody waits for the file any more, so the backup button does not say that the request goes with it. */
+  const letGo = (id: string) => { quit.add(id); waitsFor.get(id)?.(); };
+  const byHand = async (id: string): Promise<Given> => {
+    const b = await build(true); if (!b.ok) throw stop({ code: 'backup-first', what: 'notWritten' }, false); if (quit.has(id)) return 'no';
     const file = await fileOf(b), ends = atHand?.ends ?? new Set<(how: Given) => void>(); atHand = { b, file, ends };
     return new Promise<Given>((r) => {
-      const t = setTimeout(() => end('no'), d.handMs ?? 300_000), end = (how: Given) => { clearTimeout(t); ends.delete(end); if (!ends.size && atHand?.ends === ends) atHand = undefined; r(how); }; ends.add(end);
+      const t = setTimeout(() => end('no'), d.handMs ?? 300_000), end = (how: Given) => { clearTimeout(t); waitsFor.delete(id); ends.delete(end); if (!ends.size && atHand?.ends === ends) atHand = undefined; r(how); }; ends.add(end); waitsFor.set(id, () => end('no'));
       setTimeout(() => { try { d.onNeeded?.({ advice: say({ code: 'backup-first', what: 'fileNow' }), cancel: () => end('no') }); } catch { /* an app handler must not stop this */ } }, 0);
     });
   };
@@ -1191,7 +1195,7 @@ export function createBackups(d: BackupDeps) {
   if (stock || folder) page.document?.addEventListener?.('visibilitychange', seen);
 
   return {
-    /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
+    letGo, /** I205: what to say of a request that waits for its file and takes long. */ waitsAtHand: () => (atHand ? say({ code: 'backup-first', what: 'fileNow' }) : undefined),
     makeBackup, restoreBackup, startingAnew, startedAnew, look, cut, beforeHandOver, notGone, stopKeeping,
     setUpBackup, codeQuestion, confirmCode, continueWithout, forgetBackup, gate, sure, nearly, hold, beside,
 /** For takeOver(): '' when there is none. */

@@ -119,7 +119,9 @@ export interface AuthorityDeps {
   /** I460: GuardOptions.onlyBalances. */
   onlyBalances?: boolean;
   /** I162: the next key is in the backup before it goes; throws when it could not be written there. */
-  hold?: (address: string) => Promise<void>;
+  hold?: (address: string, press: string) => Promise<void>;
+  /** I691: this press was stopped: it waits for no backup file any more. */
+  letGo?: (press: string) => void;
   /** I197: throws, before anything is made, what hold() would stop for certain. */
   sure?: (address: string) => Promise<void>;
   /** The wallet in this site's line (inLine, start/wallet.ts), for one press. */
@@ -131,7 +133,7 @@ export interface AuthorityDeps {
   /** Rows for onChange: how a replacement that was cut off, or whose press stopped waiting, ended. */
   onRows: (rows: Recovery[]) => void;
   /** I202: a row that stands until the function it gives back is called: nothing was handed over yet, and cancel() stops it. */
-  waits: (row: Recovery) => () => void;
+  waits: (row: Recovery, /** I690: it waits for its backup, not for a proof. */ held?: boolean) => () => void;
 }
 /** How the keys on their way for one contract stand. none: there is nothing on its way. over: the records that are done with once this was said (I201). */
 type Stand = ({ is: 'none' | 'open' | 'offline' | 'gone' | 'elsewhere' } | { is: 'replaced'; hash: string }) & { over?: Seen[]; outdated?: boolean; /** I532: every key on its way was told of already. */ quiet?: boolean };
@@ -259,7 +261,7 @@ export function createAuthority(d: AuthorityDeps) {
     const waited = w?.take() ?? 0; /** I343: what is not ours, before midnight-js is asked: cancel() ends it as well. */ const or = <T>(p: T | Promise<T>): Promise<T> => Promise.race([Promise.resolve(p), stopped.then((): never => { throw moved ?? new TurnCancelledError(); })]);
     let there: ReturnType<typeof stillThere> | undefined, moved: NetworkChangedError | undefined, through = false; const began = performance.now(), ident = async () => (typeof d.chain.identity === 'function' ? d.chain.identity() : { network: await d.chain.genesis() });
     void ident().then((x) => { if (!through) there = stillThere(ident, x, (e) => { if (!given) { moved = e; stop(); } }, undefined, began); }).catch(() => {});
-    slow = setTimeout(() => { if (!given && !over) end = d.waits(waits()); }, Math.max(0, (d.timing.stallMs ?? 60_000) - waited)); (slow as any)?.unref?.();
+    const press = globalThis.crypto.randomUUID(), rowIn = (ms: number, atHold = false) => { quiet(); slow = setTimeout(() => { if (!given && !over) end = d.waits(waits(), atHold); }, ms); (slow as any)?.unref?.(); }; rowIn(Math.max(0, (d.timing.stallMs ?? 60_000) - waited));
     try {
       return await d.during(() => d.locks.request(`${lockOf(address)}:press`, { mode: 'exclusive', ifAvailable: true }, async (free) => !free ? ({ ...no('authority-checking', false, elsewhereError('the key of this contract is being replaced in another tab')), advice: { ...say('authority-checking'), text: SAY.authorityRunning[ctx.lang] } } as AuthorityOutcome) : d.locks.request(lockOf(address), { mode: 'exclusive' }, async (): Promise<AuthorityOutcome> => {
         // (settleAll() holds this one for a moment: waited for, and not taken for another press)
@@ -293,13 +295,13 @@ export function createAuthority(d: AuthorityDeps) {
           try {
             const info = inspect(tx); if (!info.txIds.length || info.ttl === undefined) throw why('this transaction names no id or no TTL; not submitted'); if (count !== now.counter) throw why('nobody knows for which count of the contract this was signed; not submitted');
             mine = await vault.update<Next>(address, id, (is) => { was = { state: is ?? null }; const had = isNext(is) ? is : undefined, w = had && H(had) !== told ? had : undefined; /* (what was told is not looked for again: I531) */ return { v: 1, signingKey: fresh, counter: had && BigInt(had.counter) > now.counter ? had.counter : String(now.counter), ttl: Math.max(info.ttl!, w?.ttl ?? 0), txIds: [...new Set([...(w?.txIds ?? []), ...info.txIds])], since: w ? w.since : new Date().toISOString() }; }); // I100
-            await there?.still(); await d.hold?.(address); await there?.still(); await d.account('hand-over'); cancelled();
+            await there?.still(); rowIn(d.timing.stallMs ?? 60_000, true); /* I690: the wallet's row is over, and a file that a person saves can take minutes */ await d.hold?.(address, press); await there?.still(); await d.account('hand-over'); cancelled();
           } catch (error) {
             held = error; // (midnight-js wraps it)
             if (was && mine) await swap(address, { id, next: mine }, was.state).catch(() => { /* never sent: settle() drops it once its TTL is over */ });
             if (d.onlyBalances) await Promise.resolve().then(() => d.releaseUnsent?.(tx)).catch(() => {}); throw error; // I120: never handed over (I460: else nobody has paid for it yet)
           }
-          given = true; handOver();
+          given = true; quiet(); handOver();
         };
         midnightProvider.submitTx = async (tx: unknown) => {
           if (!given) await goes(tx);
@@ -332,7 +334,7 @@ export function createAuthority(d: AuthorityDeps) {
           await Promise.race([new Promise((r) => setTimeout(r, pollMs)), ...(ended ? [] : [sent])]);
         }
       })));
-    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { through = true; there?.end(); quiet(); out(); }
+    } catch (error) { look(); if (!given) return notSent(error); const code = codeOfCause(error); return no(code !== undefined && AFTER.has(code) ? code : 'authority-checking', false, error); } finally { through = true; there?.end(); quiet(); if (over) d.letGo?.(press); /* I691 (after the answer: it says 'cancelled', not that no file was saved) */ out(); }
   }
 
   /** I352: as in start/deploy.ts. */

@@ -24,7 +24,7 @@ const flying = (w: Together) => sent(w.io).length + w.d.handed.length;
 }
 { // the person does not want it after all, or is not there
   const { w, s } = await world({ more: { timing: { handMs: 40 } } }), let_go: unknown[] = []; w.p.saves = false; const t = performance.now(), late = await pay(s); assert.equal(said(late), STOPPED); assert.ok(performance.now() - t < 2_000); assert.match(plain((late as any).advice.text), /was not saved/); assert.equal((late as any).setUp, undefined); void let_go; s.stop();
-  const u = await w.again(HAND); await room(u); const q = u.deploy(DEPLOY); await until('it waits', () => u.needs.length === 1); u.needs[0].cancel!(); const r = await q; assert.equal(said(r), STOPPED); assert.equal(flying(w), 0); u.needs[0].cancel!(); assert.ok((await save(w, u)).ok, 'a file as ever'); await wait(20); assert.equal(flying(w), 0, 'saved later: nothing goes by itself');
+  const u = await w.again(HAND); await room(u); const q = u.deploy(DEPLOY); await until('it waits', () => u.needs.length === 1); const t1 = performance.now(); u.needs[0].cancel!(); const r = await q; assert.equal(said(r), STOPPED); assert.ok(performance.now() - t1 < 2_000, 'at once, and not when five minutes are over'); assert.equal(flying(w), 0); u.needs[0].cancel!(); assert.ok((await save(w, u)).ok, 'a file as ever'); await wait(20); assert.equal(flying(w), 0, 'saved later: nothing goes by itself');
   w.p.saves = true; assert.equal(said(await pay(u)), 'ok'); assert.equal(w.bob(), 5n); assert.ok((await u.deploy(DEPLOY)).ok); u.stop(); ok('not saved, or cancelled: not sent, and it can be pressed again');
 }
 { // two at once: both are in what one press saves, or each in its own; makeBackup() is such a press too
@@ -45,4 +45,26 @@ const flying = (w: Together) => sent(w.io).length + w.d.handed.length;
 { // the person chooses the store of the app instead, while it waits
   const w = new Together(), s = await w.open(); assert.ok((await s.setUpBackup({ with: 'file' })).ok); const b: any = await s.setUpBackup({ with: 'file' }); assert.ok((await s.confirmCode(b.code)).ok); w.p.codes.add(b.code); w.p.saves = false; const p = s.deploy(DEPLOY); await until('it waits', () => s.needs.some((x) => x.cancel)); assert.ok((await s.setUpBackup()).ok);
   assert.ok((await p).ok); assert.equal(await w.p.allHeld(), 1, 'in the envelope of the store'); s.stop(); ok('another place chosen while it waits: it goes once it is there');
+}
+{ // I690, I691: START's Cancel button is that of the row in onChange. Whatever waits for its file has one, a new signing key too; and once it was used, the backup button does not say that the request goes
+  for (const what of ['a deployment', 'a payment', 'steps', 'a new signing key', 'a first call without private state']) {
+    const w = new Together(), on = new Contracts(w.io), s = await w.open(undefined, { ...HAND, more: { authority: on.tools(), timing: { stallMs: 100 } } }); await w.p.ready(s); const c = await room(s, { plain: true }) as any; let at = '';
+    if (what === 'a new signing key') { const dep = await s.deploy(DEPLOY); assert.ok(dep.ok); at = dep.contractAddress!; on.at.set(at, { key: nameOf(await s.vault.getSigningKey(at as any)), counter: 0n }); }
+    s.needs.length = s.rows.length = 0; w.p.saves = false; const before = flying(w), stops = () => s.rows.filter((r) => r.cancel).at(-1);
+    const p: Promise<any> = what === 'a deployment' ? s.deploy(DEPLOY) : what === 'a payment' ? pay(s) : what === 'steps' ? c.steps(NAME, { claimItem: THREE.claimItem }) : at ? s.replaceAuthority({ contractAddress: at, compiledContract: DEPLOY.compiledContract }) : c.callTx.claimItem(1n);
+    await until(`${what} waits`, () => s.needs.length === 1); await until(`I690 ${what}: a row with a way to stop it`, () => !!stops()); assert.equal(stops()!.advice.code, 'backup-first', `I690 ${what}: it says what it waits for`);
+    await stops()!.cancel!(); const r = await p; assert.equal(r.advice.code, 'cancelled', what); assert.equal(r.sendAgain, true); await wait(20);
+    const f = await save(w, s); assert.ok(f.ok); assert.doesNotMatch(plain(f.advice.text), /request is sent/, `I691 ${what}: it was stopped, and the backup button says that it goes`); await wait(20); assert.equal(flying(w), before, `${what}: nothing went`);
+    if (at) { assert.equal(on.now(at).counter, 0n); w.p.saves = true; assert.ok((await s.replaceAuthority({ contractAddress: at, compiledContract: DEPLOY.compiledContract })).ok, 'pressed again, it goes'); } s.stop();
+  }
+  // two wait, one of them is stopped: the other one still goes with its file
+  const { w, s } = await world({ more: { timing: { stallMs: 100 } } }); w.p.saves = false; const p = pay(s); await until('it waits', () => s.needs.length === 1); await until('a row', () => s.rows.some((r) => r.cancel)); const its = s.rows.filter((r) => r.cancel).at(-1)!, q = s.deploy(DEPLOY); await until('both wait', () => s.needs.length === 2);
+  await its.cancel!(); assert.equal((await p as any).advice.code, 'cancelled'); const f = await save(w, s); assert.ok(f.ok); assert.match(plain(f.advice.text), /request is sent/, 'the deployment still waits, and goes'); assert.ok((await q).ok); assert.equal(w.bob(), 0n); s.stop();
+  ok('I690, I691: whatever waits for its file has a row with a way to stop it, and is not said to go after that');
+}
+{ // I691: stopped just before it would ask for its file: nobody is asked for the file of a request that is over
+  const w = new Together(), on = new Contracts(w.io), tools = on.tools(), replace = tools.replace; let stop = async () => {}; const s = await w.open(undefined, { ...HAND, more: { authority: { ...tools, replace: async (p: any, ...x: any[]) => { await stop(); return (replace as any)({ ...p, walletProvider: new Proxy(p.walletProvider, { get: (t: any, k) => (k === 'balanceTx' ? async (tx: unknown) => tx : t[k]) }) }, ...x); } } as any, timing: { stallMs: 1 } } });
+  await w.p.ready(s); const dep = await s.deploy(DEPLOY); assert.ok(dep.ok); const at = dep.contractAddress!; on.at.set(at, { key: nameOf(await s.vault.getSigningKey(at as any)), counter: 0n }); s.needs.length = s.rows.length = 0; w.p.saves = false;
+  stop = async () => { await until('its row', () => s.rows.some((r) => r.cancel)); await s.rows.filter((r) => r.cancel).at(-1)!.cancel!(); await wait(5); }; const r = await s.replaceAuthority({ contractAddress: at, compiledContract: DEPLOY.compiledContract }); assert.ok(!r.ok); assert.equal(r.advice.code, 'cancelled'); await wait(150); assert.equal(s.needs.length, 0, 'I691 asked for the file of a request that was stopped'); s.stop();
+  ok('I691: stopped before it asks for its file, it does not ask');
 }

@@ -595,7 +595,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const c = await g.cancel(key, { id }).catch(() => null);
       if (c === null || c.reason === 'busy') { if (stalled.has(id)) { stalled.set(id, row(adviceForStall(e.stage, ctx, true))); tellRows(); } }
       else if (c.reason === 'handed-over') { stalled.delete(id); const { cancel: _, ...late } = row(show('cancel-too-late')); tellRows([late]); }
-      // cancelled: its own press says so; gone: its own press has said how it ended
+      else backups.letGo(id); // I691. (cancelled: its own press says so; gone: its own press has said how it ended)
     };
     stalled.set(id, row(backups.waitsAtHand() ?? adviceForStall(e.stage, ctx))); tellRows();
   };
@@ -736,9 +736,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     acked: (id) => others.acked(id), timing: t, telling, told, during: backups.during, attach: (spec, version) => { if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version }); return attach(spec); }, onRows: (rs) => void changed('deploys', rs), onEvent: (e) => seen(deploys.guard!, e),
   });
   const authority = createAuthority({
-    ...release, ...(backupFirst ? { hold: (address: string) => backups.hold(null, { address }) } : {}),
+    ...release, ...(backupFirst ? { hold: (address: string, press: string) => backups.hold(null, { address, press }), letGo: backups.letGo } : {}),
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, chain: chain, tools: keyTools, wallet: () => lined(timing()), ...(backupFirst ? { sure: (address: string) => backups.sure({ address, deploy: true }) } : {}),
-    waits: (row) => { const id = {}; stalled.set(id, row); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
+    waits: (row, held) => { const id = {}, at = held ? backups.waitsAtHand() : undefined; stalled.set(id, at ? { ...row, advice: at } : row); tellRows(); return () => { if (stalled.delete(id)) tellRows(); }; },
     sdk: async () => env.sdk ?? loadSdk(), timing: t, told, during: backups.during, onRows: (rows) => { backups.look(); tellRows(rows); },
   });
   const payName = `${base}-payments`; let payJournal: JournalStore | null | undefined = env.transferJournal ?? (env.journal ? null : undefined);
@@ -747,7 +747,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     account, name, ctx, vault, locks: env.locks ?? webLocks()!, providers, wallet: opts.wallet as TransferWallet | undefined, walletTurn, send, chain: { chain },
     journal: () => (payJournal === undefined ? payJournal = new IndexedDbJournalStore(payName, journalPassword) : payJournal), exists: () => there(payName, payJournal),
     ...(env.sdk ? { sdk: env.sdk } : {}), loadSdk, tools: env.transferTools ?? transferTools, liveness,
-    end: closing.end, timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string) => backups.hold(null, { address }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
+    end: closing.end, timing: t, during: backups.during, ...(backupFirst ? { ready: async () => { await backups.gate({ deploy: true, again: true }); await backups.sure({ deploy: true }); }, hold: (address: string, press: string) => backups.hold(null, { address, press }) } : {}), beforeHandOver: () => backups.beforeHandOver(t.backupMs ?? 1500), onRows: (rows) => { backups.look(); tellRows(rows); }, onEvent: (e) => seen(transfers.guard!, e),
   });
   const steps = createSteps({ waits: (key) => waitsOf(key), name, ctx, vault, locks: env.locks ?? webLocks()!, chain: chain, ttlMarginMs: t.ttlMarginMs ?? 120_000, pollMs: t.pollMs ?? 1_000, refusedSettleMs: t.refusedSettleMs ?? REFUSED_SETTLE_MS,
     entries: async () => (await journal.list()).entries.filter((e) => !guard.toldOf(e)), settle: () => settleAll(), open: (o) => guard.open(o), tell: (key, id) => guard.acknowledge(key, { id }), ...(backupFirst ? { gate: (open: boolean) => { openStep ||= open; return gated({ deploy: true, open: async () => open, ...(open ? {} : { sure: true as const }) }); } } : {}) });

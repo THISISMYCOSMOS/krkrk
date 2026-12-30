@@ -35,9 +35,9 @@ const MUTATIONS: Mutation[] = [
   one('J1', 'I161', "백업이 없어도 결제의 거래를 지갑에 만들게 함", T,
     "else await or(d.ready?.());", "else void 0;"),
   one('J2', 'I162', "결제를 봉투 없이 넘김", T,
-    "!== id) await d.hold?.(address);", "!== id) await 0;"),
+    "!== id) await d.hold?.(address, id);", "!== id) await 0;"),
   one('J3', 'I161', "가는 중인 결제도 백업이 없다고 세움", T,
-    "if (k?.unsent?.[address] === id || k?.sent?.[address] !== id) await d.hold?.(address);", "await d.hold?.(address); void id;"),
+    "if (k?.unsent?.[address] === id || k?.sent?.[address] !== id) await d.hold?.(address, id);", "await d.hold?.(address, id); void id;"),
   one('J4', 'I183', "안 나간 결제라고 적지 않음 (봉투를 못 쓰면 보낸 것으로 알림)", T,
     "if (!on) await unsent(address, entry.id);", ""),
   one('J5', 'I183', "안 나간 결제의 일지를 남겨 '확인하는 중'으로 알림", T,
@@ -49,7 +49,7 @@ const MUTATIONS: Mutation[] = [
   one('J8', 'I189', "이 기기에서 나간 결제를 다른 기기의 기록으로 덮음", T,
     " && p.going !== undefined && await unsentAt(address) === p.going.id", ""),
   one('J9', 'I183', "그만둔 결제를 나간 것으로 적음", T,
-    "!== id) await d.hold?.(address);", "!== id) { await unsent(address); await d.hold?.(address); }"),
+    "!== id) await d.hold?.(address, id);", "!== id) { await unsent(address); await d.hold?.(address, id); }"),
   one('J10', 'I161', "단계의 결제·호출이 백업 문을 안 지남 (비공개 데이터가 없는 계약)", S,
     "me.run.privateStateId === undefined ? await d.gate?.(open) : null", "null"),
   one('J11', 'I161', "이미 가는 중인 단계도 백업이 없다고 세움", I,
@@ -117,6 +117,7 @@ function makeCopy(): string {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));
     for (const f of readdirSync(join(PKG, 'test')).filter((x) => x.endsWith('.ts'))) cpSync(join(PKG, 'test', f), join(dir, 'test', f));
+    cpSync(join(PKG, 'test/stress'), join(dir, 'test/stress'), { recursive: true }); mkdirSync(join(dir, 'docs')); for (const f of readdirSync(join(PKG, 'docs')).filter((x) => x.endsWith('.md'))) cpSync(join(PKG, 'docs', f), join(dir, 'docs', f)); // (parted.unit.ts asks the judge of the stories, and START.md)
   }
   symlinkSync(join(PKG, 'node_modules'), join(dir, 'node_modules'), 'dir');
   return dir;
