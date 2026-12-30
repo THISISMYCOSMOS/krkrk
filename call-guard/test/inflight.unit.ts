@@ -157,6 +157,11 @@ await part('I535 where the same bytes are not the way (docs/LIMITS.md 21): a new
     const t = Date.now(), r = await refusedThen(o); assert.equal(r.ids, 2, `${name}: ${r.e}`); assert.ok(r.w.at[1] - t >= 30_000, `${name}: after ${r.w.at[1] - t} ms`);
   }
 });
+await part('I542 a "no" to the first hand-over that comes after the bytes went once more: the coin of the second is held on; a "no" to that one frees it', async () => {
+  const w = world(), answers: ((e: any) => void)[] = []; w.submit = () => new Promise((_, bad) => { answers.push(bad); }); const g = w.guard({ holdUntold: true }); assert.equal((await g.press()).e?.outcome, 'pending');
+  for (let i = 0; i < 12 && w.sent.length < 2; i++) { const p = g.reconcile(); await sleep(MIN); await Promise.race([p, sleep(1)]); } assert.deepEqual([w.sent.length, w.sent[1]?.id], [2, w.sent[0].id], 'it never went once more');
+  answers[0](no()); await sleep(5_000); assert.equal(w.left().length, 1, 'the coin of the second hand-over is free'); assert.equal((await other(w, 'c0')).length, 1); answers[1](no()); await sleep(5_000); assert.deepEqual(w.left(), []);
+});
 await part('I537 a chain reader without identity(): a device clock set forward gives no coin free either, nor does a chain that does not answer; the chain past its time does', async () => {
   const w = world(), t0 = performance.now(), base = Date.now(); w.chainTime = () => base + performance.now() - t0; let down = false; const its = w.reader(), g = w.guard({ chain: { genesis: its.genesis, observe: async (ids: string[]) => { if (down) throw new Error('down'); return its.observe(ids); } } });
   assert.equal((await g.press()).e?.outcome, 'pending'); await clockSet(60 * MIN, async () => { for (down of [false, true]) { const { e } = await g.press({ privateStateId: 'q' }); assert.ok(e instanceof CoinConflictError, `${down}: ${e}`); assert.equal(w.sent.length, 1); } }); down = false;

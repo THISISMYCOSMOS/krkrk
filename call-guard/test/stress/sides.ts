@@ -4,7 +4,7 @@
 import { openBox } from '../../portable/index.ts';
 import { keyring, readSigningKeys, readStates } from '../../portable/official.ts';
 import { rawVault } from '../start.fixture.ts';
-import { here, nameOf, type Tab, type World } from './world.ts';
+import { bare, here, nameOf, type Tab, type World } from './world.ts';
 import type { Tx } from './chain.ts';
 
 /** What one side has. states: "<address> <private state id>"; open: ids of the transactions its journal carries for that place. */
@@ -44,7 +44,7 @@ function lacks(w: World, at: string, a: Side, b: Side): string[] {
     else if (x && JSON.stringify(x, big) !== JSON.stringify(y, big)) out.push('another note');
   } else if (x) {
     const next = b.leads.get(at) ?? [], /* I437: two of them landed on the one value b has, and it can take only one: that a has just one of the two is a side of its own */ two = next.some((t) => w.chain.txs.get(t)?.status === 'SUCCESS' && !inState(w, t, x)), held = two ? [] : next.filter((t) => inState(w, t, x)), after = [...y?.log ?? [], ...((x.note ?? '') === (y?.note ?? '') ? held : []).flatMap((t) => labels(w, t))]; /* (a call that was built before the app wrote its note leads to a state without it: L20) */ more(x.log ?? [], after); /* the same thing done by two transactions is in each of the two once, and it is two values (I414) */ for (const t of x.ids ?? []) if (!y?.ids?.includes(t) && !held.includes(t) && !out.length) out.push(`${labels(w, t)} by ${t.slice(0, 6)}`);
-    if (x.amount && (x.log.includes(`patched(${x.amount})`) ? x.amount !== y?.amount && !after.includes(`patched(${x.amount})`) : x.amount !== y?.amount || `${x.log}` !== `${y.log}`) /* (put there for a request that did not go, I231: which of two histories it belongs to nobody can tell from the outside) */) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
+    if (x.amount && (x.log.includes(`patched(${bare(x.amount)})`) ? bare(x.amount) !== bare(y?.amount) && !after.includes(`patched(${bare(x.amount)})`) : x.amount !== y?.amount || `${x.log}` !== `${y.log}`) /* (put there for a request that did not go, I231: which of two histories it belongs to nobody can tell from the outside) */) out.push(`the value ${x.amount}`); if (x.note && x.note !== y?.note) out.push(x.note); if (x.secret !== y?.secret) out.push('a secret');
   }
   // I426: b has it as well, but wrote something else meanwhile, so what it did to the chain can never come into b's value by itself (L20), while it does into a's: that is one side's only
   const only = (t: string) => !own && w.chain.txs.get(t)?.status === 'SUCCESS' && !!a.leads.get(at)?.includes(t) && !b.leads.get(at)?.includes(t);

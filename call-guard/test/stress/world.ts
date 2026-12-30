@@ -177,8 +177,10 @@ export const URI = 'http://indexer.test/api/v4/graphql';
 export type Payer = 'pays' | 'moves' | 'sends'; export const PAYERS = ['pays', 'moves', 'sends'] as const, MOVED = 150_000;
 export interface Said { at: number; tab: Tab; code: string; text: string; what: string }
 
+/** Story.typed: the text without what tells its Unicode forms apart. */ export const bare = (x: unknown) => String(x).normalize('NFC').replace(/é$/, '');
+
 export class World {
-  /** Story.coins (Node): every guard has coinCheck, one list for each device, and the wallet of a device pays with its first coin that is free. */ coins = false;
+  /** Story.coins (Node): every guard has coinCheck, one list for each device, and the wallet of a device pays with its first coin that is free. */ coins = false; /** Story.same. */ same = false;
   coinCheck(tab: Tab): any { return this.coins && this.node ? this.node.coins(tab) : false; }
   /** The wallet picks a coin: not one that it holds for another transaction, nor one that is spent. One whose transaction it refused it has back at once (as Lace does), also when a node has that transaction all the same. */
   private pick(tab: Tab, id: string) { const x = this.chain.txs.get(id)!; if (!this.coins || x.coin !== undefined) return; this.chain.go(); const all = [...this.chain.txs.values()]; for (let i = 0; ; i++) { const c = `coin ${tab.box.n}.${i}`; if (all.some((y) => y.coin === c && ((y.booked && y.ttl >= now()) || (y.height !== undefined && y.status !== 'FAILURE')))) continue; x.coin = c; x.booked = true; return; } }
@@ -206,7 +208,7 @@ export class World {
     const p = here.getStore()?.press, t: Tx = { id: hex32(), ttl: now() + tab.box.clock + ms /* (midnight-js goes by the clock of the device) */, who: `${tab.box.who.n}`, wish: p?.wish ?? '?', press: p?.n ?? -1, handed: [], relayed: [], ...x }; (t as any).made = now(); this.chain.txs.set(t.id, t); p?.txs.push(t); return t;
   }
   /** The bytes are given to the wallet. relays: what it does with them, and what it answers. */
-  async hand(tab: Tab, id: string): Promise<string> { try { return await this.handed(tab, id); } catch (e) { const x = this.chain.txs.get(id)!; x.booked = false; throw e; } }
+  async hand(tab: Tab, id: string): Promise<string> { try { return await this.handed(tab, id); } catch (e) { const x = this.chain.txs.get(id)!; x.booked = false; (x as any).turned = true; throw e; } }
   private async handed(tab: Tab, id: string): Promise<string> {
     await tab.step('hand over'); const x = this.chain.txs.get(id)!; x.handed.push(now()); ((x as any).boxes ??= []).push(tab.box.n); here.getStore()?.press?.handed.push(now()); this.say(`${T(tab)} hands over ${x.labels.join('+')} ${id.slice(0, 6)}${x.handed.length > 1 ? ' once more' : ''}`);
     // I424: what another device made goes from here only when its person presses it here
@@ -267,13 +269,13 @@ export class World {
     return {
       era: 'v9', inspect: (tx: any) => { const c = w.chain.txs.get(tx.id)?.coin; return { txIds: [tx.id], ttl: tx.ttl, zswap: c ? [c] : [], dust: [] }; }, txBytes: (tx: any) => new TextEncoder().encode(JSON.stringify(tx)), fromBytes: (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)),
       async createUnprovenCallTx(p: any, o: any) {
-        await w.build(tab); const P = here.getStore()?.press; if (P) P.built++; const calls: [string, unknown[]][] = o.calls ? o.calls.map((c: any) => [c.circuitId ?? c.circuit, c.args ?? []]) : /\+/.test(o.circuitId) ? (o.args ?? []) .map((c: any) => [c[0], c.slice(1)]) : [[o.circuitId, o.args ?? []]], labels = calls.map(([c, a]) => `${c}(${String(a[0])})`), has = 'privateStateId' in o;
+        await w.build(tab); const P = here.getStore()?.press; if (P) P.built++; const calls: [string, unknown[]][] = o.calls ? o.calls.map((c: any) => [c.circuitId ?? c.circuit, c.args ?? []]) : /\+/.test(o.circuitId) ? (o.args ?? []) .map((c: any) => [c[0], c.slice(1)]) : [[o.circuitId, o.args ?? []]], labels = calls.map(([c, a]) => `${c}(${bare(a[0])})`), has = 'privateStateId' in o;
         const cur = has ? await p.privateStateProvider.forContract(o.contractAddress).get(o.privateStateId) : undefined; if (has && !cur) throw Object.assign(new Error('No private state found'), { name: 'PrivateStateNotFoundError' });
         if (has && cur.shape !== tab.version) { w.wrong(`the code of version ${tab.version} was given a state of version ${cur.shape}`); throw new Error('shape'); }
         if (has && calls[0][0] === 'patched' && cur.amount !== String(calls[0][1][0])) w.wrong(`patchState: the request ${labels[0]} was made from a state without its patch (${cur.amount})`);
         const once = calls[0][0] === 'claim' ? Buffer.from(await onceId(o.contractAddress, { secret: SECRET, name: String(calls[0][1][0]) })).toString('hex') : undefined; if (once && w.chain.top && w.chain.once.has(once)) throw new Error('failed assert: some words');
         const t = w.tx(tab, { kind: 'call', labels, at: o.contractAddress, ...(once ? { once } : {}) }); w.say(`${T(tab)} makes ${labels.join('+')} ${t.id.slice(0, 6)}`);
-        return { private: { ...(has ? { nextPrivateState: { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id, ids: [...cur.ids ?? [], t.id] }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
+        return { private: { ...(has ? { nextPrivateState: w.same ? cur : { ...cur, log: [...cur.log, ...labels], ...(w.alike ? {} : { last: t.id, ids: [...cur.ids ?? [], t.id] }) } } : { nextPrivateState: undefined }), result: `result of ${labels.join('+')}`, unprovenTx: { id: t.id, ttl: t.ttl } }, public: { nextContractState: 'cs' } };
       },
       async submitTxAsync(p: any, o: any) { return p.midnightProvider.submitTx(await p.walletProvider.balanceTx(await p.proofProvider.proveTx(o.unprovenTx))); },
     };
