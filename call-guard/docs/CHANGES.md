@@ -21,6 +21,13 @@
 
 **바뀐 동작과 새로 생긴 것**
 
+- **비밀번호와 그 옆의 것 (I560–I566).** `docs/fixes/p3.md`에 하나씩 있어요.
+  - `changePassword()`와 `changeSigningKeysPassword()`는 일지와 사본이 옛 비밀번호로 남는 곳에서 거절해요. 저장소만 바꾸는 것이 맞는 앱은 `createVault()`에 `{ onlyStore: true }`를 적으세요. 시작 길에서는 늘 거절해요.
+  - `cg.transfer({ payFees: false })`는 말없이 무시하지 않고 던져요. 보낸 것은 없어요.
+  - `CALL_GUARD_INFLIGHT`로 준 파일의 권한을 바꾸지 않아요.
+  - 공식 내보내기 파일은 비밀번호를 친 꼴(NFC·NFD)이 달라도 열려요. 예전 파일도요.
+  - 일지 폴더에서 소금 파일만 없어지면 `CALL_GUARD_NO_SALT` 경고가 나와요.
+  - 진단 묶음에 `mayCancel`·`cancelled`·`carried`·`retry`가 실려요.
 - **관리 서명 키 (I480, I521–I525, I530–I532).** `docs/fixes/m1.md`와 `docs/fixes/n1.md`에 하나씩 있어요.
   - `join()`과 `joinAsNew()`에 준 `signingKey`를 이제 저장해요. 전에는 말없이 버리고 다른 키를 저장했어요.
   - 관리하는 키가 여럿이거나 서명이 여럿 필요한 계약에 `replaceAuthority()`를 부르면 지갑에 묻기 전에 `authority-shared`로 끝나요. 새 `advice.code`예요. 전에는 다른 관리자를 말없이 빼거나, "다시 해 주세요"를 끝없이 말했어요.

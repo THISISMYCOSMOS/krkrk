@@ -143,8 +143,14 @@ export interface Vault extends SigningKeyMembers {
   network(): Promise<{ recorded?: NetworkIdentity; current?: NetworkIdentity; state: NetworkState; archived?: VaultHeader['archived'] }>;
   archive(opts: ArchiveOptions): Promise<string>;
   rebaseNetwork(seen: { network: NetworkIdentity; archivedBackupId: string }): Promise<void>;
-  changePassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number }): Promise<{ entriesMigrated: number }>;
-  changeSigningKeysPassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number }): Promise<{ entriesMigrated: number }>;
+  /**
+   * I560: refused (VaultConfigError, nothing changed) without onlyStore: true, and always for what ./start hands to the app. The official one changes this store alone: the journal of the
+   * requests and the second copies keep the password they were opened with, so a request that is open then could not be read with the new one, and not be saved. onlyStore: no guard uses this
+   * vault, or its journal and copies have a password of their own. States and signing keys are two stores: createVault({ signingKeys: 'include' }) opens only when both have changed
+   * (cut off between the two: the official levelPrivateStateProvider(...).changeSigningKeysPassword() on the same name and account finishes it).
+   */
+  changePassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number; onlyStore?: true }): Promise<{ entriesMigrated: number }>;
+  changeSigningKeysPassword(oldP: PrivateStoragePasswordProvider, newP: PrivateStoragePasswordProvider, o?: { maxEntries?: number; onlyStore?: true }): Promise<{ entriesMigrated: number }>;
   environment(): Promise<VaultEnvironment>;
   /**
    * A small value of the layer above (./start keeps its backup code and what its last file holds here). Stored beside the
@@ -239,6 +245,15 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     levelFactory: naming(opts.levelFactory ?? ((db) => new Level(db, { createIfMissing: true }))), // (midnight-js' own default)
   });
   const metaView = lvl.forContract(META);
+  const keeps = (what: string, more = '') => new VaultConfigError(`${what}() is not done here: the journal of the requests and the second copies would keep the old password, and a request that is open now could not be read any more. Nothing was changed${more}`);
+  const alone = (what: string, o?: { onlyStore?: true }) => { if (o?.onlyStore !== true) throw keeps(what, `. Give { onlyStore: true } where nothing beside this store has its password`); }; // I560
+  /** I562: what an official import opens, with the password in the form given and then the other two (as V-I22). The first error, unless the right form says another one. */
+  const inForms = async <O extends { password?: string }, R>(o: O | undefined, go: (o: O | undefined) => Promise<R>): Promise<R> => {
+    let first: any; try { return await go(o); } catch (e) { first = e; } if (first?.name !== 'ExportDecryptionError') throw first;
+    const typed = o?.password ?? await password();
+    for (const p of new Set(FORMS.map((f) => f(typed)))) if (p !== typed) try { return await go({ ...o, password: p } as O); } catch (e: any) { if (e?.name !== 'ExportDecryptionError' && e?.name !== 'ImportPasswordValidationError') throw e; }
+    throw first;
+  };
   /** I242: midnight-js takes a value that is cut short for one of before its encryption, and fails over the JSON of it: damaged like the others. */
   const whole = async <T>(ask: Promise<T>): Promise<T> => { try { return await ask; } catch (e) { throw (e as Error | undefined)?.name === 'SyntaxError' ? Object.assign(new Error('call-guard vault: a stored value is not whole', { cause: e }), { name: 'PrivateStateDecryptionError', reason: 'malformed' }) : e; } };
   const readRow = <T>(r: string) => whole(metaView.get(r)) as Promise<T | null>;
@@ -651,7 +666,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
           await assertNetwork();
           const slots = contractSlots(await readIndex(), addr);
           for (const slot of slots) { const r = await settle(slot); if (o?.conflictStrategy === 'overwrite') over?.(slot, r); } // ①
-          try { return await lv.importPrivateStates(d, o); }                      // ② official, as is
+          try { return await inForms(o, (x) => lv.importPrivateStates(d, x)); }   // ② official, as is
           finally { for (const slot of slots) await settle(slot, 'import'); }    // ③ +1 where the hash moved; new ids: first access
         });
       },
@@ -689,7 +704,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         await assertNetwork();
         const slots = signingSlots(await readIndex());
         for (const slot of slots) await settle(slot);
-        try { return await lvl.importSigningKeys(d, o); } finally { for (const slot of slots) await settle(slot, 'import'); }
+        try { return await inForms(o, (x) => lvl.importSigningKeys(d, x)); } finally { for (const slot of slots) await settle(slot, 'import'); }
       });
     },
   };
@@ -892,6 +907,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
           };
         } },
         clearAll: { value: () => clear() },
+        changePassword: { value: async () => { throw keeps('changePassword'); } }, changeSigningKeysPassword: { value: async () => { throw keeps('changeSigningKeysPassword'); } }, // I560
         open: { value: async (a: string, id: string, o?: OpenOptions<unknown>) => { await vault.open(a, id, o); return look(stateSlot(addrOf(a), id)); } },
         create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await createIn(a, id, x, mine(slot)); return saw(slot.key, r.state, r.meta); } },
         update: { value: async (a: string, id: string, fn: (cur: any, shape: number) => any, o?: UpdateOptions) => change(at(a, id), (cur, meta) => fn(cur, meta?.shape ?? 0), o) },
@@ -1015,8 +1031,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       header = { ...h, network: cur, networkSince: 'adopted' }; current = cur;
       await writeHeader(header);
     }),
-    changePassword: (oldP, newP, o) => allExcl(async () => { const r = await lvl.changePassword(asStored(oldP), newP, o); before = form; await findForm().catch(() => {}); return r; }), // (the app gives the new one from now on, or it is another vault that reads)
-    changeSigningKeysPassword: (oldP, newP, o) => {
+    changePassword: async (oldP, newP, o) => { alone('changePassword', o); return allExcl(async () => { const r = await lvl.changePassword(asStored(oldP), newP, o); before = form; await findForm().catch(() => {}); return r; }); }, // (the app gives the new one from now on, or it is another vault that reads)
+    changeSigningKeysPassword: async (oldP, newP, o) => {
+      alone('changeSigningKeysPassword', o);
       if (signingMode === 'include') return allExcl(async () => { const r = await lvl.changeSigningKeysPassword(asStored(oldP, before ?? form), newP, o); before = undefined; return r; });
       const d = delegate as any;
       if (d?.changeSigningKeysPassword) return d.changeSigningKeysPassword(oldP, newP, o);

@@ -3,11 +3,11 @@
 // A small registry shared by every process on this machine records the nullifiers of txs on their way to the node.
 // Note: in the midnight-js contract-call path coins are picked at balance time, AFTER the contract proof,
 // so this check saves the submit and the confusing rejection, not the contract proof itself.
-import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, chownSync, mkdirSync, renameSync, rmSync, statSync, type Stats } from 'node:fs';
 import { userInfo } from 'node:os';
 import path from 'node:path';
 import { NotSentError } from './core/errors.ts';
-import { changeLock, linkNew, readOrNull, replaceFile } from './lock/lockfile.ts';
+import { beside, changeLock, linkNew, readOrNull } from './lock/lockfile.ts';
 import { ownerState, thisOwner } from './lock/owner.ts';
 
 const STALE_MS = 30_000; // what is done under the lock takes a millisecond: a lock this old is nobody's, wherever its owner is
@@ -61,7 +61,12 @@ export class InflightRegistry {
     try { return fn(); } finally { try { if (readOrNull(lock) === mine) rmSync(lock, { force: true }); } catch { /* it is old in a moment (STALE_MS); what was asked is done, and that is the answer */ } }
   }
   /** (Beside it, then renamed: whoever reads finds the old list or the new one, also after a kill or a power cut: what is in it can still land then.) */
-  private write(all: unknown[]) { replaceFile(this.file, JSON.stringify(all), true, 0o600); }
+  private write(all: unknown[]) {
+    let is: Stats | undefined; try { is = statSync(this.file); } catch { /* not there yet: this user's alone */ }
+    const tmp = beside(this.file, JSON.stringify(all), true, 0o600);
+    // I561: a file that was given to several OS users stays theirs: chmod, and not the mode of open(), which the umask cuts
+    try { if (is) { try { chownSync(tmp, -1, is.gid); } catch { /* not a member of its group */ } chmodSync(tmp, is.mode & 0o777); } renameSync(tmp, this.file); } catch (err) { rmSync(tmp, { force: true }); throw err; }
+  }
   /**
    * Check against other in-flight txs and, if clear, register this one. Atomic across processes. I528: one that has its label is the same call, asked about once more (it came back paid,
    * or goes again): no conflict, and never away in between; what it held it still holds, until the later of the two times, also when the answer is a conflict: its first transaction may be on its way.

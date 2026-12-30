@@ -120,7 +120,12 @@ export class FileJournalStore implements JournalStore {
     } else {
       mkdirSync(dir, { recursive: true });
       // linked from a complete tmp file: another process never reads a half-written (empty) salt
-      if (!existsSync(saltFile)) { linkNew(saltFile, newSalt(), true); syncDir(dir); }
+      if (!existsSync(saltFile)) {
+        // I563: entries, and still no salt (another process links it before its first entry): they stay as they are, and why nobody can read them is said here: afterwards it looks like a wrong password
+        const lost = readdirSync(dir).filter((f) => f.endsWith('.entry')).length;
+        if (linkNew(saltFile, newSalt(), true) && lost) process.emitWarning(`call-guard: the journal folder ${dir} holds ${lost} entr${lost === 1 ? 'y' : 'ies'} and its salt file was gone: they cannot be read without it (the password may be right). Put the file "salt" back from a copy of the folder; a new one was made for new entries`, { code: 'CALL_GUARD_NO_SALT' });
+        syncDir(dir);
+      }
       this.sweep();
     }
     this.salt = readFileSync(saltFile, 'utf8').trim();

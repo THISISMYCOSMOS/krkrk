@@ -193,4 +193,11 @@ await part('F13 killed at any file call of a claim: the list is whole and the ne
   }
   assert.ok(held >= 2, 'no kill after the write was seen');
 });
+await part('I561 a file given to several OS users keeps its mode at each claim and release; one that is made here is this user\'s alone', async () => {
+  for (const mode of [0o666, 0o664, 0o640, 0o600]) { const f = path.join(tempDir('coins-mode-'), 'coins.json'), at = () => fs.statSync(f).mode & 0o777, was = process.umask(0o077); fs.writeFileSync(f, '[]'); fs.chmodSync(f, mode); const r = new InflightRegistry(f); try { await r.claim(rec('a', 'c0')); assert.equal(at(), mode, 'claim'); await r.release('a'); assert.equal(at(), mode, 'release'); } finally { process.umask(was); } }
+  const f = path.join(tempDir('coins-mode-'), 'coins.json'); await new InflightRegistry(f).claim(rec('a', 'c0')); assert.equal(fs.statSync(f).mode & 0o777, 0o600);
+  if (process.getuid?.() !== 0) return; // two OS users, for real
+  const dir = tempDir('coins-users-'), g = path.join(dir, 'coins.json'); fs.chmodSync(dir, 0o777); fs.writeFileSync(g, '[]'); fs.chmodSync(g, 0o666);
+  for (const uid of [1001, 1002]) { process.seteuid!(uid); try { assert.deepEqual(await new InflightRegistry(g).claim(rec(`u${uid}`, `c${uid}`)), []); } finally { process.seteuid!(0); } } assert.deepEqual(labels(g), ['u1001', 'u1002']);
+});
 await sleep(100); if (red.length) { console.log(`${red.length} red`); process.exit(1); } console.log(`${n} ok`); process.exit(0);

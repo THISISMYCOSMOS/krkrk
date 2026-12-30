@@ -222,7 +222,7 @@ await check('V-I22: the password typed in the other Unicode form opens the store
     const e = env(), o = (p: string) => open(e, { password: () => p, signingKeys: 'include', signingKeyDelegate: undefined }), v = await o(typed.normalize(made)); await v.create(ADDR_A, 'k', { n: 1n }); await v.setSigningKey(ADDR_A as any, SK1);
     const w = await o(typed.normalize(then)); assert.deepEqual(await w.open(ADDR_A, 'k'), { n: 1n }); assert.deepEqual(await w.getSigningKey(ADDR_A as any), SK1); await w.forContract(ADDR_A).set('k', { n: 2n }); assert.deepEqual(await (await o(typed.normalize(made))).open(ADDR_A, 'k'), { n: 2n }, 'one store, one form');
     const n = (await rawRows(e)).size; await assert.rejects(o(typed + 'x')); assert.equal((await rawRows(e)).size, n);
-    const NEW = 'Another-Pass-2026!x'; let cur = typed.normalize(then); const x = await open(e, { password: () => cur, signingKeys: 'include', signingKeyDelegate: undefined }); await x.changePassword(() => typed.normalize(then), () => NEW); await x.changeSigningKeysPassword(() => typed.normalize(then), () => NEW); cur = NEW; assert.deepEqual(await x.open(ADDR_A, 'k'), { n: 2n }); assert.deepEqual(await (await o(NEW)).getSigningKey(ADDR_A as any), SK1);
+    const NEW = 'Another-Pass-2026!x'; let cur = typed.normalize(then); const x = await open(e, { password: () => cur, signingKeys: 'include', signingKeyDelegate: undefined }); await x.changePassword(() => typed.normalize(then), () => NEW, { onlyStore: true }); await x.changeSigningKeysPassword(() => typed.normalize(then), () => NEW, { onlyStore: true }); cur = NEW; assert.deepEqual(await x.open(ADDR_A, 'k'), { n: 2n }); assert.deepEqual(await (await o(NEW)).getSigningKey(ADDR_A as any), SK1);
   }
 });
 
@@ -605,7 +605,7 @@ await check('changePassword: delegated under the exclusive lock; meta rows move 
   const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('k', { n: 1n });
   const NEW = 'Brand-New!Passw0rd-x'; let cur = PW;
   const v2 = await open(e, { password: () => cur });
-  const r = await v2.changePassword(() => PW, () => NEW); cur = NEW;
+  const r = await v2.changePassword(() => PW, () => NEW, { onlyStore: true }); cur = NEW;
   assert.ok(r.entriesMigrated >= 4, 'states and META rows');
   assert.deepEqual(await v2.forContract(ADDR_A).get('k'), { n: 1n }); assert.equal((await v2.meta(ADDR_A, 'k'))!.generation, 1);
   await assert.rejects(open(e));
@@ -668,7 +668,7 @@ await check('record() (CONTRACTS 3.3.3 memo): one encrypted row per name, read-c
   assert.equal((await v.record<any>('note', () => undefined))!.n, 10, 'undefined changes nothing');
   await v.forContract(ADDR_A).set('a', { n: 1n }); assert.deepEqual((await v.list()).entries.map((x) => x.privateStateId), ['a']);
   assert.ok((await metaRowNames(e)).includes('cg~r~note')); await v.clearAll(); assert.equal((await v.record<any>('note'))!.n, 10);
-  await v.changePassword(() => PW, () => NEW); cur = NEW; assert.equal((await v.record<any>('note'))!.n, 10);
+  await v.changePassword(() => PW, () => NEW, { onlyStore: true }); cur = NEW; assert.equal((await v.record<any>('note'))!.n, 10);
   for (const bad of ['', 'A', 'a b', '../x', 'x'.repeat(33), 7 as any]) await assert.rejects(v.record(bad), InvalidArgumentError);
 });
 

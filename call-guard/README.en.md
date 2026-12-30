@@ -31,9 +31,9 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 ```
 
 - Needs Node 22.18 or later.
-- It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
+- It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
 - `…level-private-state-provider` on the last line is the official private-state store. The start path below wraps it.
-- Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit. **In an app on midnight-js 4.x npm installs it without a word** (seen with 4.1.1: the packages have other names, so both SDKs lie side by side). It does not work like that: move the app to 6.0 first.
+- Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit. **In an app on midnight-js 4.x or 5.x npm installs it without a word** (the packages have other names, `@midnight-ntwrk/…`, so both SDKs lie side by side. Seen with 4.1.1; of 5.x only the names were checked). It does not work like that: move the app to 6.0 first.
 - The file is named `proof-kit-call-guard`, but you import `@proof-kit/call-guard`.
 
 ## Attach it
@@ -97,10 +97,10 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 - A cut in the middle of deploying a contract is covered only when you deploy with `cg.deploy` of the start path.
 
 **The password**
-- The start path keeps the store's password on this device in plain text. It does not protect against other people using this device or other code on the same site (limit 20).
+- The start path in a browser keeps the store's password on this device in plain text. It does not protect against other people using this device or other code on the same site (limit 20).
 
 **Waiting**
-- When the proof server or the wallet does not answer for a minute, the person is told that nothing was sent yet and can cancel. A cancelled request is not sent. Nothing is cut off by itself (one line for the button: [START](docs/START.en.md), limit 8).
+- When the proof server or the wallet does not answer for a minute, the person is told that nothing was sent yet and can cancel. A cancelled request is not sent. Where a server that pays also sends, there is no cancelling once the server has it. Nothing is cut off by itself (one line for the button: [START](docs/START.en.md), limit 8).
 - While the result of a sent request is unknown, the next request on the same state waits: up to the transaction's lifetime (10 minutes by default on the start path) plus 2 minutes, about 12 in all. It is measured in chain time, so it can take some tens of seconds more. Without a connection to the chain, it waits until there is one.
 - Rarely, the app cannot decide: only part of the transaction landed, or the saved value changed meanwhile. It removes nothing and stops, and the next request on that state stops too until somebody decides (on the start path the "OK" beside the sentence, elsewhere the app's operator) ([how](docs/REFERENCE.en.md#the-9-outcomes)).
 

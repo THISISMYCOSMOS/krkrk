@@ -25,7 +25,7 @@ export async function collectBundle(o: BundleOptions) {
   const dirOk = existsSync(o.journalDir) && statSync(o.journalDir).isDirectory();
   checks.push({ name: 'journal-folder', status: dirOk ? 'ok' : 'fail', detail: dirOk ? 'exists' : 'missing (nothing was created)' });
   checks.push({ name: 'password', status: o.password.length >= 12 ? 'ok' : 'fail', detail: `length ${o.password.length >= 12 ? '>= 12' : '< 12'}` }); // length class only
-  let entries: EntryInfo[] = []; let unreadable: { key: string; error: string }[] = [];
+  let entries: EntryInfo[] = []; let unreadable: { key: string; error: string; retry?: true }[] = [];
   if (dirOk) {
     let w = true; try { accessSync(o.journalDir, constants.W_OK); } catch { w = false; }
     checks.push({ name: 'journal-writable', status: w ? 'ok' : 'warn', detail: w ? 'yes' : 'no (read-only folder)' });

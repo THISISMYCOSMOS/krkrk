@@ -53,8 +53,9 @@ await findDeployedContract(providers, { contractAddress: addr, privateStateId: '
 12. 한 저장소의 vault는 모두 같은 잠금 관리자를 써야 해요(1.2.6.1). 브라우저 `navigator.locks`와 Node `memoryLocks()`는 알아서 그래요(`memoryLocks()`는 프로세스마다 표 하나, REPORT 2026-12-22 §2 바). 앱이 직접 만든 `LockManagerLike`를 vault마다 따로 넘기면 vault는 알아보지 못하고, 그때는 `create()` 둘 다 성공·`update()` 잃음이 다시 생겨요(`test/vault.unit.ts`의 대조군 `isolatedLocks()`가 20/20 잃음). 프로세스가 다르면(두 Node 프로세스가 한 폴더) `memoryLocks()`는 닿지 않아요. `@proof-kit/call-guard/start/node`의 `fileLocks(폴더)`는 닿아요(I222). `startCallGuardNode()`는 늘 이것을 써요.
 
 13. **망이 다 적히지 않은 저장소는 처음 본 망을 자기 망으로 적어요.** 저장소는 열기만 해서는 망을 적지 않고, 처음 쓸 때 적어요(V-I21). 그때 오프라인이면 `networkId`만 적고, 전부터 쓰던 공식 저장소를 vault로 처음 열면 아무것도 안 적혀 있어요. 빠진 값은 다음에 망을 읽을 때 한 번 적어요. 그사이에 같은 `networkId`의 devnet을 다시 만들었으면 알 길이 없어서 새 망의 것으로 적어요. 상태는 그대로 남고 `forContract().get()`으로 읽혀요. 시작 길은 망을 읽은 뒤에만 열어서 해당이 없어요.
-14. **비밀번호는 준 글자 그대로 먼저 열어 보고, 안 열리면 NFC와 NFD 꼴로도 열어 봐요(V-I22).** 같은 한글·악센트 글자를 다른 자판으로 쳐도 열려요. 저장된 비밀번호는 바꾸지 않아요. 셋 다 아니면 `PrivateStateDecryptionError`이고 지우는 것은 없어요.
+14. **비밀번호는 준 글자 그대로 먼저 열어 보고, 안 열리면 NFC와 NFD 꼴로도 열어 봐요(V-I22).** 같은 한글·악센트 글자를 다른 자판으로 쳐도 열려요. 저장된 비밀번호는 바꾸지 않아요. 공식 내보내기 파일(`importPrivateStates`, `importSigningKeys`)도 같아요(I562). 셋 다 아니면 `PrivateStateDecryptionError`이고 지우는 것은 없어요.
 15. **`set()`은 언제나 써요. 앱 코드에는 `vault.forApp()`을 넘기세요(장면 H13).** 앱 보기의 `set()`은 앱이 읽지 않은 저장된 상태를 덮으면 `VaultUnreadOverwriteError`를 던지고, 바꾸거나 지운 바로 앞 값을 남겨요(`keptState()`, `putBack()`, `copies`가 있어야 해요). 서명 키의 쓰기·지우기와 덮어쓰는 가져오기도 같아요(I204). 시작 길의 `cg.vault`가 이 보기예요. 첫 값은 `create()`로 쓰세요. guard와 `deployContract`에는 원래 vault를 줘요(I83·I84).
+16. **`changePassword()`는 이 저장소만 바꿔요. 그래서 `{ onlyStore: true }` 없이는 거절해요(I560).** guard의 일지와 `copies`는 옛 비밀번호로 남아서, 열린 요청을 저장하지 못하게 돼요. 이 저장소만 쓰는 앱이면 `onlyStore`를 적고, 서명 키도 두면 `changeSigningKeysPassword()`까지 부르세요: 둘 사이에 끊기면 공식 provider의 같은 함수로 마저 바꿔야 열려요. `vault.forApp()`에서는 늘 거절해요.
 
 ## 시험
 

@@ -5,7 +5,7 @@ export interface BrowserExportInput {
   g: any;                                   // window (injectable)
   callGuardVersion: string; build?: string;
   networkId?: string | null; genesis?: string | null; indexer?: string | null;
-  entries: readonly object[]; unreadable?: readonly { key: string; error: string }[];
+  entries: readonly object[]; unreadable?: readonly { key: string; error: string; retry?: true }[];
   vault?: VaultProbe;
   extra?: Record<string, unknown>;          // wallet, calls, marks: scanned and stripped of forbidden keys
   secrets?: readonly string[];              // e.g. the journal password the page holds
