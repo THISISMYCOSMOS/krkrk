@@ -314,9 +314,9 @@ const MUTATIONS: Mutation[] = [
   // I515, I516 (docs/fixes/l1.md)
   one('LA1', 'I515', '장부를 읽은 때에 여유가 없음', ['test/once.unit.ts'], G, "chainAt: () => Date.parse(onChain.at())", "chainAt: () => Date.parse(onChain.at()) - 12_000"),
   one('LA2', 'I516', '체인에서 찾은 제 요청을 계속 다른 기기의 것이라고 함', ['test/once.unit.ts'], S, "if (r.outcome === 'stored' || r.outcome === 'conflict') once.landed(r.entry?.id);", ""),
-  // I480, I521-I525 (docs/fixes/m1.md)
+  // I480, I521-I525 (docs/fixes/m1.md), I530-I532 (docs/fixes/n1.md)
   one('MA1', 'I480', 'join({ signingKey })로 준 키를 버리고 됐다고 함', ['test/signingkey.unit.ts'], S, "if (spec.signingKey !== undefined) await keepGiven(", "if (spec.signingKey === undefined) await keepGiven("),
-  one('MA2', 'I480', '계약이 받는 키를 앱이 준 옛 키로 덮어씀', ['test/signingkey.unit.ts'], A, "&& !keys.includes(its!)) return;", "&& !keys.includes(its!)) void 0;"),
+  one('MA2', 'I480', '계약이 받는 키를 앱이 준 옛 키로 덮어씀', ['test/signingkey.unit.ts'], A, "if (!keys.includes(its!)) { if (!ours) sayNotStored(address, given); return; }", ""),
   one('MA3', 'I480, I524', '덮은 키를 남기지 않음', ['test/signingkey.unit.ts', 'test/authority.unit.ts I524'], A, "const v = of.forApp();", "const v = of;"),
   one('MA4', 'I521', '여럿이 관리하는 계약의 키를 바꾸러 감', ['test/authority.unit.ts I521'], A, "if (n.keys.length !== 1 || n.threshold !== 1) throw new SharedError(n);", ""),
   one('MA5', 'I521', '서명이 둘 필요한 것을 안 봄', ['test/authority.unit.ts I521: a contract'], A, "|| n.threshold !== 1)", ")"),
@@ -325,6 +325,14 @@ const MUTATIONS: Mutation[] = [
   one('MA11', 'I522', '그 사이에 앞의 누름이 들어간 것을 안 봄', ['test/authority.unit.ts I522: the block'], A, "if (!given && raced && !over)", "if (false)"),
   one('MA8', 'I523', '치우는 기록이 본 그대로인지 안 봄', ['test/authority.unit.ts I523'], A, "if (w === null || H(w) !== H(next)) throw OTHER;", ""),
   one('MA9', 'I525', '내는 쪽이 늘린 유효 시간을 키의 기록에 안 적음', ['test/balance.unit.ts I525'], A, "ttl: Math.max(info.ttl ?? 0, w.ttl), txIds", "ttl: w.ttl, txIds"),
+  one('MA12', 'I530', '계약이 둘 다 안 받거나 물을 곳이 없으면 준 키로 덮음', ['test/signingkey.unit.ts I530'], A, "if (!keys.includes(its!)) { if (!ours) sayNotStored(address, given); return; }", "if (ours && !keys.includes(its!)) return;"),
+  one('MA13', 'I530', '준 키를 저장하지 않고 말하지 않음', ['test/signingkey.unit.ts I530'], A, "if (!ours) sayNotStored(address, given); return;", "return;"),
+  one('MA14', 'I531', '유효 시간이 지난 새 키를 지움', ['test/balance.unit.ts I531'], A, "({ ...x, stays: true })", "({ ...x, stays: false })"),
+  one('MA15', 'I531', '말한 것을 또 말함', ['test/balance.unit.ts I531'], A, "for (const x of stay) now[at(address, x.id)] = H(x.next);", ""),
+  one('MA16', 'I531', '횟수가 지난 새 키를 안 지움', ['test/balance.unit.ts I531: a note'], A, "[...mine.filter(passed), ...done", "[...done"),
+  one('MA17', 'I532', '말한 키 때문에 못 읽는 체인을 또 말함', ['test/balance.unit.ts I532'], A, "(s.is === 'offline' && s.quiet)", "false"),
+  one('MA18', 'I532', '말한 거래를 다시 찾음', ['test/balance.unit.ts I531: a note'], A, "had && H(had) !== told ? had : undefined;", "had;"),
+  one('MA19', 'I532', '끝났다고 말한 뒤에 돌아온 거래를 보냄', ['test/balance.unit.ts I525'], A, "if (!isNext(w) || H(w) === told) throw gone;", "if (!isNext(w)) throw gone;"),
   one('MA10', 'I525', '키의 기록이 없어진 거래를 보냄', ['test/balance.unit.ts I525'], A, "if (e === gone || more) throw e;", "if (more && e !== gone) throw e;"),
   // I510 (docs/fixes/k1.md)
   one('KA1', 'I510', '내는 쪽이 유효 시간을 줄이면 바이트를 안 적음', ['test/balance.unit.ts I510: cut off'], G, "if (how !== 'unpaid' && typeof sdk!.txBytes", "if (how !== 'unpaid' && info.ttl >= was && typeof sdk!.txBytes"),

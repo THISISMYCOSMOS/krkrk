@@ -168,7 +168,7 @@ test('I525: replaceAuthority(): whoever pays gives it more time: its key is kept
     const s = await d.open({}, { authority: chain.tools({ sent: 'waits' }), opts: { providers: x } } as any), made: any = await s.deploy(DEPLOY); assert.ok(made.ok, made.advice?.text); const a = made.contractAddress; chain.at.set(a, { key: nameOf(await s.vault.getSigningKey(a)), counter: 0n });
     edit(io, (y) => { y.landOnSubmit = false; }); if (late) back = new Promise<void>((r) => { free = r; }); more = 3_600_000;
     const r: any = await s.replaceAuthority({ compiledContract: DEPLOY.compiledContract, contractAddress: a }); assert.deepEqual([r.ok, r.sendAgain], [false, false], r.advice?.text); assert.equal(Object.keys(io.read().mempool).length, late ? 0 : 1);
-    edit(io, (y) => { y.chainTime += 13 * 60_000; }); await s.recover(); await wait(20); free(); await wait(20); if (late) assert.deepEqual(io.read().mempool, {}, 'it went when nobody kept its key any more');
+    edit(io, (y) => { y.chainTime += 13 * 60_000; }); const now = await s.recover(); if (!late) assert.deepEqual(now.filter((r: any) => r.authority).map((r: any) => r.advice.code), ['authority-checking'], 'it has the longer time: nobody says that it is over'); await wait(20); free(); await wait(20); if (late) assert.deepEqual(io.read().mempool, {}, 'it went when nobody kept its key any more');
     block(io); await s.recover(); assert.equal(nameOf(await s.vault.getSigningKey(a)), chain.now(a).key, 'nobody has the key of the contract'); assert.equal(chain.now(a).counter, late ? 0n : 1n); s.stop();
   }
 });
@@ -203,7 +203,7 @@ test('I531: another key is given at the next press: whichever of the two lands i
     const id = which ? Object.keys(w.io.read().mempool).find((x) => x !== n)! : n; edit(w.io, (x) => { x.landed[id] = 999; }); await heard(w, s); assert.ok(await w.has(s), 'nobody has the key of the contract'); await wait(20); assert.deepEqual(await w.notes(s), []); s.stop();
   }
 });
-test('I532: a key whose end was told holds nothing up: no row, also when the chain cannot be read; a press is stopped as one with nothing on its way', async () => {
+test('I532: a key whose end was told holds nothing up: no row, also when the chain cannot be read; the next press goes', async () => {
   const w = await longer(3_600_000); await w.press(); past(w.io); await heard(w, w.s); edit(w.io, (x) => { x.offline = true; }); assert.deepEqual(await heard(w, w.s), []); assert.equal((await w.press()).advice.code, 'network-down'); edit(w.io, (x) => { x.offline = false; });
   w.s.stop(); const s = await (await w.d.died()).open({}, w.opts); w.w.silent = false; edit(w.io, (x) => { x.landOnSubmit = true; }); const r = await w.press(s); assert.equal(r.advice.code, 'authority-replaced'); assert.ok(await w.has(s)); s.stop();
 });
