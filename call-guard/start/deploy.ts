@@ -312,16 +312,17 @@ export function createDeploys(d: DeployDeps) {
    * key asked for. Then this press goes on with that one, so the two can never be two contracts. null: there is none. waiting (I470): one that waits for its press, instead.
    * I550: whether it is the same could not be told (a read of the record that failed, midnight-js or the ledger that did not load, bytes that do not open): that is no "there is none", so nothing goes.
    */
-  async function sameAgain(refused: SettleResult[], journal: JournalStore, spec: DeploySpec, ours: DeploymentState, unproven: unknown, waiting = false): Promise<{ was: JournalEntry; ours: DeploymentState; tx: unknown } | null> {
+  async function sameAgain(refused: SettleResult[], journal: JournalStore, spec: DeploySpec, ours: DeploymentState, unproven: unknown, waiting = false, /** I586: sameAsked(). */ asked = false): Promise<{ was: JournalEntry; ours: DeploymentState; tx: unknown } | null> {
+    const one = (x: unknown) => H(asked ? inForms(x)[0] : x);
     for (const r of refused) {
       try {
         const sdk = d.sdk ?? await d.loadSdk();
         const was = await journal.get(r.key), its = was?.nextPrivateState, hex = was?.tx ?? (waiting ? was?.carriedTx : undefined);
         if (!was || was.id !== r.entry!.id || !!was.refused === waiting || was.landed || !hex || was.txTtl /* (I510: bytes with less time than the record: withEarlier() would not have them) */ || !was.txIds?.length || !was.ttl || !isDeploymentState(its)) continue;
-        if (('state' in its) !== ('state' in ours) || its.shape !== ours.shape || H(its.state) !== H(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
+        if (('state' in its) !== ('state' in ours) || its.shape !== ours.shape || one(its.state) !== one(ours.state) || H(ours.state) === 'opaque' /* no hash tells two of those apart */ || (spec.signingKey !== undefined && H(spec.signingKey) !== H(its.signingKey))) continue;
         if (!sdk.fromBytes) throw named('InvalidArgumentError', 'this midnight-js cannot read a transaction from its bytes');
         const bytes = Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));
-        const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId);
+        const tx = await d.same(await sdk.fromBytes(bytes, eraOf(was)), was.contractAddress, unproven, d.providers.config.networkId, asked);
         if (tx) return { was, ours: its, tx };
       } catch (cause) { throw new Stopped(no({ advice: deploymentUnread(ctx, minutesOf(r)), sendAgain: true }, new NotSentError(`call-guard/start: whether this is the earlier deployment, that can still land, cannot be told now (${String((cause as Error | undefined)?.message ?? cause)}); not sent, try again`, { cause }))); }
     }
@@ -341,9 +342,9 @@ export function createDeploys(d: DeployDeps) {
       await vault.checkNetwork(); // a store of another network: nothing is looked at or built
       look();
       await Promise.all(oks); let before = await settle();
-      const make = async (spec_ = spec) => {
+      const make = async () => {
         const build = d.build(ofContract(d.providers, spec.providers), {
-          compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec_.initialPrivateState }), ...(spec_.args !== undefined ? { args: spec_.args } : {}),
+          compiledContract: spec.compiledContract, ...(plain ? {} : { privateStateId: id, initialPrivateState: spec.initialPrivateState }), ...(spec.args !== undefined ? { args: spec.args } : {}),
           ...(spec.signingKey !== undefined ? { signingKey: spec.signingKey } : {}),
           ...(spec.additionalCoinEncPublicKeyMappings !== undefined ? { additionalCoinEncPublicKeyMappings: spec.additionalCoinEncPublicKeyMappings } : {}),
         }), tx = await (w ? w.or(build) : build); // I343: midnight-js reads the files of the contract here, without a limit
@@ -376,10 +377,10 @@ export function createDeploys(d: DeployDeps) {
 
       const { at: at_, ours: ours_, unproven } = fresh ?? await make(); let at = at_, ours = ours_;
       let again = refused.length ? await sameAgain(refused, journal, spec, ours, unproven) : null;
-      // I572: the very same was asked for, with its texts in the other Unicode form: what was refused is found by what it was made of then
-      if (!again && refused.length) for (const [args, initialPrivateState] of inForms([spec.args, spec.initialPrivateState] as const).filter((x) => x[0] !== spec.args || x[1] !== spec.initialPrivateState)) {
-        const its: SettleResult[] = []; for (const r of refused) { const e = await journal.get(r.key); if (e?.id === r.entry!.id && sameAsked(e, asked) === true) its.push(r); } if (!its.length) break;
-        const old = await make({ ...spec, args, initialPrivateState } as DeploySpec); if ((again = await sameAgain(its, journal, spec, old.ours, old.unproven))) break;
+      // I572, I586: the very same was asked for, with its texts in another Unicode form. Its record says so by the fingerprint (one form on both sides); what it was made of then can be a mixture that nothing here can make again
+      if (!again && refused.length && asked.length > 1) {
+        const its: SettleResult[] = []; for (const r of refused) { const e = await journal.get(r.key); if (e?.id === r.entry!.id && sameAsked(e, asked) === true) its.push(r); }
+        if (its.length) again = await sameAgain(its, journal, spec, ours, unproven, false, true);
       }
       if (again) { ours = again.ours; at = again.was.contractAddress; on = again.was.id; seen!.goOn(again.was); }
       const past = new Set(refused.map((r) => r.entry!.id).filter((x) => x !== again?.was.id));

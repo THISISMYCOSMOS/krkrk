@@ -37,7 +37,7 @@ async function twice(first: any, second: any, how: 'refused' | 'backup', old = f
   const io = memoryWorld(), d = new Device(io), carries = new Map<string, string>(), hooks: any = {};
   const env = (dev: Device): any => ({ sdk: sdkOf(io, hooks), chain: chainOf(io),
     buildDeploy: async (_p: any, o: any) => { const address = randomBytes(32).toString('hex'), id = randomBytes(32).toString('hex'); carries.set(id, address); dev.made.push({ address, key: o.signingKey, state: undefined, tx: id }); return { era: 'v9', public: { contractAddress: address }, private: { signingKey: o.signingKey, ...(o.initialPrivateState ? { initialPrivateState: { ...o.initialPrivateState } } : {}), unprovenTx: { id, ttl: io.read().chainTime + 600_000, address, code: JSON.stringify(o.args ?? []) } } }; },
-    sameDeploy: async (was: any, address: string, built: any) => { if (was.address !== address || was.code !== built.code) return null; const id = randomBytes(32).toString('hex'); carries.set(id, address); return { ...was, id }; } });
+    sameDeploy: async (was: any, address: string, built: any, _net: string, asked?: boolean) => { if (was.address !== address || (!asked && was.code !== built.code)) return null; const id = randomBytes(32).toString('hex'); carries.set(id, address); return { ...was, id }; } });
   let s = await d.open(hooks, env(d)), dev = d; const contracts = () => new Set(landed(io).map((id) => carries.get(id)));
   const strip = async () => { if (!old) return; const { entries } = await dev.deploys.list(), e: any = await dev.deploys.get(entries[0].key), given = H([first.args ?? [], first.initialPrivateState ?? null, first.signingKey ?? null, 0]); e.req = fingerprint(requestOf(DEPLOYMENT, undefined, given)); assert.equal(e.circuitId, DEPLOYMENT); if (first.kind) { await dev.deploys.remove(e.key); e.privateStateId = NO_STATE_ID + first.kind; e.key = keyOf(e.contractAddress, e.privateStateId, e.scope); } await dev.deploys.put(e); };
   if (how === 'refused') { hooks.refuse = 'before'; const r: any = await s.deploy(first); assert.equal(r.advice.code, 'wallet-refused'); delete hooks.refuse; await strip(); }
@@ -48,6 +48,14 @@ for (const how of ['refused', 'backup'] as const) for (const old of [false, true
   for (const [a, b] of [[nfc, nfd], [nfd, nfc]]) for (const spec of [(t: string) => ({ ...SPEC, initialPrivateState: { who: t }, args: [{ title: t }], signingKey: K }), (t: string) => ({ compiledContract: SPEC.compiledContract, kind: t, args: [t], signingKey: K })]) {
     const x = await twice(spec(a), spec(b), how, old); assert.ok(x.r.ok, x.r.advice?.text); assert.equal(x.r.contractAddress, x.was.address); assert.equal(x.contracts().size, 1, 'two contracts'); x.s.stop();
   }
+});
+for (const how of ['refused', 'backup'] as const) test(`I586 ${how}: texts of which some are in the one form and some in the other, asked for again in one form: nothing here can make that mixture again, and it is one contract all the same`, async () => {
+  for (const b of [[nfc, nfc], [nfd, nfd], [nfd, nfc]]) for (const spec of [(t: string[]) => ({ ...SPEC, initialPrivateState: { who: t[0], and: t[1] }, args: [{ title: t[0] }, t[1]], signingKey: K }), (t: string[]) => ({ compiledContract: SPEC.compiledContract, kind: 'k', args: t, signingKey: K })]) {
+    const x = await twice(spec([nfc, nfd]), spec(b), how); assert.ok(x.r.ok, x.r.advice?.text); assert.equal(x.r.contractAddress, x.was.address); assert.equal(x.contracts().size, 1, 'two contracts'); x.s.stop();
+  }
+});
+test('I586 a refused one that differs in more than the form of its texts is not gone on with', async () => {
+  const spec = (t: string, u: string) => ({ ...SPEC, initialPrivateState: { who: u }, args: [t], signingKey: K }); for (const second of [spec(`${nfd}x`, nfd), spec(nfd, `${nfd}x`)]) { const x = await twice(spec(nfc, nfd), second, 'refused'); assert.notEqual(x.r.contractAddress, x.was.address); x.s.stop(); }
 });
 test('I572 what differs in more than its form is another one', async () => {
   const spec = (t: string) => ({ ...SPEC, args: [t], signingKey: K }); const x = await twice(spec(nfc), spec(`${nfd} `), 'backup'); assert.equal(x.r.ok, false); assert.equal(x.r.advice.code, 'previous-call-open'); assert.equal(sent(x.io).length, 1); x.s.stop();

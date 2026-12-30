@@ -106,6 +106,7 @@ ok('another first state, arguments, code or key: that is another contract, never
   const was = deployOf(1), address = String(was.address), go = (built: any) => sameDeploy(txOf(was), address, built, 'undeployed');
   const again: any = await go(txOf(deployOf(1))); assert.deepEqual(at(again), [address]);
   assert.equal(await go(txOf(deployOf(2))), null, 'another first ledger'); assert.equal(await go(txOf(deployOf(1, 'other'))), null, 'another circuit');
+  assert.deepEqual(at(await sameDeploy(txOf(was), address, txOf(deployOf(2)), 'undeployed', true)), [address], 'I586: the record says that it is the same request: its first ledger can have a text in another form'); assert.equal(await sameDeploy(txOf(was), address, txOf(deployOf(2, 'other')), 'undeployed', true), null, 'another circuit is another contract all the same');
   assert.equal(await sameDeploy(txOf(was), 'ab'.repeat(32), txOf(deployOf(1)), 'undeployed'), null, 'not the deployment the record names');
   const e = { ttl: new Date(600_000).toISOString(), txIds: ['aa', 'bb'] } as any;
   assert.deepEqual(withEarlier({ txIds: ['cc', '0xAA'], ttl: 600_000 }, e).txIds, ['cc', '0xAA', 'bb']); assert.throws(() => withEarlier({ txIds: ['cc'], ttl: 599_000 }, e), /less time/);

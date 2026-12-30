@@ -13,17 +13,18 @@ import type { JournalEntry, JournalStore } from '../src/browser.ts';
  * The deployment of `address` out of the journaled transaction, in a new unproven one that can be balanced; null: it cannot go on, and a new
  * deployment goes as before. `built` is what was built for this press: its code and first ledger must be the same (only the
  * maintenance key and the nonce differ, being drawn anew), or the person would get another contract than the one just asked for.
+ * asked (I586): the record says by itself that this very thing was asked for, with its texts in another Unicode form: then the first ledger can have them so, and only the code is compared.
  */
-export type SameDeploy = (refused: any, address: string, built: any, networkId: string) => Promise<unknown | null>;
+export type SameDeploy = (refused: any, address: string, built: any, networkId: string, asked?: boolean) => Promise<unknown | null>;
 
-export const sameDeploy: SameDeploy = async (refused, address, built, networkId) => {
+export const sameDeploy: SameDeploy = async (refused, address, built, networkId, asked) => {
   const [{ Transaction, Intent, ContractState, ContractMaintenanceAuthority }, { LedgerTransaction }] = await Promise.all([import('@midnightntwrk/ledger-v9'), import('@midnightntwrk/midnight-js-types')]) as any[];
   const read = (tx: any) => tx.deserialize({ v9: Transaction });
   const deploys = (t: any) => [...(t.intents?.values() ?? [])].flatMap((i: any) => i.actions).filter((a: any) => a.initialState !== undefined && a.address !== undefined);
   const now = read(built), [fresh, ...more] = deploys(now), old = deploys(read(refused)).find((a: any) => String(a.address) === address);
   // coins made by the constructor are in an offer of that transaction, which cannot be taken out of a finished one
   if (!old || !fresh || more.length || now.guaranteedOffer !== undefined || now.fallibleOffer?.size) return null;
-  const but = (d: any) => { const s = ContractState.deserialize(d.initialState.serialize()); s.maintenanceAuthority = new ContractMaintenanceAuthority([], 0); return s.serialize() as Uint8Array; };
+  const but = (d: any) => { const s = ContractState.deserialize(d.initialState.serialize()); s.maintenanceAuthority = new ContractMaintenanceAuthority([], 0); if (asked) s.data = new ContractState().data; return s.serialize() as Uint8Array; };
   const a = but(old), b = but(fresh);
   if (a.length !== b.length || a.some((x, i) => x !== b[i])) return null;
   const ttl = new Date(Math.min(...[...now.intents.values()].map((i: any) => i.ttl.getTime())));
