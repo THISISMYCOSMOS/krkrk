@@ -16,7 +16,7 @@
 import { again, listAll } from '../src/core/again.ts';
 import { wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
-import { H, ADDRESS, FINGERPRINT, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, FINGERPRINT, endedHere, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
@@ -37,7 +37,7 @@ export type Verdict = 'unreadable' | 'foreign' | 'busy' | 'same' | 'fresh' | 'ne
  * import was given no journal of deployments).
  */
 export type ImportWhy = 'file' | 'password' | 'contents' | 'newer' | 'older' | 'account' | 'network' | 'restarted' | 'contract' | 'other-network' | 'entry-unreadable' | 'tell-first' | 'open-call' | 'era' | 'no-point' | 'no-deploys';
-export interface PointView { lineage: string; generation: number; stateHash: string }
+export interface PointView { lineage: string; generation: number; stateHash: string; /** I551: a request that landed left no private state. */ ended?: true }
 
 /** What portable reads of a device's journal entry (the guard's EntryInfo). */
 export interface DeviceEntry { key: string; id: string; contractAddress: string; privateStateId: string; scope?: string; phase?: string; txIds?: readonly string[]; ttl?: string; nextHash?: string; prevHash?: string; era?: string; slot?: string; refused?: string; landed?: string; carried?: true }
@@ -191,7 +191,7 @@ function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
   return { ...(on === e ? asCarried(e) : on), txIds: [...on.txIds ?? [], ...(other.txIds ?? []).filter((x) => !ids.has(bare(x)))], ...(ends(other) > ends(on) ? { ttl: other.ttl } : {}), since: from(on) < from(other) ? from(on) : from(other) };
 }
 interface Plan { row: ImportRow; slot: Slot; b: PortMeta; d: (PortMeta & { key?: string }) | null; state: unknown; entry?: JournalEntry; asides: JournalEntry[]; /** I242: what this device has cannot be opened. */ damaged?: true }
-const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash });
+const view = (m: PortMeta): PointView => ({ lineage: m.lineage, generation: m.generation, stateHash: m.stateHash, ...(endedHere(m) ? { ended: true as const } : {}) });
 const expectOf = (d: PortMeta | null): Expect | null => (d ? { generation: d.generation, stateHash: d.stateHash } : null);
 const nameOf = (err: unknown) => String((err as Error)?.name ?? 'error').slice(0, 40);
 const ACCEPTED = new Set<Relation>(['same', 'fresh', 'newer']);

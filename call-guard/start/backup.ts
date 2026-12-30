@@ -19,7 +19,7 @@
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { pick as metaOf } from '../portable/vault-port.ts';
-import { bringBack, onlyRemoved } from './removed.ts';
+import { bringBack, onlyEnded, onlyRemoved } from './removed.ts';
 import { keyOf, lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
 import { unreadStore } from './unread.ts';
@@ -1157,7 +1157,7 @@ export function createBackups(d: BackupDeps) {
           if (!s.ok) return { ok: false, advice: say(s), report };
           // the file of another app or another contract: brought in, but what this page needs is still not here
           if (s.code === 'restored' && d.missing.size && !report.rows.some((r) => !isKey(r) && d.missing.has(r.target!.contractAddress.toLowerCase()))) s.what = 'restoredOther';
-          if (s.code === 'restored' && back.put.size && !more) s.what = 'broughtBack'; else if ((s.code === 'restored' || s.code === 'backup-same' || s.code === 'backup-older') && !back.put.size && onlyRemoved(report, d.missing)) s.what = 'removedThere';
+          if (s.code === 'restored' && back.put.size && !more) s.what = 'broughtBack'; else if ((s.code === 'restored' || s.code === 'backup-same' || s.code === 'backup-older') && !back.put.size && onlyEnded(report, d.missing)) s.what = 'requestEnded'; else if ((s.code === 'restored' || s.code === 'backup-same' || s.code === 'backup-older') && !back.put.size && onlyRemoved(report, d.missing)) s.what = 'removedThere';
           if (gap) { toldOf.delete(gap); answered.delete(gap); }
           return { ok: true, advice: say({ ...s, ...(gap ? { when: gap } : {}), notes: [...(gap ? ['madeAt' as const] : []), ...s.notes!, ...(s.code === 'restored' && k.code !== undefined && k.code !== code ? ['ownCode' as const] : [])] }), report };
         } finally {

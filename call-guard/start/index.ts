@@ -61,7 +61,7 @@ import { inLine, walletLine } from './wallet.ts';
 import { connector } from './connect.ts';
 import { handsOver } from './nodesays.ts';
 import { precheck, zeroDust, type WalletToAsk } from './precheck.ts';
-import { canPutBack, putBack } from './removed.ts';
+import { putBack, whyGone } from './removed.ts';
 import { otherTabDone, newStored, removedAdvice, adviceForVersion, versionWaits, aboutWhen, adviceForEarlier, adviceForError, adviceForFailure, adviceForOutcome, adviceForPrecheck, adviceForStall, codeOfCause, detailOf, doneElsewhere, NOTE, SAY, textOf, type Advice, type AdviceCode, type CallStatus, type Lang, type Program } from './advice.ts';
 import { unreadStore } from './unread.ts';
 
@@ -536,7 +536,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
     finished: isPaid, signingKeys: 'include', because: async (key, hash) => { // I167; I413: one that was refused can have been moved beside the slot before it landed, and is that request all the same
       const want = hash === 'absent' ? stateHash(null) : hash /* I472 */, fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash === want && (e.phase === 'submitting' || e.phase === 'submitted'), by = guard.decided(key, want); if (by !== undefined) return by; const e = await journal.get(key); if (fits(e)) return e!.id;
-      const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => null))), of = beside.filter(fits); return of.length > 1 ? null : of[0]?.id; },
+      const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => undefined))), of = beside.filter((e) => e && fits(e)); return of.length > 1 ? null : of[0]?.id ?? (beside.includes(undefined) ? null /* (I551: one could not be read, and it may be that one) */ : undefined); },
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
     ...(env.levelFactory ? { levelFactory: env.levelFactory } : {}),
     ...(env.locks ? { locks: env.locks } : {}),
@@ -959,8 +959,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   /** I356: the app removed it itself: there is an "OK" that brings it back, or the person hears that a backup from after that has not got it either. */
   const removedOne = async (at: string, id: string, error: unknown): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
-    if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const here = await canPutBack(vault, at, id);
-    return { advice: removedAdvice(ctx, here), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
+    if (!(error instanceof VaultStateMissingError) || !error.tombstone) return null; const why = await whyGone(vault, at, id), here = why === 'app';
+    return { advice: removedAdvice(ctx, here, why === 'ended'), ...(here ? { acknowledge: async () => { try { await putBack(vault, at, id); } catch { /* this device did not take it now: the next join() has the same button */ } backups.look(); } } : {}) };
   };
   const fitted = async (spec: JoinSpec): Promise<JoinResult | null> => {
     const at = spec.contractAddress, id = spec.privateStateId!;

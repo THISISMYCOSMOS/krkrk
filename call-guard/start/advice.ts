@@ -593,6 +593,11 @@ export const SAY = {
     ko: '이 계약의 비공개 데이터는 앱에서 지워져서 이 백업에는 없어요. 지우기 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요. 없으면 새로 참여해야 해요.',
     en: 'The private data of this contract was removed in the app, so this backup does not hold it. If you have a backup file from before that, restore that one. If not, you have to join as new.',
   },
+  /** I551: 'state-missing', from join(), and what a restore says then: a request that landed left no private data. */
+  requestEnded: {
+    ko: '이 계약의 비공개 데이터는 전에 한 요청이 체인에 반영되면서 비워졌어요. 그래서 그 전에 만든 백업으로는 되돌리지 않아요. 이 계약에 다시 참여하려면 새로 참여해 주세요.',
+    en: 'A request you made before got onto the chain and left no private data for this contract, so a backup from before that request does not bring the old data back. To take part in this contract again, join as new.',
+  },
   /** I356: 'restored': nothing but what the app had removed, as it was here last. */
   broughtBack: {
     ko: '앱에서 지웠던 데이터를 이 기기에 마지막으로 있던 그대로 되돌렸어요.',
@@ -705,6 +710,11 @@ export const SAY = {
   deployWaits: {
     ko: '앞서 시작한 배포가 아직 끝나지 않았고, 방금 누른 배포는 그것과 내용이 다르거나 같은지 알 수 없어서 보내지 않았어요. 앞의 배포를 이어 가려면 그때와 똑같은 내용으로 다시 눌러 주세요. 다른 내용으로 배포하려면 앞의 배포가 정해진 뒤에(길어도 {min}분쯤, {at}까지) 눌러 주세요.',
     en: 'The deployment you started before is not finished, and the one you pressed now is different from it, or it cannot be told whether it is the same, so this one was not sent. To go on with the earlier one, press deploy with the same details as then. To deploy with other details, press again once the earlier one is settled (about {min} minutes at most, until {at}).',
+  },
+  /** I550: 'not-sent': an earlier deployment that was refused, or waits, can still land, and it could not be told whether this is that one. */
+  deployUnread: {
+    ko: '앞서 시작한 배포와 같은 것인지 지금 확인하지 못했어요. 계약이 둘 생기지 않게 이번 것은 보내지 않았으니 잠시 뒤에 다시 눌러 주세요. 계속 이러면 앞의 배포가 정해진 뒤에(길어도 {min}분쯤, {at}까지) 눌러 주세요.',
+    en: 'It could not be checked just now whether this is the same deployment as the one you started before. This one was not sent, so that there are not two contracts; please press again in a moment. If this goes on, press again once the earlier one is settled (about {min} minutes at most, until {at}).',
   },
   deployOpen: {
     ko: '앞서 누른 배포를 아직 확인하고 있어서 이번 것은 보내지 않았어요. 앞의 것이 끝나면 어떻게 됐는지 알려 드려요.',
@@ -1604,7 +1614,7 @@ export const versionWaits = (c: AdviceContext, minutes = c.minutes ?? 12): Advic
 
 
 /** I356: nothing is stored for it because it was removed. here: and it can be put back. */
-export const removedAdvice = (c: AdviceContext, here: boolean): Advice => saying(show('state-missing', c), here ? 'removedHere' : 'removedThere', c);
+export const removedAdvice = (c: AdviceContext, here: boolean, ended = false): Advice => saying(show('state-missing', c), ended ? 'requestEnded' : here ? 'removedHere' : 'removedThere', c);
 /** I354: joinAsNew() that did not get through, with the first state stored by now. */
 export const newStored = (a: Advice, c: AdviceContext): Advice => ({ ...a, text: `${a.text} ${NOTE.newKept[c.lang]}` });
 /** I352: the request of another tab is over; same: it was this very one and went in (undefined: nobody can say whether it was). */
@@ -1623,6 +1633,7 @@ export const authorityAdvice = (code: AdviceCode, c: AdviceContext): Advice => s
 export interface DeploymentFacts extends OutcomeDetail { outcome: Outcome; scope?: string; address: string; passed?: boolean }
 /** A sentence about a deployment, with its address where it names one. */
 export const deploymentWaits = (c: AdviceContext, minutes?: number): Advice => { const a = saying(show('previous-call-open', c), 'deployWaits', c); return { ...a, text: inMinutes(a.text, minutes ?? c.minutes ?? 12) }; };
+export const deploymentUnread = (c: AdviceContext, minutes?: number): Advice => { const a = saying(show('not-sent', c), 'deployUnread', c); return { ...a, text: inMinutes(a.text, minutes ?? c.minutes ?? 12) }; };
 export const deploymentAdvice = (code: AdviceCode, c: AdviceContext, address = '', what?: keyof typeof SAY): Advice => {
   const a = code === 'checking' || code === 'previous-call-open' ? auto(code, c) : show(code, c);
   return { ...a, text: (what ? SAY[what][c.lang] : a.text).replaceAll('{address}', address) };
