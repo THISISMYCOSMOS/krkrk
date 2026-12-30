@@ -163,11 +163,11 @@ test('replaceAuthority(): the new key is on this device before the server has it
 });
 test('I525: replaceAuthority(): whoever pays gives it more time: its key is kept that long; it comes back when nobody keeps its key any more: it does not go', async () => {
   for (const late of [false, true]) {
-    const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io), chain = new Contracts(io); let back: Promise<void> | undefined, free = () => {};
+    const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io), chain = new Contracts(io); let back: Promise<void> | undefined, free = () => {}, more = 0; x.walletProvider.balanceTx = async (tx: any) => { await back; return { ...tx, ttl: tx.ttl + more }; };
     const s = await d.open({}, { authority: chain.tools({ sent: 'waits' }), opts: { providers: x } } as any), made: any = await s.deploy(DEPLOY); assert.ok(made.ok, made.advice?.text); const a = made.contractAddress; chain.at.set(a, { key: nameOf(await s.vault.getSigningKey(a)), counter: 0n });
-    edit(io, (y) => { y.landOnSubmit = false; }); if (late) back = new Promise<void>((r) => { free = r; }); x.walletProvider.balanceTx = async (tx: any) => { await back; return { ...tx, ttl: tx.ttl + 3_600_000 }; };
+    edit(io, (y) => { y.landOnSubmit = false; }); if (late) back = new Promise<void>((r) => { free = r; }); more = 3_600_000;
     const r: any = await s.replaceAuthority({ compiledContract: DEPLOY.compiledContract, contractAddress: a }); assert.deepEqual([r.ok, r.sendAgain], [false, false], r.advice?.text); assert.equal(Object.keys(io.read().mempool).length, late ? 0 : 1);
-    edit(io, (y) => { y.chainTime += 13 * 60_000; }); await s.recover(); free(); await wait(20); if (late) assert.deepEqual(io.read().mempool, {}, 'it went when nobody kept its key any more');
+    edit(io, (y) => { y.chainTime += 13 * 60_000; }); await s.recover(); await wait(20); free(); await wait(20); if (late) assert.deepEqual(io.read().mempool, {}, 'it went when nobody kept its key any more');
     block(io); await s.recover(); assert.equal(nameOf(await s.vault.getSigningKey(a)), chain.now(a).key, 'nobody has the key of the contract'); assert.equal(chain.now(a).counter, late ? 0n : 1n); s.stop();
   }
 });

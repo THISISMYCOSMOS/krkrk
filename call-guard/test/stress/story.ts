@@ -17,7 +17,7 @@ export type Ev = { /** ms after the one before it in time began: absolute. */ t:
   | { k: 'fault'; f: string; ms: number; n: number; p?: string; x?: number; skip?: number; at?: string; next?: true }
   | { k: 'kill'; in?: number; what?: string; nth?: number; back: number; /** Node: the power goes there, and so many writes with it. */ power?: number }
   | { k: 'power'; back: number } | { k: 'leftover'; x: number } | { k: 'freeze'; ms: number } | { k: 'clock'; x: number } | { k: 'do'; what: (typeof DOES)[number]; x?: number });
-export interface Who { place: Place; devices: number; tabs: number; /** Node: see Person.byScreen. */ screen?: true; strict?: boolean; old?: true; idb?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
+export interface Who { place: Place; devices: number; tabs: number; /** Node: see Person.byScreen. */ screen?: true; strict?: boolean; old?: true; idb?: true; /** The app gives the contract's first signing key at every join (I480). */ gives?: true; /** A sync program between the folders of the devices: so many ms behind; one: of two versions of a file it keeps one. */ sync?: { ms: number; one: boolean } }
 export interface Story { seed: number; people: Who[]; /** The first device is set up before anything goes wrong. */ warm: boolean; events: Ev[]; /** See World.alike. */ alike?: true; /** What the person answers to a question that was needless (I414); left out: the backup, and then the story is told once more with the other answer (chaos.ts). */ pick?: 'here' | 'backup'; /** startCallGuardNode() over folders (node.ts): a tab is a process. */ node?: true; /** Who pays is no wallet connector, and nobody says that it only pays (I460, world.ts); left out: it is marked with onlyBalances(). */ payer?: Payer }
 export interface Result { bad: string[]; allowed: Record<string, number>; hits: Map<string, number>; log: string[]; presses: number; minutes: number; /** How often a side was asked for although both would do (I414). */ needless?: number }
 
@@ -129,8 +129,8 @@ export class Teller {
     })();
   }
   spec(tab: Tab, i: number): any {
-    const w = this.w, who = tab.box.who;
-    return i === 2 ? { contractAddress: PLAIN, compiledContract: { name: 'P' } } : { contractAddress: this.at(who, i), privateStateId: PSID, compiledContract: { name: 'C' }, once: { ledger: (s: any) => ({ onceUsed: { member: (id: Uint8Array) => s.once.has(Buffer.from(id).toString('hex')) } }), circuits: { claim: ({ args }: any) => ({ secret: SECRET, name: String(args[0]) }) } }, ...(w ? {} : {}) };
+    const who = tab.box.who;
+    return i === 2 ? { contractAddress: PLAIN, compiledContract: { name: 'P' } } : { contractAddress: this.at(who, i), privateStateId: PSID, compiledContract: { name: 'C' }, once: { ledger: (s: any) => ({ onceUsed: { member: (id: Uint8Array) => s.once.has(Buffer.from(id).toString('hex')) } }), circuits: { claim: ({ args }: any) => ({ secret: SECRET, name: String(args[0]) }) } }, ...(this.story.people[who.n - 1]?.gives ? { signingKey: KEY0(who.n) } : {}) };
   }
   options(tab: Tab, i: number): any { const v = i === 2 ? 0 : tab.version; return { ...(v ? { version: v, migrate: (s: any, from: number) => { if (s.shape !== from) this.w.wrong(`migrate: the state is of version ${s.shape}, and it said ${from}`); return { ...s, shape: v }; } } : {}) }; }
   async joined(tab: Tab, i: number): Promise<any> { const c = await this.join(tab, i); if (c && i < 2) this.last.set(tab.box.who, tab.box); return c; }
@@ -279,6 +279,7 @@ export class Teller {
     if (/clock of this device|이 기기의 시계/.test(a.text)) { this.w.say('the person sets the clock'); tab.box.clock = 0; return true; } if (a.code === 'backup-gap') { this.w.seen.add('gap'); return true; } if (a.code === 'app-outdated') { this.newest(tab); this.reload(tab); return true; }
     if (['landed-but-changed', 'double-landing', 'partly-landed'].includes(a.code)) { if (r.acknowledge) await this.ask(tab, 'OK', () => r.acknowledge()); else for (const y of tab.open) if (y.acknowledge) await this.ask(tab, 'OK', () => y.acknowledge!()); if (a.code === 'partly-landed' && [...this.w.chain.txs.values()].some((t) => t.who === `${x.who.n}` && t.status === 'PARTIAL_SUCCESS' && t.labels.some((l) => x.labels.includes(l)))) { x.closed = 'partly'; this.allow('P26', `${x.id} landed in part`); return false; } if (this.count(x).every((c) => c > 0)) { x.told = a.code; return false; } return true; }
     if (a.code === 'contract-refused') { if (r.acknowledge) { await this.ask(tab, 'OK', () => r.acknowledge()); return true; } if (this.count(x).every((c) => c > 0)) { x.told = a.code; return false; } return (this as any).ending; }
+    if (a.code === 'authority-shared') { if (!this.w.chain.keys.get(this.at(x.who, x.at))?.others) this.w.wrong(`key ${x.id} said "${a.code}", and one key alone maintains it`); x.closed = 'shared'; return false; } // (told, and it ends there)
     if (['state-missing', 'changed-elsewhere'].includes(a.code)) { if (!r.sendAgain) this.reload(tab); this.forget(tab); return true; } if (a.code === 'authority-elsewhere') { await this.restore(tab); return true; }
     if (r.sendAgain) return true; for (const y of tab.open) if (y.acknowledge && ['landed-but-changed', 'double-landing', 'partly-landed'].includes(y.advice.code)) await this.ask(tab, 'OK', () => y.acknowledge!()); return r.status === 'waiting' || r.status === 'unknown' || r.status === 'needs-person' || r.status === 'did-not-land' ? (this as any).ending || undefined as any : false;
   }
@@ -373,6 +374,13 @@ export class Teller {
         if (x.boxes.size > 1 && !separate && x.codes.size > 1) this.allow('P2', `${x.id} on devices with two backups that know nothing of one another`); else if (x.boxes.size > 1 && synced) this.allow('P6', `${x.id} on two devices whose folders are carried to and fro`);
         else if (separate && x.boxes.size > 1) this.allow('P2', `${x.id} from two devices that share a file`); else if (dated && x.boxes.size > 1) this.allow('P8', `${x.id} on a device with an old backup`); else if (unsaid && x.boxes.size > 1) this.allow('P2', `${x.id} on two devices, one without a backup`); else if ((both || x.boxes.size > 1 /* (the device that was refused says so when it is opened again) */) && this.landed(x).some((t: any) => (x.refused || t.no) && (t.time! - t.handed.at(-1)! > 25_000 || t.time! - (t.no ?? Infinity) > 20_000 /* (it is seen about 6 s after it landed, and 30 s are waited) */))) this.allow('P5', `${x.id} was refused, and landed later than 30 s`); else w.wrong(`${x.f} ${x.id} took effect ${n} times (${x.said.join(', ')})${this.close(x)}`); }
       if (x.told && n.some((c) => c < 1)) w.wrong(`${x.f} ${x.id} was told as done (${x.told}), and the chain has it ${n} times`);
+    }
+    // I100: the key a contract takes is somewhere: on a device (in its place, on its way, or kept beside), or in a file. Nobody else can ever have it
+    if (w.chain.thrown.length) w.wrong('another maintainer of a contract was thrown out, and nobody was told');
+    for (const at of this.addresses.get(who)!) {
+      const c = w.chain.keys.get(at)!; if (c.counter === 0n || who.boxes.some((b) => b.gone)) continue; let has = false, blind = false;
+      for (const b of who.boxes) { const t = b.tabs.find((y) => !y.dead && y.s); if (!t) { blind = true; continue; } await here.run({ tab: t }, async () => { const v = rawVault(t.s!.vault), l = [await v.getSigningKey(at), await v.keptSigningKey(at)]; for (const e of (await v.list()).entries) if (e.contractAddress === at && e.privateStateId.startsWith('(next signing key) ')) l.push(((await v.forContract(at).get(e.privateStateId)) as any)?.signingKey); has ||= l.some((k: any) => k && nameOf(k) === c.key); }).catch(() => { blind = true; }); }
+      if (!has && !blind && !await toldOfKey([...who.shelf.past, ...who.files.map((f) => f.text), ...who.boxes.flatMap((b) => [...b.paper.files.values()])], [...new Set([...who.codes, ...who.files.map((f) => f.code)])], at, c.key)) w.wrong(`nobody has the signing key that contract ${this.addresses.get(who)!.indexOf(at)} takes`);
     }
     // the ledger and the private state: the same requests, each as often
     const compare = async (t: Tab, where: string) => {

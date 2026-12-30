@@ -264,7 +264,7 @@ export function createAuthority(d: AuthorityDeps) {
         let handOver = () => {}; const handed = new Promise<void>((r) => { handOver = r; });
         const midnightProvider = Object.create(d.providers.midnightProvider);
         /** I522: the count that midnight-js signed it for. */
-        let count: bigint | undefined; const read = (its: AuthorityNow) => { if (given) return; try { if (alone(its).counter !== now.counter) throw why('the contract was changed while this was made, or an indexer is behind; not sent'); count = its.counter; } catch (error) { held ??= error; throw error; } };
+        let count: bigint | undefined, raced = false; const read = (its: AuthorityNow) => { if (given) return; try { if (alone(its).counter !== now.counter) { raced = true; throw why('the contract was changed while this was made, or an indexer is behind; not sent'); } count = its.counter; } catch (error) { held ??= error; throw error; } };
         /** What this press has written, and until when its key is kept. */
         let mine: Next | undefined;
         /** Everything before the hand-over: the new key is stored with the ids of its transaction. */
@@ -298,6 +298,7 @@ export function createAuthority(d: AuthorityDeps) {
         await Promise.race([sent, handed, stopped]); quiet(); if (over && !given) failed = moved ?? first ?? new TurnCancelledError();
         const why_ = [moved, held, failed].find((e) => e instanceof BackupFirstError || e instanceof TooLateError || e instanceof AccountChangedError || e instanceof WalletSilentError || e instanceof NetworkChangedError); // (I161, I192, I199, I330)
         if (!given && held instanceof SharedError) return no('authority-shared', false, held);
+        if (!given && raced && !over) { const s = await settle(address, performance.now() + waitMs); if (s.is === 'replaced') { tells(s); return its(s.hash); } } // I522: what came between may be the replacement of an earlier press
         if (!given && why_) return { ok: false, contractAddress: address, ...adviceForError(why_, ctx), error: why_ };
         if (!given) return notSent(failed); // (I172)
         const until = performance.now() + waitMs; let last: Stand = { is: 'open' };

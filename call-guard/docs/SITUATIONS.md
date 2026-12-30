@@ -8,7 +8,7 @@
 |--|--|--|--|--|--|--|
 | 브라우저 시작 길 | 452 | 15 | 9 | 0 | 0 | 0 |
 | Node 길 | 465 | 2 | 9 | 0 | 0 | 0 |
-| 문서·도구·API | 20 | 0 | 0 | 0 | 0 | 1 |
+| 문서·도구·API | 21 | 0 | 0 | 0 | 0 | 1 |
 
 ## 빨강: 시험이 보여 준 결함
 
@@ -1225,6 +1225,7 @@
 | `x.api.open` | `open()`: 같은 id의 다른 거래, 바탕 없는 항목 | 지킴 | `test/told.unit.ts` "open({ id }) with the id of a call that landed" |
 | `x.start.old` | 앱이 전에 이 계약에 쓰던 데이터가 있으면 참여하지 않음(브라우저). 같은 주소의 다른 앱 것은 안 막음. 잠김, 빔, 못 읽음도 봄 | 지킴 | `test/before.unit.ts` "I388 browser: the store of midnight-js under its own name" |
 | `x.start.old-node` | 같은 것, Node | 지킴 | `test/before.unit.ts` "I388 Node: the folder midnight-js makes" |
+| `x.api.joinkey` | `join({ signingKey })`로 준 키 | 지킴 | `test/signingkey.unit.ts` "I480: " |
 | `x.api.kdf` | 복구 때 키 유도 횟수(걸리는 시간) | 지킴 | `test/backup-first.unit.ts` "I160: one key derivation per account" |
 
 ## 늦게 찾은 결함과 칸

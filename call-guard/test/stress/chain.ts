@@ -12,7 +12,7 @@ const hash = (h: number, salt = '') => `${salt}${h.toString(16)}`.padStart(64, '
 export const hex32 = () => Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString('hex');
 
 export class Chain {
-  blocks: Block[] = []; txs = new Map<string, Tx>(); keys = new Map<string, { key: string; counter: bigint }>(); once = new Set<string>(); addresses = new Map<string, string>();
+  blocks: Block[] = []; txs = new Map<string, Tx>(); /** others: whoever else maintains it. */ keys = new Map<string, { key: string; counter: bigint; others?: string[] }>(); /** Maintainers that a replacement threw out. */ thrown: string[] = []; once = new Set<string>(); addresses = new Map<string, string>();
   now: () => number; constructor(now: () => number) { this.now = now; const t0 = now() - 20 * BLOCK_MS; for (let h = 0; h <= 20; h++) this.blocks.push({ h, time: t0 + h * BLOCK_MS, hash: hash(h, 'c4'), txs: [] }); }
   get top() { this.go(); return this.blocks.length - 1; }
   /** Blocks up to now. */
@@ -26,7 +26,7 @@ export class Chain {
   private apply(x: Tx): string {
     if (x.once !== undefined) { if (this.once.has(x.once)) return 'PARTIAL_SUCCESS'; this.once.add(x.once); }
     if (x.kind === 'deploy') { if (this.addresses.has(x.address!)) return 'FAILURE'; this.addresses.set(x.address!, x.id); }
-    if (x.kind === 'key') { const c = this.keys.get(x.at)!; if (c.key !== x.by || c.counter !== x.counter) return 'PARTIAL_SUCCESS'; c.key = x.to!; c.counter++; }
+    if (x.kind === 'key') { const c = this.keys.get(x.at)!; if (c.key !== x.by || c.counter !== x.counter) return 'PARTIAL_SUCCESS'; if (c.others) { this.thrown.push(x.id); delete c.others; } c.key = x.to!; c.counter++; }
     return 'SUCCESS';
   }
   /** A node takes the bytes. */

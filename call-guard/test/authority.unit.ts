@@ -4,7 +4,7 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import { NEXT_KEY, type AuthorityOutcome } from '../start/authority.ts';
+import { authorityTools, NEXT_KEY, type AuthorityOutcome } from '../start/authority.ts';
 import { memoryCopies } from '../start/copies.ts';
 import type { StartSession } from '../start/index.ts';
 import type { Hooks } from './start.fixture.ts';
@@ -128,11 +128,23 @@ const until = async (f: () => boolean | Promise<boolean>) => { for (let i = 0; i
 // ---- I521-I524 (docs/fixes/m1.md). Each on its own: a name as the argument runs those alone
 const only = process.argv[2]; let red = 0; const scene = async (name: string, run: () => Promise<void>) => { if (only && !name.includes(only)) return; try { await run(); ok(name); } catch (e) { red++; console.log(`RED ${name}\n    ${String((e as Error).stack).split('\n').filter((l) => l.trim()).slice(0, 10).join('\n    ')}`); } };
 const SHARED = /not managed by exactly one key/;
-for (const threshold of [1, 2]) await scene(`I521: a contract of two keys, ${threshold} of them to sign: refused before the wallet is asked, in words of its own, and nobody is thrown out`, async () => {
-  const w = await world(), other = nameOf(drawKey()), c = w.chain.at.get(w.a)!, n = sent(w.io).length; Object.assign(c, { others: [other], threshold }); let asked = 0; w.hooks.asked = () => { asked++; };
+for (const [more, threshold] of [[1, 1], [1, 2], [0, 2]]) await scene(`I521: a contract of ${1 + more} key(s), ${threshold} to sign: refused before the wallet is asked, in words of its own, and nobody is thrown out`, async () => {
+  const w = await world(), others = more ? [nameOf(drawKey())] : [], c = w.chain.at.get(w.a)!, n = sent(w.io).length; Object.assign(c, { others, threshold }); let asked = 0; w.hooks.asked = () => { asked++; };
   for (const k of [undefined, drawKey(), w.first]) { const r: any = await w.press(w.s, k); assert.equal(code(r), 'false authority-shared false'); assert.equal(r.status, 'needs-person'); assert.match(r.advice.text, SHARED); }
-  assert.equal(asked, 0); assert.equal(sent(w.io).length, n); assert.equal(w.chain.made.size, 0, 'nothing was made'); assert.deepEqual(w.chain.look(w.a).keys, [nameOf(w.first), other]); assert.deepEqual(await live(w.s, w.a), []); assert.deepEqual(await key(w.s, w.a), w.first);
+  assert.equal(asked, 0); assert.equal(sent(w.io).length, n); assert.equal(w.chain.made.size, 0, 'nothing was made'); assert.deepEqual(w.chain.look(w.a).keys, [nameOf(w.first), ...others]); assert.deepEqual(await live(w.s, w.a), []); assert.deepEqual(await key(w.s, w.a), w.first);
   delete c.others; c.threshold = 1; assert.equal(code(await w.press(w.s)), 'true authority-replaced', 'one key again'); w.s.stop();
+});
+await scene('I521: what the reader and midnight-js itself are told of a contract, by the ledger: every key of it, and how many have to sign', async () => {
+  const L: any = await import('@midnightntwrk/ledger-v9'), ks = [1, 2, 3].map(() => L.sampleSigningKey('schnorr')), of = (n: number, threshold: number, counter: bigint) => { const st = new L.ContractState(); st.maintenanceAuthority = new L.ContractMaintenanceAuthority(ks.slice(0, n).map((k) => L.signatureVerifyingKey(k)), threshold, counter); return { contractState: { deserialize: () => st } }; };
+  for (const [n, threshold] of [[1, 1], [3, 1], [3, 2]]) { const t = authorityTools(() => ({ queryContractState: async () => of(n, threshold, 5n) })), now = await t.now('x'); assert.deepEqual([now.keys.length, now.threshold, now.counter], [n, threshold, 5n]); assert.equal(now.keys[0], await t.nameOf(ks[0])); }
+});
+await scene('I522: midnight-js signs for what it reads itself: that is what is looked at, before anybody is asked', async () => {
+  const L: any = await import('@midnightntwrk/ledger-v9'), k = L.sampleSigningKey('schnorr'), st = new L.ContractState(), a = L.sampleContractAddress(), seen: any[] = []; st.maintenanceAuthority = new L.ContractMaintenanceAuthority([L.signatureVerifyingKey(k)], 1, 7n);
+  const { CompiledContract } = await import('@midnightntwrk/midnight-js-protocol/v9/compact-js') as any, stop = new Error('stopped here'); class C { impureCircuits = {}; provableCircuits = {}; witnesses = {}; initialState() {} }
+  class Reader { #v = { contractState: { serialize: () => st.serialize(), deserialize: () => st, ledgerVersion: 'v9', version: 'v9' } }; async queryContractState() { return this.#v; } }
+  const p = { publicDataProvider: new Reader(), privateStateProvider: { getSigningKey: async () => k }, walletProvider: { getCoinPublicKey: () => '00'.repeat(32) }, zkConfigProvider: { getArtifactRuntimeVersion: async () => '0.22.0' }, config: { networkId: 'undeployed', ttlSeconds: 600 } };
+  await assert.rejects(authorityTools(() => p.publicDataProvider).replace(p, CompiledContract.make('c', C).pipe(CompiledContract.withVacantWitnesses), a, k, (its) => { seen.push(its); throw stop; }), (e) => e === stop || (e as any).cause === stop);
+  assert.deepEqual(seen.map((x) => [x.keys.length, x.threshold, x.counter]), [[1, 1, 7n]]);
 });
 await scene('I521: a second maintainer comes in after the look, before it is made: refused all the same; after it is made: the chain does not take it, and it ends', async () => {
   let when: 'made' | undefined = 'made'; const chain = { on: undefined as Contracts | undefined }, join = () => { const c = [...chain.on!.at.values()][0]; c.others = [nameOf(drawKey())]; c.counter++; };
@@ -143,6 +155,12 @@ await scene('I522: another update of the contract (a verifier key) between the l
   let more = true; const c: { on?: Contracts; at?: string } = {}, w = await world({ sent: 'waits', onBuild: () => { if (more) c.on!.other(c.at!); } }); Object.assign(c, { on: w.chain, at: w.a }); edit(w.io, (x) => { x.landOnSubmit = false; });
   const r = await w.press(w.s); block(w.io); await w.s.recover(); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key, `${code(r)}: nobody has the key of the contract`);
   more = false; edit(w.io, (x) => { x.landOnSubmit = true; }); assert.equal(code(await w.press(w.s)), 'true authority-replaced'); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key); w.s.stop();
+});
+await scene('I522: the block with an earlier press comes between the look and the making of the next one: it is done, nothing more is sent (found on a devnet)', async () => {
+  for (const mine of [undefined, drawKey()]) {
+    let io: any, land = false; const w = await world({ sent: 'waits', onBuild: () => { if (land) block(io); } }); io = w.io; edit(io, (x) => { x.landOnSubmit = false; }); assert.equal(code(await w.press(w.s)), 'false authority-checking false'); const n = sent(io).length;
+    land = true; const r = await w.press(w.s, mine); assert.equal(code(r), mine ? 'false authority-replaced false' : 'true authority-replaced'); assert.equal(sent(io).length, n); assert.equal(w.chain.now(w.a).counter, 1n); assert.equal(nameOf(await key(w.s, w.a)), w.chain.now(w.a).key); w.s.stop();
+  }
 });
 await scene('I523: what a press that was cancelled, or a row that was read late, clears away is only what it saw: the same key on its way again stays', async () => {
   // cancelled while the wallet is asked for its account right before the hand-over; pressed again; the first one comes back to its cleaning

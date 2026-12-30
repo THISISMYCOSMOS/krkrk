@@ -67,6 +67,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 | `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | The app's name for it. The same circuit and name are the same request, whatever the arguments are (I230) |
 | the same | `o.patchState?: (stored) => next` | Written on the stored state after the earlier requests are settled, before the proof (I231) |
 | the spec of `join`, `joinAsNew`, `deploy`, `replaceAuthority` | `providers?: { zkConfigProvider?, proofProvider? }` | Circuit keys and prover of this contract (I233) |
+| the spec of `join`, `joinAsNew` | `signingKey?` | The maintenance signing key of this contract, when it was kept elsewhere. It is stored on this device and in the backup ([more](START-DETAILS.en.md#replacing-the-maintenance-signing-key), I480) |
 | `join(spec, o)` | `o.version: number`, `o.migrate: (state, from) => next` | The number of the shape of the private state, and what changes it. Give both (I234) |
 | `joinAsNew(spec, state, o)`, `deploy({ version })` | `version?: number` | The number of the first state |
 
@@ -155,6 +156,7 @@ More: [START-DETAILS](START-DETAILS.en.md#what-your-app-can-say-besides). Of `cr
 | `authority-refused` | `replaceAuthority`: the wallet or the node refused; pressed again, the same new key is sent again | `show` | yes (`person`) |
 | `authority-not-replaced` | `replaceAuthority`: not replaced, and it cannot happen any more; the old key still counts | `show` | yes |
 | `authority-elsewhere` | `replaceAuthority`: this device does not have the key this contract takes; nothing was sent | `show` | – |
+| `authority-shared` | `replaceAuthority`: this contract is not maintained by exactly one key with one signature; stopped before the wallet is asked, nothing was sent | `show` | – |
 | `backup-unreadable` | `restoreBackup`: not a backup file, or damaged. Also when the browser could not read the file to its end; the sentence then does not call it damaged (I359) | `show` | – |
 | `backup-code-typo` | `restoreBackup`: a typing mistake in the recovery code | `show` | – |
 | `backup-code-other` | `restoreBackup`: the code is well typed but not this file's, or the file is damaged | `show` | – |

@@ -57,6 +57,7 @@ export const EXTRA: Record<string, { what: string; test: string; line: string } 
   'x.api.open': { what: '`open()`: 같은 id의 다른 거래, 바탕 없는 항목', test: 'test/told.unit.ts', line: 'open({ id }) with the id of a call that landed' },
   'x.start.old': { what: '앱이 전에 이 계약에 쓰던 데이터가 있으면 참여하지 않음(브라우저). 같은 주소의 다른 앱 것은 안 막음. 잠김, 빔, 못 읽음도 봄', test: 'test/before.unit.ts', line: 'I388 browser: the store of midnight-js under its own name' },
   'x.start.old-node': { what: '같은 것, Node', test: 'test/before.unit.ts', line: 'I388 Node: the folder midnight-js makes' },
+  'x.api.joinkey': { what: '`join({ signingKey })`로 준 키', test: 'test/signingkey.unit.ts', line: 'I480: ' },
   'x.api.kdf': { what: '복구 때 키 유도 횟수(걸리는 시간)', test: 'test/backup-first.unit.ts', line: 'I160: one key derivation per account' },
 };
 /** Number of docs/LATE-DEFECTS.md -> the cells that would show it. */

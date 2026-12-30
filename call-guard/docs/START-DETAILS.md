@@ -29,7 +29,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 자동 백업: `auto-backup-off`는 `stopKeepingBackup()`의 결과이고(`setUpBackup({ with: 'window' })`에서 창이 다시 누르라고 한 때도), `auto-backup-unavailable`은 이 브라우저에 폴더를 고르는 창이 없다는 말이에요. `auto-backup-paused`(허락이 다시 필요함)·`auto-backup-lost`(폴더가 없어졌거나 열 수 없음)는 `onBackup`으로도 와요. 보내지 못한 까닭: `not-enough-funds`(DUST나 토큰이 모자람), `storage-full`(기기에 공간이 없음). 둘 다 보내기 전에 멈춘 것이면 문장이 그렇게 말해요.
 
-관리 서명 키 바꾸기([`replaceAuthority()`](#관리-서명-키-바꾸기)): `authority-replaced`(바뀜), `authority-checking`(보냈고 아직 모름), `authority-refused`(거절됨), `authority-not-replaced`(안 바뀜), `authority-elsewhere`(계약이 받는 키가 이 기기에 없음).
+관리 서명 키 바꾸기([`replaceAuthority()`](#관리-서명-키-바꾸기)): `authority-replaced`(바뀜), `authority-checking`(보냈고 아직 모름), `authority-refused`(거절됨), `authority-not-replaced`(안 바뀜), `authority-elsewhere`(계약이 받는 키가 이 기기에 없음), `authority-shared`(관리하는 키가 하나가 아니라서 안 함).
 
 백업과 복구: `backup-missing`(아직 만든 파일이 없음)·`backup-stale`(마지막 파일에 지금 데이터가 다 없음)·`restore-unfinished`(복구가 도중에 끊김. 같은 파일로 한 번 더) 셋은 `onBackup`으로 와요. `backup-made`·`backup-partial`(일부는 못 담음)·`backup-failed`는 `makeBackup()`, `restored`·`backup-same`·`backup-older`·`backup-parted`·`backup-unreadable`·`backup-code-typo`·`backup-code-other`·`backup-other-account`·`backup-other-network`는 `restoreBackup()`의 결과예요(뜻은 아래 [복구 결과](#복구-결과)). 두 함수는 `previous-call-open`, `refused-landed`, `state-missing`, `store-other-network`, `unreadable`, `other-network`, `network-down`, `app-config`도 써요. 이때는 문장이 백업·복구에 맞게 달라요.
 
@@ -226,7 +226,9 @@ const r = await contract.callTxWith({ additionalCoinEncPublicKeyMappings: keys }
 - **끊긴 뒤.** 다시 열면 체인을 보고 끝내요. `cg.recovered`(또는 뒤에 `onChange`)의 `Recovery`에 `authority: { contractAddress }`가 있어요. 아직 모르는 동안은 `cg.recover()`에도 `authority-checking`으로 나와요.
 - **다시 눌러도 한 번이에요.** 체인은 정해진 번째의 교체만 받고, 아직 모르는 동안 다시 누르면 **같은 새 키**를 보내요. 어느 거래가 들어가도 그 키는 이 기기에 있어요. `signingKey`를 누를 때마다 새로 만들어 줘도 같아요: 앞의 교체가 들어갔는데 아무도 못 들었으면, 그 누름은 보내지 않고 `ok: false`, `status: 'already-done'`, `authority-replaced`로 답해요. 이번에 준 키는 안 쓰였다는 뜻이에요. 그 키로 꼭 바꾸려면 한 번 더 눌러요.
 - **백업.** 가던 새 키도 파일에 들어가고, 복구한 기기가 이어서 끝내요.
-- **하지 않는 것.** 원장 9 계약만 돼요. 서명 키 하나로 관리하는 계약만 돼요(여러 사람이 서명하는 관리 권한은 아니에요). `deployed.contractMaintenanceTx.replaceAuthority`를 직접 부르면 이 보호가 없어요. 검증 키 갈기(`insertVerifierKey`, `removeVerifierKey`)는 잃을 비밀이 없어 감싸지 않아요. 넘기기 전에 지갑이 답하지 않으면 그 누름은 기다리고, 1분 뒤에 온 줄의 `cancel()`로 그만둘 수 있어요.
+- **이미 갖고 있는 키.** 다른 곳에 두었던 키는 `join({ contractAddress, privateStateId, compiledContract, signingKey })`로 주면 이 기기와 백업에 저장돼요(`joinAsNew()`도 같아요, I480). 그다음 `replaceAuthority()`가 그 키로 서명해요. 이미 다른 키가 저장돼 있고 계약이 그 키만 받으면 준 키로 덮지 않아요. 그래서 처음 키를 매번 줘도 바꾼 뒤의 키가 남아요. 덮을 때는 앞의 키 하나를 따로 남겨요. 다른 키가 저장돼 있을 때는 어느 쪽이 맞는지 체인에 물으니, 답이 없으면 `join()`이 연결 문제로 끝나요.
+- **그 사이에 계약이 달라졌으면.** 검증 키 갈기처럼 계약의 관리 횟수를 올리는 일이 만드는 사이에 있었으면 보내지 않고 `not-sent`로 답해요. 다시 누르면 돼요.
+- **하지 않는 것.** 원장 9 계약만 돼요. 서명 키 하나로 관리하는 계약만 돼요. 관리하는 키가 여럿이거나 서명이 여럿 필요하면 지갑에 묻기 전에 `authority-shared`(`sendAgain: false`)로 멈춰요. midnight-js는 키 하나로만 서명하고, 바꾸면 다른 관리자를 빼 버리기 때문이에요. `deployed.contractMaintenanceTx.replaceAuthority`를 직접 부르면 이 보호가 없어요. 검증 키 갈기(`insertVerifierKey`, `removeVerifierKey`)는 잃을 비밀이 없어 감싸지 않아요. 넘기기 전에 지갑이 답하지 않으면 그 누름은 기다리고, 1분 뒤에 온 줄의 `cancel()`로 그만둘 수 있어요.
 
 ## `once()`: 어느 기기에서든 한 번
 

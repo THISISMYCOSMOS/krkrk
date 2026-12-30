@@ -67,6 +67,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | 앱이 준 이름. (회로, 이름)이 같으면 인자가 달라도 같은 요청이에요(I230) |
 | 〃 | `o.patchState?: (stored) => next` | 앞 요청이 끝난 뒤, 저장된 값 위에, 증명 전에 써요(I231) |
 | `join`·`joinAsNew`·`deploy`·`replaceAuthority`의 spec | `providers?: { zkConfigProvider?, proofProvider? }` | 이 계약의 회로 키와 증명기(I233) |
+| `join`·`joinAsNew`의 spec | `signingKey?` | 다른 곳에 있던 이 계약의 관리 서명 키. 이 기기와 백업에 저장해요([자세히](START-DETAILS.md#관리-서명-키-바꾸기), I480) |
 | `join(spec, o)` | `o.version: number`, `o.migrate: (state, from) => next` | 비공개 상태 모양의 번호와 바꾸는 함수. 둘을 함께 줘요(I234) |
 | `joinAsNew(spec, state, o)`, `deploy({ version })` | `version?: number` | 첫 상태의 번호 |
 
@@ -155,6 +156,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `authority-refused` | `replaceAuthority`: 지갑이나 노드가 거절함. 다시 누르면 같은 새 키로 다시 보냄 | `show` | 예 (`person`) |
 | `authority-not-replaced` | `replaceAuthority`: 바뀌지 않았고 이제 바뀔 수도 없음. 예전 키가 그대로 맞음 | `show` | 예 |
 | `authority-elsewhere` | `replaceAuthority`: 이 계약이 받는 키가 이 기기에 없음. 아무것도 보내지 않음 | `show` | – |
+| `authority-shared` | `replaceAuthority`: 이 계약을 관리하는 키가 하나가 아니거나 서명이 여럿 필요함. 지갑에 묻기 전에 멈추고 아무것도 보내지 않음 | `show` | – |
 | `backup-unreadable` | `restoreBackup`: 백업 파일이 아니거나 손상됨. 브라우저가 파일을 끝까지 못 읽었을 때도 이 코드인데, 문장은 손상됐다고 하지 않아요(I359) | `show` | – |
 | `backup-code-typo` | `restoreBackup`: 복구 코드의 오타 | `show` | – |
 | `backup-code-other` | `restoreBackup`: 코드는 바르지만 이 파일의 것이 아니거나 파일이 손상됨 | `show` | – |

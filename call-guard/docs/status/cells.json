@@ -5828,6 +5828,11 @@
    "test": "test/before.unit.ts",
    "line": "I388 Node: the folder midnight-js makes"
   },
+  "x.api.joinkey": {
+   "status": "kept",
+   "test": "test/signingkey.unit.ts",
+   "line": "I480: "
+  },
   "x.api.kdf": {
    "status": "kept",
    "test": "test/backup-first.unit.ts",
