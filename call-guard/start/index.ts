@@ -625,9 +625,9 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       if (backupFirst && paid.more) await backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) });
       if (!deploy) await steps.clear(e); return;
     }
-    const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined;
+    const own = !deploy && backupFirst && e.privateStateId === '', run = own ? await steps.ahead(e) : undefined, step = !deploy && !own && steps.has(e.id); // (I600: with private data the envelope has its journal entry)
     try {
-      if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}) });
+      if (backupFirst) await backups.hold(e, { address: (own ? run?.address : undefined) ?? e.contractAddress, ...(deploy ? { deploy } : {}), ...(own && run ? { steps: true as const } : {}), ...(step ? { step: true as const } : {}) });
       if (!deploy) await steps.clear(e); // I190: the chain last
     } catch (error) { await run?.stopped().catch(() => { /* the mark of ahead() says it as well */ }); throw error; } // I398: no later envelope says that this one may have gone
     await run?.goes();
@@ -641,7 +641,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (!backupFirst) return sdk;
     const waits = new WeakMap<object, () => Promise<void>>();
     return { ...sdk, createUnprovenCallTx: async (p: any, o: any) => {
-      const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress }) : !await isStep(o) ? await backups.nearly({ plain: true }) : openStep ? await backups.nearly({ deploy: true }) : undefined;
+      const heard = o?.privateStateId !== undefined ? await backups.nearly({ address: o.contractAddress, ...(steps.at(o.contractAddress, o.privateStateId) && await isStep(o) ? { deploy: true as const } : {}) }) : !await isStep(o) ? await backups.nearly({ plain: true }) : openStep ? await backups.nearly({ deploy: true }) : undefined;
       const made = await sdk.createUnprovenCallTx(p, o); if (heard) waits.set(made.private.unprovenTx, heard); return made;
     }, submitTxAsync: async (p: any, o: any) => {
       const heard = waits.get(o.unprovenTx); if (!heard) return sdk.submitTxAsync(p, o);
@@ -650,7 +650,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     } };
   };
   let openStep = false;
-  const isStep = async (o: any) => { for (const e of (await listAll(journal)).entries) if (e.phase === 'reserved' && e.privateStateId === '' && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
+  const isStep = async (o: any) => { for (const e of (await listAll(journal)).entries) if (e.phase === 'reserved' && e.privateStateId === (o?.privateStateId ?? '') && e.contractAddress.toLowerCase() === String(o?.contractAddress).toLowerCase() && (o.calls || e.circuitId === o.circuitId) && steps.has(e.id)) return true; return false; };
   const guard: ReturnType<typeof createCallGuard> = createCallGuard(providers, {
     // I50: a request that landed is "told" when its own callTx returned it, or by Recovery.acknowledge(). Not by `recovered` or
     // onChange: this path cannot know that a person read them. (Was, ACCEPTANCE-RC3-R2 CE1b: only what this page itself had
@@ -808,11 +808,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const heard = new Set<string>(), read = new Set<string>(), ends = new Set<string>(); /* ends: the entry ids of which onChange said something to act on */ let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
   const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
+  const rowsOf = (rs: SettleResult[]) => inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x), id: x.entry?.id }; });
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
     if (backups.restoringHere) { during = rs; later.push(...extra); return; } // the restore speaks first; told right after it
     extra = [...later.splice(0), ...extra]; during = null; last = rs; if (rs.some((r) => isNews(r) || r.outcome === 'stored')) void keepNews(rs); if (early) { early.push(extra); return; }
-    const rows = inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x), id: x.entry?.id }; })
-      .filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
+    const rows = rowsOf(rs).filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
     // I328: a sentence to show comes once, also of a payment that is not over yet; what keeps a button off comes every time
     try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying, ...extra.filter((x) => !paying.includes(x))].filter((x) => x.advice.kind === 'auto' || !read.has(alike(x)))]); for (const x of rows) { heard.add(x.name); if (x.r.advice.kind === 'show' && x.id !== undefined) ends.add(x.id); } for (const x of paying) read.add(alike(x)); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
@@ -884,7 +884,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     try {
       await account('start'); // I199: before the state is read
       // first: the browser asks for a file's permission only right after a press. (I200: whether this request is open is known from the entries themselves)
-      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
+      await backups.gate(slot ? { address: press.contractAddress, slot, circuit: press.circuitId, ...(steps.at(press.contractAddress, press.privateStateId) ? { plain: true as const } : {}) /* (I600: hold() waits for the file that has it) */ } : { plain: true, open: async () => (await listAll(journal)).entries.some((e) => !guard.toldOf(e) && e.privateStateId === '' && !otherScope(e, vault.scope) && e.contractAddress.toLowerCase() === of.contractAddress.toLowerCase() && sameRequest(e, of.request) !== false) }).catch(async (error) => { if (slot && await versions.behind(press.contractAddress, press.privateStateId!).catch(() => false)) await versions.ready(press.contractAddress, press.privateStateId!, NO_LOCK); throw error; }); // (I234: a page of an older version is loaded again before anything else is asked of the person)
       if (await once.again(press).catch(() => false)) throw new OnceUsedError();
       const no = await stoppedFirst(guard, (e) => e.contractAddress.toLowerCase() === press.contractAddress.toLowerCase() && e.privateStateId === (press.privateStateId ?? '')); if (no) { how = 'away'; return no; }
       const result = await backups.during(() => { begun = true; return fn(pressed); }); tells = result;
@@ -1019,15 +1019,24 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
 
   async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
-    await telling.now(); const r: RestoreResult = await backups.restoreBackup(file, code).catch((error) => ({ ok: false, advice: unreadStore(error, lang), error })); await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)); return r;
+    await telling.now(); const r: RestoreResult = await backups.restoreBackup(file, code).catch((error) => ({ ok: false, advice: unreadStore(error, lang), error })); return withAsks(r, await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)));
   }
-  /** brought: something came in, also where another part of the file did not. */
-  async function afterRestore(brought: boolean): Promise<void> {
+  /**
+   * I602: the page shows one sentence at a time, and that of the restore comes last: it says itself what onChange has just asked of the person (a request of the backup that is not on the chain goes on
+   * only when it is pressed), or that would be gone at once and nothing would say it again.
+   */
+  const withAsks = <R extends { ok: boolean; advice: Advice }>(r: R, asks: string[]): R => {
+    const note = NOTE.underWay[lang], { text } = r.advice; if (!asks.length || (!text.includes(note) && !('report' in r))) return r;
+    return { ...r, advice: { ...r.advice, text: [...(text.includes(note) ? [text.replace(note, asks.join(' '))] : [text, ...asks])].join(' ') } };
+  };
+  /** brought: something came in, also where another part of the file did not. Gives back what the person is asked to press, of the rows that have no "OK" of their own (those stay on the page). */
+  async function afterRestore(brought: boolean): Promise<string[]> {
     if (during) change(during);
     // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
     // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
     for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
     const { odd, part } = looks(), keys = brought ? [...await part(() => authority.settleAll()), ...await part(() => transfers.carried()), ...await part(() => steps.settleAll())] : []; keys.unshift(...odd); if (keys.length) { backups.look(); tellRows(keys); }
+    return [...new Set([...rowsOf(last).map((x) => x.r), ...keys].filter((r) => r.advice.kind === 'show' && r.sendAgain && !r.acknowledge && !r.cancel).map((r) => r.advice.text))];
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
   const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (thrown) { const error = unsent(thrown); return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
@@ -1135,7 +1144,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     },
     recover,
     makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
-    async setUpBackup(o) { const r = await backups.setUpBackup(o); await afterRestore(r.ok); return r; }, // (it may have taken over from another device)
+    async setUpBackup(o) { const r = await backups.setUpBackup(o); return withAsks(r, await afterRestore(r.ok)); }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
     restoreBackup, takeOver: async () => {
       if (!opts.backupStore && !auto?.able) return { ok: false, advice: show('app-config') };

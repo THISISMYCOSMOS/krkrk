@@ -130,7 +130,7 @@ const MUTATIONS: Mutation[] = [
   one('L98', 'I319', '간다고 적지 못했는데 보냄', ['transfer'], T, "catch (e) { throw ended = new NotSentError('call-guard/start: that this", "catch (e) { if (e) return; throw ended = new NotSentError('call-guard/start: that this"),
   one('L99', 'I319', '다른 탭이 지금 보내는 결제를 안 보냈다고 함', ['transfer'], T, "&& await alone(r.key, async (lock) => !!lock);", ";"),
   one('L100', 'I319', '지갑에 닿기 전의 누름이 끝난 것으로 봄', ['transfer'], T, "over = true; await going?.catch(() => {});", "over = true;"),
-  one('L101', 'I273', '백업을 만든 때를 다른 기기의 시계로 말함', ['gap'], B, "report.anchor?.chainTime ?? report.createdAt", "report.createdAt"),
+  one('L101', 'I273', '백업을 만든 때를 다른 기기의 시계로 말함', ['gap'], B, "madeAt(report) : undefined", "report.createdAt : undefined"),
   one('L102', 'I291', '둘 중 나중 것을 기기의 시계로 고름', ['folder'], B, "Date.parse(b.anchor.chainTime) - Date.parse(a.anchor.chainTime) || ", ""),
   one('L103', 'I206', '백업을 못 만드는데 끝낼 때 계속 다시 해 봄', ['slow'], B, "if (unmade || (!failing", "if ((!failing"),
   one('L104', 'I298', '프로그램이 들은 말을 다음 프로세스가 모름', ['node'], B, "if (ctx.program) await keep", "if (false) await keep"),

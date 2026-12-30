@@ -83,7 +83,7 @@ const MUTATIONS: Mutation[] = [
   one('J25', 'I52', "복원 결과에 결제·단계의 내용이 남음", B,
     "for (const r of report.rows) delete r.verify;", ""),
   one('J26', 'I183', "백업이 일부만 들어오면 그 안의 결제를 알리지 않음", I,
-    "await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed));", "await afterRestore(r.ok);"),
+    "await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed))", "await afterRestore(r.ok)"),
   one('J27', 'I171', "결제가 지갑 창의 줄에 서지 않음", T,
     "...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ", ""),
   one('J28', 'I173', "배포에서 DUST를 백업보다 먼저 말함", I,

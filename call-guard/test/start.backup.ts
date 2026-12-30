@@ -133,7 +133,7 @@ let fileMid: File; const B = device(io, 'B');
   const r = await call.vote('yes'); assert.equal(r.status, 'waiting');
   const mid = made(await d.makeBackup()); fileMid = mid.file;
   assert.equal((await settled(d)).at(-1), null, 'the file leads to the state this call will store'); d.stop(); // gone
-  const f = await F.open({ bytes: true }); for (const what of ['before the block', 'and again: the same open call, once']) { const t = (await f.restoreBackup(mid.file, mid.code)).advice.text; assert.equal(what === 'before the block' ? unmade(t) : t, `${textOf('restored', 'en')} ${NOTE.underWay.en}`, what); }
+  const f = await F.open({ bytes: true }); for (const what of ['before the block', 'and again: the same open call, once']) { const t = bare((await f.restoreBackup(mid.file, mid.code)).advice.text); assert.equal(what === 'before the block' ? unmade(t) : t, `${textOf('restored', 'en')} ${SAY.carriedUnsent.en}`, `${what} (I602)`); }
   { const [r0] = await f.recover(); assert.deepEqual([r0.advice.code, r0.sendAgain, r0.advice.text.startsWith(SAY.carriedUnsent.en)], ['checking', true, true], 'I152: which request, and that pressing it goes on with it'); }
   const fcall = await joined(f); { const other = await fcall.vote('no'); assert.deepEqual([other.ok, other.advice.code, other.sendAgain, [9, 10, 11].some((m) => other.advice.text === inMinutes(SAY.carriedUnsentOther.en, m))], [false, 'previous-call-open', false, true], other.advice.text); }
   const held = await fcall.vote('yes'); assert.deepEqual([held.ok, held.status, held.sendAgain, held.advice.text], [false, 'waiting', false, SAY.sentOn.en], 'I152: pressed again there: the same transaction goes on, no new one, and that is what it says');

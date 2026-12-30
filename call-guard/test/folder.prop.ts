@@ -8,6 +8,7 @@
 //   h  "restored", "newer", "holds everything", "went separate ways" and "goes on with its own data" are true; nothing of a device goes away unless the person was told and chose
 //   e  once the program is done, the buttons lead on, on each device; what cannot be read stays there and stops nobody
 //   f  then a new device has everything back from the folder that the person did not choose against
+//   g  "your backup is not in the folder any more" (I585) only where no backup lies in it, and the button that it names leads on in one press
 //   node test/folder.prop.ts          FC_RUNS=400 FC_SEED=1 node test/folder.prop.ts
 import { slow } from './virtual-clock.ts';
 import assert from 'node:assert/strict';
@@ -62,12 +63,15 @@ async function run(ops: Op[], many: number, route: number): Promise<void> {
     else { const s = sides[m.d % sides.length], own = [...texts].filter(([, x]) => x.by === s.d); if (!own.length) return; const [t, x] = own[('k' in m ? m.k : 0) % own.length]; log.push(`${'ABC'[s.d]}: ${m.t}`); saw(m.t); if (m.t === 'back') s.f.files.set(x.name, t); else if (m.t === 'gone') s.f.files.delete(own.at(-1)![1].name); else s.f.files.set(x.name.replace('.cgbackup', '-conflict.cgbackup'), t.slice(0, 500)); }
   };
   const heard = (s: Side) => { for (const t of s.page?.texts ?? []) if (TELLS.test(t)) s.told = true; };
-  const vote = async (s: Side, c: number, mid?: Move): Promise<any> => {
+  const vote = async (s: Side, c: number, mid?: Move, again = false): Promise<any> => {
     if (!s.ready) return null; const y = await page(s); if (!s.calls.has(c)) { const j = await y.join(SPECS[c]); if (!j.ok) return null; s.calls.set(c, j.contract.callTx as Call); }
     await settle(); const must = fresh(s, s.maybe).length > 0, odd = unread(s), from = went.length, was = asked; middle = mid && (() => { log.push('(in the middle)'); move(mid); });
     let r = await s.calls.get(c)!.vote(`v${n}`); if (r.advice?.code === 'backup-gap') { saw('said: cannot be read'); assert.match(r.advice.text, /cannot be read now/); assert.ok(odd || mid, `d: "cannot be read", and all can: ${at()}`); assert.equal(asked, was); assert.equal(went.length, from); r = await s.calls.get(c)!.vote(`v${n}`); assert.notEqual(r.advice?.code, 'backup-gap', `e: asked twice: ${at()}`); }
     middle = undefined; log.push(`${'ABC'[s.d]} vote ${c}: ${said(r)}`); heard(s); if (must) { saw('stopped: another device went on'); assert.ok(!r.ok && went.length === from && asked === was, `a: it went, or the wallet was asked, beside a file of another device: ${at()}`); }
-    if (r.ok) saw('went'); else { assert.match(said(r), /changed-elsewhere|previous-call-open/, at()); if (r.advice.code === 'changed-elsewhere') { await settle(); assert.ok([...s.seen].some((t) => isNew(texts.get(t), s, s.taken)), `d: "another device goes on", and nothing of one came: ${at()}`); if (TELLS.test(r.advice.text)) s.told = true; } } return r;
+    if (r.ok) saw('went'); else if (r.advice.code === 'backup-first') { // g
+      assert.equal(s.f.files.size, 0, `g: a backup lies there: ${at()}`); assert.match(r.advice.text, /not in it any more.*press the backup button, and choose a folder/); assert.ok(went.length === from && asked === was, `g: it went: ${at()}`); if (again) assert.fail(`g: no way on: ${at()}`); saw('stopped: its folder is empty');
+      const b = await setUp(s); assert.ok(b.ok || /changed-elsewhere|backup-parted/.test(b.advice.code), `g: ${b.advice.text} ${at()}`); return vote(s, c, undefined, true);
+    } else { assert.match(said(r), /changed-elsewhere|previous-call-open/, at()); if (r.advice.code === 'changed-elsewhere') { await settle(); assert.ok([...s.seen].some((t) => isNew(texts.get(t), s, s.taken)), `d: "another device goes on", and nothing of one came: ${at()}`); if (TELLS.test(r.advice.text)) s.told = true; } } return r;
   };
   const press = async (s: Side, what: string, go: () => Promise<{ ok: boolean; advice: { code: string; text: string } }>, asks?: () => boolean) => {
     heard(s); await settle(); const written = new Set(texts.values()), before = await logs(s), had = [...before].filter((x) => went.some((y) => y.id === x)), readable = fresh(s), odd = unread(s); let r = await go(); if (r.advice.code === 'backup-gap') { assert.ok(odd, `d: ${r.advice.text} ${at()}`); assert.ok(!r.ok); r = await go(); assert.notEqual(r.advice.code, 'backup-gap', at()); }

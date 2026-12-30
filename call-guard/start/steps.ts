@@ -413,6 +413,8 @@ export function createSteps(d: StepsDeps) {
     /** I244: the person has ended this call, which landed in part: the step is not done by it, and the next press makes it anew. (One that landed whole is done: the chain says so.) */
     forget: async (id: string): Promise<void> => { for (const address of await recorded()) await forget(address, id); },
     /** Is this journal entry a call of steps of this page? */
+    /** A step of this page is at its call on this private state. */
+    at: (address: string, id: string | undefined): boolean => [...active].some((me) => !!me.call && me.run.contractAddress === address.toLowerCase() && me.run.privateStateId === id),
     has: (id: string): boolean => [...active].some((me) => !!me.call && me.run.going.some((g) => g.id === id)),
     /** Two devices each have a record of these steps. true: all that the one here has is in the other one too: the other one counts (I399). */
     async yields(address: string, here: unknown, there: unknown): Promise<boolean> {

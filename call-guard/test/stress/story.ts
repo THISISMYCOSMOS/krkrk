@@ -99,10 +99,10 @@ export class Teller {
       if (code === 'double-landing' || code === 'refused-landed') for (const x of mine) (x as any).both = true;
     }
   }
-  /** I161-I166: what went to the wallet was in the envelope that was there. */
+  /** I161-I166: what went to the wallet was in the envelope that was there. I600: where a call need not be, a step, a payment and a deployment were all the same; by hand that is a file that was saved. */
   envelope(tab: Tab, x: Tx) {
-    const { who } = tab.box; if (who.place === 'file' || who.strict === false || this.without.has(who) || tab.n === 99 || !who.codes.length || x.kind === 'key' || (x.at === PLAIN) || tab.box.byHand || x.handed.length > 1 || (this as any).away) return;
-    const texts = who.place === 'store' ? [...who.shelf.data.values()].map((y) => y.text) : [...tab.box.paper.files.values()], { codes } = who; this.envelopes.push((async () => {
+    const { who } = tab.box; const hand = who.place === 'file' || !!tab.box.byHand, firm = ['steps', 'pay', 'deploy'].includes(this.w.presses[x.press]?.feature as string); if (((hand || who.strict === false) && !firm) || this.without.has(who) || tab.n === 99 || !who.codes.length || x.kind === 'key' || (x.at === PLAIN) || x.handed.length > 1 || (this as any).away) return;
+    const texts = hand ? who.files.map((y) => y.text) : who.place === 'store' ? [...who.shelf.data.values()].map((y) => y.text) : [...tab.box.paper.files.values()], { codes } = who; this.envelopes.push((async () => {
       const text = (y: unknown) => JSON.stringify(y, (_k, v) => (typeof v === 'bigint' ? `${v}` : v instanceof Uint8Array ? Buffer.from(v).toString() : v)), has = (y: unknown) => { const all = text(y); return all.includes(x.id) || all.includes(Buffer.from(x.id).toString('hex')); }, keys = keyring();
       for (const t of texts) for (const code of codes) try { const { payload, password } = await openBox(t, code) as any; if (has(payload)) return; for (const c of payload.contracts) if (has([...(await readStates(c.export, password, keys))!.values()])) return; } catch { /* one of another code */ }
       this.w.wrong(`${x.labels.join('+')} (${x.id.slice(0, 6)}) went to the wallet, and no backup that was there holds it${this.w.presses[x.press]?.tab.box !== undefined && this.w.presses[x.press].tab.box !== tab.box ? ' (made on another device, which had given it up)' : this.w.seen.has('do-byFile') ? ' (another device had been given a file by hand)' : ''}`);

@@ -83,10 +83,10 @@ test('I393 the same patchState on two devices, and the later one is stopped for 
 });
 test('I384 a program carries the backup folder late, and the same request was made on both devices: when the files meet it is said, before or after the other one is decided', async () => {
   for (const early of [false, true]) {
-    const { io, p, d } = world(), pa = new Paper(), pb = new Paper(), carry = (x: Paper, y: Paper) => { for (const [n, t] of x.files) y.files.set(n, t); }, a = await p.open(d, { paper: pa }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(50); carry(pa, pb);
+    const { io, p, d } = world(), pa = new Paper(), pb = new Paper(), carry = (x: Paper, y: Paper) => { for (const [n, t] of x.files) y.files.set(n, t); }, a = await p.open(d, { paper: pa }), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok'); await wait(50); carry(pa, pb); const own = new Set(pa.files.keys());
     const b = await p.open(new Device(io), { paper: pb }); assert.ok((await b.restoreBackup(null, code)).ok); const cb = await join(b); if (early) edit(io, (w) => { w.landOnSubmit = false; });
     const theirs = after(() => cb.vote('x')); if (early) { await until('it is on its way', () => sent(io).length === 2); carry(pb, pa); block(io); edit(io, (w) => { w.landOnSubmit = true; }); await theirs; } else assert.equal(said(await theirs), 'ok');
-    const old = new Map(pa.files); if (early) for (const n of pb.files.keys()) if (!n.includes('zz')) pa.files.delete(n); assert.match(said(await ca.vote('x')), /^ok/, 'nothing here knows of the other one'); assert.equal(sent(io).length, 3); if (early) { for (const [n, t] of old) if (!pa.files.has(n)) pa.files.set(n, t); } else { await wait(50); carry(pb, pa); }
+    const old = new Map(pa.files); if (early) for (const n of pb.files.keys()) if (!own.has(n)) pa.files.delete(n); /* (the file of the other one alone: a folder with nothing in it at all is one that is away, I585) */ assert.match(said(await ca.vote('x')), /^ok/, 'nothing here knows of the other one'); assert.equal(sent(io).length, 3); if (early) { for (const [n, t] of old) if (!pa.files.has(n)) pa.files.set(n, t); } else { await wait(50); carry(pb, pa); }
     assert.match(said(await ca.vote('y')), /^not-sent changed-elsewhere/); const t = await a.takeOver(); assert.ok(t.ok, t.advice.text); assert.match(plain(t.advice.text), /If you made the same request on both, it went through twice/); assert.match(said(await ca.vote('y')), /^ok/); a.stop(); b.stop();
   }
 });

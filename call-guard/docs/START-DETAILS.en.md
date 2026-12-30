@@ -38,6 +38,15 @@ Backup first (`backup: 'first'`, the default): `backup-first` (not ready, or it 
 - **An app that goes from `backup: 'remind'` to the default:** the next request is stopped once, also for people who made a file or switched automatic backup on. It goes on once they pressed the backup button and confirmed that they wrote the code down. Checking or finishing a request that was sent already is not held up.
 - **The write before the hand-over:** Every request waits up to 10 s (`fileMs`), and is not sent when the write fails. If the app wrote `strict: false`, only the first backup of a contract, deployments, payments, steps and new signing keys do; the others wait 3 s and go.
 
+  Which request waits for a backup that holds it (I600; the same on a contract with private data and without):
+
+| Request | A store, a chosen folder, `backupDir` | There with `strict: false` | A file saved by hand | There with `strict: true` |
+|---|---|---|---|---|
+| A call, `batch` | waits | does not wait | does not wait | waits |
+| A deployment, a key replacement, a payment, steps (`steps`) | waits | waits | waits | waits |
+
+  In a store or a folder the first call of a contract waits as well, whatever `strict` says.
+
 The `Recovery` of `not-sent-yet` has `cancel()`: put it on a button. It never throws. The press of the cancelled request ends as `cancelled` (`sendAgain: true`); when the wallet already had it, `onChange` says `cancel-too-late`.
 
 News comes in the order of the presses: the oldest first, the newest last. The sentence ends with the time of the press (and the date, when it was another day), and `pressedAt` has it as ISO. News of a deployment has its address instead.
