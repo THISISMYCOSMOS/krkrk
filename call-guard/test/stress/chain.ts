@@ -5,7 +5,7 @@ export type Kind = 'call' | 'deploy' | 'key' | 'pay';
 export interface Tx {
   id: string; ttl: number; kind: Kind; /** What it is, one word for every call in it. */ labels: string[]; at: string; /** Whose private state it was made from. */ who: string; wish: string; press: number;
   /** When its bytes were handed over (the wallet had them), and when a node took them. */ handed: number[]; relayed: number[]; ready?: number; dropped?: boolean; fate?: 'FAILURE' | 'PARTIAL_SUCCESS';
-  height?: number; time?: number; status?: string; once?: string; address?: string; by?: string; to?: string; counter?: bigint; recipient?: string; value?: bigint;
+  height?: number; time?: number; status?: string; once?: string; address?: string; by?: string; to?: string; counter?: bigint; recipient?: string; value?: bigint; /** Story.coins: the coin it spends, once the wallet chose one; the wallet holds it for this one until a no gives it back. */ coin?: string; booked?: boolean;
 }
 interface Block { h: number; time: number; hash: string; txs: Tx[] }
 const hash = (h: number, salt = '') => `${salt}${h.toString(16)}`.padStart(64, '0');
@@ -19,10 +19,14 @@ export class Chain {
   go() {
     for (let last = this.blocks.at(-1)!; last.time + BLOCK_MS <= this.now(); last = this.blocks.at(-1)!) {
       const b: Block = { h: last.h + 1, time: last.time + BLOCK_MS, hash: hash(last.h + 1, 'c4'), txs: [] };
-      for (const x of this.txs.values()) if (x.height === undefined && x.ready !== undefined && !x.dropped && x.ready <= b.time && x.ttl >= b.time) { x.height = b.h; x.time = b.time; x.status = x.fate ?? this.apply(x); b.txs.push(x); }
+      for (const x of this.txs.values()) if (x.height === undefined && x.ready !== undefined && !x.dropped && x.ready <= b.time && x.ttl >= b.time && !this.spent(x)) { x.height = b.h; x.time = b.time; x.status = x.fate ?? this.apply(x); b.txs.push(x); }
       this.blocks.push(b);
     }
   }
+  /** Its coin was spent by another one: it lands no more. */
+  spent(x: Tx): boolean { return x.coin !== undefined && [...this.txs.values()].some((y) => y !== x && y.coin === x.coin && y.height !== undefined && y.status !== 'FAILURE'); }
+  /** Another one with its coin is on its way or was taken: a node refuses this one. */
+  taken(x: Tx): boolean { this.go(); return x.coin !== undefined && x.height === undefined && x.ready === undefined && (this.spent(x) || [...this.txs.values()].some((y) => y !== x && y.coin === x.coin && this.live(y))); }
   private apply(x: Tx): string {
     if (x.once !== undefined) { if (this.once.has(x.once)) return 'PARTIAL_SUCCESS'; this.once.add(x.once); }
     if (x.kind === 'deploy') { if (this.addresses.has(x.address!)) return 'FAILURE'; this.addresses.set(x.address!, x.id); }
@@ -35,7 +39,7 @@ export class Chain {
     x.relayed.push(this.now()); if (x.ready === undefined) x.ready = this.now() + delay;
   }
   /** It can still get into a block. */
-  live(x: Tx) { this.go(); return x.height === undefined && x.ready !== undefined && !x.dropped && x.ttl >= this.now(); }
+  live(x: Tx) { this.go(); return x.height === undefined && x.ready !== undefined && !x.dropped && x.ttl >= this.now() && !this.spent(x); }
   landed(f: (x: Tx) => boolean) { this.go(); return [...this.txs.values()].filter((x) => x.status === 'SUCCESS' && f(x)); }
 }
 export interface View { /** How many blocks it is behind, per request. */ lag: () => number; junk?: () => boolean }

@@ -30,7 +30,7 @@ export const HAPPENS = ['kill', 'power', 'freeze', 'clock', 'app-wipe'] as const
 export const WHERE = ['hand over', 'answered', 'store', 'create reserved', 'put submitting', 'put submitted', 'put landed', 'put refused', 'remove', 'copies', 'shelf', 'keys', 'prove', 'wallet asked', 'fetch', 'build'];
 export const WHERE_NODE = ['fs journal link', 'fs journal rename', 'fs journal unlink', 'fs journal fsync', 'fs copies', 'fs copies rename', 'fs locks link', 'fs locks unlink', 'fs locks', 'fs shelf', 'fs shelf rename', 'fs root']; const ON_DISK = ['io-read', 'io-write', 'io-after', 'io-emfile', 'io-eacces', 'io-short', 'io-gone', 'disk-full', 'leftover', 'power', 'kill'];
 /** What can go wrong with a program: the disk of a browser is another one. */ export const NODE_NAMES = [...new Set([...NAMES, ...NODE_FAULTS.map((x) => x.f), 'leftover'])];
-export interface Aim { /** Where a disk fails, in every story. */ place?: string; node?: true; /** Every story has such a payer (see world.ts); left out: one in sixteen. */ payer?: Payer | 'any'; feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
+export interface Aim { /** Node: coinCheck, whatever the dice say. */ coins?: boolean; /** Where a disk fails, in every story. */ place?: string; node?: true; /** Every story has such a payer (see world.ts); left out: one in sixteen. */ payer?: Payer | 'any'; feature?: Feature; fault?: string; does?: string; devices?: number; tabs?: number }
 export function make(seed: number, aim: Aim = {}): Story {
   const d = dice(seed), int = (a: number, b: number) => a + Math.floor(d() * (b - a + 1)), pick = <T>(l: readonly T[]) => l[Math.floor(d() * l.length)], chance = (p: number) => d() < p, ALL = aim.node ? [...FAULTS.filter((x) => !x.p), ...NODE_FAULTS] : FAULTS, NAMES = aim.node ? NODE_NAMES : NAMES_, kind = ALL.find((x) => x.f === aim.fault);
   const devices = aim.devices ?? (chance(0.45) ? 1 : chance(0.6) ? 2 : int(3, 4)), tabs = aim.tabs ?? (chance(0.35) ? 1 : chance(0.6) ? 2 : int(3, 4)), people = devices > 1 && chance(0.2) ? 2 : 1;
@@ -108,5 +108,11 @@ export function make(seed: number, aim: Aim = {}): Story {
     else if (roll >= 0.55 && roll < 0.75) events.push(wrong(t2, 'window-late', 60 * S, from(9, 60) * S), wrong(t2, 'window-reject', 90 * S), { ...one_, t: t2 + 5 }, { ...one_, t: t2 + from(12, 90) * S }); // the no comes when the press is over
   }
   if (chance(0.3)) for (const e of events) if (e.k === 'press' && e.f === 'steps') e.at = 2; // steps on the contract without private state: only their own record and the envelope know of them (I383)
-  return { ...(aim.node ? { node: true as const } : {}), ...(payer ? { payer } : {}), seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
+  // coinCheck: every third story of Node. (dice of its own, as above) In half of them, what matters of it: one is refused, another request gets its coin, and the first one is pressed again
+  const hers = dice(seed ^ 0x7c01), coins = !!aim.node && (aim.coins || hers() < 1 / 3);
+  if (coins && hers() < 0.5) {
+    const from = (a: number, b: number) => a + Math.floor(hers() * (b - a + 1)), t2 = t + from(5, 30) * S, f = (['call', 'fresh', 'patch', 'batch', 'plain'] as const)[from(0, 4)], w = `w${++n}`, on = (t: number, w: string, f: any, at: number, b = 0): Ev => ({ t, d: 0, b, k: 'press', w, f, at }), bad = (t: number, f: string, x?: number): Ev => ({ t, d: f.startsWith('pool') ? -1 : 0, b: -1, k: 'fault', f, ms: 60 * S, n: 1, ...(x ? { x } : {}) });
+    events.push(bad(t2, hers() < 0.7 ? 'relay-reject' : 'submit-reject'), bad(t2, 'pool-slow', from(35, 120) * S), on(t2 + 5, w, f, 0), bad(t2 + 9 * S, 'pool-slow', from(60, 300) * S), on(t2 + 9 * S + 5, `w${++n}`, hers() < 0.5 ? 'call' : 'fresh', 1, crowd[0].tabs > 1 ? 1 : 0), on(t2 + from(13, 40) * S, w, f, 0));
+  }
+  return { ...(aim.node ? { node: true as const } : {}), ...(coins ? { coins: true as const } : {}), ...(payer ? { payer } : {}), seed, people: crowd, warm, events: events.map((e) => (e.k === 'fault' && e.d === -1 ? e : e)).sort((a, b) => a.t - b.t) };
 }

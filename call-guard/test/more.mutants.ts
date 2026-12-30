@@ -113,7 +113,7 @@ const MUTATIONS: Mutation[] = [
   one("Y3", "I402", "지켜보는 시간이 지나면 같은 요청을 새 거래로 보냄 (거절됐다던 것이 늦게 들어가면 둘)", G,
     "!(refusedSettleMs > 0 && new Date(was.chainTime ?? NaN).getTime() < Date.parse(other.ttl!))", "settleLeft(other, past.began, clock.mono(), clock.wall(), new Date(was.chainTime ?? NaN).getTime(), refusedSettleMs) <= 0"),
   one("Y4", "I170", "저장된 상태가 그사이 바뀌었어도 옛 상태로 만든 바이트를 보냄", G,
-    "if (!st.ok || st.shown !== undefined || st.hash !== other.prevHash) return false;", "if (!st.ok) return false;"),
+    "if (st.shown !== undefined || st.hash !== other.prevHash) return false;", ""),
   one("Y5", "I170", "결과를 일지에 못 담는 요청도 이어 보냄 (누름이 값을 못 줌)", G,
     " || (!hasResult(other) && !tookOnce(other))) return false;", ") return false;"),
   one("Y6", "I170", "이어 보낸 누름의 결과에 공개 값이 빠짐", G,
@@ -125,7 +125,7 @@ const MUTATIONS: Mutation[] = [
   { id: 'H2', rule: 'I174', name: '같은 요청인지 알 수 없으면 새 거래로 보냄 (실행 중 검사도 뺌)', patches: [
     { file: G, from: "if (x.sameRequest === false || (!tookOnce(s) && ", to: "if (x.sameRequest !== true || (!tookOnce(s) && " }, NO_CHECK_TAKEN] },
   one("H3", "I174", "저장된 상태가 그대로여도 같은 바이트를 넘기지 않고 붙들어 둠", G,
-    "if (!(await canTakeBack(s, x, past))) throw canStillLand(s, x);", "if (true) throw canStillLand(s, x);"),
+    "if (!(await canTakeBack(s, x, past))) throw cannotGoOn(s, x);", "if (true) throw cannotGoOn(s, x);"),
   one("H4", "I174", "넘길 때마다 거절됐다고 알린 요청도 지갑이 받았던 것으로 봄 (새 거래가 유효 시간까지 못 나감)", G,
     "await update(e, { refused: e.noResend, noResend: undefined });", "await update(e, { refused: e.noResend });"),
   one("H5", "I174", "일지에 두 벌이면 옆에 있는 옛 것이 대신 말함", G,

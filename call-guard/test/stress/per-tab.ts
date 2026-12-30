@@ -15,7 +15,10 @@ class PerTab {
   keys() { return this.map.keys(); } values() { return this.map.values(); } entries() { return this.map.entries(); } forEach(f: any) { this.map.forEach(f); } [Symbol.iterator]() { return this.map[Symbol.iterator](); }
 }
 (globalThis as any).__PerTabMap = PerTab;
+/** The start path has no coinCheck (it is an option of createCallGuard on Node), so its guards are given one here where the story says so (Story.coins, world.ts): registry(tab), or false. */
+(globalThis as any).__coinCheck = () => { const t = here.getStore()?.tab; return t?.world.coinCheck?.(t) ?? false; };
 const WHERE: [RegExp, RegExp][] = [
+  [/\/src\/browser\.ts$/, /coinCheck: (false)(?=, liveness)/g],
   [/midnight-js-level-private-state-provider\/dist\/index\.js$/, /const (dbAccessQueues|encryptionCache) = new Map(?=\()/g],
   [/\/src\/guard\.ts$/, /const (REFUSED_AT) = new Map(?:<string, \{[^}]*\}>)?(?=\()/g],
 ];
@@ -24,6 +27,6 @@ registerHooks({
   load(url, context, next) {
     const r = next(url, context), w = WHERE.find(([u]) => u.test(url.split('?')[0])); if (!w || r.source == null) return r;
     const text = typeof r.source === 'string' ? r.source : Buffer.from(r.source as Uint8Array).toString();
-    return { ...r, source: text.replace(w[1], (_, name) => { found.push(name); return `const ${name} = new globalThis.__PerTabMap`; }) };
+    return { ...r, source: text.replace(w[1], (_, name) => { found.push(name); return name === 'false' ? 'coinCheck: globalThis.__coinCheck()' : `const ${name} = new globalThis.__PerTabMap`; }) };
   },
 });
