@@ -139,8 +139,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'It is not known whether the request was sent. Please wait and do not send it again; it is sorted out by itself once the chain answers.',
   },
   'state-missing': {
-    ko: '이 기기에는 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업(파일이나 복구 코드)으로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요.',
-    en: 'This device holds no private data for this contract. If you have taken part before, restore your backup first, with the file or the recovery code; join as new only if this is really your first time.',
+    ko: '이 기기에는 지금 계정으로 저장한 이 계약의 비공개 데이터가 없어요. 전에 참여한 적이 있으면 백업(파일이나 복구 코드)으로 먼저 복구하고, 정말 처음일 때만 새로 참여해 주세요.',
+    en: 'This device holds no private data for this contract under this account. If you have taken part before, restore your backup first, with the file or the recovery code; join as new only if this is really your first time.',
   },
   'store-other-network': {
     ko: '이 기기에 저장된 데이터는 다른 네트워크의 것이라 열지 않았고, 아무것도 지우지 않았어요. 지갑을 전에 쓰던 네트워크로 바꾼 뒤 이 페이지를 다시 열어 주세요.',
@@ -584,6 +584,11 @@ export const SAY = {
     ko: '앞서 보낸 요청은 체인에 들어가 이 기기에 저장했어요.',
     en: 'The request you sent before got onto the chain and is saved on this device.',
   },
+  /** I610: 'state-missing', from join(): it is here under another account of the wallet. Whose is not said. */
+  underOther: {
+    ko: '이 기기에 이 계약의 비공개 데이터가 있지만, 지금 연결한 계정이 아니라 다른 지갑 계정으로 저장한 것이에요. 전에 참여했다면 그때 쓴 지갑 계정으로 연결하고 이 페이지를 다시 열어 주세요. 다른 사람이 저장한 것이고 본인은 정말 처음일 때만 새로 참여해 주세요.',
+    en: 'This device does hold private data for this contract, but it was saved under another wallet account than the one connected now. If you have taken part before, connect the wallet account you used then and open this page again. Join as new only if that data is somebody else\'s and this is really your first time.',
+  },
   /** I356: 'state-missing', from join(): the app removed it here (cg.vault), and the value is still beside it. */
   removedHere: {
     ko: '이 앱이 이 기기에서 이 계약의 비공개 데이터를 지웠어요. 되돌리려면 "확인"을 누르고 다시 들어와 주세요. 백업으로 복구해도 돌아와요. 처음부터 새로 하려는 때만 새로 참여해 주세요.',
@@ -781,8 +786,8 @@ export const SAY = {
     en: 'An earlier request that was said to be refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
   },
   nothingToBackUp: {
-    ko: '여기에 보관된 비공개 데이터가 아직 없어서 백업 파일을 만들지 않았어요. 이 앱을 전부터 썼다면 앱에서 데이터를 먼저 열고 다시 눌러 주세요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
-    en: 'No private data is kept here yet, so no backup file was made. If you used this app before, please open your data in it first and press again. If you have a backup file from before, please restore it.',
+    ko: '여기에 지금 계정으로 보관된 비공개 데이터가 아직 없어서 백업 파일을 만들지 않았어요. 이 앱을 전부터 썼다면 앱에서 데이터를 먼저 열고 다시 눌러 주세요. 전에 만든 백업 파일이 있으면 그 파일로 복구해 주세요.',
+    en: 'No private data is kept here under this account yet, so no backup file was made. If you used this app before, please open your data in it first and press again. If you have a backup file from before, please restore it.',
   },
   partialForGood: {
     ko: '이 기기의 데이터 일부는 백업 파일에 넣지 못했어요. 파일을 저장하고, 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',
@@ -1632,6 +1637,8 @@ export const versionWaits = (c: AdviceContext, minutes = c.minutes ?? 12): Advic
 
 
 /** I356: nothing is stored for it because it was removed. here: and it can be put back. */
+/** I610 */
+export const underOtherAdvice = (c: AdviceContext): Advice => saying(show('state-missing', c), 'underOther', c);
 export const removedAdvice = (c: AdviceContext, here: boolean, ended = false): Advice => saying(show('state-missing', c), ended ? 'requestEnded' : here ? 'removedHere' : 'removedThere', c);
 /** I354: joinAsNew() that did not get through, with the first state stored by now. */
 export const newStored = (a: Advice, c: AdviceContext): Advice => ({ ...a, text: `${a.text} ${NOTE.newKept[c.lang]}` });

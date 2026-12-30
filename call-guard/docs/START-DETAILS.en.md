@@ -491,7 +491,8 @@ const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });
 ```ts
 // recipe: typed-account
 const enter = async (typed) => {
-  const state = stateFrom(typed);                                // the same password always makes the same secret
+  const text = typed.normalize('NFC');                           // one form of the letters: another keyboard gives other bytes for the same ones
+  const state = stateFrom(text);                                 // the same password always makes the same secret
   const spec = { contractAddress, privateStateId: `account-${publicKeyOf(state)}`, compiledContract };
   const j = await cg.join(spec);
   return j.ok || j.advice.code !== 'state-missing' ? j : cg.joinAsNew(spec, state);
@@ -531,6 +532,20 @@ if (key === null) { key = await askNewOrBefore() === 'new' ? newAccountKey() : a
 await showAccountKey(key);                                   // to be written down with the recovery code
 opened = await startCallGuard(optionsFor(key));              // then restoreBackup()
 ```
+
+**An app that knows a person by a secret of its own, not by the wallet.** The contract knows people only by a secret the app made, and the wallet just pays the fee (so before, any wallet could go on). Attached as START says, the data belongs to the **wallet account**. When the same person comes to the same device with another wallet, `join` says that the data was saved under another wallet account, and the backup is not restored either. If the first account is gone for good, the start path cannot bring the data back. If you do not want that, give an account key of the app's own, **before you have users**. Make `key` and show it as in `no-wallet` above, and use the wallet only to pay. The data is then the same whichever wallet is connected.
+
+```ts
+// recipe: wallet-only-pays
+const walletProvider = { getCoinPublicKey: () => key, getEncryptionPublicKey: () => payer.getEncryptionPublicKey(), balanceTx: onlyBalances((tx, ttl) => payer.balanceTx(tx, ttl)) };
+const asks = { getConnectionStatus: () => wallet.getConnectionStatus(), getDustBalance: () => wallet.getDustBalance(), getConfiguration: () => wallet.getConfiguration() };
+opened = await startCallGuard(optionsFor({ walletProvider, wallet: asks }));   // payer: the walletProvider your app makes from the wallet
+```
+
+- **Not for a contract whose circuits use `ownPublicKey()` or give coins to the caller.** The key is not the wallet's, so the caller is another person there, and the wallet cannot spend coins that come to that key.
+- Do not put `getShieldedAddresses` into `wallet`. The accounts then differ, and every request stops with `other-account`. `transfer()` does not work in such a session.
+- A new device needs **both** the recovery code and this key. Several people who share one browser see the same data, whatever their wallets are.
+- Data that users already have under their wallet account is not moved to this key.
 
 ## What your app can say besides
 

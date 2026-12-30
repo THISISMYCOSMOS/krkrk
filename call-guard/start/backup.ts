@@ -295,7 +295,7 @@ export function createBackups(d: BackupDeps) {
    */
   const OWN_MS = 12 * FILE_MS; let step = 0; const meter = () => ({ out: 0, askedAt: 0, silent: 0 }), meters: Record<Where, ReturnType<typeof meter>> = { store: meter(), window: meter() };
   const quiet = (at: Where) => { const m = meters[at]; return m.silent + (m.out ? performance.now() - m.askedAt : 0); };
-  const watched = <T extends object>(of: T, did: <R>(p: Promise<R>) => Promise<R>, which = (_: string | symbol) => true): T => new Proxy(of, { get: (o, k) => { const f = Reflect.get(o, k); return typeof f !== 'function' || !which(k) ? f : (...a: unknown[]) => { const r = f.apply(o, a); return r instanceof Promise ? did(r) : r; }; } });
+  const watched = <T extends object>(of: T, did: <R>(p: Promise<R>) => Promise<R>, which = (_: string | symbol) => true): T => new Proxy(Object.create(of) as T, { get: (_, k) => { const o = of, f = Reflect.get(o, k); /* (I611: a frozen one, too) */ return typeof f !== 'function' || !which(k) ? f : (...a: unknown[]) => { const r = f.apply(o, a); return r instanceof Promise ? did(r) : r; }; } });
   /** (after FILE_MS nobody waits for this answer any more: asked()) */
   const asking_ = (at: Where) => <R>(p: Promise<R>): Promise<R> => { const m = meters[at]; if (!m.out++) m.askedAt = performance.now(); within(p, () => undefined).catch(() => {}).finally(() => { if (!--m.out) m.silent += performance.now() - m.askedAt; step = performance.now(); }); return p; };
   const steps = <T extends object>(of: T): T => watched(of, (p) => p.finally(() => { step = performance.now(); }));

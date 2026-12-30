@@ -11,7 +11,8 @@ import { PW } from './deploy.fixture.ts';
 import * as core from '../src/index.ts';
 import { fakeProviders } from './start.fixture.ts';
 import { node196 } from './transfer.fixture.ts';
-import { Fault } from './situations.fixture.ts';
+import { DEPLOY, Fault } from './situations.fixture.ts';
+import { TYPED_MORE } from './situations.typed.ts';
 import { MemoryLevel } from 'memory-level';
 import { levelPrivateStateProvider } from '@midnightntwrk/midnight-js-level-private-state-provider';
 
@@ -112,6 +113,17 @@ const JOIN: Record<string, (x: X, r: Join) => Promise<void>> = {
   async 'w-gone'(x, r) { return asked(x, r, 'disconnected', async () => { throw api('Disconnected', 'the connection was lost'); }); },
   async 'w-refuse'(x, r) { return asked(x, r, 'the person does not let it say the account', async () => { throw api('PermissionRejected', 'the user rejected'); }); }, // (there is no approval to refuse here, but there is this one)
   async 'c-index'(x, r) { let down = true; const find = (x.w.env(x.w.d, new Fault(), {}) as any).find; x.p = await x.w.page(undefined, { env: { find: async (...a: any[]) => { if (down) { x.w.hit('nobody answers'); throw new TypeError('fetch failed'); } return find(...a); } } }); const j = await go(x, r); assert.ok(!j.ok); down = false; if (!j.ok) assert.ok((await go(x, r)).ok); await isThere(x, r); },
+  async 'v-silent'(x) { // joining asks no proof server; but a join() that brings the stored state to a new version waits for a request that stands at one, in another tab (I554)
+    const timing = SHIPPED ?? { contractWaitMs: 300, stallMs: 20 }, spec = SPEC, v = { version: 1, migrate: (s: any) => ({ ...s, v: 1 }) }; x.p = await x.w.page(undefined, { timing }); x.w.code = await x.w.p.ready(x.p.s); await joined(x.p, true); x.f.prove = x.w.never('no proof'); const press = x.p.c!.callTx.reveal(1n); await until('it is proved', () => x.w.hits > 0);
+    const t = await x.w.page(x.p.d, { timing }); assert.ok((await t.s.join(spec)).ok, 'without a version nothing is waited for'); const j = await t.s.join(spec, v); assert.ok(!j.ok); sentence(j.advice); assert.equal(j.advice.code, 'previous-call-open'); assert.doesNotMatch(j.advice.text, /\d+ minutes/, 'it has no end by itself'); x.say(j.advice.code);
+    await x.cancel(); const r = await press; assert.ok(!r.ok); x.say(r.advice.code); assert.equal(x.w.all().length, 0); x.calm(); const k = await t.s.join(spec, v); assert.ok(k.ok); x.say('joined'); assert.equal((await rawVault(t.s.vault).forContract(SPEC.contractAddress).get(SPEC.privateStateId!) as any).v, 1);
+  },
+  async 'v-dust'(x) { // whoever pays has no DUST, and says so in words that prove nothing (it may have sent the deployment: I460): join() of that contract is told so, and nothing goes out for it
+    const p: any = fakeProviders(x.w.io, x.w.hooksOf(x.w.d, new Fault())), pays = p.walletProvider.balanceTx; let dry = true; p.walletProvider.balanceTx = async (tx: any) => { if (dry) { x.w.hit('no DUST'); throw new Error('fee server: 503 could not balance dust'); } return pays(tx); };
+    const o = { opts: { providers: p, wallet: undefined }, timing: { contractWaitMs: 300 } }; x.p = await x.w.page(undefined, o); x.w.code = await x.w.p.ready(x.p.s); const press = () => x.p.s.deploy({ ...DEPLOY, privateStateId: 'owner1' }), r = await press(); assert.ok(!r.ok); sentence(r.advice); x.say(r.advice.code);
+    const its = () => ({ contractAddress: x.w.deploys[0].address, privateStateId: 'owner1', compiledContract: DEPLOY.compiledContract }), j = await x.p.s.join(its()); assert.ok(!j.ok); sentence(j.advice); assert.equal(j.advice.kind, 'auto'); x.say(j.advice.code); assert.equal(x.w.all().length, 0, 'join() handed something over');
+    dry = false; expire(x.w.io); await x.p.s.recover(); assert.equal(x.w.all().length, 0); const k = await press(); assert.ok(k.ok, codeOf(k)); x.say(codeOf(k)); assert.ok((await x.p.s.join({ ...its(), contractAddress: k.contractAddress })).ok); x.say('joined'); assert.equal(x.w.all().length, 1);
+  },
   async 'c-other'(x, r) { x.p = await x.w.page(); assert.ok((await x.p.s.joinAsNew({ ...SPEC, contractAddress: OTHER }, { votes: 7, secret: 'x' })).ok); const was = x.w.io.read(); x.p.s.stop(); x.w.io.write({ ...was, genesis: 'ff'.repeat(32) }); x.w.hit('another chain'); x.p = await remade(x, (env) => x.w.again(x.p, { env })); assert.deepEqual((await rawVault(x.p.s.vault).list()).entries, [], 'the data of another network is in front of this one'); assert.ok((await go(x, r)).ok); await isThere(x, r); /* (I281: each network has stores of its own) */ x.p.s.stop(); x.w.io.write(was); x.p = await x.w.again(x.p); const mine = (await rawVault(x.p.s.vault).list()).entries.map((e: any) => e.contractAddress); assert.ok(mine.includes(OTHER) && !mine.includes(SPEC.contractAddress), 'stored beside the data of another chain'); assert.ok((await go(x, r)).ok); await isThere(x, r); },
   async 'c-new'(x, r) { let e: Error | undefined; const find = (x.w.env(x.w.d, new Fault(), {}) as any).find; x.p = await x.w.page(undefined, { env: { find: async (...a: any[]) => { if (e) { x.w.hit('of a newer ledger'); throw e; } return find(...a); } } }); for (e of upgraded()) { const j = await go(x, r); assert.ok(!j.ok); assert.equal(j.advice.code, 'app-outdated', `${e.name}: ${j.advice.code}`); } e = undefined; assert.ok((await go(x, r)).ok); await isThere(x, r); },
   async 'p-same'(x, r) { x.p = await x.w.page(); const js = await Promise.all([1, 2, 3].map(() => go(x, r))); x.w.hit('three at once'); assert.ok(js.every((j) => j.ok)); await isThere(x, r); },
@@ -211,4 +223,4 @@ const jobs = [
   ...Object.keys(STOP).map((col) => ({ row: 'cancel', col, run: stop(col) })),
 ];
 export const MORE: Job[] = jobs.map((j) => ({ ...j, run: async (cell: Cell) => { const x = new X(CALL, cell); cell.world = x.w; try { await j.run(x); } finally { x.w.stop(); } } }));
-if (process.argv[1]?.endsWith('situations.more.unit.ts')) await cells('b', MORE);
+if (process.argv[1]?.endsWith('situations.more.unit.ts')) await cells('b', [...MORE, ...TYPED_MORE]);

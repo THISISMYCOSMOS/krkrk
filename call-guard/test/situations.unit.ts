@@ -12,6 +12,7 @@ import { SHIPPED, X } from './situations.x.ts';
 import { held, sdkOf } from './deploy.fixture.ts';
 import { node196 } from './transfer.fixture.ts';
 import { VaultUnreadOverwriteError } from '../vault/index.ts';
+import { TYPED_JOBS } from './situations.typed.ts';
 
 const refuse = (x: X, e: () => Error, what: string) => () => { x.w.hit(what); throw e(); };
 /** Every situation, on any request. */
@@ -157,5 +158,5 @@ export const SITUATIONS: Record<string, (x: X) => Promise<void>> = {
 /** The example of START gives the person's choice alone; one that gives a new value at every press is a plain call (docs/status/table.ts, SAME). */
 const NO_ARGUMENT = ['docs'];
 export const jobsOf = (acts: Act[]): Job[] => acts.flatMap((a) => Object.keys(SITUATIONS).filter((col) => col !== 'p-fresh' || !NO_ARGUMENT.includes(a.row)).map((col) => ({ row: a.row, col, run: async (cell: Cell) => { const x = new X(a, cell); cell.world = x.w; try { await SITUATIONS[col](x); } finally { x.w.stop(); } } })));
-if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', jobsOf([...ACTS, DOCS]));
+if (process.argv[1]?.endsWith('situations.unit.ts')) await cells('b', [...jobsOf([...ACTS, DOCS]), ...TYPED_JOBS]);
 void GENESIS; void held; void sdkOf;

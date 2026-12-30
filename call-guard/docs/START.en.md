@@ -13,6 +13,7 @@ What you get:
 - When a request whose result nobody heard is pressed again as it was on the same device, it is stopped once and says so. It is not sent twice without knowing.
 - A device that holds no private data does not quietly start over.
 - It has people set up **a backup first**, before their first request is sent. When the device is lost, another one brings back what the last backup holds, with the same account. An app that works without a wallet has to [keep its account key safe itself](START-DETAILS.en.md#not-losing-the-secrets-your-app-makes).
+- **The data belongs to the wallet account.** Another wallet account cannot open or restore it, not even on the same device, and if that account is gone for good, so is the data. If your app knows people by a secret of its own and not by the wallet, [decide on the account key](START-DETAILS.en.md#not-losing-the-secrets-your-app-makes) before you attach it (`wallet-only-pays`).
 
 The aim is the **same** protection as a well-written hand-made implementation, without writing it. Not "better", and "the same" is not shown yet. Every version measured so far **failed** it (the last one was 0.1.1-rc5, [result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2.md), Korean). 0.2.0 has not been measured yet. State that was only on a lost device, with no backup, cannot be brought back. The other evidence is [our own tests](START-DETAILS.en.md#tests).
 

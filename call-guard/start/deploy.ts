@@ -19,6 +19,7 @@ import { elsewhereError } from './othertab.ts';
 import type { Press, ToldLog } from '../src/told.ts';
 import { CallNotStoredError, createCallGuard, indexerChain, InvariantError, eraOf, keyOf, NotSentError, wasNotSent, wasRefused, type ChainReader, type GuardEvent, type JournalEntry, type JournalStore, type Liveness, type ScopeWhen, type Sdk, type SettleResult } from '../src/browser.ts';
 import { badProviders, ofContract } from '../src/providers.ts';
+import { overlay } from '../src/core/overlay.ts';
 import { DEPLOYMENT, NO_STATE_ID, hasNoState, isDeploymentState, type DeploymentState } from '../portable/index.ts';
 import { ABSENT, H, OPAQUE, type LockManagerLike, type Vault } from '../vault/index.ts';
 import type { WalletTurn } from './wallet.ts';
@@ -206,9 +207,9 @@ export function createDeploys(d: DeployDeps) {
     createUnprovenCallTx: async (_p, o) => o.made,
     // last(): right before this deployment is journaled as 'submitting' and handed over
     submitTxAsync: (p, { unprovenTx: { tx, last } }) => {
-      const midnightProvider = Object.create(p.midnightProvider); let proven: unknown;
+      const midnightProvider = overlay(p.midnightProvider); let proven: unknown;
       // I460: a balanceTx that may send it is the hand-over: last() comes before it, and once more when that very deployment comes back paid
-      const walletProvider = d.onlyBalances ? p.walletProvider : new Proxy(p.walletProvider, { get: (w: any, k) => (k !== 'balanceTx' ? w[k] : async (x: object, ...a: unknown[]) => { await last(proven = x); return w.balanceTx(x, ...a); }) });
+      const walletProvider = d.onlyBalances ? p.walletProvider : overlay(p.walletProvider, { balanceTx: async (x: object, ...a: unknown[]) => { await last(proven = x); return p.walletProvider.balanceTx(x, ...a); } });
       midnightProvider.submitTx = async (finalized: any) => {
         if (proven === undefined) await last(finalized); else for (const m of [goesPast, goesOn] as WeakMap<object, any>[]) { const x = m.get(proven as object); if (x) m.set(finalized, x); }
         return p.midnightProvider.submitTx(finalized, proven === undefined ? undefined : () => last(finalized, true)); // (the wallet took its time: asked again)
@@ -219,7 +220,7 @@ export function createDeploys(d: DeployDeps) {
     ...(s.txBytes && s.fromBytes ? { txBytes: (f: unknown) => s.txBytes!(f), fromBytes: (b: Uint8Array, era: string) => s.fromBytes!(b, era) } : {}),
   });
   let made: ReturnType<typeof createCallGuard> | undefined, watch: ReturnType<ReturnType<typeof createCallGuard>['watch']> | undefined;
-  const wallet = Object.create(d.providers.midnightProvider ?? null);
+  const wallet = overlay(d.providers.midnightProvider);
   /** The guard has written 'submitting': it was not cancelled, and goes. Only now were the refused ones passed (best effort: it only words their rows). */
   wallet.submitTx = async (tx: unknown) => {
     const past = typeof tx === 'object' && tx !== null ? goesPast.get(tx) : undefined;

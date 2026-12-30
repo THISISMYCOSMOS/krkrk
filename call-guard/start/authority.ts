@@ -29,6 +29,7 @@ import type { Press, ToldLog } from '../src/told.ts';
 import { NotSentError, TooLateError, type ScopeWhen, type ChainReader, type Outcome, type Sdk } from '../src/browser.ts';
 import { NetworkChangedError, stillThere } from '../src/chain/still.ts';
 import { badProviders, ofContract, type ContractProviders } from '../src/providers.ts';
+import { overlay } from '../src/core/overlay.ts';
 import { H, type LockManagerLike, type Vault } from '../vault/index.ts';
 import { AccountChangedError, WalletSilentError } from './account.ts';
 import { adviceForError, adviceForStall, BackupFirstError, codeOfCause, SAY, statusOf, whose, authorityAdvice, type Advice, type AdviceCode, type AdviceContext, type CallStatus } from './advice.ts';
@@ -73,7 +74,7 @@ export function authorityTools(publicData: () => any): AuthorityTools {
     nameOf: async (key) => name((await ledger()).signatureVerifyingKey(key)),
     draw: async () => (await ledger()).sampleSigningKey('schnorr'),
     replace: async (p, compiled, address, key, read) => {
-      const publicDataProvider = new Proxy(p.publicDataProvider, { get: (o: any, k) => (k === 'queryContractState' ? async (at: string, ...more: unknown[]) => { const x = await o.queryContractState(at, ...more); if (x && at.toLowerCase() === address.toLowerCase()) read(await nowOf(x)); return x; } : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) });
+      const publicDataProvider = overlay(p.publicDataProvider, { queryContractState: async (at: string, ...more: unknown[]) => { const x = await p.publicDataProvider.queryContractState(at, ...more); if (x && at.toLowerCase() === address.toLowerCase()) read(await nowOf(x)); return x; } });
       return (await import('@midnightntwrk/midnight-js-contracts') as any).submitReplaceAuthorityTx({ ...p, publicDataProvider }, compiled, address)(key);
     },
   };
@@ -281,7 +282,7 @@ export function createAuthority(d: AuthorityDeps) {
         if (hash === H(key)) return yes();
         const { inspect } = await or(d.sdk());
         let handOver = () => {}; const handed = new Promise<void>((r) => { handOver = r; });
-        const midnightProvider = Object.create(d.providers.midnightProvider);
+        const midnightProvider = overlay(d.providers.midnightProvider);
         /** I522: the count that midnight-js signed it for. */
         let count: bigint | undefined, raced = false; const read = (its: AuthorityNow) => { if (given) return; try { if (alone(its).counter !== now.counter) { raced = true; throw why('the contract was changed while this was made, or an indexer is behind; not sent'); } count = its.counter; } catch (error) { held ??= error; throw error; } };
         /** What this press has written, and until when its key is kept. */

@@ -13,6 +13,7 @@ import { behindOf, chainTimeOf, ClockBehindError, timed, type Timed } from './co
 import { fallibleOnly, nullifiersOf } from './core/nullifiers.ts';
 import { batchArgs, batchName, checkBatch, createUnprovenBatchTx, type BatchCall } from './batch.ts';
 import { sameScope } from './core/account.ts';
+import { overlay } from './core/overlay.ts';
 import { toldLog, type Press, type PressWaits, type ToldLog } from './told.ts';
 import { asPressed, badRequestId, requestOf, fingerprint, isFingerprint, sameRequest, slotText, type Request } from './core/request.ts';
 import { patchOf, type PatchState } from './patch.ts';
@@ -2410,7 +2411,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
 
       // 3. Wrap only this call's submit: learn tx ids and TTL before the bytes leave.
       const inner = providers.midnightProvider;
-      const midnightProvider = Object.create(inner);
+      const midnightProvider = overlay(inner as any);
       midnightProvider.submitTx = async (finalized: any, /** I460: what whoever wraps this one looks at last (start/deploy.ts), once more. */ own?: () => Promise<void>) => {
         // I45 (FABLE-REVIEW-G recommendation 9): one hand-over per call. An SDK that calls submitTx again (a retry after a
         // transport error, or a second tx) gets no second 'beforeSubmit' and no second send; the first one is journaled
