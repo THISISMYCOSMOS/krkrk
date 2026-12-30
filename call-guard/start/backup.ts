@@ -756,9 +756,10 @@ export function createBackups(d: BackupDeps) {
   const setUpBackup = (o: { with?: BackupPlace; /** @internal ./node (I555) */ itself?: true } & BackupScreen = {}): Promise<SetUpResult> => setting ??= (itself = !!o.itself, through(o)).finally(() => { setting = null; itself = false; told = '\0'; look(); });
   /** I165: with a screen: the code is shown, hidden, and one part of it asked back; the same part again after a wrong answer, and the code once more after three. */
   async function through(o: { with?: BackupPlace } & BackupScreen): Promise<SetUpResult> {
-    const from = offs, w = atHand, { other } = (await read().catch(() => null)) ?? {}; let b = await setUp(o, o.ask ? null : 'here', from);
+    const from = offs, w = atHand, kept = await read().catch(() => null), { other } = kept ?? {}; let b = await setUp(o, o.ask ? null : 'here', from);
     // I271: this device and the backup are apart: the person says which one goes on. Asked again when either of them changed meanwhile
     while (!b.ok && b.advice.code === 'backup-parted' && o.ask) { const typed = numberOf(await o.ask(say({ code: 'backup-parted', what: 'whichSide' }).text) ?? ''); if (typed !== '1' && typed !== '2') return b; b = await setUp(o, typed === '1' ? 'here' : 'backup'); }
+    if (!b.ok && b.advice.code === 'backup-store-unreachable' && kept?.confirmed && !kept.without && !other && ((kept.place === 'hand' && kept.holds) || kept.place === 'window')) b = { ...b, advice: say({ code: 'backup-store-unreachable', what: 'storeOutElse' }) }; // I662
     if (!b.ok) return b.advice.code === 'backup-store-unreachable' && !o.with && o.ask ? wayOn(b, o) : b;
     if (b.how === 'file' && b.file) await o.saveFile?.(b.file);
     if (w) given(b.how === 'store' || b.how === 'window' ? 'moved' : w.b); // I205

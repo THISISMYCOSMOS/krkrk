@@ -14,7 +14,8 @@ const ONLY = opt('--only')?.split(','), LOG = opt('--log'), TESTS = ['test/situa
 const say = (s: string) => { console.log(s); if (LOG) appendFileSync(resolve(PKG, LOG), `${s}\n`); };
 const D = 'src/core/decide.ts', G = 'src/guard.ts', V = 'vault/vault.ts', R = 'portable/relation.ts', S = 'start/index.ts', A = 'start/advice.ts';
 /** `more`: further places in the same file, where several things stop the same harm and each is enough. */
-const M: [id: string, what: string, file: string, from: string, to: string, more?: [from: string, to: string][]][] = [
+const EARLIER = 'test/earlier.unit.ts';
+const M: [id: string, what: string, file: string, from: string, to: string, more?: [from: string, to: string][], /** What says it is no cell: this test has to go red. */ unit?: string][] = [
   ['Q0', 'nothing is broken (no cell may differ)', D, 'const late = time.getTime() > deadline;', 'const late = time.getTime() > deadline;'],
   ['Q1', 'a landed request is not seen on the chain', D, 'const { time, found } = o.chain.answer;', 'const { time } = o.chain.answer, found = null as ChainAnswer[\'found\'];'],
   ['Q2', 'a request that is not on the chain yet is given up at once', D, 'const late = time.getTime() > deadline;', 'const late = true; void deadline;'],
@@ -39,6 +40,13 @@ const M: [id: string, what: string, file: string, from: string, to: string, more
   ['Q21', 'a request another tab is making is taken for a dead one', D, 'return o.ownerAlive\n', 'return o.ownerAlive && Date.now() < 0\n'],
   ['Q22', 'a request another tab is making is said not to have landed', A, "case 'busy': return { advice: auto('checking', c), sendAgain: false };", "case 'busy': return { advice: show('did-not-land', c), sendAgain: true };"],
   ['Q23', 'the recipe typed-account takes what was typed as it came (I613)', 'docs/START-DETAILS.md', "const text = typed.normalize('NFC');", 'const text = typed;'],
+  ['UD1', 'a payment is another one when its name is typed in the other form (I660)', 'start/transfer.ts', 'spellings(paymentId).map(', '[paymentId].map('],
+  ['UD2', 'the text of an argument counts in the form it was typed in (I660)', 'src/core/request.ts', "const NFC: Form = (s) => s.normalize('NFC'), NFD: Form = (s) => s.normalize('NFD')", 'const NFC: Form = (s) => s, NFD: Form = (s) => s'],
+  ['UD3', 'a request that is over is called interrupted (I661)', A, 'A request made earlier reached the chain and is now saved', 'An interrupted request reached the chain and is now saved', [], EARLIER],
+  ['UD4', 'the store is down, and a backup that is a file is called not ready (I662)', 'start/backup.ts', "((kept.place === 'hand' && kept.holds) || kept.place === 'window')", 'Date.now() < 0', [], EARLIER],
+  ['UD5', 'a payment that came with a backup is waited for (I663)', 'start/transfer.ts', '? { carried: true } : {}', '? {} : {}', [], EARLIER],
+  ['UD6', 'a time is promised while a request that nobody has yet is in the way too (I664)', S, "its.some((e) => e.phase === 'reserved' || e.phase === 'built')", "its.every((e) => e.phase === 'reserved' || e.phase === 'built')", [], EARLIER],
+  ['UD7', 'strict: false waits longer than START says (I665)', 'start/backup.ts', 'LATER_MS = d.laterMs ?? 3_000', 'LATER_MS = d.laterMs ?? 4_000', [], EARLIER],
 ];
 const table: Record<string, any> = JSON.parse(readFileSync(join(PKG, 'docs/status/cells.json'), 'utf8')).cells;
 const left = (log: string) => { const red = new Set([...log.matchAll(/^REDDENS \S+ ([\w.-]+)$/gm)].map((m) => m[1])), held = Object.entries(table).filter(([id, c]) => c.status === 'kept' && !c.same && /^[bn]\./.test(id)).map(([id]) => id), no = held.filter((id) => !red.has(id)); console.log(`kept cells ${held.length}, reddened ${held.length - no.length}, by nothing ${no.length}${no.length ? `: ${no.join(' ')}` : ''}`); };
@@ -47,10 +55,11 @@ const run = (dir: string, f: string) => new Promise<{ out: string; code: number 
 
 if (opt('--left')) left(readFileSync(resolve(PKG, opt('--left')!), 'utf8')); else {
   const chosen = M.filter(([id]) => !ONLY || ONLY.includes(id)); let bad = 0;
-  for (const [id, what, file, from, to, more = []] of chosen) {
+  for (const [id, what, file, from, to, more = [], unit] of chosen) {
     const text = readFileSync(join(PKG, file), 'utf8'), all: [string, string][] = [[from, to], ...more], n = all.map(([f]) => text.split(f).length - 1).find((x) => x !== 1) ?? 1; if (n !== 1) { bad++; console.log(`${id}: ERROR the place is found ${n} times in ${file}`); continue; } if (args.includes('--check-sites')) { console.log(`${id}: ok`); continue; }
     const dir = copy(); try {
-      writeFileSync(join(dir, file), all.reduce((t, [f, r]) => t.replace(f, () => r), text)); const [a, ...rest] = TESTS, got = (await Promise.all([run(dir, a), (async () => { const r = []; for (const f of rest) r.push(await run(dir, f)); return r; })()])).flat(), cells = [...new Set(got.flatMap((g) => [...g.out.matchAll(/^DIFFERS ([\w.-]+)$/gm)].map((m) => m[1])))].sort(), cut = got.filter((g) => !/^situations [bn]: /m.test(g.out)).length;
+      writeFileSync(join(dir, file), all.reduce((t, [f, r]) => t.replace(f, () => r), text)); if (unit) { const { out, code } = await run(dir, unit), no = /^AssertionError|AssertionError \[/m.test(out); say(`${id} ${what}: ${code && no ? `red, ${unit}` : `not red (exit ${code})`}`); if (!code || !no) { bad++; say(`SURVIVED ${id}`); } continue; }
+      const [a, ...rest] = TESTS, got = (await Promise.all([run(dir, a), (async () => { const r = []; for (const f of rest) r.push(await run(dir, f)); return r; })()])).flat(), cells = [...new Set(got.flatMap((g) => [...g.out.matchAll(/^DIFFERS ([\w.-]+)$/gm)].map((m) => m[1])))].sort(), cut = got.filter((g) => !/^situations [bn]: /m.test(g.out)).length;
       if (id === 'Q0') for (const g of got) for (const l of g.out.split('\n')) if (l.startsWith('NOT AS')) console.log(l.slice(0, 260)); say(`${id} ${what}: ${cells.length} cells${cut ? ` (${cut} of 3 tests did not get to the end)` : ''}`); if (cut) for (const g of got) if (!/^situations [bn]: /m.test(g.out)) console.log(`   exit ${g.code}: ${g.out.split('\n').filter((l) => !/^(ok|RED|LIMIT|DIFFERS)/.test(l)).slice(-14).join('\n   ').slice(0, 1500)}`); for (const c of cells) say(`${id === 'Q0' ? 'BASE' : 'REDDENS'} ${id} ${c}`); if (id === 'Q0' ? cells.length || cut : !cells.length) { bad++; say(id === 'Q0' ? 'ERROR the copy without a mutant is not as the table: nothing below counts' : `SURVIVED ${id}`); }
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }

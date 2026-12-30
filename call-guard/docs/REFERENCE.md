@@ -50,7 +50,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `backup` | `'first'`(기본) 백업이 준비된 뒤에만 보내요(I161·I162). 모든 요청(비공개 데이터가 없는 계약의 것도), 배포, 키 교체, `transfer()`, `steps()`가 기다려요. `'remind'` 알리기만 해요 |
 | `onBackupNeeded(need)` | `'first'`면 꼭 있어야 해요. 백업이 없어서 멈춘 누름마다 한 번. `need.advice.text`와 `setUpBackup()`을 부르는 버튼을 보여요. 파일을 손으로 받는 브라우저에서는 배포, 결제, 단계, 키 교체가 보내기 직전에 이것을 부르고 파일을 받을 때까지(5분) 기다려요. 이때 `need.cancel`이 있어요: 부르면 보내지 않고 끝나요 |
 | `backupStore` | 앱의 저장소 `{ get, put, delete? }`([BACKUP-STORE](BACKUP-STORE.md)). 없으면 폴더나 파일이에요 |
-| `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 폴더)에서는 모든 요청이 백업에 담긴 뒤에 나가요. 손으로 받는 파일이면 보통 호출은 앞서 받은 파일로 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제·단계·키 교체만 기다리고 나머지는 3초 뒤에 나가요(`backup: 'behind'`) |
+| `strict` | 안 적으면: 페이지가 스스로 쓰는 자리(저장소, 고른 폴더)에서는 모든 요청이 백업에 담긴 뒤에 나가요. 손으로 받는 파일이면 보통 호출은 앞서 받은 파일로 나가요. `true`: 파일을 손으로 받는 자리에서도 매번 멈춰요. `false`: 첫 요청·배포·결제·단계·키 교체만 기다리고 나머지는 길어도 4초 뒤에 나가요(`backup: 'behind'`) |
 | `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요. 수수료를 다른 쪽이 내면 [이렇게](START-DETAILS.md#수수료를-내는-쪽이-요청마다-다를-때) |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
@@ -79,7 +79,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 | `advice.code` | 언제 | `kind` | `sendAgain` |
 |---|---|---|---|
-| `saved` | 앞서 끊긴 요청을 지금 정리해 저장함. 그 요청을 다시 눌러 한 번 멈춘 때도 이것이에요(`status: 'already-done'`: 이번 것은 안 보냄) | `show` | 아니요 |
+| `saved` | 앞서 한 요청(끊겼거나, 다른 기기에서 했거나)을 지금 정리해 저장함. 그 요청을 다시 눌러 한 번 멈춘 때도 이것이에요(`status: 'already-done'`: 이번 것은 안 보냄) | `show` | 아니요 |
 | `not-sent` | 노드에 넘기기 전에 멈춘 오류(`wasNotSent`). 증명이나 기다림이 길어 유효 시간이 거의 끝난 것도 여기예요(I192) | `show` | 예 |
 | `contract-refused` | 회로의 `assert`가 막음(`failed assert`). 보내지 않았고, 그대로 다시 눌러도 같음(I142) | `show` | 아니요 |
 | `previous-done` | 먼저 눌러 둔 다른 탭의 요청이 끝남. 이 탭의 누름은 보내지 않았음(`onChange`로만, I141). 그 탭에서 들어간 것이 이 탭에서 누른 것과 같은 요청이면 이것 대신 `saved`가 와요(`sendAgain: false`, I352) | `show` | 예 |
