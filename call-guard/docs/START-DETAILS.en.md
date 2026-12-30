@@ -129,7 +129,7 @@ const cg = await startCallGuard({ ...options, wallet });
 - **It stops a request only when it is certain.** No answer or an error: the request goes on. It waits half a second at most.
 - The proof server is not asked beforehand. When it cannot be reached, `network-down` names it before any wallet window opens.
 - **0 DUST does not stop you for good.** A new or restored wallet may answer 0 while it synchronises. Press again after 30 seconds and the request goes on: the wallet decides. If that transaction reaches the node, this page no longer believes the 0.
-- When somebody else pays the fee, do not give the whole `wallet`: the DUST of this wallet does not matter then. Give only what tells the account ([how](#when-another-party-pays-the-fee-for-each-request)).
+- When somebody else pays the fee, do not give the whole `wallet`: the DUST of this wallet does not matter then. Give only what tells the account ([how](#when-another-one-pays-the-fee-for-each-request)).
 - **If your app asks the wallet for permissions beforehand (`hintUsage`),** name what call-guard calls by itself, too: `getShieldedAddresses` (the present account, at every press), `getConnectionStatus`, `getDustBalance`, `getConfiguration` (after a refusal of the node), and with `transfer()` also `makeTransfer` and `submitTransaction`. Without permission for `getShieldedAddresses` requests stop with `wallet-permission`. Not run with a real wallet that has permissions for each method.
 - While an earlier request is still open there is no check: that press hears how the earlier one ended or sends the same transaction on, which takes no new DUST.
 
