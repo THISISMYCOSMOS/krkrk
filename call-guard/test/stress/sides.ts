@@ -80,6 +80,14 @@ export function neverWent(w: World, a: Side, b: Side): string | undefined {
   return undefined;
 }
 /**
+ * I703: the backup carries a request that landed in part, on the value that this device went on from. What of it took effect the chain does not say (P26), so the product cannot know whether this device lacks
+ * something, and asks. Only one that this device does not have in its own journal, and that did land in part. The place; undefined: there is no such request.
+ */
+export function inPart(w: World, a: Side, b: Side): string | undefined {
+  for (const [at, ids] of b.leads) { if (at.split(' ')[1]?.startsWith('(') || !a.states.get(at)) continue; for (const t of ids) if (w.chain.txs.get(t)?.status === 'PARTIAL_SUCCESS' && !a.open.get(at)?.includes(t)) return `${at.slice(0, 4)}: ${labels(w, t)} landed in part`; }
+  return undefined;
+}
+/**
  * I423: midnight-js makes a signing key of its own on a device that has none for a contract it joins. Whether another device has the right one it can only hear from a backup: here is one of `texts` that has it.
  * Without one a wrong key is nothing that the product did, or could know.
  */

@@ -130,9 +130,11 @@ export function wroteIn(at: string): Wrote {
   };
 }
 
-/** I390: whether a store the app had before call-guard/start holds anything, by its files alone: nothing is opened (another process may have it open), nothing is made. What cannot be read counts as data. */
+/** I702: the system could not read just now. It says nothing about what is there, and the next look can have it. */
+export const notNow = (e: unknown): boolean => ['EIO', 'ESTALE', 'EMFILE', 'ENFILE', 'EAGAIN', 'EBUSY', 'EINTR', 'ENOMEM', 'ETIMEDOUT'].includes((e as { code?: string } | null)?.code ?? '');
+/** I390: whether a store the app had before call-guard/start holds anything, by its files alone: nothing is opened (another process may have it open), nothing is made. What cannot be read counts as data; what cannot be read just now is thrown (I702). */
 export function holdsData(at: string): boolean {
-  let of; try { of = readdirSync(at, { withFileTypes: true }); } catch (e: any) { return e?.code !== 'ENOENT'; } // (ENOTDIR: a file of that name)
+  let of; try { of = readdirSync(at, { withFileTypes: true }); } catch (e: any) { if (notNow(e)) throw e; return e?.code !== 'ENOENT'; } // (ENOTDIR: a file of that name)
   const level = of.some((x) => x.name === 'CURRENT'), says = (x: string) => (level ? /\.(ldb|sst|log)$/.test(x) : !['salt', '.DS_Store'].includes(x)); // (LevelDB makes its log empty, and a table only of what was in one)
   return of.some((x) => { if (!says(x.name)) return false; try { return x.isDirectory() || statSync(path.join(at, x.name)).size > 0; } catch { return true; } });
 }

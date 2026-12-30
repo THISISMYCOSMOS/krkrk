@@ -1145,7 +1145,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
           let how: Parameters<Begun['end']>[0]; try {
             const no = await gated({ ...(typeof spec?.contractAddress === 'string' ? { address: spec.contractAddress, open: () => authority.begun(spec.contractAddress) } : {}), deploy: true }); if (no) { how = 'away'; return { ...no, contractAddress: String(spec?.contractAddress).toLowerCase() }; }
             const r = await authority.replace(spec, at.pressed, w); how = r.advice.code === 'authority-replaced' ? 'heard' : awayOf(r); if (how === 'away' && !at.here && !at.over) void Promise.resolve().then(() => waitForKey(spec.contractAddress, its, at)); if (asksOn(r)) how = 'away';
-            const old = !r.ok && r.advice.text === SAY.keyNotOpened[lang] ? await inOld({ contractAddress: spec.contractAddress }).catch(() => null) : null; if (old) return { ...r, advice: old.advice, error: old.error }; // I492: "nothing of this contract is here" is not so where the store of the app before has its key
+            const old = !r.ok && r.advice.text === SAY.keyNotOpened[lang] ? await inOld({ contractAddress: spec.contractAddress }).catch((error: unknown) => ({ advice: joinAdvice(error), error })) : null; if (old) return { ...r, advice: old.advice, error: old.error }; // I492: "nothing of this contract is here" is not so where the store of the app before has its key
             return r.ok ? r : lost({ ...r, ...backups.beside(r.error) });
           } finally { at.end(how); }
         }, (error) => ({ ok: false, contractAddress: String(spec?.contractAddress).toLowerCase(), ...adviceForError(error, ctx), error }));

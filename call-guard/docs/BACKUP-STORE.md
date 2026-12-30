@@ -101,3 +101,5 @@ DIR=./backups PORT=8787 ORIGIN=https://my-dapp.example node backup-store.mjs
 ## 지우기
 
 `cg.forgetBackup()`은 이 기기가 올려 둔 백업을 지워요(저장소에 `delete`가 있어야 해요). 기기의 데이터는 그대로이고, 다음 요청 전에 백업을 다시 준비하라고 해요. 다른 기기가 이어 쓰고 있으면 그 기기의 백업은 지우지 않고 `ok: false`로 알려요.
+
+백업 버튼은 저장소에 한 번 써 보고 치워요(I256). 써 볼 때마다 id가 달라서, `delete`가 없으면 `"try"`가 든 작은 글이 하나씩 남아요. 백업이 아니니 지워도 돼요(I701).

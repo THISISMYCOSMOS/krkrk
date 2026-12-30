@@ -343,9 +343,9 @@ export function createTransfers(d: TransferDeps) {
     /** Two devices each have a record of this payment (I399). keeps: the other one's brings nothing. yields: the one here has nothing more than the other one, or is of a payment that never went: the other one counts. */
     /** I404: each of the two has a transaction of its own under way for this one payment. There is nothing for a person to choose: the record here takes the other one in. false: it is not so. */
     both: async (address: string, here: unknown, there: unknown): Promise<boolean> => {
-      const a = here as Payment | null, b = there as Payment | null; if (a?.v !== 1 || b?.v !== 1 || a.done !== undefined || b.done !== undefined || !a.going || !b.going || !a.outputs || !b.outputs || !same(a.outputs, b.outputs)) return false;
-      const more = sents(b).filter((x) => !sents(a).some((y) => x.txIds.every((t) => y.txIds.includes(t)))); let put = false;
-      await vault.update<Payment>(address, PAYMENT, (p) => { put = !!p && H(p) === H(a); return put ? { ...p!, also: [...(p!.also ?? []), ...more] } : p!; }); return put;
+      const b = there as Payment | null, fits = (a: Payment | null): boolean => a?.v === 1 && b?.v === 1 && a.done === undefined && b.done === undefined && !!a.going && !!b.going && !!a.outputs && !!b.outputs && same(a.outputs, b.outputs); if (!fits(here as Payment | null)) return false;
+      const more = (p: Payment) => sents(b!).filter((x) => !sents(p).some((y) => x.txIds.every((t) => y.txIds.includes(t)))); let now: Payment | null = null, put = false;
+      await vault.update<Payment>(address, PAYMENT, (p) => { now = p; put = fits(p); return put ? { ...p!, also: [...(p!.also ?? []), ...more(p!)] } : p!; }); return put || covers(now, b); // (I700: of the record as it is by now, as in start/steps.ts)
     },
     keeps: (here: unknown, there: unknown): boolean => covers(here as Payment | null, there as Payment | null),
     yields: async (address: string, here: unknown, there: unknown): Promise<boolean> => { const p = here as Payment | null; return (covers(there as Payment | null, p) && !covers(p, there as Payment | null)) || (p?.v === 1 && p.done === undefined && p.going !== undefined && await unsentAt(address) === p.going.id); },

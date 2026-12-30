@@ -101,3 +101,5 @@ With `strict: false` requests go although the store is down. If the device is lo
 ## Deleting it
 
 `cg.forgetBackup()` deletes the backup this device uploaded (the store needs `delete`). The data on the device stays, and before the next request the person is asked to set a backup up again. If another device goes on, its backup is not deleted and the answer is `ok: false`.
+
+The backup button writes to the store once to try it, and takes that away again (I256). Each try has an id of its own, so without `delete` one small text with `"try"` in it stays behind each time. It is no backup and can be removed (I701).

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { edit, sent } from './deploy.fixture.ts';
 import type { Hooks } from './start.fixture.ts';
 import { NAME, THREE, Together, pay, record, room, said, SPEC, type Opened } from './together.fixture.ts';
-import { apart } from './stress/sides.ts';
+import { apart, inPart } from './stress/sides.ts';
+import { createSteps } from '../start/steps.ts';
+import { createTransfers } from '../start/transfer.ts';
 import { addsNothing, further, nothingSince, onlyConverted } from '../portable/relation.ts';
 import { QUICK, after, wait } from './backup-first.fixture.ts';
 import { ACTS, World, block as blockOf, codeOf, rawVault } from './situations.fixture.ts';
@@ -205,6 +207,26 @@ test('I437 the judge: two requests that landed on one value, and one side has th
     const txs = new Map([['t1', tx('a', 'SUCCESS')], ['t2', tx('b', second)]]), w: any = { chain: { txs, live: () => false, landed: (f: any) => [...txs.values()].filter((t: any) => t.height !== undefined && f(t)), now: () => 0 }, presses: [] };
     const side = (log: string[], open: readonly string[]): any => ({ states: new Map([[at, { log, note: '', secret: 's' }]]), open: new Map([[at, [...open]]]), leads: new Map([[at, [...open]]]), keys: new Map() });
     assert.equal(apart(w, side(['a'], []), side([], ids)).length, n, `${ids} ${second}`);
+  }
+  return Promise.resolve();
+});
+
+test('I700 another tab wrote the record of these steps, or of this payment, while the backup was read: it takes the other device\'s in all the same, or has it already; one that is done by something else is still asked about', async () => {
+  const run = (done: string[], going: string[]): any => ({ v: 1, name: 's', contractAddress: 'aa', of: 3, at: 't', told: 0, done: done.map((id) => ({ id, txId: `x${id}` })), going: going.map((id) => ({ id, txIds: [`x${id}`], ttl: 1 })) });
+  const pay = (id: string, also: string[] = [], done?: string): any => ({ v: 1, paymentId: 'p', at: 't', outputs: [{ kind: 'unshielded', type: 't', value: 5n, recipient: 'r' }], ...(done ? { done } : { going: { id, txIds: [`x${id}`], ttl: 1, tx: '00', era: 'v9' } }), ...(also.length ? { also: also.map((x) => ({ id: x, txIds: [`x${x}`], ttl: 1, era: 'v9' })) } : {}) });
+  const over = (make: (d: any) => any) => async (read: any, now: any, there: any) => { let is = now; const vault = { scope: {}, update: async (_a: string, _i: string, f: (p: any) => any) => (is = await f(is)), checkNetwork: async () => {} }, d = { name: 'n', vault, ctx: { lang: 'en' }, chain: { observe: async () => ({ found: null, time: new Date(0) }) }, ttlMarginMs: 0, entries: async () => [], timing: {}, providers: {} }; return [await make(d).both('aa', read, there), is] as const; };
+  const steps = over((d) => createSteps(d)), pays = over((d) => createTransfers(d)), ids = (r: any) => r.going.map((g: any) => g.id).sort();
+  for (const [now, want] of [[['a'], ['a', 'b']], [['a', 'b'], ['a', 'b']], [['a', 'c'], ['a', 'b', 'c']]] as const) { const [ok, is] = await steps(run([], ['a']), run([], [...now]), run([], ['b'])); assert.ok(ok, `${now}`); assert.deepEqual(ids(is), want); }
+  { const [ok, is] = await steps(run([], ['a']), run(['b'], []), run([], ['b'])); assert.ok(ok, 'the step is done by the very call of the backup'); assert.equal(is.done.length, 1); }
+  { const [ok, is] = await steps(run([], ['a']), run(['a'], []), run([], ['b'])); assert.ok(!ok, 'done by another call: I422'); assert.deepEqual(is, run(['a'], [])); }
+  { const [ok, is] = await pays(pay('a'), pay('a', ['c']), pay('b')); assert.ok(ok); assert.deepEqual(is.also.map((x: any) => x.id), ['c', 'b']); }
+  { const [ok, is] = await pays(pay('a'), pay('a', ['b']), pay('b')); assert.ok(ok); assert.deepEqual(is.also.map((x: any) => x.id), ['b'], 'not twice'); }
+  { const [ok] = await pays(pay('a'), pay('', [], 'xb'), pay('b')); assert.ok(ok, 'paid by the very transaction of the backup'); } { const [ok] = await pays(pay('a'), pay('', [], 'xa'), pay('b')); assert.ok(!ok, 'paid by another one'); }
+});
+test('I703 the judge: a question about a request of the backup that landed in part has a reason; about one that landed whole, or did nothing, or that this device has too, it has none', () => {
+  const at = 'aa me'; for (const [status, mine, yes] of [['PARTIAL_SUCCESS', [], true], ['PARTIAL_SUCCESS', ['t'], false], ['SUCCESS', [], false], ['FAILURE', [], false], [undefined, [], false]] as const) {
+    const w: any = { chain: { txs: new Map([['t', { labels: ['a'], status }]]) } }, side = (open: readonly string[]): any => ({ states: new Map([[at, { log: [] }]]), open: new Map([[at, [...open]]]), leads: new Map([[at, [...open]]]), keys: new Map() });
+    assert.equal(inPart(w, side(mine), side(['t'])) !== undefined, yes, `${status} ${mine}`);
   }
   return Promise.resolve();
 });

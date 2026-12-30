@@ -3,6 +3,8 @@
 import { Browser } from './aside.fixture.ts';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BrowserLevel } from 'browser-level';
@@ -138,6 +140,25 @@ test('I390 Node: a journal folder of createCallGuard, a folder that cannot be re
   if (process.getuid?.() !== 0) await node(async ({ cwd, o }) => { const f = path.join(cwd, MIDNIGHT); mkdirSync(f); chmodSync(f, 0); const s = await openNode(o, { backup: 'remind' }); try { const j = await s.join(NODE_SPEC); assert.ok(!j.ok); assert.match(j.advice.text, /could not be checked/); } finally { chmodSync(f, 0o700); await s.close(); } });
   await node(async ({ cwd, o }) => { mkdirSync(path.join(cwd, MIDNIGHT)); await goes(o); });
   await node(async ({ cwd, o }) => { const { ClassicLevel } = await import('classic-level'), l = new ClassicLevel(path.join(cwd, MIDNIGHT)); await l.open(); await l.close(); await goes(o); });
+});
+test('I702 Node: a disk that cannot be read just now is no old store: join() says to try again, nobody is told to name a folder, and nobody is told that there is no data; an old store that can be read is still said', async () => {
+  const real = fs.readdirSync; let bad: ((p: string) => boolean) | undefined, code = 'EIO'; fs.readdirSync = ((p: any, ...a: any[]) => { if (bad?.(String(p))) throw Object.assign(new Error(`${code}: i/o error, scandir '${p}'`), { code, syscall: 'scandir', path: String(p) }); return (real as any)(p, ...a); }) as any; syncBuiltinESMExports();
+  try {
+    for (const why of ['EIO', 'EMFILE']) await node(async ({ top, cwd, o }) => { // nothing is there: the look at the folder by its name, and at dir itself
+      const s = await openNode(o, { backup: 'remind' }); code = why; try {
+        for (const at of [path.join(cwd, MIDNIGHT), path.resolve(o.dir)]) for (const go of [() => s.join(NODE_SPEC), () => s.joinAsNew(NODE_SPEC, { votes: 0 })]) { bad = (p) => p === at; const j = await go(); bad = undefined; assert.ok(!j.ok, at); assert.equal(j.advice.code, 'join-failed', j.advice.text); assert.ok(!(j.error instanceof OldStoreError)); }
+        { let once = 0; bad = (p) => p === path.join(cwd, MIDNIGHT) && !once++; const j = await s.join(NODE_SPEC); bad = undefined; assert.equal(once > 0, true); assert.ok(!j.ok); assert.equal(j.advice.code, 'join-failed', 'only the first look failed'); }
+        const j = await s.join(NODE_SPEC); assert.ok(!j.ok); assert.equal(j.advice.code, 'state-missing', 'and then it goes on'); void top;
+      } finally { bad = undefined; await s.close(); }
+    });
+    await node(async ({ cwd, o }) => { // data is in one place, and the other one cannot be read
+      const f = path.join(cwd, MIDNIGHT); await official(f, false).set(PSID, { votes: 9 }); const s = await openNode(o, { backup: 'remind' });
+      try { bad = (p) => p === path.join(path.resolve(o.dir), MIDNIGHT); const j = await s.join(NODE_SPEC); assert.ok(!j.ok); assert.ok(j.error instanceof OldStoreError && j.error.sure, j.advice.text); bad = (p) => p === f; const k = await s.join(NODE_SPEC); assert.ok(!k.ok); assert.equal(k.advice.code, 'join-failed'); } finally { bad = undefined; await s.close(); }
+    });
+    await node(async ({ cwd, o }) => { // a folder that nobody named, where the program was started: it stops nothing
+      const f = path.join(cwd, 'share'); mkdirSync(f); const s = await openNode(o, { backup: 'remind' }); try { bad = (p) => p === f; const j = await s.joinAsNew(NODE_SPEC, { votes: 0 }); assert.ok(j.ok, (j as any).advice?.text); } finally { bad = undefined; await s.close(); }
+    });
+  } finally { fs.readdirSync = real; syncBuiltinESMExports(); }
 });
 
 for (const [name, f] of tests) { const t = performance.now(); try { await f(); console.log(`ok ${name} (${Math.round(performance.now() - t)} ms)`); } catch (e) { console.log(`FAIL ${name}`); console.log(e); process.exitCode = 1; } }
