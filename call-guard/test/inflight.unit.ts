@@ -132,9 +132,9 @@ await part('I528 refused, then pressed again: the same bytes go once more, and i
   const v = world(), h = v.guard({ refusedSettleMs: 30_000 }); v.submit = async () => { throw no(); }; await h.press(); await other(v, 'c0'); v.submit = async (f) => f.id; const { e } = await h.press(); assert.ok(e instanceof PendingCallError && (e as any).cause instanceof CoinConflictError, String(e)); assert.equal(v.sent.length, 1);
 });
 /** A request that the wallet said it refused; then the same press, with whatever `o` makes of the guard and the world. The wallet picks another coin for what is made anew. */
-async function refusedThen(o: { first?: Record<string, unknown>; next?: Record<string, unknown>; press?: Record<string, unknown>; between?: (w: ReturnType<typeof world>, g: any) => Promise<void> | void }) {
+async function refusedThen(o: { first?: Record<string, unknown>; next?: Record<string, unknown>; press?: Record<string, unknown>; /** The second press, where it is another one. */ again?: Record<string, unknown>; between?: (w: ReturnType<typeof world>, g: any) => Promise<void> | void }) {
   const w = world(), g = w.guard({ refusedSettleMs: 30_000, coinCheck: false, ...o.first }); w.submit = async () => { throw no(); }; assert.ok((await g.press(o.press)).e instanceof WalletRefusedError); w.submit = async (f) => f.id; w.coin = 'c1';
-  await o.between?.(w, g); const h = o.next ? w.guard({ refusedSettleMs: 30_000, coinCheck: false, ...o.first, ...o.next }) : g, p = h.press(o.press); await sleep(45_000); return { w, h, ...(await p), ids: new Set(w.sent.map((f) => f.id)).size };
+  await o.between?.(w, g); const h = o.next ? w.guard({ refusedSettleMs: 30_000, coinCheck: false, ...o.first, ...o.next }) : g, p = h.press(o.again ?? o.press); await sleep(45_000); return { w, h, ...(await p), ids: new Set(w.sent.map((f) => f.id)).size };
 }
 await part('I535 refused, and another call has its coin: the press is held and says so, no new transaction with another coin; it goes on as the same one when the coin is free, and as a new one when its time is over', async () => {
   for (const [name, freed] of [['the coin is free', true], ['its time is over', false]] as const) {
@@ -156,6 +156,11 @@ await part('I535 where the same bytes are not the way (docs/LIMITS.md 21): a new
   for (const [name, o] of Object.entries<Parameters<typeof refusedThen>[0]>({ 'holdUntold off': { first: { holdUntold: false } }, 'the private state is another one by now': { between: (w) => { w.state = { total: 5n }; } } })) {
     const t = Date.now(), r = await refusedThen(o); assert.equal(r.ids, 2, `${name}: ${r.e}`); assert.ok(r.w.at[1] - t >= 30_000, `${name}: after ${r.w.at[1] - t} ms`);
   }
+});
+await part('I540 refused, and pressed again in the other Unicode form, also with a patchState: the same transaction goes on', async () => {
+  const w1 = 'Ünïque'.normalize('NFC'), w2 = w1.normalize('NFD'), patch = (s: string) => ({ args: [s], patchState: (x: any) => ({ ...x, word: s }) });
+  for (const [press, again] of [[{ args: [w1] }, { args: [w2] }], [patch(w1), patch(w2)], [patch(w2), patch(w1)]]) assert.equal((await refusedThen({ press, again })).ids, 1, 'made anew while the first one can land');
+  assert.equal((await refusedThen({ press: patch('a'), again: { ...patch('b'), args: ['a'] } })).ids, 2, 'patchState that puts something else there is another request');
 });
 await part('I542 a "no" to the first hand-over that comes after the bytes went once more: the coin of the second is held on; a "no" to that one frees it', async () => {
   const w = world(), answers: ((e: any) => void)[] = []; w.submit = () => new Promise((_, bad) => { answers.push(bad); }); const g = w.guard({ holdUntold: true }); assert.equal((await g.press()).e?.outcome, 'pending');
