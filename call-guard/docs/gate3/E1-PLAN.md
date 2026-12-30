@@ -1,6 +1,6 @@
 # 실증 E1: call-guard를 끼우면 정말 덜 틀리나
 
-**상태: 초안. 고정할 때 봉인해요(draft, sealed at the freeze).** 아직 한 회도 재지 않았어요. 2026-12-30에 사용자가 승인한 시험 설계 3판의 3절을 옮기고, 거기 없던 세부를 채웠어요. 채운 것은 맨 아래에 따로 적었어요.
+**상태: 봉인함(2026-12-31 04:08 KST).** 아직 한 회도 재지 않았어요. 2026-12-30에 사용자가 승인한 시험 설계 3판의 3절을 옮기고, 거기 없던 세부를 채웠어요. 채운 것은 맨 아래에 따로 적었어요.
 
 ## 물음
 
@@ -80,11 +80,11 @@
 
 | 무엇 | 값 |
 |---|---|
-| 고정한 커밋과 꾸러미(tgz) sha256 | 아직 |
-| 끼운 코드 넷(`cg-<앱>.diff`) sha256 | 아직 |
-| 계획표(`plan.json`), 실행기, 판정기 sha256 | 아직 |
-| 봉인 파일(`SEAL.sha256`)의 sha256 | 아직. 이 값이 여기 없으면 `c07.ts`가 기록을 참으로 세지 않아요 |
-| 봉인한 때 | 아직 |
+| 고정한 커밋과 꾸러미(tgz) sha256 | `6de9fef65996733615f731d5324b42575d867665` / `6f6996899c1d4f76a7aec184c006da7ddcb37c7a33a67c5f4caf182f01748f9a` |
+| 끼운 코드 넷(`cg-<앱>.diff`) sha256 | capacity-exchange `177b822e2d79458d475b57234d6a72be35871cabc03f55c49bdb03606b88ceb0`, shielded-chips `603919bdfc2ef11f0b08ba0d1da1848c341886152212895865fa5a1a54aab937`, battleship `34cc529827b5a58cb194df5ca0b962aa69eb9fd0a92c34b05ab8831c9084da44`, sotto `27843efd9b651f2f6901fa5fb16ae03ec705a2ee64a3a4cd54ddc90d234a1477` |
+| 계획표(`plan.json`), 실행기, 판정기 sha256 | plan.json `2ce684a68d324fe42b64812c640259220f8291c56320105e119594d3e87fce48`, run.mjs `e985f5f0d3b2526cde5b243732fa0a3bf7251e13a0e8f5e826abaf92beda2c5a`, person.mjs `2d95890aaffacc42f49375e4f26e79f336a2636eb542d315d6f2aba120eac564`, apps.mjs `acbfd120d0e0062c32df2c78d34676c03ceea3220a926c8e5b6887ea0c42ce72`, judge.mjs `58c6fa49e569a1bea1636e0e28ffb0b530452f8ef800b5ed1285c456792f86aa`, orig/judge-apps.mjs `954d1546f3bc507aadea48a5ad16ef4c2162ad4148c5b3fd99d473283f3cbe15`, orig/judge-capacity.mjs `7f19a87a7b11fe8c6aab4747070ff3ce9e549aec21bb420ec9745e52f29fddb1` |
+| 봉인 파일(`SEAL.sha256`)의 sha256 | `ac46dd73544df5f197b9f35d2e307ac3ec59cd6354b91893bb4758b128c6f750`. 이 값이 여기 없으면 `c07.ts`가 기록을 참으로 세지 않아요 |
+| 봉인한 때 | 2026-12-31 04:08 KST. 이때까지 세는 회차는 하나도 안 돌렸어요. 고정한 꾸러미로는 앱마다 한 번씩 예비로만 돌려 봤고(넷 다 틀림 없음), 셈에 안 넣어요 |
 
 봉인한 뒤 이 파일이 바뀌면 7번의 기록은 저절로 무효가 돼요. 결과는 이 파일이 아니라 새 파일에 적어요.
 
