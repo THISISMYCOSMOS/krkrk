@@ -68,8 +68,6 @@ const MUTATIONS: Mutation[] = [
     "if (backupFirst) await file();\n      await steps.handing(); if (!backupFirst) await file();", "await steps.handing(); await file();"),
   one('J18', 'I187', "단계의 답에 백업을 정하는 버튼이 없음", S,
     ", ...(r.setUp ? { setUp: r.setUp } : {})", ""),
-  one('J19', 'I187', "단계의 답에 'behind'가 없음", S,
-    ", ...(r.backup ? { backup: r.backup } : {})", ""),
   one('J20', 'I189', "이 기기가 더 간 단계를 다른 기기의 기록으로 덮음", S,
     "part.done.length <= all.done.length && part.done.every((x, i) => same(all, part, x, all.done[i]))", "part.done.every((x, i) => !all.done[i] || same(all, part, x, all.done[i]))"),
   one('J21', 'I189', "이 기기에서 나간 단계를 다른 기기의 기록으로 덮음", S,

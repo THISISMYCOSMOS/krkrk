@@ -171,12 +171,12 @@ test('4 the envelope with the request is replaced before the hand-over (another 
   d.journal.put = async (e) => { if (e.phase === 'submitting' && !once) { once = true; p.shelf.data.set(id, old); await vault.record('backup', (k: any) => ({ ...k, auto: was.auto, holds: was.holds })); p.shelf.mode = 'silent'; } return put(e); };
   assert.equal(said(await c.vote('1')), 'ok behind'); s.stop();
 });
-test('4 the envelope with a step is replaced before the hand-over (another page put an earlier one there) and the store is down: it goes, and its result says so', async () => {
-  let vault: any; const { p, d } = world(), s = await p.open(d, { more: { store: (v) => vault = v as any, timing: { backupMs: 100, fileMs: 500 } } }), code = await p.ready(s), j: any = await s.joinAsNew(SPEC, { votes: 0, secret: MARK }), c = j.contract.callTx; assert.equal(said(await c.vote('0')), 'ok'); await quiet(p, code); await wait(30);
+test('4 the envelope with a step is replaced before the hand-over (another page put an earlier one there) and the store is down: it goes, and its result says so, also where it has not landed yet', async () => { for (const lands of [true, false]) {
+  let vault: any; const { io, p, d } = world(), s = await p.open(d, { more: { store: (v) => vault = v as any, timing: { backupMs: 100, fileMs: 500, ...(lands ? {} : { waitMs: 400 }) } } }), code = await p.ready(s), j: any = await s.joinAsNew(SPEC, { votes: 0, secret: MARK }), c = j.contract.callTx; assert.equal(said(await c.vote('0')), 'ok'); await quiet(p, code); await wait(30);
   const [id] = [...p.shelf.data.keys()], old = p.shelf.data.get(id)!, was = await vault.record('backup'), put = d.journal.put.bind(d.journal); let once = false;
   d.journal.put = async (e) => { if (e.phase === 'submitting' && !once) { once = true; p.shelf.data.set(id, old); await vault.record('backup', (k: any) => ({ ...k, auto: was.auto, holds: was.holds })); p.shelf.mode = 'silent'; } return put(e); };
-  const r: any = await j.contract.steps('one', { vote: (y: any) => y.callTx.vote('1') } as any); assert.equal(told(r), 'ok'); assert.equal(r.backup, 'behind', 'I187'); s.stop();
-});
+  edit(io, (w) => { w.landOnSubmit = lands; }); const r: any = await j.contract.steps('one', { vote: (y: any) => y.callTx.vote('1') } as any); assert.equal(told(r), lands ? 'ok' : '1: waiting checking'); assert.equal(r.backup, 'behind', 'I187'); s.stop();
+} });
 
 test('a state with bigints and bytes in it, as contracts have them: every request goes, with its envelope, and comes back as it was', async () => {
   const { io, p, d } = world(), a = await p.open(d, { hooks: { nextState: (cur) => ({ ...cur, votes: cur.votes + 1 }) } }), code = await p.ready(a), own = { votes: 0, secret: MARK, big: 5n, raw: new Uint8Array([1, 2, 255]), deep: { list: [7n, { b: new Uint8Array(3) }] } };

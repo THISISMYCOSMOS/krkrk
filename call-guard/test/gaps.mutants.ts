@@ -127,6 +127,7 @@ const MUTATIONS: Mutation[] = [
   one('G92', 'I247', 'Rejected로 온 잔액 부족을 사람의 거절로 읽음', SAY, L, "case 'Rejected': return wordsOf(x) ?? 'no';", "case 'Rejected': return 'no';"),
   one('G93', 'I247', 'InternalError의 말을 안 읽음', SAY, L, "default: return x && wordsOf(x);", "default: return undefined;"),
   // I270-I274: two devices that are apart, a file that requests went ahead of, the first reads
+  one('J19', 'I187', "단계의 답에 'behind'가 없음", ['test/backup-two.unit.ts 4 the envelope with a step'], 'start/steps.ts', ", ...(r.backup ? { backup: r.backup } : {})", ""),
   one('G94', 'I270', '답하지 않는 저장소가 고른 파일의 쓰기도 붙잡음 (누를 때마다 지갑을 묻고 멈춤)', ['test/backup-two.unit.ts I270'], B, "${LOCK}:${at}", "${LOCK}:auto"),
   one('G95', 'I271', '백업 버튼으로 이 기기의 것을 고르지 못함 (막다른 길)', SIDES, B, "const chosen = side !== null && apart", "const chosen = side === 'backup' && apart"),
   one('G96', 'I271', '다른 계약의 요청이 안 끝났는데 고른 것을 반만 함', SIDES, B, "if (chosen && !held) {", "if (chosen) {"),
