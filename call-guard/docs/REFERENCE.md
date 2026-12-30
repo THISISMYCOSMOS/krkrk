@@ -58,6 +58,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `oldStores` | 이 앱이 전에 쓰던 저장소의 이름들. midnight-js의 기본 이름은 안 적어도 봐요. 거기 참여하려는 계약의 데이터가 있거나 알 수 없으면 `join()`과 `joinAsNew()`가 멈춰요. 안 적은 저장소는 못 알아볼 때가 있어요(I388, [자세히](START-DETAILS.md#이미-쓰던-앱에-넣을-때)) |
 | `startAsNewBeside` | 데이터가 있어도 없는 것처럼 참여할 저장소의 이름들. 그 데이터는 옮겨 오지 않아요(I389) |
 
+지갑의 거래 내역(`getTxHistory`)은 쓰지 않아요. 요청이 어떻게 됐는지는 체인에만 물어요.
+
 멈춘 누름의 결과에는 `setUp()`이 있어요(문장 옆 버튼이 부를 것). 백업보다 먼저 나간 요청(`strict: false`)에는 `backup: 'behind'`가 있어요. `steps`의 결과에도 있어요.
 
 ### 시작 길의 요청과 참여 옵션

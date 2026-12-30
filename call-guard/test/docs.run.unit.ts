@@ -34,6 +34,13 @@ let passed = 0; const ok = (what: string) => { passed++; console.log(`ok ${what}
   ok(`${shorts.length} short examples type-check with nothing but what the page names`);
 }
 
+for (const f of ['START-DETAILS.md', 'START-DETAILS.en.md']) { // I653: the code the page prints, with Lace as it is now (a new UUID at each load) and as it was
+  const code = read(`docs/${f}`).match(/```ts\n((?:(?!```)[\s\S])*?const wallet = await [^\n]*connect\([^\n]*\n)/)![1];
+  for (const at of [crypto.randomUUID(), 'mnLace']) { let net: unknown; const window = { midnight: { [crypto.randomUUID()]: { rdns: 'org.other', connect: async () => assert.fail('the other wallet') }, [at]: { ...(at === 'mnLace' ? {} : { rdns: 'io.lace.wallet' }), connect: async (n: string) => { net = n; return 'connected'; } } } };
+    assert.equal(await new Function('window', `return (async () => { ${code}\nreturn wallet; })()`)(window), 'connected'); assert.equal(net, 'preview'); }
+  ok(`I653: ${f}: the printed lines connect Lace under a UUID, and under mnLace`);
+}
+
 const Fn = Object.getPrototypeOf(async () => {}).constructor;
 /** A page made of the doc's code. */
 async function page(p: Person, d: Device, code: string, gives: string, given: Record<string, unknown> = {}) {

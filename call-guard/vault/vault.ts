@@ -547,11 +547,11 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
    * copy, or lost the key without a trace, gets the copy's value and point again. Anything else in the store is newer than the
    * copy (an import, a write outside the vault) and is copied as it is.
    */
-  const settle = async (slot: Slot, how: 'access' | 'import' = 'access'): Promise<{ meta: KeyMeta | null; state: unknown }> => {
+  const settle = async (slot: Slot, how: 'access' | 'import' = 'access', /** I650: what stood here before the import. */ before?: { meta: KeyMeta | null; state: unknown }): Promise<{ meta: KeyMeta | null; state: unknown }> => {
     let was: Awaited<ReturnType<typeof settleStored>>; try { was = await settleStored(slot, how); } catch (e) { if (!isDamaged(e)) throw e; return mended(slot, e); }
     if (!copies) return was;
     const undo = unwound.get(slot.key); if (undo) { await undo(was); unwound.delete(slot.key); }
-    if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state); return was; }
+    if (looked.has(slot.key)) { if (was.changed && was.meta) await putCopy(slot, was.meta, was.state, before?.meta && before.meta.stateHash !== ABSENT && before.meta.stateHash !== OPAQUE ? copyOf(before.meta, before.state) : undefined); return was; }
     const c = await askCopy(copyKey(slot));
     if (!c) { looked.add(slot.key); if (was.meta) await putCopy(slot, was.meta, was.state); return was; }
     const same = was.meta && was.meta.lineage === c.meta.lineage && was.meta.generation === c.meta.generation && was.meta.stateHash === c.meta.stateHash;
@@ -683,10 +683,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         await beforeWrite();
         return allExcl(async () => {
           await assertNetwork();
-          const slots = contractSlots(await readIndex(), addr);
-          for (const slot of slots) { const r = await settle(slot); if (o?.conflictStrategy === 'overwrite') over?.(slot, r); } // ①
+          const slots = contractSlots(await readIndex(), addr), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
+          for (const slot of slots) { const r = await settle(slot); was.set(slot, r); if (o?.conflictStrategy === 'overwrite') over?.(slot, r); } // ①
           try { return await inForms(o, (x) => lv.importPrivateStates(d, x)); }   // ② official, as is
-          finally { for (const slot of slots) await settle(slot, 'import'); }    // ③ +1 where the hash moved; new ids: first access
+          finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); }    // ③ +1 where the hash moved, and what stood there is kept (I650); new ids: first access
         });
       },
     };
@@ -721,9 +721,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       await beforeWrite();
       return allExcl(async () => {
         await assertNetwork();
-        const slots = signingSlots(await readIndex());
-        for (const slot of slots) await settle(slot);
-        try { return await inForms(o, (x) => lvl.importSigningKeys(d, x)); } finally { for (const slot of slots) await settle(slot, 'import'); }
+        const slots = signingSlots(await readIndex()), was = new Map<Slot, { meta: KeyMeta | null; state: unknown }>();
+        for (const slot of slots) was.set(slot, await settle(slot));
+        try { return await inForms(o, (x) => lvl.importSigningKeys(d, x)); } finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); } // (I650)
       });
     },
   };

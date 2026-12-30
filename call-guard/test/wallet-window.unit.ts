@@ -197,6 +197,13 @@ for (const lang of ['ko', 'en'] as const) { // the row of the one that waits, an
   ok('a call, a deployment, a key change and a balancing of the app\'s own at once: one window after the other; a key change that waits can be cancelled');
 }
 
+{ // I651: what the handle of midnight-js itself asks of the wallet (verifier keys: circuitMaintenanceTx) stands in the line as well
+  const io = memoryWorld(), d = new Device(io), w = new Wallet(), h = windows(w, person(15, undefined)); let q: any;
+  const s = await d.open(h, { timing: T, find: (async (p: any, o: any) => { q = p; return (await import('./start.fixture.ts')).fakeFind()(p, o); }) as any }), a = await contract(s, ADDR);
+  const [x, tx] = await Promise.all([a.callTx.vote('yes'), q.walletProvider.balanceTx({ id: 'a verifier key' })]); assert.ok(x.ok, JSON.stringify(x)); assert.deepEqual([tx, w.lost, w.asked], [{ id: 'a verifier key' }, [], 2]); s.stop();
+  ok('I651: what the joined handle asks by itself waits for the window of a call');
+}
+
 // ---- I172: the errors of the official connector, by the step
 type Row = [status: string, code: AdviceCode, sendAgain: boolean, text?: keyof typeof SAY];
 const ERRORS: Record<string, { e: Error; balance: Row; submit: Row }> = {

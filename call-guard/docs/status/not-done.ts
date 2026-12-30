@@ -63,7 +63,7 @@ later('S33', 'none', 'Safari에서는 못 봤어요. WebKitGTK에서는 일지�
 later('S1', 'none', '실제로 상태를 잃는 빈도', '없음', '없음', '쓰는 사람이 있어야 세요', ['L1']);
 later('S2', 'none', '사람 개발자가 START만 보고 끼워 보기', '처음 쓰는 개발자', '모름', '사람을 구해야 해요. AI 개발자 5명이 대신해요(6판 기준 8, 사용자 확인 "가")', ['L8', 'docs/COMPLETION-CRITERIA-V6.md :: 사람 개발자 3명이 START만 보고']);
 later('S3', 'none', 'Preview·mainnet의 Lace를 사람이 손으로 쓰기', 'Lace 사용자', '모름', '사용자의 지갑과 시간이 있어야 해요(사용자 확인 "나")', ['L2', 'docs/COMPLETION-CRITERIA-V6.md :: 사용자 PC의 Lace로 Preview에서']);
-later('S4', 'none', '휴대폰에서 요청 보내기', '휴대폰 사용자', '안 돼요. 문서가 말하는 휴대폰의 공유 창은 지갑이 나왔을 때 백업 파일을 받는 길이에요', 'Lace 휴대폰 앱이 아직 Midnight을 지원하지 않는다고 적혀 있어요(사용자 확인 "라")', ['docs/product/NEXT-FEATURES.md :: 휴대폰 전용 길']);
+later('S4', 'none', '휴대폰에서 요청 보내기', '휴대폰 사용자', '모름. 휴대폰의 공유 창(백업 파일을 받는 길)도 휴대폰에서 돌려 보지 않았어요', '우리가 본 지갑은 Lace뿐이고, 그 휴대폰 앱은 아직 Midnight을 지원하지 않는다고 적혀 있어요(사용자 확인 "라"). 휴대폰용 다른 지갑은 call-guard와 써 보지 않았어요', ['docs/product/NEXT-FEATURES.md :: 휴대폰 전용 길']);
 later('S5', 'none', 'midnight-js 7과 원장 10, 옛 원장(v8)의 실제 SDK', '새 원장으로 옮기는 앱', '`app-outdated`. 앱이 새 판이 돼야 한다고 말하고 멈춰요. 가던 요청은 기록을 남겨 두고, 앱이 새 판이 되면 끝을 봐요(I240, I241)', '정식판이 나온 것을 확인하지 못했어요. 계약이 막은 것(`contract-refused`)은 런타임의 글자로 알아봐서, 글자가 바뀌면 시험이 빨개져요(I142)', ['docs/product/NEXT-FEATURES.md :: midnight-js 7, 원장 10', 'I37', 'I43', 'I142', 'I240']);
 later('S6', 'none', '비공개 상태에 클래스 인스턴스, 함수, `BigInt64Array`, `ArrayBuffer`, 객체 안의 `undefined` 넣기. `Map`, `Set`, `Date`, `Buffer`는 돼요(I235)', '그런 값을 쓰는 앱', '`app-config`. 보낸 것 없음', '클래스와 함수는 공식 저장소도 되살리지 못해요. `undefined`는 일지의 글에서 칸이 없는 것과 가릴 수 없어요. 참여할 때와 앱이 쓸 때 거절해요(V-I20)', ['L10', 'I26', 'I235']);
 later('S7', 'none', '큰 상태(1MB 넘음)에서 화면이 1초쯤 멈춤', '상태가 큰 앱의 사용자', '잠깐 멈춤', '보통 상태는 0.01초예요. 해시를 뒤로 옮기면 판정 순서를 다시 증명해야 해요', ['L13']);

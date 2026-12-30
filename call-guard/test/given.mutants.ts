@@ -29,6 +29,14 @@ const A = 'src/core/account.ts', E = 'portable/import.ts', C = 'src/core/decide.
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
+  one('UC1', 'I650', 'copies.unit', "덮어쓴 가져오기가 앞의 상태를 안 남김", V,
+    "finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); }    //", "finally { for (const slot of slots) await settle(slot, 'import'); }    //"),
+  one('UC2', 'I650', 'copies.unit', "덮어쓴 가져오기가 앞의 서명 키를 안 남김", V,
+    "await settle(slot, 'import', was.get(slot)); } // (I650)", "await settle(slot, 'import'); } // (I650)"),
+  one('UC3', 'I651', 'wallet-window.unit', "참여한 손잡이에 앱의 지갑을 그대로 줌", X,
+    "{ ...providers, walletProvider: lined().wallet /* I651", "{ ...providers /* I651"),
+  one('UC4', 'I652', 'shapes.unit I652', "가드가 보낸 것을 앱이 보낸 것으로 적음", X,
+    "if (!ours.has(a[0])) sentByApp = true;", "sentByApp = true;"),
   one('OA1', 'I610', 'otheraccount.unit I610', "다른 지갑 계정의 데이터가 있어도 없다고 말함", X,
     "if (error instanceof VaultStateMissingError && await accounts.has(", "if (false && await accounts.has("),
   one('OA2', 'I610', 'otheraccount.unit I610', "다른 계약이나 다른 id의 줄도 이 자리의 것으로 봄", 'start/otheraccount.ts',
@@ -78,7 +86,7 @@ const MUTATIONS: Mutation[] = [
   one('S9', 'I232', 'spelling.unit open', "비공개 상태 없는 요청을 표기가 다르다고 남의 것으로 봄", C,
     " && !(e.privateStateId === '' && sameScope(e.scope, scope))", ""),
   one('A1', 'I233', 'given.unit I233', "계약을 세션의 키로 찾음", X,
-    "find({ ...ofContract(providers, spec.providers),", "find({ ...providers,"),
+    "...ofContract({ ...providers, walletProvider: lined().wallet /* I651: what the handle itself sends (deployed.circuitMaintenanceTx) */ }, spec.providers),", "...providers, walletProvider: lined().wallet,"),
   one('A2', 'I233', 'given.unit I233', "요청을 세션의 키로 만듦", G,
     "sdk.createUnprovenCallTx(all, forSdk)", "sdk.createUnprovenCallTx(providers, forSdk)"),
   one('A3', 'I233', 'given.unit I233', "증명은 세션의 것으로 만듦", G,
