@@ -58,7 +58,7 @@ test('I425 the file by hand and the store at once: what the device of the file g
 });
 test('I424 the device that made a deployment is gone: where its backup was restored the deployment waits for its person, and pressed there that same one goes, once', async () => {
   const { io, p, d } = world(), a = await p.open(d, here()), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
-  p.shelf.mode = 'lost answers'; assert.equal(said(await a.deploy(DEPLOY)), 'not-sent backup-first again'); a.stop(); p.shelf.mode = 'up'; const n = ids(io);
+  p.shelf.mode = 'lost answers'; assert.equal(said(await a.deploy(DEPLOY)), 'not-sent backup-first again'); a.stop(); d.life.dead = true; /* (gone before it can write into the store that it gave the deployment up) */ p.shelf.mode = 'up'; const n = ids(io);
   const b = await p.open(new Device(io), here()); assert.ok((await b.restoreBackup(null, code)).ok); for (let i = 0; i < 6; i++) { await wait(3_000); await b.recover(); } assert.equal(ids(io), n, 'it went by itself');
   const row = (await b.recover()).find((r) => r.deployment)!, r = await b.deploy(DEPLOY); assert.equal(said(r), 'ok'); assert.equal(r.contractAddress, row.deployment!.contractAddress, 'another contract'); assert.equal(ids(io), n + 1); await p.allHeld(); b.stop();
 });
@@ -104,6 +104,17 @@ test('I371 payments that are made cost the later presses nothing, and are paid o
   assert.equal(said(await pay(s, `p${0}`)), 'ok'); const few = await cost('a'); for (let i = 1; i < 13; i++) assert.equal(said(await pay(s, `p${i}`)), 'ok'); await cost('b'); const many = await cost('c'); assert.ok(many <= few + 13, `the store is opened ${many} times for a press beside 13 payments, ${few} beside one`);
   assert.equal(said(await pay(s, `p${3}`)), 'already-done saved'); s.stop(); const t = await w.again(); await join(t); for (const i of [0, 7, 12]) assert.equal(said(await pay(t, `p${i}`)), 'already-done saved'); t.stop();
   const { s: b, r: back } = await w.other(code); assert.ok(back.ok); for (const i of [0, 7, 12]) { let r = await pay(b, `p${i}`); if (r.advice?.code === 'backup-gap') r = await pay(b, `p${i}`); assert.equal(said(r), 'already-done saved', 'the envelope has them all'); } b.stop();
+});
+test('I371 steps that are done cost the later presses nothing, and are done once all the same: in this page and in the next one', async () => {
+  const w = new Together(); let opened = 0; const s = await w.open(w.d, { more: { levelFactory: () => { opened++; return w.d.level; } } as any }); await w.p.ready(s, { with: 'store' }); const c: any = await fresh(s, SPEC, true as any).then(() => s.join(SPEC)).then((j: any) => j.contract);
+  const job = (on: any, i: number) => on.steps(`job ${i}`, { one: (x: any) => x.callTx.reveal(`j${i}`) }), cost = async (n: string) => { const l: number[] = []; for (let i = 0; i < 3; i++) { await wait(400); opened = 0; assert.equal(said(await c.callTx.reveal(`${n}${i}`)), 'ok'); l.push(opened); } return Math.min(...l); };
+  assert.ok((await job(c, 0)).ok); const few = await cost('a'); for (let i = 1; i < 13; i++) assert.ok((await job(c, i)).ok); await cost('b'); const many = await cost('c'); assert.ok(many <= few + 13, `the store is opened ${many} times for a press beside 13 jobs, ${few} beside one`);
+  const n = sent(w.io).length; assert.ok((await job(c, 3)).ok); s.stop(); const t = await w.again(), j: any = await t.join(SPEC); for (const i of [0, 7, 12]) assert.ok((await job(j.contract, i)).ok); assert.equal(sent(w.io).length, n, 'nothing went twice'); t.stop();
+});
+test('I371 contracts that were joined cost the later presses nothing', async () => {
+  const w = new Together(); let opened = 0; const s: any = await w.open(w.d, { more: { levelFactory: () => { opened++; return w.d.level; } } as any }); await w.p.ready(s, { with: 'store' }); const c = await fresh(s);
+  const cost = async (n: string) => { const l: number[] = []; for (let i = 0; i < 3; i++) { await wait(400); opened = 0; assert.equal(said(await c.reveal(`${n}${i}`)), 'ok'); l.push(opened); } return Math.min(...l); };
+  const few = await cost('a'); for (let i = 0; i < 8; i++) assert.ok((await s.joinAsNew({ ...SPEC, contractAddress: (0xd00 + i).toString(16).padStart(64, '0') }, { votes: 0 })).ok); const many = await cost('b'); assert.ok(many <= few + 8, `the store is opened ${many} times for a press beside 8 other contracts, ${few} beside none`); s.stop();
 });
 
 const only = process.argv[2]; let bad = 0;

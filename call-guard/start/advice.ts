@@ -151,8 +151,8 @@ const T: Record<AdviceCode, Record<Lang, string>> = {
     en: 'The wallet did not approve sending this request. If you press again on this device, it first checks whether the earlier request got onto the chain after all, and does not send it twice if it did.',
   },
   'node-refused': {
-    ko: '네트워크가 이 요청을 받지 않았어요. 그사이 다른 사람이 먼저 바꿨을 수 있으니, 지금 값을 확인하고 원하면 다시 해 주세요. 이 기기에서 다시 하면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
-    en: 'The network did not accept this request. Somebody else may have changed something first, so please check what you see now and make it again if you still want to. On this device it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds), and does not send it twice if it did.',
+    ko: '네트워크가 이 요청을 받지 않았어요. 그사이 다른 사람이 먼저 바꿨을 수 있으니, 지금 값을 확인하고 원하면 다시 해 주세요. 이 기기에서 다시 하면 앞 요청이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤, 체인을 읽는 서버가 늦으면 3분까지 걸릴 수 있어요), 들어갔으면 두 번 보내지 않아요.',
+    en: 'The network did not accept this request. Somebody else may have changed something first, so please check what you see now and make it again if you still want to. On this device it first checks whether the earlier request got onto the chain after all (this can take about 30 seconds, or up to 3 minutes when the server that reads the chain is behind), and does not send it twice if it did.',
   },
   'refused-landed': {
     ko: '거절됐다던 요청이 결국 체인에 들어갔고, 이 기기에 저장했어요. 다시 보내지 않아도 돼요.',
@@ -718,8 +718,8 @@ export const SAY = {
   },
   /** I640: the same, pressed again with other arguments. */
   deployHeldOther: {
-    ko: '앞서 누른 배포가 이미 끝나 있었어요. 그 계약은 그때 넣은 값으로 만든 것이라, 이번에 바꾼 값은 들어 있지 않아요. 계약이 두 개 생기지 않게 이번 것은 보내지 않았으니, 하나 더 배포하려면 다시 눌러 주세요. 이미 배포된 계약 주소: {address}',
-    en: 'The deployment you started before is already done. That contract was made with the values given then, so what you changed this time is not in it. This one was not sent, so there are not two contracts; press again only if you want one more. Address of the contract that is there: {address}',
+    ko: '앞서 누른 배포가 이미 끝나 있었어요. 그 계약은 그때 넣은 값으로 만든 것이라, 이번에 바꾼 값이 있으면 들어 있지 않아요. 계약이 두 개 생기지 않게 이번 것은 보내지 않았으니, 하나 더 배포하려면 다시 눌러 주세요. 이미 배포된 계약 주소: {address}',
+    en: 'The deployment you started before is already done. That contract was made with the values given then, so if you changed something this time, that is not in it. This one was not sent, so there are not two contracts; press again only if you want one more. Address of the contract that is there: {address}',
   },
   deployNotJoined: {
     ko: '계약은 배포됐고 필요한 것(서명 열쇠 등)도 이 기기에 저장했는데, 지금 계약에 연결하지 못했어요. 다시 배포하지 말고 이 페이지를 새로 고쳐 주세요. 계약 주소: {address}',
@@ -771,17 +771,17 @@ export const SAY = {
     en: 'The deployment did not get onto the chain. There is no contract, and the key and data kept for it on this device are removed, so it is fine to deploy again.',
   },
   deployNodeRefused: {
-    ko: '네트워크가 배포를 받지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
-    en: 'The network did not accept the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
+    ko: '네트워크가 배포를 받지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤, 체인을 읽는 서버가 늦으면 3분까지 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
+    en: 'The network did not accept the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds, or up to 3 minutes when the server that reads the chain is behind), and does not deploy a second one if it did.',
   },
   deployRefused: {
-    ko: '지갑에서 배포를 승인하지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
-    en: 'The wallet did not approve the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
+    ko: '지갑에서 배포를 승인하지 않았어요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤, 체인을 읽는 서버가 늦으면 3분까지 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
+    en: 'The wallet did not approve the deployment. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds, or up to 3 minutes when the server that reads the chain is behind), and does not deploy a second one if it did.',
   },
   /** I396: the same of a deployment. */
   deployRefusedOrStopped: {
-    ko: '지갑이 배포를 승인하지 않았거나 보내기 직전에 멈춰서, 배포는 보내지 않은 것으로 보여요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
-    en: 'The wallet did not approve the deployment, or it was stopped right before it went, so it does not seem to have been sent. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds), and does not deploy a second one if it did.',
+    ko: '지갑이 배포를 승인하지 않았거나 보내기 직전에 멈춰서, 배포는 보내지 않은 것으로 보여요. 이 기기에서 다시 배포하면 앞의 것이 혹시 체인에 들어갔는지 먼저 확인하고(30초쯤, 체인을 읽는 서버가 늦으면 3분까지 걸릴 수 있어요), 들어갔으면 하나 더 배포하지 않아요.',
+    en: 'The wallet did not approve the deployment, or it was stopped right before it went, so it does not seem to have been sent. If you deploy again on this device, it first checks whether the earlier one got onto the chain after all (this can take about 30 seconds, or up to 3 minutes when the server that reads the chain is behind), and does not deploy a second one if it did.',
   },
   deployChanged: {
     ko: '계약은 배포됐지만 이 기기에 그 계약의 다른 열쇠나 데이터가 이미 있어서, 아무것도 덮어쓰지 않고 배포할 때의 것도 그대로 두었어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요. 운영자가 없으면 "확인"을 눌러 이 기기의 데이터로 계속하세요. 계약 주소: {address}',
@@ -1066,8 +1066,8 @@ export const SAY = {
   },
   /** 'backup-store-unreachable' (I248): the backup screen asks, with a field for one line of text. */
   storeWays: {
-    ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 지금 계속하려면 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
-    en: 'The backup store does not answer. To wait and try again later, just close this. To go on now, type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
+    ko: '백업 저장소에 백업을 넣지 못했어요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 지금 계속하려면 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'The backup could not be put into the backup store. To wait and try again later, just close this. To go on now, type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
   },
   /** I662: the store does not answer, and the backup of this device goes on elsewhere: it is ready there. */
   storeOutElse: {
@@ -1075,8 +1075,8 @@ export const SAY = {
     en: 'The app\'s backup store could not be reached, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you chose before. To try the store again, or to save a new backup file, press the backup button again.',
   },
   storeWait: {
-    ko: '백업 저장소가 답하지 않아요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
-    en: 'The backup store does not answer. To wait and try again later, just close this. To go on now without a backup, type 2 (if you lose this device, your data cannot be brought back).',
+    ko: '백업 저장소에 백업을 넣지 못했어요. 기다렸다가 다시 하려면 그냥 닫아 주세요. 백업 없이 지금 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'The backup could not be put into the backup store. To wait and try again later, just close this. To go on now without a backup, type 2 (if you lose this device, your data cannot be brought back).',
   },
   folderFirstAllow: {
     ko: '브라우저가 백업 폴더에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',
@@ -1428,7 +1428,7 @@ const reached = (why: Why | 'again' | undefined): boolean => typeof why === 'obj
 /** I675: a server that answers "not you" does not come back by itself. Once may be a passing trouble: the third join in a row says so. */
 export const turnedAway = (err: unknown): boolean => causesOf(err).some((x: any) => { const n = x?.status ?? x?.statusCode; return n === 401 || n === 403; });
 /** I630: join() that could not reach the network: nothing for a person to do, the app calls join() again. */
-export const adviceForJoin = (err: unknown, c: AdviceContext, /** I675: how many joins in a row were turned away. */ turned = 0): Advice => (reached(whyOf(err)) && turned >= 3 ? { kind: 'show', code: 'app-config', text: textOf('app-config', c.lang) } : reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
+export const adviceForJoin = (err: unknown, c: AdviceContext): Advice => (reached(whyOf(err)) ? saying(auto('network-down', c), 'joinWaits', c) : adviceForFailure(err, 'join-failed', c.lang));
 /** What failed and is no request (start, join, a backup): its own recommendation, or `otherwise` with who to turn to if it happens again. */
 export function adviceForFailure(err: unknown, otherwise: AdviceCode, lang: Lang): Advice {
   const why = whyOf(err); if (why === undefined || why === 'again') return { kind: 'show', code: otherwise, text: why === 'again' || !['join-failed', 'start-failed', 'backup-failed', 'restore-unfinished'].includes(otherwise) ? textOf(otherwise, lang) : `${textOf(otherwise, lang)} ${named(NOTE.tellIfAgain[lang], err)}` };

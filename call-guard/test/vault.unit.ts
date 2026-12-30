@@ -311,7 +311,7 @@ await check('V-I12: one importRecord changes only that key: its state row, its m
   await v.importRecord({ contractAddress: ADDR_B, privateStateId: 'new' }, { n: 9n }, { v: 2, root: 'r', lineage: 'o.l', generation: 2, ancestry: [], stateHash: H({ n: 9n }) }, null, 'copy');
   const after = await rawRows(e);
   const changed = [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k));
-  const allowed = (k: string) => k.endsWith(`${ADDR_B}:new`) || k.endsWith(`cg~m~${key(ADDR_B, 'new')}`) || k.endsWith(':cg~index');
+  const allowed = (k: string) => k.endsWith(`${ADDR_B}:new`) || k.endsWith(`cg~m~${key(ADDR_B, 'new')}`) || k.endsWith(':cg~index') || k.endsWith(':cg~w') /* I371 */;
   assert.ok(changed.length >= 2 && changed.every(allowed), `changed rows: ${changed.map((k) => k.slice(-30)).join(', ')}`);
 });
 
@@ -435,6 +435,21 @@ await check('V-I18: no indexer id / cursor / startIndex in any vault row; outcom
   const a = await run(0); const b = await run(30 * 365 * 86_400_000);
   assert.deepEqual(a.out, b.out);
   for (const r of [a.rows, b.rows]) assert.ok(!/startIndex|cursor|"offset"|identifier/i.test(r), 'no indexer position stored');
+});
+
+// ---------- I371: what a tab knows of the values, and another tab that writes them
+await check('I371 known(): what held() read stands until somebody writes it, in this tab or another one, at any moment of that write; more writes than are noted, and a store begun anew, end it for all', async () => {
+  const e = env(), KEYS = { signingKeys: 'include' as const }, a = await open(e, KEYS), b = await open(e, KEYS), v = (n: number) => ({ n }), at = async (x: Vault, id: string) => ((await x.known())(ADDR_A, id)?.state as any)?.n;
+  for (const id of ['x', 'y']) await a.forContract(ADDR_A).set(id, v(1)); await a.setSigningKey(ADDR_A as any, SK1);
+  assert.equal(await at(a, 'x'), undefined, 'what was written is read once'); await a.held(); await b.held(); assert.deepEqual([await at(a, 'x'), await at(a, 'y'), (await a.known())(ADDR_A)?.state], [1, 1, SK1]);
+  await b.forContract(ADDR_A).set('x', v(2)); assert.deepEqual([await at(a, 'x'), await at(a, 'y')], [undefined, 1]); const h = (await a.held()).find((r) => r.key === key(ADDR_A, 'x'))!; assert.equal(h.hash, H(v(2))); assert.equal(await at(a, 'x'), 2);
+  await b.setSigningKey(ADDR_A as any, SK2); assert.equal((await a.known())(ADDR_A), null); await b.forContract(ADDR_A).remove('y'); assert.equal(await at(a, 'y'), undefined); assert.equal((await a.list()).entries.length, 2);
+  const s = (await a.known())(ADDR_A, 'x')!.state as any; s.n = 9; assert.equal(await at(a, 'x'), 2, 'a copy is given');
+  for (let i = 0; i < 70; i++) await b.forContract(ADDR_B).set(`z${i}`, v(i)); await b.forContract(ADDR_A).set('x', v(3)); for (let i = 0; i < 70; i++) await b.forContract(ADDR_B).set(`z${i}`, v(i + 1)); assert.equal(await at(a, 'x'), undefined, 'the note of x was pushed out');
+  // a tab that dies at any of its writes: what is stored then is what the other one says, or it says nothing
+  for (let i = 0; i < 6; i++) { const e2 = env(), p = await open(e2), q = await open(e2); await p.forContract(ADDR_A).set('x', v(1)); await p.held(); e2.db.arm(i); await q.forContract(ADDR_A).set('x', v(2)).catch(() => {}); e2.db.restart(); const n = await at(p, 'x'), is = (await bare(e2).forContract(ADDR_A).get('x') as any).n; assert.ok(n === undefined || n === is, `cut at write ${i}: ${n} instead of ${is}`); }
+  // both at once, many times: held() that began before, in or after a write never leaves an older value that is taken for the one of now
+  for (let i = 0; i < 40; i++) { const w = b.forContract(ADDR_A).set('x', v(100 + i)); for (let k = 0; k < i % 7; k++) await Promise.resolve(); await Promise.all([w, a.held(), a.list()]); const n = await at(a, 'x'); assert.ok(n === undefined || n === 100 + i, `${n} instead of ${100 + i}`); }
 });
 
 // ---------- update() and two tabs (Node analog of V2 / PROBE L4)

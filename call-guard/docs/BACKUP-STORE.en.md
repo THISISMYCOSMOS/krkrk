@@ -49,7 +49,7 @@ If you write your own, keep to this.
 | Deleting, too: if `If-Match` is another one, answer 412 and delete nothing | The delete button of the old device would delete the backup of the new one |
 | Take only ids of 52 characters out of `0-9a-hjkmnp-tv-z` | So that it is no file host for any name |
 | No list of what is stored. Keep the ids out of your access logs too | Whoever knows an id can fetch, replace and delete the backup there |
-| Limit the size (256 KB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Raise the size if your states are large |
+| Limit the size (4 MB in the example) and the requests of one address (120 a minute) | Slows down whoever wants to fill the disk. Payments and `steps` that are done stay in the backup, about 2 KB each. Raise the size if your states are large or one person pays more than a thousand times. Above the limit the backup is not taken, and then no request goes out either |
 | Answer with `Cache-Control: no-store` | So that nothing on the way gives out an old backup |
 
 One request is two writes: one right before it is sent, and one about a second after its result was told. The second only leaves the finished request out, so when it fails nobody is told and it is tried again.

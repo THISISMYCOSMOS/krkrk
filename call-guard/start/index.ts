@@ -53,7 +53,7 @@ import { limited } from '../src/chain/limit.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
 import { createSteps, noted, STEPS, type Steps, type StepsOutcome } from './steps.ts';
-import { createTransfers, isPaid, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
+import { createTransfers, transferTools, PAYMENT, type TransferOutcome, type TransferSpec, type TransferTools, type TransferWallet } from './transfer.ts';
 import { fateOf, minutesLeft } from './sides.ts';
 import { createClosing, forPerson, settledOf, type ClosingGuard } from './closing.ts';
 import { createDeploys, idOf, type DeployOutcome, type DeploySpec } from './deploy.ts';
@@ -540,7 +540,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const made = await stage('start-failed', () => createVault({
     name: base, accountId, password, networkId,
     chain: withAnchor(chain, env.chain), ...(env.chain ? {} : { indexerUri }),
-    finished: isPaid, signingKeys: 'include', because: async (key, hash) => { // I167; I413: one that was refused can have been moved beside the slot before it landed, and is that request all the same
+    signingKeys: 'include', because: async (key, hash) => { // I167; I413: one that was refused can have been moved beside the slot before it landed, and is that request all the same
       const want = hash === 'absent' ? stateHash(null) : hash /* I472 */, fits = (e: Awaited<ReturnType<typeof journal.get>>) => e?.nextHash === want && (e.phase === 'submitting' || e.phase === 'submitted'), by = guard.decided(key, want); if (by !== undefined) return by; const e = await journal.get(key); if (fits(e)) return e!.id;
       const beside = await Promise.all((await journal.list()).entries.filter((x) => x.key !== key && lockKeyOf(x.key) === key).map((x) => journal.get(x.key).catch(() => undefined))), of = beside.filter((e) => e && fits(e)); return of.length > 1 ? null : of[0]?.id ?? (beside.includes(undefined) ? null /* (I551: one could not be read, and it may be that one) */ : undefined); },
     ...(env.copies ? { copies: env.copies } : env.journal || env.levelFactory ? {} : { copies: idbCopies(`${base}-copies`, journalPassword) }),
@@ -1008,8 +1008,13 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   };
   // each kind of failure has its own recommendation (codeOfCause); only what is left over is "try again in a moment"
   // asNew: joinAsNew() before it has stored anything (I630): calling join() again would not do what was pressed, so the person presses once more
-  let turned = 0; // (I675)
-  const joinAdvice = (error: unknown, asNew = false) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? (asNew ? adviceForFailure(error, 'join-failed', lang) : adviceForJoin(error, ctx, turned = turnedAway(error) ? turned + 1 : 0)));
+  /** I675, I681: how often in a row an indexer turned this app away (401, 403), for each contract; one join that went through ends it. */
+  const turned = new Map<string, number>();
+  const counted = async <T extends JoinResult<any>>(spec: JoinSpec, joining: Promise<T>): Promise<T> => {
+    const at = JSON.stringify([String(spec?.contractAddress).toLowerCase(), spec?.privateStateId]), j = await joining, n = !j.ok && turnedAway(j.error) ? (turned.get(at) ?? 0) + 1 : 0;
+    if (n) turned.set(at, n); else turned.delete(at); return n >= 3 && !j.ok && j.advice.code === 'network-down' ? { ...j, advice: show('app-config') } : j;
+  };
+  const joinAdvice = (error: unknown, asNew = false) => (error instanceof AccountChangedError ? adviceForError(error, ctx).advice : adviceForVersion(error, ctx) ?? (asNew ? adviceForFailure(error, 'join-failed', lang) : adviceForJoin(error, ctx)));
   /**
    * midnight-js findDeployedContract waits for ever for an address nobody deployed at (watchForDeployTxData without
    * maxWaitMs), so a wrong address gave no answer at all: ask first. "Not there" is believed after contractWaitMs (default
@@ -1183,5 +1188,6 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     guard, vault: appVault, get deployGuard() { return deploys.guard; },
     stop, close: async () => { await telling.now(); await backups.finish(); await stop(); },
   };
+  { const { join, joinAsNew } = session; session.join = ((spec: JoinSpec, o?: any) => counted(spec, join(spec, o))) as typeof join; session.joinAsNew = ((spec: JoinSpec, first: unknown, o?: any) => counted(spec, joinAsNew(spec, first, o))) as typeof joinAsNew; } // I681
   return session;
 }

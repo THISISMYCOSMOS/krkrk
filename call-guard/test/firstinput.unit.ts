@@ -38,6 +38,11 @@ test('I640 in steps: the answer carries it on the step and on the whole', async 
   const w = await refusing(); let n = 0; const go = (a: bigint) => w.c.steps('deposit', { pay: (c: any) => c.callTxWith(put(a)).vote(`nonce-${++n}`) }); await w.no(() => go(500n));
   const r = await go(50n); assert.ok(r.ok, codeOf(r)); assert.deepEqual([await w.amount(), w.landed()], [500n, 1]); says(r, 'steps'); assert.ok(r.results[0].earlier.firstInput); w.s.stop();
 });
+test('I682 steps in two tabs with other values: the tab whose press did nothing is told that they are done, and that a changed value was not sent', async () => {
+  const w = new World(), a = await w.page(); w.code = await w.p.ready(a.s); Object.assign(a.f, { nextState: (x: any) => ({ ...x, votes: x.votes + 1 }) }); const j: any = await a.s.joinAsNew(SPEC, { votes: 0, secret: 's' }); assert.ok(j.ok); const b = await w.page(a.d), k: any = await b.s.join(SPEC); assert.ok(k.ok); let go!: () => void; (a.f as any).prove = new Promise<void>((r) => { go = r; });
+  const list = (x: string) => ({ one: (c: any) => c.callTx.reveal(x), two: (c: any) => c.callTx.claimItem(1n) }), first = j.contract.steps('s', list('500')); await wait(20); const n = b.s.rows.length; assert.equal((await k.contract.steps('s', list('50'))).ok, false); (a.f as any).prove = undefined; go(); assert.ok((await first).ok);
+  await until('told', () => b.s.rows.slice(n).some((r: any) => /All 2 steps|모두 끝/.test(r.advice.text))); assert.match(b.s.rows.slice(n).map((r: any) => r.advice.text).join(' '), SAYS); w.stop();
+});
 test('I676 steps: a step that an earlier press did is not called again, and the answer says that a new value for it went nowhere; steps all done in one press say nothing', async () => {
   for (const cutAt of [0, 1]) {
     const w = await refusing(), sent: string[] = [], go = (a: string) => w.c.steps('pay', { one: (c: any) => c.callTx.vote(`one ${a}`), two: (c: any) => { if (cutAt === 1 && a === '500') throw new Error('the app stops here'); sent.push(a); return c.callTx.vote(`two ${a}`); } });

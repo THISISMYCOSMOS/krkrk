@@ -3,7 +3,7 @@ import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { firstReads } from '../start/first-read.ts';
 import { fakeProviders, memoryWorld } from './start.fixture.ts';
-import { SAY, adviceForJoin, adviceForOutcome, turnedAway } from '../start/advice.ts';
+import { SAY, adviceForOutcome } from '../start/advice.ts';
 import { block, chainOf } from './deploy.fixture.ts';
 import { Device, Person, edit, join, fresh, said, SPEC, SPEC2, until, wait } from './backup-first.fixture.ts';
 
@@ -55,10 +55,14 @@ for (const [what, stored] of [['the state is here', true], ['a new device', fals
   j = await s.joinAsNew(SPEC2, { votes: 0 }); assert.deepEqual([j.ok, j.advice.kind, j.advice.code, j.advice.text], [false, 'show', 'network-down', SAY.downNow.en], 'I630: join() again would not do what was pressed; I631'); assert.ok(performance.now() - t < 15_500, 'joinAsNew too');
   w.set(0); j = await s.join(spec); assert.equal(j.ok || j.advice.code, stored || 'state-missing'); w.set('silent'); const u = performance.now(); j = await s.join(spec); const late = performance.now() - u; assert.equal(j.advice.code, 'network-down'); assert.ok(late > 9_000 && late < 11_000, `one that answered before is waited for as long as at the start (${Math.round(late)} ms)`); s.stop();
 });
-test('I675 a server that turns the app away does not come back by itself: join() says so and is not made again; one that is down is', () => {
-  const c: any = { lang: 'en', recover: async () => [] }, E = (o: object) => Object.assign(new Error('indexer query failed'), { name: 'IndexerQueryError', code: 'MIDNIGHT_JS_PR_INDEXER_QUERY_FAILED' }, o);
-  for (const [e, want] of [[E({ status: 401 }), 'show app-config'], [E({ status: 403 }), 'show app-config'], [E({ cause: { statusCode: 403 } }), 'show app-config'], [E({ status: 429 }), 'auto network-down'], [E({ status: 503 }), 'auto network-down'], [new TypeError('Failed to fetch'), 'auto network-down']] as const) { for (const turned of [1, 2, 3]) { const a = adviceForJoin(e, c, turnedAway(e) ? turned : 0); assert.equal(`${a.kind} ${a.code}`, turned < 3 ? 'auto network-down' : want); } }
-  return Promise.resolve();
+test('I675, I681 an indexer that turns the app away: the third join in a row of one contract says so, joinAsNew too; other contracts count for themselves, and a join that works ends the count', async () => {
+  const io = memoryWorld(), p = new Person(io), S3 = { ...SPEC, contractAddress: 'c3'.repeat(32) }, S4 = { ...SPEC, contractAddress: 'c4'.repeat(32) }; let bad = 0; const code = (j: any) => (j.ok ? 'ok' : `${j.advice.kind} ${j.advice.code}`), WAIT = 'auto network-down', SAYS_SO = 'show app-config';
+  const s: any = await p.open(new Device(io), { opts: { lang: 'en', providers: { ...fakeProviders(io), publicDataProvider: { queryContractState: async () => { if (bad) throw Object.assign(new Error('indexer query failed'), { name: 'IndexerQueryError', code: 'MIDNIGHT_JS_PR_INDEXER_QUERY_FAILED', cause: { status: bad } }); return { data: 1 }; } } } } } as any);
+  await p.ready(s); for (const x of [SPEC, SPEC2, S3]) await fresh(s, x); const times = async (n: number, f: () => Promise<any>) => { const l: string[] = []; for (let i = 0; i < n; i++) l.push(code(await f())); return l; };
+  bad = 403; assert.deepEqual([code(await s.join(SPEC)), code(await s.join(SPEC2)), code(await s.join(S3))], [WAIT, WAIT, WAIT], 'one passing 403, three contracts');
+  assert.equal(code(await s.join(SPEC)), WAIT); bad = 0; assert.equal(code(await s.join(SPEC)), 'ok'); bad = 401; assert.deepEqual(await times(4, () => s.join(SPEC)), [WAIT, WAIT, SAYS_SO, SAYS_SO]);
+  assert.deepEqual(await times(3, () => s.joinAsNew(S4, { votes: 0 })), ['show network-down', 'show network-down', SAYS_SO]);
+  for (const x of [429, 503]) { bad = x; assert.deepEqual(await times(4, () => s.join(SPEC2)), Array(4).fill(WAIT), String(x)); } s.stop();
 });
 test('the reads themselves: no more wait once the limit is over, a failure is asked again, and after the start everything goes straight through', async () => {
   let n = 0, waited = 0; const chain: any = { observe: never, genesis: async () => { if (++n === 1) throw new Error('503'); return `g${n}`; } }, f = firstReads(chain, { ms: 80, sayMs: 20, wait: () => { waited++; } });

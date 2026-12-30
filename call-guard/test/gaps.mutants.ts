@@ -101,7 +101,7 @@ const MUTATIONS: Mutation[] = [
   one('G59', 'V-I21', '쓰고도 망을 안 적음', VAULT, V, "    if (uses) await takeNetwork();\n", ""),
   one('G60', 'V-I21', '없는 것을 열어 본 것도 쓴 것으로 침', VAULT, V, "await assertNetwork(false); return settle(slot);", "await assertNetwork(); return settle(slot);"),
   one('G61', 'V-I22', '비밀번호의 다른 꼴을 안 해 봄', ['test/doors.unit.ts'], V, "forms = passwordForms(typed).map(", "forms = passwordForms(typed).slice(0, 1).map("),
-  one('G62', 'V-I23', '앱의 쓰기에 임의 값을 안 남김', VAULT, V, "id ?? globalThis.crypto.randomUUID()", "id ?? ''"),
+  one('G62', 'V-I23', '앱의 쓰기에 임의 값을 안 남김', VAULT, V, "stepOf(h, id ?? globalThis.crypto.randomUUID())", "stepOf(h, id ?? '')"),
   one('G63', 'V-I23', '통째로 복사한 두 저장소를 가리지 않음', VAULT, 'portable/relation.ts', "  if (d.lineage === b.lineage && forked(d, b)) return 'diverged';\n", ""),
   one('G64', 'V-I24', '범위 밖 값이 밖에서 바뀐 것을 모름', VAULT, V, "|| (odd !== undefined && odd !== m.opaqueHash)", ""),
   one('G65', 'I35 8', '옮겨 온 호출이 지나간 거절된 호출을 안 적음', ['test/portable.realvault.ts', 'test/calltx.unit.ts'], G, "} else if (refused === undefined) { // I35 8", "} else if (false) { // I35 8"),

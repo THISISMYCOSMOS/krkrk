@@ -246,9 +246,11 @@ export function sayOfReport(report: ImportReport, took: (hash: string) => boolea
 export function createBackups(d: BackupDeps) {
   const { vault, locks, ctx } = d;
   const port = fromVault(vault);
-  /** For an envelope: what is finished for good is not read again for each of them (I371). */
-  const quick: typeof port = { ...port, get vaultId() { return port.vaultId; }, get scope() { return port.scope; }, meta: async (slot) => { const x = slot.kind === 'state' ? vault.finished(slot.contractAddress, slot.privateStateId) : null; return x ? metaOf(x.meta, false) : port.meta(slot); },
-    read: async (slot) => { const x = slot.kind === 'state' ? vault.finished(slot.contractAddress, slot.privateStateId) : null; return x ? x.state : port.read(slot); } };
+  /** For one envelope: what this page has read and nobody wrote since is not read again for each of them (I371). */
+  const quick = async (): Promise<typeof port> => {
+    const its = await vault.known(), of = (slot: Parameters<typeof port.meta>[0]) => its(slot.contractAddress, slot.kind === 'state' ? slot.privateStateId : undefined);
+    return { ...port, get vaultId() { return port.vaultId; }, get scope() { return port.scope; }, meta: async (slot) => { const x = of(slot); return x ? metaOf(slot.kind === 'state' ? { ...x.meta, key: slot.key } : x.meta, slot.kind === 'state') : port.meta(slot); }, read: async (slot) => { const x = of(slot); return x ? x.state : port.read(slot); } };
+  };
   // Calls hold it shared for as long as they run; a restore takes it alone, or not at all. So no call is built on a state
   // that is being replaced, in any tab. (Outside it, portable still compares before it writes.)
   const LOCK = `call-guard-start:${d.name}:backup`;
@@ -926,7 +928,7 @@ export function createBackups(d: BackupDeps) {
           code = k?.code ?? k?.restoring?.code ?? (code || (d.code ?? await drawCode())); used = {};
           const at = leaving ?? (k?.place === 'store' || k?.place === 'window' ? k.place : undefined); device = k?.device ?? (device || globalThis.crypto.randomUUID()); const deploys = await d.deploys.recorded();
           writer = { device, n, ...(itself && at && stores[at] ? { place: await placeOf(code), ...(stores[at].apart ? { sent: k?.sent ?? [], past: k?.past ?? {}, last } : {}) } : {}), ...(leaving ? { left: true } : itself && d.first && d.strict !== false && !k?.without && target(k) ? { all: true } : {}), ...(k?.gap ? { gap: k.gap } : {}) };
-          r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: steps(quick), journal: steps(itself ? ahead(d.journal, shared, used) : d.journal), ...(deploys ? { deploys: steps(itself ? ahead(deploys, shared, used) : deploys) } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer }); step = performance.now();
+          r = await exportBackup({ password: code, sealKey: await sealKey(code), vault: steps(await quick()), journal: steps(itself ? ahead(d.journal, shared, used) : d.journal), ...(deploys ? { deploys: steps(itself ? ahead(deploys, shared, used) : deploys) } : {}), networkId: d.networkId, ...d.anchor, includeSigningKeys: true, includeStarting: itself, partial: true, app: d.name, writer }); step = performance.now();
           over = !!was && !(r.held.every((h) => h.hashes.every((x) => was[h.key]?.includes(x)) && (h.generation === undefined || covers(was, h.key, h.generation))) && r.open.every((id) => k!.open?.includes(id))); if (over) continue;
           if (r.skipped.some((x) => x.retry)) { const why: Say = { code: 'backup-failed' }; return { ok: false, advice: say(why), why }; } // I334: not read now: no request is being checked, and nothing is damaged
           left = r.skipped.length ? await whyLeftOut(r.skipped) : null;

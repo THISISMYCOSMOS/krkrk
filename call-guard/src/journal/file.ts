@@ -97,8 +97,8 @@ type Current = { kind: 'none' } | { kind: 'entry'; e: JournalEntry };
 export interface FileJournalOptions {
   /** Open an existing journal without writing anything: no mkdir, no salt file; create/put/remove/hold throw. */
   readOnly?: boolean;
-  /** A hold (cross-process per-key lock of a callTx / settle) not refreshed for this long is broken even if its holder
-   *  looks alive (another host, a reused pid, a frozen process). A live holder refreshes it every holdStaleMs / 3.
+  /** A hold (cross-process per-key lock of a callTx / settle) not refreshed for this long is broken when nobody can say
+   *  that its holder is alive (another host, a reused pid). On Linux a holder that is alive but frozen keeps it (LIMITS 16). A live holder refreshes it every holdStaleMs / 3.
    *  Default 30 min, the default maxBuildMs. */
   holdStaleMs?: number;
   /**

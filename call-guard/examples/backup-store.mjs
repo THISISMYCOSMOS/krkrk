@@ -14,7 +14,7 @@ const ID = /^\/backup\/([0-9a-hjkmnp-tv-z]{52})$/; // nothing else has an addres
 const tagOf = (text) => `"${createHash('sha256').update(text).digest('hex').slice(0, 32)}"`;
 
 /** perMinute: requests of one address. proxied: the address is the last one in X-Forwarded-For (only behind a proxy of your own). */
-export function backupStore({ dir, origin = '*', maxBytes = 256 * 1024, perMinute = 120, proxied = false }) {
+export function backupStore({ dir, origin = '*', maxBytes = 4 * 1024 * 1024, perMinute = 120, proxied = false }) {
   mkdirSync(dir, { recursive: true });
   const read = (id) => { try { return readFileSync(path.join(dir, id), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
   let seen = new Map(); setInterval(() => { seen = new Map(); }, 60_000).unref();

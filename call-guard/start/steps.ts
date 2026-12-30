@@ -410,7 +410,7 @@ export function createSteps(d: StepsDeps) {
       first: async () => d.locks.request(`${lockOf(await place)}:press`, { mode: 'shared' }, () => {}),
       row: async (): Promise<Recovery | null> => { const address = await place; return d.locks.request(lockOf(address), { mode: 'exclusive' }, async () => {
         const left = await look(address), was = await read(address), run = was && await went(address, was), n = run?.done.length ?? 0, row = { key: address, steps: { name, contractAddress: at.contractAddress.toLowerCase(), ...(at.privateStateId === undefined ? {} : { privateStateId: at.privateStateId }), done: n, of: run?.of ?? 0 } }; if (left) return left;
-        if (run && n >= run.of) return { ...row, outcome: 'stored', detail: 'another tab did these steps', sendAgain: false, advice: stepsAdvice(ctx, 'done', n, run.of), pressedAt: run.at };
+        if (run && n >= run.of) return { ...row, outcome: 'stored', detail: 'another tab did these steps', sendAgain: false, firstInput: true, advice: ((a) => ({ ...a, text: `${a.text} ${SAY.stepsBefore[ctx.lang]}` }))(stepsAdvice(ctx, 'done', n, run.of)) /* I682 */, pressedAt: run.at };
         return run?.going.some((g) => g.txIds) ? null : { ...row, outcome: 'busy', detail: 'the other tab is through with these steps; what was pressed here did nothing', sendAgain: true, advice: otherTabDone(ctx, false) };
       }); },
     }; },

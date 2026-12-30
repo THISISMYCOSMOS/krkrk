@@ -72,7 +72,7 @@ export async function metaRowNames(e: Env): Promise<string[]> {
 export function orderedLocks() {
   const inner = memoryLocks(); const als = new AsyncLocalStorage<string[]>();
   const violations: string[] = []; const names = new Set<string>(); let requests = 0;
-  const rank = (n: string) => n.startsWith('call-guard:') ? (n.endsWith('.call') ? -1 : n.endsWith('.go') ? 9 : 0) : n.endsWith(':all') ? 1 : n.endsWith(':index') ? 3 : 2;
+  const rank = (n: string) => n.startsWith('call-guard:') ? (n.endsWith('.call') ? -1 : n.endsWith('.go') ? 9 : 0) : n.endsWith(':all') ? 1 : n.endsWith(':wrote') ? 4 : n.endsWith(':index') ? 3 : 2;
   const locks: LockManagerLike = {
     request(name, o, cb) {
       requests++; names.add(name);

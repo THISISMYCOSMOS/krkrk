@@ -122,8 +122,6 @@ const named = (name: string, message: string) => Object.assign(new Error(`call-g
 const plain = (outputs: readonly TransferOutput[]): TransferOutput[] => outputs.map((o) => ({ kind: o.kind, type: o.type.toLowerCase().replace(/^0x/, ''), value: o.value, recipient: o.recipient.trim() }));
 /** The same recipients, tokens and amounts, in whatever order. */
 const same = (a: readonly TransferOutput[], b: readonly TransferOutput[]) => H(plain(a).map(H).sort()) === H(plain(b).map(H).sort());
-/** I371: the record of a payment that is made: it stays for good (nothing is paid twice), and is not written again. */
-export const isPaid = (privateStateId: string, x: unknown): boolean => privateStateId === PAYMENT && (x as Payment | null)?.v === 1 && (x as Payment).done !== undefined && (x as Payment).going === undefined;
 /** I399: does `all` have everything that `part` has? The payment that is made there is made here by the same transaction; the one under way there made it here, or is under way here too. */
 const covers = (all: Payment | null, part: Payment | null): boolean => all?.v === 1 && part?.v === 1 && (part.done !== undefined ? all.done === part.done : all.done !== undefined ? !sents(part).length || sents(part).some((g) => g.txIds.includes(all.done!)) : sents(part).every((g) => g.txIds.every((t) => sents(all).some((x) => x.txIds.includes(t)))));
 const bytesOf = (hex: string) => Uint8Array.from(hex.match(/../g)!, (x) => parseInt(x, 16));

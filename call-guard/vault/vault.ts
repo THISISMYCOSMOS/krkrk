@@ -37,7 +37,10 @@ try { useBuffer(superjson.deserialize({ json: '00', meta: { values: [['custom', 
 
 /** 1.1.2: the fixed meta address. Level 6.0.0 accepts it as a contract address (V1 pins this). */
 export const META = '0'.repeat(64);
-const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}`, r: (n: string) => `cg~r~${n}`, n: (n: string) => `cg~n~${n}` };
+const ROW = { canary: 'cg~canary', header: 'cg~vault', index: 'cg~index', m: (k: string) => `cg~m~${k}`, s: (a: string) => `cg~s~${a}`, r: (n: string) => `cg~r~${n}`, n: (n: string) => `cg~n~${n}`, wrote: 'cg~w' };
+/** I371: which rows of values were written last, in all tabs. n goes up by one with each. id: of this store, drawn with the first. */
+interface Wrote { id: string; n: number; last: [number, string][] }
+const WROTE_MAX = 64;
 const ANCESTRY_MAX = 16;
 
 interface IndexRow { v: 2; keys: IndexEntry[]; signing: string[] }
@@ -118,8 +121,8 @@ export interface Vault extends SigningKeyMembers {
   list(): Promise<{ entries: IndexEntry[]; unreadable: string[] }>;
   /** @internal ./start: every private state and signing key that is stored here now, each looked at once. halt: read no further. */
   held(halt?: () => boolean): Promise<Held[]>;
-  /** @internal ./start (I371): a value that is never written again, as held() or list() read it a while ago in this page; null: not known, ask meta() and get(). */
-  finished(contractAddress: string, privateStateId: string): { meta: KeyMeta; state: unknown } | null;
+  /** @internal ./start (I371): of each value (without an id: of the signing key) what held() or list() read in this page, where nothing was written to it since, in any tab; null: not known, ask meta() and get(). As of this call. */
+  known(): Promise<(contractAddress: string, privateStateId?: string) => { meta: KeyMeta; state: unknown } | null>;
   adopt(keys: KeyRef[]): Promise<void>;
   /** I242: removes a value that cannot be opened (damaged) and has no copy, so that a backup of it can come in. Without privateStateId: the contract's signing key. False: it can be read, nothing was done. */
   dropDamaged(ref: KeyRef | { contractAddress: string }): Promise<boolean>;
@@ -277,12 +280,21 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   const whole = async <T>(ask: Promise<T>): Promise<T> => { try { return await ask; } catch (e) { throw (e as Error | undefined)?.name === 'SyntaxError' ? Object.assign(new Error('call-guard vault: a stored value is not whole', { cause: e }), { name: 'PrivateStateDecryptionError', reason: 'malformed' }) : e; } };
   const readRow = <T>(r: string) => whole(metaView.get(r)) as Promise<T | null>;
   /**
-   * I371: values that are never written again once they look like this (VaultOptions.finished), as they were read last, by their row. Whoever only asks what is here (held(), list(), a backup) does not
-   * read and hash them again each time. Anything this page writes at such a row ends that, and so does FINISHED_MS: another tab can restore or clear them. forContract().get() never uses it.
+   * I371: a value as this page read it last, by its row. Whoever only asks what is here (held(), list(), a backup) asks one row, ROW.wrote, which of them were written since, and does not read and hash
+   * them all again each time. That row is written under the lock of the value and BEFORE it, and a value is remembered with the count from before its lock was asked for: so a write of another tab is either
+   * seen in the count, or was over before the value was read. READ_MS: somebody who writes past the vault is still found. forContract().get(), meta() and every write read for themselves.
    */
-  const FINISHED_MS = 300_000, finished = new Map<string, { at: number; meta: KeyMeta; state: unknown }>();
-  const writeRow = (r: string, v: unknown) => { finished.delete(r); return whole(metaView.set(r, v)); };
-  const delRow = (r: string) => { finished.delete(r); return metaView.remove(r); };
+  const READ_MS = 300_000, recent = new Map<string, { at: number; id: string; n: number; meta: KeyMeta; state: unknown }>();
+  const wrote = (row: string) => locks.request(L('wrote'), { mode: 'exclusive' }, async () => { const w = await readRow<Wrote>(ROW.wrote).catch((e) => { if (!isDamaged(e)) throw e; return null; }), n = (w?.n ?? 0) + 1; await whole(metaView.set(ROW.wrote, { id: w?.id ?? globalThis.crypto.randomUUID(), n, last: [...(w?.last ?? []).filter(([, r]) => r !== row), [n, row] as [number, string]].slice(-WROTE_MAX) } satisfies Wrote)); });
+  const isValue = (r: string) => r.startsWith('cg~m~') || r.startsWith('cg~s~');
+  /** told: the mark that came before this row, under the same lock, was already counted. */
+  const writeRow = async (r: string, v: unknown, told = false) => { recent.delete(r); if (!told && isValue(r)) await wrote(r); return whole(metaView.set(r, v)); };
+  const delRow = async (r: string) => { recent.delete(r); if (isValue(r)) await wrote(r); return metaView.remove(r); };
+  /** What was written until now, and of a value whether what this page knows of it still stands. */
+  const sinceNow = async () => {
+    const w = await readRow<Wrote>(ROW.wrote).catch((e) => { if (!isDamaged(e)) throw e; return null; }), id = w?.id ?? '', n = w?.n ?? 0, first = w && w.last.length >= WROTE_MAX ? w.last[0][0] : 0;
+    return { id, n, still: (row: string) => { const x = recent.get(row); return x && x.id === id && x.n <= n && x.n + 1 >= first && performance.now() - x.at < READ_MS && !w?.last.some(([m, r]) => r === row && m > x.n) ? x : undefined; } };
+  };
   /** I283: a header of another number than ours was written by a version that knows more: nothing is read on, and nothing written. */
   const readHeader = async (): Promise<VaultHeader | null> => {
     const h = await readRow<VaultHeader>(ROW.header).catch((e) => ofCopy<VaultHeader>(ROW.header, e, null).then((is) => { torn = true; return is; })); if (h && h.v !== 2) throw new VaultOutdatedError('another version of call-guard has written this store'); if (h && h.form !== 'cg2') throw new VaultOlderError(); ours = h ? lies : undefined; return h;
@@ -492,10 +504,10 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     let outside = false;
     if (m && m.next) {
       const base = isProv(m) ? ABSENT : m.stateHash;
-      if (h === m.next.meta.stateHash) { const fin = m.next.meta; await writeRow(slot.metaRow, fin); return { meta: fin, state: s }; }
+      if (h === m.next.meta.stateHash) { const fin = m.next.meta; await writeRow(slot.metaRow, fin, true); return { meta: fin, state: s }; }
       if (h === base) {
         if (isProv(m)) { await delRow(slot.metaRow); return { meta: null, state: s }; }
-        const b = strip(m); await writeRow(slot.metaRow, b); return { meta: b, state: s };
+        const b = strip(m); await writeRow(slot.metaRow, b, true); return { meta: b, state: s };
       }
       outside = how === 'access'; m = isProv(m) ? null : strip(m);
       if (!m) await delRow(slot.metaRow);
@@ -633,7 +645,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       throw e;
     }
     if (next.stateHash === OPAQUE) next = { ...next, opaqueHash: oddHash(await slot.read()) };
-    await writeRow(slot.metaRow, next);                                                      // ⑤
+    await writeRow(slot.metaRow, next, true);                                                // ⑤
     return next;
   };
   /** V-I20: a value that no journal, backup or copy can hold is not taken. Where the call that led to it may have landed (landed), it is: the ledger would be ahead of this device otherwise. */
@@ -653,9 +665,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     });
   };
 
-  const over_ = (slot: Slot) => { const x = finished.get(slot.metaRow); if (x && performance.now() - x.at < FINISHED_MS) return x; if (x) finished.delete(slot.metaRow); return undefined; };
-  /** settle(), and a value that is finished is remembered. */
-  const seen_ = async (slot: Slot) => { const r = await settle(slot); if (slot.at && opts.finished && r.meta && !r.meta.next && r.state !== null && opts.finished(slot.at.privateStateId, r.state)) finished.set(slot.metaRow, { at: performance.now(), meta: r.meta, state: r.state }); return r; };
+  type Since = Awaited<ReturnType<typeof sinceNow>>;
+  /** settle(), and what it read is remembered (I371). The caller asked sinceNow() before the lock of the slot. */
+  const seen_ = async (slot: Slot, w: Since) => { const r = await settle(slot); if (r.meta && !r.meta.next && r.state !== undefined) recent.set(slot.metaRow, { at: performance.now(), id: w.id, n: w.n, meta: r.meta, state: r.state }); return r; };
   /** Tombstone every slot (all-exclusive held): next marks, one Level clear, then the metas (V-I1 at every cut). */
   const tombstoneAll = async (slots: Slot[], clear: () => Promise<void>) => {
     const marks: [Slot, KeyMeta][] = [];
@@ -667,7 +679,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       marks.push([slot, nx]);
     }
     try { await clear(); } catch (e) { for (const [slot] of marks) await settle(slot).catch(() => {}); throw e; }
-    for (const [slot, nx] of marks) { await writeRow(slot.metaRow, nx); if (copies) await putCopy(slot, nx, null, null); }
+    for (const [slot, nx] of marks) { await writeRow(slot.metaRow, nx, true); if (copies) await putCopy(slot, nx, null, null); }
   };
   const contractSlots = (idx: IndexRow, addr: string) => idx.keys.filter((e) => e.contractAddress === addr).map((e) => stateSlot(e.contractAddress, e.privateStateId));
   const lineOf = (key: string, m: KeyMeta) => `${key}:${m.lineage}:${m.generation}:${m.stateHash}`;
@@ -773,8 +785,8 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
   } : {
     signingKeyMeta: async (a) => { const slot = signingSlot(addrOf(a)); return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; }); },
     listSigningKeys: () => allShared(async () => {
-      const out: string[] = [];
-      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); try { if ((await keyLock(slot.lock, () => settle(slot))).meta === null) continue; } catch (x) { if (!isDamaged(x)) throw x; /* named all the same, signingKeyMeta() says why */ } out.push(a); }
+      const out: string[] = [], w = await sinceNow();
+      for (const a of (await readIndex()).signing) { const slot = signingSlot(a); try { if (!w.still(slot.metaRow) && (await keyLock(slot.lock, () => seen_(slot, w))).meta === null) continue; } catch (x) { if (!isDamaged(x)) throw x; /* named all the same, signingKeyMeta() says why */ } out.push(a); }
       return out;
     }),
     importSigningKeyRecord: (a, key, point, expect, mode) => importInto(signingSlot(addrOf(a)), key, point, expect, mode, 'importSigningKeyRecord'),
@@ -952,20 +964,20 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const slot = stateSlot(addrOf(contractAddress), privateStateId);
       return withKey(slot, async () => { const { meta } = await settle(slot); return meta ? { ...meta, key: slot.key } : null; });
     },
-    finished: (contractAddress, privateStateId) => { const x = over_(stateSlot(addrOf(contractAddress), privateStateId)); return x ? { meta: x.meta, state: asPressed(x.state) } : null; },
+    known: async () => { const w = await sinceNow(); return (address, id) => { const x = w.still((id === undefined ? signingSlot(addrOf(address)) : stateSlot(addrOf(address), id)).metaRow); return x ? { meta: x.meta, state: asPressed(x.state) } : null; }; },
     list: () => allShared(async () => {
-      const idx = await readIndex(); const entries: IndexEntry[] = []; const unreadable: string[] = [];
+      const w = await sinceNow(), idx = await readIndex(); const entries: IndexEntry[] = []; const unreadable: string[] = [];
       for (const e of idx.keys) {
         const slot = stateSlot(e.contractAddress, e.privateStateId);
-        try { if (over_(slot) || (await keyLock(slot.lock, () => seen_(slot))).meta) entries.push(e); } catch (x) { if (!isDamaged(x)) throw x; unreadable.push(e.key); } // (I332: only what was read and is damaged)
+        try { if (w.still(slot.metaRow) || (await keyLock(slot.lock, () => seen_(slot, w))).meta) entries.push(e); } catch (x) { if (!isDamaged(x)) throw x; unreadable.push(e.key); } // (I332: only what was read and is damaged)
       }
       return { entries, unreadable };
     }),
     held: (halt) => allShared(async () => {
-      const idx = await readIndex(), out: Held[] = [];
+      const w = await sinceNow(), idx = await readIndex(), out: Held[] = [];
       for (const [slot, address] of [...idx.keys.map((e) => [stateSlot(e.contractAddress, e.privateStateId), e.contractAddress] as const), ...(signingMode === 'include' ? idx.signing.map((a) => [signingSlot(a), a] as const) : [])]) {
         if (halt?.()) throw new Error('call-guard vault: stopped');
-        const m = over_(slot)?.meta ?? await keyLock(slot.lock, () => seen_(slot)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
+        const m = w.still(slot.metaRow)?.meta ?? await keyLock(slot.lock, () => seen_(slot, w)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
       }
       return out;
     }),
