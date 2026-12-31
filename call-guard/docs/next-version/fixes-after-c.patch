@@ -1,0 +1,987 @@
+diff --git a/call-guard/docs/CHANGES.md b/call-guard/docs/CHANGES.md
+index e61f547..9a94f9c 100644
+--- a/call-guard/docs/CHANGES.md
++++ b/call-guard/docs/CHANGES.md
+@@ -2,6 +2,17 @@
+ 
+ > 처음이면 [README](../README.md)부터. 이 기록에서 "README"는 문서를 나누기 전의 README예요. 그 내용은 지금 [REFERENCE](REFERENCE.md)·[TOOLS](TOOLS.md)·[EVIDENCE](EVIDENCE.md)·[LIMITS](LIMITS.md)·[TRY](TRY.md)에 있어요.
+ 
++## 다음 판 (아직 안 냈어요)
++
++`docs/fixes/k1-next.md`에 있어요. **바뀐 동작:**
++
++- 다른 탭의 요청이 가는 사이에 복구를 눌러도, 끝나면 `onChange`가 와서 보내기 버튼이 돌아와요(I890). `guard.watch().check({ tell: true })`가 새로 생겼어요.
++- 같은 결제가 두 번째로 안 들어간 것도 말해요(I892). 함께 멈춘 요청은 저마다 백업을 보라고 말해요(I891).
++- `guard.open()`이 앞 요청의 소식을 전했으면 그다음 누름은 나가요(I893).
++- 끊긴 `rebaseNetwork()`는 같은 보관 파일로 이어서 끝나요(I894).
++- `flow.resume()`은 적어 두지 않은 거절된 항목을 보고 스스로 보내지 않아요(I895).
++- `erase` 방법을 쓰는 앱은 새 방법으로 바꾸세요. 예전 것은 끊기면 옛 값이 백업에 남아요(I896).
++
+ ## 0.2.0 (2026-12-27 고정 후보)
+ 
+ **0.2.0이 처음 나가는 판이에요.** 0.1.x는 공개한 적이 없어서, 그 판들이 적은 데이터와 백업을 읽는 길을 모두 뺐어요(I283). 0.1.x로 시험하던 기기에서는 앱이 시작하지 않고 예전 판의 데이터가 있다고 말해요. "확인"(`setAside`)을 한 번 누르면 새로 시작하고 옛 데이터는 그대로 있어요(I331). 모르는 형식을 만나면 아무것도 쓰거나 보내지 않아요.
+diff --git a/call-guard/docs/INVARIANTS.md b/call-guard/docs/INVARIANTS.md
+index b15a503..eb12519 100644
+--- a/call-guard/docs/INVARIANTS.md
++++ b/call-guard/docs/INVARIANTS.md
+@@ -575,6 +575,14 @@
+ | I886 | 이 기기에서 저장까지 끝난 바로 그 요청은 백업에서 다시 가져오지 않아요. 새것이 없으면 "복구했어요"라고 하지 않아요 **(새로, 0.2.0)** |
+ | I887 | 거절됐다던 요청이 들어갔으면, 그 표시를 누가 먼저 치웠든 같은 요청을 누른 사람에게 그렇게 말해요 **(새로, 0.2.0)** |
+ | I889 | 다른 탭의 배포가 들어갔다고 말한 화면은 같은 배포를 다시 누르라고 하지 않아요 **(새로, 0.2.0)** |
++| I890 | 화면이 "확인하고 있어요"라고 들었으면, 누가 그것을 찾았든 끝났을 때도 들어요 **(새로, 다음 판)** |
++| I891 | 함께 누른 요청이 모두 멈췄고 백업이 담았을 수 있으면, 저마다 그렇게 말해요 **(새로, 다음 판)** |
++| I892 | 같은 결제를 다시 눌러 또 안 들어갔으면, 같은 문장이라도 다시 말해요 **(새로, 다음 판)** |
++| I893 | `open()`이 전한 앞 요청의 소식은 들은 것이에요. 그다음 누름은 나가요 **(새로, 다음 판)** |
++| I894 | 끊긴 `rebaseNetwork()`는 같은 보관 파일로 이어서 끝나요 **(새로, 다음 판)** |
++| I895 | flow는 적어 두지 않은 거절된 항목을 보고 스스로 다시 보내지 않아요 **(새로, 다음 판)** |
++| I896 | `erase` 방법은 끊겨도 다시 부르면 백업에서까지 지워요 **(새로, 다음 판)** |
++| I897 | 앱이 `cg.vault`에 넣은 것은 다음 요청을 기다리지 않고 백업에 들어가요 **(새로, 다음 판)** |
+ 
+ ---
+ 
+@@ -4656,3 +4664,51 @@ I51–I53의 변이 62개(B1–B62)는 `test/start.backup.mutants.ts`에 있어
+ - **형식:** 다른 탭 때문에 막힌 `deploy()`를 기다리는 동안, 같은 배포의 항목이 `stored`로 정리되면 그 줄만 말하고 `previous-done`은 말하지 않아요. 지갑이 거절했다던 항목이 나중에 들어간 때도 같아요.
+ - **왜:** 거절됐다던 배포는 "열린 것"에서 빠져 있어서, 들어갔다고 말하고도 "끝났으니 필요하면 다시 눌러 주세요"라고 함께 말했어요. 그 말대로 누르면 계약이 하나 더 생길 수 있어요.
+ - **지키는 곳:** `start/index.ts` `waitForDeploy`. **검사:** 이야기 F889(무작위 씨앗 420097); 변이 ID1.
++
++### I890. "확인하는 중"을 들은 화면은 끝도 들어요 (새로, 다음 판)
++
++- **형식:** 지켜보기(`watch`)가 아닌 것이 `pending`·`offline`·`busy`인 줄을 화면에 주면(복구, `takeOver()`, `recover()`, 막힌 배포의 기다림, 결제의 줄), 그 지켜보기는 곧 한 번 다시 보고 결과가 앞서 말한 것과 같아도 말해요: `watch.check({ tell: true })`.
++- **왜:** 지켜보기는 저번에 말한 것과 다를 때만 말해요. 다른 탭의 요청이 가는 사이에 복구를 누르면 복구가 "확인하고 있어요"라고 했고, 지켜보기는 앞에도 뒤에도 "없음"이라 가만히 있었어요. 보내기 버튼이 새로 고칠 때까지 꺼져 있었어요.
++- **지키는 곳:** `src/guard.ts` `watch`, `start/index.ts` `followed`, `start/deploy.ts` `again`, `start/transfer.ts` `settleAll`. **검사:** `follow.unit.ts`, `told.unit.ts` I890, 이야기 F890(심판 `story.ts` `finish`가 버튼을 봐요); 변이 KK1–KK5, KK12.
++
++### I891. 함께 멈춘 요청은 저마다 백업을 보라고 말해요 (새로, 다음 판)
++
++- **형식:** 봉투를 쓰기 시작한 뒤에 멈춘 요청(I367)의 표시는 `hold()`가 던진 그 오류에 붙어요. 자리 이름이 같은(`''`) 다른 요청이 먼저 끝나도 없어지지 않아요.
++- **왜:** 배포, 결제, 단계, 키 교체, 비공개 상태 없는 호출은 표시 하나를 함께 썼어요. 둘을 함께 누르면 한쪽만 "그사이 다른 기기에서 백업을 열었으면 거기를 먼저 보세요"라고 했어요.
++- **지키는 곳:** `start/backup.ts` `hold`·`beside`. **검사:** `stress.back.unit.ts` I891; 변이 KK6.
++
++### I892. 두 번째로 안 들어간 결제도 말해요 (새로, 다음 판)
++
++- **형식:** `onChange`가 "이미 들었다"고 보는 줄은 자리, 문장, 그리고 누른 시각(`pressedAt`)이 모두 같은 줄이에요.
++- **왜:** 자리와 문장만 견줘서, `recovered`에서 "결제되지 않았어요"를 읽은 화면이 같은 결제를 다시 눌러 또 안 들어갔을 때 아무 말도 하지 않았어요.
++- **지키는 곳:** `start/index.ts` `alike`. **검사:** `transfer.unit.ts` I892; 변이 KK7.
++
++### I893. `open()`이 전한 소식은 들은 것이에요 (새로, 다음 판)
++
++- **형식:** `open()`이 앞 요청의 `stored`를 `PendingCallError.settled`나 `earlier`로 전하면, 그 요청은 이 페이지에서 전해진 것이에요(`callTx`와 같아요). `phase: 'submitted'`(옮겨 적기)는 사람에게 전한 것이 아니에요.
++- **왜:** `open()`은 소식을 전하고도 전했다고 적지 않아서, 같은 요청이 새로 고칠 때까지 누를 때마다 막혔어요.
++- **지키는 곳:** `src/guard.ts` `open`. **검사:** `told.unit.ts` I893; 변이 KK8, KK9.
++
++### I894. 끊긴 `rebaseNetwork()`는 이어서 끝나요 (새로, 다음 판)
++
++- **형식:** 보관한 뒤 바뀐 것이 없다는 말은 "지금 값이 남아 있는 상태는 모두 보관 파일에 그대로 있다"예요. 이미 지워진 것은 바뀐 것으로 보지 않아요. 보관한 줄 목록이 없는 예전 기록은 전처럼 요약만 견줘요.
++- **왜:** 상태를 지우고 새 네트워크를 적기 전에 페이지가 닫히면, 제 손으로 지운 것을 두고 "보관한 뒤에 바뀌었어요"라고 하며 빈 보관 파일을 하나 더 만들게 했어요.
++- **지키는 곳:** `vault/vault.ts` `archive`·`rebaseNetwork`. **검사:** `vault.unit.ts` I894(쓰기마다 끊음), V-I15; 변이 KK10, KK11.
++
++### I895. flow는 제 것인지 모르는 거절을 보고 보내지 않아요 (새로, 다음 판)
++
++- **형식:** `resume()`이 본 줄이 `refused-until-ttl`이고 그 항목이 의도의 `entryId`도 `refusedIds`도 아니면 "이 의도의 항목 없음"이에요: `sent: 'maybe'`면 사람이 정해요.
++- **왜:** 첫 보내기 도중에 끊긴 의도가 남의 거절된 항목을 제 것으로 읽고, 누르지 않았는데 다시 보냈어요.
++- **지키는 곳:** `flow/run.ts` `check`. **검사:** `flow.run.ts` I895; 변이 KK13(`flow.mutants.ts`).
++
++### I896. 지우는 방법은 다시 부를 수 있어요 (새로, 다음 판)
++
++- **형식:** START-DETAILS의 `erase`는 이미 지워진 데이터에도 끝까지 가요: 덮고, 지우고, 백업을 새로 써요. `ok`가 온 뒤에야 다 지운 것이에요.
++- **왜:** 지운 뒤 백업을 쓰기 전에 끊기면, 다시 불러도 "이미 없음"이라 바로 돌아왔고 옛 값이 백업에 남았어요.
++- **지키는 곳:** `docs/START-DETAILS.md`, `docs/START-DETAILS.en.md`. **검사:** `recipes.unit.ts` erase(닫힘, 저장소 꺼짐, `remove()`만 부른 뒤).
++
++### I897. 앱이 스스로 넣은 비밀도 바로 백업해요 (새로, 다음 판)
++
++- **형식:** 앱이 `cg.vault`나 `cg.providers.privateStateProvider`로 상태나 서명 키를 넣으면(`create`, `update`, `set`, 가져오기), 자동 백업이 켜져 있는 한 요청이 없어도 백업을 다시 써요. 넣기는 백업을 기다리지 않고 끝나요. 못 썼으면 `onBackup`이 말해요.
++- **왜:** 백업은 요청과 참여 뒤에만 다시 봤어요. 비밀을 만들어 공개 값만 남에게 건네는 앱에서는, 다음 요청 전에 기기를 잃으면 비밀이 없어졌고 그 전에 아무 말도 없었어요.
++- **지키는 곳:** `vault/vault.ts` `forApp`의 `wrote`, `start/index.ts` `appWrote`. **검사:** `appwrote.unit.ts`; 변이 KL1–KL4.
+diff --git a/call-guard/docs/REFERENCE.en.md b/call-guard/docs/REFERENCE.en.md
+index 66a65d2..08a5871 100644
+--- a/call-guard/docs/REFERENCE.en.md
++++ b/call-guard/docs/REFERENCE.en.md
+@@ -256,7 +256,7 @@ Additions only; the API above is unchanged. At the time it was checked with the
+ 
+ - **`callTx` settles a leftover first.** If the slot of this private state holds an earlier call's entry, `callTx` settles it once exactly as `reconcile()` would (same lock, same decision table and runtime checks, one `settled` event). If that settles it away (`stored` / `dropped`, entry not `kept`), the new call goes on, built on the saved state, and carries the earlier call's result as `earlier` (R5 below). Otherwise it throws `PendingCallError` with `e.settled`: the same record `reconcile()` returns (with `storedHash` for `conflict` / `undecidable`, so `resolve()` can be called from it). A dead owner's reservation is no longer removed silently. `open()` follows the same slot rules. Calling `reconcile()` at start-up is still recommended (it covers other private states).
+ - **`reconcile({ deadlineMs, signal })`** never holds start-up past the deadline or the abort: entries not looked at by then are `offline` (nothing read or written; since the G fixes `journal: 'unknown'`, `reason: 'not-looked-at'`); the entry being settled at that moment is `busy` (journal `unknown`) and finishes under its lock in the background, with its own `settled` event (I570: `stored` for a landing that was told before, `busy` with journal `unknown` when it is gone or held elsewhere by then). If the journal itself does not list in time, it throws (nothing settled). **`wait: false` (I300)**: one look at each entry. What was sent again (I47) is not waited for: it is `pending` (`reason: 'resent'`), the next entry has its turn, and `watch()` looks every 3 s from then on.
+-- **`guard.watch({ onChange, onError, minMs, maxMs, offlineMs, deadlineMs, signal, target })`** calls `reconcile()` again by itself and decides nothing of its own: `pending` at its `retryAfterMs`, `offline` / `busy` after `offlineMs` (15 s), a person's outcomes (`conflict`, `undecidable`, `foreign`, `unreadable`) after `maxMs` (60 s), every delay within [`minMs` (1 s), `maxMs`]. With nothing open it idles until `callTx` leaves an entry behind (`CallNotStoredError`, `PendingCallError` with `settled`: by that result), until `callTx` is refused because another call, `reconcile` or process holds the private state (`PendingCallError` without `settled`: after `offlineMs`), until a `reconcile()` the app calls itself (portable `importBackup`'s, a start-up one) shows an entry still open (by the same rules as after a pass), until the browser comes back online / visible, or until another tab brought an entry of the same journal to its end (I306, the journal's `onRemoved`). No wake-up asks sooner than `minMs`, and wake-ups only move the next pass earlier, so repeated ones still give one pass per delay. `open()` alone does not wake it (call `reconcile()` after it, as portable does, or `check()`). Returns `{ stop(), check() }`.
++- **`guard.watch({ onChange, onError, minMs, maxMs, offlineMs, deadlineMs, signal, target })`** calls `reconcile()` again by itself and decides nothing of its own: `pending` at its `retryAfterMs`, `offline` / `busy` after `offlineMs` (15 s), a person's outcomes (`conflict`, `undecidable`, `foreign`, `unreadable`) after `maxMs` (60 s), every delay within [`minMs` (1 s), `maxMs`]. With nothing open it idles until `callTx` leaves an entry behind (`CallNotStoredError`, `PendingCallError` with `settled`: by that result), until `callTx` is refused because another call, `reconcile` or process holds the private state (`PendingCallError` without `settled`: after `offlineMs`), until a `reconcile()` the app calls itself (portable `importBackup`'s, a start-up one) shows an entry still open (by the same rules as after a pass), until the browser comes back online / visible, or until another tab brought an entry of the same journal to its end (I306, the journal's `onRemoved`). Woken by `callTx` or a `reconcile()` it asks no sooner than `minMs`, and wake-ups only move the next pass earlier, so repeated ones still give one pass per delay. When the browser is back online or visible, or another tab brought an entry to its end, it looks at once and does not wait for `minMs`; when that happens again and again it can ask more often than `minMs` (one pass at a time). `open()` alone does not wake it (call `reconcile()` after it, as portable does, or `check()`). Returns `{ stop(), check() }`. `check({ tell: true })` tells the answer even when it is the same as the last one told.
+ - **`guard.wrap(deployed, { privateStateId })`** guards the handle `findDeployedContract` / `deployContract` returned: `wrapped.callTx.vote(a, b)` runs `guard.callTx({ compiledContract, contractAddress, privateStateId, circuitId: 'vote', args: [a, b] })`. Call sites stay as they are. A handle of another ledger era is refused; pass `circuitIds` to keep the handle's unchecked-circuit refusal (G fixes). A transaction context (several calls in one tx) is refused with `NotSentError`.
+ - **`CallResult`** (the value of `callTx` and wrapped calls) now also has `result` (the circuit's return value), `private: { result, nextPrivateState }` (a copy of the stored state) and `public` (the SDK's public call data from building, plus `txId`, `status`, `blockHeight`). Not the finalized-tx fields call-guard does not read (`txHash`, identifiers, the tx itself).
+ - **`beforeSubmit` event**: sent once per call after the entry is durably `submitting` (tx ids and TTL journaled and read back) and right before the bytes go to the node's `submitTx`. Not awaited: a handler cannot hold the submit back. Named and placed like midnight-js #1746's `beforeSubmit` hook.
+diff --git a/call-guard/docs/REFERENCE.md b/call-guard/docs/REFERENCE.md
+index 80d9bfa..28f6204 100644
+--- a/call-guard/docs/REFERENCE.md
++++ b/call-guard/docs/REFERENCE.md
+@@ -349,7 +349,7 @@ B 묶음(`3d364e0`, 0.1.1-rc1)에서 더한 것이에요. 그때 시험은 가
+ 
+ - **`callTx`가 남은 앞 호출을 먼저 정리해요(B1).** 같은 비공개 상태의 자리에 앞 호출의 항목이 남아 있으면, `callTx`는 그 항목을 `reconcile()`과 **똑같이** 한 번 정리해요: 같은 잠금, 같은 판정표, 같은 실행 중 검사, `settled` 사건 하나. `stored`·`dropped`로 정리되고 항목이 남지 않았으면(`journal`이 `kept`가 아니면) 자리를 잡고 새 호출을 이어가요(앞 호출이 착지했으면 그 상태 위에서 새 호출을 만들어요. 그 앞 호출의 결과는 새 호출의 `earlier`에 실려요, 아래 R5). 아니면(`pending`·`offline`·`conflict`·`undecidable`·`busy` 등, 또는 정리했지만 항목이 남음) `PendingCallError`이고, `e.settled`가 그 정리 결과예요. `conflict`·`undecidable`이면 `e.settled.entry.id`와 `e.settled.storedHash`를 `resolve()`에 넘길 수 있어요. 죽은 주인의 예약도 이제 `settled` 사건을 내고 지워요. 그래서 시작 때 `reconcile()`을 빼먹어도 잃지는 않지만, 시작 때 `reconcile()`은 그대로 권해요(다른 비공개 상태의 항목은 `callTx`가 보지 않아요). `open()`도 같은 자리 규칙이에요.
+ - **`reconcile({ deadlineMs, signal })`(B1).** 앱 시작을 붙잡지 않으려면 마감(밀리초)이나 `AbortSignal`을 줘요. 그때까지 보지 못한 항목은 `offline`(`detail`이 `not looked at: …`, `reason: 'not-looked-at'`, 읽기·쓰기 없음)이고 `journal`은 `'unknown'`이에요(G 고침, I40: 안 봤으니 남았다고 말하지 않아요. 그 사이 다른 탭이 정리했을 수 있어요). 그리고 그 순간 정리 중이던 항목은 `busy`(`journal: 'unknown'`)예요. 그 정리는 잠금 안에서 끝까지 가서, 끝날 때 자기 `settled` 사건을 내요(I570: 전에 말한 착지면 `stored`, 그사이 없어졌거나 다른 쪽이 잡고 있으면 `busy`, `journal: 'unknown'`). 일지 목록 자체를 마감 안에 못 읽으면 던져요(아무것도 정리 안 함). `deadlineMs`는 0 이상의 유한한 수여야 해요. **`wait: false`(I300)**: 항목마다 한 번만 봐요. 같은 거래를 다시 보냈으면(I47) 블록을 기다리지 않고 `pending`(`reason: 'resent'`)으로 두고 다음 항목으로 가요. 그 뒤는 `watch()`가 3초마다 봐요.
+-- **`guard.watch(opts)`(B1).** `reconcile()`을 알아서 다시 불러요. 판정은 따로 하지 않아요. `pending`은 `retryAfterMs` 뒤, `offline`·`busy`·항목이 남은 정리는 `offlineMs`(기본 15초) 뒤, 사람 몫(`conflict`·`undecidable`·`foreign`·`unreadable`)은 `maxMs`(기본 60초) 뒤에 다시 봐요. 모든 간격은 [`minMs`(기본 1초), `maxMs`] 안이에요. 열린 항목이 없으면 쉬다가, `callTx`가 항목을 남기면(`CallNotStoredError`, `settled` 있는 `PendingCallError`: 그 결과대로), 다른 호출·`reconcile`·프로세스가 그 비공개 상태를 쥐고 있어 `callTx`가 거절되면(`settled` 없는 `PendingCallError`: `offlineMs` 뒤), 앱이 직접 부른 `reconcile()`(portable `importBackup`의 것, 시작 때의 것)이 열린 항목을 보이면(회차 뒤와 같은 규칙으로) 깨어나요. 어느 깨우기도 `minMs`보다 이르게 묻지 않고 다음 회차를 앞당기기만 해서, 거듭 깨워도 간격마다 한 번이에요. `open()`만으로는 깨지 않아요(portable처럼 `open()` 뒤 `reconcile()`을 부르거나 `check()`). 브라우저에서는 `online`·`visibilitychange`에도 깨어나고(`target`으로 바꿀 수 있음), 다른 탭이 같은 일지의 항목을 끝내 지우면 바로 깨어나요(I306, 일지의 `onRemoved`). 옵션: `onChange(results)`(결과의 키·id·결과·`journal`이 바뀔 때만, 첫 회는 늘), `onError(err)`(던진 회차, `offlineMs` 뒤 다시. `InvariantError`면 그 회차 결과 `err.results`가 먼저 `onChange`로 가요. 기한 뒤 백그라운드 정리의 `InvariantError`도 여기로 와요), `deadlineMs`(회차마다 `reconcile`에 넘김, 기본 20초), `signal`. 돌려주는 `{ stop(), check() }`로 멈추거나 바로 한 번 돌려요.
++- **`guard.watch(opts)`(B1).** `reconcile()`을 알아서 다시 불러요. 판정은 따로 하지 않아요. `pending`은 `retryAfterMs` 뒤, `offline`·`busy`·항목이 남은 정리는 `offlineMs`(기본 15초) 뒤, 사람 몫(`conflict`·`undecidable`·`foreign`·`unreadable`)은 `maxMs`(기본 60초) 뒤에 다시 봐요. 모든 간격은 [`minMs`(기본 1초), `maxMs`] 안이에요. 열린 항목이 없으면 쉬다가, `callTx`가 항목을 남기면(`CallNotStoredError`, `settled` 있는 `PendingCallError`: 그 결과대로), 다른 호출·`reconcile`·프로세스가 그 비공개 상태를 쥐고 있어 `callTx`가 거절되면(`settled` 없는 `PendingCallError`: `offlineMs` 뒤), 앱이 직접 부른 `reconcile()`(portable `importBackup`의 것, 시작 때의 것)이 열린 항목을 보이면(회차 뒤와 같은 규칙으로) 깨어나요. `callTx`나 `reconcile()`이 깨우면 `minMs`보다 이르게 묻지 않고 다음 회차를 앞당기기만 해서, 거듭 깨워도 간격마다 한 번이에요. 브라우저가 다시 연결되거나 보일 때, 다른 탭이 끝냈을 때는 `minMs`를 기다리지 않고 바로 봐요. 그런 일이 거듭되면 `minMs`보다 자주 물을 수 있어요(한 번에 한 회차씩). `open()`만으로는 깨지 않아요(portable처럼 `open()` 뒤 `reconcile()`을 부르거나 `check()`). 브라우저에서는 `online`·`visibilitychange`에도 깨어나고(`target`으로 바꿀 수 있음), 다른 탭이 같은 일지의 항목을 끝내 지우면 바로 깨어나요(I306, 일지의 `onRemoved`). 옵션: `onChange(results)`(결과의 키·id·결과·`journal`이 바뀔 때만, 첫 회는 늘), `onError(err)`(던진 회차, `offlineMs` 뒤 다시. `InvariantError`면 그 회차 결과 `err.results`가 먼저 `onChange`로 가요. 기한 뒤 백그라운드 정리의 `InvariantError`도 여기로 와요), `deadlineMs`(회차마다 `reconcile`에 넘김, 기본 20초), `signal`. 돌려주는 `{ stop(), check() }`로 멈추거나 바로 한 번 돌려요. `check({ tell: true })`는 앞서 말한 것과 같아도 다시 말해요.
+   ```ts
+   const w = guard.watch({ onChange: (rs) => render(rs) }); // 앱 시작 때 한 번. 화면은 rs의 outcome으로 그려요
+   // 끝낼 때: w.stop()
+diff --git a/call-guard/docs/START-DETAILS.en.md b/call-guard/docs/START-DETAILS.en.md
+index 583e8b0..9cfcaf2 100644
+--- a/call-guard/docs/START-DETAILS.en.md
++++ b/call-guard/docs/START-DETAILS.en.md
+@@ -364,7 +364,7 @@ function callsIn(tx) {                             // the tx that balanceTx was
+ 
+ ### What the app does after a request
+ 
+-For an app that has to look up or note something from a transaction that succeeded (the Merkle index of a coin it received, a "my history" list). A success comes in four places: `r.result` of the press, `r.earlier` of the request before, the rows of `onChange`, and the rows of `cg.recovered` after opening again. All four have `txId` (a row only when it landed and was saved; one with `landed-but-changed` has none). Bring them together in one function.
++For an app that has to look up or note something from a transaction that succeeded (the Merkle index of a coin it received, a "my history" list). A success comes in four places: `r.result` of the press, `r.earlier` of the request before, the rows of `onChange`, and the rows of `cg.recovered` after opening again. All four have `txId`. **On a row it says that the transaction is on the chain, not that its data was saved here:** rows with `landed-but-changed` and `double-landing` have it too. A row whose data was saved has `outcome` `'stored'`. Bring them together in one function.
+ 
+ ```ts
+ // recipe: after-success
+@@ -403,13 +403,15 @@ for (const { contractAddress, privateStateId } of (await cg.vault.list()).entrie
+ async function erase(contractAddress, privateStateId) {
+   await cg.forgetPutAside({ contractAddress, privateStateId });  // values put aside when the person chose one of two sides, or pressed "OK"
+   const states = cg.vault.forContract(contractAddress);
+-  if (await states.get(privateStateId) === null) return;
++  await states.get(privateStateId);  // it can be written over only after it was read. Goes on to the end also when it is removed already (null)
+   await states.set(privateStateId, { erased: true });  // this is now the value that is kept for bringing back
+   await states.remove(privateStateId);
+   return cg.setUpBackup({ showCode, ask, saveFile });  // writes the backup anew, so that it is not in there either
+ }
+ ```
+ 
++**It is erased only once `ok` has come.** When the page closed before that, or `ok: false` came, the old value is still in the backup and does not leave it by itself. Call the same again, as often as you like. Before you begin, note "erasing" in your app, and take the note away when `ok` comes; if it is there at the next start, call it again. Call it only for data this device had.
++
+ `cg.forgetPutAside()` drops the side that was not chosen when the data of two devices had parted, and what a request made that was closed with `acknowledge()`. Up to four such values for each private state stay on this device, to be tried when the contract refuses a request. The data that is stored now is not touched. It cannot be taken back (I752).
+ 
+ **What this does not erase:** backup files downloaded before, what other devices hold, the record of a request that is not finished. When the browser and the disk write over the place it was in is not up to an app. To delete the whole backup in your app's store call `cg.forgetBackup()`.
+diff --git a/call-guard/docs/START-DETAILS.md b/call-guard/docs/START-DETAILS.md
+index 1e923d2..bda38ef 100644
+--- a/call-guard/docs/START-DETAILS.md
++++ b/call-guard/docs/START-DETAILS.md
+@@ -364,7 +364,7 @@ function callsIn(tx) {                             // balanceTx가 받은 tx
+ 
+ ### 요청이 끝난 뒤에 앱이 할 일
+ 
+-성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요(줄에는 들어가서 저장까지 된 것만. `landed-but-changed`의 줄에는 없어요). 한 함수에 모으세요.
++성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요. **줄의 `txId`는 체인에 들어갔다는 뜻이지 이 기기에 저장됐다는 뜻은 아니에요:** `landed-but-changed`와 `double-landing`의 줄에도 있어요. 저장까지 된 줄은 `outcome`이 `'stored'`예요. 한 함수에 모으세요.
+ 
+ ```ts
+ // recipe: after-success
+@@ -403,13 +403,15 @@ for (const { contractAddress, privateStateId } of (await cg.vault.list()).entrie
+ async function erase(contractAddress, privateStateId) {
+   await cg.forgetPutAside({ contractAddress, privateStateId });  // 사람이 두 쪽 가운데 하나를 골랐거나 "확인"을 눌렀을 때 옆에 치워 둔 값
+   const states = cg.vault.forContract(contractAddress);
+-  if (await states.get(privateStateId) === null) return;
++  await states.get(privateStateId);  // 읽은 뒤에만 덮을 수 있어요. 이미 지워져 있어도(null) 끝까지 가요
+   await states.set(privateStateId, { erased: true });  // 되돌리기용으로 남는 것이 이 값이 돼요
+   await states.remove(privateStateId);
+   return cg.setUpBackup({ showCode, ask, saveFile });  // 백업에서도 빠지게 새로 써요
+ }
+ ```
+ 
++**`ok`가 온 뒤에야 다 지운 거예요.** 그 전에 페이지가 닫혔거나 `ok: false`가 왔으면 옛 값이 백업에 남아 있고, 저절로 빠지지 않아요. 같은 것을 다시 부르세요. 몇 번 불러도 돼요. 시작하기 전에 "지우는 중"이라고 앱에 적어 두고 `ok`가 오면 지우세요. 다시 열었을 때 적혀 있으면 이어서 불러요. 이 기기에 있었던 데이터에만 부르세요.
++
+ `cg.forgetPutAside()`는 두 기기의 데이터가 갈라졌을 때 고르지 않은 쪽, 그리고 `acknowledge()`로 닫은 요청이 만든 값을 버려요. 계약이 요청을 거절하면 그 값으로 바꿔 보도록 데이터마다 네 개까지 이 기기에 남겨 두던 것이에요. 지금 저장된 데이터는 건드리지 않아요. 되돌릴 수 없어요 (I752).
+ 
+ **지워지지 않는 것:** 예전에 내려받은 백업 파일, 다른 기기의 것, 끝나지 않은 요청의 기록. 브라우저와 디스크가 지운 자리를 언제 덮어쓰는지는 앱이 정할 수 없어요. 앱의 저장소에 올린 백업을 통째로 지우려면 `cg.forgetBackup()`이에요.
+diff --git a/call-guard/docs/fixes/k1-next.md b/call-guard/docs/fixes/k1-next.md
+new file mode 100644
+index 0000000..4d0412d
+--- /dev/null
++++ b/call-guard/docs/fixes/k1-next.md
+@@ -0,0 +1,86 @@
++# 고친 기록: 갈래 k1, 다음 판 (2026-12-31)
++
++71edf8b를 따로 본 검토 다섯의 보고에서 온 것이에요. 재현을 먼저 이 갈래의 코드(0511b6c)에서 돌렸고, 빨간 것만 고쳤어요. 규칙은 [INVARIANTS](../INVARIANTS.md) I890–I896, 이야기는 `found.json` F890, 변이는 `test/gaps.mutants.ts` KK1–KK12와 `test/flow.mutants.ts` KK13이에요. KA와 기록 이름 `k1.md`는 이미 쓰고 있어서 KK와 `k1-next.md`로 했고.
++
++## 1. 두 번째 탭의 보내기 버튼이 안 돌아옴 (I890, 제품)
++
++- **원인:** 복구가 찾은 "확인하고 있어요"를 화면에 바로 줬어요. 지켜보기는 저번에 말한 것과 다를 때만 말하는데, 앞에도 뒤에도 "없음"이라 끝났다고 말하지 않았어요.
++- **옆자리:** 지켜보기를 거치지 않고 줄을 주는 곳을 모두 봤어요. `takeOver()`(Node도 같은 길), `recover()`(호출과 배포), 막힌 배포의 기다림, 결제의 `offline` 줄이 같은 잘못이었고 함께 고쳤어요. 단계의 줄은 "확인하는 중"을 말하지 않고, 키 교체의 줄은 버튼을 끄지 않아서 그대로 뒀어요. 다른 탭의 호출을 기다리는 길은 지켜보기에게 물어서 괜찮아요.
++- **먼저 빨개지는 시험:** `follow.unit.ts`(여섯 장면)와 이야기 F890. 고치기 전 코드에서 모두 빨간 것을 봤어요. 심판에 "아무것도 안 열렸는데 버튼이 꺼져 있음"을 새로 더했어요. 심판은 그 사람이 만든 거래가 아직 들어갈 수 있으면 묻지 않아요. 지갑이 이미 받은 거래와 통째로 실패한 거래는 기한까지 들어갈 수 있어서 "확인하는 중"이 맞는 말이에요(I1). 처음에는 이것을 몰라서 맞는 화면을 빨갛다고 했고, 좁힌 뒤에도 F890은 잡아요(변이 KK12).
++- **이 수정이 새로 만들 수 있는 문제:** 열린 줄을 준 뒤에 한 번 더 묻고, 같은 말이 한 번 더 올 수 있어요. 끝난 요청의 문장은 전처럼 한 번만 와요. 버튼은 끝난 바로 그때가 아니라 지켜보기의 다음 차례에 돌아올 수 있어요(재현에서 길게는 58초).
++
++## 2. 끊긴 `erase`가 비밀을 백업에 남김 (I896, 문서)
++
++- **원인:** 방법의 첫 줄이 이미 지워진 데이터면 바로 돌아왔어요. 백업을 새로 쓰는 것은 마지막 줄이에요.
++- **옆자리:** `remove()`만 부른 뒤에 부르면 "되돌리기"로 옛 값이 나오던 것도 같은 줄 때문이라 함께 없어졌어요. `cg.forgetBackup()`은 통째로 지우는 일이라 상관없어요.
++- **먼저 빨개지는 시험:** `recipes.unit.ts` erase. 예전 방법으로 되돌리면 빨간 것을 봤어요. 변이를 돌리는 곳에는 이 시험이 쓰는 계약이 없어서 변이로는 두지 않았어요.
++- **이 수정이 새로 만들 수 있는 문제:** 없던 데이터에 부르면 "지운 적 있음"이라는 표시가 생겨요. 이 기기에 있었던 것에만 부르라고 적었어요.
++
++## 3. 두 번째로 안 들어간 결제를 말하지 않음 (I892, 제품)
++
++- **원인:** `recovered`로 읽은 줄을 자리와 문장으로만 기억했어요.
++- **옆자리:** 호출과 배포의 줄은 항목 id로, 키 교체는 제 기억으로 견줘서 괜찮아요.
++- **먼저 빨개지는 시험:** `transfer.unit.ts` I892. 변이 KK7이 예전 줄이고 빨개요.
++- **이 수정이 새로 만들 수 있는 문제:** 같은 소식이 두 번 오는 것. 같은 누름이면 시각이 같아서 한 번이에요(I328의 시험이 그대로 초록).
++
++## 4. 함께 누른 둘 가운데 하나만 백업을 보라고 함 (I891, 제품)
++
++- **원인:** 새로 만드는 요청이 모두 표시 하나(`''`)를 함께 썼고, 먼저 끝난 쪽이 가져갔어요.
++- **옆자리:** 배포, 결제, 비공개 상태 없는 호출을 둘씩 봤어요. 비공개 상태가 있는 호출은 자리마다 표시가 따로라 괜찮아요.
++- **먼저 빨개지는 시험:** `stress.back.unit.ts` I891. 변이 KK6이 예전 동작이고 빨개요.
++- **이 수정이 새로 만들 수 있는 문제:** 그 말이 필요 없는 요청에 붙는 것. 봉투를 쓰기 시작한 뒤에 던진 오류에만 붙어요.
++
++## 5. `open()`이 전한 소식 때문에 계속 막힘 (I893, 제품)
++
++- **원인:** `callTx`는 전한 것을 적는데 `open()`은 적지 않았어요.
++- **옆자리:** 시작 길이 쓰는 옮겨 적기(`submitted`)는 사람에게 전한 것이 아니라서 적지 않아요. 답이 이름을 대지 않은 소식도 적지 않아요.
++- **먼저 빨개지는 시험:** `told.unit.ts` I893. 변이 KK8이 예전 동작이고 빨개요.
++- **이 수정이 새로 만들 수 있는 문제:** 아무도 못 들은 것을 들었다고 치는 것이 제일 나빠요. 변이 KK9가 그것이고 잡혀요.
++
++## 6. 끊긴 `rebaseNetwork()` (I894, 제품)
++
++- **원인:** 지운 뒤 새 네트워크를 적기 전에 끊기면 요약이 달라져서, 제가 지운 것을 남이 바꾼 것으로 봤어요.
++- **옆자리:** 상태가 둘일 때 하나만 지우고 끊긴 때도 같아서, 요약 말고 줄마다 견줘요.
++- **먼저 빨개지는 시험:** `vault.unit.ts` I894, 쓰기마다 끊어요. 변이 KK10이 예전 동작이고 빨개요.
++- **이 수정이 새로 만들 수 있는 문제:** 보관하지 않은 값을 지우는 것. 남아 있는 값이 하나라도 보관 파일에 없으면 전처럼 멈춰요(V-I15, 변이 KK11).
++
++## 7. flow가 남의 거절된 항목을 보고 스스로 보냄 (I895, 제품)
++
++- **원인:** `stored`와 `dropped`만 남의 것인지 봤고 `refused-until-ttl`은 안 봤어요.
++- **옆자리:** 다른 `pending` 줄은 기다리기만 하고, `node-refused`는 이미 사람이 정해요.
++- **먼저 빨개지는 시험:** `flow.run.ts` I895. 예전 `run.ts`로 빨간 것을 봤어요.
++- **이 수정이 새로 만들 수 있는 문제:** 스스로 가던 것이 사람에게 넘어가는 것. 의도가 적어 둔 항목이면 전과 같아요.
++
++## 8. 문장 셋
++
++- **원인:** "이 요청은 체인에 보내지 않았어요"는 앞서 누른 같은 요청이 이미 들어가 있어도 나왔어요. 이제 "이번에 누른 것은"이라고 해요. `landed-but-changed` 줄에는 `txId`가 없다는 START-DETAILS의 말이 틀렸고 REFERENCE와 어긋났어요. `watch`가 `minMs`보다 이르게 묻지 않는다는 말은 브라우저가 깨울 때는 틀렸어요.
++- **옆자리:** 셋 다 한국어와 영어를 함께 고쳤어요. `src/guard.ts`의 설명도 고쳤어요.
++- **먼저 빨개지는 시험:** 없어요. 재현(`r2.ts`, `r1-txid.ts`, `p1-watch-min.ts`)으로 고치기 전의 말이 틀린 것을 봤어요.
++- **이 수정이 새로 만들 수 있는 문제:** 동작은 바뀌지 않았어요. 문장을 글자 그대로 견주는 앱은 `advice.code`를 써야 해요.
++
++## 남은 것
++
++- 비공개 데이터를 `remove()`만으로 지우면 백업에는 저절로 반영되지 않아요. 실수로 지운 것을 되찾게 하려고 그대로 뒀고, 문서가 말해요.
++- `watch`는 브라우저가 거듭 깨우면 그때마다 물어요. 동작은 그대로 뒀어요.
++- `test/flow.grid.ts`의 F1은 고치기 전 코드(0511b6c)에서도 빨개요. 그래서 `flow.mutants.ts`는 처음부터 멈추고, KK13은 손으로 확인했어요. 까닭은 찾지 않았어요.
++
++## 앱이 넣은 비밀이 다음 요청 전까지 백업에 안 들어감 (I897, 제품)
++
++- **원인:** `cg.vault`에 쓰는 길이 백업에 알리지 않았어요. 백업을 다시 보는 것은 요청, 참여, 복구 뒤뿐이었어요. `onBackup`도 말이 없었어요.
++- **옆자리:** `create`, `update`, `set`, 서명 키 넣기, 공식 파일 가져오기를 모두 이었어요. `remove`와 지우기는 잃을 것이 없어서 백업의 다음 쓰기 때 빠져요. 제품이 스스로 쓰는 길은 요청 뒤에 이미 봐요.
++- **먼저 빨개지는 시험:** `appwrote.unit.ts`. 고치기 전 코드에서 첫 줄(`create`)이 빨간 것을 봤어요. 변이 KL1–KL4.
++- **이 수정이 새로 만들 수 있는 문제:** 상태를 자주 바꾸는 앱은 백업 저장소에 더 자주 써요. 쓰는 동안 바뀐 것은 한 번으로 모여요. 넣기가 끝난 바로 그 순간에는 백업이 아직 쓰이는 중일 수 있어요.
++
++## 비운 계약이 든 백업에서 심판이 결제를 못 찾음 (F898, 심판)
++
++- **원인:** 제품은 맞았어요. 결제는 지갑에 가기 전에 백업에 들어 있었어요. 요청이 비공개 데이터를 비운 계약은 백업에 `export: null`로 실려요. 심판은 그 계약을 읽다가 오류가 났고, 오류를 "다른 코드의 백업"으로 넘겨서 뒤에 있는 결제를 보지 않았어요(`test/stress/story.ts` `envelope`).
++- **옆자리:** `export`를 읽는 곳을 모두 봤어요. 제품(`portable/inner.ts`, `portable/format.ts`)과 `sides.ts`는 `null`을 이미 알아요. 빨간 이야기를 읽을 때 쓰는 `show`에도 같은 잘못이 있어서 함께 고쳤어요.
++- **먼저 빨개지는 시험:** `found.unit.ts` F898. 예전 심판으로 빨간 것을 봤어요. 백업에 없는 결제는 고친 심판도 잡아요. F898b는 넘긴 바로 뒤에 기기를 잃은 이야기예요. 새 기기는 "같은 결제를 다시 누르세요"라고 하고, 같은 거래를 이어 보내서 한 번만 나가요.
++- **이 수정이 새로 만들 수 있는 문제:** 제품은 바뀌지 않았어요. 심판은 비운 계약을 건너뛰어요. 거기에는 읽을 값이 없어요.
++
++## 그만둔 뒤 다시 누르자 "앞 요청을 확인하고 있어요" (F899, 심판)
++
++- **원인:** 제품의 말이 맞았어요. 지갑이 거절한 요청은 나중에 들어갈 수도 있어서 탭마다 체인에 물어봐요. 다른 탭이 그것을 묻느라 잠금을 잠깐 쥔 사이에 이 탭이 눌렀어요. 거절 뒤 30초를 기다리는 규칙(I363) 때문이 아니에요. 심판은 누르는 중인 요청과 지갑에 넘긴 거래만 보고 "아무것도 없다"고 했어요(`test/stress/story.ts` `check`).
++- **옆자리:** 제 탭이 묻는 중이면 제품이 기다려요(`src/guard.ts` `lockAfterOwn`). 다른 탭이면 바로 답하고, 끝나면 "다시 눌러 주세요"라는 줄이 와요. 이 이야기에서는 2.3초 뒤에 왔어요.
++- **먼저 빨개지는 시험:** `found.unit.ts` F899. 예전 심판으로 빨간 것을 봤어요. 아무도 잠금을 쥐지 않았는데 같은 말을 하면 고친 심판도 잡아요.
++- **이 수정이 새로 만들 수 있는 문제:** 제품은 바뀌지 않았어요. 다른 탭이 잠금을 쥔 지 30초가 안 됐을 때만 넘어가요. 그보다 오래 쥐고 있으면 전처럼 빨개요.
+diff --git a/call-guard/flow/run.ts b/call-guard/flow/run.ts
+index c95cc44..fe58a34 100644
+--- a/call-guard/flow/run.ts
++++ b/call-guard/flow/run.ts
+@@ -364,7 +364,8 @@ export function createFlow(o: FlowOptions) {
+     // this intent's row: the entry it recorded for its last send (never by time: REPORT §2 가/다)
+     const mine = id !== undefined && it.entryId !== undefined && id === it.entryId;
+     // another call's entry that is now gone (stored / dropped) says nothing of this intent: as if there were none
+-    const gone = row !== undefined && id !== undefined && !mine && (row.outcome === 'stored' || row.outcome === 'dropped');
++    // I895: and one the wallet refused that this intent never recorded as its own says nothing of whether its send went: no send by itself
++    const gone = row !== undefined && id !== undefined && !mine && (row.outcome === 'stored' || row.outcome === 'dropped' || (row.reason === 'refused-until-ttl' && !ids.includes(id)));
+     const d = row && !gone ? classifyResult(row) : noEntry(it);
+     step({ kind: 'decision', key: it.key, from: row && !gone ? 'reconcile' : 'no-entry', decision: d });
+     return { d, mine, ...(mine && (d.row === 'done.refused-landed' || d.row === 'done.landed-untold') ? { landed: { key: row!.key, id: id! } } : {}) };
+diff --git a/call-guard/package.json b/call-guard/package.json
+index 7a55561..8964860 100644
+--- a/call-guard/package.json
++++ b/call-guard/package.json
+@@ -10,7 +10,7 @@
+     "call-guard": "dist/bin/call-guard.js"
+   },
+   "scripts": {
+-    "test": "node test/docs.check.ts && node test/sites.check.ts && node docs/status/make.ts --check && node test/done.unit.ts && node test/evidence.unit.ts && node test/sdk-errors.unit.ts && node test/say.unit.ts && node test/first.unit.ts && node test/sides.unit.ts && node test/gap.unit.ts && node test/walk.ts ko && node test/walk.ts en node && node test/first-read.unit.ts && node test/aside.unit.ts && node test/tabs.unit.ts && node test/reopened.unit.ts && node test/core.unit.ts && node test/damage.unit.ts browser && node test/damage.unit.ts node cut,letter && node test/damage.unit.ts node empty,gone,both && node test/password.unit.ts && node test/doors.unit.ts && node test/recipes.unit.ts && node test/strict.unit.ts && node test/situations.unit.ts b.call b.plain b.batch b.docs && node test/situations.unit.ts !b.call !b.plain !b.batch !b.docs && node test/situations.old.unit.ts && node test/situations.more.unit.ts && node test/race.unit.ts && node test/situations.node.unit.ts n.call n.plain n.batch && node test/situations.node.unit.ts n.docs n.deploy n.pay && node test/situations.node.unit.ts n.key n.steps && node test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps && node test/slow.unit.ts && SLOW=20 node test/situations.unit.ts b.call b.key b.steps !s-fail && SLOW=20 node test/situations.more.unit.ts !s-fail && SLOW=20 node test/situations.node.unit.ts n.call n.restore !s-fail && node test/docs.run.unit.ts && node test/docs.node.unit.ts && node test/promised.unit.ts && node test/hash.unit.ts && node test/journalable.unit.ts && node test/settle.unit.ts && node test/replicas.unit.ts && node test/lace-shapes.unit.ts && node test/lace-late.unit.ts && node test/journal.unit.ts && node test/journal-xproc.unit.ts && node test/locks.unit.ts && node test/journal-hold.unit.ts && node test/filelocks.unit.ts && node test/lockend.unit.ts && node test/node.files.unit.ts && node test/node.unit.ts && node test/newfolder.unit.ts && node test/node-calls.unit.ts && node test/exits.unit.ts && node test/since.unit.ts && node test/turns.unit.ts && node test/node.procs.unit.ts && node test/node.host.unit.ts && node test/twoproc/repro-stale-remove.ts && node test/idb.unit.ts && node test/journal-contract.unit.ts && node test/calltx.unit.ts && node test/refused.unit.ts && node test/settling.unit.ts && node test/busy.unit.ts && node test/next.unit.ts && node test/unanswered.unit.ts && node test/waitend.unit.ts && node test/balance.unit.ts && node test/signingkey.unit.ts && node test/ready.unit.ts && node test/silent.unit.ts && node test/cancel.unit.ts && node test/result.unit.ts && node test/plain.unit.ts && node test/empty.unit.ts && node test/told.unit.ts && node test/accept.unit.ts && node test/pressed.unit.ts && node test/takeback.unit.ts && node test/given.unit.ts && node test/spelling.unit.ts && node test/io.unit.ts && node test/inflight.unit.ts && node test/identity.unit.ts && node test/keep.unit.ts && node test/firstinput.unit.ts && node test/nohold.unit.ts && node test/shapes.unit.ts && node test/otheraccount.unit.ts && node test/earlier.unit.ts && node test/held.unit.ts && node test/form-read.unit.ts && node test/faultsweep.unit.ts browser && node test/faultsweep.unit.ts node && node test/version.unit.ts && node test/format.unit.ts && node test/older.unit.ts && node test/before.unit.ts && node test/copied.unit.ts && node test/noanswer.unit.ts && node test/steps.two.unit.ts && node test/quiet.unit.ts && node test/oldstore.unit.ts && node test/still.unit.ts && node test/crossed.unit.ts && node test/which.unit.ts && node test/which.unit.ts --node \"I875 call\" && node test/says.unit.ts && node test/unread-once.unit.ts && node test/values.unit.ts && node test/taken.unit.ts && node test/twice.prop.ts && node test/noderefused.unit.ts && node test/address.unit.ts && node test/address.node.unit.ts && node test/clockback.unit.ts && node test/release.unit.ts && node test/batch.unit.ts && node test/invariants.prop.ts && node test/doctor.unit.ts && node test/support.unit.ts && node test/browser-bundle.check.ts && node test/pack/entry-graph.check.ts && node test/audit.unit.ts && node test/ui/core.unit.ts && node test/ui/core.prop.ts && node test/ui/core.guard.ts && tsc -p ui/core/tsconfig.json && node test/flow.table.ts && node test/flow.run.ts && tsc -p flow/tsconfig.json && node test/vault.unit.ts && node test/vault.prop.ts && node test/vault.open.ts && node test/vault.q4.ts && node test/vault.secret.ts && node test/vault.network.ts && node test/vault.h13.ts && tsc -p vault/tsconfig.json && node test/portable.verdicts.ts && node test/portable.export.ts && node test/portable.stale.ts && node test/portable.requests.ts && node test/portable.plaintext.ts && node test/portable.envelope.ts && node test/portable.official.ts && tsc -p portable/tsconfig.json && tsc -p tsconfig.core.json && node test/start.unit.ts && node test/wallet-window.unit.ts && node test/wallet-late.unit.ts && node test/precheck.unit.ts && node test/account.unit.ts && node test/pieces.unit.ts && node test/models.unit.ts invariants && node test/models.unit.ts twice && node test/models.unit.ts vault && node test/models.unit.ts deploy && node test/models.unit.ts start.backup && node test/models.unit.ts backup-two && node test/transfer.unit.ts && node test/steps.unit.ts && node test/steps.same.unit.ts && node test/stepsdone.unit.ts && node test/parted.unit.ts && node test/buttons.unit.ts && node test/deploy-same.unit.ts && node test/finished.unit.ts && node test/start.kill.ts && node test/start.backup.ts && node test/start.backup.prop.ts && node test/deploy.unit.ts && node test/deploy.backup.ts && node test/deploy.idb.ts && node test/deploy.kill.ts && node test/deploy.prop.ts && node test/authority.unit.ts && node test/copies.unit.ts && node test/autofile.unit.ts && node test/requests.unit.ts && node test/byhand.unit.ts && node test/sentences.unit.ts && node test/returned.unit.ts && node test/spare.unit.ts && node test/backup-first.unit.ts && node test/press-cost.unit.ts && node test/backup-two.unit.ts && node test/tabs-backup.unit.ts && node test/stress.back.unit.ts && node test/whole.unit.ts && node test/found.unit.ts && node test/backup-two.prop.ts && node test/folder.unit.ts && node test/folder.prop.ts && node test/together.unit.ts 1-12 && node test/together.unit.ts 13 && node test/together.unit.ts 14-99 && node test/backup-store.unit.ts && node test/again.unit.ts && node test/once.unit.ts && tsc -p start/tsconfig.json && tsc -p start/tsconfig.node.json",
++    "test": "node test/docs.check.ts && node test/sites.check.ts && node docs/status/make.ts --check && node test/done.unit.ts && node test/evidence.unit.ts && node test/sdk-errors.unit.ts && node test/say.unit.ts && node test/first.unit.ts && node test/sides.unit.ts && node test/gap.unit.ts && node test/walk.ts ko && node test/walk.ts en node && node test/first-read.unit.ts && node test/aside.unit.ts && node test/tabs.unit.ts && node test/follow.unit.ts && node test/reopened.unit.ts && node test/core.unit.ts && node test/damage.unit.ts browser && node test/damage.unit.ts node cut,letter && node test/damage.unit.ts node empty,gone,both && node test/password.unit.ts && node test/doors.unit.ts && node test/recipes.unit.ts && node test/strict.unit.ts && node test/situations.unit.ts b.call b.plain b.batch b.docs && node test/situations.unit.ts !b.call !b.plain !b.batch !b.docs && node test/situations.old.unit.ts && node test/situations.more.unit.ts && node test/race.unit.ts && node test/situations.node.unit.ts n.call n.plain n.batch && node test/situations.node.unit.ts n.docs n.deploy n.pay && node test/situations.node.unit.ts n.key n.steps && node test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps && node test/slow.unit.ts && SLOW=20 node test/situations.unit.ts b.call b.key b.steps !s-fail && SLOW=20 node test/situations.more.unit.ts !s-fail && SLOW=20 node test/situations.node.unit.ts n.call n.restore !s-fail && node test/docs.run.unit.ts && node test/docs.node.unit.ts && node test/promised.unit.ts && node test/hash.unit.ts && node test/journalable.unit.ts && node test/settle.unit.ts && node test/replicas.unit.ts && node test/lace-shapes.unit.ts && node test/lace-late.unit.ts && node test/journal.unit.ts && node test/journal-xproc.unit.ts && node test/locks.unit.ts && node test/journal-hold.unit.ts && node test/filelocks.unit.ts && node test/lockend.unit.ts && node test/node.files.unit.ts && node test/node.unit.ts && node test/newfolder.unit.ts && node test/node-calls.unit.ts && node test/exits.unit.ts && node test/since.unit.ts && node test/turns.unit.ts && node test/node.procs.unit.ts && node test/node.host.unit.ts && node test/twoproc/repro-stale-remove.ts && node test/idb.unit.ts && node test/journal-contract.unit.ts && node test/calltx.unit.ts && node test/refused.unit.ts && node test/settling.unit.ts && node test/busy.unit.ts && node test/next.unit.ts && node test/unanswered.unit.ts && node test/waitend.unit.ts && node test/balance.unit.ts && node test/signingkey.unit.ts && node test/ready.unit.ts && node test/silent.unit.ts && node test/cancel.unit.ts && node test/result.unit.ts && node test/plain.unit.ts && node test/empty.unit.ts && node test/told.unit.ts && node test/accept.unit.ts && node test/pressed.unit.ts && node test/takeback.unit.ts && node test/given.unit.ts && node test/spelling.unit.ts && node test/io.unit.ts && node test/inflight.unit.ts && node test/identity.unit.ts && node test/keep.unit.ts && node test/firstinput.unit.ts && node test/nohold.unit.ts && node test/shapes.unit.ts && node test/otheraccount.unit.ts && node test/earlier.unit.ts && node test/held.unit.ts && node test/form-read.unit.ts && node test/faultsweep.unit.ts browser && node test/faultsweep.unit.ts node && node test/version.unit.ts && node test/format.unit.ts && node test/older.unit.ts && node test/before.unit.ts && node test/copied.unit.ts && node test/noanswer.unit.ts && node test/steps.two.unit.ts && node test/quiet.unit.ts && node test/oldstore.unit.ts && node test/still.unit.ts && node test/crossed.unit.ts && node test/which.unit.ts && node test/which.unit.ts --node \"I875 call\" && node test/says.unit.ts && node test/unread-once.unit.ts && node test/values.unit.ts && node test/taken.unit.ts && node test/twice.prop.ts && node test/noderefused.unit.ts && node test/address.unit.ts && node test/address.node.unit.ts && node test/clockback.unit.ts && node test/release.unit.ts && node test/batch.unit.ts && node test/invariants.prop.ts && node test/doctor.unit.ts && node test/support.unit.ts && node test/browser-bundle.check.ts && node test/pack/entry-graph.check.ts && node test/audit.unit.ts && node test/ui/core.unit.ts && node test/ui/core.prop.ts && node test/ui/core.guard.ts && tsc -p ui/core/tsconfig.json && node test/flow.table.ts && node test/flow.run.ts && tsc -p flow/tsconfig.json && node test/vault.unit.ts && node test/vault.prop.ts && node test/vault.open.ts && node test/vault.q4.ts && node test/vault.secret.ts && node test/vault.network.ts && node test/vault.h13.ts && tsc -p vault/tsconfig.json && node test/portable.verdicts.ts && node test/portable.export.ts && node test/portable.stale.ts && node test/portable.requests.ts && node test/portable.plaintext.ts && node test/portable.envelope.ts && node test/portable.official.ts && tsc -p portable/tsconfig.json && tsc -p tsconfig.core.json && node test/start.unit.ts && node test/wallet-window.unit.ts && node test/wallet-late.unit.ts && node test/precheck.unit.ts && node test/account.unit.ts && node test/pieces.unit.ts && node test/models.unit.ts invariants && node test/models.unit.ts twice && node test/models.unit.ts vault && node test/models.unit.ts deploy && node test/models.unit.ts start.backup && node test/models.unit.ts backup-two && node test/transfer.unit.ts && node test/steps.unit.ts && node test/steps.same.unit.ts && node test/stepsdone.unit.ts && node test/parted.unit.ts && node test/buttons.unit.ts && node test/deploy-same.unit.ts && node test/finished.unit.ts && node test/start.kill.ts && node test/start.backup.ts && node test/start.backup.prop.ts && node test/deploy.unit.ts && node test/deploy.backup.ts && node test/deploy.idb.ts && node test/deploy.kill.ts && node test/deploy.prop.ts && node test/authority.unit.ts && node test/copies.unit.ts && node test/autofile.unit.ts && node test/requests.unit.ts && node test/byhand.unit.ts && node test/sentences.unit.ts && node test/returned.unit.ts && node test/spare.unit.ts && node test/backup-first.unit.ts && node test/press-cost.unit.ts && node test/backup-two.unit.ts && node test/tabs-backup.unit.ts && node test/stress.back.unit.ts && node test/whole.unit.ts && node test/appwrote.unit.ts && node test/found.unit.ts && node test/backup-two.prop.ts && node test/folder.unit.ts && node test/folder.prop.ts && node test/together.unit.ts 1-12 && node test/together.unit.ts 13 && node test/together.unit.ts 14-99 && node test/backup-store.unit.ts && node test/again.unit.ts && node test/once.unit.ts && tsc -p start/tsconfig.json && tsc -p start/tsconfig.node.json",
+     "test:browser": "node test/browser/run.ts",
+     "test:browser-plaintext": "node test/browser/plaintext.ts",
+     "test:twoproc": "node test/twoproc/twoproc.ts",
+diff --git a/call-guard/src/guard.ts b/call-guard/src/guard.ts
+index a88fe7f..bc8f529 100644
+--- a/call-guard/src/guard.ts
++++ b/call-guard/src/guard.ts
+@@ -321,8 +321,8 @@ export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal; w
+  * no entry left it waits until callTx leaves one (CallNotStoredError, PendingCallError with `settled`: by its result) or
+  * is refused because another call, reconcile or process holds the private state (PendingCallError without `settled`:
+  * after offlineMs), until a reconcile() the app calls itself shows an entry still open (portable importBackup's: by the
+- * same rules as after a pass), or the browser comes back online / visible. Every delay is kept within [minMs, maxMs]: no
+- * wake-up asks sooner than minMs from now, and wake-ups only ever move the next pass earlier, so repeated ones (an app
++ * same rules as after a pass), or the browser comes back online / visible. Every delay is kept within [minMs, maxMs]: none of
++ * these wake-ups but that of the browser (and the journal's onRemoved), which looks at once, asks sooner than minMs from now, and they only ever move the next pass earlier, so repeated ones (an app
+  * retrying callTx) still give one pass per delay. It only calls reconcile(): no decision of its own.
+  */
+ export interface WatchOptions {
+@@ -347,7 +347,11 @@ export interface WatchOptions {
+   /** Where 'online' / 'visibilitychange' are listened for (default globalThis, when it has addEventListener). */
+   target?: { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void };
+ }
+-export interface Watch { stop(): void; check(): Promise<SettleResult[]> }
++export interface Watch {
++  stop(): void;
++  /** Looks now. tell (I890): the app has shown rows this watch did not give it, so what the next pass finds is told also when it is what this watch said last (an empty list too). */
++  check(o?: { tell?: true }): Promise<SettleResult[]>;
++}
+ /** B7: what open() journals for a call submitted outside callTx (see open()). */
+ export interface OpenSpec {
+   contractAddress: string; circuitId: string;
+@@ -2912,8 +2916,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
+       }
+       return next;
+     };
+-    async function check(): Promise<SettleResult[]> {
++    async function check(o_?: { tell?: true }): Promise<SettleResult[]> {
+       if (stopped) return [];
++      if (o_?.tell) told = undefined; // I890
+       if (running) { again = true; return running; }
+       running = (async () => {
+         try {
+@@ -2959,7 +2964,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
+     };
+     if (o.signal?.aborted) stop(); else o.signal?.addEventListener('abort', stop, { once: true });
+     schedule(0);
+-    return { stop, check: () => check() };
++    return { stop, check: (x) => check(x) };
+   }
+ 
+   /**
+@@ -3239,6 +3244,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
+    * An earlier call's entry in the slot is settled first, as in callTx (B1).
+    */
+   async function open(spec: OpenSpec): Promise<OpenRecord> {
++    const past: Past = { pressed: log.press() };
++    /** I893: who called open() hears of it by this answer, as after callTx: the next press of that request goes. Nobody hears by one that is carried here ('submitted'), nor of what the answer does not name. */
++    const names = (x?: SettleResult) => { const id = x?.entry?.id; if (id === undefined || spec?.phase === 'submitted' || !past.says?.includes(id)) return; log.told(id); if (past.stays?.includes(id)) toldHere.add(id); };
+     try {
+       if (!spec || typeof spec !== 'object') throw new Error('call-guard: open(spec) needs { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState }');
+       const { circuitId } = spec, contractAddress = addressOf(spec.contractAddress) /* I730 */, privateStateId = idOf(spec, 'open()'), none = privateStateId === '';
+@@ -3281,7 +3289,6 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
+       if (wentPast !== undefined && (!Array.isArray(wentPast) || wentPast.some((x) => typeof x !== 'string' || !x))) throw new Error('call-guard: open({ passedRefused }) must be a list of entry ids; nothing journaled');
+       if (spec.tx !== undefined && (phase !== 'submitted' || spec.id === undefined || refused !== undefined || typeof spec.tx !== 'string' || !/^(?:[0-9a-f]{2})+$/.test(spec.tx))) throw new Error("call-guard: open({ tx }) is the hex of a carried call's bytes (phase: 'submitted', with its id, not refused); nothing journaled"); // I152
+       if (spec.fallibleIn !== undefined && (!Array.isArray(spec.fallibleIn) || spec.fallibleIn.some((x) => !Number.isSafeInteger(x) || x < 1))) throw new Error('call-guard: open({ fallibleIn }) must be a list of segment ids; nothing journaled');
+-      const past: Past = { pressed: log.press() };
+       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
+       const bad = badRequestId(spec.requestId); if (bad) throw new Error(`call-guard: open(): ${bad}; nothing journaled, do not submit`);
+       const known: Request = spec.args === undefined && spec.requestId === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args, spec.requestId);
+@@ -3397,8 +3404,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
+         }
+       });
+       if (r === BUSY) throw new PendingCallError(UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab); nothing journaled, do not submit');
+-      return r;
+-    } catch (err) { throw notSent(err); }
++      names(r.earlier); return r;
++    } catch (err) { if (err instanceof PendingCallError) names(err.settled); throw notSent(err); }
+   }
+ 
+   /**
+diff --git a/call-guard/start/advice.ts b/call-guard/start/advice.ts
+index 458b107..56194c7 100644
+--- a/call-guard/start/advice.ts
++++ b/call-guard/start/advice.ts
+@@ -527,8 +527,8 @@ export const SAY = {
+   },
+   /** 'not-sent' (I240), when nobody can tell why, or whether it passes. {name}: what the error is called. */
+   notSentWhy: {
+-    ko: '이 요청은 체인에 보내지 않았어요. 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
+-    en: 'This request was not sent to the chain. Please try once more; if it says the same, tell the app\'s team. (error: {name})',
++    ko: '이번에 누른 것은 체인에 보내지 않았어요. 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
++    en: 'This press sent nothing to the chain. Please try once more; if it says the same, tell the app\'s team. (error: {name})',
+   },
+   /** 'app-config' (I240): a file of the app (the proof keys, a part of the page) is not on its server any more. Mostly a page that was open while a new version was put up. */
+   filesGone: {
+diff --git a/call-guard/start/backup.ts b/call-guard/start/backup.ts
+index 6644b64..6b869b0 100644
+--- a/call-guard/start/backup.ts
++++ b/call-guard/start/backup.ts
+@@ -708,6 +708,7 @@ export function createBackups(d: BackupDeps) {
+    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
+    */
+   const mayHave = new Set<string>(); // I367: private states ('': what has none, and all that is new) whose request may be in an envelope since its press began
++  const mayBe = new WeakSet<object>(); // I891: the same by what hold() threw: two presses at once can share the '' above, and the first of them to end takes it away
+   async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true; /** I600: a step of a contract with private state: its state and its entry are in the envelope as those of any call, but it never goes without. */ step?: true; /** I691: of what comes without its entry: a payment (pressIn() of it), a new signing key (its press); I856: and of a deployment that is sent on as it is, whose entry is not of this press. */ press?: string }): Promise<void> {
+     if (!d.first) return;
+     const plain = entry?.privateStateId === '' && !at.steps && !at.deploy, slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
+@@ -733,7 +734,7 @@ export function createBackups(d: BackupDeps) {
+       if (said?.other || !b?.ok || round === 4 || left() <= 0) break; // (it was written, and lacks what came in the meantime, say the new key of a key change pressed at the same moment: once more, I249)
+     }
+     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
+-    if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
++    if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); const no = said?.other ? stop(elsewhere(said)!) : await notThere(k); if (!at.came) mayBe.add(no); throw no; }
+     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
+   }
+   /**
+@@ -766,7 +767,7 @@ export function createBackups(d: BackupDeps) {
+   const given = (how: Given) => { const ends = atHand?.ends; if (ends) setTimeout(() => { if (typeof how === 'object') handedOut(how.code, how.holds, how.was); for (const f of [...ends]) f(how); }, 0); };
+   /** What a result carries beside its advice: for a request that was stopped here, what opens the app's backup screen; for one that went without its envelope, that it did. */
+   function beside(error: unknown, slot = '', of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind'; mayBeSent?: true } {
+-    const may = mayHave.delete(slot) && wasNotSent(error); if (may) return { ...besides(error, slot, of), mayBeSent: true };
++    const shared = mayHave.delete(slot), may = (shared || (typeof error === 'object' && error !== null && mayBe.has(error))) && wasNotSent(error); if (may) return { ...besides(error, slot, of), mayBeSent: true };
+     return besides(error, slot, of);
+   }
+   function besides(error: unknown, slot: string, of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind' } {
+diff --git a/call-guard/start/deploy.ts b/call-guard/start/deploy.ts
+index acdfd76..a490581 100644
+--- a/call-guard/start/deploy.ts
++++ b/call-guard/start/deploy.ts
+@@ -499,6 +499,7 @@ export function createDeploys(d: DeployDeps) {
+       return r ? { advice: view(r).advice, error: named('DeploymentOpenError', `the deployment of this contract is not settled on this device yet (${r.outcome}); nothing was opened or stored`) } : null;
+     },
+     get guard() { return made; },
++    /** I890. */ again() { look(); void watch?.check({ tell: true }); },
+     stop() { stopped = true; watch?.stop(); },
+   };
+ }
+diff --git a/call-guard/start/index.ts b/call-guard/start/index.ts
+index 44185e5..3413069 100644
+--- a/call-guard/start/index.ts
++++ b/call-guard/start/index.ts
+@@ -593,7 +593,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+   const versions = createVersions({ vault }); // I234
+   /** I322: what was told, and when, for every page of this device. */
+   const told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, await again(() => vault.record<ToldRow[]>('told')).catch(() => null) ?? []);
+-  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of });
++  let appWrote = () => {}; // I897: what the app stores by itself goes into the backup too, not only with the next request
++  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of, wrote: () => appWrote() });
+   const asked = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }), account: typeof asked = (when) => (when === 'hand-over' ? reads.ask(() => asked(when)) : asked(when)); // I199 (I300: a request that is sent again while it starts)
+   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
+   const stalled = new Map<string | object, Recovery>(); let last: SettleResult[] = [];
+@@ -730,7 +731,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}), ...(t.askMs !== undefined ? { askMs: t.askMs } : {}),
+     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
+   });
+-  bare = backups.look;
++  bare = appWrote = backups.look;
+   await stage('start-failed', () => backups.cut()); // (I335)
+   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
+   const withResult = <T extends object>(row: T, r: SettleResult): T => {
+@@ -822,7 +823,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+     return { odd, part: <T>(look: () => Promise<T[]>): Promise<T[]> => Promise.resolve().then(look).catch((error) => { failed(error); return []; }) };
+   };
+   /** I322: the app has it now, and whoever presses from here on can know it. */
+-  async function recover(): Promise<Recovery[]> { const rows = await looked(); authority.said(rows); return rows; }
++  async function recover(): Promise<Recovery[]> { const rows = await looked(); authority.said(rows); followed(rows.filter((r) => !r.authority && !r.payment)); return rows; }
+   /** The same for this path itself: nobody was told by it. */
+   async function looked(): Promise<Recovery[]> {
+     const { odd, part } = looks(), rs = (await Promise.all([part(() => settleAll()), part(() => deploys.settle())])).flat(), far = await part(() => steps.settleAll()), keys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; backups.look();
+@@ -833,7 +834,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+   { const open = first.filter((r) => view(r).advice.kind === 'auto'); last = open; now.calls = open.filter((r) => !deploys.mine(r)); now.deploys = open.filter((r) => deploys.mine(r)); } // I721: until each watch has looked for itself, the first onChange does not say that nothing is being checked
+   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
+   const heard = new Set<string>(), read = new Set<string>(), ends = new Set<string>(); /* ends: the entry ids of which onChange said something to act on */ let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
+-  const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
++  const alike = (r: Recovery) => `${r.key} ${r.pressedAt ?? ''} ${r.advice.text}` /* (I892: which press: the next one of the same payment ends with the same words) */; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
+   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
+   const rowsOf = (rs: SettleResult[]) => inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x), id: x.entry?.id }; });
+   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
+@@ -861,6 +862,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
+   });
+ 
++  /** I890: the page was given open rows that its watch did not say. The watch may have said "nothing open" already and find just that again: then it says it once more, or a button that waits for it stays off for good. */
++  function followed(rows: readonly { outcome: string }[], which?: 'calls' | 'deploys'): void {
++    if (!rows.some((r) => r.outcome === 'pending' || r.outcome === 'offline' || r.outcome === 'busy')) return;
++    if (which !== 'deploys') void watch.check({ tell: true }); if (which !== 'calls') deploys.again();
++  }
+   /** I640: what this press gave is the landing of an earlier press of the same request, with the input of that one. */
+   const firstInput = (row: { earlier?: Recovery }, r: CallResult, key: string): { earlier?: Recovery } => {
+     if (!r.firstInput) return row; if (row.earlier) return { earlier: Object.assign(row.earlier, { advice: noting(row.earlier.advice, 'firstInput', ctx) }) };
+@@ -887,7 +893,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+   /** The same for what is no call of a circuit: its own lock says when the other tab is through. */
+   const deployId = (spec: DeploySpec) => `deploy ${idOf(spec ?? {} as DeploySpec)}`, awayOf = (r: { ok: boolean; status?: string; error?: unknown }): Parameters<Begun['end']>[0] => (r.ok || r.status === 'already-done' ? 'heard' : isElsewhere(r.error) ? 'away' : undefined);
+   const waitForDeploy = (spec: DeploySpec, at: Begun) => { const { held, ...there } = deploys.elsewhere(spec), id = deployId(spec); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
+-    look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); if (rs.some((r) => r.outcome === 'stored' && r.entry && there.same(r.entry as JournalEntry))) return true; /* I889: it went in after a refusal, so it was not among the open ones: its own row says it, and "press again" must not stand beside that */ return tells(rs, seen); },
++    look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); followed(rs, 'deploys'); if (rs.some((r) => r.outcome === 'stored' && r.entry && there.same(r.entry as JournalEntry))) return true; /* I889: it went in after a refusal, so it was not among the open ones: its own row says it, and "press again" must not stand beside that */ return tells(rs, seen); },
+     tell: (e, _same, heard) => tellRows([{ key: e?.key ?? id, detail: `the deployment of another tab is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, ...(e ? { outcome: 'stored', acknowledge: heard, advice: held(e), deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: true } } : { outcome: 'busy', advice: otherTabDone(ctx, false) }) } as Recovery]) }); };
+   /** The same for steps and payments, whose own record says how far they are; pressed again, both leave out what is done. */
+   const waitForWork = (id: string, at: Begun, { first, row }: { first: () => Promise<unknown>; row: () => Promise<Recovery | null> }) => others.wait({ slot: id, id, pressed: at.pressed, first, open: async () => [], same: () => undefined, look: async () => { const r = await row(); if (!r || r.outcome === 'offline') { await pause(); throw new Error('a call of it is still checked'); /* (asked again until it is over, or the next press here) */ } if (!ended) tellRows([r]); return true; }, tell: () => {} });
+@@ -1083,7 +1089,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
+     if (during) change(during);
+     // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
+     // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
+-    for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
++    for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) { await changed(k, rs); followed(rs, k); } }
+     const { odd, part } = looks(), keys = brought ? [...await part(() => authority.settleAll()), ...await part(() => transfers.carried()), ...await part(() => steps.settleAll())] : []; keys.unshift(...odd); if (keys.length) { backups.look(); tellRows(keys); }
+     return [...new Set([...rowsOf(last).map((x) => x.r).filter((r) => r.reason === 'carried-unsent'), ...keys].filter((r) => r.advice.code !== 'wallet-refused' /* (refused there: nobody waits for it) */ && r.advice.kind === 'show' && r.sendAgain && !r.acknowledge && !r.cancel).map((r) => r.advice.text))];
+   }
+diff --git a/call-guard/start/transfer.ts b/call-guard/start/transfer.ts
+index 7d1c039..e4a5853 100644
+--- a/call-guard/start/transfer.ts
++++ b/call-guard/start/transfer.ts
+@@ -267,7 +267,7 @@ export function createTransfers(d: TransferDeps) {
+   /** Looks at the chain for every payment that is open: [] on a device that never paid. */
+   async function settleAll(): Promise<Recovery[]> {
+     const g = await known(); if (!g) return [];
+-    const rows = await view(await reconcile(g)); look();
++    const rows = await view(await reconcile(g)); look(); if (waiting.length) void watch?.check({ tell: true }); // I890: these go out with every onChange until this watch says that they are over
+     return rows;
+   }
+ 
+diff --git a/call-guard/test/appwrote.unit.ts b/call-guard/test/appwrote.unit.ts
+new file mode 100644
+index 0000000..7596b14
+--- /dev/null
++++ b/call-guard/test/appwrote.unit.ts
+@@ -0,0 +1,33 @@
++// I897: what the app puts into cg.vault by itself is in the backup without a request after it. node test/appwrote.unit.ts
++import './fast-kdf.ts';
++import assert from 'node:assert/strict';
++import { MemoryLevel } from 'memory-level';
++import { MemoryJournalStore } from '../src/journal.ts';
++import { memoryCopies } from '../start/copies.ts';
++import { startCallGuard } from '../start/index.ts';
++import { isolatedLocks } from '../vault/locks.ts';
++import { Shelf } from './backup-first.fixture.ts';
++import { pageLiveness } from './deploy.fixture.ts';
++import { fakeChain, fakeFind, fakeProviders, fakeSdk, memoryWorld } from './start.fixture.ts';
++
++const HOME = 'ab'.repeat(32), wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
++const io = memoryWorld(), shelf = new Shelf();
++/** Another device looks at what is in the store now, in a copy of it: a restore takes the place over. */
++const copy = () => { const c = new Shelf(); c.data = new Map(shelf.data); c.n = shelf.n; return c; };
++const open = (from = shelf): Promise<any> => { const level = new MemoryLevel(), locks = isolatedLocks(); let key: any = null; return startCallGuard({ providers: fakeProviders(io), name: 'unit-dapp', indexerUri: 'http://indexer.test/api/v4/graphql', lang: 'en', backupStore: from.for(), onBackupNeeded: () => {} } as any,
++  { journal: new MemoryJournalStore(), locks, liveness: pageLiveness(locks), levelFactory: () => level, password: () => 'Correct-Horse-Battery-9', find: fakeFind(), chain: fakeChain(io), sdk: fakeSdk(io), copies: memoryCopies(new Map()), keys: { get: async () => key, put: async (k: any) => { key = k; }, drop: async () => { key = null; } } } as any); };
++const s = await open(); let code = '';
++const b = await s.setUpBackup({ showCode: async (c: string) => { code = c; }, ask: async () => code.split('-')[s.codeQuestion().group - 1], saveFile: () => {} }); assert.ok(b.ok, b.advice?.code);
++const there = async (id = 'identity') => { const t = await open(copy()); const r = await t.restoreBackup(null, b.code); return r.ok ? t.vault.forContract(HOME).get(id) : r.advice.code; };
++const soon = async (want: unknown, id?: string) => { let got: unknown; for (let i = 0; i < 40; i++) { got = await there(id); if (JSON.stringify(got) === JSON.stringify(want)) return; await wait(50); } assert.deepEqual(got, want); };
++
++await s.vault.create(HOME, 'identity', { secret: 'MINE' }); await soon({ secret: 'MINE' });
++await s.vault.update(HOME, 'identity', (x: any) => ({ ...x, n: 1 })); await soon({ secret: 'MINE', n: 1 });
++await s.vault.forContract(HOME).set('identity', { secret: 'TWO' }); await soon({ secret: 'TWO' });
++await s.vault.forContract(HOME).set('other', 7); await soon(7, 'other');
++await s.vault.forContract(HOME).remove('identity'); // nothing to lose there: the backup is without it from its next write on
++await s.vault.forContract(HOME).set('other', 8); await soon(8, 'other'); await soon(null);
++const all = s.providers.privateStateProvider, p = all.forContract(HOME); await p.set('identity', { secret: 'SDK' }); await soon({ secret: 'SDK' });
++await all.setSigningKey(HOME, 'cd'.repeat(32)); { let k: any; for (let i = 0; i < 40 && !k; i++) { const t = await open(copy()); await t.restoreBackup(null, b.code); k = await t.vault.getSigningKey(HOME); await wait(50); } assert.equal(k.value ?? k, 'cd'.repeat(32)); }
++{ const f = await p.exportPrivateStates({ password: 'Correct-Horse-Battery-9' }); await p.set('identity', { secret: 'LATER' }); await soon({ secret: 'LATER' }); await p.importPrivateStates(f, { password: 'Correct-Horse-Battery-9', conflictStrategy: 'overwrite' }); await soon({ secret: 'SDK' }); }
++console.log('ok I897: create, update, set, signing key and import of the app reach the backup without a request'); process.exit(0);
+diff --git a/call-guard/test/flow.mutants.ts b/call-guard/test/flow.mutants.ts
+index 020e41c..56359c1 100644
+--- a/call-guard/test/flow.mutants.ts
++++ b/call-guard/test/flow.mutants.ts
+@@ -53,6 +53,8 @@ const MUTATIONS: Mutation[] = [
+     { file: R, from: 'const mine = id !== undefined && it.entryId !== undefined && id === it.entryId;', to: "const mine = id !== undefined && !(Date.parse((row?.entry as any)?.createdAt ?? '') < Date.parse(it.createdAt));" }] },
+   { id: 'F3', name: '다른 항목의 끝난 줄(stored·dropped)을 그 줄대로 판정 (거짓 완료)', rule: '§2 다', patches: [
+     { file: R, from: 'const d = row && !gone ? classifyResult(row) : noEntry(it);', to: 'const d = row ? classifyResult(row) : noEntry(it);' }] },
++  { id: 'KK13', name: '적어 두지 않은 거절된 항목을 이 의도의 것으로 보고 스스로 다시 보냄', rule: 'I895', patches: [
++    { file: R, from: " || (row.reason === 'refused-until-ttl' && !ids.includes(id))", to: '' }] },
+   { id: 'F4', name: '"안 보냄"(wasNotSent)을 sent: no로 안 적음', rule: '증거 (I35)', patches: [
+     { file: R, from: "missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && d.state === 'dropped';" }] },
+   { id: 'F5', name: '전달을 본 뒤의 "안 보냄"도 증거로 받음', rule: '§1 (flow 쪽)', patches: [
+diff --git a/call-guard/test/flow.run.ts b/call-guard/test/flow.run.ts
+index 75bcede..32404aa 100644
+--- a/call-guard/test/flow.run.ts
++++ b/call-guard/test/flow.run.ts
+@@ -248,6 +248,11 @@ await t('REPORT §2 가: resume first; another call\'s entry (journaled after th
+     assert.deepEqual(log.filter((x) => x === 'callTx'), []);
+   }
+ });
++await t('I895: resume with an entry on the key that the wallet refused and that this intent never recorded -> no send by itself (human)', async () => {
++  const key = keyOfFlow(), intents = new MemoryIntentStore(), log: string[] = []; await crashed(intents, () => []);
++  const flow = createFlow({ guard: counted(async () => row('pending', { key, reason: 'refused-until-ttl', retryAfterMs: 1, entry: { id: 'eOther', key, refused: '2026-12-19T12:00:00.000Z' } as any }), log), intents, readState: async () => null, sleep: async () => {}, ...LATER });
++  const r = await flow.resume(key); assert.deepEqual([r.sends, r.status, r.decision?.row, log.filter((x) => x === 'callTx').length], [0, 'human', 'needs-decision.no-entry', 0]);
++});
+ await t('REPORT §2 가: the entry recorded from the guard\'s events is stored -> done, 0 sends, intent gone', async () => {
+   const key = keyOfFlow();
+   const intents = new MemoryIntentStore();
+diff --git a/call-guard/test/follow.unit.ts b/call-guard/test/follow.unit.ts
+new file mode 100644
+index 0000000..e960262
+--- /dev/null
++++ b/call-guard/test/follow.unit.ts
+@@ -0,0 +1,35 @@
++// I890: what a page was told is still open is told to be over as well, whoever found it open. A watch says only what is new to itself: a restore, recover(), or a press that was turned away can show a
++// row it never gave, and it then finds "nothing open" as before and says nothing: a button that is off while a row says "checking" stayed off until a reload. Run: node test/follow.unit.ts [part of a name]
++import assert from 'node:assert/strict';
++import type { Recovery, StartSession } from '../start/index.ts';
++import { Browser, used } from './aside.fixture.ts';
++import { join } from './backup-first.fixture.ts';
++import { block, edit, memoryWorld } from './deploy.fixture.ts';
++import { Bank, NIGHT, PayDevice } from './transfer.fixture.ts';
++
++const only = process.argv[2], limit = setTimeout(() => { console.error('no end within 100 s'); process.exit(1); }, 100_000); limit.unref();
++const until = async (f: () => boolean | Promise<boolean>, ms: number) => { const end = performance.now() + ms; while (!await f() && performance.now() < end) await new Promise((r) => setTimeout(r, 5)); return f(); }, wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
++/** The page of docs/START.md, as far as its button goes. */
++interface Tab { s: StartSession; off: boolean; heard: string[] }
++const page = async (open: (onChange: (rs: Recovery[]) => void) => Promise<StartSession>): Promise<Tab> => { const t = { off: false, heard: [] as string[] } as Tab; t.s = await open((rs) => { t.off = rs.some((r) => r.advice.kind === 'auto'); t.heard.push(rs.map((r) => r.advice.code).join() || '-'); }); return t; };
++const back = async (t: Tab, what: string, ms = 4_000) => assert.ok(await until(() => !t.off, ms), `${what}: the button stays off: ${t.heard.join(' | ')}`);
++let bad = 0; const scene = async (name: string, f: () => Promise<void>) => { if (only && !name.includes(only)) return; try { await f(); console.log(`ok I890 ${name}`); } catch (e) { bad++; console.log(`RED I890 ${name}: ${String((e as Error)?.message ?? e).slice(0, 400)}`); } };
++
++/** Two tabs of one browser that have both said that nothing is open. */
++const two = async (o: { waitMs?: number } = {}) => { const b = new Browser(memoryWorld()); b.timing = { waitMs: o.waitMs ?? 20_000 }; const { code } = await used(b), open = () => page((onChange) => b.start({ onChange })), one = await open(), other = await open(); await until(() => other.heard.length > 0, 2_000); edit(b.io, (w) => { w.landOnSubmit = false; }); return { b, code, one, other }; };
++const under = async (b: Browser) => assert.ok(await until(() => Object.keys(b.io.read().mempool).length === 1, 5_000)), land = (b: Browser) => { edit(b.io, (w) => { w.landOnSubmit = true; }); block(b.io); }, DEPLOY = { compiledContract: {}, privateStateId: 'owner', initialPrivateState: { count: 1 } } as any;
++
++for (const [how, ask] of [['restore', (t: Tab, code: string) => t.s.restoreBackup(null, code)], ['takeOver', (t: Tab) => t.s.takeOver()], ['recover', async (t: Tab) => { t.off = (await t.s.recover()).some((r) => r.advice.kind === 'auto'); }]] as const) for (const what of how === 'recover' ? ['call', 'deployment'] : ['call'] /* (a deployment that this browser has already is no news of a restore) */) await scene(`${how} in one tab while the other one is at a ${what}`, async () => {
++  const { b, code, one, other } = await two(), press: Promise<any> = what === 'call' ? (await join(one.s)).vote(2n) : one.s.deploy(DEPLOY); await under(b);
++  await ask(other, code); assert.ok(other.off, `it is said to be checked: ${other.heard.join(' | ')}`); land(b); assert.equal((await press).ok, true); await back(other, `${how}, ${what}`); one.s.stop(); other.s.stop();
++});
++await scene('a deployment that was turned away because the other tab was at the same one', async () => {
++  const { b, one, other } = await two({ waitMs: 700 }), press = one.s.deploy(DEPLOY); await under(b); const r = await other.s.deploy(DEPLOY); assert.equal(r.ok, false); assert.equal((await press).ok, false); one.s.stop();
++  assert.ok(await until(() => other.off, 4_000), `it is said to be checked: ${other.heard.join(' | ')}`); land(b); await wait(50); const third = await page((onChange) => b.start({ onChange })); await back(other, 'deploy'); third.s.stop(); other.s.stop();
++});
++await scene('a payment that recover() found while the network was away', async () => {
++  const io = memoryWorld(), d = new PayDevice(new Bank(io)), open = () => page((onChange) => d.pay({}, { timing: { waitMs: 60, watchMinMs: 40 }, opts: { onChange } as any })), one = await open(); edit(io, (w) => { w.landOnSubmit = true; });
++  const pay = (t: Tab, paymentId: string) => t.s.transfer({ paymentId, outputs: [{ kind: 'unshielded', type: NIGHT, value: 5n, recipient: 'bob' }] } as any); assert.ok((await pay(one, 'a')).ok); const other = await open(); await other.s.recover(); await wait(100); edit(io, (w) => { w.landOnSubmit = false; }); assert.equal((await pay(one, 'b')).ok, false);
++  edit(io, (w) => { w.offline = true; }); other.off = (await other.s.recover()).some((r) => r.advice.kind === 'auto'); assert.ok(other.off, `it is said to be checked: ${other.heard.join(' | ')}`); edit(io, (w) => { delete w.offline; }); block(io); for (const r of await one.s.recover()) await r.acknowledge?.(); await back(other, 'payment', 25_000); /* (15 s after a network that was away) */ one.s.stop(); other.s.stop();
++});
++console.log(bad ? `follow unit: ${bad} RED` : 'follow unit: ok'); process.exit(bad ? 1 : 0);
+diff --git a/call-guard/test/found.unit.ts b/call-guard/test/found.unit.ts
+index 0a50235..239cd87 100644
+--- a/call-guard/test/found.unit.ts
++++ b/call-guard/test/found.unit.ts
+@@ -66,6 +66,18 @@ if (!only || only === 'I731') {
+     }
+     return said.apply(this, a); }; const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I730, I731: what is not so is seen, and what is so passes');
+ }
++// F898: a backup in which one contract has nothing left but what a request emptied: the payment in it is found, and one that is not in it is still seen
++if (!only || only.startsWith('F898')) {
++  const teller: any = new Teller(FOUND.F898), { envelope } = teller; let asked = 0; teller.envelope = function (tab: any, x: any) { envelope.call(this, tab, x); if (x.kind === 'pay') { asked++; envelope.call(this, tab, { ...x, id: 'cd'.repeat(32) }); } };
++  const r = await teller.run(); if (asked !== 1 || r.bad.length !== 1 || !/\(cdcdcd\) went to the wallet, and no backup/.test(r.bad[0])) { bad++; console.log(`RED F898 one that no backup holds is seen, and the other is not red: ${asked} ${r.bad}`); } else console.log('ok F898: in the backup it is let pass; one that is not there is seen');
++}
++// F899: "an earlier request is still being checked" after a press that was stopped is true while another tab has the lock and looks up a request of its own; with nobody there it is still false
++if (!only || only.startsWith('F899')) {
++  const teller: any = new Teller(FOUND.F899), { check } = teller; let asked = 0; teller.check = function (tab: any, x: any, P: any, r: any, had: any) {
++    if (P.met && x.stopped && r.advice?.code === 'previous-call-open') { asked++; const { w } = teller, n = w.bad.length, { length } = w.log, was = x.stopped, said = x.said.length; check.call(this, tab, x, { ...P, met: undefined }, r, had); w.log.length = length; x.stopped = was; x.said.length = said; if (!w.bad.splice(n).some((b: string) => /it was stopped before, nothing else is on its way/.test(b))) { bad++; console.log('RED F899 nobody has the lock, and it passes'); } }
++    return check.call(this, tab, x, P, r, had);
++  }; const r = await teller.run(); if (r.bad.length || !asked) { bad++; console.log(`RED F899 ${asked} ${r.bad}`); } else console.log('ok F899: with the other tab at it it is let pass; without, it is seen');
++}
+ // I711, I740, I741: a request that was cut off before this device handed it over. "This device did not send it" is true also when another device sends it on from the backup; it is false when this one gave it to the wallet.
+ // The old words, "it did not get onto the chain" and "nothing went to the recipient", are false as soon as another device has sent it
+ const GONE = 'This request did not get onto the chain, so it is fine to try again.';
+diff --git a/call-guard/test/gaps.mutants.ts b/call-guard/test/gaps.mutants.ts
+index 44f486c..e817740 100644
+--- a/call-guard/test/gaps.mutants.ts
++++ b/call-guard/test/gaps.mutants.ts
+@@ -487,6 +487,22 @@ const MUTATIONS: Mutation[] = [
+   one('IA2', 'I875', '문장이 어느 요청인지 말하지 않음', ['test/which.unit.ts I875 batch, part'], 'start/index.ts', "if (first && first.sameRequest !== true) said.advice = ", "if (0) said.advice = "),
+   one('IA3', 'I875', '곁의 줄이 끝낼 요청이 아닌 다른 요청의 것', ['test/which.unit.ts two to tell'], 'start/index.ts', "beside(first ?? inWay ??", "beside(inWay ?? first ??"),
+   one('IA4', 'I875', '들어간 앞 요청은 어느 것인지 말하지 않음', ['test/which.unit.ts I875 call, refused'], 'start/index.ts', "(past?.outcome === 'stored' || forPerson(past)) ? past", "forPerson(past) ? past"),
++  one('KK1', 'I890', '복구가 보인 "확인하는 중"을 지켜보는 쪽이 이어 말하지 않음 (버튼이 안 돌아옴)', ['test/follow.unit.ts restore', 'test/found.unit.ts F890'], 'start/index.ts', 'await changed(k, rs); followed(rs, k); }', 'await changed(k, rs); }'),
++  one('KK2', 'I890', 'recover()가 보인 것을 이어 말하지 않음', ['test/follow.unit.ts recover in'], 'start/index.ts', 'followed(rows.filter((r) => !r.authority && !r.payment)); return rows;', 'return rows;'),
++  one('KK3', 'I890', '막힌 배포를 기다리다 보인 것을 이어 말하지 않음', ['test/follow.unit.ts turned away'], 'start/index.ts', 'await changed(\'deploys\', rs); followed(rs, \'deploys\');', 'await changed(\'deploys\', rs);'),
++  one('KK4', 'I890', '결제를 이어 말하지 않음', ['test/follow.unit.ts payment'], 'start/transfer.ts', 'look(); if (waiting.length) void watch?.check({ tell: true });', 'look();'),
++  one('KK5', 'I890', '다시 말하라는 말을 지켜보기가 듣지 않음', ['test/told.unit.ts'], 'src/guard.ts', 'if (o_?.tell) told = undefined;', ''),
++  one('KK6', 'I891', '함께 누른 둘 가운데 하나만 백업에 있을 수 있다고 말함', ['test/stress.back.unit.ts I891'], 'start/backup.ts', 'if (!at.came) mayBe.add(no); throw no;', 'throw no;'),
++  one('KK7', 'I892', '같은 결제가 두 번째로 못 들어간 것을 말하지 않음', ['test/transfer.unit.ts'], 'start/index.ts', '`${r.key} ${r.pressedAt ?? \'\'} ${r.advice.text}`', '`${r.key} ${r.advice.text}`'),
++  one('KK8', 'I893', 'open()으로 들은 소식을 들은 것으로 치지 않음', ['test/told.unit.ts'], 'src/guard.ts', 'if (err instanceof PendingCallError) names(err.settled); throw notSent(err);', 'throw notSent(err);'),
++  one('KK9', 'I893', '백업에서 옮겨 적은 것도 사람이 들은 것으로 침', ['test/told.unit.ts'], 'src/guard.ts', 'if (id === undefined || spec?.phase === \'submitted\' || !past', 'if (id === undefined || !past'),
++  one('KK10', 'I894', '끊긴 rebaseNetwork()가 제 손으로 치운 것을 바뀐 것으로 봄', ['test/vault.unit.ts'], 'vault/vault.ts', 'let more = !h.archived.lines;', 'let more = true;'),
++  one('KK11', 'I894', '보관 뒤에 적은 값도 지우고 넘어감', ['test/vault.unit.ts'], 'vault/vault.ts', 'more ||= meta.stateHash !== ABSENT && !held.has(line);', 'void held;'),
++  one('KK12', 'I890', '심판이 꺼진 채 남은 버튼을 봄', ['test/found.unit.ts F890'], 'start/index.ts', "{ await changed(k, rs); followed(rs, k); }", "{ await changed(k, rs); }"),
++  one('KL1', 'I897', '앱이 넣은 비밀이 다음 요청 전까지 백업에 안 들어감', ['test/appwrote.unit.ts'], 'start/index.ts', 'bare = appWrote = backups.look;', 'bare = backups.look;'),
++  one('KL2', 'I897', 'create()로 넣은 것을 백업에 알리지 않음', ['test/appwrote.unit.ts'], 'vault/vault.ts', 'r = await after(createIn(a, id, x, mine(slot)));', 'r = await createIn(a, id, x, mine(slot));'),
++  one('KL3', 'I897', 'update()·set()으로 넣은 것을 백업에 알리지 않음', ['test/appwrote.unit.ts'], 'vault/vault.ts', 'given?.landed?.() ?? false); wrote();', 'given?.landed?.() ?? false);'),
++  one('KL4', 'I897', '공식 파일에서 가져온 것을 백업에 알리지 않음', ['test/appwrote.unit.ts'], 'vault/vault.ts', 'after(asGivenBy.importPrivateStates(d, o))', 'asGivenBy.importPrivateStates(d, o)'),
+   one('ID1', 'I889', '거절됐다던 배포가 들어갔는데 그 옆에서 "다시 눌러 주세요"라고도 함', ['test/found.unit.ts F889'], 'start/index.ts', "if (rs.some((r) => r.outcome === 'stored' && r.entry && there.same(r.entry as JournalEntry))) return true;", "void 0;"),
+   one('HB3', 'I866', '옆으로 옮긴 표시를 안 봄', ['test/says.unit.ts I866'], 'start/othertab.ts', ", ...await o.aside?.() ?? []]", "]"),
+   one('HB4', 'I866', '옆에 있는 다른 요청의 표시를 같은 요청으로 봄', ['test/says.unit.ts I866'], 'start/index.ts', "!guard.toldOf(x) && is(x) === true)", "!guard.toldOf(x))"),
+diff --git a/call-guard/test/more.mutants.ts b/call-guard/test/more.mutants.ts
+index ca63591..e968857 100644
+--- a/call-guard/test/more.mutants.ts
++++ b/call-guard/test/more.mutants.ts
+@@ -97,7 +97,7 @@ const MUTATIONS: Mutation[] = [
+   one("T11", "I144", "가져온 요청이 어느 요청이었는지 잊음 (다른 요청까지 멈춤)", I, "FINGERPRINT.test(e.req ?? '')", "false"),
+   one("T12", "I144", "가져온 요청의 누른 시각이 복구한 시각이 됨", I, "Number.isFinite(Date.parse(e.createdAt))", "false"),
+   one("T13", "I144", "비교할 수 없는 요청을 같은 요청이라고 말함", V, "s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown'", "'earlierLandedHeld'"),
+-  one("T14", "I144", "복구가 끝나도 실려 온 요청을 확인 중이라고 말하지 않음 (버튼이 켜짐)", S, "if (rs?.length) await changed(k, rs);", ""),
++  one("T14", "I144", "복구가 끝나도 실려 온 요청을 확인 중이라고 말하지 않음 (버튼이 켜짐)", S, "if (rs?.length) { await changed(k, rs); followed(rs, k); }", ""),
+   one("T15", "I144", "풀 수 없는 값 하나가 백업 전체를 막음", E, "if ((err as Error)?.name === 'PrivateStateDecryptionError') return 'unreadable';", ""),
+   one("T16", "I144", "일부만 담은 파일이라는 것을 파일에 적지 않음", E, "...(skipped.length + begun ? { missing: skipped.length + begun } : {}),", ""),
+   one("T17", "I145", "안 들어갔다는 소식을 한 번만 말함", S, "inOrder([...rs, ...(await keepNews(rs))", "inOrder([...rs, ...((await keepNews(rs)), [] as News['gone'])"),
+diff --git a/call-guard/test/recipes.unit.ts b/call-guard/test/recipes.unit.ts
+index d964803..6753889 100644
+--- a/call-guard/test/recipes.unit.ts
++++ b/call-guard/test/recipes.unit.ts
+@@ -91,9 +91,16 @@ await recipe('erase', 'the old value is in no second copy, not what "bring it ba
+   const id = SPEC.privateStateId!, kept = () => rawVault(s.vault).keptState(ADDR, id) as Promise<any>; assert.ok([...disk.values()].some((x) => x.includes('to be erased')));
+   // I752: what decisions of the person put aside, of this private state and of another one
+   const w = rawVault(s.vault), closing = createClosing({ vault: w } as any); for (const [x, y] of [[id, 'the side not taken, to be erased'], ['another', 'of another one']]) await closing.aside(ADDR, x, { secret: y }, 0); assert.match(JSON.stringify(await w.record('closed')), /the side not taken/);
+-  const { erase } = await run(page, 'erase', ['erase'], { cg: s, showCode: async () => {}, ask: async () => null, saveFile: () => {} }), b = await erase(ADDR, id); assert.ok(b.ok, b.advice.code); assert.equal(await erase(ADDR, id), undefined, 'nothing there any more');
++  const { erase } = await run(page, 'erase', ['erase'], { cg: s, showCode: async () => {}, ask: async () => null, saveFile: () => {} }), b = await erase(ADDR, id); assert.ok(b.ok, b.advice.code); assert.ok((await erase(ADDR, id)).ok, 'I896: as often as one likes');
+   assert.equal(await s.vault.forContract(ADDR).get(id), null); assert.deepEqual(await kept(), { erased: true }); const left = JSON.stringify(await w.record('closed')); assert.ok(!left.includes('to be erased') && left.includes('of another one'), left); assert.ok(![...disk.values()].some((x) => x.includes('to be erased'))); s.stop();
+   const t = await me.open(new Device(io)); await t.restoreBackup(null, code); const k: any = await t.join(SPEC); assert.equal(k.advice?.code, 'state-missing'); t.stop();
++  // I896: cut before its last line (the page closed, or the store was away): the same again takes it out of the backup, and out of what "bring it back" gives
++  for (const cut of ['closed', 'store away', 'removed by remove() alone'] as const) {
++    const io2 = memoryWorld(), p = new Person(io2), e = new Device(io2); let t = await p.open(e); const c2 = await p.ready(t), k = await t.joinAsNew(SPEC, { votes: 0, secret: 'to be erased' }); assert.ok(k.ok); assert.ok((await (k.contract.callTx as any).vote(1n)).ok); await new Promise((y) => setTimeout(y, 100));
++    const go = async (more: object = {}) => (await run(page, 'erase', ['erase'], { cg: new Proxy(t, { get: (x: any, q) => (q in more ? (more as any)[q] : typeof x[q] === 'function' ? x[q].bind(x) : x[q]) }), showCode: async () => {}, ask: async () => null, saveFile: () => {} })).erase(ADDR, id);
++    if (cut === 'closed') { await assert.rejects(go({ setUpBackup: async () => { throw new Error('the page closed'); } })); t.stop(); t = await p.open(e); } else if (cut === 'store away') { p.shelf.mode = 'error'; assert.equal((await go()).ok, false); p.shelf.mode = 'up'; } else { await t.vault.forContract(ADDR).get(id); await t.vault.forContract(ADDR).remove(id); }
++    assert.ok((await go()).ok, cut); const n = await p.open(new Device(io2)); assert.ok((await n.restoreBackup(null, c2)).ok, cut); assert.equal(await n.vault.forContract(ADDR).get(id), null, `${cut}: it is in the backup still`); assert.ok(!JSON.stringify(await rawVault(t.vault).keptState(ADDR, id)).includes('to be erased'), cut); n.stop(); t.stop();
++  }
+ });
+ await recipe('passphrase', 'the pieces with the app\'s passphrase: opened again with it, refused with another one, and nothing is changed by that', async (page) => {
+   const io = memoryWorld(), d = new Device(io), locks = memoryLocks(), disk = new Map<string, string>(), made: any[] = [], GOOD = 'Correct-Horse-Battery-9', code = (c: string) => c.replace(/^import .*$/gm, '');
+diff --git a/call-guard/test/stress.back.unit.ts b/call-guard/test/stress.back.unit.ts
+index 4209f14..d9943db 100644
+--- a/call-guard/test/stress.back.unit.ts
++++ b/call-guard/test/stress.back.unit.ts
+@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
+ import { createCallGuard, MemoryJournalStore, keyOf, stateHash } from '../src/index.ts';
+ import type { Recovery } from '../start/index.ts';
+ import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
+-import { pay, PayDevice, Together } from './together.fixture.ts';
++import { pay, PayDevice, room, Together } from './together.fixture.ts';
+ import { openBox } from '../portable/index.ts';
+ import { Device, Person, QUICK, SPEC, SPEC2, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
+ 
+@@ -23,6 +23,13 @@ test('I367 the store took the envelope and its answer was lost: "not sent" says
+   const a2 = await p.open(d, here()), c2 = await join(a2); assert.match(said(await c2.vote('2')), /^not-sent changed-elsewhere/); const t = await a2.takeOver(); assert.ok(t.ok, t.advice.text); assert.equal(t.advice.code, 'restored', 'it is not said that everything is here');
+   const again = c2.vote('2'); await wait(50); edit(io, (w) => { w.landOnSubmit = true; for (const id of sent(io)) w.landed[id] ??= 900; }); await Promise.all([r, again]); await a2.recover(); assert.equal(ids(io), 2, 'the same request went twice'); assert.equal((await state(a2)).votes, 2); a2.stop(); b.stop();
+ });
++test('I891 two requests at once, and the answer of the store was lost: each "not sent" says where to look', async () => {
++  for (const pair of [['deploy', 'pay'], ['deploy', 'call'], ['pay', 'call']]) {
++    const w = new Together(), s = await w.open(); await w.p.ready(s); const c: any = await room(s, { plain: true }); await c.callTx.claimItem(1n); await wait(300); w.p.shelf.mode = 'lost answers';
++    const press = (k: string): Promise<any> => (k === 'deploy' ? s.deploy(DEPLOY) : k === 'pay' ? pay(s) : c.callTx.claimProceeds(1n));
++    for (const [i, r] of (await Promise.all(pair.map(press))).entries()) { assert.equal(r.status, 'not-sent'); assert.match(plain(r.advice.text), /look there first/, `${pair[i]} beside ${pair[1 - i]}`); } s.stop();
++  }
++});
+ test('I367 the device that made it gave it up and wrote that into the store: the other one takes that over first, and only then sends it on', async () => {
+   const { io, p, d } = world(), a = await p.open(d, here()), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');
+   p.shelf.mode = 'lost answers'; assert.equal(said(await ca.vote('2')), 'not-sent backup-first again'); a.stop(); p.shelf.mode = 'up'; const old = [...p.shelf.data][0];
+diff --git a/call-guard/test/stress/found.json b/call-guard/test/stress/found.json
+index 4a550ce..67891c3 100644
+--- a/call-guard/test/stress/found.json
++++ b/call-guard/test/stress/found.json
+@@ -125,5 +125,9 @@
+   "F880": {"seed":30364205,"people":[{"place":"store","devices":3,"tabs":4}],"warm":true,"events":[{"t":0,"d":-1,"b":3,"k":"fault","f":"io-after","ms":43622,"n":3,"p":"copies","skip":10},{"t":411,"d":2,"b":3,"k":"press","w":"w1","f":"deploy","at":1},{"t":10100,"d":-1,"b":-1,"k":"fault","f":"io-read","ms":14142,"n":1000000000,"p":"journal"},{"t":18751,"d":2,"b":-1,"k":"fault","f":"shelf-slow","ms":28000,"n":1000000000,"x":4198},{"t":18851,"d":2,"b":0,"k":"do","what":"takeOver","x":0.6095013783778995},{"t":20772,"d":2,"b":3,"k":"press","w":"w3","f":"fresh","at":1},{"t":21197,"d":2,"b":3,"k":"press","w":"w2","f":"patch","at":1}]},
+   "F882": {"typed":true,"seed":189549790,"people":[{"place":"store","devices":3,"tabs":4,"idb":true}],"warm":true,"events":[{"t":0,"d":0,"b":0,"k":"kill","back":2590,"in":71},{"t":341,"d":0,"b":0,"k":"press","w":"w1","f":"steps","at":0},{"t":1450,"d":2,"b":0,"k":"press","w":"w1","f":"steps","at":0},{"t":3434,"d":-1,"b":-1,"k":"fault","f":"submit-lost","ms":38910,"n":1},{"t":9445,"d":1,"b":0,"k":"fault","f":"shelf-lost","ms":51547,"n":1},{"t":10003,"d":1,"b":1,"k":"press","w":"w4","f":"fresh","at":0},{"t":14170,"d":1,"b":0,"k":"do","what":"open"},{"t":14270,"d":1,"b":-1,"k":"fault","f":"shelf-error","ms":5000,"n":1000000000},{"t":14370,"d":1,"b":0,"k":"do","what":"byFile"},{"t":26158,"d":1,"b":1,"k":"press","w":"w5","f":"steps","at":1,"wipe":true},{"t":28520,"d":1,"b":0,"k":"press","w":"w4","f":"fresh","at":0,"wipe":true},{"t":29183,"d":0,"b":0,"k":"press","w":"w6","f":"steps","at":0},{"t":29468,"d":0,"b":0,"k":"kill","what":"put landed","nth":1,"back":30000},{"t":29478,"d":0,"b":0,"k":"press","w":"w3","f":"fresh","at":0},{"t":33200,"d":-1,"b":1,"k":"fault","f":"idx-shrink","ms":37112,"n":1000000000,"x":7},{"t":35873,"d":1,"b":0,"k":"press","w":"w2","f":"fresh","at":0},{"t":36609,"d":1,"b":1,"k":"do","what":"undo","x":0.015243524452671409},{"t":42620,"d":0,"b":3,"k":"press","w":"w3","f":"fresh","at":0},{"t":42634,"d":0,"b":1,"k":"kill","what":"hand over","nth":1,"back":20000},{"t":42635,"d":0,"b":2,"k":"press","w":"w3","f":"fresh","at":0},{"t":42644,"d":0,"b":1,"k":"press","w":"w3","f":"fresh","at":0},{"t":43307,"d":1,"b":3,"k":"do","what":"ack","x":0.647742978297174},{"t":60836,"d":0,"b":2,"k":"press","w":"w3","f":"fresh","at":0},{"t":60840,"d":0,"b":0,"k":"press","w":"w3","f":"fresh","at":0},{"t":60850,"d":0,"b":3,"k":"press","w":"w3","f":"fresh","at":0}]},
+   "F883": {"seed":103934992,"people":[{"place":"store","devices":4,"tabs":1}],"warm":true,"events":[{"t":127,"d":2,"b":0,"k":"press","w":"w2","f":"deploy","at":0},{"t":127,"d":-1,"b":-1,"k":"fault","f":"pool-slow","ms":60000,"n":1,"x":84000},{"t":206,"d":-1,"b":-1,"k":"fault","f":"node-1010","ms":51118,"n":2},{"t":227,"d":2,"b":0,"k":"press","w":"w1","f":"once","at":1,"twice":16095},{"t":287,"d":2,"b":0,"k":"press","w":"w3","f":"once","at":0,"wipe":true},{"t":342,"d":2,"b":0,"k":"press","w":"w2","f":"deploy","at":0,"twice":8488,"wipe":true},{"t":9470,"d":2,"b":0,"k":"fault","f":"window-late","ms":79468,"n":3,"x":83146},{"t":11178,"d":2,"b":0,"k":"do","what":"cancel","x":0.09337214194238186},{"t":37067,"d":0,"b":0,"k":"press","w":"w1","f":"once","at":1}]},
+-  "F889": {"seed":420097,"people":[{"place":"store","devices":2,"tabs":1}],"warm":true,"events":[{"t":0,"d":-1,"b":-1,"k":"fault","f":"relay-reject","ms":69537,"n":3},{"t":241,"d":1,"b":0,"k":"kill","what":"put landed","nth":1,"back":30000},{"t":251,"d":1,"b":0,"k":"press","w":"w1","f":"deploy","at":1},{"t":9022,"d":0,"b":0,"k":"do","what":"upgrade","x":0.738987134071067},{"t":13726,"d":1,"b":0,"k":"press","w":"w1","f":"deploy","at":1},{"t":13734,"d":1,"b":1,"k":"press","w":"w1","f":"deploy","at":1},{"t":113000,"d":-1,"b":-1,"k":"fault","f":"pool-slow","ms":60000,"n":3,"x":46000},{"t":113327,"d":1,"b":0,"k":"fault","f":"relay-reject","ms":64313,"n":2},{"t":113783,"d":-1,"b":0,"k":"fault","f":"window-late","ms":198744,"n":1,"x":87498},{"t":114574,"d":1,"b":0,"k":"press","w":"w2","f":"call","at":0},{"t":137465,"d":0,"b":0,"k":"do","what":"over","x":0.5528706486802548},{"t":183000,"d":0,"b":0,"k":"fault","f":"shelf-lost","ms":20000,"n":2},{"t":183100,"d":0,"b":0,"k":"press","w":"w3","f":"deploy","at":0},{"t":239000,"d":1,"b":0,"k":"do","what":"restoreOld","x":-4}]}
++  "F889": {"seed":420097,"people":[{"place":"store","devices":2,"tabs":1}],"warm":true,"events":[{"t":0,"d":-1,"b":-1,"k":"fault","f":"relay-reject","ms":69537,"n":3},{"t":241,"d":1,"b":0,"k":"kill","what":"put landed","nth":1,"back":30000},{"t":251,"d":1,"b":0,"k":"press","w":"w1","f":"deploy","at":1},{"t":9022,"d":0,"b":0,"k":"do","what":"upgrade","x":0.738987134071067},{"t":13726,"d":1,"b":0,"k":"press","w":"w1","f":"deploy","at":1},{"t":13734,"d":1,"b":1,"k":"press","w":"w1","f":"deploy","at":1},{"t":113000,"d":-1,"b":-1,"k":"fault","f":"pool-slow","ms":60000,"n":3,"x":46000},{"t":113327,"d":1,"b":0,"k":"fault","f":"relay-reject","ms":64313,"n":2},{"t":113783,"d":-1,"b":0,"k":"fault","f":"window-late","ms":198744,"n":1,"x":87498},{"t":114574,"d":1,"b":0,"k":"press","w":"w2","f":"call","at":0},{"t":137465,"d":0,"b":0,"k":"do","what":"over","x":0.5528706486802548},{"t":183000,"d":0,"b":0,"k":"fault","f":"shelf-lost","ms":20000,"n":2},{"t":183100,"d":0,"b":0,"k":"press","w":"w3","f":"deploy","at":0},{"t":239000,"d":1,"b":0,"k":"do","what":"restoreOld","x":-4}]},
++  "F890": {"seed":890,"people":[{"place":"store","devices":1,"tabs":2}],"warm":true,"events":[{"t":0,"d":0,"b":1,"k":"do","what":"open"},{"t":20000,"d":0,"b":0,"k":"press","w":"w1","f":"call","at":0},{"t":25000,"d":0,"b":1,"k":"do","what":"restore"}]},
++  "F898": {"leaves":true,"seed":64426193,"people":[{"place":"store","devices":1,"tabs":1}],"warm":true,"events":[{"t":0,"d":0,"b":-1,"k":"fault","f":"pool-drop","ms":106528,"n":3},{"t":2000,"d":-1,"b":-1,"k":"fault","f":"shelf-silent","ms":30146,"n":1000000000},{"t":2000,"d":0,"b":0,"k":"press","w":"w2","f":"call","at":0},{"t":7000,"d":0,"b":0,"k":"press","w":"w3","f":"pay","at":1},{"t":35000,"d":0,"b":0,"k":"press","w":"w7","f":"leave","at":0}]},
++  "F898b": {"leaves":true,"seed":1,"people":[{"place":"store","devices":2,"tabs":1}],"warm":true,"events":[{"t":0,"d":0,"b":0,"k":"press","w":"w1","f":"call","at":0},{"t":40000,"d":0,"b":0,"k":"press","w":"w7","f":"leave","at":0},{"t":89000,"d":0,"b":0,"k":"kill","what":"hand over","nth":1,"back":600000},{"t":90000,"d":0,"b":0,"k":"press","w":"w3","f":"pay","at":1},{"t":100000,"d":1,"b":0,"k":"do","what":"restore"},{"t":104000,"d":1,"b":0,"k":"press","w":"w3","f":"pay","at":1}]},
++  "F899": {"typed":true,"payer":"pays","seed":163138657,"people":[{"place":"store","devices":1,"tabs":2}],"warm":true,"events":[{"t":0,"d":-1,"b":0,"k":"fault","f":"window-reject","ms":89907,"n":2},{"t":0,"d":-1,"b":-1,"k":"fault","f":"window-reject","ms":83512,"n":2},{"t":2000,"d":0,"b":0,"k":"press","w":"w1","f":"call","at":1,"twice":4687},{"t":5214,"d":0,"b":1,"k":"press","w":"w2","f":"batch","at":0},{"t":5387,"d":0,"b":0,"k":"press","w":"w1","f":"call","at":1},{"t":7577,"d":0,"b":0,"k":"press","w":"w3","f":"steps","at":0}]}
+ }
+diff --git a/call-guard/test/stress/story.ts b/call-guard/test/stress/story.ts
+index 1b30d82..8853b14 100644
+--- a/call-guard/test/stress/story.ts
++++ b/call-guard/test/stress/story.ts
+@@ -137,7 +137,7 @@ export class Teller {
+     let texts = hand ? who.files.map((y) => y.text) : who.place === 'store' ? [...who.shelf.data.values()].map((y) => y.text) : this.w.node?.kept(tab.box) ?? [...tab.box.paper.files.values()]; const { codes } = who, folder = [...tab.box.paper.files.values()]; this.envelopes.push((async () => {
+       if (hand && who.place === 'folder' && picking) { await Promise.race([picking, wait(60_000)]); await wait(1); if (!tab.box.byHand) texts = folder; } // I742: the request goes a moment before the button that picked the folder answers: that folder, as it was when the request went
+       const text = (y: unknown) => JSON.stringify(y, (_k, v) => (typeof v === 'bigint' ? `${v}` : v instanceof Uint8Array ? Buffer.from(v).toString() : v)), has = (y: unknown) => { const all = text(y); return all.includes(x.id) || all.includes(Buffer.from(x.id).toString('hex')); }, keys = keyring();
+-      for (const t of texts) for (const code of codes) try { const { payload, password } = await openBox(t, code) as any; if (has(payload)) return; for (const c of payload.contracts) if (has([...(await readStates(c.export, password, keys))!.values()])) return; } catch { /* one of another code */ }
++      for (const t of texts) for (const code of codes) try { const { payload, password } = await openBox(t, code) as any; if (has(payload)) return; for (const c of payload.contracts) if (c.export /* (F898: null where nothing is left but what was emptied) */ && has([...(await readStates(c.export, password, keys))!.values()])) return; } catch { /* one of another code */ }
+       this.w.wrong(`${x.labels.join('+')} (${x.id.slice(0, 6)}) went to the wallet, and no backup that was there holds it${this.w.presses[x.press]?.tab.box !== undefined && this.w.presses[x.press].tab.box !== tab.box ? ' (made on another device, which had given it up)' : this.w.seen.has('do-byFile') ? ' (another device had been given a file by hand)' : ''}`);
+     })());
+   }
+@@ -223,7 +223,7 @@ export class Teller {
+   /** For a person who reads a red story (SHOW=1): what each backup holds. */
+   async show(tab: Tab) {
+     if (!process.env.SHOW) return; const { who } = tab.box, keys = keyring(); for (const [name, t] of who.place === 'store' ? [...who.shelf.data].map(([k, v]) => [k, v.text]) : [...tab.box.paper.files]) for (const code of who.codes) try {
+-      const { payload: p, password } = await openBox(t, code) as any, states: string[] = []; for (const c of p.contracts) for (const [id, v] of (await readStates(c.export, password, keys))!) states.push(`${c.contractAddress.slice(0, 4)}/${id}: ${(v as any)?.log ?? '..'}`); this.w.say(`   [${name.slice(0, 60)} by ${p.writer?.device?.slice(0, 4)} n${p.writer?.n} open: ${p.journal.map((e: any) => `${e.circuitId ?? '?'} ${e.phase}`)}; ${states.join('; ')}; ${JSON.stringify(p.writer).slice(0, 400)}]`);
++      const { payload: p, password } = await openBox(t, code) as any, states: string[] = []; for (const c of p.contracts) if (c.export) for (const [id, v] of (await readStates(c.export, password, keys))!) states.push(`${c.contractAddress.slice(0, 4)}/${id}: ${(v as any)?.log ?? '..'}`); this.w.say(`   [${name.slice(0, 60)} by ${p.writer?.device?.slice(0, 4)} n${p.writer?.n} open: ${p.journal.map((e: any) => `${e.circuitId ?? '?'} ${e.phase}`)}; ${states.join('; ')}; ${JSON.stringify(p.writer).slice(0, 400)}]`);
+     } catch { /* of another code */ }
+   }
+   async takeOver(tab: Tab): Promise<boolean> { await this.show(tab); for (let i = 0; i < 3 && !tab.dead; i++) { const since = this.seenBy(tab), r: any = await (tab.box.picking = this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000)); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); this.promised(tab, 'takeOver', r.advice); if (GO_ON.test(r.advice.text)) return this.ready(tab); if (r.ok) { this.went.push({ box: tab.box, at: now() }); if (tab.box.who.place === 'folder') tab.box.byHand = false; /* I692: it goes on in the folder from now on */ this.forget(tab); return true; } if (r.advice.code === 'backup-parted') await this.parted(tab, since); if (r.advice.code === 'backup-older' && /press the backup button/.test(r.advice.text)) return this.ready(tab); await this.oks(tab); await wait(2_000); } return false; }
+@@ -297,7 +297,7 @@ export class Teller {
+     const n = this.count(x), own = (t: Tx) => x.f !== 'steps' || r.step === undefined || t.labels.some((l) => x.labels.indexOf(l) >= x.labels.length - 1 || l === x.labels[Math.max(0, r.step - 1)]);
+     // stopped: then nothing of it is in the way of the next press. I855: nor does that one say that a file was not saved which nobody was asked for
+     if (code === 'backup-first' && (x as any).stopped && tab.needs === (P as any).needs && /backup file that holds it was not saved/.test(r.advice.text)) w.wrong(`${what}: it was stopped before, and now it ends for a backup file that nobody was asked for`);
+-    if (code === 'cancelled') { if (this.open(x).length === 0) (x as any).stopped = now(); } else if (code === 'previous-call-open' && (x as any).stopped && !w.presses.some((y) => y !== P && y.tab.box.who === x.who && !y.tab.dead && (y as any).over === undefined) && ![...w.chain.txs.values()].some((t) => t.who === `${x.who.n}` && t.handed.length && (t.height === undefined || t.time! > now() - 60_000))) w.wrong(`${what}: it was stopped before, nothing else is on its way, and it says "${code}"`); else (x as any).stopped = undefined;
++    if (code === 'cancelled') { if (this.open(x).length === 0) (x as any).stopped = now(); } else if (code === 'previous-call-open' && (x as any).stopped && !P.met /* (F899: another tab was looking one of its requests up on the chain at that moment; its row says when that is over) */ && !w.presses.some((y) => y !== P && y.tab.box.who === x.who && !y.tab.dead && (y as any).over === undefined) && ![...w.chain.txs.values()].some((t) => t.who === `${x.who.n}` && t.handed.length && (t.height === undefined || t.time! > now() - 60_000))) w.wrong(`${what}: it was stopped before, nothing else is on its way, and it says "${code}"`); else (x as any).stopped = undefined;
+     // done: it is in a block, and what it made is on the device
+     if (!x.told && code === 'done-elsewhere' && !/could not be checked now/.test(r.advice.text) /* (I395: it says that it does not know) */ && x.f === 'once' && this.landed(x).length && this.landed(x).every((t) => w.presses[t.press]?.tab.box === tab.box) && !this.conflicts.size && !w.presses.some((y) => y !== P && y.wish === x.id && (y as any).over === undefined && !y.tab.dead)) w.wrong(`${what} said "done-elsewhere", and it was done on this device`);
+     if (r.ok) { if (n.some((c) => c < 1)) w.wrong(`${what} said ok, and the chain has it ${n} times`); else x.told ??= 'ok'; if (['call', 'fresh', 'patch', 'batch', 'once'].includes(x.f)) { const want = `result of ${x.labels.join('+')}`; if (r.result?.result !== want) w.wrong(`${what} said ok and gave ${JSON.stringify(r.result?.result)}, not what its own request returned`); } (x.heardOn ??= new Set()).add(tab.box); if (x.at < 2 && !['pay', 'deploy', 'key', 'plain'].includes(x.f)) { const k = this.kept(tab, x, what).finally(() => this.running.delete(k)); this.running.add(k); } }
+@@ -402,6 +402,9 @@ export class Teller {
+   /** All is well: every person goes on with the device used last, loads the page again, and does what the sentences say until every wish has its end. */
+   async finish() {
+     const { w } = this; (this as any).ending = true; w.say('--- everything is well again');
++    // I890: a page that was told of something open is told that it is over, whoever finds that: an app keeps its button off until then. Asked where nothing of this person can still land and no press runs (one that was made, and that a wallet may have, can land until its time is over, and so can one that failed as a whole: "checking" is true of both)
++    const off = () => w.tabs.filter((t) => !t.dead && t.s && t.frozen <= now() && t.open.some((r) => r.advice.kind === 'auto') && !w.presses.some((p) => p.tab.box === t.box && (p as any).over === undefined) && ![...w.chain.txs.values()].some((x) => x.who === `${t.box.who.n}` && (x.height === undefined || x.status === 'FAILURE') && x.ttl + 300_000 >= now()));
++    if (!w.node && !w.bad.length && off().length) { await wait(200_000); for (const t of off()) w.wrong(`${T(t)}: the button stays off, and nothing is open: ${t.open.map((r) => r.advice.code)}`); if (w.bad.length) return; }
+     // a process that goes on for months: with nothing under way it holds no lock (a page is loaded again, and a program is not)
+     if (w.node && !this.running.size && !w.presses.some((p) => !p.tab.dead && (p as any).over === undefined) && !w.tabs.some((t) => !t.dead && (t.frozen > now() || t.open.some((y) => y.cancel)))) { await wait(20_000); const all = () => w.people.flatMap((p) => p.boxes).flatMap((b) => w.node!.held(b)), was = all(); if (was.length) { await wait(20_000); const now_ = all(), still = was.filter((x) => now_.includes(x)); if (still.length) { w.wrong(`a process that is at work on nothing holds a lock: ${still}`); return; } } }
+     const people = [...w.people]; let again = false;
+diff --git a/call-guard/test/stress/world.ts b/call-guard/test/stress/world.ts
+index d6f56fe..55352d4 100644
+--- a/call-guard/test/stress/world.ts
++++ b/call-guard/test/stress/world.ts
+@@ -21,7 +21,7 @@ import { onlyBalances } from '../../src/providers.ts';
+ 
+ export { hex32 };
+ // ---------------------------------------------------------------- the time, for each device its own
+-export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number; /** When this press gave something to the wallet: its own, or once more what was on its way before. */ handed: number[] }
++export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number; /** When this press gave something to the wallet: its own, or once more what was on its way before. */ handed: number[]; /** Another tab had the lock of a private state that this press asked for, and had taken it only a moment before (F899). */ met?: true }
+ export const here = at as AsyncLocalStorage<{ tab?: Tab; press?: Press; idb?: any }>;
+ const Real = globalThis.Date, off = () => here.getStore()?.tab?.box.clock ?? 0;
+ globalThis.Date = new Proxy(Real, { construct: (D, a, to) => (a.length ? Reflect.construct(D, a, to === globalThis.Date ? D : to) : new Real(Real.now() + off())), apply: () => new Real(Real.now() + off()).toString(), get: (D, k) => (k === 'now' ? () => Real.now() + off() : Reflect.get(D, k)) });
+@@ -49,7 +49,7 @@ const quota = () => Object.assign(new Error('the disk is full'), { name: 'QuotaE
+ 
+ /** navigator.locks of one browser: what a dead tab had is free at once. */
+ export class LockTable {
+-  names = new Map<string, { tab: Tab; mode: string; lose: (e: Error) => void }[]>(); queue: { tab: Tab; name: string; mode: string; go: () => void }[] = [];
++  names = new Map<string, { tab: Tab; mode: string; since: number; lose: (e: Error) => void }[]>(); queue: { tab: Tab; name: string; mode: string; go: () => void }[] = [];
+   private fits(name: string, mode: string) { const h = this.names.get(name) ?? []; return !h.length || (mode === 'shared' && h.every((x) => x.mode === 'shared')); }
+   private pump() { const shut = new Set<string>(); for (const q of [...this.queue]) { if (shut.has(q.name) || !this.fits(q.name, q.mode)) { shut.add(q.name); continue; } this.queue.splice(this.queue.indexOf(q), 1); q.go(); if (q.mode === 'exclusive') shut.add(q.name); } }
+   gone(tab: Tab) { for (const [n, h] of this.names) { const left = h.filter((x) => x.tab !== tab); if (left.length) this.names.set(n, left); else this.names.delete(n); } this.queue = this.queue.filter((q) => q.tab !== tab); this.pump(); }
+@@ -57,10 +57,10 @@ export class LockTable {
+     const locks: LockManagerLike = {
+       request: async (name: string, o: any, cb: any): Promise<any> => {
+         if (here.getStore()?.tab !== tab) return here.run({ tab }, () => (locks as any).request(name, o, cb)); // (the story read an answer, and the page goes on from there: it is that page's work)
+-        if (tab.dead) return never(); const mode = o.mode ?? 'exclusive'; let lose!: (e: Error) => void; const lost = new Promise<never>((_, no) => { lose = no; }); lost.catch(() => {}); const me = { tab, mode, lose };
+-        const take = () => { this.names.set(name, [...this.names.get(name) ?? [], me]); };
++        if (tab.dead) return never(); const mode = o.mode ?? 'exclusive'; let lose!: (e: Error) => void; const lost = new Promise<never>((_, no) => { lose = no; }); lost.catch(() => {}); const me = { tab, mode, since: 0, lose };
++        const take = () => { me.since = now(); this.names.set(name, [...this.names.get(name) ?? [], me]); };
+         if (o.steal) { for (const x of this.names.get(name) ?? []) x.lose(Object.assign(new Error('The lock was stolen by another request.'), { name: 'AbortError' })); this.names.delete(name); take(); }
+-        else if (o.ifAvailable) { if (this.queue.some((q) => q.name === name) || !this.fits(name, mode)) return cb(null); take(); }
++        else if (o.ifAvailable) { if (this.queue.some((q) => q.name === name) || !this.fits(name, mode)) { const press = here.getStore()?.press; if (press && /^call-guard:/.test(name) && (this.names.get(name) ?? []).some((x) => x.tab !== tab && now() - x.since < 30_000)) press.met = true; return cb(null); } take(); }
+         else await new Promise<void>((r) => { this.queue.push({ tab, name, mode, go: () => { take(); r(); } }); this.pump(); });
+         if (tab.dead) return never();
+         try { return await Promise.race([cb({ name, mode }), lost]); } finally { if (!tab.dead) { const h = (this.names.get(name) ?? []).filter((x) => x !== me); if (h.length) this.names.set(name, h); else this.names.delete(name); this.pump(); } }
+diff --git a/call-guard/test/told.unit.ts b/call-guard/test/told.unit.ts
+index 690faa0..7db40be 100644
+--- a/call-guard/test/told.unit.ts
++++ b/call-guard/test/told.unit.ts
+@@ -117,6 +117,12 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
+   const w = world(); const e = await w.cut(['yes']); w.chain.add(id(e)); const g = w.guard(); await g.reconcile();
+   const spec = (t: string, more: object) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', txIds: [t], ttl: Date.now() + 600_000, nextPrivateState: { total: 2n }, prevPrivateState: { total: 1n }, ...more });
+   await assert.rejects(g.open(spec('ee01', { args: 'yes' }) as any), /args/); const h = await g.open(spec('ee02', { args: ['yes'] })).then((v) => ({ v }), (x) => ({ e: x })); held(h);
++  // I893: told by open(), so the next press of it goes, by open() or callTx; and one that is carried in tells nobody
++  { const { e } = await g.press(['yes']); assert.equal(e, undefined, `I893: held once by open(), and now it goes: ${e?.message}`); }
++  { // carried here ('submitted'): it is stopped by a refused one that landed, and whoever brings a backup in is no person who heard of it: the next press is still stopped by it
++    const v = world({ answer: false }), k = v.guard(), first = k.press(), h2 = await v.handed(1); h2.no(Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' })); await first; const r = (await v.j.get(K))!; assert.ok(r.refused); v.chain.add(id(r));
++    const c = await k.open(spec('ee05', { args: ['no'], phase: 'submitted', prevPrivateState: { total: 0n } }) as any).then(() => undefined, (x: any) => x); assert.equal(c?.name, 'RefusedCallLandedError', String(c));
++    const after = await k.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], pressed: { n: 1e6, at: Date.now() } } as any).then(() => undefined, (x: any) => x); assert.ok(after && wasNotSent(after), `I893: carried here, and nobody heard: ${String(after ?? 'sent')}`); }
+   const w2 = world(); const e2 = await w2.cut(['yes']); w2.chain.add(id(e2)); const g2 = w2.guard(); await g2.reconcile(); const c = await g2.open(spec('ee03', { args: ['yes'], phase: 'submitted' })); assert.equal(c.opened, true); assert.equal((await w2.entries()).length, 2, 'the marker lies aside');
+   ok('arguments that are not known (an entry without req, open() without args, a class instance): the same circuit is held once, another never; open({ args }) is held like callTx, a carried entry is not');
+ }
+@@ -265,5 +271,9 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
+   }
+   n++; console.log('ok I887 a refused call that landed is told as one to the same request on its way, also when its marker was taken away in between');
+ }
++{ // I890: a reconcile() the app shows itself: a watch that had said "nothing" and finds nothing again says so once more when it is asked to tell
++  const w = world(), g = w.guard(), said: string[] = [], x = g.watch({ onChange: (rs) => { said.push(rs.map((r) => r.outcome).join() || '-'); }, minMs: 60_000 }); await sleep(20); assert.deepEqual(said, ['-']);
++  await x.check(); assert.deepEqual(said, ['-'], 'nothing new'); await x.check({ tell: true }); assert.deepEqual(said, ['-', '-']); x.stop(); ok('I890 check({ tell: true }) says what it finds, also when that is what was said last');
++}
+ console.log(`\ntold: ${n} ok (I50)`);
+ process.exit(0); // wallets that never answered
+diff --git a/call-guard/test/transfer.unit.ts b/call-guard/test/transfer.unit.ts
+index 732486b..0ba9c57 100644
+--- a/call-guard/test/transfer.unit.ts
++++ b/call-guard/test/transfer.unit.ts
+@@ -152,6 +152,11 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
+     const u = world(true), one = await u.open(), rows: Recovery[] = []; await pay(one); one.stop(); u.d = await u.d.died(); const s = await u.d.pay(u.ways, { opts: { onChange: (rs) => { rows.push(...rs); } } }); if (reads) assert.deepEqual(line(s.recovered), [['pending', 'checking', true, ORDER]]);
+     await rest(80); await s.recover(); await rest(); assert.deepEqual(line(rows), reads ? [] : [['pending', 'checking', true, ORDER]], `recovered was ${reads ? '' : 'not '}read`); s.stop();
+   }
++  // I892: the same payment made anew on this page that does not land either is told too, with the same words
++  for (const reads of [true, false]) {
++    const u = world(true), one = await u.open(), rows: Recovery[] = []; await pay(one); expire(u.io, 2 * HOUR); one.stop(); u.d = await u.d.died(); const s = await u.d.pay(u.ways, { opts: { onChange: (rs) => { rows.push(...rs); } } }), gone = () => line(rows).filter((x) => x[1] === 'did-not-land').length; if (reads) assert.equal(line(s.recovered)[0][1], 'did-not-land');
++    await rest(100); assert.equal(gone(), reads ? 0 : 1); rows.length = 0; await rest(5); assert.deepEqual(said(await pay(s)), ['waiting', 'checking', true]); expire(u.io, 2 * HOUR); await rest(100); await s.recover(); await rest(100); assert.equal(gone(), 1, `I892: recovered was ${reads ? '' : 'not '}read: ${JSON.stringify(line(rows))}`); s.stop();
++  }
+   // a file made before this payment cannot know it, on a device that does: nothing is lost
+   const x = await w.again(); await x.restoreBackup(before.file, before.code); assert.equal(said(await pay(x))[0], 'already-done'); assert.equal(w.bob(), 5n); x.stop();
+   ok('another device with the backup knows the payment: on its way it sends the very same transaction, paid it says already-done; an older file takes nothing away');
+diff --git a/call-guard/test/vault.unit.ts b/call-guard/test/vault.unit.ts
+index 8c7fbdb..8416dde 100644
+--- a/call-guard/test/vault.unit.ts
++++ b/call-guard/test/vault.unit.ts
+@@ -350,6 +350,15 @@ await check('V-I13/V-I14: archive() = one network (the recorded one) and one sco
+   assert.deepEqual(await b3.forContract(ADDR_A).get('a'), { n: 1n });
+   assert.equal(String(inner.anchor.height), '42');
+ });
++await check('I894: rebaseNetwork cut between any two of its writes: the same archive finishes it, and a value written since is still refused', async () => {
++  for (let at = 0, done = false; !done; at++) {
++    const e = env(); let v = await open(e); await v.create(ADDR_A, 'a', { n: 1n }); await v.create(ADDR_B, 'b', { n: 2n }); e.chain.g = G2; v = await open(e); await v.archive({ password: BACKUP_PW });
++    const db = e.db as any, put = db._put.bind(db), batch = db._batch.bind(db); let n = 0; const step = () => { if (n++ >= at) throw new Error('page closed'); }; db._put = async (...a: any[]) => { step(); return put(...a); }; db._batch = async (...a: any[]) => { step(); return batch(...a); };
++    const seen = async () => { const x = await v.network(); return { network: x.current!, archivedBackupId: x.archived!.backupId }; }, was = await seen(); done = await v.rebaseNetwork(was).then(() => true, () => false); db._put = put; db._batch = batch;
++    if (!done) { v = await open(e); if ((await v.network()).state !== 'same') await v.rebaseNetwork(await seen()); }
++    assert.equal((await v.network()).state, 'same', `cut at write ${at}`); assert.equal(await v.forContract(ADDR_A).get('a'), null); await v.create(ADDR_A, 'a', { n: 3n }); if (done) assert.ok(at >= 3);
++  }
++});
+ await check('V-I15/V-I14: rebaseNetwork runs only on the seen network + recorded archive id + unchanged digest; offline / stale -> nothing changed; then tombstones and records the new network', async () => {
+   const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('a', { n: 1n });
+   e.chain.g = G2; const v2 = await open(e);
+diff --git a/call-guard/vault/types.ts b/call-guard/vault/types.ts
+index 8e5bb1e..c9d4b57 100644
+--- a/call-guard/vault/types.ts
++++ b/call-guard/vault/types.ts
+@@ -22,7 +22,7 @@ export interface VaultHeader {
+   /** The networkId the store was first opened with, written even when the chain could not be read then (ACCEPTANCE-RC3 #9). Absent: nothing is kept in it yet (V-I21). */
+   networkId?: string;
+   networkSince?: 'created' | 'adopted';
+-  archived?: { backupId: string; at: string; digest: string };
++  archived?: { backupId: string; at: string; digest: string; /** I894: what the digest is of: one for each state. */ lines?: string[] };
+ }
+ 
+ export type Via = 'write' | 'remove' | 'copy' | 'rollback';
+diff --git a/call-guard/vault/vault.ts b/call-guard/vault/vault.ts
+index 23120b7..cc48fd7 100644
+--- a/call-guard/vault/vault.ts
++++ b/call-guard/vault/vault.ts
+@@ -112,7 +112,7 @@ export interface Vault extends SigningKeyMembers {
+    * that one is higher, InvalidArgumentError when it is lower (join() first). What it writes anew gets this number.
+    * landed: did this app hand a transaction over by itself? Then a set() may be what came of it, and is not refused for its kind (V-I20).
+    */
+-  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean; shape?: (contractAddress: string, privateStateId: string) => number }): Vault;
++  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean; shape?: (contractAddress: string, privateStateId: string) => number; /** I897: something the app put here is stored (or removed). */ wrote?: () => void }): Vault;
+   /** I204: the signing key the app last replaced or removed here, or null. */
+   keptSigningKey(contractAddress: string): Promise<unknown | null>;
+   /** I84: the value the app last replaced or removed here, or null. */
+@@ -932,6 +932,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
+     forApp: (given) => {
+       // key -> the point this view last read or wrote there: its place in the history, and the hash (F15: a value that came back is another point)
+       const read = new Map<string, string>(), own = given?.own ?? (() => false);
++      const wrote = () => { try { given?.wrote?.(); } catch { /* it is stored all the same */ } }, after = async <T>(p: Promise<T>): Promise<T> => { try { return await p; } finally { wrote(); } }; // I897
+       const mark = (v: unknown, m: KeyMeta | null) => `${H(v)} ${m?.lineage} ${m?.generation}`;
+       const saw = <T>(key: string, v: T, m: KeyMeta | null): T => { read.set(key, mark(v, m)); return v; };
+       /** I234: the shape this page works with. */
+@@ -943,7 +944,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
+       };
+       const over = (slot: Slot, { meta, state }: { meta: KeyMeta | null; state: unknown }) => { if (state !== null && state !== undefined && read.get(slot.key) !== mark(state, meta)) throw new VaultUnreadOverwriteError(slot.key); };
+       const look = async (slot: Slot) => { const { meta, state } = await withKey(slot, () => settle(slot)); return saw(slot.key, state === undefined ? null : state, meta); };
+-      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const n = mine(slot), r = await updateSlot(slot, (cur, meta) => { fits(slot, meta); return fn(cur, meta); }, { ...o, keep: true, ...(n === undefined ? {} : { shape: n }) }, given?.landed?.() ?? false); return saw(slot.key, r.state, r.meta); };
++      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const n = mine(slot), r = await updateSlot(slot, (cur, meta) => { fits(slot, meta); return fn(cur, meta); }, { ...o, keep: true, ...(n === undefined ? {} : { shape: n }) }, given?.landed?.() ?? false); wrote(); return saw(slot.key, r.state, r.meta); };
+       /** A value put where one may be: only over the one this view knows, or the same one again. */
+       const put = (slot: Slot, given: unknown, v = asGiven(given)) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
+       const at = (a: string, id: string) => { if (own(id)) throw new InvalidArgumentError(`call-guard vault: "${id}" is not the app's: it belongs to what keeps its requests`); return stateSlot(addrOf(a), id); };
+@@ -951,24 +952,26 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
+       const app: Vault = Object.create(vault, {
+         forContract: { value: (a: string) => {
+           const addr = addrOf(a);
+-          return { ...view(addr, (slot, r) => { fits(slot, r.meta); over(slot, r); }),
++          const asGivenBy = view(addr, (slot, r) => { fits(slot, r.meta); over(slot, r); });
++          return { ...asGivenBy,
+             get: (id: string) => look(stateSlot(addr, id)),
+             set: async (id: string, state: unknown) => { await put(at(addr, id), asPressed(state)); }, // I342
+             remove: async (id: string) => { await change(at(addr, id), () => null); },
+             clear: () => clear(addr), // one by one: each can be put back (I84)
++            importPrivateStates: (d: PrivateStateExport, o?: ImportPrivateStatesOptions) => after(asGivenBy.importPrivateStates(d, o)),
+           };
+         } },
+         clearAll: { value: () => clear() },
+         changePassword: { value: async () => { throw keeps('changePassword'); } }, changeSigningKeysPassword: { value: async () => { throw keeps('changeSigningKeysPassword'); } }, // I560
+         open: { value: async (a: string, id: string, o?: OpenOptions<unknown>) => { await vault.open(a, id, o); return look(stateSlot(addrOf(a), id)); } },
+-        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await createIn(a, id, x, mine(slot)); return saw(slot.key, r.state, r.meta); } },
++        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await after(createIn(a, id, x, mine(slot))); return saw(slot.key, r.state, r.meta); } },
+         update: { value: async (a: string, id: string, fn: (cur: any, shape: number) => any, o?: UpdateOptions) => change(at(a, id), (cur, meta) => fn(cur, meta?.shape ?? 0), o) },
+         ...(signingMode === 'include' ? { // I204
+           getSigningKey: { value: (a: string) => look(signingSlot(addrOf(a))) },
+           setSigningKey: { value: async (a: string, k: unknown) => { await put(signingSlot(addrOf(a)), asPressed(k)); } },
+           removeSigningKey: { value: async (a: string) => { await change(signingSlot(addrOf(a)), (state, meta) => { over(signingSlot(addrOf(a)), { meta, state }); return null; }); } },
+           clearSigningKeys: { value: async () => { for (const a of await vault.listSigningKeys()) await app.removeSigningKey(a as any); } },
+-          importSigningKeys: { value: async (d: SigningKeyExport, o?: ImportSigningKeysOptions) => { if (o?.conflictStrategy === 'overwrite') for (const a of await vault.listSigningKeys()) { const slot = signingSlot(a); await withKey(slot, async () => over(slot, await settle(slot))); } return vault.importSigningKeys(d, o); } },
++          importSigningKeys: { value: async (d: SigningKeyExport, o?: ImportSigningKeysOptions) => { if (o?.conflictStrategy === 'overwrite') for (const a of await vault.listSigningKeys()) { const slot = signingSlot(a); await withKey(slot, async () => over(slot, await settle(slot))); } return after(vault.importSigningKeys(d, o)); } },
+         } : {}),
+         forApp: { value: () => app },
+       });
+@@ -1062,7 +1065,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
+         const payload = { v: 2, kind: 'archive', backupId, createdAt, network, anchor, source: { vaultId, scope, callGuard: (pkg as any).version as string }, contracts: packed.contracts, ...(packed.signingKeys ? { signingKeys: packed.signingKeys } : {}), journal };
+         const salt = newSalt();
+         const box = await seal(await deriveKey(password, salt), encode(payload));
+-        header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines) } };
++        header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines), lines } };
+         await writeHeader(header);
+         if (skipped.length) emit({ kind: 'warning', code: 'archive-skipped', detail: `${skipped.length} key(s) hold values outside the journalable range ('opaque') and are not in the archive` });
+         if (dropped) emit({ kind: 'warning', code: 'archive-skipped', detail: `${dropped} journal entr${dropped === 1 ? 'y' : 'ies'} not carried (not a pending call of an archived key on this account and network, or a second one for a key)` });
+@@ -1076,9 +1079,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
+       if (!seen || !sameNet(cur, seen.network)) throw new VaultStaleDecisionError('the network read now is not the one you saw');
+       if (h.network && sameNet(cur, h.network)) throw new VaultStaleDecisionError('the store already belongs to the network you saw');
+       if (!h.archived || h.archived.backupId !== seen.archivedBackupId) throw new VaultStaleDecisionError('the archive you saw is not the one recorded');
+-      const idx = await readIndex(); const lines: string[] = [];
+-      for (const e of idx.keys) { const { meta } = await settle(stateSlot(e.contractAddress, e.privateStateId)); if (meta) lines.push(lineOf(e.key, meta)); }
+-      if ((await digestOf(lines)) !== h.archived.digest) throw new VaultStaleDecisionError('the stored states changed since the archive');
++      const idx = await readIndex(); const lines: string[] = [], held = new Set(h.archived.lines); let more = !h.archived.lines;
++      for (const e of idx.keys) { const { meta } = await settle(stateSlot(e.contractAddress, e.privateStateId)); if (meta) { const line = lineOf(e.key, meta); lines.push(line); more ||= meta.stateHash !== ABSENT && !held.has(line); } }
++      if (more && (await digestOf(lines)) !== h.archived.digest) /* I894: what this very step removed before the page closed is no change: every value that is still here has to be in the archive */ throw new VaultStaleDecisionError('the stored states changed since the archive');
+       for (const addr of [...new Set(idx.keys.map((e) => e.contractAddress))]) await tombstoneAll(contractSlots(idx, addr), () => lvl.forContract(addr).clear());
+       header = { ...h, network: cur, networkSince: 'adopted' }; current = cur;
+       await writeHeader(header);
