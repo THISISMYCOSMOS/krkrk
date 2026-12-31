@@ -3195,7 +3195,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.p-tab]",
-   "says": "ok > waiting previous-call-open again"
+   "says": "ok > waiting previous-call-open"
   },
   "n.plain.p-device": {
    "status": "kept",

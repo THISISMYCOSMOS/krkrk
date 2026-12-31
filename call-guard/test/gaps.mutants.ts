@@ -487,6 +487,7 @@ const MUTATIONS: Mutation[] = [
   one('IA2', 'I875', '문장이 어느 요청인지 말하지 않음', ['test/which.unit.ts I875 batch, part'], 'start/index.ts', "if (first && first.sameRequest !== true) said.advice = ", "if (0) said.advice = "),
   one('IA3', 'I875', '곁의 줄이 끝낼 요청이 아닌 다른 요청의 것', ['test/which.unit.ts two to tell'], 'start/index.ts', "beside(first ?? inWay ??", "beside(inWay ?? first ??"),
   one('IA4', 'I875', '들어간 앞 요청은 어느 것인지 말하지 않음', ['test/which.unit.ts I875 call, refused'], 'start/index.ts', "(past?.outcome === 'stored' || forPerson(past)) ? past", "forPerson(past) ? past"),
+  one('ID1', 'I889', '거절됐다던 배포가 들어갔는데 그 옆에서 "다시 눌러 주세요"라고도 함', ['test/found.unit.ts F889'], 'start/index.ts', "if (rs.some((r) => r.outcome === 'stored' && r.entry && there.same(r.entry as JournalEntry))) return true;", "void 0;"),
   one('HB3', 'I866', '옆으로 옮긴 표시를 안 봄', ['test/says.unit.ts I866'], 'start/othertab.ts', ", ...await o.aside?.() ?? []]", "]"),
   one('HB4', 'I866', '옆에 있는 다른 요청의 표시를 같은 요청으로 봄', ['test/says.unit.ts I866'], 'start/index.ts', "!guard.toldOf(x) && is(x) === true)", "!guard.toldOf(x))"),
   one('HB5', 'I865', '심판이 새 판의 문장을 체인과 견주지 않음', ['test/found.unit.ts I865'], 'test/stress/story.ts', "if (whole && !its.length)", "if (0)"),

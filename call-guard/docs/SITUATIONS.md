@@ -713,7 +713,7 @@
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved` | `situations.node.unit.ts` `[n.plain.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.plain.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok` | `situations.node.unit.ts` `[n.plain.p-diff]` |
-| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open again` | `situations.node.unit.ts` `[n.plain.p-tab]` |
+| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.plain.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.plain.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.plain.p-spell]` |
