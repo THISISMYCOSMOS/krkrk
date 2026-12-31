@@ -593,7 +593,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */
   const told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, await again(() => vault.record<ToldRow[]>('told')).catch(() => null) ?? []);
-  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of });
+  let appWrote = () => {}; // I897: what the app stores by itself goes into the backup too, not only with the next request
+  const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of, wrote: () => appWrote() });
   const asked = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }), account: typeof asked = (when) => (when === 'hand-over' ? reads.ask(() => asked(when)) : asked(when)); // I199 (I300: a request that is sent again while it starts)
   // I54: requests of this page that have handed nothing over yet and take long, by entry id: a row in onChange until that is over
   const stalled = new Map<string | object, Recovery>(); let last: SettleResult[] = [];
@@ -730,7 +731,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...((share) => (share ? { share } : {}))(env.share ?? (env.journal ? undefined : shareSheet())), ...(t.laterMs !== undefined ? { laterMs: t.laterMs } : {}), ...(t.retryMs !== undefined ? { retryMs: t.retryMs } : {}), ...(t.tidyMs !== undefined ? { tidyMs: t.tidyMs } : {}), ...(t.handMs !== undefined ? { handMs: t.handMs } : {}), ...(t.askMs !== undefined ? { askMs: t.askMs } : {}),
     ...(auto ? { auto } : {}), ...(t.fileMs !== undefined ? { fileMs: t.fileMs } : {}),
   });
-  bare = backups.look;
+  bare = appWrote = backups.look;
   await stage('start-failed', () => backups.cut()); // (I335)
   /** I55: `row` with what the circuit of `r` returned (not enumerable), or why there is nothing to give. */
   const withResult = <T extends object>(row: T, r: SettleResult): T => {

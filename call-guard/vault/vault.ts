@@ -112,7 +112,7 @@ export interface Vault extends SigningKeyMembers {
    * that one is higher, InvalidArgumentError when it is lower (join() first). What it writes anew gets this number.
    * landed: did this app hand a transaction over by itself? Then a set() may be what came of it, and is not refused for its kind (V-I20).
    */
-  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean; shape?: (contractAddress: string, privateStateId: string) => number }): Vault;
+  forApp(o?: { own?: (privateStateId: string) => boolean; landed?: () => boolean; shape?: (contractAddress: string, privateStateId: string) => number; /** I897: something the app put here is stored (or removed). */ wrote?: () => void }): Vault;
   /** I204: the signing key the app last replaced or removed here, or null. */
   keptSigningKey(contractAddress: string): Promise<unknown | null>;
   /** I84: the value the app last replaced or removed here, or null. */
@@ -932,6 +932,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
     forApp: (given) => {
       // key -> the point this view last read or wrote there: its place in the history, and the hash (F15: a value that came back is another point)
       const read = new Map<string, string>(), own = given?.own ?? (() => false);
+      const wrote = () => { try { given?.wrote?.(); } catch { /* it is stored all the same */ } }, after = async <T>(p: Promise<T>): Promise<T> => { try { return await p; } finally { wrote(); } }; // I897
       const mark = (v: unknown, m: KeyMeta | null) => `${H(v)} ${m?.lineage} ${m?.generation}`;
       const saw = <T>(key: string, v: T, m: KeyMeta | null): T => { read.set(key, mark(v, m)); return v; };
       /** I234: the shape this page works with. */
@@ -943,7 +944,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       };
       const over = (slot: Slot, { meta, state }: { meta: KeyMeta | null; state: unknown }) => { if (state !== null && state !== undefined && read.get(slot.key) !== mark(state, meta)) throw new VaultUnreadOverwriteError(slot.key); };
       const look = async (slot: Slot) => { const { meta, state } = await withKey(slot, () => settle(slot)); return saw(slot.key, state === undefined ? null : state, meta); };
-      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const n = mine(slot), r = await updateSlot(slot, (cur, meta) => { fits(slot, meta); return fn(cur, meta); }, { ...o, keep: true, ...(n === undefined ? {} : { shape: n }) }, given?.landed?.() ?? false); return saw(slot.key, r.state, r.meta); };
+      const change = async (slot: Slot, fn: (cur: any, meta: KeyMeta | null) => any, o?: UpdateOptions) => { const n = mine(slot), r = await updateSlot(slot, (cur, meta) => { fits(slot, meta); return fn(cur, meta); }, { ...o, keep: true, ...(n === undefined ? {} : { shape: n }) }, given?.landed?.() ?? false); wrote(); return saw(slot.key, r.state, r.meta); };
       /** A value put where one may be: only over the one this view knows, or the same one again. */
       const put = (slot: Slot, given: unknown, v = asGiven(given)) => change(slot, (state, meta) => { if (H(state) === OPAQUE || H(state) !== H(v)) over(slot, { meta, state }); return v; });
       const at = (a: string, id: string) => { if (own(id)) throw new InvalidArgumentError(`call-guard vault: "${id}" is not the app's: it belongs to what keeps its requests`); return stateSlot(addrOf(a), id); };
@@ -951,24 +952,26 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const app: Vault = Object.create(vault, {
         forContract: { value: (a: string) => {
           const addr = addrOf(a);
-          return { ...view(addr, (slot, r) => { fits(slot, r.meta); over(slot, r); }),
+          const asGivenBy = view(addr, (slot, r) => { fits(slot, r.meta); over(slot, r); });
+          return { ...asGivenBy,
             get: (id: string) => look(stateSlot(addr, id)),
             set: async (id: string, state: unknown) => { await put(at(addr, id), asPressed(state)); }, // I342
             remove: async (id: string) => { await change(at(addr, id), () => null); },
             clear: () => clear(addr), // one by one: each can be put back (I84)
+            importPrivateStates: (d: PrivateStateExport, o?: ImportPrivateStatesOptions) => after(asGivenBy.importPrivateStates(d, o)),
           };
         } },
         clearAll: { value: () => clear() },
         changePassword: { value: async () => { throw keeps('changePassword'); } }, changeSigningKeysPassword: { value: async () => { throw keeps('changeSigningKeysPassword'); } }, // I560
         open: { value: async (a: string, id: string, o?: OpenOptions<unknown>) => { await vault.open(a, id, o); return look(stateSlot(addrOf(a), id)); } },
-        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await createIn(a, id, x, mine(slot)); return saw(slot.key, r.state, r.meta); } },
+        create: { value: async (a: string, id: string, x: unknown) => { const slot = at(a, id), r = await after(createIn(a, id, x, mine(slot))); return saw(slot.key, r.state, r.meta); } },
         update: { value: async (a: string, id: string, fn: (cur: any, shape: number) => any, o?: UpdateOptions) => change(at(a, id), (cur, meta) => fn(cur, meta?.shape ?? 0), o) },
         ...(signingMode === 'include' ? { // I204
           getSigningKey: { value: (a: string) => look(signingSlot(addrOf(a))) },
           setSigningKey: { value: async (a: string, k: unknown) => { await put(signingSlot(addrOf(a)), asPressed(k)); } },
           removeSigningKey: { value: async (a: string) => { await change(signingSlot(addrOf(a)), (state, meta) => { over(signingSlot(addrOf(a)), { meta, state }); return null; }); } },
           clearSigningKeys: { value: async () => { for (const a of await vault.listSigningKeys()) await app.removeSigningKey(a as any); } },
-          importSigningKeys: { value: async (d: SigningKeyExport, o?: ImportSigningKeysOptions) => { if (o?.conflictStrategy === 'overwrite') for (const a of await vault.listSigningKeys()) { const slot = signingSlot(a); await withKey(slot, async () => over(slot, await settle(slot))); } return vault.importSigningKeys(d, o); } },
+          importSigningKeys: { value: async (d: SigningKeyExport, o?: ImportSigningKeysOptions) => { if (o?.conflictStrategy === 'overwrite') for (const a of await vault.listSigningKeys()) { const slot = signingSlot(a); await withKey(slot, async () => over(slot, await settle(slot))); } return after(vault.importSigningKeys(d, o)); } },
         } : {}),
         forApp: { value: () => app },
       });
