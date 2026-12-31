@@ -307,11 +307,13 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
     older, copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: code && store ? WITH_CODE : PROGRAM, ...(code ? { code } : {}), ...own,
   };
+  made.anew ??= async () => { if (performance.now() - looked > 1_000 && await isNew()) await prepare().catch(() => null); }; // I860 (not right after the start or the last look: a slow place would be waited for twice)
   const pieces = wrap ? wrap(made) : made;
 
-  let cg!: StartSession, go = () => {}, silent = false, odd = async (): Promise<readonly string[]> => [];
-  /** What start/backup.ts keeps (Kept): only read here. */
-  const kept = () => vault.record<{ code?: string; restoring?: { code: string }; place?: string; there?: unknown; confirmed?: unknown; other?: string; without?: string }>('backup');
+  let cg!: StartSession, go = () => {}, silent = false, /** I860: when the place was last looked at for a new machine. */ looked = Infinity, odd = async (): Promise<readonly string[]> => [];
+  /** What start/backup.ts keeps (Kept): only read here (but for I860). */
+  type Notes = { code?: string; restoring?: { code: string }; place?: string; there?: unknown; confirmed?: unknown; other?: string; without?: string; sent?: readonly string[]; holds?: unknown; past?: unknown };
+  const kept = () => vault.record<Notes>('backup');
   const isReady = (k: Awaited<ReturnType<typeof kept>>) => !!k?.without || (!!k?.code && !!k.place && k.confirmed === true);
   const terminal = asked === undefined && process.stdin.isTTY && process.stdout.isTTY ? terminalScreen({ lang }) : undefined, screen = asked || terminal;
   const byItself = !!store && (!!code || !!(screen?.showCode && screen.ask));
@@ -321,6 +323,17 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
    * machine that was cut off while it took over the backup: it finishes that.
    */
   const passedOn = (k: Awaited<ReturnType<typeof kept>>) => !!k?.other && k.confirmed === true;
+  /**
+   * I860: the backup is set up with the code of the secret, and this machine has had nothing since: no data or signing key (a removed or damaged one counts), no request, no backup put there or taken from there. Then it is a new machine
+   * still, whatever its first start found: the place can have been the empty one of a share that was not mounted. What cannot be read is no "nothing".
+   */
+  const unused = (k: Notes | null) => !!code && !!store && isReady(k) && !k!.without && !k!.restoring && !k!.there && !k!.holds && !k!.past && !k!.sent?.length;
+  const isNew = async (): Promise<boolean> => {
+    try {
+      if (!unused(await kept()) || (await vault.held()).length) return false; const { entries, unreadable } = await vault.list(); if (entries.length || unreadable.length) return false;
+      return (await Promise.all([pieces.journal, pieces.deployJournal, pieces.transferJournal].map((j) => j?.list()))).every((l) => !l || !(l.entries.length + l.unreadable.length));
+    } catch { return false; }
+  };
   /** I431: the one before may stand at a terminal for as long as its person likes: whoever waits says so after prepareMs, and asks again at its next request. */
   const alone = async (fn: () => Promise<Advice | null>): Promise<Advice | null> => {
     for (const end = performance.now() + prepareMs; ;) {
@@ -330,10 +343,12 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
   };
   /** Does what the button of a backup screen does, with the code of the secret or at the terminal; one process of the folder at a time, and whoever waited finds it done. null: a request can go. */
   const prepare = (): Promise<Advice | null> => (running ??= alone(async () => {
+    // I860: as before its first start: so whatever is in the way now, or cuts this off, is what it is for a machine that starts for the first time
+    if (await isNew()) await vault.record<Notes>('backup', (c) => { if (!unused(c)) return undefined; const { confirmed: _, place: __, ...rest } = c!; return rest; });
     const k = await kept(); if (isReady(k) && !k?.other) return null;
     if (passedOn(k)) return { kind: 'show', code: 'changed-elsewhere', text: '' } as Advice;
     const r = await cg.setUpBackup({ itself: () => process.emitWarning(`call-guard: ${SAYS.left[lang]}`, { code: 'CALL_GUARD_BACKUP' }) } as object); return r.ok && r.confirmed ? null : r.advice;
-  }).finally(() => { running = undefined; }));
+  }).finally(() => { running = undefined; looked = performance.now(); }));
   const needed = (need: BackupNeed) => { if (!byItself) return opts.onBackupNeeded?.(need); void prepare().then((why) => { if (why) opts.onBackupNeeded?.(why.text ? { advice: why } : need); }, () => opts.onBackupNeeded?.(need)); };
 
   /** The words for a page fit no program. */
@@ -350,12 +365,13 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     await look(); // (I584: what the first look could not tell before the store was open)
     const k = await kept(), has = k?.code ?? k?.restoring?.code;
     if (code && has && has !== code) throw no('otherCode', 'recoveryCode is not the code of this folder', 'backup-code-wrong');
-    if (!isReady(k) && !passedOn(k)) {
+    if ((!isReady(k) && !passedOn(k)) || await isNew()) {
       if (byItself) { const why = silent ? { text: textOf('network-down', lang) } /* I301: it would only wait once more */ : await prepare(); if (why) process.emitWarning(`call-guard: ${why.text}`, { code: 'CALL_GUARD_BACKUP' }); } // (a store that is not there now: tried again at the first request)
       else if (first && typeof opts.onBackupNeeded !== 'function') throw no('noCode', 'no recoveryCode, no terminal and no onBackupNeeded');
     }
     if (!silent) { const x = await odd(); if (x.length) process.emitWarning(`call-guard: ${SAYS.unread[lang]} ${x.map((n) => path.join(path.resolve(backupDir ?? ''), n)).join(', ')}`, { code: 'CALL_GUARD_BACKUP' }); } // I760: at each start, until a request was stopped for it
   } catch (e) { cg.stop(); throw e; }
+  looked = performance.now();
   if (ended.length) void Promise.all([pieces.journal!, pieces.deployJournal!].map((j) => j.list())).then((l) => { if (!l.some((x) => x.unreadable.length)) atEnd.clear(new Set(l.flatMap((x) => x.entries.map((e) => e.id)))); }).catch(() => {}); // (else the next start does it)
   setTimeout(go, 0); return cg;
 }

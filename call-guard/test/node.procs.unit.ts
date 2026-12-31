@@ -146,6 +146,18 @@ async function main() {
     const x = await open(v); assert.equal(went(v), 6); assert.equal((await stateOf(x)).votes, 6); await x.close(); ok('F12 two worker threads of one process on one folder, 6 requests side by side: the same');
   }
 
+  if (only('latecut')) { // I860: the same, by one whose first start found an empty folder; and two at once
+    const base = await seed(), b0 = { ...base, dir: `${base.dir}-2` }, real = `${base.backupDir}.real`; fs.renameSync(base.backupDir, real); fs.mkdirSync(base.backupDir); await (await open(b0)).close(); fs.rmSync(base.backupDir, { recursive: true }); fs.renameSync(real, base.backupDir);
+    const late = () => { const w = copyOf(base); fs.cpSync(b0.dir, `${w.dir}-2`, { recursive: true }); return { ...w, dir: `${w.dir}-2` }; }, all = (await child('cutstart', late(), '0').says()).n; assert.ok(all > 30, String(all));
+    const points = process.env.ALL ? Array.from({ length: all }, (_, i) => i + 1) : Array.from({ length: 10 }, (_, i) => 1 + Math.round((i * (all - 1)) / 9)), queue = [...points];
+    await Promise.all([0, 1].map(async () => { for (let n; (n = queue.shift());) {
+      const b = late(), k = child('cutstart', b, String(n)), e = await k.end; if (e.signal !== 'SIGKILL') { assert.equal(e.code, 0, k.err()); continue; }
+      const s = await open(b); await agrees(s, b, `write ${n}`); assert.equal((await stateOf(s))?.secret, 'mine', `write ${n}`); assert.deepEqual(await follow(await contract(s), s, b, 'vote', 'next'), ['ok'], `write ${n}`); await s.close(); fs.rmSync(path.dirname(b.dir), { recursive: true, force: true });
+    } }));
+    const b = late(), ks = [child('restore', b), child('restore', b)]; for (const x of ks) await x.says(); for (const x of ks) x.k.send('go'); for (const x of ks) { assert.deepEqual(await x.says(1), { secret: 'mine', votes: 1 }); assert.equal((await x.end).code, 0, x.err()); }
+    ok(`I860 one whose first start found an empty folder, killed at ${points.length} of the ${all} writes with which it takes the backup later: its next start finishes that; two at once both have it`);
+  }
+
   if (only('machine')) { // F4, and two processes of a new machine
     const w = await seed(), k = child('landed', w); assert.equal((await k.end).signal, 'SIGKILL', k.err()); assert.equal(went(w), 2, 'it is on the chain, and nobody was told');
     const b = { ...w, dir: `${w.dir}-2` }, ks = [child('restore', b), child('restore', b)]; for (const x of ks) await x.says(); for (const x of ks) x.k.send('go'); for (const x of ks) { assert.deepEqual(await x.says(1), { secret: 'mine', votes: 2 }, 'the new machine has what the chain has'); assert.equal((await x.end).code, 0, x.err()); }

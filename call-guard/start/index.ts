@@ -205,6 +205,8 @@ export interface StartEnvironment {
   program?: Program;
   /** ./node: runs `then` once the app has the session (default: right after startCallGuard() returned it). I302: `recovered` speaks before onChange. silent: it started without an answer of the network (I301). */
   handed?: (then: () => void, silent: boolean, /** I760. */ odd: () => Promise<readonly string[]>) => void;
+  /** ./node (I860): asked before what may be the first request of a machine, and before it joins: one that has nothing of its own yet takes over the backup that is there by now. Never throws. */
+  anew?: () => Promise<unknown>;
   /** ./node (I722): what a process that ended had told and could not write down (toldBefore), and what this one has told and not written yet (owes, start/soon.ts). */
   toldBefore?: readonly string[]; owes?: (ids: readonly string[], held: boolean) => () => void;
   /** Where the key of the backups is kept (default: IndexedDB; with `journal` and without it: in memory). */
@@ -1083,7 +1085,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return [...new Set([...rowsOf(last).map((x) => x.r).filter((r) => r.reason === 'carried-unsent'), ...keys].filter((r) => r.advice.code !== 'wallet-refused' /* (refused there: nobody waits for it) */ && r.advice.kind === 'show' && r.sendAgain && !r.acknowledge && !r.cancel).map((r) => r.advice.text))];
   }
   /** The gate for what is no call of a contract's circuit (deploy, replaceAuthority). */
-  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (thrown) { const error = unsent(thrown); return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
+  const gated = async (at: Parameters<typeof backups.gate>[0] & { /** What stops it for certain at its hand-over stops it here (for steps: nothing later is before the wallet). */ sure?: true }) => { try { await account('start'); await env.anew?.(); await backups.gate(at); if (at.sure) await backups.sure({ deploy: true }); return null; } catch (thrown) { const error = unsent(thrown); return { ok: false as const, ...adviceForError(error, ctx), error, ...backups.beside(error) }; } };
 
   deploys.look();
   /** The wallet has another account now (I199); and a deployment of this very contract that is not settled here comes first (I65). */
@@ -1110,7 +1112,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const { version, migrate } = options as Partial<VersionOptions>;
       checkSpec(spec); spec = specNow(spec); /* I313, I342: the app may use its object for the next one */ checkVersion({ version, migrate }, 'join', spec.privateStateId !== undefined); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
       if ('adopt' in options) throw new Error('call-guard/start: join(spec, { adopt }) is not in this version: data the app kept without call-guard/start is not brought over (docs/START-DETAILS.md)'); // (never a silent "no data here")
-      const open = await deploying(spec); if (open) return open;
+      const open = await deploying(spec); if (open) return open; await env.anew?.();
       const there = spec.privateStateId === undefined ? undefined : contractThere(spec.contractAddress);
       /** What this device keeps, before midnight-js is asked. null: nothing in the way. */
       const kept = async (): Promise<JoinResult | null> => {
@@ -1139,7 +1141,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     },
     async joinAsNew(spec, initialPrivateState, { version, migrate } = {}) {
       checkSpec(spec); spec = specNow(spec); checkVersion({ version, migrate }, 'joinAsNew', spec.privateStateId !== undefined, false); if (spec.privateStateId !== undefined) versions.say(spec.contractAddress, spec.privateStateId, { version, migrate });
-      initialPrivateState = asPressed(initialPrivateState); const open = await deploying(spec); if (open) return open;
+      initialPrivateState = asPressed(initialPrivateState); const open = await deploying(spec); if (open) return open; await env.anew?.();
       if (spec.privateStateId === undefined) {
         if (initialPrivateState !== undefined && initialPrivateState !== null) throw new Error('call-guard/start: joinAsNew() got a first private state but no privateStateId to store it under');
         try { const no = await joinedPlain(spec.contractAddress) ? null : await inOld(spec); if (no) return no; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }

@@ -1,5 +1,5 @@
 // The Node start path (start/node.ts, I222-I225) in one process: what it does by default, what it refuses, and who "the person" is.
-//   node test/node.unit.ts
+//   node test/node.unit.ts [I860: only that]
 import './virtual-level.ts';
 import assert from 'node:assert/strict';
 import fs, { existsSync, mkdirSync, cpSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,47 @@ const first = async (s: StartSession) => { const j = await s.joinAsNew(SPEC, { v
 const again = async (s: StartSession) => { const j = await s.join(SPEC); assert.ok(j.ok, `${(j as any).advice?.code} ${(j as any).error}`); return j.contract; };
 const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contractAddress).get('voter') as any)?.votes;
 
+{ // I860: a new machine whose first start found an empty place (a share that was not mounted, a folder that was not synced yet) is a new machine still
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), DEPLOY: any = { compiledContract: { name: 'Voting' }, privateStateId: 'mine', initialPrivateState: { votes: 0 } };
+  /** A has a request in the backup, and `b` starts for the first time beside an empty backupDir. */
+  const scene = async (boot = true) => {
+    const { backupDir, ...w } = place(), o = { backupDir, recoveryCode: await newRecoveryCode() }, b = { ...w, dir: `${w.dir}-2` }, real = `${backupDir}.real`; let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
+    fs.renameSync(backupDir, real); mkdirSync(backupDir); const back = () => { rmSync(backupDir, { recursive: true, force: true }); fs.renameSync(real, backupDir); };
+    if (boot) { s = await openNode(b, o); assert.equal((await s.join(SPEC) as any).advice?.code, 'state-missing'); await s.close(); assert.deepEqual(readdirSync(backupDir), []); } return { w, b, o, back, real };
+  };
+  { const { w, b, o, back } = await scene(); let s = await openNode(b, o); assert.equal((await s.join(SPEC) as any).advice?.code, 'state-missing', 'still empty'); await s.close(); back();
+    s = await openNode(b, o); const c = await again(s); assert.equal(await votes(s), 1, 'the next start goes on from the backup'); assert.equal(said(await c.callTx.vote()), 'ok'); await s.close(); s = await openNode(b, o); assert.equal(await votes(s), 2); await s.close();
+    s = await openNode(w, o); assert.equal(said(await (await again(s)).callTx.vote()), 'not-sent changed-elsewhere again', 'the other one stops'); await s.close();
+    s = await openNode(b, o); assert.ok((await s.takeOver()).ok); await s.close(); s = await openNode(w, o); assert.ok((await s.takeOver()).ok); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close(); s = await openNode(b, o); assert.equal(await votes(s), 2, 'and one that was in use does not take over by itself'); await s.close(); }
+  { // the program did not end meanwhile: before it joins, and before a first request that needs no joining
+    for (const how of ['join', 'joinAsNew', 'deploy'] as const) { const { b, o, back } = await scene(false), s = await openNode(b, o); if (how === 'join') assert.equal((await s.join(SPEC) as any).advice?.code, 'state-missing'); back(); await wait(1_050);
+      if (how === 'deploy') assert.equal(said(await s.deploy(DEPLOY) as any), 'ok'); else assert.ok((how === 'join' ? await s.join(SPEC) : await s.joinAsNew(SPEC, { votes: 0 })).ok); assert.equal(await votes(s), 1, how); await s.close(); } }
+  { // --new in between: it has data of its own, and nothing takes its place by itself
+    const { b, o, back } = await scene(); let s = await openNode(b, o); assert.ok((await s.joinAsNew(SPEC, { votes: 0, own: true })).ok); await s.close(); back(); s = await openNode(b, o); assert.equal(said(await (await again(s)).callTx.vote()), 'not-sent changed-elsewhere again'); assert.equal(await votes(s), 0); await s.close(); s = await openNode(b, o); assert.equal(await votes(s), 0); assert.ok((await s.takeOver()).ok); assert.equal(await votes(s), 1); await s.close(); }
+  { // only the entry of a request that never went: a request all the same, for as long as it is there
+    const { b, o, back } = await scene(); let go!: () => void; const hooks: any = { prove: new Promise<void>((r) => { go = r; }) }, s = await openNode({ ...b, hooks }, o), r = s.deploy(DEPLOY); for (let i = 0; i < 200 && !(await s.deployGuard!.pending()).entries.length; i++) await wait(10); assert.equal((await s.deployGuard!.pending()).entries.length, 1); back();
+    const t = await openNode(b, o); assert.equal(await votes(t), undefined, 'not while a request of its own is open'); await t.close(); go(); assert.equal((await r).ok, false, 'another machine is there'); await s.close(); assert.equal(handed(b.world).length, 1); }
+  { // nothing can be read of it yet (I760): a file that is still being copied
+    const { b, o, back, real } = await scene(false), f = path.join(real, readdirSync(real)[0]), text = fs.readFileSync(f); writeFileSync(f, text.subarray(0, text.length >> 1)); back(); let s = await openNode(b, o); assert.equal((await s.join(SPEC) as any).advice?.code, 'state-missing'); await s.close();
+    writeFileSync(path.join(o.backupDir, path.basename(f)), text); s = await openNode(b, o); assert.equal(await votes(s), 1); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close(); }
+  { // a store of the app's own; and one that says nothing is waited for once
+    const { backupDir: _, ...w } = place(), b = { ...w, dir: `${w.dir}-2` }, rows = new Map<string, any>(); let n = 0, away = true, dead = false; const now = () => (dead ? new Promise<never>(() => {}) : undefined), key = (id: string) => (away ? `away ${id}` : id);
+    const o = { recoveryCode: await newRecoveryCode(), backupStore: { get: async (id: string) => { await now(); return rows.get(key(id)) ?? null; }, put: async (id: string, text: string, x: any = {}) => { await now(); if (x.ifVersion !== undefined && x.ifVersion !== (rows.get(key(id))?.version ?? null)) return { ok: false as const, conflict: true as const }; rows.set(key(id), { text, version: `v${++n}` }); return { ok: true as const, version: `v${n}` }; } } };
+    const env = { timing: { fileMs: 1_500 } }; away = false; let s = await openNode(w, o); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close(); away = true; const mine = { ...w, dir: `${w.dir}-3` };
+    s = await openNode(b, o); { const was = n; assert.equal((await s.join(SPEC) as any).advice?.code, 'state-missing'); assert.equal(n, was, 'joining right after the start does not try the place once more'); } await s.close();
+    s = await openNode(mine, o); dead = true; assert.ok((await s.joinAsNew(SPEC, { votes: 0, own: true })).ok); void s.stop(); away = false; // (it has data, and ended before any of it was in a backup)
+    let t = performance.now(); s = await openNode({ ...b, env }, o); assert.equal((await s.join(SPEC) as any).advice?.code, 'state-missing'); assert.ok(performance.now() - t < 2_900, `waited ${Math.round(performance.now() - t)} ms, not once`); void s.stop(); dead = false;
+    s = await openNode(b, o); assert.equal(await votes(s), 1); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
+    s = await openNode(mine, o); assert.equal(await votes(s), 0, 'data of its own stays'); assert.equal(said(await (await again(s)).callTx.vote()), 'not-sent changed-elsewhere again'); void s.stop(); }
+  for (const x of ['journal', 'deployJournal', 'transferJournal'] as const) { // only a record that cannot be read, in one of the three journals: nobody knows what it was
+    const { b, o, back } = await scene(); back(); const wrap = (m: any) => ({ ...m, [x]: new Proxy(m[x], { get: (j, k) => (k === 'list' ? async () => ({ entries: [], unreadable: [{ key: 'k', error: 'damaged' }] }) : typeof j[k] === 'function' ? j[k].bind(j) : j[k]) }) });
+    let s = await openNode({ ...b, env: { wrap } }, o); assert.equal(await votes(s), undefined, x); void s.stop(); s = await openNode(b, o); assert.equal(await votes(s), 1, x); await s.close(); }
+  { // a silent network (I301): not looked at, and the next start does
+    const { b, o, back } = await scene(); back(); const never = () => new Promise<never>(() => {}); let asked = 0; const chain: any = { observe: never, genesis: never, anchor: () => { asked++; return never(); } };
+    let s = await openNode({ ...b, env: { chain, timing: { startMs: 200 } } }, o); assert.equal(asked, 0); await s.close(); s = await openNode(b, o); assert.equal(await votes(s), 1); await s.close(); }
+  ok('I860 a new machine whose first start found an empty place, or a backup that was not whole yet, takes the backup once it is there; one with data or a request of its own does not');
+}
+if (process.argv[2] === 'I860') process.exit(0);
 { // the whole of it, without a screen
   const { backupDir, ...w } = place(), code = await newRecoveryCode();
   let s = await openNode(w, { backupDir, recoveryCode: code }); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); assert.equal(said(await (await again(s)).callTx.vote()), 'ok'); await s.close();
