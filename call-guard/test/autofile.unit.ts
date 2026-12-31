@@ -155,4 +155,12 @@ const until = async (f: () => boolean | Promise<boolean>, what: string) => { for
   assert.ok((await hc.vote('1')).ok); await settled(h); assert.ok((await hc.vote('2')).ok); assert.equal((await settled(h)).at(-1), 'backup-stale'); h.stop();
   ok('I90: a value that comes back is not taken for the one in the file; a file that could not be written is tried again by itself');
 }
+{ // I857: the page dies between taking away a file of its own (the first try of a folder) and noting that: the folder, empty now, is not one that lost a backup. One that cannot be taken away is still known
+  for (const at of ['the record', 'the file'] as const) {
+    const p = new Paper(), life = { step: () => {}, live: () => {} } as any, f = p.file(life); assert.equal(await f.choose(), 'on'); await f.write('a-new.cgbackup', 'x'); assert.deepEqual(p.records.get(p)!.wrote, ['a-new.cgbackup']); let dead = false; const die = () => { dead = true; throw new Error('the page died'); };
+    if (at === 'the record') life.step = die; else p.files.delete = () => die(); await f.remove('a-new.cgbackup').catch(() => {}); assert.ok(dead); life.step = () => {};
+    if (at === 'the record') assert.equal(await p.file().state(), 'on', 'I857'); else { p.files.clear(); assert.equal(await p.file().state(), 'lost', 'I857 it was there, and somebody else took it away'); }
+  }
+  ok('I857: a page that dies while it takes its own file away does not leave a folder that is said to have lost a backup');
+}
 process.exit(0);

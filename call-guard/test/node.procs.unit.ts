@@ -36,10 +36,10 @@ async function follow(c: any, s: StartSession, w: Place, circuit: string, n: unk
   throw new Error(`never through: ${heard.slice(-5).join(' | ')}`);
 }
 /** From now on this process is killed before its nth write (0: only counted). The files of the locks are not counted: test/filelocks.unit.ts has those. */
-function killAt(at: number): { n: number } {
-  const c = { n: 0 }, of = new Map<number, string>(), counts = (f: string) => !/[\\/]locks[\\/]/.test(f);
+function killAt(at: number): { n: number; notes: number[] } {
+  const c = { n: 0, /** Those that write down what is in the backup folder, or try whether it takes anything. */ notes: [] as number[], names: [] as string[] }, of = new Map<number, string>(), counts = (f: string) => !/[\\/]locks[\\/]/.test(f);
   for (const f of ['openSync', 'writeSync', 'writeFileSync', 'fsyncSync', 'renameSync', 'linkSync', 'rmSync', 'unlinkSync'] as const) {
-    const r: any = fs[f]; (fs as any)[f] = (...a: any[]) => { const where = typeof a[0] === 'number' ? of.get(a[0]) ?? '' : String(a[0]); if ((f !== 'openSync' || /[wax+]/.test(String(a[1] ?? 'r'))) && counts(where) && ++c.n === at) process.kill(process.pid, 'SIGKILL'); const x = r(...a); if (f === 'openSync') of.set(x, where); return x; };
+    const r: any = fs[f]; (fs as any)[f] = (...a: any[]) => { const where = typeof a[0] === 'number' ? of.get(a[0]) ?? '' : String(a[0]); if ((f !== 'openSync' || /[wax+]/.test(String(a[1] ?? 'r'))) && counts(where)) { if (/backup-places|-new\.cgbackup/.test(where)) (c.notes.push(c.n + 1), process.env.NOTES && c.names.push(`${c.n + 1} ${f} ${where.slice(-70)}`)); if (++c.n === at) process.kill(process.pid, 'SIGKILL'); } const x = r(...a); if (f === 'openSync') of.set(x, where); return x; };
   }
   syncBuiltinESMExports(); return c;
 }
@@ -52,6 +52,10 @@ else if (JOB.startsWith('child:')) {
   const w: Place = JSON.parse(process.argv[3]), arg = process.argv[4], tell = (m: any) => new Promise<void>((r) => process.send!(m, () => r()));
   if (JOB === 'child:cut') { // one request, killed before its nth write (0: only counted)
     const s = await open(w), c = await contract(s), k = killAt(Number(arg)), r = await c.callTx.vote('the one'); untouched(path.join(path.dirname(w.dir), 'told'), said(r)); await s.close(); await tell({ n: k.n }); process.exit(0);
+  } else if (JOB === 'child:cutfirst') { // the very first start of all, and its first request
+    const k = killAt(Number(arg)), s = await open(w); await follow(await contract(s, { votes: 0, secret: 'mine' }), s, w, 'vote', 'the one'); await s.close(); await tell(k); process.exit(0);
+  } else if (JOB === 'child:beside') { const s = await open(w), c = await contract(s, { votes: 0, secret: 'mine' }); await tell({ heard: await follow(c, s, w, 'vote', 'beside') }); await s.close(); process.exit(0); // (the same, beside one that is killed)
+  } else if (JOB === 'child:cuttake') { const s = await open(w), k = killAt(Number(arg)), r = await s.takeOver(); assert.ok(r.ok, r.advice.text); await s.close(); await tell(k); process.exit(0);
   } else if (JOB === 'child:cutstart') { const k = killAt(Number(arg)), s = await open(w); await tell({ n: k.n, votes: (await stateOf(s))?.votes }); process.exit(0); // (the start of a new machine, which takes over the backup)
   } else if (JOB === 'child:landed') { const s = await open(w, { afterSubmit: () => process.kill(process.pid, 'SIGKILL') }); await (await contract(s)).callTx.vote('the one'); }
   else if (JOB === 'child:first') {
@@ -107,6 +111,27 @@ async function main() {
       const s = await open(b); await agrees(s, w, `write ${n} of the first start`); assert.equal((await stateOf(s)).secret, 'mine'); const heard = await follow(await contract(s), s, b, 'vote', 'next'); assert.deepEqual(heard, ['ok'], `write ${n}: ${heard.join(' | ')}`); await s.close(); fs.rmSync(path.dirname(w.dir), { recursive: true, force: true });
     } }));
     ok(`a new machine killed with SIGKILL while it takes over the backup by itself, at ${points.length} of its ${all} writes: its next start finishes that, and requests go`);
+  }
+
+  if (only('firstcut')) { // I857: killed while the backup folder is set up for the first time. Nothing of this device was ever kept in it, so nothing is missing there afterwards
+    const all: { n: number; notes: number[] } = await child('cutfirst', place(), '0').says(); assert.ok(all.notes.length >= 10, JSON.stringify(all)); const some = Array.from({ length: 4 }, (_, i) => 1 + Math.round((i * (all.n - 1)) / 3)), points = process.env.AT ? process.env.AT.split(',').map(Number) : process.env.ALL ? Array.from({ length: all.n }, (_, i) => i + 1) : [...new Set([...all.notes.slice(0, 14), ...some])];
+    const cuts = points.flatMap((n) => (process.env.ALL || process.env.AT || n % 4 === 0 ? [{ n, two: false }, { n, two: true }] : [{ n, two: false }])), queue = [...cuts], stuck: string[] = [];
+    await Promise.all([0, 1].map(async () => { for (let x; (x = queue.shift());) {
+      const w = place(), what = `I857 write ${x.n} of the first start${x.two ? ', another process beside it' : ''}`, b = x.two ? child('beside', w) : undefined, k = child('cutfirst', w, String(x.n)), e = await k.end; if (b) { await b.says(0, 300_000); /* (follow(): it went, in the end) */ assert.equal((await b.end).code, 0, b.err()); } if (e.signal !== 'SIGKILL') assert.equal(e.code, 0, k.err());
+      const s = await open(w), c = await contract(s, { votes: 0, secret: 'mine' }), heard: string[] = []; for (let i = 0; i < 4 && !heard.some((h) => /^ok|already-done/.test(h)); i++) { heard.push(said(await c.callTx.vote('the one'))); if (/checking|open/.test(heard.at(-1)!)) await s.recover(); await sleep(20); }
+      if (!heard.some((h) => /^ok|already-done/.test(h))) stuck.push(`${what}: ${heard.join(' | ')}`); else { await agrees(s, w, what); const other = await open({ ...w, dir: `${w.dir}-2` }); await agrees(other, w, `${what}, a new machine`); await other.close(); } await s.close(); fs.rmSync(path.dirname(w.dir), { recursive: true, force: true });
+    } })); assert.deepEqual(stuck, []);
+    ok(`I857 a first start killed with SIGKILL at ${points.length} of its ${all.n} writes, ${cuts.filter((x) => x.two).length} times with another process beside it: the next one goes on, and its request goes`);
+  }
+
+  if (only('takecut')) { // I857: the same for takeOver(), on a machine that was in use and that another one went past
+    const base = await seed(), there = await open({ ...base, dir: `${base.dir}-2` }); await (await contract(there)).callTx.vote('elsewhere'); await there.close();
+    const all: { n: number } = await child('cuttake', copyOf(base), '0').says(), points = process.env.AT ? process.env.AT.split(',').map(Number) : process.env.ALL ? Array.from({ length: all.n }, (_, i) => i + 1) : Array.from({ length: 6 }, (_, i) => 1 + Math.round((i * (all.n - 1)) / 5)), queue = [...points];
+    await Promise.all([0, 1].map(async () => { for (let n; (n = queue.shift());) {
+      const w = copyOf(base), k = child('cuttake', w, String(n)), e = await k.end; if (e.signal !== 'SIGKILL') { assert.equal(e.code, 0, k.err()); continue; }
+      const s = await open(w), c = await contract(s); let r = await c.callTx.vote('next'); if (r.advice?.first === 'takeOver') { const t = await s.takeOver(); assert.ok(t.ok, `I857 write ${n} of takeOver(): ${t.advice.text}`); r = await c.callTx.vote('next'); } assert.equal(said(r), 'ok', `I857 write ${n} of takeOver()`); await agrees(s, w, `write ${n} of takeOver()`); await s.close(); fs.rmSync(path.dirname(w.dir), { recursive: true, force: true });
+    } }));
+    ok(`I857 takeOver() killed with SIGKILL at ${points.length} of its ${all.n} writes: pressed again it is done, and requests go`);
   }
 
   if (only('first')) { // F11
