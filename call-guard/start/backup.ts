@@ -420,8 +420,8 @@ export function createBackups(d: BackupDeps) {
     const is = k?.other; if (!is || warned === is || (is === 'gone' && k.heard?.includes(is)) || (lost && await heardBefore('lost'))) return null;
     warned = is; if (is === 'gone') await hear(is); else if (lost) await hearNow('lost'); return is === 'gone' ? SAYS.gone : { code: 'changed-elsewhere', what: lost ? 'otherLost' : 'apart' };
   };
-  /** The person knows, and goes on from what this device has. */
-  const decided = (k: Kept): Kept => { if (!k.other) return k; warned = undefined; return { ...without(unheard(k, 'lost'), 'other', 'auto'), there: false }; };
+  /** The person knows, and goes on from what this device has. I871: with it the question of the two is answered: what the other device does later is a question of its own. */
+  const isParted = (heard: string) => heard.startsWith('parted '), decided = (c: Kept): Kept => { toldParted = null; const k = c.heard?.some(isParted) ? { ...c, heard: c.heard.filter((x) => !isParted(x)) } : c; if (!k.other) return k; warned = undefined; return { ...without(unheard(k, 'lost'), 'other', 'auto'), there: false }; };
 
   let cutNow: NonNullable<Kept['restoring']> | null = null, restoringHere = false;
   /** A restore was cut off before its end (a mark, and nobody is restoring). I335: thrown when that cannot be read: "no" would let midnight-js draw a signing key in the place of the one that is still to come (I66). */
@@ -857,7 +857,7 @@ export function createBackups(d: BackupDeps) {
     let s: StoreState; try { s = await askStore(at); } catch (e) { if (at === 'store') { if (e instanceof StoreError) return not(); throw e; /* (I335: it is this device that cannot be read or written, not the store) */ } await letGo((await read())?.place); throw e; }
     if (s === 'other') return OTHER;
     const k = await read(), was = k?.place, first = await warn(k, k?.other === (at === 'store' ? 'device' : 'folder')); if (first) return first; if (offs !== o) { if (was !== at && !k?.leaves) await letGo(was); return off; }
-    if (was !== at || k?.other || (s === 'empty' && at === 'store')) await keep((c) => placed(decided(c), at)); // nothing of this device is known to be there
+    if (was !== at || k?.other || (s === 'empty' && at === 'store')) await keep((c) => placed(decided(c), at)); /* nothing of this device is known to be there */ else if (toldParted || k?.heard?.some(isParted)) await keep(decided);
     // I256: ready is what took a write and gave it back. Nothing is stored here yet: tried beside the place of the backup, so that no device ever finds an empty one
     const any = (await stored()).size > 0; if (!any && at === 'store' && isThere(await read())) return null;
     const b = any ? await written(at) : null, late = new StoreError('the first backup was not written');
@@ -900,7 +900,7 @@ export function createBackups(d: BackupDeps) {
   async function continueWithout(): Promise<Advice> {
     try {
       const first = await warn(await known()); if (first) return say(first); // I163: another device goes on, or may: this press goes on beside it only when the person has read that
-      await keep((k) => ({ ...(k.other ? without(decided(k), 'place') : k), without: new Date().toISOString() }));
+      await keep((k) => ({ ...(k.other ? without(decided(k), 'place') : decided(k)), without: new Date().toISOString() }));
     } catch (error) { return failed(error); }
     told = '\0'; look(); return say({ code: 'backup-without' });
   }
@@ -1177,7 +1177,7 @@ export function createBackups(d: BackupDeps) {
           const s: ReturnType<typeof sayOfReport> = sayOfReport({ ...report, rows: report.rows.map((r) => (r.key && over_.has(r.key) && r.verdict !== 'busy' ? { ...r, needs: undefined, verdict: !r.changed ? 'same' as const : r.carriedEntry ? 'carried' as const : 'fresh' as const } : r)) }, settled, fate, !!from);
           const more = report.rows.some((r) => r.changed && !isKey(r) && !back.put.has(r.key!)), any = more || (!!from && (earlier || !!toldParted?.more)); if (s.ok && chosen && side === 'here') Object.assign(s, { code: 'backup-older', what: 'keptHere', notes: more || toldParted!.more || earlier ? ['restRestored', ...(s.notes ?? [])] : s.notes });
           if (from && earlier && s.code === 'backup-parted' && !s.notes?.includes('restRestored')) s.notes = ['restRestored', ...(s.notes ?? [])];
-          mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null; if (toldParted && !held) await hearNow(`${parted} ${which.what}`); else if (chosen && !held && ctx.program) await keep((c) => { const l = c.heard?.filter((x) => !x.startsWith('parted ')); return l && l.length !== c.heard!.length ? { ...c, heard: l } : undefined; });
+          mark = s.mark; toldParted = s.code === 'backup-parted' ? { ...which, more: any } : held ? toldParted : null; if (toldParted && !held) await hearNow(`${parted} ${which.what}`); else if (chosen && !held && ctx.program) await keep((c) => { const l = c.heard?.filter((x) => !isParted(x)); return l && l.length !== c.heard!.length ? { ...c, heard: l } : undefined; });
           // "just use this device" is true only where nothing stops its requests; else the same choice has a button (I271)
           if (!s.what && !chosen && (s.code === 'backup-parted' || s.code === 'backup-older')) { const other = from ? 'device' : (await known(LATER_MS))?.other; if (other) { if (s.code === 'backup-parted') { s.what = 'partedStopped'; warned = (await read())?.other ?? warned; } else if (!from) s.what = 'olderStopped'; } }
           if (from && s.ok && !s.what && s.code !== 'restored') s.what = from.device === (await read())?.device ? 'sameKept' : 'sameTaken'; // (nobody gave a file, and who goes on has changed: "nothing was changed" would be untrue)

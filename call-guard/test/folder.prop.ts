@@ -105,6 +105,9 @@ if (process.env.FC_OPS) { const [ops, many, route] = JSON.parse(process.env.FC_O
 let steps = 0; const t = performance.now();
 /** Every second history begins with a second device that went on, and nothing of it brought yet. */
 const two: Op[] = [{ t: 'take', d: 1 }, { t: 'vote', d: 1, c: 0 }, { t: 'vote', d: 0, c: 0 }];
+/** Histories that were red. I871 (seed -899320759): B is told that the two are apart, and goes on with its own data while A's file is only half there; A goes on, and all of its file comes: that is a question of its own, not one B has answered. */
+const FOUND: [Op[], number, number][] = [[[...two, { t: 'sync' }, { t: 'take', d: 1 }, { t: 'setUp', d: 0, pick: '1' }, { t: 'bring', k: 0, how: 'half' }, { t: 'setUp', d: 1, pick: '1' }, { t: 'vote', d: 0, c: 0 }, { t: 'vote', d: 0, c: 0 }, { t: 'bring', k: 0, how: 'over' }, { t: 'sync' }], 2, 0]];
+for (const x of FOUND) await run(...x);
 try { await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 4, maxLength: 16, size: 'max' }), fc.integer({ min: 2, max: 3 }), fc.nat(3), fc.boolean(), async (list, many, route, late) => { const ops = late ? [...two, ...list] : list; steps += ops.length; await run(ops, many, route); }), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_NO_SHRINK }); }
 catch (e) { console.error(`FC_SEED=${SEED}`); throw e; }
 console.log(`ok two or three devices, a folder each, and a program between them: ${RUNS} histories, ${steps} events (FC_SEED=${SEED}, ${Math.round((performance.now() - t) / 1000)} s): ${[...count].sort().map(([k, v]) => `${k} ${v}`).join(', ')}`);
