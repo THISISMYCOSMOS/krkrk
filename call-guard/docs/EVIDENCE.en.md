@@ -39,7 +39,7 @@ These are not numbers of this version. The same things measured on this version 
 
 | What (version) | Result | Log |
 |---|---|---|
-| Does the problem really happen? (without call-guard) | Four public apps, cut on purpose on a local devnet. As they are 126/240 went wrong, with a progress display 124/240 (state lost, or landed twice) | `docs/gate3/SEALS.md` |
+| Does the problem happen when calls are cut on purpose? (without call-guard) | Four public apps, cut on purpose on a local devnet. As they are 126/240 went wrong, with a progress display 124/240 (state lost, or landed twice) | `docs/gate3/SEALS.md` |
 | Public test network Preview (before 0.1.0) | The plain SDK lost all 12 cut calls, call-guard recovered all 13 | `test/logs/preview-RESULT.md` |
 | Public test network Preview (0.1.0-rc4) | 12 cut runs: 10 saved, 2 dropped (never landed), 0 wrong saves | `test/logs/v010/RESULT-rc4.md` |
 | Pressed on two devices at once, `once()` (0.1.1) | With it only one lands every time, without it both do | `test/logs/devnet-once.txt` |
@@ -52,7 +52,7 @@ These are rates of deliberate cuts, not how often it happens to real users. No r
 The comparisons were made with earlier versions only, and they do not show that "you cannot do this without call-guard".
 
 - **Preview (an early version, 0.0.2, at most four runs per cell):** two hand-written journals that recorded the transaction id **after** submitting lost all 12 calls that were cut after the hand-over; call-guard recovered all 7 (`test/logs/3arm-RESULT.md`). A short journal that recorded it before submitting recovered all of its calls in the same cells too. What decided was when it is recorded.
-- **Against us:** eight apps by AI developers who got only a plain task lost no state at all, and two of them landed something twice, once each (the raw data is outside the repository). None used midnight-js's private state store, so this says nothing about apps that do.
+- **Against us:** eight apps by AI developers who got only a plain task lost no state at all, and two of them landed something twice, once each (the raw data is outside the repository; the totals are in `docs/gate3/CRITERIA-V5-PROPOSAL.md`). None used midnight-js's private state store, so this says nothing about apps that do.
 
 ### Three grid numbers
 

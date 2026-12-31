@@ -85,7 +85,7 @@ One request is two writes: one right before it is sent, and one about a second a
 
 There are sizes where the backup of the data as it is fits, and the backup of a request does not. Measured with a state of 1.9 MB: 3.2 MB the first, 5.6 MB that of a request. The request then stops as `backup-first`, and the backup button does not say "ready": it writes a text of that size once to try it, and when that is not taken, `ask` offers to save a file (1) or to go on without a backup (2). Without `ask` the answer is `ok: false` with `backup-store-unreachable`. A file has no such limit. Once the server's limit is raised, requests go again from the next press on (I772).
 
-**What it costs (measured with a fake wallet and chain, one request, the middle value):** 0.03 s with a store that answers at once, 0.33 s with one that needs 0.15 s for an answer, 3.0 s with one that needs 1.5 s. It is two round trips.
+**What it costs (measured with a fake wallet and chain, one request, the middle value):** 0.03 s with a store that answers at once, 0.33 s with one that needs 0.15 s for an answer, 3.0 s with one that needs 1.5 s. It is two round trips. It was measured before the freeze, and no log of these numbers is kept.
 
 With `strict: false` requests go although the store is down. If the device is lost meanwhile, the results of those requests cannot be brought back, and it may send without knowing that another device goes on.
 

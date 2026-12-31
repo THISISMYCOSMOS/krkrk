@@ -2,14 +2,14 @@
 
 > 한국어: [README.md](README.md)
 
-A part for midnight-js 6. When a contract call of a Midnight app is cut off half way, it still saves on the device what landed on the chain. You attach it with one function to **an app built only by following the official guide**.
+A part for midnight-js 6. When a contract call of a Midnight app is cut off half way, it still saves on the device what landed on the chain. You attach it to **an app built only by following the official guide**. One function starts it; your app makes a few parts of the page, such as the backup and restore buttons. There is no record yet of an app of another team that uses it.
 
 **What goes wrong.** After a transaction was sent, the tab closes, the page reloads, the app crashes or the connection drops. Two things can then happen without any error.
 
 - **State is lost.** The transaction is on the chain, but the device still holds the old private state (the app's secret values that exist only on this device). Later calls can keep failing. In a voting app, the vote can no longer be revealed.
 - **The same thing lands twice.** The person never saw the result and pressed the button again.
 
-**What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. When someone is about to send the same request again without knowing, it stops once and says so.
+**What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. While it cannot tell yet, it waits; rarely it stops until a person decides. When someone is about to send the same request again on this device without knowing, it stops once and says so. There are cases it does not recognise ([Recognising the same request](#what-it-does-not-protect)).
 
 **How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". Every version measured so far **failed** it (the last one was 0.1.1-rc5, [result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2.md), Korean). 0.2.0 has not been measured yet. State that was only on a lost device, with no backup, cannot be brought back. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
 
@@ -62,7 +62,7 @@ while (!voting.ok && voting.advice.kind === 'auto') {   // no connection: once m
 }
 if (voting.ok) {
   sending = sendButton.disabled = true; show('Sending.');
-  const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; never throws
+  const r = await voting.contract.callTx.vote(choice);  // instead of submitCallTx; a failure is a result with r.ok false
   sending = false; sendButton.disabled = !r.ok && r.advice.kind === 'auto'; // while it is checked; onChange turns it on again
   show(r.ok ? 'Done.' : r.advice.text);                 // one sentence per failure
   if (r.ok && r.earlier) show(r.earlier.advice.text);   // what became of the request pressed before
@@ -71,8 +71,8 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 ```
 
 - `providers` are the midnight-js providers your app already makes. `show`, `sendButton` and `choice` are your code; `showCode`, `ask` and `saveFile` are in [START](docs/START.en.md), ready to copy. When `show` gets a second value, put an "OK" button beside the sentence that calls it: the same news then does not come back at the next start.
-- A failed result has one `advice`: a sentence to show, or something the app can do by itself (look at the chain again). It never asks the person to choose.
-- Sending the same request again is safe only when `sendAgain` is true.
+- A failed result has one `advice`: a sentence to show, or something the app can do by itself (look at the chain again). Mostly there is nothing for the person to choose. They do decide when the saved value changed meanwhile, when the data of two devices went separate ways, and when the backup store stays silent for long.
+- When `sendAgain` is false, do not send the same request again. When it is true, it may be pressed again on this device. Rarely both can still land: when a transaction the wallet said it refused lands late (limit 21).
 - `already-done` means the earlier request already landed. This one was not sent. Whoever wants one more presses once more.
 
 The full code, with a failed start and a "first time here" button, is in [docs/START.en.md](docs/START.en.md).
@@ -113,9 +113,10 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 ### Backup
 
 <!-- BACKUP-START-PATH: when backup joins the start path, change the text between the marks; also the same mark in README.md and item 2 of "What it does not protect" in docs/START.en.md. -->
-On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down. With a store of your app or a chosen folder every request is then in the backup before the wallet gets it. With files saved by hand that holds for deployments, payments (`cg.transfer`) and the like only; what an ordinary call changed is in none until a new file is made, and is lost with the device before that. The backup goes to a store of your app, a folder the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
+On the start path **the first request goes only once a backup is ready.** The person presses a button once and writes the recovery code down. With a store of your app or a chosen folder a request is then in the backup before the wallet gets it, but for one that went as `behind` because the store was down, and those sent while the person goes on without a backup. With files saved by hand that holds for deployments, payments (`cg.transfer`) and the like only; what an ordinary call changed is in none until a new file is made, and is lost with the device before that. The backup goes to a store of your app, a folder the person chose, or a file they download. Wherever it is, it is encrypted and opens with the recovery code only. call-guard uploads nothing by itself.
 
 - **What cannot be brought back:** what was never backed up, and what went without being in the backup: with a downloaded file, everything after it; with a store that was down, the requests that went as `behind`.
+- **A defect of this version:** a secret that the app itself stores with `cg.vault` is in no backup until the next request, and nothing says so. There is a function to call after storing it (limit 35).
 - **To have only a notice, as before,** write `backup: 'remind'`. With neither, it does not start and says `app-config`.
 - Backup first was tested on a fake chain and in Chromium only, not yet with a real wallet ([details](docs/START.en.md#backup)).
 <!-- /BACKUP-START-PATH -->
@@ -129,14 +130,14 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 | Question | Result |
 |---|---|
 | Is it better than the best implementation written with official features only? (0.1.1-rc2) | **FAILED.** Better in 0 cases (3 were needed). Worse in 8: a person had to step in in 1 (fake chain), and the next call came later in 7 (local chain) ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT.md), Korean) |
-| Eight apps by AI developers who got only a plain task | In 60 cut runs whose transaction landed, **0 apps lost state**; 2 apps landed something twice, once each. None of the 8 used the midnight-js store, so this says nothing about apps that do. Human developers were not measured |
+| Eight apps by AI developers who got only a plain task | In 60 cut runs whose transaction landed, **0 apps lost state**; 2 apps landed something twice, once each. The raw data is outside the repository, which holds the totals only ([record](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/CRITERIA-V5-PROPOSAL.md), Korean). None of the 8 used the midnight-js store, so this says nothing about apps that do. Human developers were not measured |
 | Second independent acceptance round (rc3 candidate) | **It did not pass as a whole.** When the app overwrote a saved state, 10 of 10 were lost (limit 24), and it hung on a wallet that never answers. The hang was fixed later, but only the fixer has checked it ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md), Korean) |
 
 **What was confirmed**
 
 | Question | Result |
 |---|---|
-| Does the problem really happen? (without call-guard, 4 public apps, local chain) | 126 of 240 cut runs of the apps as they are went wrong. In 102 of them something landed twice. The test plays a person who presses again soon when no result shows |
+| Does the problem happen when calls are cut on purpose? (without call-guard, 4 public apps, local chain) | 126 of 240 cut runs of the apps as they are went wrong. In 102 of them something landed twice. A program pressed, playing a person who presses again soon when no result shows. It does not say how often real people meet this. Of the 102 only the total is kept ([record](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/COMPLETION-CRITERIA-V2.md), Korean) |
 | Start path, local chain, Node (rc3 candidate) | 5 of 5 cut calls saved, in the same acceptance round |
 | The same request after a reload, a locked wallet (rc3 candidate, local chain, Node, test wallet) | 0 unwanted double landings in 35 runs. Run by the people who wrote the fix |
 | Public test network Preview (0.1.0-rc4, before the start path) | Of 12 cut runs, 10 saved and 2 dropped (their transactions never landed). 0 wrong saves |

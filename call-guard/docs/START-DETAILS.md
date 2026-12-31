@@ -10,7 +10,7 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 
 ## 결과의 칸
 
-- `providers`는 DApp이 이미 만드는 midnight-js providers 그대로예요(`walletProvider`, `midnightProvider`, `proofProvider`, `zkConfigProvider`, `publicDataProvider`, `config`). `privateStateProvider`는 call-guard의 저장소(vault)로 바뀌어요. 배포는 `cg.deploy`([계약 배포](#계약-배포)), 그 밖의 다른 일에는 `cg.providers`를 써요.
+- `providers`는 DApp이 이미 만드는 midnight-js providers 그대로예요(`walletProvider`, `midnightProvider`, `proofProvider`, `zkConfigProvider`, `publicDataProvider`, `config`). `privateStateProvider`는 call-guard의 저장소(vault)로 바뀌어요. 배포는 `cg.deploy`([계약 배포](#계약-배포)), 그 밖의 다른 일에는 `cg.providers`를 써요. 공식 Level 저장소에 있는 `invalidateEncryptionCache()`는 `cg.providers.privateStateProvider`에 없어요. 부르면 `TypeError`가 나요. 로그아웃할 때 부르던 앱은 그 줄을 빼세요.
 - `INDEXER_GRAPHQL_URL`은 `indexerPublicDataProvider`에 주는 http 주소(인덱서 GraphQL v4)예요.
 - `show`, `backupNotice`, `showCode`, `saveFile`, `freshPrivateState`, `sendButton`, `cancelButton`은 앱 코드예요.
 - 결과는 둘 중 하나예요. `ok: true`면 끝. `ok: false`면 `advice`가 꼭 하나 있어요.
@@ -80,9 +80,9 @@ START.md의 코드를 붙인 뒤 찾아보는 문서예요. 처음부터 다 읽
 | 계약 주소 | 대문자, 앞의 `0x`, 앞뒤 빈칸은 같은 주소로 봐요. 돌려주는 주소는 소문자예요(I730). `join()`·`joinAsNew()`는 그 주소에 계약이 있는지 먼저 물어요(`publicDataProvider.queryContractState`). 없으면 30초까지 다시 묻고(방금 배포한 계약) `wrong-contract`. 인덱서가 답하지 않으면 10초 뒤, 시작할 때 이미 답이 없었으면 2초 뒤 `network-down`이에요(I301). `join()`이면 `auto`라서 앱이 다시 부르고, `joinAsNew()`면 아무것도 저장하지 않았으니 사람이 다시 눌러요(I630). midnight-js는 없는 주소를 끝없이 기다려요 |
 | 증명이나 지갑의 균형 맞추기가 답하지 않을 때(보내기 전) | 1분(`stallMs`)이 지나면 `onChange`가 `not-sent-yet`과 `cancel()`을 줘요. 끝날 때까지 매번 들어 있어요. 저절로 끊지 않아요. 그만두기와 지갑에 넘기기는 일지에서 하나만 이겨요([INVARIANTS](INVARIANTS.md) I54): 그만둔 요청은 답이 늦게 와도 보내지 않고, 이미 넘긴 요청은 그만둘 수 없어요 |
 | 비공개 상태가 없는 계약 | `join()`에서 `privateStateId`를 빼요. `joinAsNew()`는 필요 없어요. 다른 요청끼리는 서로 기다리지 않아요. 결과를 못 들은 같은 요청은 아래처럼 한 번 멈추고 말해요. 끝나지 않은 요청은 백업에도 들어가서, 복구한 기기도 같은 요청을 한 번 멈춰요([INVARIANTS](INVARIANTS.md) I56, I200) |
-| 지갑이 답하지 않을 때(넘긴 뒤) | 체인을 함께 봐요. 거래가 보이면 지갑의 답 없이 저장하고 끝나요. 안 보이면 2분(`waitMs`) 뒤 `checking`(`sendAgain: false`)으로 끝나고 문장이 지갑을 확인해 달라고 해요. 그 뒤는 감시가 이어서 확인해요. 새로 고칠 필요가 없어요 |
+| 지갑이 답하지 않을 때(넘긴 뒤) | 체인을 함께 봐요. 거래가 보이면 지갑의 답 없이 저장하고 끝나요. 안 보이면 2분(`waitMs`) 뒤 `checking`(`sendAgain: false`)으로 끝나고 문장이 지갑을 확인해 달라고 해요. 그 뒤는 감시가 이어서 확인해요. 보통은 새로 고칠 필요가 없어요(예외 하나: [LIMITS](LIMITS.md) 39) |
 | 결과를 못 들은 요청을 또 눌렀을 때(새로 고친 뒤에도) | **같은 요청**(회로와 인자가 같음)이 이미 들어갔는데 그 누름이 결과를 못 돌려받았으면, 다음 누름을 한 번 멈추고 말해요(`already-done`, "앞서 누른 요청이 이미 반영됐어요 …"). 한 번 더 누르면 보내요. 아직 안 들어갔으면 새로 보내지 않고 앞 거래의 결과를 기다려요(`checking`·`previous-call-open`). 다른 요청(회로나 인자가 다름)은 이 때문에 멈추지 않아요(결과에 `earlier`). "들었다"로 치는 것은 둘뿐이에요: 그 요청의 `callTx`가 결과를 돌려줬거나, 앱이 `acknowledge()`를 불렀을 때. `cg.recovered`와 `onChange`로 넘긴 것은 치지 않아요(사람이 봤는지 알 수 없어서요. 다른 탭의 소식도 같아요: "확인"을 안 누르고 같은 것을 누르면 한 번 더 멈출 수 있어요). **화면에 나온 결과도 못 들은 것이 될 수 있어요:** 들었다는 기록은 결과를 돌려주고 0.1초 뒤부터 적어요. 그 전에 적으면, 화면에 나오기 전에 죽은 페이지의 결과를 아무도 못 듣기 때문이에요. 그래서 결과가 나오고 약 0.3초 안에 브라우저를 닫으면(다른 요청이 저장하는 중이면 더 길어요) 다음에 열 때 그 소식이 다시 오고, 같은 요청은 한 번 멈춰요. 잃거나 두 번 들어가지는 않아요 |
-| 지갑이 거절한 뒤(늦은 거절과 잠긴 지갑 포함) | **같은 요청**을 다시 누르면 앞 거래를 그대로 이어 보내요. 같은 거래는 한 번만 들어가니 기다리지 않아요(I170). 승인 창에서 거절한 것은 아직 아무것도 넘기지 않은 때라 새 거래로 바로 가요. **다른 요청**을 누르면 앞 것은 다시 보내지 않고, 거절부터 30초를 지킨 뒤 이번 것이 가요(`earlier`가 앞 것을 말해요). 누르지 않으면 시작 길이 스스로 다시 보내지 않아요. 같은 요청인지 비교할 수 없으면(인자에 일지가 담지 못하는 값이 든 요청) 둘 다 보내지 않고 약 12분까지 기다려요 |
+| 지갑이 거절한 뒤(늦은 거절과 잠긴 지갑 포함) | **같은 요청**을 다시 누르면 앞 거래를 그대로 이어 보내요. 같은 거래는 한 번만 들어가니 기다리지 않아요(I170). **`patchState`가 앞 누름과 다른 값을 넣으면 인자가 같아도 새 거래예요:** 거절부터 30초를 지킨 뒤 보내고, 거절된 것이 그보다 늦게 들어가면 둘 다 들어가요(`double-landing`으로 말해요). `requestId`를 주면 앞 거래를 이어 보내서 하나만 들어가고, 들어가는 것은 앞 누름의 값이에요. 승인 창에서 거절한 것은 아직 아무것도 넘기지 않은 때라 새 거래로 바로 가요. **다른 요청**을 누르면 앞 것은 다시 보내지 않고, 거절부터 30초를 지킨 뒤 이번 것이 가요(`earlier`가 앞 것을 말해요). 누르지 않으면 시작 길이 스스로 다시 보내지 않아요. 같은 요청인지 비교할 수 없으면(인자에 일지가 담지 못하는 값이 든 요청) 둘 다 보내지 않고 약 12분까지 기다려요 |
 | 네트워크(노드)가 거절한 뒤 | 같은 요청이든 다른 요청이든 앞 거래는 다시 보내지 않아요. 거절부터 30초 동안 앞 거래가 들어갔는지 묻고, 안 보이면 새 거래로 보내요. 지갑이 노드의 번호를 넘기지 않으면(Lace) 노드에 직접 물어요(I253). 노드도 답하지 않으면 거절인지 알 수 없어서, 앞 거래의 유효 시간이 끝날 때까지(약 12분) 기다려요 |
 | 사람이 정할 결과 | `conflict`·`undecidable`은 문장 하나와 `acknowledge()`(이 기기의 데이터로 계속하기, I244)를 줘요. `foreign`·`unreadable`은 문장 하나예요. 스스로는 아무것도 덮어쓰거나 지우지 않아요 |
 | 백업 파일 | `.cgbackup` 파일 하나([형식](BACKUP-FORMAT.md)). 안쪽은 공식 내보내기 형식 그대로이고, 복구 코드로 봉인해요(PBKDF2-SHA256 600,000회, AES-256-GCM). 어디로도 올리지 않아요. 이름은 `<name>-네 글자-연-월-일-시분.cgbackup`이에요(네 글자는 아래 [복구 코드](#복구-코드)) |
@@ -376,7 +376,7 @@ async function after(r) {                          // r.result, r.earlier, 그�
 }
 ```
 
-- `lookUp`은 앱 코드예요. 거래는 `providers.publicDataProvider.watchForTxData(txId)`로 찾아요. 두 번 불려도 결과가 같게 짜세요. 찾은 것을 비공개 상태에 적을 때는 `cg.vault.update(contractAddress, privateStateId, fn)`을 쓰세요. 그 계약에 확인 중인 요청이 없을 때 하세요: 있으면 그 요청이 `landed-but-changed`로 끝나요.
+- `lookUp`은 앱 코드예요. 거래는 `providers.publicDataProvider.watchForTxData(txId)`로 찾아요. 두 번 불려도 결과가 같게 짜세요. 찾은 것을 비공개 상태에 적을 때는 `cg.vault.update(contractAddress, privateStateId, fn)`을 쓰고, 바로 뒤에 `await cg.recover()`를 부르세요(안 부르면 다음 요청 전까지 백업에 없어요). 그 계약에 확인 중인 요청이 없을 때 하세요: 있으면 그 요청이 `landed-but-changed`로 끝나요.
 - 줄은 확인(`acknowledge()`)을 누를 때까지 열 때마다 다시 와요. **앱이 성공을 들었으면 다시 온다고 믿지 마세요.** 들은 바로 그때 닫히면 한 번 더 오기도 하고(시험에서는 0.3초 안), 그 뒤에 닫히면 오지 않아요. 꼭 해야 하는 일이면 그 호출을 단계 하나짜리 [`steps`](#이어지는-여러-단계-steps)로 부르세요: 같은 이름으로 다시 부르면 보내지 않고 `r.results[0]`에 `txId`와 결과를 다시 줘요.
 - 줄에는 `circuitId`와 `contractAddress`도 있어요. 어느 버튼의 요청인지 이것으로 맞춰요.
 
@@ -491,13 +491,13 @@ const me = await cg.vault.open(contractAddress, 'me');
 if (j.ok) await j.contract.callTx.vote(await commit(me)); // 비밀에서 만든 값을 인자로
 ```
 
-**여러 계약이 비밀 하나를 함께 쓸 때**(신분 비밀, 순위표, 봉투 열쇠). 앱이 정한 주소 하나에 넣어요. 진짜 계약의 주소가 아니어도 되고, 64자 16진수이면 돼요. 백업에 함께 들어가요.
+**여러 계약이 비밀 하나를 함께 쓸 때**(신분 비밀, 순위표, 봉투 열쇠). 앱이 정한 주소 하나에 넣어요. 진짜 계약의 주소가 아니어도 되고, 64자 16진수이면 돼요. **저장한 뒤에 `await cg.recover()`를 부르세요.** 이 판은 앱이 직접 저장한 것을 스스로 알아채지 못해요. 안 부르면 다음 요청이나 참여, 복구 전까지 어느 백업에도 없고, 아무 말도 없어요([앱이 직접 저장한 비밀](#앱이-저장된-데이터를-직접-바꿀-때)).
 
 ```ts
 // recipe: shared-secret
 const HOME = 'ab'.repeat(32);                                    // 이 앱이 늘 쓰는 자리. 바꾸지 마세요
 const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // 없으면 undefined
-const iAmNew = () => cg.vault.create(HOME, 'identity', { secret: newSecret() });    // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요
+const iAmNew = async () => { await cg.vault.create(HOME, 'identity', { secret: newSecret() }); await cg.recover(); }; // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요. recover()가 있어야 백업이 곧 다시 써져요
 ```
 
 **비밀이 사람이 넣은 것(신분증 파일, 문구, 암호)에서 늘 똑같이 나올 때.** `state-missing`일 때 묻지 않고 `joinAsNew`를 불러도 새 비밀은 생기지 않아요. 비공개 상태의 나머지는 새것이니, 거기에 다른 것이 있으면 먼저 물으세요. **넣은 것마다 `privateStateId`가 달라야 해요.** 이름이 하나면 둘째 사람은 첫 사람의 데이터에 붙고, 요청이 첫 사람의 비밀로 나가요. call-guard는 무엇을 넣었는지 몰라서 알아채지 못해요(I566).
@@ -645,7 +645,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 ### 자동 백업
 
 - **사람이 켜야만 해요.** 백업 버튼(`cg.setUpBackup()`, 이 길만 쓰려면 `{ with: 'window' }`)을 누르면 브라우저가 폴더를 고르는 창을 열어요. 버튼 곁에 "백업을 둘 폴더를 골라 주세요"라고 적어 주세요. 브라우저는 누른 직후에만 창을 열어요. 결과는 백업 버튼과 같은 `{ ok, advice, code }`예요. `cg.stopKeepingBackup()`이 끄고, `cg.autoBackup()`은 `'unavailable'`·`'off'`·`'on'`·`'empty'`(켰고 아직 못 씀)·`'paused'`(허락이 다시 필요함)·`'lost'`(폴더가 없어짐)·`'other'`(다른 기기가 이어 씀)를 줘요. 뒤의 셋이면 이 버튼을 다시 보여 주세요.
-- **언제 쓰나:** 저장된 상태나 서명 키가 바뀔 때, 그리고 요청이나 배포를 지갑에 넘기기 직전이에요. `backup: 'remind'`면 넘기기 전에 1.5초까지만 기다리고, 늦으면 그대로 보내고 파일은 뒤따라 써요. 끝내 못 쓰면 `backup-stale`이 와요. 이때는 파일 때문에 요청이 실패하지 않아요. 기본(`'first'`)은 [위](#advicecode)에 있어요.
+- **언제 쓰나:** call-guard가 저장된 상태나 서명 키를 바꿨을 때, 그리고 요청이나 배포를 지갑에 넘기기 직전이에요. 앱이 `cg.vault`나 `cg.providers.privateStateProvider`로 직접 바꾼 것은 저절로 쓰지 않아요([아래](#앱이-저장된-데이터를-직접-바꿀-때)). `backup: 'remind'`면 넘기기 전에 1.5초까지만 기다리고, 늦으면 그대로 보내고 파일은 뒤따라 써요. 끝내 못 쓰면 `backup-stale`이 와요. 이때는 파일 때문에 요청이 실패하지 않아요. 기본(`'first'`)은 [위](#advicecode)에 있어요.
 - **기기마다 파일이 하나예요.** 이름은 `<name>-네 글자-12글자-기기 8글자.cgbackup`이에요. 12글자는 복구 코드에서 뽑아서 지갑 주소를 알 수 없어요. 한 폴더에 여러 계정, 여러 앱, 여러 기기의 파일이 함께 있어도 돼요. 기기는 제 파일만 쓰고 남의 파일은 읽기만 해서, 동기화 프로그램이 늦게 나르거나 순서를 바꿔도 다른 기기의 백업을 덮어쓰지 않아요(I290).
 - **브라우저 프로필을 통째로 복사해 두 곳에서 함께 쓰지 마세요.** 복사한 둘은 파일 이름이 같아요. 알아본 쪽이 새 파일을 만들지만, 둘이 같은 때 처음 썼고 동기화 프로그램이 한쪽만 남기면 다른 쪽 백업은 그 기기를 다시 열 때까지 폴더에 없어요.
 - **어디에 두나:** 동기화되는 폴더 안에 폴더를 하나 만들어 고르게 권하세요. call-guard는 어디로도 올리지 않아요. 복구 코드는 폴더와 다른 곳에 적어야 해요: 파일이 새어도 코드 없이는 못 열어요.
@@ -660,12 +660,13 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 ### 앱이 저장된 데이터를 직접 바꿀 때
 
 - `cg.vault`와 `cg.providers`로 쓰는 `set()`은 앱이 읽지 않은 저장된 상태를 덮지 않아요: `VaultUnreadOverwriteError`(`app-bug`)이고 바뀐 것은 없어요. 먼저 `get()`이나 `open()`으로 읽거나 `update()`를 쓰세요. 첫 값은 `joinAsNew()`로만 만드세요.
+- **앱이 직접 저장한 것은 바로 백업되지 않아요(이 판의 결함).** `cg.vault`나 `cg.providers.privateStateProvider`로 쓴 값은 다음 요청, 참여, 복구 전까지 어느 백업에도 없어요. 페이지를 다시 열 때도 들어가고, 저장소나 폴더면 페이지를 숨겼다가 다시 볼 때도 들어가요. 그 전에는 `onBackup`도 말하지 않아요. 그 사이에 기기를 잃으면 그 값은 없어지고, 복구는 빠진 것이 있다고 말하지 않아요. **피하는 길:** 저장한 바로 뒤에 `await cg.recover()`를 부르세요. 저장소나 폴더면 곧 백업을 다시 쓰고, 손으로 받는 파일이면 `backup-stale`, 백업이 아직 없으면 `backup-missing`이 와요. `recover()`는 백업을 다 쓰기 전에 끝나요. 값의 공개 절반을 남에게 넘기는 것처럼 되돌릴 수 없는 일 앞에서는 백업 버튼(`cg.setUpBackup({ showCode, ask, saveFile })`)을 누르게 하고, `ok`가 참인 것을 본 뒤에 하세요. 그때는 이미 담겨 있어요. 가짜 체인에서 저장소, 폴더, 손으로 받는 파일로 확인했어요. 이 확인의 로그는 저장소에 없어요.
 - `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 저장된 값을 덮은 공식 가져오기(`importPrivateStates`, `conflictStrategy: 'overwrite'`)도요(I650). 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요. 바로 그때 다른 탭에서 요청이 시작됐으면 답이 30초까지 걸릴 수 있어요(I710). 서명 키를 덮은 가져오기는 되돌리는 함수가 없어요. 앞의 키 하나는 `cg.vault.keptSigningKey(주소)`에 남아요.
-- **공식 내보내기 파일(`exportPrivateStates`)로 다른 기기에 옮기면** 비공개 상태만 가요. `steps()`를 어디까지 했는지, 결제, 끝나지 않은 요청은 안 들어 있어서, 새 기기는 끝낸 단계를 또 보내요. 기기를 옮길 때는 call-guard의 백업을 쓰세요.
+- **공식 내보내기 파일(`exportPrivateStates`)로 다른 기기에 옮기면** 비공개 상태만 가요. 예외가 하나 있어요: `replaceAuthority`가 `authority-checking`인 동안 만든 파일에는 **그 계약의 다음 관리 서명 키**도 들어 있어요. 그런 파일은 남에게 주지 말고, 교체가 끝난 뒤에 새로 만드세요. `steps()`를 어디까지 했는지, 결제, 끝나지 않은 요청은 안 들어 있어서, 새 기기는 끝낸 단계를 또 보내요. 기기를 옮길 때는 call-guard의 백업을 쓰세요.
 
 ### "백업됐다"는 말의 뜻
 
-이 길이 아는 것은 "지금 저장된 것이 다 든 파일을 이 기기에서 만들었거나, 그런 파일로 복구했다"까지예요. 파일을 저장했는지, 코드를 적었는지, 아직 갖고 있는지는 몰라요. 그래서 어떤 문장도 "백업돼 있어요"라고 하지 않아요. `onBackup`은 첫 참여 뒤, 그리고 저장된 상태나 서명 키가 바뀔 때마다 `backup-missing`이나 `backup-stale`을 주고, 만든 파일에 다 들어 있으면 `null`을 줘요. 파일에 실린 요청이 끝나서 바뀐 상태는 그 파일로도 되찾으니 다시 알리지 않아요. 파일을 건넨 바로 그 순간에 페이지가 죽으면 알림이 한 번 더 올 수 있어요(파일 없이 알림만 꺼지는 것보다 나아서 그렇게 했어요). 사람이 확인하고 싶으면 저장한 파일을 이 기기에서 다시 골라 코드를 넣어 보면 돼요: `backup-same`이면 둘이 맞아요.
+이 길이 아는 것은 "지금 저장된 것이 다 든 파일을 이 기기에서 만들었거나, 그런 파일로 복구했다"까지예요. 파일을 저장했는지, 코드를 적었는지, 아직 갖고 있는지는 몰라요. 그래서 어떤 문장도 "백업돼 있어요"라고 하지 않아요. `onBackup`은 첫 참여 뒤, 그리고 call-guard가 저장된 상태나 서명 키를 바꿀 때마다(앱이 직접 바꾼 것은 다음 요청이나 `cg.recover()` 뒤에) `backup-missing`이나 `backup-stale`을 주고, 만든 파일에 다 들어 있으면 `null`을 줘요. 파일에 실린 요청이 끝나서 바뀐 상태는 그 파일로도 되찾으니 다시 알리지 않아요. 파일을 건넨 바로 그 순간에 페이지가 죽으면 알림이 한 번 더 올 수 있어요(파일 없이 알림만 꺼지는 것보다 나아서 그렇게 했어요). 사람이 확인하고 싶으면 저장한 파일을 이 기기에서 다시 골라 코드를 넣어 보면 돼요: `backup-same`이면 둘이 맞아요.
 
 ### 복구 결과
 
@@ -691,7 +692,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 
 ## 지키는 것
 
-1. **보낸 뒤 탭이 닫히거나 새로고침되거나 죽어도**, 다음에 열 때 체인을 보고 새 비공개 상태를 저장해요(`saved`). 일반 SDK는 여기서 잃어요.
+1. **보낸 뒤 탭이 닫히거나 새로고침되거나 죽어도**, 다음에 열 때 체인을 보고 새 비공개 상태를 저장해요(`saved`). 일반 SDK는 여기서 잃을 수 있어요. 우리가 Preview에서 일부러 끊은 12번은 모두 잃었어요(`test/logs/preview-RESULT.md`, 0.1.0 이전 시험).
 2. **보내기 전에 끊기면** 다음에 열 때 버리고(`did-not-land`, `sendAgain: true`), 상태는 그대로예요.
 3. **체인 답을 기다리는 동안 같은 요청을 다시 보내지 않게** 해요(`checking`·`offline`·`previous-call-open`은 `sendAgain: false`. Node에서는 앞에서 가는 것이 **다른** 요청이면 `previous-call-open`이 참이에요(I761). 결제만은 `checking`에도 참이에요: 다시 눌러도 같은 거래가 나가요). 앱이 버튼을 끄지 않아 사람이 바로 또 눌렀어도, **새로 고치거나 껐다 켠 뒤에** 눌렀어도, 같은 요청이 이미 들어갔으면 한 번 멈추고 말해요(위 표). 앞 요청이 아직 안 보이면 `previous-call-open`으로 보내지 않아요.
 4. **비공개 데이터가 없는 기기에서 조용히 새 비밀로 시작하지 않아요**(N1). 공식 예제의 `existing ?? fresh`가 하는 일을 막아요.
@@ -701,7 +702,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 8. **지갑이 `submitTx`에 끝내 답하지 않아도** 거래가 체인에 보이면 저장까지 끝내요([INVARIANTS](INVARIANTS.md) I49). 기다리는 동안 다른 탭도 그 요청을 정리할 수 있어요.
 9. **기기를 잃거나 저장소가 지워져도** 백업 파일과 복구 코드가 있으면 파일을 만든 때의 데이터를 되찾아요. 파일을 만든 때 가던 요청은 복구한 기기가 체인에 물어 끝내요(I51–I53). 복구가 도중에 끊겨도 원래 있던 데이터를 잃지 않고, 같은 파일로 다시 하면 끝나요.
 
-10. **`cg.deploy`로 배포하다 끊겨도** 다음에 열 때 "배포됨(주소)" 또는 "배포되지 않음"으로 끝나고, 배포됐으면 서명 키와 첫 비공개 데이터가 이 기기에 있어요(I60–I65, [계약 배포](#계약-배포)). 지갑이 거절한 배포를 이 기기에서 또 누르면 같은 계약을 이어 가서 둘이 되지 않아요(I73).
+10. **`cg.deploy`로 배포하다 끊겨도** 다음에 열 때 "배포됨(주소)" 또는 "배포되지 않음"으로 끝나고, 배포됐으면 서명 키와 첫 비공개 데이터가 이 기기에 있어요(I60–I65, [계약 배포](#계약-배포)). 지갑이 거절한 배포를 이 기기에서 그대로 또 누르면 같은 계약을 이어 가서 둘이 되지 않아요(I73). 데이터, 인자, 코드, 키를 바꿔서 누르면 둘이 될 수 있어요(아래 "지키지 않는 것" 1).
 11. **회로에 `once()`를 넣은 요청은** 다른 기기에서 누르든 저장소를 지운 뒤에 누르든 한 번만 들어가고, 증명하기 전에 알려 줘요(I70–I72, [once()](#once-어느-기기에서든-한-번)).
 
 ## 지키지 않는 것
@@ -759,4 +760,4 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 | `node test/devnet/deploy-same.ts` | 실제 devnet, Node, 거절했다고 말하고 거래를 쥐고 있다가 늦게 내는 대역 지갑. 만든 쪽이 돌림 | 같은 배포를 두 거래로: 계약 1개 6/6. 거절 뒤 또 누르고 거절된 거래도 들어감: 계약 1개 3/3, 키가 기기에 있고 호출도 됨. 다른 키로 다시 배포하면(비교용) 2개 3/3. 거절 직후 다시 누르면 46–47초(`test/logs/devnet-deploy-same.txt`) |
 | `node test/devnet/deploy-guard.ts run` | 실제 devnet, Node, 대역 지갑. DApp 프로세스를 SIGKILL하고 다시 열어 체인과 이 기기에 저장된 것을 셈 | `1a12bc3`: 증명 중 5회·수수료 맞추는 중 3회: 보낸 것 0, 남은 것 0, 다시 해도 된다고 말함. 적은 직후·넘긴 직후·첫 데이터와 키 저장 사이 각 5회: 체인의 계약 15개, 제 서명 키와 첫 데이터가 이 기기에 있는 것 15개, 모두 이어서 호출됨. 도중의 백업을 다른 기기에 복구 3/3, 지갑 거절 뒤 다시 1/1(계약 1개), 안 들어간 배포 1/1(남은 것 0). 만든 쪽이 돌림. 그 앞의 두 번은 시험 스크립트의 문제로 실패했어요(끊는 순간이 수수료 맞추기였고, 버려진 수수료 예약이 시험 지갑을 비움)(`test/logs/deploy-guard-devnet.txt`) |
 
-**정직한 상태:** 체인은 모두 가짜이고(`test/devnet/` 말고), `start.browser.ts` 말고는 Node예요. 배포는 실제 Chromium에서 가짜 체인·지갑으로 돌렸고(`test/deploy.browser.ts`), 실제 지갑(Lace)으로는 로컬 devnet에서 배포와 호출만 돌렸어요. 실제 devnet에서는 지갑 거절 장면 12회만 Node에서 돌렸어요([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절, 파일 일지와 `classic-level`). 답하지 않는 지갑은 devnet에서 대역 지갑으로 돌렸어요(R5, Node). 새로 고친 뒤의 같은 요청과 잠긴 지갑은 devnet에서 35회 돌렸어요(R7, Node, 대역 지갑, 고친 쪽이 돌림: 멈춘 누름 0.1초 안, 한 번 더 누르면 15.9–22.3초). 백업과 복구는 devnet에서 **아직 돌리지 않았어요**(`test/devnet/start-backup.ts`가 준비돼 있어요). 백업과 복구는 실제 Lace로도 아직이에요. 앞선 합격 시험([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 시작 길은 백업이 없어 기기를 잃는 칸을 모두 잃었고, 백업은 그 뒤에 붙었어요. 붙은 뒤로는 다시 재지 않았어요. Node 시험은 브라우저의 IndexedDB·Web Locks 대신 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
+**정직한 상태:** 체인은 모두 가짜이고(`test/devnet/` 말고), `start.browser.ts` 말고는 Node예요. 배포는 실제 Chromium에서 가짜 체인·지갑으로 돌렸고(`test/deploy.browser.ts`), 실제 지갑(Lace)으로는 로컬 devnet에서 배포와 호출만 돌렸어요. 실제 devnet에서는 지갑 거절 장면 12회만 Node에서 돌렸어요([ACCEPT-R3A](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPT-R3A.md) 1절, 파일 일지와 `classic-level`). 답하지 않는 지갑은 devnet에서 대역 지갑으로 돌렸어요(R5, Node). 새로 고친 뒤의 같은 요청과 잠긴 지갑은 devnet에서 35회 돌렸어요(R7, Node, 대역 지갑, 고친 쪽이 돌림: 멈춘 누름 0.1초 안, 한 번 더 누르면 15.9–22.3초). 백업과 복구는 고정 전 개발판(2026-12-23)으로 로컬 devnet에서 다섯 장면을 다섯 번씩 돌렸고 틀린 것이 없었어요(Node, 만든 쪽이 돌림, `test/logs/start-backup-devnet.txt`). 고정한 판으로는 아직이고, 실제 Lace로 다른 기기에서 되찾는 것도 아직이에요. 앞선 합격 시험([ACCEPTANCE-RC3-R2](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/ACCEPTANCE-RC3-R2.md))에서 시작 길은 백업이 없어 기기를 잃는 칸을 모두 잃었고, 백업은 그 뒤에 붙었어요. 붙은 뒤로 독립 합격 시험은 다시 하지 않았어요. Node 시험은 브라우저의 IndexedDB·Web Locks 대신 파일 일지·`memoryLocks()`·프로세스 생존 검사를 넣었어요(`StartEnvironment`, 브라우저 DApp은 넘기지 않음).
