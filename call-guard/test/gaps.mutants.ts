@@ -394,6 +394,13 @@ const MUTATIONS: Mutation[] = [
   one('CD9', 'I761', '닫힌 뒤에도 줄에 서 있던 요청이 나감', ['test/turns.unit.ts I761'], 'start/turns.ts', "if (d.closed()) {", "if (false) {"),
   one('CD10', 'I761', '같은 요청이 자리를 함께 쓰지 않음', ['test/turns.unit.ts I761'], 'start/turns.ts', "let me = line.find((x) => x.id === id);", "let me = line.find((x) => false);"),
   one('CD11', 'I761', '아직 모르는 앞 요청 뒤의 다른 요청을 다시 불러도 된다고 말하지 않음', ['test/turns.unit.ts I761'], S, "error.settled?.sameRequest === false) said.sendAgain = true;", "error.settled?.sameRequest === false) said.sendAgain = false;"),
+  // I810-I812 (docs/fixes/e1.md)
+  { id: 'EA1', rule: 'I810', name: '차례를 기다리기 전에 본 것으로 단계를 부름', tests: ['test/turns.unit.ts I810'], patches: [{ file: 'start/steps.ts', from: "let leave = () => {}; if (d.turn &&", to: "const early = await stand(address, run).catch(() => null); let leave = () => {}; if (d.turn &&" }, { file: 'start/steps.ts', from: "try { s = await stand(address, run); } catch (error) { return no(", to: "try { s = early ?? await stand(address, run); } catch (error) { return no(" }] },
+  one('EA2', 'I810', '다른 탭이 끝낸 단계의 호출을 한 번 더 만듦 (두 번 보냄)', ['test/steps.same.unit.ts'], 'start/steps.ts', "if (!es.some((x) => about(x, g)) && !await never(g)) throw", "if (false) throw"),
+  one('EA3', 'I811', '다른 탭이 확인하는 중인 결제를 안 갔다고 함', ['test/says.unit.ts I811: pay'], 'start/transfer.ts', "if (left) return null;", ""),
+  one('EA4', 'I811', '다른 탭이 확인하는 중인 키 교체를 끝났다고 함', ['test/says.unit.ts I811: key'], S, "else if ((await there.open()).length) {", "else if (false) {"),
+  one('EA5', 'I812', '심판이 열린 채로 온 요청도 끝난 뒤의 것으로 봄', ['test/situations.node.unit.ts n.restore.t-both'], 'test/situations.more.unit.ts', "rows.some((y) => y.verdict === 'newer') && !rows.some((y) => y.verdict === 'carried')", "true"),
+  one('EA6', 'I812', '백업으로 온 요청이 들어갔는데 다시 누르면 또 나감 (두 번 보냄)', ['test/situations.node.unit.ts n.restore.t-both'], S, "holdUntold: true, tellLater", "holdUntold: false, tellLater"),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I750-I752 (docs/fixes/c3.md)
   one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),

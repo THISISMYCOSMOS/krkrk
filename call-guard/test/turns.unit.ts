@@ -4,7 +4,7 @@
 import './fast-kdf.ts';
 import './virtual-level.ts';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { StartSession } from '../start/node.ts';
 import type { Hooks } from './start.fixture.ts';
@@ -46,6 +46,14 @@ if (want('I761')) {
     const p = place(), s = await open(p), c = await first(s); assert.equal(code(await c.callTx.vote(1n)), 'ok'); await s.stopKeepingBackup(); await s.close();
     const t = await open({ ...p, dir: `${p.dir}-2` }), d = await again(t); assert.deepEqual((await all(d.callTx.vote(2n), d.callTx.vote(3n), d.steps('k', { pay: (x: any) => x.callTx.vote(4n) }))).map(code), ['backup-gap', 'backup-gap', 'backup-gap']); assert.equal(landed(p), 1); assert.equal(code(await d.callTx.vote(2n)), 'ok'); await t.close(); }
   ok('I761 jobs at the same moment on one private state go one after the other, each once; one that waited too long, was in another process, or was closed says that it may be made again');
+}
+
+if (want('I810')) { // the wallet refused a step's call, which lands while another job stands in front of these steps: that job settles it and says so, and the step is done by it
+  const p = place(), hooks: Hooks = {}, s = await open(p, {}, { refusedSettleMs: 1_500 }, hooks), c = await first(s), job = () => c.steps('j', { pay: (x: any) => x.callTx.vote(9n) }), hold = path.join(p.world, 'hold');
+  writeFileSync(hold, ''); hooks.refuse = 'after-relay'; assert.equal(code(await job()), 'wallet-refused again'); hooks.refuse = undefined; assert.equal(new Set(handed(p.world)).size, 1);
+  const l = all(c.callTx.vote(1n), job()); await wait(400); const w = dirWorld(p.world); for (const t of Object.keys(w.read().mempool)) writeFileSync(path.join(p.world, 'landed', t), ''); rmSync(hold); assert.deepEqual((await l).map(code), ['refused-landed again', 'ok']);
+  assert.equal(new Set(handed(p.world)).size, 1, 'the step was made once more'); assert.equal(await votes(s), 1); await s.close();
+  ok('I810 a step whose refused call lands while another job is in front of it is done by that call, and not made once more');
 }
 
 if (want('I760')) {

@@ -382,8 +382,9 @@ export function createTransfers(d: TransferDeps) {
       first: async () => d.locks.request(`call-guard-start:${d.name}:payment:${keyAt(await place)}`, { mode: 'shared' }, () => {}),
       row: async (): Promise<Recovery | null> => {
         const address = await place, key = keyAt(address);
-        const j = d.journal(); if (j) await listAll(j); /* (I334: thrown when it cannot be read now, and asked again) */ const rows = await settleAll(), its = rows.find((r) => r.key === key); if (its) return its; const p = await read(address);
+        const j = d.journal(); if (j) await listAll(j); /* (I334: thrown when it cannot be read now, and asked again) */ const rows = await settleAll(), its = rows.find((r) => r.key === key); if (its) return its; const left = !!j && (await listAll(j)).entries.some((e) => e.key === key), p = await read(address); // (in this order: whoever settles it writes the record first)
         if (p?.done !== undefined) return row(key, p, { outcome: 'stored', detail: 'another tab made this payment' }, { advice: paymentAdvice('saved', ctx, 'payAlready'), sendAgain: false });
+        if (left) return null; // I811: another tab is settling it at this very moment, and it may have landed: asked again, as steps are
         return { ...row(key, p, { outcome: 'busy', detail: 'the other tab is through with this payment, and it did not go; what was pressed here did nothing' }, { advice: otherTabDone(ctx, false), sendAgain: true }), payment: { paymentId } };
       },
     }; },

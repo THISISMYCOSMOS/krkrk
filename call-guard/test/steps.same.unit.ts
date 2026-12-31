@@ -57,6 +57,14 @@ for (const list of [THREE, SALTED]) {
 }
 ok('I187: what this tab could not write down does not hide the call another tab has under way since');
 
+// ---- 2b. I810: while the function of a step still waits for something, another tab settles the call of it that the wallet had refused, and the person closes that: the step is done by it
+for (const plain of [false, true]) for (const list of [THREE, SALTED]) {
+  const what = `${plain ? 'no' : 'with'} private state, ${list === SALTED ? 'new arguments' : 'the same arguments'}`, w = new World(plain), x = await w.page(true), y = await w.page(); w.later(true); w.hooks.refuse = 'after-relay'; const r0 = await x.c.steps(NAME, list); assert.ok(!r0.ok && r0.advice.code === 'wallet-refused', why(r0)); w.hooks.refuse = undefined;
+  let go!: () => void, asked = false; const slow = new Promise<void>((r) => { go = r; }), r1 = x.c.steps(NAME, { ...list, reveal: async (c) => { asked = true; await slow; return list.reveal(c); } }); await until(() => asked, 'the step waits');
+  lands(w.io); w.later(false); for (const r of await y.s.recover()) await r.acknowledge?.(); await rest(50); go(); let r = await r1; for (let i = 0; i < 3 && !r.ok && r.sendAgain; i++) r = await x.c.steps(NAME, list); assert.ok(r.ok, `${what}: ${why(r)}`); oneTwoThree(w, `settled in another tab, ${what}`); x.s.stop(); y.s.stop();
+}
+ok('I810: a call of a step that another tab settled and told while the function of that step was still at work is not made once more');
+
 // ---- 3. a new version of the app: its list goes on where what is done is what it begins with (I191)
 const begun = async (plain = false, list = THREE as Record<string, Step>) => { const w = new World(plain), one = await w.page(true); await cutAt(w.d, w.a, POINTS[2], () => one.c.steps(NAME, list)); one.s.stop(); lands(w.io); return { w, ...await w.again() }; };
 {

@@ -129,8 +129,11 @@ export function createSteps(d: StepsDeps) {
    * after the page died (I47). Not written (a full disk): it throws, and nothing is journaled or sent.
    */
   async function begun(e: JournalEntry): Promise<void> {
-    if (e.slot === undefined && e.landed === undefined) for (const me of active) if (me.call && here(e, me.run) && sameRequest(e, me.call) !== false && !me.run.going.some((g) => g.id === e.id))
+    if (e.slot === undefined && e.landed === undefined) for (const me of active) if (me.call && here(e, me.run) && sameRequest(e, me.call) !== false && !me.run.going.some((g) => g.id === e.id)) {
+      // I810: an earlier call of this very step that the journal has let go of since stand() looked (another request, tab or process settled it and said so): it may be on the chain, and then the step is done
+      const was = me.run.going.filter((g) => g.txIds?.length), es = was.length ? await d.entries() : []; for (const g of was) if (!es.some((x) => about(x, g)) && !await never(g)) throw new NotSentError('call-guard/start: an earlier call of this step was settled meanwhile; not sent, press again to go on');
       me.run = await save(me.address, { ...me.run, going: [...me.run.going, callOf(me, e.id)] });
+    }
   }
   /**
    * Before the envelope of a call without private state is written (I162): no backup carries its journal entry (I56), so the record says which
@@ -356,14 +359,15 @@ export function createSteps(d: StepsDeps) {
         let been = run.done.length > 0; // I676: steps an earlier press did
         for (;;) {
           const changed = other(); if (changed) return changed; if (run.done.length >= names.length) break; // (a call of the list before this one may have landed)
+          let leave = () => {}; if (d.turn && at.privateStateId !== undefined) try { leave = await d.turn(at.contractAddress, at.privateStateId, `steps ${address}`); } catch (error) { return no(unsent(error), error); }
+          try { // (until the step is written down as done: before that an equal step of other work would be taken for this one. I810: and from before it is asked how the step stands: the request in front may settle a call of it)
           let s: Awaited<ReturnType<typeof stand>>; try { s = await stand(address, run); } catch (error) { return no(unsent(error), error); } me.run = run = s.run;
           if (s.is === 'landed') { been = true; me.run = run = await finish(address, run, doneBy(s.by, s.r?.entry), s.r); continue; }
           const i = run.done.length, step = names[i], before = run.going.find((g) => g.step !== undefined && !sameName(g.step, step) && !s.refused?.has(g.id)); // (of the list before this one: it is waited for, or it would land beside the step that has its place now)
           // (with a private state its entry is in the journal, or came with the backup: where the guard does not hold the step for it, only the chain can say)
           if (s.is === 'offline' || s.is === 'unread' || s.is === 'part' || (s.is === 'lost' && run.privateStateId !== undefined) || (s.is !== 'none' && before)) return no({ ...adviceForOutcome(s.is === 'offline' || s.is === 'unread' ? 'offline' : s.is === 'part' ? 'undecidable' : 'pending', undefined, ctx, s.is === 'unread' ? { reason: 'not-looked-at' } : {}), ...(s.is === 'part' ? { acknowledge: () => forget(address).catch(() => {}) } : {}) }, named('StepsOpenError', `step ${i + 1}${before ? ` ('${before.step}' then)` : ''} was sent before, and ${s.is === 'offline' ? 'the chain cannot be asked about it now' : s.is === 'unread' ? 'the record this device keeps of it cannot be read now' : s.is === 'part' ? 'it landed in part' : 'it can still land'}; not sent`));
           me.run = run; me.step = step; me.call = me.out = undefined; me.lost = s.lost;
-          let threw: { e: unknown } | undefined, leave = () => {}; if (d.turn && at.privateStateId !== undefined) try { leave = await d.turn(at.contractAddress, at.privateStateId, `steps ${address}`); } catch (error) { return no(unsent(error), error); }
-          try { // (until the step is written down as done: before that an equal step of other work would be taken for this one)
+          let threw: { e: unknown } | undefined;
           try { await runStep(at, me, list[step], step, s.is !== 'none'); } catch (e) { if (e instanceof CallCancelledError && !me.out) return no(adviceForError(e, ctx), e); threw = { e }; }
           const r = await (me.out as Promise<CallOutcome> | undefined)?.catch(() => undefined), x = r && landed(me.run, r);
           if (r && !x && run.privateStateId === undefined) await fill(me).catch(() => {}); // how it stands now (the wallet refused it): a backup brings that too

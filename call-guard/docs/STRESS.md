@@ -111,7 +111,7 @@ node test/stress/grid.ts --set G2 --plant B36 --sample 60     # 결함을 다시
 
 ## Node 이야기 (`chaos.ts --node`, `node.ts`)
 
-같은 이야기와 같은 판정을 `startCallGuardNode`에 해요. 찾은 결함은 `found-node.json`(FN1~FN6, FN701, FN702, FN780~FN780c)이고 `chaos.ts --node --found`로 다시 돌려요. 기기는 폴더이고, 탭은 그 폴더를 함께 쓰는 프로세스예요. 프로세스마다 일지, 사본, 잠금 관리자가 따로 있어요. 파일 호출마다 이런 일이 생겨요: EIO, EACCES, EMFILE, ENOSPC, 반만 쓰기, 폴더가 사라졌다 돌아오기, 남의 잠금 파일, 전원(fsync하지 않은 것이 사라짐), 그 호출 직전의 죽음.
+같은 이야기와 같은 판정을 `startCallGuardNode`에 해요. 찾은 결함은 `found-node.json`(FN1~FN6, FN701, FN702, FN780~FN780c, FN810)이고 `chaos.ts --node --found`로 다시 돌려요. 기기는 폴더이고, 탭은 그 폴더를 함께 쓰는 프로세스예요. 프로세스마다 일지, 사본, 잠금 관리자가 따로 있어요. 파일 호출마다 이런 일이 생겨요: EIO, EACCES, EMFILE, ENOSPC, 반만 쓰기, 폴더가 사라졌다 돌아오기, 남의 잠금 파일, 전원(fsync하지 않은 것이 사라짐), 그 호출 직전의 죽음.
 
 - 기본은 파일과 LevelDB를 메모리에서 흉내 내요(시스템 호출이 시간의 절반이라서요). `DISK=1`이면 `/dev/shm`의 진짜 파일, `LEVEL=disk`면 LevelDB까지 진짜예요. 누가 살아 있는지는 시험이 알려 줘요. `start/filelocks.ts`의 그 부분은 `node-kill.ts`만 봐요.
 - `--at locks`처럼 고장 나는 자리를 하나로 정할 수 있어요.
