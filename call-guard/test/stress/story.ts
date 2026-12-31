@@ -36,7 +36,7 @@ const LEGIT: Record<string, RegExp> = { // a sentence that says why must have th
 };
 /** Beside those, in Node: a folder that was not there or not ours to write in is said as that, and nothing else is. */
 const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/, 'backup-store-unreachable': /^(shelf|paper)|^io-.*:shelf/ };
-/** What of a row says which request it is about. */ type About = Pick<Recovery, 'pressedAt' | 'circuitId' | 'contractAddress' | 'deployment' | 'payment'>;
+/** What of a row says which request it is about. */ type About = Partial<Pick<Recovery, 'key'>> & Pick<Recovery, 'pressedAt' | 'circuitId' | 'contractAddress' | 'deployment' | 'payment'>;
 /** I791: the other device went on and its backup is not there: go on with the older data of this one. In a program the same sentence names the call instead of the button (start/program.ts otherLost). */ export const GO_ON = /press the backup button once more|call cg\.setUpBackup\(\) to go on with the older data of this one/;
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
@@ -66,15 +66,8 @@ export class Teller {
   // ---------------------------------------------------------------- what is said, and whether it is so
   /** I322: a press began while the first was about to be answered, and the store is slow. */
   close(x: Wish) { if (x.f === 'deploy' && x.refused && x.boxes.size > 1) return ' (its refused deployment was made anew on one device, and another one went on)'; if (this.landed(x).some((t: any) => { const p = this.w.presses[t.press] as any; return p?.notSent && t.boxes?.[0] !== undefined && t.boxes[0] !== p.tab.box.n; })) return ' (one was "not sent", and another device sent it on)'; const l = this.landed(x).map((t: any) => this.w.presses[t.press] as any).filter(Boolean).sort((a, b) => a.at - b.at), gap = l.length > 1 && l[0].over ? l[0].over - l[1].at : 0; return gap > 0 && gap < 3_000 && [...this.w.seen].some((f) => f.startsWith('io-slow')) ? ` (the second press began ${gap} ms before the first was answered)` : ''; }
-  /** The presses a row is about: a payment by its name, a call by its time, and by its contract (I803) and its circuits (I712) where several were pressed in one moment. */
-  pressesOf(tab: Tab, r: About): Press[] {
-    const its = this.w.presses.filter((p) => p.tab.box.who === tab.box.who); if (r.payment) return its.filter((p) => p.feature === 'pay' && p.wish === bare(r.payment!.paymentId));
-    const near = !r.pressedAt ? [] : its.filter((p) => Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400 && (!r.circuitId || !this.wishes.has(p.wish) || (!['pay', 'deploy', 'key'].includes(p.feature) && this.isOf(this.wishes.get(p.wish)!, r.circuitId))));
-    const by = near.filter((p) => p.at + (p as any).clock <= Date.parse(r.pressedAt!) + 1), l = by.length ? by : near; // I830: no request is older than its press (none by then: not let pass for that)
-    const on = l.filter((p) => this.onIts(p.wish, r)); return on.length ? on : l; // (none on that contract: not let pass for that)
-  }
-  /** I805: the rows that said "did not go", by the moment, the circuit and the contract they name. */ private stayed = new Map<string, Set<string>>();
-  /** I803: a row names the contract of its call. */ private onIts(wish: string, r: About) { const x = this.wishes.get(wish); return !x || !r.contractAddress || ['pay', 'deploy', 'key'].includes(x.f) || this.at(x.who, x.at).toLowerCase() === r.contractAddress.toLowerCase(); }
+  /** The presses a row is about: a payment by its name, a call by its journal entry (I840). None: nobody pressed that, and heard() says so. */
+  pressesOf(tab: Tab, r: About): Press[] { return (r.payment ? this.w.presses.filter((p) => p.feature === 'pay' && p.wish === bare(r.payment!.paymentId)) : this.w.pressOf(tab, r)).filter((p) => p.tab.box.who === tab.box.who); }
   private isOf(x: Wish, circuitId: string) { return x.labels.map((l) => l.split('(')[0]).join('+') === circuitId || x.labels.some((l) => l.startsWith(`${circuitId}(`)); }
   /** Nothing of the request this row is about went. Not taken from a fault: the chain says of every transaction its presses made that it was never handed over (a press that made none does not count). Of a deployment: every transaction for the address the row names (I712: its row has no time, and another press may have deployed under that name since). */
   neverWent(tab: Tab, r: About): boolean { const no = (t: Tx) => !t.handed.length && !t.relayed.length; if (r.deployment) { const l = this.itsOwn(tab, r); return l.length > 0 && l.every(no); } const l = this.pressesOf(tab, r); return l.some((p) => p.txs.length > 0) && l.every((p) => !p.handed.length && p.txs.every(no)); }
@@ -120,15 +113,14 @@ export class Teller {
       // every third person who can stop what does not go on does so after a while
       if (r.cancel && !(tab as any).stopping && w.presses.length % 3 === 2) { (tab as any).stopping = true; void wait(25_000).then(async () => { (tab as any).stopping = false; const y = tab.open.find((z) => z.cancel); if (y && !this.ended) await this.stop(tab, y).catch(() => {}); }); }
       const mine = [...this.wishes.values()].filter((x) => x.who === tab.box.who), code = r.advice.code, address = (i: number, who: Person) => this.at(who, i);
-      let xs = r.payment ? mine.filter((x) => x.f === 'pay' && x.id === bare(r.payment!.paymentId)) : r.steps ? mine.filter((x) => x.f === 'steps' && bare(r.steps!.name) === `s:${x.id}`) : r.deployment ? mine.filter((x) => x.f === 'deploy' && x.id === r.deployment!.privateStateId) : r.authority ? mine.filter((x) => x.f === 'key' && address(x.at, x.who).toLowerCase() === r.authority!.contractAddress.toLowerCase())
-        : r.pressedAt ? mine.filter((x) => !['pay', 'deploy', 'key'].includes(x.f) && w.presses.some((p) => p.wish === x.id && !(p as any).unsent && p.txs.length && Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400)) : [];
-      if (xs.length > 1 && xs.some((x) => this.onIts(x.id, r))) xs = xs.filter((x) => this.onIts(x.id, r)); // I803
-      if (r.circuitId && xs.length > 1) xs = xs.filter((x) => this.isOf(x, r.circuitId!));
+      const its = this.pressesOf(tab, r), call = !!r.pressedAt && !r.payment && !r.steps && !r.deployment && !r.authority; if (call && !its.some((p) => this.isOf(this.wishes.get(p.wish)!, r.circuitId ?? ''))) w.wrong(`a row says "${code}" of a request that nobody pressed: ${r.circuitId} ${r.pressedAt}`); // I840
+      const xs = r.payment ? mine.filter((x) => x.f === 'pay' && x.id === bare(r.payment!.paymentId)) : r.steps ? mine.filter((x) => x.f === 'steps' && bare(r.steps!.name) === `s:${x.id}`) : r.deployment ? mine.filter((x) => x.f === 'deploy' && x.id === r.deployment!.privateStateId) : r.authority ? mine.filter((x) => x.f === 'key' && address(x.at, x.who).toLowerCase() === r.authority!.contractAddress.toLowerCase())
+        : r.pressedAt ? mine.filter((x) => its.some((p) => p.wish === x.id && !(p as any).unsent && p.txs.length)) : [];
       if (r.payment && code === 'did-not-land') for (const x of xs) if (this.count(x).some((c) => c > 0) || this.open(x).length) w.wrong(`a row says of the payment ${x.id} that nothing went and to pay again, and it ${this.count(x).some((c) => c > 0) ? 'is made' : 'can still land'}`); // I711
       if (code === 'did-not-land' && !r.payment) {
-        const its = this.itsOwn(tab, r), gone = its.filter((t) => r.reason === 'never-sent' && /^(This device did not send|이 기기에서는)/.test(r.advice.text) ? this.wentHere(tab, t) : t.status === 'SUCCESS' || w.chain.live(t)), key = `${tab.box.n} ${tab.box.who.n} ${r.pressedAt} ${r.circuitId} ${r.contractAddress}`, rows = this.stayed.get(key) ?? new Set<string>(); this.stayed.set(key, rows.add(r.key));
-        const still = r.deployment || !this.pressesOf(tab, r).every((p) => this.onIts(p.wish, r)) ? 0 : new Set(its.map((t) => t.wish).filter((x) => !gone.some((t) => t.wish === x))).size; // I805: several requests of one moment: as many rows may say it as there are requests that did not go
-        if (rows.size > still) for (const t of gone) w.wrong(`a row says of ${t.labels.join('+')} that it did not go and to try again, and it ${t.status === 'SUCCESS' ? 'is on the chain' : w.chain.live(t) ? 'can still land' : 'went from here'}`); // I740
+        const here_ = r.reason === 'never-sent' && /^(This device did not send|이 기기에서는)/.test(r.advice.text);
+        const own = this.itsOwn(tab, r), lies = (r.deployment ? [own] : its.map((p) => own.filter((t) => t.press === p.n))).map((l) => l.filter((t) => (here_ ? this.wentHere(tab, t) : t.status === 'SUCCESS' || w.chain.live(t))));
+        if (lies.every((l) => l.length)) for (const t of lies.flat()) w.wrong(`a row says of ${t.labels.join('+')} that it did not go and to try again, and it ${t.status === 'SUCCESS' ? 'is on the chain' : w.chain.live(t) ? 'can still land' : 'went from here'}`); // I740 (of two in one millisecond and one place: so of neither)
       }
       if (code === 'not-sent' && r.payment) for (const t of this.itsOwn(tab, r)) if (this.wentHere(tab, t)) w.wrong(`a row says of ${t.labels.join('+')} that this device did not send it, and it did`); // I740
       if (r.steps && r.steps.done < r.steps.of) continue;
@@ -445,7 +437,7 @@ export class Teller {
     // the ledger and the private state: the same requests, each as often
     const compare = async (t: Tab, where: string) => {
       for (const i of [0, 1]) {
-        const at = this.at(who, i), s = this.born.get(who)!.has(i) ? await this.stored(t, i).catch((e) => ({ error: e })) : undefined, late = this.lateLeave(who, at), changed = this.leftChanged(who, at), there_ = w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at && !late.has(y) && !changed.has(y)).sort((a, b) => a.height! - b.height!).flatMap((y) => y.labels), left = there_.findLastIndex((l) => l.startsWith('leave(')), there = there_.slice(left + 1).sort(); /* (I551: what was before is over) */ if (late.size) this.allow('P5', `${where}: ${[...late].map((y) => y.labels[0])} landed late beside others, and what it would have emptied is kept`); if (changed.size) this.allow('L20', `${where}: ${[...changed].map((y) => y.labels[0])} landed after the app had written there, and that is kept`); if (!s) { if (there.length && left >= 0 && this.lateAfter(who, at, there)) this.allow('P5', `${where}: ${there} landed late, after what left nothing here`); else if (there.length) { if (t.joined.has(`${i}`) || where !== 'on this device') w.wrong(`${where} there is no private state of contract ${i}, and the chain has ${there}`); } continue; } if (s.error) { w.wrong(`${where} the state of contract ${i} cannot be read: ${s.error}`); continue; }
+        const at = this.at(who, i), s = this.born.get(who)!.has(i) ? await this.stored(t, i).catch((e) => ({ error: e })) : undefined, beside = this.beside(who, at), kept = [...beside].filter(([y]) => y.labels[0].startsWith('leave(')), there_ = w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at && !kept.some(([z]) => z === y)).sort((a, b) => a.height! - b.height!).flatMap((y) => y.labels), left = there_.findLastIndex((l) => l.startsWith('leave(')), there = there_.slice(left + 1).sort(); /* (I551: what was before is over) */ for (const [y, id] of kept) this.allow(id, `${where}: ${y.labels[0]} landed beside something else, and what it would have emptied is kept`); if (!s) { if (there.length && left >= 0 && there.every((x) => [...beside].some(([y, id]) => id === 'P5' && y.labels.includes(x)))) this.allow('P5', `${where}: ${there} landed late, after what left nothing here`); else if (there.length) { if (t.joined.has(`${i}`) || where !== 'on this device') w.wrong(`${where} there is no private state of contract ${i}, and the chain has ${there}`); } continue; } if (s.error) { w.wrong(`${where} the state of contract ${i} cannot be read: ${s.error}`); continue; }
         const has = w.same ? there : [...s.log].sort(), a = there.filter((l, k) => { const c = there.slice(0, k + 1).filter((y) => y === l).length; return has.filter((y) => y === l).length < c; }), b = has.filter((l) => !there.includes(l)), said = this.conflict(who), other = [...this.wishes.values()].some((x) => x.who === who && x.at === i && !['pay', 'deploy', 'plain'].includes(x.f) && [...x.codes].some((c) => c !== box.code));
         if (left >= 0) w.hit('left'); if (b.length) w.wrong(`${where} the state of contract ${i} holds ${b}, which the chain does not have`);
         if (a.length) { if (separate || dated) this.allow('P8', `${where}: ${a} is not here`); else if (unsaid) this.allow('P9', `${where}: ${a} is not here`); else if (other) this.allow('P2', `${where}: ${a} is in another backup of this person`); else if (said) this.allow([...this.conflicts.values()].includes('P6') ? 'P6' : [...this.conflicts.values()].includes('double-landing') ? 'P5' : 'L20', `${where}: ${a} is not here`); else w.wrong(`${where} the state of contract ${i} lacks ${a}, which the chain has${w.seen.has('do-byFile') && who.boxes.length > 1 ? ' (another device had been given a file by hand)' : ''}`); }
@@ -464,22 +456,26 @@ export class Teller {
     }
     await this.plaintext(who);
   }
-  /** I745: requests that leave no private state (I551), that the wallet refused, and that landed more than 30 s later, after another request had gone past them and landed: the person was told that both are there ('double-landing'), and this device keeps what the other one saved, as with any two that landed (P5). Emptying it by itself would lose that. */
-  lateLeave(who: Person, at: string): Set<Tx> {
-    const l = this.w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at), told = (y: Tx) => this.conflicts.get(y.wish) === 'double-landing';
-    return new Set(l.filter((y) => y.labels[0].startsWith('leave(') && (y as any).turned && told(y) && y.time! - y.handed.at(-1)! > 25_000 && l.some((z) => z !== y && z.handed[0] > y.handed[0] && z.made! < y.time! /* I831: made on what was there before y landed, whichever of the two is first on the chain */)));
+  /**
+   * I841: what is right after two changes of one private state crossed. A request landed, and something else had been put on that state while it was under way: this device cannot hold both, keeps what it has, and says so. So a
+   * request counts as not taken in here when (1) the person was told that of this very request, and (2) it is so: a later request, made before this one was in its block, had landed or still could then ('double-landing', of one
+   * that was refused: P5), or the app itself had written there ('landed-but-changed': L20, LIMITS 27). Whether the later one landed in the end is not asked: nobody could know that then. It is the same for one that leaves no
+   * private state (I551: what it would have emptied is still here) and for one that landed after such a one (what it made is not here).
+   */
+  beside(who: Person, at: string): Map<Tx, 'P5' | 'L20'> {
+    const all = [...this.w.chain.txs.values()].filter((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at && y.handed.length), out = new Map<Tx, 'P5' | 'L20'>();
+    const could = (z: Tx, y: Tx) => z.status === 'SUCCESS' || ((z.height === undefined || z.height > y.height!) && z.ttl >= y.time!), crossed = (y: Tx) => all.some((z) => z !== y && z.handed[0] > y.handed[0] && z.made! < y.time! && could(z, y));
+    for (const y of all) if (y.status === 'SUCCESS') { const told = this.conflicts.get(y.wish); if (told === 'double-landing' && (y as any).turned && crossed(y)) out.set(y, 'P5'); else if (told === 'landed-but-changed' && this.writtenOver(y)) out.set(y, 'L20'); }
+    return out;
   }
   /** I833 (Node): requests of one program on one private state stand in line, and each at the front has two minutes (I761): when the last of those before this one had its answer. */
   inLine(tab: Tab, x: Wish, P: Press & { over?: number }): number {
     const queues = (f: string) => !['pay', 'deploy', 'key', 'plain'].includes(f); if (!this.w.node || !queues(x.f)) return P.at;
     return Math.max(P.at, ...this.w.presses.filter((y) => y.tab === tab && y.n < P.n && queues(y.feature) && this.wishes.get(y.wish)!.at === x.at && (y as any).over < P.over!).map((y) => (y as any).over as number));
   }
-  /** I832: requests that leave no private state, and that landed after the app itself had written another value there while they were under way: the person was told ('landed-but-changed'), and what the app wrote is kept, as beside any other request (LIMITS 27). */
+  /** I832: the app itself wrote there while this one was under way. */
   writtenOver(y: Tx): boolean { return this.edits.some((x) => x.at === y.at && x.t > y.made! && x.t < y.time!); }
-  leftChanged(who: Person, at: string): Set<Tx> { return new Set(this.w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at && y.labels[0].startsWith('leave(') && this.conflicts.get(y.wish) === 'landed-but-changed' && this.writtenOver(y))); }
   /** I832: what the app itself wrote over a private state, and when. */ private edits: { at: string; t: number }[] = [];
-  /** I745, the other way round: what left nothing is saved, and all that is on the chain after it was refused before, landed late, and was told as 'double-landing'. */
-  lateAfter(who: Person, at: string, labels: string[]): boolean { const l = this.w.chain.landed((y) => y.who === `${who.n}` && y.kind === 'call' && y.at === at); return labels.every((x) => l.some((y) => y.labels.includes(x) && (y as any).turned && this.conflicts.get(y.wish) === 'double-landing' && y.time! - y.handed.at(-1)! > 25_000)); }
   /** Nothing private is anywhere as it is. */
   async plaintext(who: Person) {
     const secrets = [MARK, KEY0(who.n).value]; for (const b of who.boxes) { let all = ''; for await (const [k, v] of b.rows.iterator({ keyEncoding: 'utf8', valueEncoding: 'utf8' } as any)) all += `${k}\n${v}\n`; for (const [n, t] of b.paper.files) all += `${n}\n${t}\n`; if (b.idb) all += await dump(b.idb); if (this.w.node) all += this.w.node.text(b); for (const s of secrets) if (all.includes(s)) this.w.wrong(`a private value is as it is on the disk of d${b.n}`); }

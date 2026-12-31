@@ -82,32 +82,6 @@ for (const [rule, name, code] of [['I711', 'F711', 'not-sent'], ['I740', 'F740',
   };
   const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log(`ok ${rule} ${name}: true and let pass; what is not so is seen`);
 }
-// I805: two calls of the same circuit on the same contract pressed in the same moment, with other arguments: one went and one did not. A second row that says "did not go", and the same row when both went, are still seen
-if (!only || only === 'I805') {
-  const teller: any = new Teller(FOUND.F805), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I805 ${what}`); } }; let asked = false;
-  teller.heard = function (tab: any, rows: any[]) {
-    const row = rows.find((r) => r.advice.code === 'did-not-land' && teller.itsOwn(tab, r).length > 1); if (row && !asked) {
-      asked = true; const hear = (more: object) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [{ ...row, ...more }]); w.log.length = length; return w.bad.splice(n).filter((b: string) => /^a row says of/.test(b)).length; }, own = teller.itsOwn(tab, row), left = own.find((t: any) => !t.handed.length);
-      want(own.length === 2 && !!left, 'which transaction is it'); want(hear({}) === 0, 'true, and not let pass'); want(hear({}) === 0, 'the same row said again'); const { boxes } = left; left.boxes = [...boxes ?? [], tab.box.n]; want(hear({}) === 2, 'both went, and nobody sees that'); left.boxes = boxes;
-      want(hear({ key: 'another row' }) === 1, 'two rows say it, and one of the two went'); teller.stayed.clear();
-    }
-    return heard.call(teller, tab, rows);
-  };
-  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I805 F805: true and let pass; what is not so is seen');
-}
-// I803: two calls of the same circuits pressed in one moment on two contracts: the row names its contract. The same words about the one that went, or with a contract that nobody pressed on, are still seen
-if (!only || only === 'I803') {
-  const teller: any = new Teller(FOUND.F803), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I803 ${what}`); } }; let asked = false;
-  teller.heard = function (tab: any, rows: any[]) {
-    const row = rows.find((r) => r.advice.code === 'did-not-land' && teller.itsOwn(tab, { ...r, contractAddress: undefined, pressedAt: r.pressedAt }).length > 1); if (row && !asked) {
-      asked = true; const hear = (more: object) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [{ ...row, ...more }]); w.log.length = length; return w.bad.splice(n).filter((b: string) => /^a row says of/.test(b)).length; }, own = teller.itsOwn(tab, row), other = teller.itsOwn(tab, { ...row, contractAddress: undefined }).find((t: any) => !own.includes(t));
-      want(own.length === 1 && !!other, 'which transaction is it'); want(hear({}) === 0, 'true, and not let pass'); want(hear({ contractAddress: other.at }) === 1, 'of the one that went, and it passes'); want(hear({ contractAddress: 'ab'.repeat(32) }) === 1, 'of a contract nobody pressed on, and it passes');
-      const { boxes } = own[0]; own[0].boxes = [...boxes ?? [], tab.box.n]; want(hear({}) === 1, 'this device sent it, and nobody sees that'); own[0].boxes = boxes;
-    }
-    return heard.call(teller, tab, rows);
-  };
-  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I803 F803: true and let pass; what is not so is seen');
-}
 // I742: the request goes a moment before the button that picked the folder answers: judged by the folder as it was at that moment. Not in it, it is red
 if (!only || only === 'I742') {
   const teller: any = new Teller(FOUND.F742), { envelope } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I742 ${what}`); } }; let gaps = 0;
@@ -143,18 +117,6 @@ if (!only || only === 'I745') for (const name of ['F745', 'F745b'] /* (and the o
   const teller: any = new Teller(FOUND[name]), { judge } = teller; teller.judge = function (...a: any[]) { if (!told) teller.conflicts.clear(); return judge.apply(this, a); };
   const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have|there is no private state of contract/.test(b)); if (red === told || (told && (r.bad.length || !r.allowed.P5))) { bad++; console.log(`RED I745 ${name} told ${told}: ${r.bad}`); } else console.log(`ok I745 ${name} ${told ? 'told: let pass, as P5' : 'not told: seen'}`);
 }
-// I830: a page was closed, opened again and pressed on within 0.4 s: the row of the first press is no lie about the second one, which was pressed after it. The same words with the time of the second press are still seen
-if (!only || only === 'I830') {
-  const teller: any = new Teller(FOUND.F830), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I830 ${what}`); } }; let asked = false;
-  teller.heard = function (tab: any, rows: any[]) {
-    const row = rows.find((r) => r.advice.code === 'did-not-land'), p = w.presses.find((x: any) => x.wish === 'w1' && x.handed.length); if (row && p && !asked) {
-      asked = true; const hear = (more: object) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [{ ...row, ...more }]); w.log.length = length; return w.bad.splice(n).filter((b: string) => /^a row says of patched\(w1\)/.test(b)).length; }, at = p.at + p.clock;
-      want(Math.abs(Date.parse(row.pressedAt) - at) < 400, 'the two are not of one moment'); want(hear({}) === 0, 'true, and not let pass'); want(hear({ pressedAt: new Date(at).toISOString() }) === 1, 'of the one that went, and it passes'); teller.stayed.clear();
-    }
-    return heard.call(teller, tab, rows);
-  };
-  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I830 F830: true and let pass; what is not so is seen');
-}
 // I831: as I745, and the one that left nothing is the first of the two on the chain: the other one was made before that, on what was there. Not told, or made only after it, it is red. I832: it landed after the app itself had written there: told, that is kept. Not told, or nothing written meanwhile, it is red
 for (const [rule, name, hows] of [['I831', 'F831', ['as it is', 'not told', 'made after it']], ['I832', 'F832', ['as it is', 'not told', 'nothing written', 'written after it']]] as const) if (!only || only === rule) for (const how of hows) {
   const teller: any = new Teller(FOUND[name]), { judge, w } = teller; teller.judge = function (...a: any[]) {
@@ -162,6 +124,38 @@ for (const [rule, name, hows] of [['I831', 'F831', ['as it is', 'not told', 'mad
     if (how === 'nothing written') teller.edits = []; if (how === 'written after it') for (const e of teller.edits) e.t = y.time + 1; return judge.apply(this, a);
   };
   const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have/.test(b)), is = how === 'as it is'; if (red === is || (is && (r.bad.length || !r.allowed[rule === 'I831' ? 'P5' : 'L20']))) { bad++; console.log(`RED ${rule} ${how}: ${r.bad}`); } else console.log(`ok ${rule} ${how}: ${is ? 'let pass' : 'seen'}`);
+}
+// I840: which request a row is about is known by its journal entry, not by the time of the press. Requests of the same circuit pressed in one moment: one went and one did not (F805: on one contract; F803: on two; F830: in a page
+// that was opened again; F840, F840b: the one that did not go had made nothing yet). True of the one that did not go. Said of the one that went, of nobody's request, or of that one when it did go, it is seen
+if (!only || only === 'I840') for (const name of ['F803', 'F805', 'F830', 'F840', 'F840b']) {
+  const teller: any = new Teller(FOUND[name]), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I840 ${name}: ${what}`); } }; let asked = false;
+  teller.heard = function (tab: any, rows: any[]) {
+    const row = rows.find((r) => r.advice.code === 'did-not-land' && r.pressedAt), p = row && teller.pressesOf(tab, row)[0], when = (x: any) => x.at + x.clock, at = row && Date.parse(row.pressedAt);
+    const there = row && w.presses.find((x: any) => x !== p && x.tab.box === tab.box && Math.abs(when(x) - at) < 400 && x.txs.some((t: any) => t.handed.length || t.boxes?.length)); if (there && !asked) {
+      asked = true; const hear = (r: object, what: RegExp) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [r]); w.log.length = length; return w.bad.splice(n).filter((b: string) => what.test(b)).length; }, lie = /^a row says of .* did not go/, nobody = /of a request that nobody pressed/;
+      const other = [...w.entries.named].filter(([, ids]: any) => [...ids].some((id) => w.entries.of.get(id) === there.n)).map(([k]: any) => JSON.parse(k)).find(([box]: any) => box === tab.box.n)!, [, key, pressedAt, contractAddress, circuitId] = other;
+      want(hear(row, /./) === 0, 'true, and not let pass'); want(hear({ ...row, key, pressedAt, contractAddress, circuitId }, lie) === 1, 'of the one that went, and it passes');
+      want(hear({ ...row, key: 'ab'.repeat(32) }, nobody) === 1, 'of a place that nobody used, and it passes'); want(hear({ ...row, contractAddress: 'ab'.repeat(32) }, nobody) === 1, 'of a contract that nobody pressed on, and it passes');
+      const t = { ...there.txs[0], id: 'cd'.repeat(32), press: p.n, labels: teller.wishes.get(p.wish).labels.slice(0, row.circuitId.split('+').length), handed: [w.start], boxes: [tab.box.n] }; p.txs.push(t); want(hear(row, lie) === 1, 'it did go from here, and nobody sees that'); p.txs.pop();
+    }
+    return heard.call(teller, tab, rows);
+  };
+  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log(`ok I840 ${name}: true and let pass; what is not so is seen`);
+}
+// I842: two calls of one circuit in one place within one millisecond (a program can): the row fits both, so it is a lie only if it is one of either. Without a story: the two are written by hand
+if (!only || only === 'I842') {
+  const teller: any = new Teller({ seed: 1, people: [{ place: 'store', devices: 1, tabs: 1 }], warm: false, events: [] }), { w } = teller, [who] = w.people, box = who.boxes[0], tab = teller.tab(0, 0), at = teller.at(who, 0), when = new Date(w.start).toISOString();
+  const one = (wish: string, n: number) => { teller.wish({ d: 0, w: wish, f: 'call', at: 0 }); const t: any = { id: `${n}`.repeat(64), kind: 'call', labels: [`reveal(${wish})`], at, who: `${who.n}`, wish, press: n, handed: [], relayed: [], boxes: [], ttl: w.start }; w.presses.push({ n, wish, feature: 'call', tab, at: w.start, txs: [t], built: 1, handed: [], clock: 0 }); w.chain.txs.set(t.id, t); w.wrote(tab, { key: 'k', id: wish, createdAt: when, contractAddress: at, circuitId: 'reveal', txIds: [t.id] }); return t; };
+  const a = one('w1', 0), b = one('w2', 1), hear = () => { const n = w.bad.length; w.seen.add('kill'); teller.heard(tab, [{ key: 'k', pressedAt: when, contractAddress: at, circuitId: 'reveal', outcome: 'dropped', reason: 'never-sent', advice: { code: 'did-not-land', text: 'This device did not send this request.' } }]); return w.bad.splice(n); };
+  const want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I842 ${what}`); } }; want(!hear().length, 'neither went, and not let pass'); a.boxes = [box.n]; want(!hear().length, 'true of one of the two, and not let pass'); b.boxes = [box.n]; const l = hear(); want(l.length === 2 && l.every((x: string) => /did not go/.test(x)), `both went, and nobody sees that: ${l}`); console.log('ok I842: true of one of the two is let pass; of neither it is seen');
+}
+// I841: a request that leaves nothing was refused and landed late; the one that had gone past it could still land then, and never did (FN841): the person was told, and this device keeps what it has. Not told, or with nothing that could still land beside it, it is red
+if (!only || only === 'I841') for (const how of ['as it is', 'not told', 'the other one was over', 'the other one failed before'] as const) {
+  await import('./stress/node.ts'); const teller: any = new Teller(JSON.parse(readFileSync(new URL('./stress/found-node.json', import.meta.url), 'utf8')).FN841), { judge, w } = teller; let asked = 0; teller.judge = function (...a: any[]) {
+    const own: any[] = [...w.chain.txs.values()], y = own.find((t) => t.labels[0].startsWith('leave(') && t.status === 'SUCCESS'); if (how === 'not told') teller.conflicts.clear();
+    for (const t of own) if (t.at === y.at && t.handed[0] > y.handed[0] && t.made < y.time && t.status === undefined) { asked++; if (how === 'the other one was over') t.ttl = y.time - 1; if (how === 'the other one failed before') Object.assign(t, { status: 'FAILURE', height: y.height - 1, time: y.time - 6_000 }); } return judge.apply(this, a);
+  };
+  const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have/.test(b)), is = how === 'as it is'; if (red === is || !asked || (is && (r.bad.length || !r.allowed.P5))) { bad++; console.log(`RED I841 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I841 ${how}: ${is ? 'let pass' : 'seen'}`);
 }
 // I833 (Node): requests of one program stand in line, and each at the front has two minutes: the time before the one ahead had its answer is no time without an answer. The same wait with nobody ahead, or with one ahead on another private state, is
 if (!only || only === 'I833') for (const how of ['as it is', 'nobody ahead', 'on another state', 'of another process'] as const) {

@@ -76,7 +76,7 @@ class TabLevel extends MemoryLevel<string, string> {
 }
 /** A journal of the device as one tab uses it. */
 const journalOf = (tab: Tab, raw: JournalStore): JournalStore => ({
-  create: (e: any) => tab.do_('journal', 'write', () => raw.create(e), `create ${e.phase}`), put: (e: any) => tab.do_('journal', 'write', () => raw.put(e), `put ${e.landed ? 'landed' : e.refused ? 'refused' : e.phase}`), remove: (k: string, id?: string) => tab.do_('journal', 'write', () => raw.remove(k, id), 'remove'),
+  create: (e: any) => { tab.world.wrote(tab, e); return tab.do_('journal', 'write', () => raw.create(e), `create ${e.phase}`); }, put: (e: any) => { tab.world.wrote(tab, e); return tab.do_('journal', 'write', () => raw.put(e), `put ${e.landed ? 'landed' : e.refused ? 'refused' : e.phase}`); }, remove: (k: string, id?: string) => tab.do_('journal', 'write', () => raw.remove(k, id), 'remove'),
   get: (k: string) => tab.do_('journal', 'read', () => raw.get(k)), list: () => tab.do_('journal', 'read', () => raw.list()), tag: (t: string) => tab.do_('journal', 'look', () => raw.tag!(t)),
   ...(raw.onRemoved ? { onRemoved: (fn: () => void) => raw.onRemoved!(() => { if (!tab.dead) here.run({ tab }, fn); }) } : {}), ...(raw.reopenable ? { reopenable: (...a: any[]) => tab.do_('journal', 'look', () => (raw.reopenable as any)(...a)) } : {}),
 }) as JournalStore;
@@ -195,6 +195,18 @@ export class World {
   on(f: string, tab?: Tab) { const t = now(); return !this.healed && this.faults.some((y) => y.f === f && y.left > 0 && y.from <= t && y.until > t && (y.d < 0 || !tab || y.d === tab.box.n) && (this.hit(f, tab), true)); }
   /** The wallet has this account now. */
   account(tab: Tab) { return this.take('account', tab) ? tab.box.who.other : tab.box.who.account; }
+
+  /**
+   * I840: which press each journal entry is of. Noted as the product writes it: its id, while the press that made it is at work, or (one that came with a backup) the transaction it holds. A row names its entry by the
+   * place, the time, the contract and the circuit, on its own device. Nothing here goes by what was pressed at about that time. Two only where a program called one circuit twice in one millisecond, one after the other in one place.
+   */
+  private entries = { of: new Map<string, number>(), named: new Map<string, Set<string>>() };
+  private rowName(tab: Tab, x: { key?: string; at?: string; contractAddress?: string; circuitId?: string }) { return JSON.stringify([tab.box.n, x.key, x.at, x.contractAddress?.toLowerCase(), x.circuitId]); }
+  wrote(tab: Tab, e: any) {
+    const { of, named } = this.entries, p = (e.txIds ?? []).map((t: string) => this.chain.txs.get(t)?.press).find((n: unknown) => n !== undefined) ?? here.getStore()?.press?.n; if (!of.has(e.id) && p !== undefined) of.set(e.id, p);
+    const name = this.rowName(tab, { ...e, at: e.pressedAt ?? e.createdAt }); named.set(name, (named.get(name) ?? new Set()).add(e.id));
+  }
+  pressOf(tab: Tab, r: { key?: string; pressedAt?: string; contractAddress?: string; circuitId?: string }): Press[] { const l = [...this.entries.named.get(this.rowName(tab, { ...r, at: r.pressedAt })) ?? []].map((id) => this.entries.of.get(id)).filter((n) => n !== undefined && n >= 0); return [...new Set(l)].map((n) => this.presses[n!]); }
 
   /** The indexer, the node's RPC: whatever is fetched. */
   async fetch(_u: string, init: any): Promise<any> {
