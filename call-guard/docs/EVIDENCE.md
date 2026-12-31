@@ -42,7 +42,7 @@
 | 일부러 끊으면 문제가 생기나 (call-guard 없음) | 공개 앱 네 개를 로컬 devnet에서 일부러 끊음. 앱 그대로 126/240, 진행 표시를 더해도 124/240이 잘못됨(상태를 잃거나 두 번 들어감) | `docs/gate3/SEALS.md` |
 | 공개 시험망 Preview (0.1.0 이전) | 일반 SDK는 끊긴 12번을 모두 잃음, call-guard는 13번을 모두 복구 | `test/logs/preview-RESULT.md` |
 | 공개 시험망 Preview (0.1.0-rc4) | 끊긴 12번 중 저장 10, 버림 2(거래가 안 들어감), 잘못 저장 0 | `test/logs/v010/RESULT-rc4.md` |
-| 다른 기기에서 동시에 누름, `once()` (0.1.1) | 있으면 언제나 한 건만, 없으면 언제나 두 건 | `test/logs/devnet-once.txt` |
+| 다른 기기에서 동시에 누름, `once()` (0.1.1) | 있으면 둘 중 한 건만(비공개 상태가 있는 계약 3회, 없는 계약 3회 모두), 없으면 3회 모두 두 건. 시험용 지갑 하나를 함께 썼고, 만든 쪽이 돌렸어요 | `test/logs/devnet-once.txt` |
 | 배포 도중 끊김 (0.1.1) | midnight-js 그대로면 3번 모두 계약의 서명 키가 기기에 없음, `cg.deploy`는 28번 모두 기대대로 | `test/logs/deploy-cut-devnet.txt`, `test/logs/deploy-guard-devnet.txt` |
 
 일부러 끊은 비율이라 실제 사용자의 빈도가 아니에요. 사람이 실제로 상태를 잃은 기록은 아직 없어요.

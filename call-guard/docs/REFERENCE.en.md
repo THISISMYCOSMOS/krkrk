@@ -12,7 +12,7 @@
 
 ## Built by following the official guide? The start path (`@proof-kit/call-guard/start`)
 
-For **apps built only by following the official guide** (a browser DApp that uses midnight-js's `submitCallTx`, `findDeployedContract` and private-state store as the guide shows). One function, nothing to choose, attaches the guard, the vault (the official Level store), locks between tabs, N1 (no new private state when this device holds none) and I50 (the same request, whose result nobody heard, is not sent twice without knowing).
+For **apps built only by following the official guide** (a browser DApp that uses midnight-js's `submitCallTx`, `findDeployedContract` and private-state store as the guide shows). One function attaches the guard, the vault (the official Level store), locks between tabs, N1 (no new private state when this device holds none) and I50 (the same request, whose result nobody heard, is not sent twice without knowing).
 
 Why we name the app and not the developer: apps that AI developers wrote from a plain task lost no state in our first study (0 of 8, see [the comparison](EVIDENCE.en.md#comparison-with-hand-written-journals)). Human developers were not measured. So we speak only about how an app was built, not about who built it.
 
@@ -39,7 +39,7 @@ if (voting.ok) {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // chooses the place of the backup and shows the recovery code
 ```
 
-- **Pressing the same button again after a reload does not send it twice without knowing.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is number 8 of "What it does not protect" in [docs/START-DETAILS.en.md](START-DETAILS.en.md).
+- **Pressing the same button again after a reload is stopped once.** When the earlier request landed and nobody heard its result, the next press is stopped once and told so (`already-done`); pressed once more, it goes. Other requests are never stopped for this. What it cannot recognise (another device, cleared storage, arguments made anew at every press) is number 8 of "What it does not protect" in [docs/START-DETAILS.en.md](START-DETAILS.en.md). Where it can still go twice: limits 21, 27 and 34 in [LIMITS](LIMITS.en.md).
 - Every result carries exactly one default recommendation (`advice`): something the app may do without asking (`kind: 'auto'`, look at the chain again) or one sentence to show (`kind: 'show'`). `sendAgain` is true only when sending the same request again is safe. A program calls again by itself only when there is no `advice.first` (I297).
 - Install as under ["Install" in the README](../README.en.md#install); the start path also needs the optional peer `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0 (the vault uses it).
 - The full example (30 lines), what the start path decides for you, what it protects and what it does not: [docs/START.en.md](START.en.md).
@@ -71,7 +71,7 @@ The result of a stopped press has `setUp()` (for a button beside the sentence). 
 
 | Where | Type | What |
 |---|---|---|
-| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | The app's name for it. The same circuit and name are the same request, whatever the arguments are (I230). When what landed has the values of an earlier press, the answer says so: `earlier.firstInput` (I640) |
+| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | The app's name for it. The same circuit and name are the same request, whatever the arguments are (I230). What a witness gives is not compared either: put a value that makes it another request into the name. When what landed has the values of an earlier press, the answer says so: `earlier.firstInput` (I640) |
 | the same | `o.patchState?: (stored) => next` | Written on the stored state after the earlier requests are settled, before the proof (I231) |
 | the spec of `join`, `joinAsNew`, `deploy`, `replaceAuthority` | `providers?: { zkConfigProvider?, proofProvider? }` | Circuit keys and prover of this contract (I233) |
 | the spec of `join`, `joinAsNew` | `signingKey?` | The maintenance signing key of this contract, when it was kept elsewhere. It is stored on this device and in the backup ([more](START-DETAILS.en.md#replacing-the-maintenance-signing-key), I480) |

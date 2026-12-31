@@ -15,7 +15,7 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
-**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (30 lines of code)
+**Start here:** [Install](#install) → [docs/START.en.md](docs/START.en.md) (30 lines of code). Your app also makes the parts of the page listed there: a box for the code, a restore form, several buttons
 
 ## Install
 
@@ -35,11 +35,12 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 - It also uses `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0 and `@midnightntwrk/ledger-v9` ~1.0.2. If your app has them, those are used; if not, npm 7 or later installs them. An app whose `overrides` pin the ledger to 1.0.0 or 1.0.1 should go to 1.0.2: nothing lower was tested.
 - `…level-private-state-provider` on the last line is the official private-state store. The start path below wraps it.
 - Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed. In an app that uses 6.1 or later npm stops and says that they do not fit. **midnight-js 2.x to 5.x is not supported. In an app on 4.x or 5.x npm installs it without a word** (the packages have other names, `@midnight-ntwrk/…`, so both SDKs lie side by side. Seen with 4.1.1; of 5.x only the names were checked). It does not work like that: move the app to 6.0 first.
+- The `npm install` above also brings `level`, `memory-level` and `superjson`. Unpack the tgz by hand and they are missing, so the build stops.
 - The file is named `proof-kit-call-guard`, but you import `@proof-kit/call-guard`.
 
 ## Attach it
 
-For a browser app, use the start path (`@proof-kit/call-guard/start`). There is nothing to choose. **This version is not for two kinds of app yet:**
+For a browser app, use the start path (`@proof-kit/call-guard/start`). The stores, the password and the journal are chosen for you. You still decide where the backup goes, the `ttlSeconds`, and whether your `balanceTx` needs `onlyBalances` ([START](docs/START.en.md)). **This version is not for two kinds of app yet:**
 
 - An app with **a passphrase screen** that opens the private data: the start path has no place for a passphrase ([what changes](docs/START-DETAILS.en.md#an-app-with-a-passphrase-screen)).
 - An app whose **users already have private data from before**: it is not brought over ([details](docs/START-DETAILS.en.md#an-app-that-has-users-already)).
@@ -89,11 +90,11 @@ Other ways:
 Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](docs/LIMITS.en.md).
 
 **Outside this device**
-- It does not know what another device changed. With a `backupStore` in the app it notices that another device goes on, and does not send (limit 4). The same request pressed on another device can land as well (limit 27).
+- It does not know what another device changed. With a `backupStore` in the app it notices that another device goes on once it has reached the store, and from then on does not send. Before that it does not know, and may send (limits 4 and 31). The same request pressed on another device can land as well (limit 27).
 - Clearing the browser's data removes the private state and the journal together. A private window is cleared when it closes, and Safari may clear the storage of a site not used for a while.
 
 **Recognising the same request**
-- Only on this device, in this journal, with the same arguments. With a new random number or the time in the arguments, every press looks like another request (limit 27).
+- Only on this device, in this journal, with the same arguments. With a new random number or the time in the arguments, every press looks like another request (limit 27). The other way round, a value that comes through a witness and not as an argument is not compared: change only that, and it counts as the same request ([what to put into `requestId`](docs/START-DETAILS.en.md#a-name-for-the-request-requestid)).
 - If the wallet answers "refused" and that transaction still lands more than 30 seconds later, it and a new transaction made since can both land (the same request pressed again on the same device is mostly the same transaction, so it is done once). You are told when that happens (limit 21).
 - If something must not happen twice, make the contract refuse it too.
 
@@ -106,6 +107,7 @@ Please read this before you attach it. The numbered list is [docs/LIMITS.en.md](
 - The start path in a browser keeps the store's password on this device in plain text. It does not protect against other people using this device or other code on the same site (limit 20).
 
 **Waiting**
+- A call ends once its transaction is on the chain and saved. The times we measured are in [EVIDENCE](docs/EVIDENCE.en.md).
 - When the proof server or the wallet does not answer for a minute, the person is told that nothing was sent yet and can cancel. A cancelled request is not sent. Where a server that pays also sends, there is no cancelling once the server has it. Nothing is cut off by itself (one line for the button: [START](docs/START.en.md), limit 8).
 - While the result of a sent request is unknown, the next request on the same state waits: up to the transaction's lifetime (10 minutes by default on the start path) plus 2 minutes, about 12 in all. It is measured in chain time, so it can take some tens of seconds more. Without a connection to the chain, it waits until there is one.
 - Rarely, the app cannot decide: only part of the transaction landed, or the saved value changed meanwhile. It removes nothing and stops, and the next request on that state stops too until somebody decides (on the start path the "OK" beside the sentence, elsewhere the app's operator) ([how](docs/REFERENCE.en.md#the-9-outcomes)).
@@ -118,7 +120,7 @@ On the start path **the first request goes only once a backup is ready.** The pe
 - **What cannot be brought back:** what was never backed up, and what went without being in the backup: with a downloaded file, everything after it; with a store that was down, the requests that went as `behind`.
 - **A defect of this version:** a secret that the app itself stores with `cg.vault` is in no backup until the next request, and nothing says so. There is a function to call after storing it (limit 35).
 - **To have only a notice, as before,** write `backup: 'remind'`. With neither, it does not start and says `app-config`.
-- Backup first was tested on a fake chain and in Chromium only, not yet with a real wallet ([details](docs/START.en.md#backup)).
+- Backup first was tested on a fake chain, in Chromium and Firefox. Backup and restore also ran on a local devnet with a development version before the freeze (Node, test wallet). Not yet with a real wallet ([details](docs/START.en.md#backup)).
 <!-- /BACKUP-START-PATH -->
 
 ## What was checked, and what was not
@@ -145,7 +147,7 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 **Not done yet**
 
 - The test of "the same protection as a well-written hand-made implementation". We do not claim "better than hand-written".
-- Running it with the real Lace wallet on Preview or mainnet (limit 2; on a local devnet it did run). Firefox and Safari: in a browser it has been checked in Chromium only, on a local chain with a test wallet.
+- Running it with the real Lace wallet on Preview or mainnet (limit 2; on a local devnet it did run). Safari. On Firefox and WebKitGTK only some scenes ran, on a fake chain ([EVIDENCE](docs/EVIDENCE.en.md)).
 - Any record from real people using it.
 
 All tables, log files, and what we do not claim: [docs/EVIDENCE.en.md](docs/EVIDENCE.en.md)

@@ -28,11 +28,11 @@ export const CLAIMS: Record<string, { has: string; log?: string[]; why?: string 
     { has: 'Of 12 cut runs', log: ['test/logs/v010/RESULT-rc4.md'] },
   ],
   'docs/START.md': [
-    { has: '서버 예시 52줄', why: 'the length of the example in docs/BACKUP-STORE' },
+    { has: '서버 예시 53줄', why: 'the length of the example in docs/BACKUP-STORE' },
     { has: '10초까지 기다려요', why: 'limits the code sets: how long a store may take' },
   ],
   'docs/START.en.md': [
-    { has: '52 lines', why: 'the length of the example in docs/BACKUP-STORE' },
+    { has: '53 lines', why: 'the length of the example in docs/BACKUP-STORE' },
     { has: 'waited for up to 10 seconds', why: 'limits the code sets: how long a store may take' },
   ],
 };

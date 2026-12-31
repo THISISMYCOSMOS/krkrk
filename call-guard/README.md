@@ -15,7 +15,7 @@ Midnight 앱에서 계약 호출이 도중에 끊겨도, 체인에 들어간 결
 
 **무엇을 지키지 않나요.** 다른 기기, 지운 브라우저 데이터, 앱이 저장된 상태를 스스로 덮어쓰는 것은 못 막아요. 자세히: [지키지 않는 것](#지키지-않는-것)
 
-**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 30줄)
+**시작하기:** [설치](#설치) → [docs/START.md](docs/START.md) (코드 30줄). 거기 적힌 화면 부품(코드 상자, 복구 칸, 버튼 몇 개)은 앱이 따로 만들어요
 
 ## 설치
 
@@ -35,11 +35,12 @@ npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level
 - `@midnightntwrk/midnight-js-contracts` ~6.0.0, `@midnightntwrk/midnight-js-protocol` ~6.0.0, `@midnightntwrk/midnight-js-types` ~6.0.0, `@midnightntwrk/ledger-v9` ~1.0.2도 써요. 앱에 이미 있으면 그것을 쓰고, 없으면 npm 7 이상이 자동으로 깔아요. `overrides`로 원장을 1.0.0이나 1.0.1에 묶어 둔 앱은 1.0.2로 올리세요: 더 낮은 판으로는 시험하지 않았어요.
 - 마지막 줄의 `…level-private-state-provider`는 공식 비공개 상태 저장소예요. 아래 시작 길이 이것을 감싸서 써요.
 - 시험한 midnight-js는 6.0.0뿐이에요. 그래서 6.0.x만 깔리게 했어요. 앱이 6.1 이상을 쓰면 npm이 맞지 않는다고 멈춰요. **midnight-js 2.x부터 5.x까지는 안 돼요. 4.x와 5.x를 쓰는 앱에는 npm이 말없이 깔아요**(꾸러미 이름이 `@midnight-ntwrk/…`로 달라서 두 SDK가 나란히 깔려요. 4.1.1에서 봤고, 5.x는 이름이 같은 것만 확인했어요). 그대로는 못 쓰니 앱을 6.0으로 먼저 옮기세요.
+- `level`, `memory-level`, `superjson`은 위의 `npm install`이 함께 깔아요. tgz를 손으로 풀어 넣으면 빠져서 빌드가 멈춰요.
 - 파일 이름은 `proof-kit-call-guard`지만 import 이름은 `@proof-kit/call-guard`예요.
 
 ## 붙이기
 
-브라우저 앱이면 시작 길(`@proof-kit/call-guard/start`)을 쓰세요. 고를 것이 없어요. **이 판이 아직 맞지 않는 앱이 둘 있어요:**
+브라우저 앱이면 시작 길(`@proof-kit/call-guard/start`)을 쓰세요. 저장소, 비밀번호, 일지는 알아서 골라 둬요. 앱이 정할 것은 백업을 둘 곳, `ttlSeconds`, `balanceTx`를 `onlyBalances`로 감쌀지예요([START](docs/START.md)). **이 판이 아직 맞지 않는 앱이 둘 있어요:**
 
 - 비공개 데이터를 여는 **암호 화면이 있는 앱**: 시작 길에는 암호를 받는 자리가 없어요([무엇이 달라지는지](docs/START-DETAILS.md#암호-화면이-있던-앱)).
 - **예전 비공개 데이터가 있는 사용자가 이미 있는 앱**: 그 데이터를 옮겨 오지 못해요([자세히](docs/START-DETAILS.md#이미-쓰던-앱에-넣을-때)).
@@ -89,11 +90,11 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 붙이기 전에 꼭 읽어 주세요. 번호 있는 전체 목록은 [docs/LIMITS.md](docs/LIMITS.md)예요.
 
 **이 기기 밖의 일**
-- 다른 기기에서 바꾼 상태는 몰라요. 앱에 `backupStore`가 있으면 다른 기기가 이어 쓰는 것을 알아채고 보내지 않아요(한계 5). 같은 요청을 다른 기기에서 또 누르면 둘 다 들어갈 수 있어요(한계 30).
+- 다른 기기에서 바꾼 상태는 몰라요. 앱에 `backupStore`가 있으면 다른 기기가 이어 쓰는 것을 저장소에 닿은 뒤에 알아채고, 그 뒤로는 보내지 않아요. 그 전에는 모르고 보낼 수 있어요(한계 5, 34). 같은 요청을 다른 기기에서 또 누르면 둘 다 들어갈 수 있어요(한계 30).
 - 브라우저 데이터를 지우면 비공개 상태와 일지가 함께 사라져요. 시크릿 창은 닫을 때 지워지고, Safari는 오래 안 쓴 사이트의 저장소를 지울 수 있어요.
 
 **같은 요청 알아보기**
-- 이 기기, 이 일지, 같은 인자일 때만 알아봐요. 누를 때마다 임의 수나 시각을 새로 넣으면 다른 요청으로 보여요(한계 30).
+- 이 기기, 이 일지, 같은 인자일 때만 알아봐요. 누를 때마다 임의 수나 시각을 새로 넣으면 다른 요청으로 보여요(한계 30). 거꾸로, 인자가 아니라 witness로 들어가는 값은 비교하지 않아요. 그 값만 바꿔 누르면 같은 요청으로 봐요([`requestId`에 넣을 것](docs/START-DETAILS.md#요청의-이름-requestid)).
 - 지갑이 "거절"이라고 답했는데 그 거래가 30초 넘게 지나 들어가면, 그사이 새로 만든 거래와 둘 다 들어갈 수 있어요(같은 기기에서 같은 요청을 다시 누른 것은 대개 같은 거래라 한 번이에요). 그때는 알려 줘요(한계 24).
 - 두 번 하면 안 되는 일은 계약에서도 막아 주세요.
 
@@ -106,6 +107,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 - 브라우저의 시작 길은 저장소 비밀번호를 이 기기에 평문으로 둬요. 이 기기를 쓰는 다른 사람이나 같은 사이트의 코드에게는 보호가 없어요(한계 23).
 
 **기다림**
+- 호출은 거래가 체인에 들어가고 저장된 뒤에 끝나요. 걸린 시간을 잰 것은 [EVIDENCE](docs/EVIDENCE.md)에 있어요.
 - 증명 서버나 지갑이 1분 넘게 답하지 않으면 아직 안 보냈다고 알리고, 사람이 그만둘 수 있어요. 그만둔 요청은 보내지 않아요. 요금을 내는 서버가 보내기까지 하는 앱은 서버에 맡긴 뒤로는 그만둘 수 없어요. 저절로 끊지는 않아요(버튼 한 줄: [START](docs/START.md), 한계 12).
 - 보낸 결과를 모르는 동안 같은 상태의 다음 요청은 기다려요. 거래의 유효 시간(시작 길 기본 10분)에 2분을 더한 만큼, 약 12분이에요. 체인 시각으로 재서 수십 초 더 걸릴 수 있어요. 체인에 연결이 안 되면 연결될 때까지예요.
 - 드물게 앱이 정할 수 없는 경우가 있어요. 거래가 일부만 들어갔거나, 그사이 저장된 값이 바뀐 때예요. 아무것도 지우지 않고 멈추고, 사람이 정할 때까지(시작 길은 문장 옆 "확인", 그 밖에는 앱 운영자) 그 상태의 다음 요청도 멈춰요([정하는 법](docs/REFERENCE.md#사건과-나머지-api)).
@@ -118,7 +120,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 - **되살릴 수 없는 것:** 백업한 적 없는 것, 그리고 백업에 담기지 못한 채 나간 것. 사람이 내려받은 파일이면 그 뒤에 바뀐 것, 저장소가 멈췄으면 `behind`로 나간 요청이에요.
 - **이 판의 결함:** 앱이 `cg.vault`로 직접 저장한 비밀은 다음 요청 전까지 백업에 안 들어가고, 아무 말도 없어요. 저장한 뒤에 부를 함수가 있어요(한계 38).
 - **전처럼 알리기만 하려면** `backup: 'remind'`를 적어요. 둘 다 안 적으면 시작하지 않고 `app-config`로 말해요.
-- 백업 먼저는 가짜 체인과 Chromium에서만 시험했어요. 실제 지갑과 함께는 아직이에요([자세히](docs/START.md#백업)).
+- 백업 먼저는 가짜 체인에서 Chromium과 Firefox로 시험했어요. 백업과 복구는 고정 전 개발판으로 로컬 devnet에서도 돌렸어요(Node, 시험용 지갑). 실제 지갑과 함께는 아직이에요([자세히](docs/START.md#백업)).
 <!-- /BACKUP-START-PATH -->
 
 ## 확인한 것과 아직 아닌 것
@@ -145,7 +147,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 **아직 안 한 것**
 
 - "잘 짠 직접 구현과 같은 만큼 지킨다"를 재는 시험. "직접 짠 것보다 더 지킨다"는 주장하지 않아요.
-- 실제 Lace 지갑을 Preview나 mainnet에서 돌리기(한계 2. 로컬 devnet에서는 돌렸어요). Firefox와 Safari. 브라우저 확인은 Chromium, 로컬 체인, 시험용 지갑까지예요.
+- 실제 Lace 지갑을 Preview나 mainnet에서 돌리기(한계 2. 로컬 devnet에서는 돌렸어요). Safari. Firefox와 WebKitGTK는 가짜 체인으로 몇 장면만 돌렸어요([EVIDENCE](docs/EVIDENCE.md)).
 - 사람이 실제로 쓴 기록.
 
 모든 표, 기록 파일, 다시 돌리는 법, 주장하지 않는 것: [docs/EVIDENCE.md](docs/EVIDENCE.md)

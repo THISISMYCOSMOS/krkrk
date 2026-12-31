@@ -42,7 +42,7 @@ These are not numbers of this version. The same things measured on this version 
 | Does the problem happen when calls are cut on purpose? (without call-guard) | Four public apps, cut on purpose on a local devnet. As they are 126/240 went wrong, with a progress display 124/240 (state lost, or landed twice) | `docs/gate3/SEALS.md` |
 | Public test network Preview (before 0.1.0) | The plain SDK lost all 12 cut calls, call-guard recovered all 13 | `test/logs/preview-RESULT.md` |
 | Public test network Preview (0.1.0-rc4) | 12 cut runs: 10 saved, 2 dropped (never landed), 0 wrong saves | `test/logs/v010/RESULT-rc4.md` |
-| Pressed on two devices at once, `once()` (0.1.1) | With it only one lands every time, without it both do | `test/logs/devnet-once.txt` |
+| Pressed on two devices at once, `once()` (0.1.1) | With it one of the two landed (all 3 rounds with private state, all 3 rounds without), without it both in all 3 rounds. One shared test wallet, run by its maker | `test/logs/devnet-once.txt` |
 | A deployment cut off (0.1.1) | midnight-js as it is: in all 3 rounds the contract's signing key is not on the device. `cg.deploy`: all 28 rounds as expected | `test/logs/deploy-cut-devnet.txt`, `test/logs/deploy-guard-devnet.txt` |
 
 These are rates of deliberate cuts, not how often it happens to real users. No real user is recorded as having lost state.

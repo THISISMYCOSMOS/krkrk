@@ -12,7 +12,7 @@ call-guard가 돌려주는 값과 던지는 오류, 옵션, 앱이 해야 할 �
 
 ## 공식 안내대로 만들었다면: 시작 길 (`@proof-kit/call-guard/start`)
 
-**공식 안내대로만 만든 앱**(midnight-js 안내의 `submitCallTx`·`findDeployedContract`와 비공개 상태 저장소를 그대로 쓴 브라우저 DApp)을 위한 길이에요. 고를 것 없이 함수 하나가 guard·vault(공식 Level 저장소)·탭 사이 잠금·N1(이 기기에 비공개 상태가 없으면 새로 만들지 않음)·I50(결과를 못 들은 같은 요청을 모르고 두 번 보내지 않음)을 붙여요.
+**공식 안내대로만 만든 앱**(midnight-js 안내의 `submitCallTx`·`findDeployedContract`와 비공개 상태 저장소를 그대로 쓴 브라우저 DApp)을 위한 길이에요. 함수 하나가 guard·vault(공식 Level 저장소)·탭 사이 잠금·N1(이 기기에 비공개 상태가 없으면 새로 만들지 않음)·I50(결과를 못 들은 같은 요청을 모르고 두 번 보내지 않음)을 붙여요.
 
 대상을 "처음 만드는 개발자"가 아니라 "공식 안내대로만 만든 앱"으로 적는 까닭: 평범한 과제만 받은 AI 개발자의 앱은 첫 연구에서 상태를 잃지 않았어요(8개 중 0개, [EVIDENCE](EVIDENCE.md#직접-짠-일지와의-비교)). 사람 개발자는 재지 않았어요. 그래서 누가 만드느냐가 아니라 앱이 어떻게 만들어졌느냐로만 말해요.
 
@@ -39,7 +39,7 @@ if (voting.ok) {
 async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask, saveFile }); show(b.advice.text); } // 백업할 곳을 정하고 복구 코드를 보여 줘요
 ```
 
-- **새로 고친 뒤에 같은 버튼을 또 눌러도 모르고 두 번 보내지 않아요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8이에요.
+- **새로 고친 뒤에 같은 버튼을 또 누르면 한 번 멈춰요.** 앞 요청이 들어갔는데 결과를 못 들었으면 다음 누름을 한 번 멈추고 말해요(`already-done`). 하나 더 원하면 한 번 더 눌러요. 다른 요청은 멈추지 않아요. 알아보지 못하는 경우(다른 기기, 지운 저장소, 누를 때마다 새로 만드는 인자)와 두 번 갈 수 있는 경우(한계 24, 30, 37)는 [docs/START-DETAILS.md](START-DETAILS.md#지키지-않는-것) "지키지 않는 것" 8과 [LIMITS](LIMITS.md)에 있어요.
 - 결과마다 기본 권고(`advice`)가 꼭 하나예요: 앱이 묻지 않고 해도 되는 일(`kind: 'auto'`, 체인을 다시 봄) 또는 사람에게 보일 문장 하나(`kind: 'show'`). `sendAgain`은 같은 요청을 다시 보내도 안전할 때만 참이에요. 프로그램이 스스로 다시 부르는 것은 `advice.first`가 없을 때만이에요(I297).
 - 설치는 [README의 "설치"](../README.md#설치)와 같고, 시작 길은 선택 peer인 공식 Level 저장소 `@midnightntwrk/midnight-js-level-private-state-provider` ~6.0.0도 깔아야 해요(vault가 써요).
 - 전체 예시(30줄), 시작 길이 대신 정한 것, 지키는 것과 지키지 않는 것: [docs/START.md](START.md).
@@ -71,7 +71,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 
 | 자리 | 타입 | 무엇 |
 |---|---|---|
-| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | 앱이 준 이름. (회로, 이름)이 같으면 인자가 달라도 같은 요청이에요(I230). 앞 누름의 값으로 들어간 것이면 답이 그렇게 말해요: `earlier.firstInput`(I640) |
+| `callTxWith(o)`, `batch(calls, o)` | `o.requestId?: string` | 앱이 준 이름. (회로, 이름)이 같으면 인자가 달라도 같은 요청이에요(I230). witness가 주는 값도 비교하지 않으니, 다른 요청으로 볼 값은 이름에 넣으세요. 앞 누름의 값으로 들어간 것이면 답이 그렇게 말해요: `earlier.firstInput`(I640) |
 | 〃 | `o.patchState?: (stored) => next` | 앞 요청이 끝난 뒤, 저장된 값 위에, 증명 전에 써요(I231) |
 | `join`·`joinAsNew`·`deploy`·`replaceAuthority`의 spec | `providers?: { zkConfigProvider?, proofProvider? }` | 이 계약의 회로 키와 증명기(I233) |
 | `join`·`joinAsNew`의 spec | `signingKey?` | 다른 곳에 있던 이 계약의 관리 서명 키. 이 기기와 백업에 저장해요([자세히](START-DETAILS.md#관리-서명-키-바꾸기), I480) |

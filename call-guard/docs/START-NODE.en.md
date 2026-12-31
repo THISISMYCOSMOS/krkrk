@@ -49,9 +49,9 @@ For a tool you start by hand at a terminal you can leave `recoveryCode` out. The
 
 ## What is kept
 
-- Whenever the process dies, the next start looks at the chain and finishes the request that was cut off.
+- When the process dies, the next start looks at the chain and saves or drops the request that was cut off. While it cannot tell yet it waits, and rarely an operator has to decide.
 - A request whose result nobody heard is stopped once when it is made again, and says so (`already-done`).
-- No request is sent before a backup is in `backupDir` (unless the app wrote `backup: 'remind'`). It prepares that by itself, without asking. Each `dir` has one file of its own in that folder and only reads the others, so several machines, or a sync program between them, never write over each other's backup (I290). The file of a machine that is not used any more is not removed by itself.
+- No request is sent before a backup is in `backupDir` (unless the app wrote `backup: 'remind'`). It prepares that by itself, without asking. Each `dir` has one file of its own in that folder and only reads the others, so several machines, or a sync program between them, do not write over each other's backup (I290). The exception is a `dir` that is a copy of another one: both write to the same file at first, and the last backup of one can be lost ([limit 29](LIMITS.en.md)). The file of a machine that is not used any more is not removed by itself.
 - Deployments (`cg.deploy`), replacing the authority key (`replaceAuthority`), payments (`transfer`), and several steps (`steps`) are the same as in the browser: see [START-DETAILS](START-DETAILS.en.md).
 
 ## Code that tries again
