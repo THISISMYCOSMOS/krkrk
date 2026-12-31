@@ -87,8 +87,8 @@ export interface UpdateOptions {
   by?: string;
 }
 
-/** hash: of the value; n: its generation; at: the contract, lower case. */
-export interface Held { key: string; hash: string; n: number; at: string }
+/** hash: of the value; n: its generation; at: the contract, lower case; by: the step that led to it (I167). */
+export interface Held { key: string; hash: string; n: number; at: string; by?: string }
 export interface Vault extends SigningKeyMembers {
   readonly vaultId: string; readonly scope: string;
   forContract(contractAddress: string): ContractPrivateStates<string, unknown>;
@@ -991,7 +991,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       const w = await sinceNow(), idx = await readIndex(), out: Held[] = [];
       for (const [slot, address] of [...idx.keys.map((e) => [stateSlot(e.contractAddress, e.privateStateId), e.contractAddress] as const), ...(signingMode === 'include' ? idx.signing.map((a) => [signingSlot(a), a] as const) : [])]) {
         if (halt?.()) throw new Error('call-guard vault: stopped');
-        const m = w.still(slot.metaRow)?.meta ?? await keyLock(slot.lock, () => seen_(slot, w)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase() });
+        const m = w.still(slot.metaRow)?.meta ?? await keyLock(slot.lock, () => seen_(slot, w)).then((r) => r.meta, (x) => { if (!isDamaged(x)) throw x; return null; }); /* damaged: list() and signingKeyMeta() say so */ if (m && m.stateHash !== ABSENT) out.push({ key: slot.at ? slot.key : `signing-key:${address}`, hash: m.stateHash, n: m.generation, at: address.toLowerCase(), ...(m.by ? { by: m.by } : {}) });
       }
       return out;
     }),

@@ -17,7 +17,7 @@ import { again, listAll } from '../src/core/again.ts';
 import { isSince, wasTaken } from '../src/core/types.ts';
 import { JournalUnreadableError, keyOf, eraOf, isSideKey, lockKeyOf, sideKey, LEDGER_ERA, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { addressOf } from '../src/core/hash.ts';
-import { H, ADDRESS, FINGERPRINT, endedHere, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
+import { H, ADDRESS, FINGERPRINT, endedHere, savedBy, stepHere, Unreadable, isDeploymentState, normGenesis, type Anchor, type BackupPayload, type Carried, type NetworkIdentity } from './format.ts';
 import { openBox, respelled, verifyContents, type Contents } from './inner.ts';
 import { sameScope } from '../src/core/account.ts';
 import { keyring, type Keys } from './official.ts';
@@ -329,6 +329,8 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     // only when the backup's point IS the device's point or a later one (newer); else R is that position (rows 7-9).
     const data = slot.kind === 'state' && !slot.privateStateId.startsWith('(');
     const r: Relation = judged(d, b, data, entry, asides, open.has(slot.key));
+    // I886: what this device has was saved by that very request, and it has no entry of it any more, or only the mark that it landed: it is over here, and nothing of it comes in
+    if (d && r === 'same' && (!open.has(slot.key) || open.get(slot.key)?.landed !== undefined)) { if (entry && savedBy(d, entry.id)) entry = undefined; asides = asides.filter((e) => !savedBy(d, e.id)); calls = !!entry || asides.length > 0; }
     const still = goesOn(r0), busy = still && !away ? null : busyWhy(slot.key, pair, entry, asides); if (still) { calls = false; asides = []; }
     const verdict: Verdict = busy ? 'busy' : calls && ACCEPTED.has(r) ? 'carried' : r;
     const row: ImportRow = { key: slot.key, target, verdict, device: d ? view(d) : null, backup: view(b), seen: expectOf(d), changed: false, detail: busy?.[1] ?? SAY[r], ...(busy ? { why: busy[0] } : {}), ...(entry ? { carriedHash: entry.nextHash! } : {}), ...(asides.length ? { asideHashes: asides.map((e) => e.nextHash!) } : {}), ...(calls && (!entry || entry.refused) ? { refusedOnly: true as const } : {}), ...((no) => (no.length ? { leadsTo: no.map(refusedOnly) } : {}))([...asides, ...(entry ? [entry] : [])].filter((e) => e.refused)) };

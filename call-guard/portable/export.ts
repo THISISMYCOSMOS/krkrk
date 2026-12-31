@@ -5,7 +5,7 @@ import { again, listAll } from '../src/core/again.ts';
 import { JournalUnreadableError, keyOf, isSideKey, lockKeyOf, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { addressOf } from '../src/core/hash.ts';
 import { otherScope } from '../src/core/decide.ts';
-import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, normGenesis, Unreadable, type BackupPayload, type Carried, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
+import { ADDRESS, H, MAX_STATES, PORTABLE_SOURCE, deploymentFault, entryFault, requestFault, isDeploymentState, savedBy, normGenesis, Unreadable, type BackupPayload, type Carried, type KeyPoint, type SigningPoint, type NetworkIdentity, type Writer } from './format.ts';
 import { anchorOf, type AnchorReader, type AnchorRead } from './anchor.ts';
 import { sealPayload, verifyContents } from './inner.ts';
 import { keyring, newBackupKey, writeSigningKeys, writeStates, type BackupKey } from './official.ts';
@@ -57,7 +57,7 @@ export interface ExportResult {
    * hash a carried call leads to. In-app only (state hashes, 0.7): for telling later whether the file still holds what the
    * device holds.
    */
-  held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more): a value that comes back later has the same hash and is another one. */ generation?: number }>;
+  held: Array<{ key: string; hashes: string[]; /** The last generation of this device the file covers (a carried call's result is one more, unless the state is that result: I885): a value that comes back later has the same hash and is another one. */ generation?: number }>;
   /** The ids of the requests and deployments that are in the file. In-app only. (A request without private state is in `held` too: requestKey(id); one that was refused is there by its own transactions, I321.) */
   open: string[];
 }
@@ -276,9 +276,10 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // the same checks an import runs (2.2.2): a file this code writes always opens
   try { await verifyContents(payload, o.password, keys); }
   catch (err) { throw new BackupExportError(`self-check failed: ${err instanceof Unreadable ? err.message : (err as Error)?.name ?? 'error'}`); }
-  const nextOf = new Map(journal.filter((e) => e.slot === undefined && !e.refused).map((e) => [e.key, e.nextHash]));
+  const nextOf = new Map(journal.filter((e) => e.slot === undefined && !e.refused).map((e) => [e.key, e]));
+  const heldOf = ({ slot, point }: Taken) => { const e = nextOf.get(slot.key); return { key: slot.key, hashes: [point.stateHash, ...(e?.nextHash ? [e.nextHash] : [])], generation: point.generation + (e?.nextHash && !savedBy(point, e.id) ? 1 : 0) }; };
   const held: ExportResult['held'] = [
-    ...taken.map((t) => ({ key: t.slot.key, hashes: [t.point.stateHash, ...(nextOf.get(t.slot.key) ? [nextOf.get(t.slot.key)!] : [])], generation: t.point.generation + (nextOf.get(t.slot.key) ? 1 : 0) })),
+    ...taken.map(heldOf),
     ...signing.map((s) => ({ key: `signing-key:${s.addr}`, hashes: [s.point.stateHash], generation: s.point.generation })),
   ];
   // what a deployment leads to once it lands

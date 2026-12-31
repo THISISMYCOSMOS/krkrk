@@ -254,5 +254,16 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   }
   n++; console.log("ok I570 the entry that was being settled when reconcile() stopped sends its 'settled' event once: also when it was told before (stored), and when it is gone (busy: nobody here knows how it ended)");
 }
+{ // I887: the wallet said no and the request went in all the same. Its marker is taken away by whoever tells of it while the same request is on its way: that press hears of a refused call that landed, as it does from the marker. (docs/fixes/i3b.md)
+  for (const refused of [true, false]) {
+    const w = world({ answer: false }), g = w.guard(), first = g.press(); const s = await w.handed(1);
+    s.no(refused ? Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' }) : shutDown()); const one = await first; assert.equal(one.e.name, refused ? 'WalletRefusedError' : 'CallNotStoredError', String(one.e)); const e = (await w.j.get(K))!; assert.equal(!!e.refused, refused);
+    w.chain.add(id(e)); assert.equal((await g.reconcile())[0].reason, refused ? 'refused-landed' : 'landed-untold'); const by = await g.press(); // it takes the marker away
+    const two = await g.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], pressed: { n: 0, at: 0 } } as any).then(() => ({ e: undefined as any }), (e2: any) => ({ e: e2 })); // (began before anybody was told, and came to the lock after)
+    for (const x of [by, two]) assert.ok(x.e && wasNotSent(x.e), String(x.e)); assert.deepEqual([by, two].map(({ e: x }) => [x.name, x.settled?.outcome, x.settled?.reason, x.settled?.journal, x.settled?.sameRequest]), [0, 1].map(() => [refused ? 'RefusedCallLandedError' : 'PendingCallError', 'stored', refused ? 'refused-landed' : 'landed-untold', 'removed', true])); assert.match(two.e.settled.detail, /was told after this press had begun/);
+    const said = adviceForError(two.e, { lang: 'en' } as any); assert.deepEqual([said.advice.code, said.sendAgain], [refused ? 'refused-landed' : 'saved', false]); assert.equal(w.sent.length, 1);
+  }
+  n++; console.log('ok I887 a refused call that landed is told as one to the same request on its way, also when its marker was taken away in between');
+}
 console.log(`\ntold: ${n} ok (I50)`);
 process.exit(0); // wallets that never answered
