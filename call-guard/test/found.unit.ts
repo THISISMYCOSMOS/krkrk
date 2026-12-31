@@ -26,7 +26,7 @@ if (!only || only === 'I512') for (const [code, story] of [
   const teller: any = new Teller(story), rows: any[] = [], said = teller.said; teller.said = function (...a: any[]) { if (a[4] && a[2].code === code) rows.push(a); return said.apply(this, a); }; const r = await teller.run(), { w } = teller, say = (row = rows[0]) => { const n = w.bad.length; said.apply(teller, row); return w.bad.length - n; };
   const want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I512 ${code}: ${what}`); } }; want(!r.bad.length, r.bad[0]); want(rows.length > 0, 'nobody said it'); if (!rows.length) continue; const [tab, , , , row] = rows[0], tx = w.presses.find((p: any) => Math.abs(Date.parse(row.pressedAt) - (p.at + p.clock)) < 400).txs[0];
   want(say() === 0, 'true, and not let pass'); tx.relayed.push(w.start); want(say() === 1, 'a node was given it, and the judge does not see that'); tx.relayed.pop();
-  w.payer = undefined; want(say() === 1, 'no such payer, and it passes'); w.payer = story.payer; want(say([tab, 'row', rows[0][2], undefined, { pressedAt: new Date(0).toISOString() }]) === 1, 'of no press at all, and it passes'); w.seen.delete('dust'); w.seen.delete('account'); want(say() === 1, 'nothing of the kind happened, and it passes'); console.log(`ok I512 ${code}: true and let pass; four that are not so are seen`);
+  w.payer = undefined; want(say() === 1, 'no such payer, and it passes'); w.payer = story.payer; want(say([tab, 'row', rows[0][2], undefined, { pressedAt: new Date(0).toISOString() }]) === 1, 'of no press at all, and it passes'); w.seen.delete('dust'); w.seen.delete('account'); teller.went = []; /* (I868: in these the other device came in meanwhile as well) */ want(say() === 1, 'nothing of the kind happened, and it passes'); console.log(`ok I512 ${code}: true and let pass; four that are not so are seen`);
 }
 // I712, I713: more sentences that were true and that the judge called false (F712, F713). It looks the request itself up: the same words about one that did go, or without the cause, are still a false sentence
 const FOUND = JSON.parse(readFileSync(new URL('./stress/found.json', import.meta.url), 'utf8')) as Record<string, Story>;
@@ -180,5 +180,29 @@ if (!only || only === 'I793') for (const how of ['as it is', 'another time', 'ma
     const now_ = until.call(this, x, box); x.words = words; for (const t of its) t.height = undefined; w.presses.forEach((p: any, i: number) => { p.tab = at[i]; }); return now_;
   };
   const r = await teller.run(), red = r.bad.some((b: string) => /^a dead end/.test(b)); if (!asked || red !== (how !== 'as it is')) { bad++; console.log(`RED I793 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I793 ${how}: ${red ? 'seen' : 'let pass'}`);
+}
+// I865: a request that went in is told of at join(), when the app has a new version. A sentence that does not say it leaves a person who presses again, and that is twice; one that says it of a request that did not go in is false
+if (!only || only === 'I865') for (const how of ['as it is', 'not said', 'of no request'] as const) {
+  const teller: any = new Teller(FOUND.F865), { toldAtJoin } = teller; let asked = 0; teller.toldAtJoin = function (tab: any, i: number, a: any) { asked++; if (how !== 'not said') toldAtJoin.call(this, tab, i, how === 'as it is' ? a : { ...a, text: a.text.replace(/\d\d:(\d\d:\d\d\)$)/, '99:$1') }); };
+  const r = await teller.run(), want = { 'as it is': null, 'not said': /took effect 2 times/, 'of no request': /the chain has none of that time/ }[how]; if (!asked || (want ? !r.bad.some((b: string) => want.test(b)) : r.bad.length)) { bad++; console.log(`RED I865 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I865 ${how}: ${want ? 'seen' : 'let pass'}`);
+}
+// I867: "over, press again" of a request that only another device was told of passes: this one cannot know. Told on this device, it is false as before (I731)
+if (!only || only === 'I867') for (const how of ['as it is', 'told here'] as const) {
+  const teller: any = new Teller(FOUND.F867), { said } = teller; let asked = 0; teller.said = function (...a: any[]) { const [tab, , advice, , row] = a; if (row && advice.code === 'previous-done') { asked++; if (how === 'told here') for (const x of teller.wishes.values()) (x.heardOn ??= new Set()).add(tab.box); } return said.apply(this, a); };
+  const r = await teller.run(), red = r.bad.some((b: string) => /which was told/.test(b)); if (!asked || red !== (how === 'told here') || (!red && r.bad.length)) { bad++; console.log(`RED I867 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I867 ${how}: ${red ? 'seen' : 'let pass'}`);
+}
+// I868: another device went on with the data while the one that pays had the transaction: "did not get onto the chain" is true of it. Not where a node was given it, or only a wallet connector pays, or no device took over
+if (!only || only === 'I868') for (const how of ['as it is', 'a node has it', 'no such payer', 'nobody took over'] as const) {
+  const teller: any = new Teller(FOUND.F868), { said, w } = teller; let asked = 0; teller.said = function (...a: any[]) {
+    const [tab, , advice, , row] = a; if (!row || advice.code !== 'did-not-land') return said.apply(this, a); asked++; const txs = teller.pressesOf(tab, row).flatMap((p: any) => p.txs), { payer } = w, { went } = teller;
+    if (how === 'a node has it') for (const t of txs) t.relayed.push(w.start); if (how === 'no such payer') w.payer = undefined; if (how === 'nobody took over') teller.went = went.map((x: any) => ({ ...x, at: 0 })); /* (long before that press) */
+    try { return said.apply(this, a); } finally { if (how === 'a node has it') for (const t of txs) t.relayed.pop(); w.payer = payer; teller.went = went; }
+  };
+  const r = await teller.run(), red = r.bad.some((b: string) => /nothing of that kind happened/.test(b)); if (!asked || red !== (how !== 'as it is') || (!red && r.bad.length)) { bad++; console.log(`RED I868 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I868 ${how}: ${red ? 'seen' : 'let pass'}`);
+}
+// I869: a restore that a closed page cut off goes on by itself, so what comes back on a new device is asked with the code that was typed there. With the code of another device, or with a store that lost the file, it is seen
+if (!only || only === 'I869') for (const how of ['as it is', 'the code of another device', 'the file is gone'] as const) {
+  const teller: any = new Teller(FOUND.F869), { judge } = teller; let asked = 0; teller.judge = function (who: any, tab: any) { if (tab.box.typed && !tab.box.code) asked++; if (how === 'the code of another device') tab.box.typed = who.codes[0]; if (how === 'the file is gone') who.shelf.data.clear(); return judge.call(this, who, tab); };
+  const r = await teller.run(), red = r.bad.length > 0; if (!asked || red !== (how !== 'as it is')) { bad++; console.log(`RED I869 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I869 ${how}: ${red ? `seen (${r.bad[0].slice(0, 80)})` : 'let pass'}`);
 }
 process.exit(bad ? 1 : 0);

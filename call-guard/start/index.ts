@@ -881,6 +881,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const waitForOther = (slot: string, id: string, at: Begun, address: string, psid: string, request: ReturnType<typeof requestOf>) => { let key = slot; const is = (e: JournalEntry) => (e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === psid && !otherScope(e, vault.scope) ? sameRequest(e, request) : false); return others.wait({
     slot: slot || id, id, pressed: at.pressed, same: is, open: async () => { const l = (await listAll(journal)).entries.filter((x) => (slot ? lockKeyOf(x.key) === slot && !guard.toldOf(x) : is(x) !== false)).filter((x) => !isSideKey(x.key)); for (const x of l) key = lockKeyOf(x.key); return l.map((x) => ({ id: x.id, landed: x.landed, its: is(x) !== false })); },
     look: async (seen) => { const rs = await watch.check(); if (ended) return true; await changed('calls', rs); return tells(rs, seen); },
+    aside: async () => (await listAll(journal)).entries.filter((x) => x.landed !== undefined && !guard.toldOf(x) && is(x) === true),
     tell: (e, same, heard) => tellRows([{ key, circuitId: request.circuitId, ...(e ? { outcome: 'stored', acknowledge: heard } : { outcome: 'busy' }), detail: `the request of another tab ${slot ? 'on this private state ' : ''}is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, advice: e && otherInput(e, request) ? noting(otherTabDone(ctx, true, same), 'firstInput', ctx) : otherTabDone(ctx, !!e, same) } as Recovery]),
   }); };
   /** The same for what is no call of a circuit: its own lock says when the other tab is through. */
@@ -991,7 +992,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** I244: what holds this private state is over on the chain and does not end by waiting: its own sentence, and its "OK". */
   const waitsForPerson = async (at: string, id: string): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {
     const mine = (await settleAll().catch(() => [])).find((r) => r.entry?.contractAddress.toLowerCase() === at.toLowerCase() && r.entry.privateStateId === id && !['stored', 'dropped', 'pending', 'busy', 'offline'].includes(r.outcome)); if (!mine) return null;
-    const { advice, acknowledge } = view(mine); return { advice: acknowledge ? { ...advice, text: SAY.versionPerson[lang] } : advice, ...(acknowledge ? { acknowledge } : {}) };
+    const { advice, acknowledge, pressedAt } = view(mine); return { advice: acknowledge ? { ...advice, text: aboutWhen({ ...advice, text: SAY[advice.code === 'landed-but-changed' || advice.code === 'double-landing' ? 'versionPerson' : 'versionPersonPart'][lang] }, pressedAt, lang).text } : advice, ...(acknowledge ? { acknowledge } : {}) };
   };
   /** I356: the app removed it itself: there is an "OK" that brings it back, or the person hears that a backup from after that has not got it either. */
   const removedOne = async (at: string, id: string, error: unknown): Promise<{ advice: Advice; acknowledge?: () => Promise<void> } | null> => {

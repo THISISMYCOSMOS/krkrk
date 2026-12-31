@@ -15,6 +15,7 @@ export interface OtherTab {
   /** Ends when the other tab has let go, where a lock says so. */ first?: () => Promise<unknown>;
   /** Is it this very request? undefined: nobody can say. */ same: (e: JournalEntry) => boolean | undefined;
   /** This page looks for itself and tells what it finds; true: that was about one of these; 'open': so far only that it is being checked. */ look: (seen: ReadonlySet<string>) => Promise<boolean | 'open'>;
+  /** I866: this same request, landed, whose marker lies aside (a next request took its place): no press heard of it yet, so nothing says that it was told. */ aside?: () => Promise<JournalEntry[]>;
   /** e: what landed and was told in the other tab; undefined: nothing of this request did. heard(): the person says so. */ tell: (e: JournalEntry | undefined, same: boolean | undefined, heard: () => Promise<void>) => void;
 }
 const KEPT = 64;
@@ -52,7 +53,7 @@ export function otherTabs(d: { told: ToldLog; ended: () => boolean; /** This pag
           // its record is on its way: whichever page takes it out, this one says how it ended (this page's own watch does, or what follows here)
           for (;;) { await tick(); if (over() || [...seen].some(d.spoken)) return; const open = await reads(o.open); if (!open) return; if (!open.some((x) => seen.has(x.id))) break; }
         }
-        const done = await reads(() => d.told.since(o.pressed, (e) => o.same(e) !== false)); if (!done) return; const e = done.find((x) => o.same(x) === true) ?? done[0];
+        const done = await reads(async () => [...await d.told.since(o.pressed, (e) => o.same(e) !== false), ...await o.aside?.() ?? []]); if (!done) return; const e = done.find((x) => o.same(x) === true) ?? done[0];
         if (!over()) o.tell(e, e && o.same(e), async () => { wishes.delete(o.id); });
       } catch { /* the watch goes on as it does without this */ } finally { if (waiting.get(o.slot) === me) waiting.delete(o.slot); }
     },

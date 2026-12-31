@@ -1282,10 +1282,14 @@ export const SAY = {
     ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청이 이 페이지나 다른 탭에서 아직 진행되고 있어요. 그 요청은 아직 보내지 않았어요. 그쪽에서 끝나기를 기다리거나 취소한 뒤, 또는 그 탭을 닫은 뒤에 이 페이지를 새로 고쳐 주세요. 데이터는 그대로예요.',
     en: 'This app has a new version, but a request you made before is still under way in this page or in another tab. That request has not been sent yet. Please wait for it to end there, or cancel it there or close that tab, and then reload this page. Your data is as it was.',
   },
-  // ... and the request does not end by itself (I244): beside the same "OK" as its own row has
+  // ... and the request does not end by itself (I244): beside the same "OK" as its own row has. I865: after that "OK" nothing speaks of the request any more, so it is said here that it went in
   versionPerson: {
-    ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청 하나를 이 기기가 스스로 끝낼 수 없어서 아직 열지 못했어요. "확인"을 누르면 이 기기의 데이터로 계속해요. 그다음 이 페이지를 새로 고쳐 주세요. 데이터는 그대로이고, 그 요청의 데이터도 따로 남겨 둬요.',
-    en: 'This app has a new version, but it could not be opened yet: this device cannot finish a request you made before by itself. Press "OK" to go on with the data of this device, then reload this page. Your data is as it was, and what that request made is kept aside too.',
+    ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청 하나를 이 기기가 스스로 끝낼 수 없어서 아직 열지 못했어요. 그 요청은 이미 체인에 반영됐으니 다시 하지 마세요. "확인"을 누르면 이 기기의 데이터로 계속해요. 그다음 이 페이지를 새로 고쳐 주세요. 데이터는 그대로이고, 그 요청의 데이터도 따로 남겨 둬요.',
+    en: 'This app has a new version, but it could not be opened yet: this device cannot finish a request you made before by itself. That request already got onto the chain, so please do not make it again. Press "OK" to go on with the data of this device, then reload this page. Your data is as it was, and what that request made is kept aside too.',
+  },
+  versionPersonPart: {
+    ko: '앱이 새 판으로 바뀌었는데, 앞서 누른 요청 하나를 이 기기가 스스로 끝낼 수 없어서 아직 열지 못했어요. 그 요청은 체인에 반영됐거나 일부만 반영됐을 수 있으니, 다시 하기 전에 무엇이 됐는지 먼저 봐 주세요. "확인"을 누르면 이 기기의 데이터로 계속해요. 그다음 이 페이지를 새로 고쳐 주세요. 데이터는 그대로이고, 그 요청의 데이터도 따로 남겨 둬요.',
+    en: 'This app has a new version, but it could not be opened yet: this device cannot finish a request you made before by itself. That request may have reached the chain, in whole or in part, so please look at what was done before you make it again. Press "OK" to go on with the data of this device, then reload this page. Your data is as it was, and what that request made is kept aside too.',
   },
   migrateFailed: {
     ko: '저장된 데이터를 앱의 새 판에 맞게 바꾸지 못했어요. 데이터는 그대로 있어요. 이 기기의 데이터를 지우지 말고 앱 운영자에게 알려 주세요.',

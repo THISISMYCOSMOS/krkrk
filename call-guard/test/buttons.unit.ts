@@ -46,7 +46,7 @@ for (const lang of ['ko', 'en'] as const) {
 }
 /** Named by a sentence the scenes above do not reach: why the button is there, and where that is seen. */
 const KNOWN: Record<string, string> = {
-  entryGone: 'the sentence and the button are given together (lost(), start/index.ts); test/aside.unit.ts', removedHere: 'together (removedOne()); test/says.unit.ts I356', versionPerson: 'only where the row has the button (waitsForPerson()); test/version.unit.ts, test/crossed.unit.ts',
+  entryGone: 'the sentence and the button are given together (lost(), start/index.ts); test/aside.unit.ts', removedHere: 'together (removedOne()); test/says.unit.ts I356', versionPerson: 'only where the row has the button (waitsForPerson()); test/version.unit.ts, test/crossed.unit.ts', versionPersonPart: 'the same',
   restoreAsks: 'the button of another sentence ("there"), which onChange says once more with it (backups.asks); test/say.unit.ts', beforeUpgrade: "'undecidable' as one that landed in part: the same ending()", closedData: 'together (closing.other()); test/say.unit.ts, test/crossed.unit.ts', 'double-landing': 'the row of twiceOther: the same ending()',
   aside: 'StartError.setAside; test/aside.unit.ts', asideReset: 'StartError.setAside; test/aside.unit.ts', asideOlder: 'StartError.setAside; test/older.unit.ts', asideBack: 'StartError.setAside; test/aside.unit.ts',
 };
