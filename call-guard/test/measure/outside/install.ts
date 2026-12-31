@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pin } from '../pin.ts';
 import { walletServer } from './run.ts';
 
-const PKG = path.resolve(import.meta.dirname, '../../..'), E = process.env, linked = process.argv.includes('--linked'), app = mkdtempSync(path.join(tmpdir(), 'cg-install-')), p = await pin(), counter = E.APP ?? '/home/user/t3-work/apps/counter/dist', MJ = 'midnight-js-indexer-public-data-provider midnight-js-node-zk-config-provider midnight-js-http-client-proof-provider midnight-js-protocol'.split(' ').map((x) => `@midnightntwrk/${x}@~6.0.0`);
+const PKG = path.resolve(import.meta.dirname, '../../..'), E = process.env, linked = process.argv.includes('--linked'), app = mkdtempSync(path.join(tmpdir(), 'cg-install-')), p = await pin(), counter = E.APP ?? '/home/user/t3-work/apps/counter/dist', MJ = 'midnight-js-indexer-public-data-provider midnight-js-node-zk-config-provider midnight-js-http-client-proof-provider midnight-js-protocol midnight-js-level-private-state-provider'.split(' ').map((x) => `@midnightntwrk/${x}@~6.0.0`);
 writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: 'an-empty-folder', private: true, type: 'module' }));
 if (linked) symlinkSync(path.resolve(p.dir, '../..'), path.join(app, 'node_modules'), 'dir'); else { const npm = (...a: string[]) => execFileSync('npm', ['install', '--no-audit', '--no-fund', ...a], { cwd: app, stdio: 'inherit' }); npm(p.tgz); npm(...MJ, '@midnight-ntwrk/compact-runtime@0.22.0', 'ws'); }
 cpSync(counter, path.join(app, 'counter'), { recursive: true, dereference: true }); if (linked) copyFileSync(path.join(counter, 'index.js'), path.join(app, 'counter/index.js'));

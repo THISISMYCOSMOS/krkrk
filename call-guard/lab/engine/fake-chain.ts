@@ -123,7 +123,7 @@ export class FakeChain implements Backend {
     return { time, found: r && status ? { txId: r.tx.id, status, blockHeight: this.heightOf(r), ...(status === 'FailFallible' ? { segments: FAILED_SEGMENTS.map((s) => ({ ...s })) } : {}) } : null };
   }
 
-  async prove(tx: FakeTx): Promise<FakeTx> { this.fresh(); this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven' }; }
+  async prove(tx: FakeTx): Promise<FakeTx> { this.fresh(); this.stats.proofs++; if (tx?.kind !== 'lab-fake-tx' || tx.stage !== 'unproven') throw new Error('proof server: not an unproven lab tx'); return { ...tx, stage: 'proven', ttl: tx.ttl || this.timeMs + this.ttlMs }; } // midnight-js gives a transaction its TTL before it is paid, and call-guard looks at it then (I460)
   async balance(tx: FakeTx, account?: string, device?: string): Promise<FakeTx> { this.fresh(); this.stats.balances++; if (tx?.stage !== 'proven') throw new Error('wallet: not a proven tx'); return { ...tx, stage: 'finalized', ttl: this.timeMs + this.ttlMs, ...(account ? { account } : {}), ...(device ? { device } : {}) }; } // the wallet sets the TTL and signs with its account (device: a lab tag for counting, LAB4 bench)
   async submit(tx: FakeTx): Promise<string> {
     this.fresh(); this.stats.submits++;

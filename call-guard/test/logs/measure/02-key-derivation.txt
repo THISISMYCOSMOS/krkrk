@@ -1,0 +1,12 @@
+### time 2026-12-31T21:00:27.541Z commit d70f583 238 s exit 0
+$ node test/backup-first.browser.ts --part time --presses 30
+   3.0s ok 1 no screen for the backup wired: the start says app-config
+  37.4s ok 2 press to hand-over, CPU as it is: 68 ms without (median of 30); store adds 140 ms (median), 210 ms (95 %)
+  60.8s ok 2 press to hand-over, CPU as it is: 68 ms without (median of 30); store that answers after 150 ms adds 277 ms (median), 324 ms (95 %)
+  81.0s ok 2 press to hand-over, CPU as it is: 68 ms without (median of 30); window adds 156 ms (median), 225 ms (95 %)
+ 142.3s ok 2 press to hand-over, CPU at a quarter: 262 ms without (median of 30); store adds 456 ms (median), 744 ms (95 %)
+ 183.4s ok 2 press to hand-over, CPU at a quarter: 262 ms without (median of 30); store that answers after 150 ms adds 565 ms (median), 689 ms (95 %)
+ 224.2s ok 2 press to hand-over, CPU at a quarter: 262 ms without (median of 30); window adds 545 ms (median), 684 ms (95 %)
+ 237.3s ok 2 key derivations: start 8 (600k 116 ms, 600k 92 ms, 600k 167 ms, 600k 239 ms, 600k 308 ms, 600k 117 ms, 600k 117 ms, 600k 73 ms), all of them of the vault's and the journal's own stores; setUpBackup 1 (600k 99 ms); first request 0, later 0; page opened again 5 (600k 94 ms, 600k 185 ms, 600k 279 ms, 600k 363 ms, 600k 117 ms), a request then 0; a new device: start 8 (600k 115 ms, 600k 94 ms, 600k 186 ms, 600k 275 ms, 600k 364 ms, 600k 95 ms, 600k 106 ms, 600k 108 ms), restore 1 (600k 95 ms), a request then 0. Keys kept in IndexedDB: first-dapp-call-guard@undeployed-autofile: AES-GCM InvalidAccessError
+ 237.3s backup first browser: ok (Chromium chromium-1243, seed 1)
+

@@ -48,6 +48,7 @@ async function page(dir: string, wallet: string, address: string, todo: string[]
     } };
   const base = { zkConfigProvider: P.zk, publicDataProvider: P.pdp, proofProvider: P.proof, walletProvider: w, midnightProvider: w, config: { networkId: 'undeployed', ttlSeconds: 600 } }, levels = new Map<string, unknown>(); fs.mkdirSync(dir, { recursive: true });
   const { setNetworkId } = await import('@midnightntwrk/midnight-js-network-id' as string).catch(() => ({})) as any; setNetworkId?.('undeployed');
+  const old = () => levelPrivateStateProvider({ midnightDbName: path.join(dir, 'old'), privateStateStoreName: 'old-app', signingKeyStoreName: 'old-app-keys', accountId: k.coin, privateStoragePasswordProvider: () => 'Old-App-Store-Pass#2026!x' }) as any;
   if (todo[0] === 'old') { // the app before call-guard: midnight-js as its docs show it
     const { deployContract } = await import('@midnightntwrk/midnight-js-contracts') as any, s = old(), providers = { ...base, privateStateProvider: s };
     const d = await deployContract(providers, { compiledContract: P.compiledContract, privateStateId: PSID, initialPrivateState: { privateCounter: 0 } }), at = d.deployTxData.public.contractAddress;

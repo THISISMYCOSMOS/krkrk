@@ -1,0 +1,45 @@
+{
+ "criterion": 5,
+ "runs": [
+  {
+   "run": "feature:transfer",
+   "command": "node test/measure/c05.ts feature:transfer, which runs test/devnet/transfer.ts test/devnet/connector.ts",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "166fa34ce8676bea052db5994068b03073b999f7a74b23428c1723cce44b6b06",
+   "log": "test/logs/measure/05-feature-transfer.txt",
+   "sha256": "1be95e6f355e5a9c8735f2cad74152979dd125ac897d75fdc8913177e667b4db",
+   "counts": {
+    "wrong": 0,
+    "row window": 10,
+    "row made": 10,
+    "row written": 10,
+    "row handed": 10,
+    "row landed": 10,
+    "row silent": 10,
+    "row locked": 10,
+    "row elsewhere": 10,
+    "row other": 10,
+    "row gone": 10,
+    "rows": 10,
+    "perRow": 10
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "feature:steps",
+   "command": "node test/measure/c05.ts feature:steps, which runs test/devnet/move.ts",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "60d1cfadafea53556540909ed5f710c56b871c6e9289328517018470fd6d483f",
+   "log": "test/logs/measure/05-feature-steps.txt",
+   "sha256": "7efe257f7bd3e085d4dfe50cd3217198d980953e8fb6eb4f5c25c3dbd2a4f193",
+   "counts": {
+    "rows": 0,
+    "perRow": null,
+    "wrong": 18
+   },
+   "voids": 0,
+   "with": {}
+  }
+ ]
+}

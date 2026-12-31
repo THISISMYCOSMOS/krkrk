@@ -1,0 +1,58 @@
+{
+ "criterion": 2,
+ "runs": [
+  {
+   "run": "added-time",
+   "command": "node test/measure/c02.ts added-time, which runs test/backup-first.browser.ts",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "94ccd245e93f07f5b3775ac3c63decbcbdca48f4474cf30b1cbc51ed7302d56a",
+   "log": "test/logs/measure/02-added-time.txt",
+   "sha256": "03a09ae3c93678a9497a8a1e224306fc91b946f6a8b0982972b95c95a42fe351",
+   "counts": {
+    "on": 30,
+    "off": 30,
+    "medianMs": 277,
+    "p95Ms": 324
+   },
+   "voids": 0,
+   "with": {
+    "places": "store: 140/210 ms; store that answers after 150 ms: 277/324 ms; window: 156/225 ms"
+   }
+  },
+  {
+   "run": "slow-cpu",
+   "command": "node test/measure/c02.ts slow-cpu, which runs test/backup-first.browser.ts",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "94ccd245e93f07f5b3775ac3c63decbcbdca48f4474cf30b1cbc51ed7302d56a",
+   "log": "test/logs/measure/02-slow-cpu.txt",
+   "sha256": "03a09ae3c93678a9497a8a1e224306fc91b946f6a8b0982972b95c95a42fe351",
+   "counts": {
+    "on": 30,
+    "off": 30,
+    "medianMs": 565,
+    "p95Ms": 744
+   },
+   "voids": 0,
+   "with": {
+    "throttle": "4x (CDP Emulation.setCPUThrottlingRate)",
+    "places": "store: 456/744 ms; store that answers after 150 ms: 565/689 ms; window: 545/684 ms"
+   }
+  },
+  {
+   "run": "key-derivation",
+   "command": "node test/measure/c02.ts key-derivation, which runs test/backup-first.browser.ts",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "94ccd245e93f07f5b3775ac3c63decbcbdca48f4474cf30b1cbc51ed7302d56a",
+   "log": "test/logs/measure/02-key-derivation.txt",
+   "sha256": "03a09ae3c93678a9497a8a1e224306fc91b946f6a8b0982972b95c95a42fe351",
+   "counts": {
+    "restores": 1,
+    "perRestore": 1
+   },
+   "voids": 0,
+   "with": {
+    "places": "store: 140/210 ms; store that answers after 150 ms: 277/324 ms; window: 156/225 ms"
+   }
+  }
+ ]
+}

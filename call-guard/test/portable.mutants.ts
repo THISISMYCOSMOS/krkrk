@@ -220,7 +220,7 @@ function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-portable-mutants-'));
   if (REF) {
     const tar = execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test'], { cwd: PKG, maxBuffer: 1 << 30 });
-    execFileSync('tar', ['-x', '--wildcards', '-C', dir, 'src', 'portable', 'vault', 'test/portable.*'], { input: tar });
+    execFileSync('tar', ['-x', '--wildcards', '-C', dir, 'src', 'portable', 'vault', 'test/portable.*', 'test/virtual-clock.ts'], { input: tar });
   } else {
     for (const d of COPIED) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));

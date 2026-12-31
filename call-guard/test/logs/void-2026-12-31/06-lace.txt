@@ -1,0 +1,59 @@
+### call 2026-12-31T21:08:22.015Z commit d70f583 352 s exit 0
+$ node test/lace/real/eight.cjs call 5
+ROUND {"scene":"call","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 43s"]}
+ROUND {"scene":"call","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 113s"]}
+ROUND {"scene":"call","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 41s"]}
+ROUND {"scene":"call","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["ok 79s"]}
+ROUND {"scene":"call","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 29s"]}
+  352.2s call: 5 round(s), 0 wrong, 16 windows of Lace
+
+
+### refuse 2026-12-31T21:14:14.439Z commit d70f583 84 s exit 2 RED 0 of 5 rounds:     at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:33:121 (exit 2)
+$ node test/lace/real/eight.cjs refuse 5
+Error: it went through
+    at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:33:121
+
+
+### locked 2026-12-31T21:15:38.316Z commit d70f583 336 s exit 0
+$ node test/lace/real/eight.cjs locked 5
+ROUND {"scene":"locked","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-locked 22s","ok 31s"]}
+ROUND {"scene":"locked","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-locked 14s","ok 62s"]}
+ROUND {"scene":"locked","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-locked 2s","ok 28s"]}
+ROUND {"scene":"locked","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-locked 7s","ok 28s"]}
+ROUND {"scene":"locked","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-locked 6s","ok 60s"]}
+  336.2s locked: 5 round(s), 0 wrong, 12 windows of Lace
+
+
+### tab 2026-12-31T21:21:14.730Z commit d70f583 163 s exit 1 RED {"scene":"tab","n":2,"lost":1,"twice":0,"silent":0,"falseRefusal":0,"landed":0,"chain":1,"device":1,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"],[\"stored\",\"saved\"]]","already-done saved 0s"]}
+$ node test/lace/real/eight.cjs tab 5
+ROUND {"scene":"tab","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"]]","ok 33s"]}
+ROUND {"scene":"tab","n":2,"lost":1,"twice":0,"silent":0,"falseRefusal":0,"landed":0,"chain":1,"device":1,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"],[\"stored\",\"saved\"]]","already-done saved 0s"]}
+ROUND {"scene":"tab","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"],[\"dropped\",\"did-not-land\"]]","ok 24s"]}
+ROUND {"scene":"tab","n":4,"lost":1,"twice":0,"silent":0,"falseRefusal":0,"landed":0,"chain":2,"device":2,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"],[\"stored\",\"saved\"]]","already-done saved 0s"]}
+ROUND {"scene":"tab","n":5,"lost":1,"twice":0,"silent":0,"falseRefusal":0,"landed":0,"chain":2,"device":2,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"],[\"dropped\",\"did-not-land\"]]","not-sent not-enough-funds 11s"]}
+  163.1s tab: 5 round(s), 3 wrong, 12 windows of Lace
+
+
+### window 2026-12-31T21:23:58.019Z commit d70f583 18 s exit 2 RED 0 of 5 rounds:     at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169 (exit 2)
+$ node test/lace/real/eight.cjs window 5
+Error: deploy: {"ok":false,"status":"not-sent","code":"not-enough-funds","sendAgain":true,"text":"Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+    at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169
+
+
+### two 2026-12-31T21:24:15.630Z commit d70f583 18 s exit 2 RED 0 of 5 rounds:     at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169 (exit 2)
+$ node test/lace/real/eight.cjs two 5
+Error: deploy: {"ok":false,"status":"not-sent","code":"not-enough-funds","sendAgain":true,"text":"Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+    at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169
+
+
+### cut 2026-12-31T21:24:34.018Z commit d70f583 17 s exit 2 RED 0 of 5 rounds:     at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169 (exit 2)
+$ node test/lace/real/eight.cjs cut 5
+Error: deploy: {"ok":false,"status":"not-sent","code":"not-enough-funds","sendAgain":true,"text":"Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+    at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169
+
+
+### newdevice 2026-12-31T21:24:51.505Z commit d70f583 19 s exit 2 RED 0 of 5 rounds:     at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169 (exit 2)
+$ node test/lace/real/eight.cjs newdevice 5
+Error: deploy: {"ok":false,"status":"not-sent","code":"not-enough-funds","sendAgain":true,"text":"Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+    at /home/user/wt/keep/call-guard/test/lace/real/eight.cjs:27:169
+

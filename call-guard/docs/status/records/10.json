@@ -1,0 +1,26 @@
+{
+ "criterion": 10,
+ "runs": [
+  {
+   "run": "acceptance",
+   "command": "새 세션(개발과 이어지지 않은 AI)",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "9c3304c246897ef6172677ea98d8b6d98918e54b75675f46e97359083112dc52",
+   "log": "test/logs/measure/10.txt",
+   "sha256": "e77527af3272ef558aa44959f34e327c703a36433ae5a202c2709e2b36484eeb",
+   "counts": {
+    "scenes": 27,
+    "lost": 0,
+    "twice": 0,
+    "exampleDefects": 0,
+    "deadEnds": 0,
+    "accepted": 1
+   },
+   "voids": 0,
+   "with": {
+    "scenesWrittenBefore": "a9d81d70a4cec16829c529d499b280c7a8625893636146516fecb63b3325ac81"
+   },
+   "list": {}
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+# **accepted** (call-guard 0.2.0, 0511b6c, devnet, real proofs)
+
+State lost **0** · landed twice **0** · defects of examples **0** (of those run, see "Examples") · screens after which one does not know what to do **0**.
+Scenes: **27** (18 written before the install + 9 later). Blocking findings: **A 0, B-basic 0, B-rare 0**. Minor: 3.
+SCENES.md, part above the line (`head -n 30 SCENES.md | sha256sum`): `a9d81d70a4cec16829c529d499b280c7a8625893636146516fecb63b3325ac81`
+
+Read before: package README, START, START-NODE, TRY, BACKUP-STORE, parts of START-DETAILS, type declarations of midnight-js. Not read: src/dist code. Nothing of the closed files was seen.
+
+## How it was measured
+Contract `app/vote.compact`: every vote proves the private key against the ledger and replaces it by a new random one, so a lost state makes the next vote impossible; `votes` is a counter read from the indexer (`app/read.ts`), so a double landing shows. After each scene one more vote was made.
+Stand `app/daemon.mjs`: wallet of seed 0x00…01 (testkit-js connector) in its own process, with proxies to indexer, proof server and store that can be cut and wallet answers that can be broken. The app processes (Node) and pages (Chromium) are the documents' code pasted by `extract.py` between my own `pre`/`post` files. The wallet is the test wallet, not Lace.
+
+## Scenes (want = have, in all)
+| Scene | Result | Log |
+|---|---|---|
+| N1 plain, restart, two calls at once, same job twice | counter exact; the repeated job sent nothing | (screen) |
+| N2 SIGKILL in proving | told "did not send", pressed again: +1 | N235b |
+| N3 SIGKILL after the wallet was asked to submit; restart 40 s later | told saved; same press stopped once; next +1 | N235b |
+| N4 same, restart and press at once | waited 13 s, already-done; next +1 | N456 |
+| N5 SIGKILL between balance and submit | sent new at once, no wait for the ttl | N235b |
+| N6 refusal while balancing | one sentence, again: +1 | N456 |
+| N7 submit error although the node took it | checking, then already-done; +1 only | N78 |
+| N8 new machine with only code + backup folder, request open | taken over, finished; old machine stops, takeOver() works both ways | N78 |
+| N9 cg.deploy killed after submit | same address told, no second contract; join, votes, batch work | N9, N11 |
+| N10 steps killed in step 2, job delivered 4 more times | exactly 1 + 1 landings | N10 |
+| N11 indexer gone 75 s while waiting | ended by itself | N11 |
+| N12 refusal at submit / N13 proof server down / N14 restart with the indexer down | sentence names the cause; exact | N12 |
+| N15, N16 handed to the wallet, never at the node | same transaction sent on, once; also with another vote pressed first | N15 |
+| R 12 random SIGKILLs | 12 of 12 exact, 0 lost, 0 twice, all told on the 2nd press | rounds |
+| B1 first visit, backup first | nothing sent before the backup; then lands | B1-4 |
+| B2 page closed after submit / B3 reload in proving / B4 refusal | exact | B1-4 |
+| B5 whole browser SIGKILLed after submit, new device, code only (backupStore) | state back, open request finished once, next vote taken; the old device does not send until its backup button is pressed, then works | B5-6, B7 |
+| B6 two tabs, same vote at once | one landing, the other tab told so | B5-6 |
+| B7 wallet locked at start and while open | nothing sent, sentence; works once unlocked | B7 |
+| B8 file by hand + code on a new device | stops once (backup-gap), then lands | B8-10 |
+| B9 folder in Chrome | file written, lands | B8-10 |
+| B10 wallet never answers | cancel button after 59.7 s ("1 minute"), then a new press lands | B8-10 |
+
+## Examples, letter by letter
+Run and good: TRY (3 runs + the `dropped` and `offline` variants, output as printed), START-NODE main and job-again, START 30 lines + showCode/ask/saveFile + deploy block, README example (page), BACKUP-STORE client and `examples/backup-store.mjs`, START-DETAILS `batch` (shape, with my circuits), `steps`, `once()` with `compact/once` compiled, `call-guard code`, `doctor`. The START, START-NODE, BACKUP-STORE and TRY blocks of the English documents differ from the Korean ones only in strings and comments (compared, not run apart). tsc strict: clean but for one error caused by my own `any`.
+In the backupStore page the only change to the START code is `backupStore,` in the options, as BACKUP-STORE.md says.
+
+## Minor
+1. START.md:107 and START.en.md:107 say the server example has 52 lines; the file has 53, and BACKUP-STORE.md:37 says 53.
+2. In an app with `backupStore`, before the first backup, the notice says "아직 백업 파일이 없어요 … 백업 파일을 만들어 주세요" although no file is made there (B5-6.log). The button does the right thing.
+3. With the START code, `onBackupNeeded` hands `show` a second value, and the table under it (`show(문장, 확인)`) describes that only as news of a cut request with an "확인" button. Followed literally, the button that prepares the backup is labelled "확인", and each further press before the backup adds the same line again; the line stays after the backup is ready until a request succeeds (B5-6.log, "backup screen").
+
+## Void rounds (not counted)
+- N2, N3, N5, first run: my own contract deployer ran beside them and its wallet event triggered the kill too early. Counters were exact there too. Repeated alone (N235b).
+- B1, three starts: my bundler (two wasm files of one name; a top-level await that never ended), and my script typed the wrong group of the code.
+- B5, two runs: my kill pattern missed the browser; repeated with "alive: 0" checked.
+- Devnet, DUST, disk: none void.
+
+## Limits of this verdict / not run
+- B7 at start: my page keeps the wallet's address, so `startCallGuard` did start with the locked wallet; the `wallet-locked` start error was not seen. N14's kill came after the result had been heard, so it only shows the restart without an indexer.
+- B9 used a real directory handle from the browser's private file system instead of the picker window.
+- Not run: `npm pack` from the repository (README install), `transfer`, private coins to others, `replaceAuthority`, passphrase and the other recipes of START-DETAILS, `strict`, a store on another origin, kill during a restore, Lace, Firefox, Safari, phones.
+- One run per scene, except R.
+
+## Run again
+In `work/app`: `npm install`, `compact compile vote.compact managed/vote`, `node build.mjs src-page/{start,store,readme,deploy}.ts`, `node daemon.mjs &`, `. ./env.sh`, then the `app`/`kapp` calls (Node) or `node b1.cjs`, `b5.cjs`, `b7.cjs`, `b8.cjs` (pages), `node rounds.mjs <address> 12`. node_modules, keys and profiles were removed.
