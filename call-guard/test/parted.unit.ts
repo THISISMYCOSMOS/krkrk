@@ -252,6 +252,12 @@ test('I703 the judge: a question about a request of the backup that landed in pa
   }
   return Promise.resolve();
 });
+test('I882 an old file of a device that had only begun to make a step, while a call of this device for that step is on its way: the file brings nothing, and nobody is asked; a call that went from there is still a side', async () => {
+  const run = (going: any[], done: any[] = []): any => ({ v: 1, name: 's', contractAddress: 'aa', privateStateId: 'me', of: 3, at: 't', told: 0, done, going }), went = (id: string, step = 'a') => ({ id, step, txIds: [`x${id}`], ttl: 1 }), only = (id: string, step = 'a') => ({ id, step });
+  const steps = createSteps({ name: 'n', vault: { scope: {}, checkNetwork: async () => {} }, ctx: { lang: 'en' }, chain: { observe: async () => ({ found: null, time: new Date(0) }) }, ttlMarginMs: 0, entries: async () => [], timing: {}, providers: {} } as any);
+  assert.equal(await steps.keeps(run([went('a')]), run([only('b')])), true); assert.equal(await steps.keeps(run([went('a')]), run([went('b')])), false, 'it went: both can land');
+  assert.equal(await steps.keeps(run([only('a')]), run([only('b')])), false, 'nothing went here either: not said by this rule'); assert.equal(await steps.keeps(run([went('a', 'other')]), run([only('b')])), false, 'another step');
+});
 
 let failed = 0; for (const [name, fn] of tests) if (!process.argv[2] || name.includes(process.argv[2])) try { await fn(); console.log(`ok ${name}`); } catch (e: any) { failed++; console.log(`RED ${name}: ${String(e?.stack ?? e).slice(0, 700)}`); }
 console.log(`parted unit: ${failed ? `${failed} RED` : 'all ok'}`); process.exit(failed ? 1 : 0);

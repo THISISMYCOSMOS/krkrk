@@ -119,7 +119,7 @@ export type StoreFile = {
   /** I256: one write at a place of its own, read back and taken away again. Throws when this store does not keep what it is given. size: a text of that length (I772). */
   tries(size?: number): Promise<void>;
   /** Takes away what is there when it is not another device's. undefined: the app gave no delete(). */
-  drop?(): Promise<true | 'other' | 'gone'>;
+  drop?(/** I880: only what is under this id; 'moved': the device has another one by now, and nothing was taken away. */ of?: string): Promise<true | 'other' | 'gone' | 'moved'>;
 };
 /**
  * One place, for this device. state() asks the store once per page and then goes by the answers to its own writes; again() makes
@@ -187,10 +187,10 @@ export function storeFile(d: StoreFileDeps): StoreFile {
       }
       throw new StoreError('put() said three times that something else is there');
     },
-    ...(del ? { async drop() {
-      const id = (await d.noted()).id!;
+    ...(del ? { async drop(of) {
+      const id = of ?? (await d.noted()).id!;
       for (let i = 0; i < 3; i++) {
-        const now = await look(); if (typeof now === 'string') return now === 'off' ? true : now;
+        const now = await look(); if (of !== undefined && (await d.noted()).id !== of) return 'moved'; if (typeof now === 'string') return now === 'off' ? true : now;
         seen = null; if (now.version === null || await del(id, now.version)) return true;
       }
       throw new StoreError('delete(): what is there changes all the time');

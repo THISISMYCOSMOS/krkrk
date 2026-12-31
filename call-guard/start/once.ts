@@ -7,7 +7,7 @@
 //   - After a failed call the ledger is read again. What the circuit's assert said is never read: only the ledger says "done".
 //   - The whole contract state is read, by address: the indexer never learns which id was asked for.
 import { addressOf } from '../src/core/hash.ts';
-import { InvariantError, RefusedCallLandedError, PendingCallError, CallNotStoredError, NotSentError, wasRefused, type Sdk, type SettleResult } from '../src/browser.ts';
+import { CallCancelledError, InvariantError, RefusedCallLandedError, PendingCallError, CallNotStoredError, NotSentError, wasRefused, type Sdk, type SettleResult } from '../src/browser.ts';
 
 /** What a circuit gives once(): the 32 random bytes this person has on every device, and the name of the request. */
 export interface OnceRequest {
@@ -48,6 +48,8 @@ export async function onceId(contractAddress: string, { secret, name }: OnceRequ
   return r.persistentHash(new r.CompactTypeVector(4, new r.CompactTypeBytes(32)), [pad('call-guard:once:v1'), Uint8Array.from(contractAddress.match(/../g)!, (x) => parseInt(x, 16)), secret, n]);
 }
 
+/** I883: its person pressed "stop" and waits for that to be over: whether another device did it is asked for so long, and no longer. */
+const STOPPED_MS = 5_000;
 /** Is a request that failed here done, by somebody else? */
 type Elsewhere = false | 'sure' | 'unsure';
 interface Call { contractAddress: string; privateStateId?: string; circuitId: string; args?: readonly unknown[]; requestId?: string }
@@ -150,7 +152,7 @@ export function createOnce(d: Deps) {
      * 'unsure': it is done, and whether it was this device that did it could not be told now (I395).
      */
     async elsewhere(c: Call, error: unknown): Promise<Elsewhere> {
-      const w = requestOf(c), by = Math.max(d.guard().until?.(error) ?? Infinity, performance.now() + 1_000) /* (a moment always, for all of it together) */; if (!w) return false;
+      const w = requestOf(c), by = error instanceof CallCancelledError ? performance.now() + STOPPED_MS : Math.max(d.guard().until?.(error) ?? Infinity, performance.now() + 1_000) /* (a moment always, for all of it together) */; if (!w) return false;
       for (let x = error as { name?: unknown; cause?: unknown } | undefined, i = 0; x && typeof x === 'object' && i < 5; x = x.cause as typeof x, i++) { if (x instanceof OnceUsedError) return found(c, by); if (x instanceof OnceConfigError) return false; }
       if (error instanceof InvariantError || error instanceof RefusedCallLandedError) return false;
       let own: string | undefined; // the entry of this request that was handed over, if there is one

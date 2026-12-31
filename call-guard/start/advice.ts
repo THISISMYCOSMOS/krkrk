@@ -829,6 +829,10 @@ export const SAY = {
     ko: '이 기기에서 아직 끝나지 않은 일(보낸 요청이나 다른 탭의 복구)이 있어서 다 복구하지 않았어요. 그 일이 끝나면 다시 복구해 주세요.',
     en: 'Something on this device is not finished yet (a request, or a restore in another tab), so the backup was not fully restored. Please restore it again once that is done.',
   },
+  otherTabBackup: {
+    ko: '그사이 이 앱의 다른 탭에서 백업 설정이 바뀌어서 여기서는 끝까지 하지 않았어요. 다른 탭에서 한 것이 맞으면 그대로 두고, 여기서 누른 것도 필요하면 한 번 더 눌러 주세요.',
+    en: 'The backup was changed in another tab of this app meanwhile, so this was not finished here. If what you did in the other tab is what you want, leave it as it is; if you still need this too, please press again.',
+  },
   refusedLandedFirst: {
     ko: '거절됐다던 앞 요청이 결국 체인에 들어가 이 기기에 저장돼 있어서 복구를 멈췄어요. 그래도 복구하려면 다시 해 주세요.',
     en: 'An earlier request that was said to be refused got onto the chain after all and is saved on this device, so the restore was stopped. Restore again if you still want to.',
