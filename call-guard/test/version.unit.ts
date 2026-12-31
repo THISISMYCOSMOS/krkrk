@@ -9,7 +9,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { JoinResult, StartSession } from '../start/index.ts';
-import { edit, fakeProviders } from './start.fixture.ts';
+import { bare, edit, fakeProviders } from './start.fixture.ts';
 import { minutesLeft } from '../start/sides.ts';
 import { PW, pageLiveness } from './deploy.fixture.ts';
 import { openBox } from '../portable/index.ts';
@@ -27,7 +27,7 @@ const opts = (v: number, seen?: string[]) => (v ? { version: v, migrate: migrate
 /** A page of version v: its circuit takes a state of its own version only. */
 const works = (p: Page, v: number) => { p.f.nextState = (cur: any) => { if (N(cur) !== v) throw new Shape(`the code of version ${v} was given a state of ${N(cur)}`); return { ...cur, votes: cur.votes + 1 }; }; return p; };
 const join = async (p: Page, v: number, seen?: string[]): Promise<JoinResult> => { works(p, v); const j = await p.s.join(SPEC, opts(v, seen) as any); if (j.ok) p.c = j.contract; return j; };
-const said = (j: JoinResult) => (j.ok ? 'ok' : `${j.advice.code} ${textCode(j.advice.text.replace(/\d\d:\d\d/, '{at}').replace(/\d+/, '{min}')) ?? ''}`.trim());
+const said = (j: JoinResult) => (j.ok ? 'ok' : `${j.advice.code} ${textCode(bare(j.advice.text).replace(/\d\d:\d\d/, '{at}').replace(/\d+/, '{min}')) ?? ''}`.trim());
 const okay = async (p: Page, v: number, seen?: string[]) => { const j = await join(p, v, seen); assert.ok(j.ok, `${said(j)} ${(j as any).error} ${(j as any).error?.cause}`); return j.contract; };
 const stored = async (p: Page): Promise<any> => rawVault(p.s.vault).forContract(A).get(ID), number = async (p: Page) => (await rawVault(p.s.vault).meta(A, ID))?.shape ?? 0;
 /** The number says what the state is. */
