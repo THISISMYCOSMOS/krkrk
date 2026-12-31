@@ -674,7 +674,7 @@
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved` | `situations.node.unit.ts` `[n.call.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.call.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.call.p-diff]` |
-| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.call.p-tab]` |
+| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open again` | `situations.node.unit.ts` `[n.call.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.call.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.call.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.call.p-spell]` |
@@ -713,7 +713,7 @@
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved` | `situations.node.unit.ts` `[n.plain.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.plain.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok` | `situations.node.unit.ts` `[n.plain.p-diff]` |
-| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.plain.p-tab]` |
+| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open again` | `situations.node.unit.ts` `[n.plain.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.plain.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.plain.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.plain.p-spell]` |
@@ -752,7 +752,7 @@
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved` | `situations.node.unit.ts` `[n.batch.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.batch.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.batch.p-diff]` |
-| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.batch.p-tab]` |
+| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open again` | `situations.node.unit.ts` `[n.batch.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.batch.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.batch.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > already-done saved > ok > (there: restored)` | `situations.node.unit.ts` `[n.batch.p-spell]` |
@@ -946,7 +946,7 @@
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: nothing) > no file state-missing > (place: backup-ready) > (opened: saved)` | `situations.node.unit.ts` `[n.backup.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-same]` |
-| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-diff]` |
+| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open again > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > file backup-made > (place: backup-ready)` | `situations.node.unit.ts` `[n.backup.p-account]` |
@@ -985,7 +985,7 @@
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: nothing) > backup-other-network > (opened: saved) > (again: restored) > already-done saved` | `situations.node.unit.ts` `[n.restore.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.node.unit.ts` `[n.restore.p-same]` |
-| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-diff]` |
+| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open again > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > restored > previous-call-open > already-done saved` | `situations.node.unit.ts` `[n.restore.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > restored > (it was said to be saved)` | `situations.node.unit.ts` `[n.restore.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > restored > already-done saved` | `situations.node.unit.ts` `[n.restore.p-account]` |
@@ -1063,7 +1063,7 @@
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: nothing) > (nothing) > (opened: saved)` | `situations.node.unit.ts` `[n.recover.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > (app-outdated)` | `situations.node.unit.ts` `[n.recover.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > (saved)` | `situations.node.unit.ts` `[n.recover.p-same]` |
-| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > (checking)` | `situations.node.unit.ts` `[n.recover.p-diff]` |
+| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open again > (checking)` | `situations.node.unit.ts` `[n.recover.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > (saved, checking)` | `situations.node.unit.ts` `[n.recover.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (saved)` | `situations.node.unit.ts` `[n.recover.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > (opened as the other account: other-account) > (saved)` | `situations.node.unit.ts` `[n.recover.p-account]` |
@@ -1102,7 +1102,7 @@
 | 체인: 다른 망, 새로 만든 망 | 지킴 | `(start: store-other-network) > (opened: nothing) > (opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.c-other]` |
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `needs-person app-outdated > (the value is there)` | `situations.node.unit.ts` `[n.result.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-same]` |
-| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open > (the value is there)` | `situations.node.unit.ts` `[n.result.p-diff]` |
+| 사람: 다른 요청 | 지킴 | `waiting checking > waiting previous-call-open again > (the value is there)` | `situations.node.unit.ts` `[n.result.p-diff]` |
 | 사람: 두 번째 탭이나 프로세스 | 지킴 | `(opened: saved) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > (the value is there)` | `situations.node.unit.ts` `[n.result.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `waiting checking > (the value is there)` | `situations.node.unit.ts` `[n.result.p-account]` |
@@ -1142,7 +1142,7 @@
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `(row: not-sent-yet) > not-sent app-outdated > ok` | `situations.node.unit.ts` `[n.cancel.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-same]` |
 | 사람: 다른 요청 | 지킴 | `(row: not-sent-yet) > ok > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-diff]` |
-| 사람: 두 번째 탭이나 프로세스 | 지킴 | `(row: not-sent-yet) > waiting previous-call-open > ok > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-tab]` |
+| 사람: 두 번째 탭이나 프로세스 | 지킴 | `(row: not-sent-yet) > waiting previous-call-open again > ok > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(row: not-sent-yet) > ok` | `situations.node.unit.ts` `[n.cancel.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(row: not-sent-yet) > not-sent cancelled again > ok` | `situations.node.unit.ts` `[n.cancel.p-spell]` |
@@ -1181,7 +1181,7 @@
 | 체인: SDK나 네트워크가 새 판 | 지킴 | `not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved` | `situations.node.unit.ts` `[n.docs.c-new]` |
 | 사람: 같은 요청 다시 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.docs.p-same]` |
 | 사람: 다른 요청 | 지킴 | `ok > waiting previous-call-open > ok` | `situations.node.unit.ts` `[n.docs.p-diff]` |
-| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open` | `situations.node.unit.ts` `[n.docs.p-tab]` |
+| 사람: 두 번째 탭이나 프로세스 | 지킴 | `ok > waiting previous-call-open again` | `situations.node.unit.ts` `[n.docs.p-tab]` |
 | 사람: 다른 기기 | 지킴 | `(there: restored) > already-done saved > (opened: saved) > already-done saved` | `situations.node.unit.ts` `[n.docs.p-device]` |
 | 사람: 계정 바꿈 | 지킴 | `not-sent other-account again > not-sent other-account again > ok` | `situations.node.unit.ts` `[n.docs.p-account]` |
 | 사람: 계정 표기가 바뀜 | 지킴 | `(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved` | `situations.node.unit.ts` `[n.docs.p-spell]` |

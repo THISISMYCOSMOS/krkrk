@@ -9,6 +9,7 @@ import { startCallGuard, type StartEnvironment, type StartSession, type JoinSpec
 import { drawCode, labelOf, readCode } from '../start/code.ts';
 import { sayOfReport } from '../start/backup.ts';
 import { ADVICE_CODES, inMinutes, NOTE, SAY, textOf, type Advice, type AdviceCode, type Lang } from '../start/advice.ts';
+import { PROGRAM } from '../start/program.ts';
 import { MemoryJournalStore, keyOf } from '../src/browser.ts';
 import { nodeLiveness } from '../src/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
@@ -352,8 +353,8 @@ let fileMid: File; const B = device(io, 'B');
   for (const [want, rows, applied] of table) assert.equal(say(rows, applied), want);
   for (const [fate, want] of [['landed', 'backup-parted'], ['open', 'backup-older olderCall'], ['gone', 'backup-older']] as const) { const s = sayOfReport({ rows: [row('older', { carriedHash: 'h', device: { stateHash: 'x' } })], applied: 'all' }, () => false, () => fate); assert.equal([s.code, ...(s.what ? [s.what] : [])].join(' '), want); assert.equal(s.ok, fate === 'gone'); } // I272
   for (const [why, want] of Object.entries({ file: 'backup-unreadable', contents: 'backup-unreadable', password: 'backup-code-other', account: 'backup-other-account', network: 'backup-other-network', restarted: 'backup-other-network' })) assert.equal(sayOfReport({ rows: [{ verdict: 'foreign', changed: false, detail: '', why }] as any, applied: 'none' }).code, want);
-  for (const lang of ['ko', 'en'] as const) for (const t of [...ADVICE_CODES.map((c) => textOf(c, lang)), ...Object.values(SAY).map((x) => x[lang]), ...Object.values(NOTE).map((x) => x[lang])]) {
-    assert.ok(!t.includes('\n') && t.length > 10); assert.ok(!/you are backed up|is backed up|safely saved|백업됐어요|백업되었|안전하게 저장/.test(t), `honest wording: ${t}`);
+  for (const lang of ['ko', 'en'] as const) for (const t of [...ADVICE_CODES.map((c) => textOf(c, lang)), ...Object.values(SAY).map((x) => x[lang]), ...Object.values(NOTE).map((x) => x[lang]), ...Object.values(PROGRAM).flatMap((x) => (x ? [x[lang]] : []))]) {
+    assert.ok(!t.includes('\n') && t.length > 10); assert.ok(!/you are backed up|is backed up|safely saved|백업됐|백업되었|안전하게 저장/.test(t), `honest wording: ${t}`);
   }
   const ko = await device(memoryWorld()).open({}, {}, { lang: 'ko' }); await newcomer(ko); assert.equal(made(await ko.makeBackup()).advice.text, textOf('backup-made', 'ko')); ko.stop();
   ok(`I53: ${table.length} report shapes and 6 whole-file reasons -> one recommendation, the worst row first; no text says that the person is backed up`);

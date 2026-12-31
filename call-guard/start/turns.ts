@@ -13,8 +13,8 @@ export function turnLine(d: { limitMs: number; closed: () => boolean }) {
       let line = lines.get(at); if (!line) lines.set(at, (line = []));
       let me = line.find((x) => x.id === id); if (me) me.n++; else line.push((me = { id, n: 1 }));
       const its = me, all = line, leave = () => { if (--its.n) return; all.splice(all.indexOf(its), 1); if (all.length) all[0].since ??= performance.now(); else if (lines.get(at) === all) lines.delete(at); wake(); };
-      for (;;) {
-        if (d.closed()) { leave(); throw new Error('the session was closed while this request waited for the ones before it'); }
+      for (let waited = false; ; waited = true) {
+        if (d.closed()) { if (!waited) return leave; /* I820: pressed after the close: there is no line any more, and the guard says how it stands, as in a browser */ leave(); throw new Error('the session was closed while this request waited for the ones before it'); }
         if (all[0] === its) { its.since ??= performance.now(); return leave; }
         const left = all[0].since! + d.limitMs - performance.now(); if (left <= 0) return leave;
         await nap(left + 1);

@@ -20,12 +20,12 @@ export const PROGRAM: Program = {
     en: 'The backup store could not be reached, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you set before. To try the store again, or to save a new backup file, call cg.setUpBackup() again.',
   },
   storeSmall: {
-    ko: '지금 데이터는 저장소에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 저장소가 그만한 크기를 받지 않았어요. 저장소의 크기 한도를 늘리거나, backupDir로 폴더를 주고 다시 켜세요. 백업 없이 보내려면 cg.continueWithout()을 부르세요.',
-    en: 'The data as it is now is backed up in the store. But a request needs a larger backup, and the store did not take one of that size. Raise the size limit of the store, or start again with a folder as backupDir. To send without a backup, call cg.continueWithout().',
+    ko: '저장소에 지금 데이터의 백업은 넣었어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 저장소가 그만한 크기를 받지 않았어요. 저장소의 크기 한도를 늘리거나, backupDir로 폴더를 주고 다시 켜세요. 백업 없이 보내려면 cg.continueWithout()을 부르세요.',
+    en: 'A backup of the data as it is now is in the store. But a request needs a larger backup, and the store did not take one of that size. Raise the size limit of the store, or start again with a folder as backupDir. To send without a backup, call cg.continueWithout().',
   },
   folderSmall: {
-    ko: '지금 데이터는 폴더에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 그만한 크기가 들어가지 않았어요. backupDir의 디스크에 자리를 만들고 요청을 다시 부르세요. 백업 없이 보내려면 cg.continueWithout()을 부르세요.',
-    en: 'The data as it is now is backed up in the folder. But a request needs a larger backup, and one of that size could not be saved there. Make room on the disk of backupDir and make the request again. To send without a backup, call cg.continueWithout().',
+    ko: '폴더에 지금 데이터의 백업은 넣었어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 그만한 크기가 들어가지 않았어요. backupDir의 디스크에 자리를 만들고 요청을 다시 부르세요. 백업 없이 보내려면 cg.continueWithout()을 부르세요.',
+    en: 'A backup of the data as it is now is in the folder. But a request needs a larger backup, and one of that size could not be saved there. Make room on the disk of backupDir and make the request again. To send without a backup, call cg.continueWithout().',
   },
   otherDevice: {
     ko: '다른 컴퓨터에서 이어 쓰고 있어서 여기서는 보내지 않아요. 여기서 이어 쓰려면 cg.takeOver()를 한 번 부르세요. 그 뒤로는 다른 쪽이 멈춰요.',

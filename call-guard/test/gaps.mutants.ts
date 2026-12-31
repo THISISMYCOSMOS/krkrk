@@ -394,6 +394,10 @@ const MUTATIONS: Mutation[] = [
   one('CD9', 'I761', '닫힌 뒤에도 줄에 서 있던 요청이 나감', ['test/turns.unit.ts I761'], 'start/turns.ts', "if (d.closed()) {", "if (false) {"),
   one('CD10', 'I761', '같은 요청이 자리를 함께 쓰지 않음', ['test/turns.unit.ts I761'], 'start/turns.ts', "let me = line.find((x) => x.id === id);", "let me = line.find((x) => false);"),
   one('CD11', 'I761', '아직 모르는 앞 요청 뒤의 다른 요청을 다시 불러도 된다고 말하지 않음', ['test/turns.unit.ts I761'], S, "error.settled?.sameRequest === false) said.sendAgain = true;", "error.settled?.sameRequest === false) said.sendAgain = false;"),
+  // I820, I821 (docs/fixes/e2.md)
+  one('EB1', 'I820', '닫은 세션에서 부른 요청이 몇 번을 다시 불러도 안 나감', ['test/turns.unit.ts I820'], 'start/turns.ts', "if (!waited) return leave;", ""),
+  one('EB2', 'I821', '저장소에 백업을 넣은 것을 "백업됐어요"라고 함', ['test/start.backup.ts'], 'start/advice.ts', "앱의 저장소에 지금 데이터의 백업은 넣었어요.", "지금 데이터는 앱의 저장소에 백업됐어요."),
+  one('EB3', 'I821', '프로그램에게 데이터가 백업됐다고 함 (영어)', ['test/start.backup.ts'], 'start/program.ts', "A backup of the data as it is now is in the store.", "The data as it is now is backed up in the store."),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I750-I752 (docs/fixes/c3.md)
   one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),
