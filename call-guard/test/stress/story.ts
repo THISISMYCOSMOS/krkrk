@@ -157,7 +157,7 @@ export class Teller {
     if (tab.dead) return false; if (tab.s) return true;
     return tab.opening ??= (async () => {
       for (let i = 0; i < 4 && !tab.dead; i++) {
-        try { const s = await this.ask(tab, 'start', () => this.w.open(tab), 180_000); if (!s) return false; tab.s = s; this.w.say(`${T(tab)} is open${s.recovered.length ? `: ${s.recovered.map((r) => r.advice.code).join()}` : ''}`); this.heard(tab, s.recovered); await this.halfway(tab); return true; }
+        try { const s = await this.ask(tab, 'start', () => this.w.open(tab), 180_000); if (!s) return false; tab.s = s; const rows = here.run({ tab }, () => s.recovered); /* (read in the page, by the clock of its device: reading it is what tells them, I731) */ this.w.say(`${T(tab)} is open${rows.length ? `: ${rows.map((r) => r.advice.code).join()}` : ''}`); this.heard(tab, rows); await this.halfway(tab); return true; }
         catch (e: any) { if (!e.advice) throw e; if (e.advice.code === 'wallet-locked') tab.lost = true; await wait(5_000); }
       }
       tab.opening = undefined; tab.kill(); return false;
@@ -375,7 +375,7 @@ export class Teller {
       case 'without': { this.without.add(who); for (let i = 0; i < 2; i++) { const a = await this.ask(tab, 'continueWithout', () => s.continueWithout()); if (a) this.said(tab, 'continueWithout', a); } return; }
       case 'stopKeeping': { this.without.add(who); const a = await this.ask(tab, 'stopKeepingBackup', () => s.stopKeepingBackup()); if (a) this.said(tab, 'stopKeepingBackup', a); return; }
       case 'forget': { if (who.place !== 'store') return; this.without.add(who); const a = await this.ask(tab, 'forgetBackup', () => s.forgetBackup()); if (a) this.said(tab, 'forgetBackup', a); return; }
-      case 'ack': for (const r of [...s.recovered, ...tab.rows]) if (r.acknowledge) { const xs = r.outcome; w.say(`${T(tab)} says OK to ${r.advice.code} (${xs})`); await this.ask(tab, 'OK', () => r.acknowledge!()); } return;
+      case 'ack': for (const r of [...here.run({ tab }, () => s.recovered), ...tab.rows]) if (r.acknowledge) { const xs = r.outcome; w.say(`${T(tab)} says OK to ${r.advice.code} (${xs})`); await this.ask(tab, 'OK', () => r.acknowledge!()); } return;
       case 'cancel': await this.stop(tab); return;
       case 'bring': { // I750: the app brings in an official export of data and of a signing key that this device never had. What got into the store is named by whoever asks for all of it, or no backup has it (only stories by hand have this)
         const at = 'e5'.repeat(32), PW_ = 'Bring-In-Pw-2026!x', data = { shape: 0, secret: 'brought', log: [], amount: '', note: '' }, key = { tag: 'schnorr', value: '5e'.repeat(32) };
