@@ -66,6 +66,18 @@ if (!only || only === 'I731') {
     }
     return said.apply(this, a); }; const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I730, I731: what is not so is seen, and what is so passes');
 }
+// F898: a backup in which one contract has nothing left but what a request emptied: the payment in it is found, and one that is not in it is still seen
+if (!only || only.startsWith('F898')) {
+  const teller: any = new Teller(FOUND.F898), { envelope } = teller; let asked = 0; teller.envelope = function (tab: any, x: any) { envelope.call(this, tab, x); if (x.kind === 'pay') { asked++; envelope.call(this, tab, { ...x, id: 'cd'.repeat(32) }); } };
+  const r = await teller.run(); if (asked !== 1 || r.bad.length !== 1 || !/\(cdcdcd\) went to the wallet, and no backup/.test(r.bad[0])) { bad++; console.log(`RED F898 one that no backup holds is seen, and the other is not red: ${asked} ${r.bad}`); } else console.log('ok F898: in the backup it is let pass; one that is not there is seen');
+}
+// F899: "an earlier request is still being checked" after a press that was stopped is true while another tab has the lock and looks up a request of its own; with nobody there it is still false
+if (!only || only.startsWith('F899')) {
+  const teller: any = new Teller(FOUND.F899), { check } = teller; let asked = 0; teller.check = function (tab: any, x: any, P: any, r: any, had: any) {
+    if (P.met && x.stopped && r.advice?.code === 'previous-call-open') { asked++; const { w } = teller, n = w.bad.length, { length } = w.log, was = x.stopped, said = x.said.length; check.call(this, tab, x, { ...P, met: undefined }, r, had); w.log.length = length; x.stopped = was; x.said.length = said; if (!w.bad.splice(n).some((b: string) => /it was stopped before, nothing else is on its way/.test(b))) { bad++; console.log('RED F899 nobody has the lock, and it passes'); } }
+    return check.call(this, tab, x, P, r, had);
+  }; const r = await teller.run(); if (r.bad.length || !asked) { bad++; console.log(`RED F899 ${asked} ${r.bad}`); } else console.log('ok F899: with the other tab at it it is let pass; without, it is seen');
+}
 // I711, I740, I741: a request that was cut off before this device handed it over. "This device did not send it" is true also when another device sends it on from the backup; it is false when this one gave it to the wallet.
 // The old words, "it did not get onto the chain" and "nothing went to the recipient", are false as soon as another device has sent it
 const GONE = 'This request did not get onto the chain, so it is fine to try again.';

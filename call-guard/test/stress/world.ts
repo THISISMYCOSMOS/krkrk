@@ -21,7 +21,7 @@ import { onlyBalances } from '../../src/providers.ts';
 
 export { hex32 };
 // ---------------------------------------------------------------- the time, for each device its own
-export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number; /** When this press gave something to the wallet: its own, or once more what was on its way before. */ handed: number[] }
+export interface Press { n: number; wish: string; feature: string; tab: Tab; at: number; txs: Tx[]; built: number; /** When this press gave something to the wallet: its own, or once more what was on its way before. */ handed: number[]; /** Another tab had the lock of a private state that this press asked for, and had taken it only a moment before (F899). */ met?: true }
 export const here = at as AsyncLocalStorage<{ tab?: Tab; press?: Press; idb?: any }>;
 const Real = globalThis.Date, off = () => here.getStore()?.tab?.box.clock ?? 0;
 globalThis.Date = new Proxy(Real, { construct: (D, a, to) => (a.length ? Reflect.construct(D, a, to === globalThis.Date ? D : to) : new Real(Real.now() + off())), apply: () => new Real(Real.now() + off()).toString(), get: (D, k) => (k === 'now' ? () => Real.now() + off() : Reflect.get(D, k)) });
@@ -49,7 +49,7 @@ const quota = () => Object.assign(new Error('the disk is full'), { name: 'QuotaE
 
 /** navigator.locks of one browser: what a dead tab had is free at once. */
 export class LockTable {
-  names = new Map<string, { tab: Tab; mode: string; lose: (e: Error) => void }[]>(); queue: { tab: Tab; name: string; mode: string; go: () => void }[] = [];
+  names = new Map<string, { tab: Tab; mode: string; since: number; lose: (e: Error) => void }[]>(); queue: { tab: Tab; name: string; mode: string; go: () => void }[] = [];
   private fits(name: string, mode: string) { const h = this.names.get(name) ?? []; return !h.length || (mode === 'shared' && h.every((x) => x.mode === 'shared')); }
   private pump() { const shut = new Set<string>(); for (const q of [...this.queue]) { if (shut.has(q.name) || !this.fits(q.name, q.mode)) { shut.add(q.name); continue; } this.queue.splice(this.queue.indexOf(q), 1); q.go(); if (q.mode === 'exclusive') shut.add(q.name); } }
   gone(tab: Tab) { for (const [n, h] of this.names) { const left = h.filter((x) => x.tab !== tab); if (left.length) this.names.set(n, left); else this.names.delete(n); } this.queue = this.queue.filter((q) => q.tab !== tab); this.pump(); }
@@ -57,10 +57,10 @@ export class LockTable {
     const locks: LockManagerLike = {
       request: async (name: string, o: any, cb: any): Promise<any> => {
         if (here.getStore()?.tab !== tab) return here.run({ tab }, () => (locks as any).request(name, o, cb)); // (the story read an answer, and the page goes on from there: it is that page's work)
-        if (tab.dead) return never(); const mode = o.mode ?? 'exclusive'; let lose!: (e: Error) => void; const lost = new Promise<never>((_, no) => { lose = no; }); lost.catch(() => {}); const me = { tab, mode, lose };
-        const take = () => { this.names.set(name, [...this.names.get(name) ?? [], me]); };
+        if (tab.dead) return never(); const mode = o.mode ?? 'exclusive'; let lose!: (e: Error) => void; const lost = new Promise<never>((_, no) => { lose = no; }); lost.catch(() => {}); const me = { tab, mode, since: 0, lose };
+        const take = () => { me.since = now(); this.names.set(name, [...this.names.get(name) ?? [], me]); };
         if (o.steal) { for (const x of this.names.get(name) ?? []) x.lose(Object.assign(new Error('The lock was stolen by another request.'), { name: 'AbortError' })); this.names.delete(name); take(); }
-        else if (o.ifAvailable) { if (this.queue.some((q) => q.name === name) || !this.fits(name, mode)) return cb(null); take(); }
+        else if (o.ifAvailable) { if (this.queue.some((q) => q.name === name) || !this.fits(name, mode)) { const press = here.getStore()?.press; if (press && /^call-guard:/.test(name) && (this.names.get(name) ?? []).some((x) => x.tab !== tab && now() - x.since < 30_000)) press.met = true; return cb(null); } take(); }
         else await new Promise<void>((r) => { this.queue.push({ tab, name, mode, go: () => { take(); r(); } }); this.pump(); });
         if (tab.dead) return never();
         try { return await Promise.race([cb({ name, mode }), lost]); } finally { if (!tab.dead) { const h = (this.names.get(name) ?? []).filter((x) => x !== me); if (h.length) this.names.set(name, h); else this.names.delete(name); this.pump(); } }
