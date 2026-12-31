@@ -49,6 +49,8 @@ export interface VaultPort {
    */
   meta(slot: Slot): Promise<(PortMeta & { key?: string }) | null>;
   read(slot: Slot): Promise<unknown>;
+  /** @internal I850: only of a port that answers meta() and read() from what it remembers: the keys it answered so since it was asked last whose value was written by now. From here on they come from the vault itself. */
+  moved?(): Promise<string[]>;
   /** Throws PortRaceError (nothing written) when (generation, H(S)) is not `expect` under the key lock. */
   importRecord(slot: Slot, state: unknown, point: PortMeta, expect: Expect | null, mode: 'copy' | 'rollback'): Promise<void>;
   /** I242: makes room for a backup of a value that is damaged on this device. */

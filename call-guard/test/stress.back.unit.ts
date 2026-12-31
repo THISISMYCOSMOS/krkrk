@@ -1,4 +1,4 @@
-// What test/stress/chaos.ts found around the backup, each as short as it gets (INVARIANTS I367-I371). The stories themselves: test/stress/found.json.
+// What test/stress/chaos.ts found around the backup, each as short as it gets (INVARIANTS I367-I371, I850, I851). The stories themselves: test/stress/found.json.
 // node test/stress.back.unit.ts [part of a name]: only those.
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
@@ -6,7 +6,8 @@ import { createCallGuard, MemoryJournalStore, keyOf, stateHash } from '../src/in
 import type { Recovery } from '../start/index.ts';
 import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
 import { pay, PayDevice, Together } from './together.fixture.ts';
-import { Device, Person, QUICK, SPEC, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
+import { openBox } from '../portable/index.ts';
+import { Device, Person, QUICK, SPEC, SPEC2, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
@@ -115,6 +116,34 @@ test('I371 contracts that were joined cost the later presses nothing', async () 
   const w = new Together(); let opened = 0; const s: any = await w.open(w.d, { more: { levelFactory: () => { opened++; return w.d.level; } } as any }); await w.p.ready(s, { with: 'store' }); const c = await fresh(s);
   const cost = async (n: string) => { const l: number[] = []; for (let i = 0; i < 3; i++) { await wait(400); opened = 0; assert.equal(said(await c.reveal(`${n}${i}`)), 'ok'); l.push(opened); } return Math.min(...l); };
   const few = await cost('a'); for (let i = 0; i < 8; i++) assert.ok((await s.joinAsNew({ ...SPEC, contractAddress: (0xd00 + i).toString(16).padStart(64, '0') }, { votes: 0 })).ok); const many = await cost('b'); assert.ok(many <= few + 8, `the store is opened ${many} times for a press beside 8 other contracts, ${few} beside none`); s.stop();
+});
+
+/** Two tabs of one device; tab 1 makes a backup, and between two of its reads (at) a request of tab 2 lands, is saved and is told. */
+const crossed = async (which: 'hand' | 'auto', at: 'list' | 'journal', twice = false) => {
+  const { io, p, d } = world(), hand = which === 'hand', o: any = hand ? { store: false, opts: { backup: 'remind' } } : {}; let v: any; const a = await p.open(d, { ...o, more: { store: (x: any) => (v = x) } as any }), b = await p.open(d, o);
+  let code = hand ? '' : await p.ready(a); const ca = await fresh(a), cb = await fresh(b, SPEC2); assert.equal(said(await cb.vote('w')), 'ok'); assert.equal(said(await ca.vote('0')), 'ok'); await wait(1_500);
+  edit(io, (w) => { w.landOnSubmit = false; }); const r = cb.vote('y'); await until('with the node', () => Object.keys(io.read().mempool).length === 1); await wait(30);
+  const f0 = await a.makeBackup(); assert.ok(f0.ok); if (!f0.ok) throw 0; code ||= f0.code; await wait(30);
+  let hit = 0; const inExport = () => /exportBackup/.test(new Error().stack ?? ''), lands = async () => { if (++hit === 1) { block(io); assert.equal(said(await r), 'ok'); if (twice) await v.held(); /* (as the notice does: tab 1 remembers the new one) */ } else { edit(io, (w) => { w.landOnSubmit = true; }); assert.equal(said(await cb.vote('z')), 'ok'); } };
+  const list = v.list, known = v.known, get = d.journal.get.bind(d.journal); let armed = false;
+  v.list = async () => { const l = await list(); if (at === 'list' && armed && !hit && inExport()) await lands(); return l; };
+  if (twice) v.known = async () => { if (armed && !hit && inExport()) await lands(); return known(); }; // (the first of the two: when all was read, and the page looks whether it still stands)
+  d.journal.get = async (k: string) => { if (at === 'journal' && armed && hit === (twice ? 1 : 0) && inExport() && k === v.keyOf_) await lands(); return get(k); }; v.keyOf_ = keyOf(SPEC2.contractAddress, SPEC2.privateStateId!, v.scope);
+  let text = ''; armed = true;
+  if (hand) { const f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; assert.equal(f.advice.code, 'backup-made'); text = await f.file.text(); }
+  else { edit(io, (w) => { w.landOnSubmit = true; }); const put = d.journal.put.bind(d.journal); d.journal.put = async (e: any) => { const x = await put(e); if (e.phase === 'submitting' && e.contractAddress === SPEC.contractAddress) text ||= p.shelf.text; return x; }; assert.equal(said(await ca.vote('1')), 'ok'); d.journal.put = put; }
+  armed = false; assert.equal(hit, twice ? 2 : 1, 'the moment did not come'); assert.ok(text); v.list = list; v.known = known; d.journal.get = get; const { payload } = await openBox(text, code), votes = (await state(b, SPEC2)).votes; a.stop(); b.stop(); assert.equal(votes, twice ? 3 : 2);
+  const c = await p.open(new Device(io), o); if (!hand) for (const x of p.shelf.data.values()) x.text = text; assert.ok((await c.restoreBackup(hand ? new Blob([text]) as any : null, code)).ok); await wait(2_000);
+  assert.equal((await state(c, SPEC2))?.votes, votes, `the backup has the state from before the request, and ${payload.journal.length} requests`); c.stop();
+};
+for (const which of ['hand', 'auto'] as const) for (const at of ['list', 'journal'] as const) test(`I850 a request of another tab lands and is told while this one makes a backup (${which}, at its read of the ${at}): it is in the file, as a state or as a request`, () => crossed(which, at));
+test('I850 another request of that tab lands and is told while the same key is read once more: that one is in the file, too', () => crossed('hand', 'journal', true));
+test('I851 a deployment of another tab lands and is told while this one makes a backup: the first state of the contract is in the file', async () => {
+  const { io, p, d } = world(), o: any = { store: false, opts: { backup: 'remind' } }; let v: any; const a = await p.open(d, { ...o, more: { store: (x: any) => (v = x) } as any }), b = await p.open(d, o); assert.equal(said(await (await fresh(a)).vote('0')), 'ok');
+  edit(io, (w) => { w.landOnSubmit = false; }); const r = b.deploy(DEPLOY); await until('with the node', () => Object.keys(io.read().mempool).length === 1); await wait(30); let hit = 0, at = '';
+  const list = v.list; v.list = async () => { const l = await list(); if (!hit && /exportBackup/.test(new Error().stack ?? '')) { hit++; block(io); const x: any = await r; assert.ok(x.ok); at = x.contractAddress; await until('told', async () => !(await d.deploys.list()).entries.length); } return l; };
+  const f = await a.makeBackup(); assert.ok(f.ok); if (!f.ok) throw 0; assert.equal(hit, 1); const { payload } = await openBox(await f.file.text(), f.code); a.stop(); b.stop();
+  assert.ok(payload.contracts.some((c) => c.contractAddress === at) || payload.deployments?.some((e) => e.contractAddress === at), 'neither the state nor the deployment');
 });
 
 const only = process.argv[2]; let bad = 0;

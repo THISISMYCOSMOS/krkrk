@@ -18,7 +18,7 @@
 // other: the file name carries four characters that go with the code (labelOf), which say nothing about the account. It is never derived from the device secret (a file must open without this device), and never in an error,
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
-import { pick as metaOf } from '../portable/vault-port.ts';
+import { pick as metaOf, type Slot } from '../portable/vault-port.ts';
 import { bringBack, onlyEnded, onlyRemoved } from './removed.ts';
 import { keyOf, lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
@@ -254,8 +254,13 @@ export function createBackups(d: BackupDeps) {
   const port = fromVault(vault);
   /** For one envelope: what this page has read and nobody wrote since is not read again for each of them (I371). */
   const quick = async (): Promise<typeof port> => {
-    const its = await vault.known(), of = (slot: Parameters<typeof port.meta>[0]) => its(slot.contractAddress, slot.kind === 'state' ? slot.privateStateId : undefined);
-    return { ...port, get vaultId() { return port.vaultId; }, get scope() { return port.scope; }, meta: async (slot) => { const x = of(slot); return x ? metaOf(slot.kind === 'state' ? { ...x.meta, key: slot.key } : x.meta, slot.kind === 'state') : port.meta(slot); }, read: async (slot) => { const x = of(slot); return x ? x.state : port.read(slot); } };
+    let its = await vault.known(); const said = new Map<string, { slot: Slot; was: string }>(), late = new Set<string>();
+    const of = (slot: Slot) => (late.has(slot.key) ? null : its(slot.contractAddress, slot.kind === 'state' ? slot.privateStateId : undefined)), point = (x: ReturnType<typeof its>) => (x ? `${x.meta.lineage} ${x.meta.generation} ${x.meta.stateHash}` : '');
+    return { ...port, get vaultId() { return port.vaultId; }, get scope() { return port.scope; },
+      meta: async (slot) => { const x = of(slot); if (!x) { said.delete(slot.key); return port.meta(slot); } said.set(slot.key, { slot, was: point(x) }); return metaOf(slot.kind === 'state' ? { ...x.meta, key: slot.key } : x.meta, slot.kind === 'state'); },
+      read: async (slot) => { const x = of(slot); return x ? x.state : port.read(slot); },
+      // I850: what is known is as of one moment, and the journal is read after it. One look at the count of writes says which of the answers are not what stands there now
+      moved: async () => { its = await vault.known(); const out = [...said].filter(([, { slot, was }]) => point(of(slot)) !== was).map(([k]) => k); said.clear(); for (const k of out) late.add(k); return out; } };
   };
   // Calls hold it shared for as long as they run; a restore takes it alone, or not at all. So no call is built on a state
   // that is being replaced, in any tab. (Outside it, portable still compares before it writes.)

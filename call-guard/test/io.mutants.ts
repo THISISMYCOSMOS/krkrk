@@ -28,6 +28,11 @@ const C = 'src/inflight.ts', L = 'src/lock/lockfile.ts', V = 'vault/vault.ts', B
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
+  one('GA1', 'I850', 'stress.back.unit I850', '백업이 기억한 값이 일지보다 옛것인지 다시 보지 않음', B, "point(of(slot)) !== was", 'false'),
+  one('GA2', 'I850', 'stress.back.unit I850', '다시 읽을 때도 기억한 값을 씀', B, 'for (const k of out) late.add(k);', ''),
+  one('GA3', 'I850', 'stress.back.unit I850', '바뀐 자리를 다시 담지 않음', 'portable/export.ts', 'await take(targets.filter((t) => late.has(t.key)', 'await take(targets.filter((t) => false && late.has(t.key)'),
+  { id: 'GA4', rule: 'I851', name: '배포 기록보다 먼저 저장된 것의 목록을 읽음', tests: ['test/stress.back.unit.ts I851'], patches: [{ file: 'portable/export.ts', from: "  const skipped: ExportResult['skipped'] = [];", to: "  const skipped: ExportResult['skipped'] = [], early = await vault.list();" }, { file: 'portable/export.ts', from: 'const l = await vault.list();', to: 'const l = early;' }] },
+  one('GA5', 'I371', 'stress.back.unit I371', '백업마다 모든 값을 다시 읽음', B, "point(of(slot)) !== was", 'true'),
   one('SB2', 'I368', 'stress.back.unit I368', '파일을 다시 복구하면 저장소에 대한 물음을 잊음', B, "if (r.ok && asked_?.what === 'store') toldParted ??= asked_;", ''),
   one('SB3', 'I369', 'stress.back.unit I369', '확인을 기다리는 요청에도 시각을 말함', B, "if (when) Object.assign(s, { what: 'restoreAsks', when });", ''),
   one('SB4', 'I370', 'stress.back.unit I370', '파일을 기다리는 요청과 백업 단추가 서로 기다림', B, "if (atHand) { for (const f of [...atHand.ends]) f('no');", "if (atHand) {"),

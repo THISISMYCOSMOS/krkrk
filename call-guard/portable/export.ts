@@ -127,22 +127,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   if (away && !rec) throw new BackupExportError('the vault was made on another network that it never read: open it with its own networkId first');
   const network: NetworkIdentity = away ? rec! : here;
 
-  // targets
   const skipped: ExportResult['skipped'] = [];
-  let targets: Array<{ contractAddress: string; privateStateId: string; key: string; chosen: boolean }>;
-  if (o.keys) {
-    targets = o.keys.map((k) => {
-      const a = typeof k?.contractAddress === 'string' ? addressOf(k.contractAddress).toLowerCase() : '';
-      if (!ADDRESS.test(a) || typeof k.privateStateId !== 'string' || !k.privateStateId) throw new BackupExportError('a chosen key is not { contractAddress, privateStateId }');
-      return { contractAddress: a, privateStateId: k.privateStateId, key: keyOf(a, k.privateStateId, scope), chosen: true };
-    });
-  } else {
-    const l = await vault.list();
-    for (const u of l.unreadable) skipped.push({ key: u, reason: 'unreadable' });
-    targets = l.entries.map((e) => ({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, key: e.key, chosen: false }));
-  }
-  const seenKeys = new Set<string>();
-  targets = targets.filter((t) => (seenKeys.has(t.key) ? false : (seenKeys.add(t.key), true)));
 
   // I151 (I35 S8): the refused calls moved aside from a slot (<slot>.r.<id>) go with its key, all of them or the key stays out:
   // they guard the double landing. null: one of them cannot be read. A journal that cannot be listed: no key is exported.
@@ -174,6 +159,22 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     }
   }
 
+  // targets. I851: listed after the deployments were read: the first state of one that landed and was told in between is then in the list, never in neither
+  let targets: Array<{ contractAddress: string; privateStateId: string; key: string; chosen: boolean }>;
+  if (o.keys) {
+    targets = o.keys.map((k) => {
+      const a = typeof k?.contractAddress === 'string' ? addressOf(k.contractAddress).toLowerCase() : '';
+      if (!ADDRESS.test(a) || typeof k.privateStateId !== 'string' || !k.privateStateId) throw new BackupExportError('a chosen key is not { contractAddress, privateStateId }');
+      return { contractAddress: a, privateStateId: k.privateStateId, key: keyOf(a, k.privateStateId, scope), chosen: true };
+    });
+  } else {
+    const l = await vault.list();
+    for (const u of l.unreadable) skipped.push({ key: u, reason: 'unreadable' });
+    targets = l.entries.map((e) => ({ contractAddress: e.contractAddress.toLowerCase(), privateStateId: e.privateStateId, key: e.key, chosen: false }));
+  }
+  const seenKeys = new Set<string>();
+  targets = targets.filter((t) => (seenKeys.has(t.key) ? false : (seenKeys.add(t.key), true)));
+
   // I200: calls without private state: no key of the vault leads to them. One that nothing was handed over of yet (reserved, built) has nothing to carry
   const requests: JournalEntry[] = o.keys ? [] : (first?.plain ?? []).filter((e) => !otherScope(e, scope)).map((e) => ({ ...e, scope })).filter((e) => !requestFault(e, scope, network.genesis));
   /** I380: those are no part of the file either, and the next file of this device can have them: whoever restores this one does not have all that this device has. */
@@ -184,7 +185,7 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
   // per key: journal first (2.3.2), then point and state
   let taken: Taken[] = [];
   let journal: JournalEntry[] = [];
-  for (const t of targets) {
+  const take = async (list: typeof targets) => { for (const t of list) {
     const beside = first === null ? null : first.beside.get(t.key) ?? [];
     if (beside === null || beside.some((e) => entryFault(e, scope, network.genesis))) { skipped.push({ key: t.key, reason: 'busy', ...(first === null ? { retry: true } : {}) }); continue; }
     let entry: JournalEntry | null, legacy: JournalEntry | null;
@@ -205,6 +206,13 @@ export async function exportBackup(o: ExportOptions): Promise<ExportResult> {
     taken.push({ slot, point: pointFields(got.meta), state: got.state });
     journal.push(...beside);
     if (entry) journal.push(entry); // with its req (I144): the restored device knows the same request again, and lets another one through
+  } };
+  await take(targets);
+  // I850: a state that the port remembered can be older than the journal read beside it: another tab saved a request and told of it in between. Those keys once more, journal first
+  const late = new Set(await vault.moved?.() ?? []);
+  if (late.size) {
+    taken = taken.filter((t) => !late.has(t.slot.key)); journal = journal.filter((e) => !late.has(lockKeyOf(e.key)));
+    await take(targets.filter((t) => late.has(t.key) && !skipped.some((x) => x.key === t.key)));
   }
 
   // A call that stepped out of its slot while this was read would be in neither place, also when it landed and was saved after the
