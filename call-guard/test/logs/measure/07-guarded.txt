@@ -1,0 +1,10 @@
+### guarded eacd9e94 2026-12-31T19:48:58.529Z commit bdef8b6 0 s exit 0
+$ node test/measure/evidence.ts guarded --dir /home/user/evi/run
+app                         reload     tab_close  browser_quit   offline_30s  popup_reject  process_kill     (wrong/runs, +n that did not end)
+capacity-exchange             0/10          0/10          0/10          0/10          0/10          1/10
+shielded-chips                0/10          0/10          0/10          0/10          0/10          0/10
+battleship                    0/10          0/10          0/10          0/10          0/10          0/10
+sotto                         0/10          0/10          0/10          0/10          0/10          0/10
+WITH {"planCommit":"bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1","seal":"c13d5215cb58b366c2743b27c47e1347be4e015283456a3ee0f3d6ce8e6054d4","diff":"177b822e2d79 603919bdfc2e 34cc529827b5 27843efd9b65","tgz":"d65a50e9e083b48cd27fd6ae1cab2747726602459851048683c813c05596f661","raw":"8c893e6ebed73f2a309c97c32fb2cccb247a37c8888ee9edb8e16495e41b5f37"}
+= {"runs":240,"apps":4,"cuts":6,"perCell":10,"wrong":1,"lost":0,"double":1,"stuck":0,"incomplete":0,"incompletePct":0,"wrongPct":0.4166666666666667}
+

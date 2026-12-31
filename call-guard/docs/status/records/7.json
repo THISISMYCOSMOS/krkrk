@@ -1,0 +1,65 @@
+{
+ "criterion": 7,
+ "runs": [
+  {
+   "run": "guarded",
+   "command": "node test/measure/c07.ts guarded, which runs test/measure/evidence.ts",
+   "commit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
+   "covers": "387849d12dfc9a17f88eec71cb49a8f2a3f6a7c50e2a00688ac9e3c634a4edae",
+   "log": "test/logs/measure/07-guarded.txt",
+   "sha256": "823d4fcb9e5cf684ef65ff6013a0a85301e337be1ba41e4c761622eb13ebd759",
+   "counts": {
+    "runs": 240,
+    "apps": 4,
+    "cuts": 6,
+    "perCell": 10,
+    "wrong": 1,
+    "lost": 0,
+    "double": 1,
+    "stuck": 0,
+    "incomplete": 0,
+    "incompletePct": 0,
+    "wrongPct": 0.4166666666666667,
+    "offPlan": 0
+   },
+   "voids": 0,
+   "with": {
+    "planCommit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
+    "seal": "c13d5215cb58b366c2743b27c47e1347be4e015283456a3ee0f3d6ce8e6054d4",
+    "diff": "177b822e2d79 603919bdfc2e 34cc529827b5 27843efd9b65",
+    "tgz": "d65a50e9e083b48cd27fd6ae1cab2747726602459851048683c813c05596f661",
+    "raw": "8c893e6ebed73f2a309c97c32fb2cccb247a37c8888ee9edb8e16495e41b5f37"
+   }
+  },
+  {
+   "run": "plain",
+   "command": "node test/measure/c07.ts plain, which runs test/measure/evidence.ts",
+   "commit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
+   "covers": "387849d12dfc9a17f88eec71cb49a8f2a3f6a7c50e2a00688ac9e3c634a4edae",
+   "log": "test/logs/measure/07-plain.txt",
+   "sha256": "7d0f3fcd853129784727f2d100f9a3f4b8bae59c807607ba40c8d73caed0e31f",
+   "counts": {
+    "runs": 60,
+    "apps": 4,
+    "cuts": 6,
+    "perCell": 2,
+    "wrong": 35,
+    "lost": 25,
+    "double": 30,
+    "stuck": 0,
+    "incomplete": 0,
+    "incompletePct": 0,
+    "wrongPct": 58.333333333333336,
+    "offPlan": 0
+   },
+   "voids": 0,
+   "with": {
+    "planCommit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
+    "seal": "c13d5215cb58b366c2743b27c47e1347be4e015283456a3ee0f3d6ce8e6054d4",
+    "diff": "177b822e2d79 603919bdfc2e 34cc529827b5 27843efd9b65",
+    "tgz": "d65a50e9e083b48cd27fd6ae1cab2747726602459851048683c813c05596f661",
+    "raw": "8c893e6ebed73f2a309c97c32fb2cccb247a37c8888ee9edb8e16495e41b5f37"
+   }
+  }
+ ]
+}
