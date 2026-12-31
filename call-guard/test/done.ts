@@ -130,7 +130,7 @@ export function missing(w: Where, c: Criterion, needs = c.needs): string[] {
 const read = <T>(w: Where, f: string): T | null => { try { return JSON.parse(w.text(f)!) as T; } catch { return null; } };
 let LIST: { ITEMS: readonly Item[]; LIMIT_OF: Record<string, string[]>; faults(items?: readonly Item[]): string[] } | null = null;
 /** `9:reader`: this run of that criterion is there and holds for the code that is here now. */
-export function measured(w: Where, by: string[] = []): boolean { return by.length > 0 && by.every((b) => { const i = b.indexOf(':'), c = CRITERIA.find((x) => x.n === Number(b.slice(0, i))), need = c?.needs.find((x) => x.run === b.slice(i + 1)); return !!need && !missing(w, c!, [need]).length; }); }
+export function measured(w: Where, by: string[] = []): boolean { return by.length > 0 && by.every((b) => { const i = b.indexOf(':'), c = CRITERIA.find((x) => x.n === Number(b.slice(0, i))), need = [...(c?.needs ?? []), ...(c?.n === 16 ? MACHINE : [])].find((x) => x.run === b.slice(i + 1)); /* 16 has its needs in roundsHold: without this the random stories waited for the grid for ever */ return !!need && !missing(w, c!, [need]).length; }); }
 /** 13: the grid and the random stories of 16 hold; every cell of docs/status/cells.json is kept, cannot happen, or is a limit that was approved; each named line is in the recorded run, its situation really occurred, and some mutant turns it red. */
 function cellsHold(w: Where): string[] {
   const table = read<{ cells: Record<string, CellRow> }>(w, 'docs/status/cells.json'); if (!table) return ['docs/status/cells.json이 없어요'];

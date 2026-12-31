@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { CRITERIA, fixFaults, judge, record, unmet } from './done.ts';
+import { CRITERIA, Where, fixFaults, judge, measured, record, unmet } from './done.ts';
 
 const TMP = mkdtempSync(join(tmpdir(), 'cg-done-')); process.on('exit', () => rmSync(TMP, { recursive: true, force: true }));
 let n = 0; const ok = (s: string) => { console.log(`ok ${s}`); n++; };
@@ -141,6 +141,7 @@ await broken('16: which company looked is not written', [16], /company 안 적�
 await broken('16: six rounds', [16], /둘러보기 6번/, (p) => p.json('docs/status/records/16.json', (x) => { const old = x.runs.filter((r: any) => r.run.startsWith('round:2:')); for (const i of [3, 4, 5, 6]) x.runs.push(...old.map((r: any) => ({ ...r, run: r.run.replace(':2:', `:${i}:`) }))); }));
 for (const k of ['red', 'lost', 'double', 'falseSentence', 'deadEnd']) await broken(`13, 16: the grid with one ${k}`, [13, 16], new RegExp(`${k} 1`), (p) => p.run(16, 'grid', (r) => { r.counts[k] = 1; }));
 await broken('13, 16: a cell of the grid that was not told', [13, 16], /told 8/, (p) => p.run(16, 'grid', (r) => { r.counts.told = 8; }));
+{ const p = whole('measured'), w = () => new Where(p.root); assert.equal(measured(w(), ['16:grid', '16:random']), true, 'the machine runs of 16 count as measured: the random stories wait for the grid'); p.run(16, 'grid', (r) => { r.counts.red = 1; }); assert.equal(measured(w(), ['16:grid']), false); }
 await broken('13, 16: how much of the grid was not reached is not written', [13, 16], /notReachedPct 안 적힘/, (p) => p.run(16, 'grid', (r) => { delete r.counts.notReachedPct; }));
 await broken('13, 16: too few random stories', [13, 16], /stories 29999/, (p) => p.run(16, 'random', (r) => { r.counts.stories = 29_999; }));
 await broken('13, 16: no random stories', [13, 16], /기록 없음: random/, drop(/^random$/));
