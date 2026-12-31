@@ -1684,6 +1684,8 @@ function adviceOfError(e: unknown, c: AdviceContext): { status: CallStatus; advi
   if (e instanceof CallNotStoredError && e.outcome === 'pending' && e.reason === 'not-on-chain' && walletSaid(e) === 'invalid') return { status: 'waiting', advice: saying(auto('app-bug', c), 'walletInvalid', c), sendAgain: false };
   { const own = e instanceof CallNotStoredError && e.reason === 'hand-over-refused' ? whose(e, c) : undefined; if (own) return own; } // (stopped by this page, not by the wallet, and the refusal could not be journaled)
   if (e instanceof CallNotStoredError) return pick(adviceForOutcome(e.outcome, e.entry?.scope, c, { ...(e.reason !== undefined ? { reason: e.reason } : {}), ...(e.fault !== undefined ? { fault: e.fault } : {}), ...(e.entry?.refused ? { refused: true } : {}), ...(e.entry?.privateStateId === '' ? { plain: true } : {}) }));
+  // I403, I875: of whichever error says it (a refused one that landed while this press was at work, too): an earlier other request went in, not this one
+  if (e instanceof PendingCallError && e.settled?.reason === 'double-landing') return pick({ advice: e.settled.sameRequest === false ? saying(show('double-landing', c), 'twiceOther', c) : show('double-landing', c), sendAgain: false });
   // S8: an earlier call the wallet said it refused landed after all; this call was not sent (not done twice)
   if (e instanceof RefusedCallLandedError) {
     const s = e.settled;
@@ -1695,7 +1697,6 @@ function adviceOfError(e: unknown, c: AdviceContext): { status: CallStatus; advi
   }
   if (e instanceof PendingCallError) {
     const s: SettleResult | undefined = e.settled;
-    if (s?.reason === 'double-landing') return pick({ advice: s.sameRequest === false ? saying(show('double-landing', c), 'twiceOther', c) : show('double-landing', c), sendAgain: false }); // I403
     // I50: the same request landed before and nobody was told: held, once
     if (s?.outcome === 'stored' && (s.journal !== 'kept' || s.reason === 'landed-untold') && s.sameRequest !== false) return { status: 'already-done', advice: saying(show('saved', c), s.more ? 'earlierLandedMore' : s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown', c), sendAgain: false };
     // I47: only the press of that very request sends it on; one that cannot be compared waits like any other

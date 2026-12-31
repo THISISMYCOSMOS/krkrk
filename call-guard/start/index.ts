@@ -929,6 +929,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const error = begun ? thrown : unsent(thrown);
       const done = await once.elsewhere(press, error).catch(() => false as const); if (done) return { ok: false, status: 'already-done', sendAgain: false, advice: doneElsewhere(ctx, press.privateStateId === undefined, done === 'unsure'), error };
       const said = adviceForError(error, ctx), past = settledOf(error); if (past?.outcome === 'stored') await keepNews([past]); // I317
+      // I875: this press ends with what became of an earlier request: the sentence says which, and that one is the one told with it. What else was found on the way is told by its own row.
+      const inWay = (error as { earlier?: SettleResult } | null)?.earlier, first = error instanceof PendingCallError && (past?.outcome === 'stored' || forPerson(past)) ? past : undefined; if (first && first.sameRequest !== true) said.advice = aboutWhen(said.advice, first.entry?.pressedAt ?? first.entry?.createdAt, lang); if (first && inWay && inWay !== first) await keepNews([inWay]);
       const other = said.advice.code === 'node-refused' ? await keysChanged(ofContract(given, own), press.contractAddress, circuits) : undefined; if (other) { said.advice = joinAdvice(other); said.sendAgain = false; } // I246
       // nothing may be left open that the watch would speak of: it looks now, so that onChange follows every "wait"
       if (said.advice.code === 'unknown') void watch.check().then((rs) => changed('calls', rs), () => {});
@@ -941,7 +943,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       if (line && said.advice.code === 'previous-call-open' && said.advice.kind === 'auto' && error instanceof PendingCallError && error.settled?.sameRequest === false) said.sendAgain = true; // I761: the same, where the one before it is still looked for on the chain
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };
       const none = said.advice.code === 'state-missing' && press.privateStateId !== undefined ? await noState(press.contractAddress, press.privateStateId).catch(() => null) : null; if (none) said.advice = none.advice; // I612
-      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : none?.acknowledge ? { acknowledge: none.acknowledge } : ending(past)), ...beside((error as { earlier?: SettleResult } | null)?.earlier ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
+      return lost({ ok: false, ...said, error, ...(swap ? { acknowledge: swap } : none?.acknowledge ? { acknowledge: none.acknowledge } : ending(past)), ...beside(first ?? inWay ?? (error instanceof PendingCallError ? error.settled : undefined)), ...backups.beside(error, slot, ...(slot ? [] : [of])) });
     } finally { left(); telling.add(clears(tells), stopped); /* I435: the last thing, with nothing to wait for between it and the answer: until then nobody knows, and the same request pressed meanwhile is the same wish */ at.end(how); backups.look(); }
   };
 
