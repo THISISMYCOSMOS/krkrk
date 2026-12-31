@@ -496,6 +496,14 @@ const MUTATIONS: Mutation[] = [
   one('DC4', 'I803', '심판이 아무도 안 누른 계약의 줄을 보지 않음', ['test/found.unit.ts I803'], 'test/stress/story.ts', "return on.length ? on : l; // (none", "return on; // (none"),
   one('DC5', 'I804', '앱이 준 화면이 클래스의 객체이면 그 함수를 잃어버림', ['test/whole.unit.ts I804'], 'start/backup.ts', "= { o: ownScreen(o) }, { ask, showCode } = s.o;", "= { o: { ...o } }, { ask, showCode } = o;"),
   one('DC6', 'I804', 'Node에서 앱이 준 화면의 함수를 잃어버림', ['test/node.unit.ts'], 'start/node.ts', "ownScreen(screen as BackupScreen)", "(screen as BackupScreen)"),
+  // I830-I833 (docs/fixes/e3.md)
+  one('EC1', 'I830', '심판이 앞 누름의 줄을 그 뒤에 누른 요청의 거짓말로 봄', ['test/found.unit.ts I830'], 'test/stress/story.ts', "l = by.length ? by : near;", "l = near;"),
+  one('EC2', 'I831', '심판이 비우는 요청이 먼저 들어간 이중 착지를 모름', ['test/found.unit.ts I831'], 'test/stress/story.ts', "z.made! < y.time! /* I831", "z.height! < y.height! /* I831"),
+  one('EC3', 'I831', '심판이 비운 뒤에 만든 요청도 비우기 전의 것으로 봄', ['test/found.unit.ts I831'], 'test/stress/story.ts', "&& z.made! < y.time! /* I831", "/* I831"),
+  one('EC4', 'I832', '심판이 아무도 못 들은 "값이 바뀌었어요"도 넘어감', ['test/found.unit.ts I832'], 'test/stress/story.ts', "&& this.conflicts.get(y.wish) === 'landed-but-changed' && this.writtenOver(y)", "&& this.writtenOver(y)"),
+  one('EC5', 'I832', '심판이 앱이 쓰지 않았어도 넘어감', ['test/found.unit.ts I832'], 'test/stress/story.ts', "=== 'landed-but-changed' && this.writtenOver(y)", "=== 'landed-but-changed'"),
+  one('EC6', 'I833', '심판이 Node에서 줄을 선 시간을 답 없는 시간으로 셈', ['test/found.unit.ts I833'], 'test/stress/story.ts', "- Math.max(began, this.inLine(tab, x, P));", "- began;"),
+  one('EC7', 'I833', '심판이 다른 상태의 요청도 앞에 선 것으로 봄', ['test/found.unit.ts I833'], 'test/stress/story.ts', " && this.wishes.get(y.wish)!.at === x.at && (y as any).over", " && (y as any).over"),
   one('DC7', 'I805', '심판이 한순간의 두 요청 중 안 간 것의 줄을 거짓말로 봄', ['test/found.unit.ts I805'], 'test/stress/story.ts', "if (rows.size > still) for", "for"),
   one('DC8', 'I805', '심판이 안 갔다는 줄을 세지 않음', ['test/found.unit.ts I805'], 'test/stress/story.ts', "if (rows.size > still) for", "if (!still) for"),
 ];
