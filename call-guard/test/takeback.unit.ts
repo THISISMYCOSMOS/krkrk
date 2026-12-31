@@ -81,6 +81,13 @@ for (const where of ['the same tab', 'after a reload'] as const) {
   const x = world(); const h = await refused(x); x.skew += 3_600_000; const r = await h.press(); assert.deepEqual([r.v?.txId, x.books()], ['ab0002', [1, 1]]);
   ok('refused 7 times, some of them long after the window: one transaction, done once (I402); its time over: a new one');
 }
+for (const [what, there, said] of [['the journal folder is gone with it', 0, 'unknown'], ['the disk is full', 1, 'kept']] as const) { // I870: the write that sends the refused call on fails. Nothing goes, and what is said of its entry is what the journal holds
+  const w = world(), g = await refused(w);
+  const j = w.j as any, put = j.put.bind(j), sent = w.sent.length; j.put = async (e: JournalEntry) => { if (!there) await j.remove(e.key, e.id); throw new Error(what); };
+  const { e } = await g.press(); j.put = put; assert.ok(e instanceof PendingCallError && wasNotSent(e), String(e)); assert.deepEqual([w.sent.length, w.books(), (await w.entries()).length, e.settled?.journal], [sent, [0, 0], there, said], e.settled?.detail);
+  assert.match(e.message, new RegExp(`could not be journaled .*${what}`)); if (!there) assert.match(e.settled!.detail, /reads as gone/);
+}
+ok('the write before a refused call goes again fails: not sent, and "kept" is said only of an entry that is there (I870)');
 { // whatever is not clearly this request, or cannot be done with the same bytes, goes the way it went: aside, the window, a new transaction
   const scenes: Record<string, { args?: unknown; circuit?: string; extra?: Record<string, unknown>; before?: (w: World) => void | Promise<void>; wait: boolean; refuse?: (w: World) => Promise<any> }> = {
     'other arguments': { args: ['no'], wait: true }, 'another circuit': { circuit: 'reveal', wait: true }, 'arguments that cannot be compared': { args: [new Date(0)], wait: true },

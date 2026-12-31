@@ -2103,6 +2103,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   async function takeBack(other: JournalEntry, was: SettleResult, held: () => boolean, past: Past): Promise<boolean> {
     if (!(await canTakeBack(other, was, past))) return false;
     const took = tookOnce(other) || undefined, r = await resend(other, held, new Date(was.chainTime ?? NaN), 'press', true);
+    if (r?.fault) { const k = await readBack(other); was = { ...was, journal: k.journal, detail: was.detail + k.note }; } // (I870: that write failed, so 'kept' is said only of an entry that reads back)
     if (!r?.sent) throw heldRefused(other, was, r);
     past.wait = { entry: other, ms: r.left, note: r.note, held, ...(took ? { took } : {}), ...(hasResult(other) ? { mine: r.err ?? (() => undefined) } : {}) };
     return true;
