@@ -52,7 +52,7 @@ for (const strict of [undefined, false]) { // a store that says nothing
   const { p, d } = world(), s = await p.open(d, { more: { timing: { waitMs: 300, fileMs: 10_000, laterMs: 3_000, retryMs: 30_000 } }, ...(strict === false ? { opts: { strict } } : {}) } as any); await p.ready(s); const c = await fresh(s); await c.vote('a'); await wait(50); p.shelf.mode = 'silent';
   const t = performance.now(), r = said(await c.vote('b')), ms = performance.now() - t; if (strict === false) { assert.match(r, /^ok/); assert.ok(ms >= 3_000 && ms < 5_000, String(ms)); } else { assert.equal(r, STOPPED); assert.ok(ms >= 9_900 && ms < 11_000, String(ms)); } s.stop();
 }
-says('docs/START-DETAILS', ['요청마다 10초(`fileMs`)까지', 'Every request waits up to 10 s (`fileMs`)'], [/그 뒤의 요청은 3초예요/, /Later requests wait 3 s\./]); ok('a silent store: 10 s and not sent; 3 s and sent only with strict: false');
+says('docs/START-DETAILS', ['기다리는 시간은 답 하나에 10초(`fileMs`)까지예요', 'The wait is up to 10 s (`fileMs`) for each answer'] /* I762 */, [/그 뒤의 요청은 3초예요/, /Later requests wait 3 s\./]); ok('a silent store: 10 s and not sent; 3 s and sent only with strict: false');
 
 { // one account, two devices that were set up apart; and a file restored in an app with a store
   const { io, p, d } = world(), s = await p.open(d, HAND); await fresh(s); const code = await p.ready(s, { saveFile: saveFile(p) }), file = p.files.at(-1)!; s.stop(); const t = await p.open(new Device(io), HAND); await fresh(t); assert.notEqual(await p.ready(t, { saveFile: saveFile(p) }), code); t.stop();

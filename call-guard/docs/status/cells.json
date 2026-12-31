@@ -2991,7 +2991,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.call.p-tab]",
-   "says": "ok > waiting previous-call-open"
+   "says": "ok > waiting previous-call-open again"
   },
   "n.call.p-device": {
    "status": "kept",
@@ -3195,7 +3195,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.plain.p-tab]",
-   "says": "ok > waiting previous-call-open"
+   "says": "ok > waiting previous-call-open again"
   },
   "n.plain.p-device": {
    "status": "kept",
@@ -3400,7 +3400,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.batch.p-tab]",
-   "says": "ok > waiting previous-call-open"
+   "says": "ok > waiting previous-call-open again"
   },
   "n.batch.p-device": {
    "status": "kept",
@@ -4426,7 +4426,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.backup.p-diff]",
-   "says": "waiting checking > waiting previous-call-open > file backup-made > (place: backup-ready)"
+   "says": "waiting checking > waiting previous-call-open again > file backup-made > (place: backup-ready)"
   },
   "n.backup.p-tab": {
    "status": "kept",
@@ -4631,7 +4631,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.restore.p-diff]",
-   "says": "waiting checking > waiting previous-call-open > restored > already-done saved"
+   "says": "waiting checking > waiting previous-call-open again > restored > already-done saved"
   },
   "n.restore.p-tab": {
    "status": "kept",
@@ -5040,7 +5040,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.recover.p-diff]",
-   "says": "waiting checking > waiting previous-call-open > (checking)"
+   "says": "waiting checking > waiting previous-call-open again > (checking)"
   },
   "n.recover.p-tab": {
    "status": "kept",
@@ -5245,7 +5245,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.result.p-diff]",
-   "says": "waiting checking > waiting previous-call-open > (the value is there)"
+   "says": "waiting checking > waiting previous-call-open again > (the value is there)"
   },
   "n.result.p-tab": {
    "status": "kept",
@@ -5460,7 +5460,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.cancel.p-tab]",
-   "says": "(row: not-sent-yet) > waiting previous-call-open > ok > not-sent cancelled again > ok"
+   "says": "(row: not-sent-yet) > waiting previous-call-open again > ok > not-sent cancelled again > ok"
   },
   "n.cancel.p-device": {
    "status": "kept",
@@ -5665,7 +5665,7 @@
    "status": "kept",
    "test": "test/situations.node.unit.ts",
    "line": "[n.docs.p-tab]",
-   "says": "ok > waiting previous-call-open"
+   "says": "ok > waiting previous-call-open again"
   },
   "n.docs.p-device": {
    "status": "kept",

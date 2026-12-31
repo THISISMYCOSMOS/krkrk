@@ -401,6 +401,10 @@ const MUTATIONS: Mutation[] = [
   one('EA4', 'I811', '다른 탭이 확인하는 중인 키 교체를 끝났다고 함', ['test/says.unit.ts I811: key'], S, "else if ((await there.open()).length) {", "else if (false) {"),
   one('EA5', 'I812', '심판이 열린 채로 온 요청도 끝난 뒤의 것으로 봄', ['test/situations.node.unit.ts n.restore.t-both'], 'test/situations.more.unit.ts', "rows.some((y) => y.verdict === 'newer') && !rows.some((y) => y.verdict === 'carried')", "true"),
   one('EA6', 'I812', '백업으로 온 요청이 들어갔는데 다시 누르면 또 나감 (두 번 보냄)', ['test/situations.node.unit.ts n.restore.t-both'], S, "holdUntold: true, tellLater", "holdUntold: false, tellLater"),
+  // I820, I821 (docs/fixes/e2.md)
+  one('EB1', 'I820', '닫은 세션에서 부른 요청이 몇 번을 다시 불러도 안 나감', ['test/turns.unit.ts I820'], 'start/turns.ts', "if (!waited) return leave;", ""),
+  one('EB2', 'I821', '저장소에 백업을 넣은 것을 "백업됐어요"라고 함', ['test/start.backup.ts'], 'start/advice.ts', "앱의 저장소에 지금 데이터의 백업은 넣었어요.", "지금 데이터는 앱의 저장소에 백업됐어요."),
+  one('EB3', 'I821', '프로그램에게 데이터가 백업됐다고 함 (영어)', ['test/start.backup.ts'], 'start/program.ts', "A backup of the data as it is now is in the store.", "The data as it is now is backed up in the store."),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I750-I752 (docs/fixes/c3.md)
   one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),

@@ -1105,24 +1105,24 @@ export const SAY = {
   },
   /** I772: the store took the backup of what is here, and not one as long as a request needs (it holds the state twice more: before and after). */
   storeSmall: {
-    ko: '지금 데이터는 앱의 저장소에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 저장소가 그만한 크기를 받지 않았어요. 이대로는 요청을 보낼 수 없으니 백업 파일로 저장해 주세요.',
-    en: 'Your data as it is now is backed up in the app\'s store. But a request needs a larger backup, and the store did not take one of that size. No request can be sent like this, so please save a backup file instead.',
+    ko: '앱의 저장소에 지금 데이터의 백업은 넣었어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 저장소가 그만한 크기를 받지 않았어요. 이대로는 요청을 보낼 수 없으니 백업 파일로 저장해 주세요.',
+    en: 'A backup of your data as it is now is in the app\'s store. But a request needs a larger backup, and the store did not take one of that size. No request can be sent like this, so please save a backup file instead.',
   },
   storeSmallWays: {
-    ko: '요청을 보내려면 더 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않았어요. 지금 데이터는 백업됐지만 이대로는 요청을 보낼 수 없어요. 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
-    en: 'A request needs a larger backup, and the app\'s store did not take one of that size. Your data as it is now is backed up, but no request can be sent like this. Type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
+    ko: '요청을 보내려면 더 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않았어요. 지금 데이터의 백업은 넣었지만 이대로는 요청을 보낼 수 없어요. 1이나 2를 적어 주세요. 1: 백업 파일로 저장해요. 2: 백업 없이 계속해요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'A request needs a larger backup, and the app\'s store did not take one of that size. A backup of your data as it is now is in there, but no request can be sent like this. Type 1 or 2. 1: save a backup file. 2: go on without a backup (if you lose this device, your data cannot be brought back).',
   },
   storeSmallWait: {
-    ko: '요청을 보내려면 더 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않았어요. 지금 데이터는 백업됐지만 이대로는 요청을 보낼 수 없어요. 백업 없이 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
-    en: 'A request needs a larger backup, and the app\'s store did not take one of that size. Your data as it is now is backed up, but no request can be sent like this. To go on without a backup, type 2 (if you lose this device, your data cannot be brought back).',
+    ko: '요청을 보내려면 더 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않았어요. 지금 데이터의 백업은 넣었지만 이대로는 요청을 보낼 수 없어요. 백업 없이 계속하려면 2를 적어 주세요(이 기기를 잃으면 데이터를 되찾을 수 없어요).',
+    en: 'A request needs a larger backup, and the app\'s store did not take one of that size. A backup of your data as it is now is in there, but no request can be sent like this. To go on without a backup, type 2 (if you lose this device, your data cannot be brought back).',
   },
   storeSmallElse: {
     ko: '요청을 보내려면 큰 백업을 넣어야 하는데, 앱의 저장소가 그만한 크기를 받지 않아서 백업하는 곳을 바꾸지 않았어요. 지금 백업은 전에 저장한 파일이나 고른 폴더에 그대로 있으니 그대로 쓰면 돼요.',
     en: 'A request needs a large backup, and the app\'s store did not take one of that size, so where the backup is kept has not changed. Your backup is still in the file you saved or the folder you chose before, and you can go on with that.',
   },
   folderSmall: {
-    ko: '지금 데이터는 이 폴더에 백업됐어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 그만한 크기가 들어가지 않았어요. 같은 버튼을 한 번 더 누르고 백업을 둘 다른 폴더를 골라 주세요.',
-    en: 'Your data as it is now is backed up in this folder. But a request needs a larger backup, and one of that size could not be saved there. Please press the same button once more and choose another folder for your backups.',
+    ko: '이 폴더에 지금 데이터의 백업은 넣었어요. 하지만 요청을 보내려면 더 큰 백업을 넣어야 하는데, 그만한 크기가 들어가지 않았어요. 같은 버튼을 한 번 더 누르고 백업을 둘 다른 폴더를 골라 주세요.',
+    en: 'A backup of your data as it is now is in this folder. But a request needs a larger backup, and one of that size could not be saved there. Please press the same button once more and choose another folder for your backups.',
   },
   folderFirstAllow: {
     ko: '브라우저가 백업 폴더에 쓰는 것을 허락하지 않아서 보내지 않았어요. 백업 버튼을 누르고 허락해 주세요.',

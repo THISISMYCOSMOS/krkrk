@@ -23,6 +23,14 @@ const votes = async (s: StartSession) => ((await (Object.getPrototypeOf(s.vault)
 const byRule = async (f: () => Promise<any>) => { for (let n = 1; ; n++) { const r = await f(); if (r.ok || !r.sendAgain || r.advice.first || n > 40) return r; await wait(20 * n); } };
 const all = (...l: Promise<any>[]) => Promise.all(l);
 
+if (want('I820')) { // a session that was closed has no line: what is pressed then goes as in a browser, and what its caller tries again by the rule comes to an end
+  let go!: () => void; const p = place(), hooks: Hooks = {}, s = await open(p, {}, {}, hooks), c = await first(s), job = (id: string) => c.steps(id, { pay: (x: any) => x.callTx.vote(7n) });
+  hooks.prove = new Promise<void>((r) => { go = r; }); const a = c.callTx.vote(1n); await wait(50); let tries = 0; const b = byRule(() => { tries++; return c.callTx.vote(2n); }); await wait(50); void s.stop(); await wait(100); hooks.prove = undefined; go();
+  assert.deepEqual((await all(a, b)).map(code), ['ok', 'ok']); assert.ok(tries > 1, 'the one in the line was not begun when it closed'); assert.equal(landed(p), 2);
+  assert.deepEqual([code(await c.callTx.vote(3n)), code(await job('a')), code(await job('a'))], ['ok', 'ok', 'ok']); assert.equal(landed(p), 4);
+  const t = await open({ ...p, dir: `${p.dir}-2` }); await again(t); assert.equal(await votes(t), 4, 'the backup has them all'); await t.close();
+  ok('I820 a closed session: a request that waited says that it may be made again, and made again it goes; so does one that comes later');
+}
 if (want('I761')) {
   { const p = place(), s = await open(p), c = await first(s); // plain calls, one of them twice; and a batch
     assert.deepEqual((await all(c.callTx.vote(1n), c.callTx.vote(2n), c.callTx.vote(1n), c.batch([{ circuit: 'vote', args: [3n] }, { circuit: 'vote', args: [4n] }]), c.callTx.vote(2n))).map(code), ['ok', 'ok', 'previous-call-open', 'ok', 'previous-call-open']); assert.equal(landed(p), 3);
