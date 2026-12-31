@@ -98,7 +98,7 @@ export class Shelf {
 }
 
 /** startCallGuardNode() over real folders instead (node.ts, loaded where a story is told that says so). */
-export interface NodeSide { /** coinCheck of one process. */ coins(t: Tab): any; files(): Map<string, string>; box(b: Box): void; dead(t: Tab): void; cut(b: Box, back: number): Promise<void>; held(b: Box): string[]; leftover(b: Box, x: number): void; text(b: Box): string; over(w: World): void; open(t: Tab, opts: any, env: any): Promise<StartSession> }
+export interface NodeSide { /** coinCheck of one process. */ coins(t: Tab): any; files(): Map<string, string>; box(b: Box): void; dead(t: Tab): void; cut(b: Box, back: number): Promise<void>; /** I781: the files of its backup folder as they would be if the power went now. */ kept(b: Box): string[]; held(b: Box): string[]; leftover(b: Box, x: number): void; text(b: Box): string; over(w: World): void; open(t: Tab, opts: any, env: any): Promise<StartSession> }
 export const side: { node?: NodeSide } = {};
 
 // ---------------------------------------------------------------- people, devices, tabs

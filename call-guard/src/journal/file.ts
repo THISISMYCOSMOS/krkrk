@@ -37,6 +37,12 @@ export function syncDir(dir: string) {
   try { fsyncSync(fd); } catch (err: any) { if (!DIR_SYNC_UNSUPPORTED.has(err?.code)) throw err; } finally { closeSync(fd); }
 }
 const DIR_SYNC_UNSUPPORTED = new Set(['EISDIR', 'EPERM', 'EINVAL', 'ENOTSUP', 'EBADF']);
+/** I782: the folder `dir`, and those above it that are not there. The name of a new folder is on the disk only once the folder it is in is synced: without that a power cut can take it with every synced file in it.
+ *  One that cannot be synced (a parent that may not be read) stops nothing: the folder is there. */
+export function makeDir(dir: string, mode?: number): void {
+  const first = mkdirSync(dir, { recursive: true, mode }); if (first === undefined) return;
+  for (let d = path.resolve(dir), top = path.resolve(first); d.length >= top.length; d = path.dirname(d)) try { syncDir(path.dirname(d)); } catch { /* said above */ }
+}
 
 /**
  * Lock contents (holds and operation locks) this process tried to release and could not (I30). Its own lock would
@@ -142,7 +148,7 @@ export class FileJournalStore implements JournalStore {
       if (folderAt(dir) !== 'folder') throw new Error(`call-guard: no journal folder at ${dir}`);
       if (saltIn(saltFile) === null) throw new Error(`call-guard: the journal folder ${dir} has no salt file${existsSync(saltFile) ? ' that is whole' : ''}, so it cannot be decrypted`);
     } else {
-      mkdirSync(dir, { recursive: true });
+      makeDir(dir);
       // linked from a complete tmp file: another process never reads a half-written (empty) salt
       if (saltIn(saltFile) === null) {
         // I563, I591 (one that is no salt is as good as none): entries, and still no salt (another process links it before its first entry): they stay as they are, and why nobody can read them is said here: afterwards it looks like a wrong password

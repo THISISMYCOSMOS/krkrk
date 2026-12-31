@@ -8,7 +8,7 @@
 //   <dir>/<name>-call-guard@<network>-aside.json   only after setAside() (aside.ts): which of these folders counts now (<name>-call-guard@<network>@1, ...)
 import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { FileJournalStore } from '../src/journal/file.ts';
+import { FileJournalStore, makeDir, syncDir } from '../src/journal/file.ts';
 import { linkNew } from '../src/lock/lockfile.ts';
 import { thisOwner } from '../src/lock/owner.ts';
 import { causesOf } from '../src/core/errors.ts';
@@ -241,7 +241,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     if (old) throw new StartError({ kind: 'show', code: 'unreadable', text: `${SAYS.older[lang]} ${old}` }, new Error(`a version before 0.2.0 has left its store in ${old}`), () => { mkdirSync(top, { recursive: true, mode: 0o700 }); return leave(aside, null).go(); }); // (dir may not be there yet)
   }
   let used = existsSync(root), vault!: Vault;
-  try { mkdirSync(root, { recursive: true, mode: 0o700 }); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
+  try { makeDir(root, 0o700); linkNew(probe, '', false); rmSync(probe, { force: true }); } // every entry and lock is made with link()
   catch (e: any) { throw e?.syscall === 'link' && e.code !== 'EIO' ? no('noLinks', `${root}: ${e.message}`, 'app-config', e) : unusable(root, e); }
   let store: BackupStore | undefined = opts.backupStore, look = async () => {};
   if (backupDir !== undefined) {
@@ -267,7 +267,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
         if (gone) { if (!away) warn('placeEmpty'); away = true; throw new PlaceEmpty(b); }
       }
       away = false; if (seen && has !== 'none') return;
-      if (has === 'none') try { mkdirSync(b, { mode: 0o700 }); fresh = true; } catch (e: any) { if (e?.code !== 'EEXIST') throw e; }
+      if (has === 'none') try { mkdirSync(b, { mode: 0o700 }); fresh = true; try { syncDir(path.dirname(b)); } catch { /* I782: as makeDir() */ } } catch (e: any) { if (e?.code !== 'EEXIST') throw e; }
       const real = realpathSync(b), { dev } = statSync(b); within(real); if (seen) return; seen = true;
       if (fresh && used) warn('placeMade');
       // (also when a share is not mounted: its empty mount point is a folder of the disk under it)

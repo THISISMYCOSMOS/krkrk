@@ -88,6 +88,18 @@ if (!only || only === 'I742') {
   teller.envelope = function (tab: any, x: any) { if (x.kind === 'pay' && tab.box.byHand) { gaps++; envelope.call(this, tab, x); const { files } = tab.box.paper, was = [...files]; files.clear(); envelope.call(this, tab, { ...x, id: 'cd'.repeat(32) }); for (const [k, v] of was) files.set(k, v); return; } return envelope.call(this, tab, x); };
   const r = await teller.run(); want(gaps === 1, `${gaps} payments went in that moment`); want(r.bad.length === 1 && /\(cdcdcd\) went to the wallet, and no backup/.test(r.bad[0]), `one that no folder holds is seen, and the other is not red: ${r.bad}`); console.log('ok I742: in the folder that was just picked it is let pass; without it, it is seen');
 }
+// I780: a program of Node writes into the folder it was given, whatever file was restored there: judged by that folder, and by no file that somebody saved by hand. I781: and only by what a power cut at that moment would leave
+// in it (the same product with no fsync of that folder is red)
+if (!only || only === 'I780' || only === 'I781') {
+  await import('./stress/node.ts'); const { default: fs } = await import('node:fs'), { syncBuiltinESMExports } = await import('node:module'), nodes = JSON.parse(readFileSync(new URL('./stress/found-node.json', import.meta.url), 'utf8')) as Record<string, Story>, was = { openSync: fs.openSync, fsyncSync: fs.fsyncSync };
+  for (const name of ['FN780', 'FN780b', 'FN780c']) for (const how of ['as it is', 'not in the folder', 'no fsync of the folder'] as const) {
+    const teller: any = new Teller(nodes[name]), { envelope } = teller, fds = new Map<number, string>(), node = teller.w.node = { ...teller.w.node };
+    if (how === 'not in the folder') { const { kept } = node; teller.envelope = function (tab: any, x: any) { const { files } = tab.box.who, n = files.length; for (const text of kept(tab.box)) files.push({ text, at: 0, votes: 0, code: tab.box.who.codes[0] }); node.kept = () => []; envelope.call(this, tab, x); files.length = n; node.kept = kept; }; }
+    if (how === 'no fsync of the folder') { (fs as any).openSync = (f: any, ...a: any[]) => { const fd = (was.openSync as any)(f, ...a); fds.set(fd, String(f)); return fd; }; fs.fsyncSync = (fd) => { if (!/\/backups-\d+$/.test(fds.get(fd) ?? '')) was.fsyncSync(fd); }; syncBuiltinESMExports(); }
+    let r: any; try { r = await teller.run(); } finally { Object.assign(fs, was); syncBuiltinESMExports(); }
+    const seen = r.bad.some((b: string) => /no backup that was there holds it/.test(b)); if (how === 'as it is' ? r.bad.length : !seen) { bad++; console.log(`RED I780 ${name}, ${how}: ${r.bad[0] ?? 'nobody sees it'}`); } else console.log(`ok I780 ${name}, ${how}: ${how === 'as it is' ? 'green' : 'seen'}`);
+  }
+}
 // I743: a press that a wallet window holds for ever is no dead end while the screen has a way to stop that very press; without one, or with one of another press, it is
 if (!only || only === 'I743') for (const how of ['as it is', 'no way to stop', 'of another press'] as const) {
   const teller: any = new Teller(FOUND.F743), { heard } = teller; teller.w.heard = (tab: any, rows: any[]) => { if (how !== 'as it is') tab.open = tab.open.map((y: any) => (y.cancel ? Object.assign(Object.create(y), how === 'no way to stop' ? { cancel: undefined } : { pressedAt: new Date(0).toISOString() }) : y)); return heard.call(teller, tab, rows); };

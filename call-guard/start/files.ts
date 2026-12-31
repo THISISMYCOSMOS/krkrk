@@ -7,7 +7,7 @@ import path from 'node:path';
 import { Level } from 'level';
 import { deriveKeys, unsealAny } from '../src/core/seal.ts';
 import { decode, deriveTagKey, encode, seal, tagWith } from '../src/seal.ts';
-import { makeSalt, saltIn, syncDir } from '../src/journal/file.ts';
+import { makeDir, makeSalt, saltIn, syncDir } from '../src/journal/file.ts';
 import { linkNew, readOrNull, replaceFile } from '../src/lock/lockfile.ts';
 import type { CopyStore, LockManagerLike, StateCopy } from '../vault/index.ts';
 import type { Aside, AsideStore } from './aside.ts';
@@ -27,7 +27,7 @@ export class CopiesSaltError extends Error { constructor(dir: string) { super(`c
 export function fileCopies(dir: string, password: string): CopyStore & { ready(): Promise<unknown> } {
   let opened: Promise<{ seals: CryptoKey[]; tag: CryptoKey }> | undefined, checked = false; const c = path.join(dir, 'check');
   const open = () => (opened ??= (async () => {
-    mkdirSync(dir, { recursive: true, mode: 0o700 }); const f = path.join(dir, 'salt');
+    makeDir(dir, 0o700); const f = path.join(dir, 'salt');
     if (saltIn(f) === null) { // I591: with something kept no new one is drawn (nothing would open, and the right password be called another one). Looked at once more after that: another process puts its salt here before its first copy
       if (readdirSync(dir).some((x) => x === 'check' || x.endsWith('.copy')) && saltIn(f) === null) throw new CopiesSaltError(dir); makeSalt(f, false); syncDir(dir);
     }

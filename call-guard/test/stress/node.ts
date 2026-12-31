@@ -20,7 +20,7 @@ class Mem {
   dirs = new Map<string, Map<string, { data: Buffer; ms: number } | 'dir'>>([['/', new Map()]]); fds = new Map<number, { file: { data: Buffer; ms: number } | 'dir' }>(); fd = 1e6;
   no(code: string, call: string, f: string): never { throw err(code, call, f); } up = (f: string) => { const i = f.lastIndexOf('/'); return [i ? f.slice(0, i) : '/', f.slice(i + 1)] as const; };
   at(f: string) { if (this.dirs.has(f)) return 'dir' as const; const [d, n] = this.up(f); return this.dirs.get(d)?.get(n); } set(f: string, x: { data: Buffer; ms: number }, call: string) { const [d, n] = this.up(f), l = this.dirs.get(d); if (!l) this.no('ENOENT', call, f); if (l!.get(n) === 'dir') this.no('EISDIR', call, f); l!.set(n, x); }
-  mkdirSync(f: string, o?: any) { if (this.dirs.has(f)) { if (o?.recursive) return undefined; this.no('EEXIST', 'mkdir', f); } const [d, n] = this.up(f); if (!this.dirs.has(d)) { if (!o?.recursive) this.no('ENOENT', 'mkdir', f); this.mkdirSync(d, o); } this.dirs.get(d)!.set(n, 'dir'); this.dirs.set(f, new Map()); return f; }
+  mkdirSync(f: string, o?: any) { if (this.dirs.has(f)) { if (o?.recursive) return undefined; this.no('EEXIST', 'mkdir', f); } const [d, n] = this.up(f); let first = f; if (!this.dirs.has(d)) { if (!o?.recursive) this.no('ENOENT', 'mkdir', f); first = this.mkdirSync(d, o) ?? f; } this.dirs.get(d)!.set(n, 'dir'); this.dirs.set(f, new Map()); return o?.recursive ? first : undefined; }
   existsSync(f: string) { return this.at(f) !== undefined; } statSync(f: string) { const x = this.at(f); if (!x) this.no('ENOENT', 'stat', f); return { dev: 1, mtimeMs: x === 'dir' ? 0 : (x as any).ms, isDirectory: () => x === 'dir', isFile: () => x !== 'dir', size: x === 'dir' ? 0 : (x as any).data.length }; } realpathSync(f: string) { if (!this.at(f)) this.no('ENOENT', 'realpath', f); return f; }
   readdirSync(f: string, o?: any) { const l = this.dirs.get(f); if (!l) this.no('ENOENT', 'scandir', f); return o?.withFileTypes ? [...l!].map(([name, x]) => ({ name, isDirectory: () => x === 'dir', isFile: () => x !== 'dir' })) : [...l!.keys()]; }
   readFileSync(f: string, o?: any) { const x = this.at(f); if (!x) this.no('ENOENT', 'open', f); if (x === 'dir') this.no('EISDIR', 'read', f); const how = typeof o === 'string' ? o : o?.encoding, { data } = x as any; return how ? data.toString(how) : Buffer.from(data); }
@@ -37,7 +37,7 @@ let made = 0; const folder = (what: string) => { const f = path.join(ALL, `${wha
 
 // ---------------------------------------------------------------- the disk
 export const NODE_PLACES = ['store', 'journal', 'copies', 'locks', 'shelf', 'root'] as const;
-type Kind = 'read' | 'write'; interface Undo { dir: string; back(): void }
+type Kind = 'read' | 'write'; interface Undo { dir: string; back(): void; /** The name, and what it held before. */ f?: string; was?: Buffer | null }
 interface Disk { dir: string; undo: Undo[]; /** Written and not fsynced. */ loose: Set<string>; lines: Set<string>; closing: Promise<unknown>[] }
 const disks = new WeakMap<Box, Disk>(), diskOf = (b: Box) => disks.get(b)!, bases = new WeakMap<Tab, Set<any>>();
 /** A folder of backups, as the judge and the sync program look at it: past every fault, and no name that is not a whole file. */
@@ -73,7 +73,7 @@ function call<T>(name: string, kind: Kind, f: string, run: (short: boolean) => T
 }
 const mine = (): Disk | undefined => { const t = here.getStore()?.tab; return t && disks.get(t.box); }, textOf = (f: string): Buffer | null => { try { return real.readFileSync(f); } catch { return null; } }, KEEP = /\.tmp$|\/locks\//; /* (their folder is never synced) */ const away = (f: string, o: any) => { try { real.unlinkSync(f); } catch (e: any) { if (o?.recursive && e.code !== 'ENOENT') real.rmSync(f, o); else if (!o?.force || e.code !== 'ENOENT') throw e; } };
 /** The name `f` was given or taken: until its folder is synced a power cut takes that back. */
-const named = (f: string, was: Buffer | null) => { const d = mine(); if (d && !KEEP.test(f)) d.undo.push({ dir: path.dirname(f), back: () => { if (was === null) real.rmSync(f, { force: true }); else real.writeFileSync(f, was); } }); };
+const named = (f: string, was: Buffer | null) => { const d = mine(); if (d && !KEEP.test(f)) d.undo.push({ f, was, dir: path.dirname(f), back: () => { if (was === null) real.rmSync(f, { force: true }); else real.writeFileSync(f, was); } }); };
 const F = fs as any, S = String;
 F.existsSync = (f: any) => { if (!S(f).startsWith(ALL)) return real.existsSync(f); try { return call('stat', 'read', S(f), () => real.existsSync(f)); } catch (e: any) { if (e?.message === 'this process is dead') throw e; return false; } }; // (as Node does: whatever the error)
 F.statSync = (f: any, o: any) => call('stat', 'read', S(f), () => real.statSync(f, o)); F.realpathSync = (f: any, o: any) => call('realpath', 'read', S(f), () => real.realpathSync(f, o)); F.readdirSync = (f: any, o: any) => call('readdir', 'read', S(f), () => real.readdirSync(f, o));
@@ -144,6 +144,7 @@ side.node = {
     const d = diskOf(box); await Promise.all(d.closing.splice(0)); for (const u of d.undo.splice(0).slice(-back).reverse()) try { u.back(); } catch { /* its folder is gone */ }
     for (const f of d.loose) try { if (!f.endsWith('.tmp')) real.truncateSync(f, 0); } catch { /* it is gone */ } d.loose.clear();
   },
+  kept(box) { const files = box.paper.files as Files, d = diskOf(box), l = new Map(files.entries() as Iterable<[string, string]>); for (const u of [...d.undo].reverse()) if (u.f && u.dir === files.dir) { if (u.was) l.set(path.basename(u.f), u.was.toString()); else l.delete(path.basename(u.f)); } for (const k of l.keys()) if (d.loose.has(path.join(files.dir, k))) l.set(k, ''); return [...l.values()]; },
   held(box) { const q = locksDir(box); if (!q) return []; return (real.readdirSync(q) as string[]).filter((f) => { const m = /\.(\d{14})\.exclusive\.([0-9a-f]{32})\./.exec(f), t = m && runs.get(m[2]); return !!t && !t.dead && !f.endsWith('.tmp') /* (no lock: nothing reads it, I416) */; }).map((f) => { try { return `${JSON.parse(real.readFileSync(path.join(q, f), 'utf8')).name} (${f.slice(33, 47)})`; } catch { return f; } }); },
   leftover(box, x) { // files of locks that somebody else left there: a process that ended, or whoever made half a file
     const q = locksDir(box); if (!q) return; const l = [...diskOf(box).lines], gone = 'f'.repeat(32);
