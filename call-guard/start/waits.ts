@@ -5,6 +5,12 @@ import { CallCancelledError } from '../src/browser.ts';
 import type { PressWaits } from '../src/told.ts';
 import type { Recovery } from './index.ts';
 
+/**
+ * I855: one press, by the entry it has in a journal. Not by the id alone: a payment, and a deployment that was refused, keep theirs when they are pressed again, and what
+ * was said of one press (that it was stopped) is not true of the next one. Each press makes its entry anew, so with a time of its own.
+ */
+export const pressIn = (e: { id: string; createdAt: string }): string => `${e.id} ${e.createdAt}`;
+
 export interface Waits extends PressWaits {
   /** Ends with CallCancelledError as soon as the press is stopped. What the other side still does after that is not listened to. */
   or<T>(p: T | Promise<T>): Promise<T>;

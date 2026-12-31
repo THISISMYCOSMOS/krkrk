@@ -126,7 +126,7 @@ export function autoFolder(store: AutoStore, picker: ((o: object) => Promise<Dir
       }
       await note(name, true);
     },
-    async remove(name) { await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; }); await note(name, false); },
+    async remove(name) { const h = await at(); await note(name, false); /* I857: first, as in Node */ await h.removeEntry(name).catch(async (e) => { if (gone(e)) return; await note(name, true); throw e; }); },
   };
 }
 

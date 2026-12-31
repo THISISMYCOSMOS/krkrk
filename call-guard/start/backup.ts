@@ -32,6 +32,7 @@ import { folderStore, type AutoFolder, type AutoState } from './autofile.ts';
 import { drawCode, groupOf, labelOf, readCode } from './code.ts';
 import { alike, choicesFor, hashesOf, isKey, lacks as lacksOf, standOf, type Fate, type Side, type SidesDeps, type Values } from './sides.ts';
 import { after, asked, hashIn, hashOf, knows, SENT, StoreError, storeFile, storeId, type BackupStore, type KeptKey, type KeyStore, type StoreFile, type StoreState } from './place.ts';
+import { pressIn } from './waits.ts';
 
 /** ok: save `file` and show `code` to the person; `advice` says so. ok: false: no file, `advice` is what to do. */
 export type BackupResult =
@@ -697,7 +698,7 @@ export function createBackups(d: BackupDeps) {
    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
    */
   const mayHave = new Set<string>(); // I367: private states ('': what has none, and all that is new) whose request may be in an envelope since its press began
-  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true; /** I600: a step of a contract with private state: its state and its entry are in the envelope as those of any call, but it never goes without. */ step?: true; /** I691: of what comes without its entry: a payment (that entry's id), a new signing key (its press). */ press?: string }): Promise<void> {
+  async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true; /** I600: a step of a contract with private state: its state and its entry are in the envelope as those of any call, but it never goes without. */ step?: true; /** I691: of what comes without its entry: a payment (pressIn() of it), a new signing key (its press); I856: and of a deployment that is sent on as it is, whose entry is not of this press. */ press?: string }): Promise<void> {
     if (!d.first) return;
     const plain = entry?.privateStateId === '' && !at.steps && !at.deploy, slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
     const k = (await read())!, fresh = !entry || !!at.deploy, why = await notReady(at.address, fresh || !!at.steps || !!at.step || plain, k); if (why) throw stop(why, why.what !== 'notWritten');
@@ -709,7 +710,7 @@ export function createBackups(d: BackupDeps) {
     const off = async () => { if (!entry || at.came || (at.deploy && await notGone(entry.id))) return; going.delete(entry.id); unheld.delete(entry.id); await keep((c) => ({ ...c, stopped: [entry.id, ...(c.stopped ?? [])].slice(0, 16) })); };
     const inIt = async (b: Extract<Built, { ok: true }>) => (!entry || (at.came ? b.open.includes(entry.id) : Object.hasOwn(b.going, entry.id))) /* (as it goes: its place, its key and what it leads to can be there from an earlier transaction, I320) */ && !lacks(b.holds, await stored(), at.address) && (!plain || b.open.includes(entry!.id)) && (leads === undefined || (Object.hasOwn(b.holds, leads) && (!!at.deploy || b.holds[leads].includes(entry!.nextHash!))));
     if (!byItself) for (;;) {
-      let how: Given; try { how = await byHand(entry?.id ?? at.press ?? ''); } catch (error) { await off(); throw error; }
+      let how: Given; try { how = await byHand(at.press ?? (entry ? pressIn(entry) : '')); } catch (error) { await off(); throw error; }
       if (how === 'moved') return hold(entry, at);
       if (how === 'no') { await off(); throw stop({ code: 'backup-first', what: 'fileNotSaved' }, false); }
       if (await inIt(how)) return; // (else one that was made before this request came)
@@ -739,7 +740,7 @@ export function createBackups(d: BackupDeps) {
    */
   type Given = 'moved' | 'no' | Extract<Built, { ok: true }>;
   let atHand: { b: Extract<Built, { ok: true }>; file: File; ends: Set<(how: Given) => void> } | undefined;
-  /** I691: who waits for the file, by entry id (a new signing key has none: by its press), and those that were stopped before they asked for it. */
+  /** I691: who waits for the file, by press (pressIn(); a new signing key has one of its own), and those that were stopped before they asked for it. */
   const waitsFor = new Map<string, () => void>(), quit = new Set<string>();
   /** I691: its press was stopped with the button of its row (I54): nobody waits for the file any more, so the backup button does not say that the request goes with it. */
   const letGo = (id: string) => { quit.add(id); waitsFor.get(id)?.(); };

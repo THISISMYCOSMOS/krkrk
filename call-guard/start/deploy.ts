@@ -91,7 +91,7 @@ export interface DeployDeps {
   /** GuardOptions.beforeHandOver (I162): the deployment is in the backup before it goes. */
   beforeHandOver?: (entry: JournalEntry, paid?: { more: boolean }) => Promise<void>;
   /** GuardOptions.beforeCarried (I424): the same, for one that came with a backup and is pressed here. */
-  beforeCarried?: (entry: JournalEntry) => Promise<void>;
+  beforeCarried?: (entry: JournalEntry, /** I856: the press that sends it. */ press?: string) => Promise<void>; /** I691, I856: that press was stopped. */ letGo?: (press: string) => void;
   /** I320: a press that goes on with the record of a refused deployment (its id) ended; when it did not go, the backup must not say that it does. */
   notGone?: (id: string) => Promise<unknown>;
   timing: { waitMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number };
@@ -139,6 +139,15 @@ export function createDeploys(d: DeployDeps) {
   const making = new Map<string, DeploymentState>();
   /** The one that came here and is being sent on by a press of this page, by slot (I424). */
   const sending = new Set<string>();
+  /**
+   * I856: the presses that send on one that is there already, by its id. The guard journals nothing new for such a press, so its row is still that of waits.ts until its bytes go: stopped before
+   * that nothing goes, neither now nor once the backup file is saved; and from there on nobody can say any more that it was stopped.
+   */
+  const sendsOn = new Map<string, Waits>();
+  const carried = async (e: JournalEntry): Promise<void> => {
+    const w = sendsOn.get(e.id), press = globalThis.crypto.randomUUID(), held = d.beforeCarried?.(e, press); if (!w) return held;
+    held?.catch(() => {}); try { await w.or(held); w.take(); } catch (error) { d.letGo?.(press); throw error; }
+  };
   /** When the wallet refused one in this page (monotonic). */
   const refusedAt = new Map<string, number>();
   const rows = new WeakSet<SettleResult>();
@@ -233,7 +242,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, toldLog: d.told, ...(d.toldBefore ? { toldBefore: d.toldBefore } : {}), nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.onlyBalances ? { onlyBalances: true } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), ...(d.beforeCarried ? { beforeCarried: d.beforeCarried } : {}), pressedById: true,
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.onlyBalances ? { onlyBalances: true } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), beforeCarried: carried, pressedById: true,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });
@@ -368,7 +377,7 @@ export function createDeploys(d: DeployDeps) {
       }
       if (waits.length && !its) return no({ advice: deploymentWaits(ctx, Math.max(...waits.map((r) => minutesOf(r) ?? ctx.minutes ?? 12))) /* (I552: any of them is in the way) */, sendAgain: false }, named('DeploymentOpenError', 'an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent'));
       if (its) {
-        const { id: its_, contractAddress } = its.entry!; address = contractAddress; let r: SettleResult | null; sending.add(its.key); try { r = await g.sendOn(its_); } finally { sending.delete(its.key); }
+        const { id: its_, contractAddress } = its.entry!; address = contractAddress; let r: SettleResult | null; if (w) { if (its.entry!.carried) sendsOn.set(its_, w); else w.take(); /* (no backup is waited for) */ } sending.add(its.key); try { r = await g.sendOn(its_); } finally { sending.delete(its.key); sendsOn.delete(its_); }
         if (r) { tag([r]); await refresh(); if (r.outcome === 'stored') return await given(spec, address, its.key, journal); return { ...no(adviceForDeployment(factsOf(r), ctx), named('DeploymentOpenError', `the deployment that waited for this press was sent on, and is not settled yet (${r.outcome}${r.reason ? `, ${r.reason}` : ''})`)), ...ending(r) }; }
         address = ''; before = await settle();
       }

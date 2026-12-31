@@ -49,7 +49,7 @@ import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './pla
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { givenWith, specNow, type CallTxOptions } from './given.ts';
-import { createWaits, type Waits } from './waits.ts';
+import { createWaits, pressIn, type Waits } from './waits.ts';
 import { limited } from '../src/chain/limit.ts';
 import { checkVersion, createVersions, NO_LOCK, type VersionOptions } from './version.ts';
 import { afterwards, answered, NoAnswerError, quietly } from './soon.ts';
@@ -604,7 +604,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       const c = await g.cancel(key, { id }).catch(() => null);
       if (c === null || c.reason === 'busy') { if (stalled.has(id)) { stalled.set(id, row(adviceForStall(e.stage, ctx, true))); tellRows(); } }
       else if (c.reason === 'handed-over') { stalled.delete(id); const { cancel: _, ...late } = row(show('cancel-too-late')); tellRows([late]); }
-      else backups.letGo(id); // I691. (cancelled: its own press says so; gone: its own press has said how it ended)
+      else backups.letGo(pressIn(e.entry)); // I691. (cancelled: its own press says so; gone: its own press has said how it ended)
     };
     stalled.set(id, row(backups.waitsAtHand() ?? adviceForStall(e.stage, ctx))); tellRows();
   };
@@ -639,7 +639,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const id = {}; stalled.set(id, { key: '', outcome: 'busy', detail: stage === 'turn' ? 'waits for another window of the wallet' : 'waits for the wallet', sendAgain: false, advice: adviceForStall(stage, ctx), cancel }); tellRows();
     return () => { if (stalled.delete(id)) tellRows(); };
   }, { first: async () => { const left = connect.press(); try { return await account('wallet'); } finally { left(); } }, time: () => began ?? timing(true), release: opts.releaseUnsent, stallMs: t.stallMs ?? 60_000 });
-  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: (e: JournalEntry) => backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) }) } : {}), beforeHandOver: async (e: JournalEntry, paid?: { more: boolean }) => { // I162
+  const holding = (deploy?: true) => (backupFirst || !deploy ? { ...(backupFirst ? { beforeCarried: (e: JournalEntry, press?: string) => backups.hold(e, { address: e.contractAddress, came: true, ...(press === undefined ? {} : { press }), ...(deploy ? { deploy } : {}) }), ...(deploy ? { letGo: (press: string) => backups.letGo(press) } : {}) } : {}), beforeHandOver: async (e: JournalEntry, paid?: { more: boolean }) => { // I162
     if (paid) { // I460: it is in the envelope, and in the record of the steps, since whoever pays was asked: what stops it now does not take it out again
       if (backupFirst && paid.more) await backups.hold(e, { address: e.contractAddress, came: true, ...(deploy ? { deploy } : {}) });
       if (!deploy) await steps.clear(e); return;

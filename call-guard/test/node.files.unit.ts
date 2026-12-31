@@ -9,7 +9,7 @@ import { tempDir } from './tmp.ts';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Level } from 'level';
-import { fileCopies, folderStore, levelIn, WrongPasswordError } from '../start/files.ts';
+import { fileCopies, folderStore, levelIn, wroteIn, WrongPasswordError } from '../start/files.ts';
 import { fileLocks } from '../start/filelocks.ts';
 import { createVault, memoryLocks } from '../vault/index.ts';
 
@@ -30,6 +30,23 @@ if (process.argv[2] === 'level') { // opens, writes and closes like the official
 
 async function main() {
   const crowd = (job: string, dir: string, tags: string[]) => Promise.all(tags.map((t) => new Promise<any>((r, no) => { const k = fork(HERE, [job, dir, t]); k.once('message', r); k.once('exit', (c) => c && no(new Error(`${job} ${t} ended with ${c}`))); })));
+
+  { // I857: what this device noted of the backup folder, cut at every write of the first try there (a file that is written, noted, taken away): "it was here" only where a file of its own is there, or was taken by somebody else
+    const F = fs as any, names = ['openSync', 'fsyncSync', 'renameSync', 'linkSync', 'rmSync'] as const, real = Object.fromEntries(names.map((n) => [n, F[n]])); let all = 0;
+    for (let at = 1; ; at++) {
+      const top = tmp(), dir = path.join(top, 'backup'), notes = path.join(top, 'data', 'backup-places'), wrote = wroteIn(notes); fs.mkdirSync(dir); fs.mkdirSync(path.dirname(notes)); let n = 0; const s = folderStore(dir, undefined, wrote);
+      for (const k of names) F[k] = (...a: any[]) => { if (n >= at || ++n === at) throw Object.assign(new Error('killed here'), { code: 'KILLED' }); return real[k](...a); }; syncBuiltinESMExports(); // (dead: nothing after it is done either, so what a program would tidy up stays)
+      let cut = false; try { const p = await s.put(ID, BOX('try'), { ifVersion: null }); assert.ok(p.ok); await s.delete!(ID, p.ok ? { ifVersion: p.version } : {}); } catch (e: any) { assert.equal(e.code, 'KILLED', String(e)); cut = true; } finally { Object.assign(F, real); syncBuiltinESMExports(); }
+      if (!cut) { all = at - 1; assert.equal(wrote.into(dir), 'never'); break; }
+      const said = `I857 cut at write ${at}: nothing of this device was kept there, and it is said to be missing`; if (!fs.readdirSync(dir).some((x) => x.endsWith('.cgbackup'))) assert.equal(wrote.into(dir), 'never', said);
+      const now = (await s.get(ID))?.version ?? null, p = await s.put(ID, BOX('try again'), { ifVersion: now }); assert.ok(p.ok); await s.delete!(ID); assert.equal(wrote.into(dir), 'never', `${said}, after the next try`);
+    }
+    assert.ok(all > 10); const top = tmp(), dir = path.join(top, 'backup'), notes = path.join(top, 'data', 'backup-places'), wrote = wroteIn(notes), s = folderStore(dir, undefined, wrote); fs.mkdirSync(dir); fs.mkdirSync(path.dirname(notes)); assert.ok((await s.put(ID, BOX(1), { ifVersion: null })).ok); const [file] = fs.readdirSync(dir);
+    // the file stays where it cannot be taken away, and is known all the same. Taken by somebody else, or the folder with it: it was here
+    F.rmSync = (f: string, ...a: any[]) => { if (f === path.join(dir, file)) throw Object.assign(new Error('EACCES'), { code: 'EACCES', syscall: 'rm' }); return real.rmSync(f, ...a); }; syncBuiltinESMExports(); try { await assert.rejects(s.delete!(ID), /EACCES/); } finally { F.rmSync = real.rmSync; syncBuiltinESMExports(); }
+    assert.ok(fs.existsSync(path.join(dir, file))); assert.equal(wrote.into(dir), 'here', 'I857 a file that could not be taken away'); fs.rmSync(dir, { recursive: true }); assert.equal(wrote.into(dir), 'here'); assert.equal(wrote.into(`${dir}-2`), 'elsewhere');
+    ok(`I857 cut at each of the ${all} writes of the first try of a backup folder: nothing is said to be missing from it that this device never kept there, and what it did keep is`);
+  }
 
   { // copies
     const dir = tmp(), c = fileCopies(dir, PW), copy = (n: number) => ({ meta: { generation: n } as any, value: { n: BigInt(n) } });

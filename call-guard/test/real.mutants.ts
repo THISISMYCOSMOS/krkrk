@@ -66,7 +66,7 @@ const MUTATIONS: Mutation[] = [
   one('L25', 'I256', '써 본 글을 안 치움', READY, P, "if (del) await del(id, is).catch(() => {}); return; }", "void is; return; }"),
   one('L26', 'I256', '백업 자리에 써 봄 (새 기기가 빈 백업을 찾음)', READY, P, "id = letters(await sha(`call-guard store try 1:", "id = of; void letters(await sha(`call-guard store try 1:"),
   one('L27', 'I256', '고른 폴더에 써 보지 않음', READY, B, "(b ? undefined : whyNot ?? late) : await within(", "(b ? undefined : whyNot ?? late) : at === 'window' ? undefined : await within("),
-  one('L28', 'I256', '폴더에 써 본 글을 남겨 둠', READY, F, "await (await at()).removeEntry(name).catch((e) => { if (!gone(e)) throw e; });", "void name;"),
+  one('L28', 'I256', '폴더에 써 본 글을 남겨 둠', READY, F, "await h.removeEntry(name).catch(async (e) => { if (gone(e)) return; await note(name, true); throw e; });", "void name;"),
   one('L29', 'I256', '폴더에 쓴 것을 되읽지 않음', READY, F, "if (await f.read(own(id, by)) !== text) throw", "if (false as boolean) throw"),
   one('L30', 'I256', '못 쓴 폴더를 놓지 않음 (다른 폴더를 고를 수 없음)', READY, B, "if (was === at) broke = true; else await d.auto!.off();", "void was;"),
   one('L31', 'I256', '적어 둔 코드만으로 "준비됐어요"', READY, B, "      if (!now.place) return { ok: true, advice: say({ code: 'backup-first' }) }; // I256: written down, and nothing takes the backups yet\n", ""),
