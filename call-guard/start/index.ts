@@ -1067,8 +1067,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     const bad = badProviders(spec.providers); if (bad) throw new Error(`call-guard/start: join: ${bad}`);
   };
 
-  async function restoreBackup(file: Blob | string | null, code: string): Promise<RestoreResult> {
-    await telling.now(); const r: RestoreResult = await backups.restoreBackup(file, code).catch((error) => ({ ok: false, advice: unreadStore(error, lang), error })); return withAsks(r, await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)));
+  async function restoreBackup(file: Blob | string | null, code: string, own = false): Promise<RestoreResult> {
+    await telling.now(); const r: RestoreResult = await backups.restoreBackup(file, code, own).catch((error) => ({ ok: false, advice: unreadStore(error, lang), error })); return withAsks(r, await afterRestore(r.ok || !!r.report?.rows.some((x) => x.changed)));
   }
   /**
    * I602: the page shows one sentence at a time, and that of the restore comes last: it says itself what onChange has just asked of the person (a request of the backup that is not on the chain goes on
@@ -1197,10 +1197,10 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     makeBackup: async () => { await telling.now(); return backups.makeBackup(); }, stopKeepingBackup: backups.stopKeeping, autoBackup: backups.autoState,
     async setUpBackup(o) { const r = await backups.setUpBackup(o); return withAsks(r, await afterRestore(r.ok)); }, // (it may have taken over from another device)
     codeQuestion: backups.codeQuestion, confirmCode: backups.confirmCode, continueWithout: backups.continueWithout, forgetBackup: backups.forgetBackup,
-    restoreBackup, takeOver: async () => {
+    restoreBackup: (file, code) => restoreBackup(file, code), takeOver: async () => {
       if (!opts.backupStore && !auto?.able) return { ok: false, advice: show('app-config') };
       let code: string | null; try { code = await backups.code(); } catch (error) { return { ok: false, advice: unreadStore(error, lang), error }; } // I335: nobody typed anything
-      return code === null ? { ok: false, advice: show('backup-not-found') } : restoreBackup(null, code);
+      return code === null ? { ok: false, advice: show('backup-not-found') } : restoreBackup(null, code, true);
     },
     get recovered() { transfers.heard(firstKeys); authority.said(firstKeys); for (const r of recovered) read.add(alike(r)); first.forEach((x, i) => heard.add(nameOf(recovered[firstKeys.length + i], x))); return recovered; },
     async forgetPutAside(spec) { if (!spec || typeof spec.contractAddress !== 'string' || typeof spec.privateStateId !== 'string') throw new Error('call-guard/start: forgetPutAside({ contractAddress, privateStateId })'); await closing.forget(spec.contractAddress, spec.privateStateId); }, // I752

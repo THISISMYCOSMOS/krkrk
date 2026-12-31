@@ -5,9 +5,10 @@
 import './virtual-clock.ts';
 import assert from 'node:assert/strict';
 import { CompactTypeBytes, CompactTypeVector, persistentHash } from '@midnightntwrk/midnight-js-protocol/v9/compact-runtime';
+import { CallCancelledError, NotSentError } from '../src/browser.ts';
 import { SAY, textOf } from '../start/advice.ts';
 import { startCallGuard, type JoinSpec } from '../start/index.ts';
-import { newOnceSecret, onceId, OnceConfigError, type OnceSpec } from '../start/once.ts';
+import { createOnce, newOnceSecret, onceId, OnceConfigError, type OnceSpec } from '../start/once.ts';
 import { ADDR, PSID, PW, edit, fakeProviders, memoryWorld, type Hooks } from './start.fixture.ts';
 import { Device, block, chainOf, expire, landed, pageLiveness, sdkOf, sent } from './deploy.fixture.ts';
 
@@ -187,5 +188,13 @@ ok('I395: what this device knows of the request has not been answered: no word o
   const t = await a.cg.join({ ...spec, once: { ...w.once, circuits: { claim: () => { throw new Error(`secret ${hex(SECRET)}`); } } } }); assert.ok(t.ok); const x: any = await t.contract.callTx.claim('claim'); assert.equal(x.advice.code, 'app-bug'); assert.ok(!`${x.error.message}${x.error.cause}`.includes(hex(SECRET)));
   await assert.rejects(a.cg.join({ ...spec, once: { circuits: {} } as any }), /once/); await assert.rejects(a.cg.join({ ...spec, once: { ...w.once, circuits: { clam: byName } } }), /no circuit "clam"/); a.cg.stop();
   ok('a secret that is not 32 bytes, a circuit that writes another id than the page names, a ledger without onceUsed, a function that throws: not sent, told as an app error, and no secret in it; a wrong option or circuit name throws at once');
+}
+{ // I883: the ledger has it, and of an earlier transaction of this device, which the wallet refused, the chain has no word yet
+  const id = hex(await onceId(ADDR, { secret: SECRET, name: 'claim' })), c = { contractAddress: ADDR, circuitId: 'claim', args: ['claim', SECRET] }, late = { key: 'k', outcome: 'pending', chainTime: new Date(0).toISOString(), entry: { id: 'earlier' } };
+  const once = createOnce({ data: () => ({ queryContractState: async () => ({ contractState: { deserialize: () => ({ data: { ids: new Set([id]) } }) } }) }), state: async () => null, mine: async () => ['earlier'], guard: () => ({ reconcile: async () => [late] as any, resolve: async () => null }), settleMs: 30_000 });
+  once.add(c, world().once); const took = async (e: Error) => { const from = performance.now(), said = await once.elsewhere(c, e); return [said, Math.round((performance.now() - from) / 1_000)] as const; };
+  const alive = setInterval(() => {}, 60_000), [stopped, ms] = await took(new CallCancelledError({ id: 'this', circuitId: 'claim' })), [other, long] = await took(new NotSentError('call-guard: the circuit failed')); clearInterval(alive);
+  assert.equal(stopped, 'unsure'); assert.ok(ms <= 6, `${ms} s after "stop"`); assert.equal(other, 'unsure'); assert.ok(long >= 29, 'any other press asks for as long as before');
+  ok('I883: a press that was stopped is over in a few seconds, also where another device has done it meanwhile and the chain is behind');
 }
 console.log(`${passed} passed`);

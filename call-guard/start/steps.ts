@@ -437,7 +437,8 @@ export function createSteps(d: StepsDeps) {
     /** I383: the other way round. true: the backup's brings nothing. */
     async keeps(here: unknown, there: unknown): Promise<boolean> {
       const a = here as Run | null, b = there as Run | null; if (a?.v !== 1 || b?.v !== 1) return false;
-      return covers(a, b, (g) => !g.txIds && a.done.length > b.done.length); // (none of it had gone when that was written, and that step is done here)
+      // (none of it had gone when that was written, and that step is done here, or I882: a call of this device for it went: that other one names nothing the chain could be asked about)
+      return covers(a, b, (g) => !g.txIds && (a.done.length > b.done.length || a.going.some((x) => !!x.txIds && same(a, b, x, g))));
     },
     /**
      * I421: each of the two is as far as the other one, and knows of a call for the next step that the other one does not know. There is nothing for a person to choose: the record here takes the
