@@ -364,7 +364,8 @@ export function createFlow(o: FlowOptions) {
     // this intent's row: the entry it recorded for its last send (never by time: REPORT §2 가/다)
     const mine = id !== undefined && it.entryId !== undefined && id === it.entryId;
     // another call's entry that is now gone (stored / dropped) says nothing of this intent: as if there were none
-    const gone = row !== undefined && id !== undefined && !mine && (row.outcome === 'stored' || row.outcome === 'dropped');
+    // I895: and one the wallet refused that this intent never recorded as its own says nothing of whether its send went: no send by itself
+    const gone = row !== undefined && id !== undefined && !mine && (row.outcome === 'stored' || row.outcome === 'dropped' || (row.reason === 'refused-until-ttl' && !ids.includes(id)));
     const d = row && !gone ? classifyResult(row) : noEntry(it);
     step({ kind: 'decision', key: it.key, from: row && !gone ? 'reconcile' : 'no-entry', decision: d });
     return { d, mine, ...(mine && (d.row === 'done.refused-landed' || d.row === 'done.landed-untold') ? { landed: { key: row!.key, id: id! } } : {}) };

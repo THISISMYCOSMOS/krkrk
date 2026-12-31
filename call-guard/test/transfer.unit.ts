@@ -152,6 +152,11 @@ ok('I184, I185: handed over and not on chain: opened again it is told and nothin
     const u = world(true), one = await u.open(), rows: Recovery[] = []; await pay(one); one.stop(); u.d = await u.d.died(); const s = await u.d.pay(u.ways, { opts: { onChange: (rs) => { rows.push(...rs); } } }); if (reads) assert.deepEqual(line(s.recovered), [['pending', 'checking', true, ORDER]]);
     await rest(80); await s.recover(); await rest(); assert.deepEqual(line(rows), reads ? [] : [['pending', 'checking', true, ORDER]], `recovered was ${reads ? '' : 'not '}read`); s.stop();
   }
+  // I892: the same payment made anew on this page that does not land either is told too, with the same words
+  for (const reads of [true, false]) {
+    const u = world(true), one = await u.open(), rows: Recovery[] = []; await pay(one); expire(u.io, 2 * HOUR); one.stop(); u.d = await u.d.died(); const s = await u.d.pay(u.ways, { opts: { onChange: (rs) => { rows.push(...rs); } } }), gone = () => line(rows).filter((x) => x[1] === 'did-not-land').length; if (reads) assert.equal(line(s.recovered)[0][1], 'did-not-land');
+    await rest(100); assert.equal(gone(), reads ? 0 : 1); rows.length = 0; await rest(5); assert.deepEqual(said(await pay(s)), ['waiting', 'checking', true]); expire(u.io, 2 * HOUR); await rest(100); await s.recover(); await rest(100); assert.equal(gone(), 1, `I892: recovered was ${reads ? '' : 'not '}read: ${JSON.stringify(line(rows))}`); s.stop();
+  }
   // a file made before this payment cannot know it, on a device that does: nothing is lost
   const x = await w.again(); await x.restoreBackup(before.file, before.code); assert.equal(said(await pay(x))[0], 'already-done'); assert.equal(w.bob(), 5n); x.stop();
   ok('another device with the backup knows the payment: on its way it sends the very same transaction, paid it says already-done; an older file takes nothing away');

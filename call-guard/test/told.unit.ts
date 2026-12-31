@@ -117,6 +117,12 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
   const w = world(); const e = await w.cut(['yes']); w.chain.add(id(e)); const g = w.guard(); await g.reconcile();
   const spec = (t: string, more: object) => ({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', txIds: [t], ttl: Date.now() + 600_000, nextPrivateState: { total: 2n }, prevPrivateState: { total: 1n }, ...more });
   await assert.rejects(g.open(spec('ee01', { args: 'yes' }) as any), /args/); const h = await g.open(spec('ee02', { args: ['yes'] })).then((v) => ({ v }), (x) => ({ e: x })); held(h);
+  // I893: told by open(), so the next press of it goes, by open() or callTx; and one that is carried in tells nobody
+  { const { e } = await g.press(['yes']); assert.equal(e, undefined, `I893: held once by open(), and now it goes: ${e?.message}`); }
+  { // carried here ('submitted'): it is stopped by a refused one that landed, and whoever brings a backup in is no person who heard of it: the next press is still stopped by it
+    const v = world({ answer: false }), k = v.guard(), first = k.press(), h2 = await v.handed(1); h2.no(Object.assign(new Error('User rejected'), { type: 'DAppConnectorAPIError', code: 'Rejected', reason: 'user' })); await first; const r = (await v.j.get(K))!; assert.ok(r.refused); v.chain.add(id(r));
+    const c = await k.open(spec('ee05', { args: ['no'], phase: 'submitted', prevPrivateState: { total: 0n } }) as any).then(() => undefined, (x: any) => x); assert.equal(c?.name, 'RefusedCallLandedError', String(c));
+    const after = await k.callTx({ contractAddress: 'c', privateStateId: 'p', circuitId: 'vote', args: ['yes'], pressed: { n: 1e6, at: Date.now() } } as any).then(() => undefined, (x: any) => x); assert.ok(after && wasNotSent(after), `I893: carried here, and nobody heard: ${String(after ?? 'sent')}`); }
   const w2 = world(); const e2 = await w2.cut(['yes']); w2.chain.add(id(e2)); const g2 = w2.guard(); await g2.reconcile(); const c = await g2.open(spec('ee03', { args: ['yes'], phase: 'submitted' })); assert.equal(c.opened, true); assert.equal((await w2.entries()).length, 2, 'the marker lies aside');
   ok('arguments that are not known (an entry without req, open() without args, a class instance): the same circuit is held once, another never; open({ args }) is held like callTx, a carried entry is not');
 }
@@ -264,6 +270,10 @@ let n = 0; const ok = (what: string) => { n++; console.log(`ok I50 ${what}`); };
     const said = adviceForError(two.e, { lang: 'en' } as any); assert.deepEqual([said.advice.code, said.sendAgain], [refused ? 'refused-landed' : 'saved', false]); assert.equal(w.sent.length, 1);
   }
   n++; console.log('ok I887 a refused call that landed is told as one to the same request on its way, also when its marker was taken away in between');
+}
+{ // I890: a reconcile() the app shows itself: a watch that had said "nothing" and finds nothing again says so once more when it is asked to tell
+  const w = world(), g = w.guard(), said: string[] = [], x = g.watch({ onChange: (rs) => { said.push(rs.map((r) => r.outcome).join() || '-'); }, minMs: 60_000 }); await sleep(20); assert.deepEqual(said, ['-']);
+  await x.check(); assert.deepEqual(said, ['-'], 'nothing new'); await x.check({ tell: true }); assert.deepEqual(said, ['-', '-']); x.stop(); ok('I890 check({ tell: true }) says what it finds, also when that is what was said last');
 }
 console.log(`\ntold: ${n} ok (I50)`);
 process.exit(0); // wallets that never answered

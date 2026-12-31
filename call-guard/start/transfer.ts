@@ -267,7 +267,7 @@ export function createTransfers(d: TransferDeps) {
   /** Looks at the chain for every payment that is open: [] on a device that never paid. */
   async function settleAll(): Promise<Recovery[]> {
     const g = await known(); if (!g) return [];
-    const rows = await view(await reconcile(g)); look();
+    const rows = await view(await reconcile(g)); look(); if (waiting.length) void watch?.check({ tell: true }); // I890: these go out with every onChange until this watch says that they are over
     return rows;
   }
 

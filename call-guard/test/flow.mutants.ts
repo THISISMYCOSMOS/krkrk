@@ -53,6 +53,8 @@ const MUTATIONS: Mutation[] = [
     { file: R, from: 'const mine = id !== undefined && it.entryId !== undefined && id === it.entryId;', to: "const mine = id !== undefined && !(Date.parse((row?.entry as any)?.createdAt ?? '') < Date.parse(it.createdAt));" }] },
   { id: 'F3', name: '다른 항목의 끝난 줄(stored·dropped)을 그 줄대로 판정 (거짓 완료)', rule: '§2 다', patches: [
     { file: R, from: 'const d = row && !gone ? classifyResult(row) : noEntry(it);', to: 'const d = row ? classifyResult(row) : noEntry(it);' }] },
+  { id: 'KK13', name: '적어 두지 않은 거절된 항목을 이 의도의 것으로 보고 스스로 다시 보냄', rule: 'I895', patches: [
+    { file: R, from: " || (row.reason === 'refused-until-ttl' && !ids.includes(id))", to: '' }] },
   { id: 'F4', name: '"안 보냄"(wasNotSent)을 sent: no로 안 적음', rule: '증거 (I35)', patches: [
     { file: R, from: "missed = !refusedLate && (wasNotSent(err) || d.state === 'dropped');", to: "missed = !refusedLate && d.state === 'dropped';" }] },
   { id: 'F5', name: '전달을 본 뒤의 "안 보냄"도 증거로 받음', rule: '§1 (flow 쪽)', patches: [

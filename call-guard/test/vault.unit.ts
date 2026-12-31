@@ -350,6 +350,15 @@ await check('V-I13/V-I14: archive() = one network (the recorded one) and one sco
   assert.deepEqual(await b3.forContract(ADDR_A).get('a'), { n: 1n });
   assert.equal(String(inner.anchor.height), '42');
 });
+await check('I894: rebaseNetwork cut between any two of its writes: the same archive finishes it, and a value written since is still refused', async () => {
+  for (let at = 0, done = false; !done; at++) {
+    const e = env(); let v = await open(e); await v.create(ADDR_A, 'a', { n: 1n }); await v.create(ADDR_B, 'b', { n: 2n }); e.chain.g = G2; v = await open(e); await v.archive({ password: BACKUP_PW });
+    const db = e.db as any, put = db._put.bind(db), batch = db._batch.bind(db); let n = 0; const step = () => { if (n++ >= at) throw new Error('page closed'); }; db._put = async (...a: any[]) => { step(); return put(...a); }; db._batch = async (...a: any[]) => { step(); return batch(...a); };
+    const seen = async () => { const x = await v.network(); return { network: x.current!, archivedBackupId: x.archived!.backupId }; }, was = await seen(); done = await v.rebaseNetwork(was).then(() => true, () => false); db._put = put; db._batch = batch;
+    if (!done) { v = await open(e); if ((await v.network()).state !== 'same') await v.rebaseNetwork(await seen()); }
+    assert.equal((await v.network()).state, 'same', `cut at write ${at}`); assert.equal(await v.forContract(ADDR_A).get('a'), null); await v.create(ADDR_A, 'a', { n: 3n }); if (done) assert.ok(at >= 3);
+  }
+});
 await check('V-I15/V-I14: rebaseNetwork runs only on the seen network + recorded archive id + unchanged digest; offline / stale -> nothing changed; then tombstones and records the new network', async () => {
   const e = env(); const v = await open(e); await v.forContract(ADDR_A).set('a', { n: 1n });
   e.chain.g = G2; const v2 = await open(e);

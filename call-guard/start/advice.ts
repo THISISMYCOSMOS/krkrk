@@ -527,8 +527,8 @@ export const SAY = {
   },
   /** 'not-sent' (I240), when nobody can tell why, or whether it passes. {name}: what the error is called. */
   notSentWhy: {
-    ko: '이 요청은 체인에 보내지 않았어요. 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
-    en: 'This request was not sent to the chain. Please try once more; if it says the same, tell the app\'s team. (error: {name})',
+    ko: '이번에 누른 것은 체인에 보내지 않았어요. 한 번 더 해 보고, 또 같으면 앱 운영자에게 알려 주세요. (오류: {name})',
+    en: 'This press sent nothing to the chain. Please try once more; if it says the same, tell the app\'s team. (error: {name})',
   },
   /** 'app-config' (I240): a file of the app (the proof keys, a part of the page) is not on its server any more. Mostly a page that was open while a new version was put up. */
   filesGone: {

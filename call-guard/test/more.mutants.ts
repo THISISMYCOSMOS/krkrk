@@ -97,7 +97,7 @@ const MUTATIONS: Mutation[] = [
   one("T11", "I144", "가져온 요청이 어느 요청이었는지 잊음 (다른 요청까지 멈춤)", I, "FINGERPRINT.test(e.req ?? '')", "false"),
   one("T12", "I144", "가져온 요청의 누른 시각이 복구한 시각이 됨", I, "Number.isFinite(Date.parse(e.createdAt))", "false"),
   one("T13", "I144", "비교할 수 없는 요청을 같은 요청이라고 말함", V, "s.sameRequest === true ? 'earlierLandedHeld' : 'earlierLandedUnknown'", "'earlierLandedHeld'"),
-  one("T14", "I144", "복구가 끝나도 실려 온 요청을 확인 중이라고 말하지 않음 (버튼이 켜짐)", S, "if (rs?.length) await changed(k, rs);", ""),
+  one("T14", "I144", "복구가 끝나도 실려 온 요청을 확인 중이라고 말하지 않음 (버튼이 켜짐)", S, "if (rs?.length) { await changed(k, rs); followed(rs, k); }", ""),
   one("T15", "I144", "풀 수 없는 값 하나가 백업 전체를 막음", E, "if ((err as Error)?.name === 'PrivateStateDecryptionError') return 'unreadable';", ""),
   one("T16", "I144", "일부만 담은 파일이라는 것을 파일에 적지 않음", E, "...(skipped.length + begun ? { missing: skipped.length + begun } : {}),", ""),
   one("T17", "I145", "안 들어갔다는 소식을 한 번만 말함", S, "inOrder([...rs, ...(await keepNews(rs))", "inOrder([...rs, ...((await keepNews(rs)), [] as News['gone'])"),

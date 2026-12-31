@@ -321,8 +321,8 @@ export interface ReconcileOptions { deadlineMs?: number; signal?: AbortSignal; w
  * no entry left it waits until callTx leaves one (CallNotStoredError, PendingCallError with `settled`: by its result) or
  * is refused because another call, reconcile or process holds the private state (PendingCallError without `settled`:
  * after offlineMs), until a reconcile() the app calls itself shows an entry still open (portable importBackup's: by the
- * same rules as after a pass), or the browser comes back online / visible. Every delay is kept within [minMs, maxMs]: no
- * wake-up asks sooner than minMs from now, and wake-ups only ever move the next pass earlier, so repeated ones (an app
+ * same rules as after a pass), or the browser comes back online / visible. Every delay is kept within [minMs, maxMs]: none of
+ * these wake-ups but that of the browser (and the journal's onRemoved), which looks at once, asks sooner than minMs from now, and they only ever move the next pass earlier, so repeated ones (an app
  * retrying callTx) still give one pass per delay. It only calls reconcile(): no decision of its own.
  */
 export interface WatchOptions {
@@ -347,7 +347,11 @@ export interface WatchOptions {
   /** Where 'online' / 'visibilitychange' are listened for (default globalThis, when it has addEventListener). */
   target?: { addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void };
 }
-export interface Watch { stop(): void; check(): Promise<SettleResult[]> }
+export interface Watch {
+  stop(): void;
+  /** Looks now. tell (I890): the app has shown rows this watch did not give it, so what the next pass finds is told also when it is what this watch said last (an empty list too). */
+  check(o?: { tell?: true }): Promise<SettleResult[]>;
+}
 /** B7: what open() journals for a call submitted outside callTx (see open()). */
 export interface OpenSpec {
   contractAddress: string; circuitId: string;
@@ -2912,8 +2916,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       }
       return next;
     };
-    async function check(): Promise<SettleResult[]> {
+    async function check(o_?: { tell?: true }): Promise<SettleResult[]> {
       if (stopped) return [];
+      if (o_?.tell) told = undefined; // I890
       if (running) { again = true; return running; }
       running = (async () => {
         try {
@@ -2959,7 +2964,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     };
     if (o.signal?.aborted) stop(); else o.signal?.addEventListener('abort', stop, { once: true });
     schedule(0);
-    return { stop, check: () => check() };
+    return { stop, check: (x) => check(x) };
   }
 
   /**
@@ -3239,6 +3244,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
    * An earlier call's entry in the slot is settled first, as in callTx (B1).
    */
   async function open(spec: OpenSpec): Promise<OpenRecord> {
+    const past: Past = { pressed: log.press() };
+    /** I893: who called open() hears of it by this answer, as after callTx: the next press of that request goes. Nobody hears by one that is carried here ('submitted'), nor of what the answer does not name. */
+    const names = (x?: SettleResult) => { const id = x?.entry?.id; if (id === undefined || spec?.phase === 'submitted' || !past.says?.includes(id)) return; log.told(id); if (past.stays?.includes(id)) toldHere.add(id); };
     try {
       if (!spec || typeof spec !== 'object') throw new Error('call-guard: open(spec) needs { contractAddress, privateStateId, circuitId, txIds, ttl, nextPrivateState }');
       const { circuitId } = spec, contractAddress = addressOf(spec.contractAddress) /* I730 */, privateStateId = idOf(spec, 'open()'), none = privateStateId === '';
@@ -3281,7 +3289,6 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
       if (wentPast !== undefined && (!Array.isArray(wentPast) || wentPast.some((x) => typeof x !== 'string' || !x))) throw new Error('call-guard: open({ passedRefused }) must be a list of entry ids; nothing journaled');
       if (spec.tx !== undefined && (phase !== 'submitted' || spec.id === undefined || refused !== undefined || typeof spec.tx !== 'string' || !/^(?:[0-9a-f]{2})+$/.test(spec.tx))) throw new Error("call-guard: open({ tx }) is the hex of a carried call's bytes (phase: 'submitted', with its id, not refused); nothing journaled"); // I152
       if (spec.fallibleIn !== undefined && (!Array.isArray(spec.fallibleIn) || spec.fallibleIn.some((x) => !Number.isSafeInteger(x) || x < 1))) throw new Error('call-guard: open({ fallibleIn }) must be a list of segment ids; nothing journaled');
-      const past: Past = { pressed: log.press() };
       // I50: no args given: the request is not known. A carried entry ('submitted') is not a new send: nothing is held for it
       const bad = badRequestId(spec.requestId); if (bad) throw new Error(`call-guard: open(): ${bad}; nothing journaled, do not submit`);
       const known: Request = spec.args === undefined && spec.requestId === undefined ? { circuitId, text: null } : requestOf(circuitId, spec.args, spec.requestId);
@@ -3397,8 +3404,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         }
       });
       if (r === BUSY) throw new PendingCallError(UNKNOWN_CALL, 'another call or reconcile on this private state is running (this process, another process or another tab); nothing journaled, do not submit');
-      return r;
-    } catch (err) { throw notSent(err); }
+      names(r.earlier); return r;
+    } catch (err) { if (err instanceof PendingCallError) names(err.settled); throw notSent(err); }
   }
 
   /**

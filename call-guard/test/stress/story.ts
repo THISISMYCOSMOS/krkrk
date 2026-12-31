@@ -402,6 +402,9 @@ export class Teller {
   /** All is well: every person goes on with the device used last, loads the page again, and does what the sentences say until every wish has its end. */
   async finish() {
     const { w } = this; (this as any).ending = true; w.say('--- everything is well again');
+    // I890: a page that was told of something open is told that it is over, whoever finds that: an app keeps its button off until then. Asked where nothing of this person can still land and no press runs (one that was made, and that a wallet may have, can land until its time is over, and so can one that failed as a whole: "checking" is true of both)
+    const off = () => w.tabs.filter((t) => !t.dead && t.s && t.frozen <= now() && t.open.some((r) => r.advice.kind === 'auto') && !w.presses.some((p) => p.tab.box === t.box && (p as any).over === undefined) && ![...w.chain.txs.values()].some((x) => x.who === `${t.box.who.n}` && (x.height === undefined || x.status === 'FAILURE') && x.ttl + 300_000 >= now()));
+    if (!w.node && !w.bad.length && off().length) { await wait(200_000); for (const t of off()) w.wrong(`${T(t)}: the button stays off, and nothing is open: ${t.open.map((r) => r.advice.code)}`); if (w.bad.length) return; }
     // a process that goes on for months: with nothing under way it holds no lock (a page is loaded again, and a program is not)
     if (w.node && !this.running.size && !w.presses.some((p) => !p.tab.dead && (p as any).over === undefined) && !w.tabs.some((t) => !t.dead && (t.frozen > now() || t.open.some((y) => y.cancel)))) { await wait(20_000); const all = () => w.people.flatMap((p) => p.boxes).flatMap((b) => w.node!.held(b)), was = all(); if (was.length) { await wait(20_000); const now_ = all(), still = was.filter((x) => now_.includes(x)); if (still.length) { w.wrong(`a process that is at work on nothing holds a lock: ${still}`); return; } } }
     const people = [...w.people]; let again = false;

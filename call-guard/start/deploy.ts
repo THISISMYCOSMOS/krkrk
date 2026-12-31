@@ -499,6 +499,7 @@ export function createDeploys(d: DeployDeps) {
       return r ? { advice: view(r).advice, error: named('DeploymentOpenError', `the deployment of this contract is not settled on this device yet (${r.outcome}); nothing was opened or stored`) } : null;
     },
     get guard() { return made; },
+    /** I890. */ again() { look(); void watch?.check({ tell: true }); },
     stop() { stopped = true; watch?.stop(); },
   };
 }

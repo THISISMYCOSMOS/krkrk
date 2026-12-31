@@ -708,6 +708,7 @@ export function createBackups(d: BackupDeps) {
    * I200: a request without private state too. Nothing but its journal entry says that it went, so that is in the envelope; the first envelope of this device must be there.
    */
   const mayHave = new Set<string>(); // I367: private states ('': what has none, and all that is new) whose request may be in an envelope since its press began
+  const mayBe = new WeakSet<object>(); // I891: the same by what hold() threw: two presses at once can share the '' above, and the first of them to end takes it away
   async function hold(entry: JournalEntry | null, at: { address: string; deploy?: true; /** I424: it came with a backup, and is pressed here: it is journaled already, and whatever stops it now it stays what it was. */ came?: true; /** Of a contract without private state: address is where the record of these steps is. */ steps?: true; /** I600: a step of a contract with private state: its state and its entry are in the envelope as those of any call, but it never goes without. */ step?: true; /** I691: of what comes without its entry: a payment (pressIn() of it), a new signing key (its press); I856: and of a deployment that is sent on as it is, whose entry is not of this press. */ press?: string }): Promise<void> {
     if (!d.first) return;
     const plain = entry?.privateStateId === '' && !at.steps && !at.deploy, slot = at.steps ? '' : entry ? lockKeyOf(entry.key) : undefined; if (slot !== undefined) behind.delete(slot);
@@ -733,7 +734,7 @@ export function createBackups(d: BackupDeps) {
       if (said?.other || !b?.ok || round === 4 || left() <= 0) break; // (it was written, and lacks what came in the meantime, say the new key of a key change pressed at the same moment: once more, I249)
     }
     if (!b) void w.then(() => look()); // it may be there after all, with a request that did not go or as the one that is waited for
-    if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); throw said?.other ? stop(elsewhere(said)!) : await notThere(k); }
+    if (said?.other || must) { await off(); if (said?.other === 'gone') await heardGone(); const no = said?.other ? stop(elsewhere(said)!) : await notThere(k); if (!at.came) mayBe.add(no); throw no; }
     if (plain) plainBehind.set(entry!.id, entry!); else behind.add(slot!);
   }
   /**
@@ -766,7 +767,7 @@ export function createBackups(d: BackupDeps) {
   const given = (how: Given) => { const ends = atHand?.ends; if (ends) setTimeout(() => { if (typeof how === 'object') handedOut(how.code, how.holds, how.was); for (const f of [...ends]) f(how); }, 0); };
   /** What a result carries beside its advice: for a request that was stopped here, what opens the app's backup screen; for one that went without its envelope, that it did. */
   function beside(error: unknown, slot = '', of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind'; mayBeSent?: true } {
-    const may = mayHave.delete(slot) && wasNotSent(error); if (may) return { ...besides(error, slot, of), mayBeSent: true };
+    const shared = mayHave.delete(slot), may = (shared || (typeof error === 'object' && error !== null && mayBe.has(error))) && wasNotSent(error); if (may) return { ...besides(error, slot, of), mayBeSent: true };
     return besides(error, slot, of);
   }
   function besides(error: unknown, slot: string, of?: { contractAddress: string; request: Request }): { setUp?: () => void; backup?: 'behind' } {

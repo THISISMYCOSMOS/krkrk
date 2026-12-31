@@ -1062,7 +1062,7 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
         const payload = { v: 2, kind: 'archive', backupId, createdAt, network, anchor, source: { vaultId, scope, callGuard: (pkg as any).version as string }, contracts: packed.contracts, ...(packed.signingKeys ? { signingKeys: packed.signingKeys } : {}), journal };
         const salt = newSalt();
         const box = await seal(await deriveKey(password, salt), encode(payload));
-        header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines) } };
+        header = { ...h, archived: { backupId, at: createdAt, digest: await digestOf(lines), lines } };
         await writeHeader(header);
         if (skipped.length) emit({ kind: 'warning', code: 'archive-skipped', detail: `${skipped.length} key(s) hold values outside the journalable range ('opaque') and are not in the archive` });
         if (dropped) emit({ kind: 'warning', code: 'archive-skipped', detail: `${dropped} journal entr${dropped === 1 ? 'y' : 'ies'} not carried (not a pending call of an archived key on this account and network, or a second one for a key)` });
@@ -1076,9 +1076,9 @@ export async function createVault(opts: VaultOptions): Promise<Vault> {
       if (!seen || !sameNet(cur, seen.network)) throw new VaultStaleDecisionError('the network read now is not the one you saw');
       if (h.network && sameNet(cur, h.network)) throw new VaultStaleDecisionError('the store already belongs to the network you saw');
       if (!h.archived || h.archived.backupId !== seen.archivedBackupId) throw new VaultStaleDecisionError('the archive you saw is not the one recorded');
-      const idx = await readIndex(); const lines: string[] = [];
-      for (const e of idx.keys) { const { meta } = await settle(stateSlot(e.contractAddress, e.privateStateId)); if (meta) lines.push(lineOf(e.key, meta)); }
-      if ((await digestOf(lines)) !== h.archived.digest) throw new VaultStaleDecisionError('the stored states changed since the archive');
+      const idx = await readIndex(); const lines: string[] = [], held = new Set(h.archived.lines); let more = !h.archived.lines;
+      for (const e of idx.keys) { const { meta } = await settle(stateSlot(e.contractAddress, e.privateStateId)); if (meta) { const line = lineOf(e.key, meta); lines.push(line); more ||= meta.stateHash !== ABSENT && !held.has(line); } }
+      if (more && (await digestOf(lines)) !== h.archived.digest) /* I894: what this very step removed before the page closed is no change: every value that is still here has to be in the archive */ throw new VaultStaleDecisionError('the stored states changed since the archive');
       for (const addr of [...new Set(idx.keys.map((e) => e.contractAddress))]) await tombstoneAll(contractSlots(idx, addr), () => lvl.forContract(addr).clear());
       header = { ...h, network: cur, networkSince: 'adopted' }; current = cur;
       await writeHeader(header);

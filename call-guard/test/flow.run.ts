@@ -248,6 +248,11 @@ await t('REPORT §2 가: resume first; another call\'s entry (journaled after th
     assert.deepEqual(log.filter((x) => x === 'callTx'), []);
   }
 });
+await t('I895: resume with an entry on the key that the wallet refused and that this intent never recorded -> no send by itself (human)', async () => {
+  const key = keyOfFlow(), intents = new MemoryIntentStore(), log: string[] = []; await crashed(intents, () => []);
+  const flow = createFlow({ guard: counted(async () => row('pending', { key, reason: 'refused-until-ttl', retryAfterMs: 1, entry: { id: 'eOther', key, refused: '2026-12-19T12:00:00.000Z' } as any }), log), intents, readState: async () => null, sleep: async () => {}, ...LATER });
+  const r = await flow.resume(key); assert.deepEqual([r.sends, r.status, r.decision?.row, log.filter((x) => x === 'callTx').length], [0, 'human', 'needs-decision.no-entry', 0]);
+});
 await t('REPORT §2 가: the entry recorded from the guard\'s events is stored -> done, 0 sends, intent gone', async () => {
   const key = keyOfFlow();
   const intents = new MemoryIntentStore();

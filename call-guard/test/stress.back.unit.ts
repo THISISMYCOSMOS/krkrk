@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createCallGuard, MemoryJournalStore, keyOf, stateHash } from '../src/index.ts';
 import type { Recovery } from '../start/index.ts';
 import { SPEC as DEPLOY, block, memoryWorld, sent } from './deploy.fixture.ts';
-import { pay, PayDevice, Together } from './together.fixture.ts';
+import { pay, PayDevice, room, Together } from './together.fixture.ts';
 import { openBox } from '../portable/index.ts';
 import { Device, Person, QUICK, SPEC, SPEC2, Paper, after, edit, fresh, join, plain, said, state, until, wait } from './backup-first.fixture.ts';
 
@@ -22,6 +22,13 @@ test('I367 the store took the envelope and its answer was lost: "not sent" says 
   const b = await p.open(new Device(io), here()); assert.ok((await b.restoreBackup(null, code)).ok); edit(io, (w) => { w.landOnSubmit = false; }); const r = (await join(b)).vote('2'); await until('it goes from there', () => ids(io) === 2);
   const a2 = await p.open(d, here()), c2 = await join(a2); assert.match(said(await c2.vote('2')), /^not-sent changed-elsewhere/); const t = await a2.takeOver(); assert.ok(t.ok, t.advice.text); assert.equal(t.advice.code, 'restored', 'it is not said that everything is here');
   const again = c2.vote('2'); await wait(50); edit(io, (w) => { w.landOnSubmit = true; for (const id of sent(io)) w.landed[id] ??= 900; }); await Promise.all([r, again]); await a2.recover(); assert.equal(ids(io), 2, 'the same request went twice'); assert.equal((await state(a2)).votes, 2); a2.stop(); b.stop();
+});
+test('I891 two requests at once, and the answer of the store was lost: each "not sent" says where to look', async () => {
+  for (const pair of [['deploy', 'pay'], ['deploy', 'call'], ['pay', 'call']]) {
+    const w = new Together(), s = await w.open(); await w.p.ready(s); const c: any = await room(s, { plain: true }); await c.callTx.claimItem(1n); await wait(300); w.p.shelf.mode = 'lost answers';
+    const press = (k: string): Promise<any> => (k === 'deploy' ? s.deploy(DEPLOY) : k === 'pay' ? pay(s) : c.callTx.claimProceeds(1n));
+    for (const [i, r] of (await Promise.all(pair.map(press))).entries()) { assert.equal(r.status, 'not-sent'); assert.match(plain(r.advice.text), /look there first/, `${pair[i]} beside ${pair[1 - i]}`); } s.stop();
+  }
 });
 test('I367 the device that made it gave it up and wrote that into the store: the other one takes that over first, and only then sends it on', async () => {
   const { io, p, d } = world(), a = await p.open(d, here()), code = await p.ready(a), ca = await fresh(a); assert.equal(said(await ca.vote('1')), 'ok');

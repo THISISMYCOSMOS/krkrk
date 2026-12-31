@@ -364,7 +364,7 @@ function callsIn(tx) {                             // the tx that balanceTx was 
 
 ### What the app does after a request
 
-For an app that has to look up or note something from a transaction that succeeded (the Merkle index of a coin it received, a "my history" list). A success comes in four places: `r.result` of the press, `r.earlier` of the request before, the rows of `onChange`, and the rows of `cg.recovered` after opening again. All four have `txId` (a row only when it landed and was saved; one with `landed-but-changed` has none). Bring them together in one function.
+For an app that has to look up or note something from a transaction that succeeded (the Merkle index of a coin it received, a "my history" list). A success comes in four places: `r.result` of the press, `r.earlier` of the request before, the rows of `onChange`, and the rows of `cg.recovered` after opening again. All four have `txId`. **On a row it says that the transaction is on the chain, not that its data was saved here:** rows with `landed-but-changed` and `double-landing` have it too. A row whose data was saved has `outcome` `'stored'`. Bring them together in one function.
 
 ```ts
 // recipe: after-success
@@ -403,12 +403,14 @@ for (const { contractAddress, privateStateId } of (await cg.vault.list()).entrie
 async function erase(contractAddress, privateStateId) {
   await cg.forgetPutAside({ contractAddress, privateStateId });  // values put aside when the person chose one of two sides, or pressed "OK"
   const states = cg.vault.forContract(contractAddress);
-  if (await states.get(privateStateId) === null) return;
+  await states.get(privateStateId);  // it can be written over only after it was read. Goes on to the end also when it is removed already (null)
   await states.set(privateStateId, { erased: true });  // this is now the value that is kept for bringing back
   await states.remove(privateStateId);
   return cg.setUpBackup({ showCode, ask, saveFile });  // writes the backup anew, so that it is not in there either
 }
 ```
+
+**It is erased only once `ok` has come.** When the page closed before that, or `ok: false` came, the old value is still in the backup and does not leave it by itself. Call the same again, as often as you like. Before you begin, note "erasing" in your app, and take the note away when `ok` comes; if it is there at the next start, call it again. Call it only for data this device had.
 
 `cg.forgetPutAside()` drops the side that was not chosen when the data of two devices had parted, and what a request made that was closed with `acknowledge()`. Up to four such values for each private state stay on this device, to be tried when the contract refuses a request. The data that is stored now is not touched. It cannot be taken back (I752).
 

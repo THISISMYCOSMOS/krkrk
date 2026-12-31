@@ -364,7 +364,7 @@ function callsIn(tx) {                             // balanceTx가 받은 tx
 
 ### 요청이 끝난 뒤에 앱이 할 일
 
-성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요(줄에는 들어가서 저장까지 된 것만. `landed-but-changed`의 줄에는 없어요). 한 함수에 모으세요.
+성공한 거래에서 앱이 더 찾아 적을 것이 있을 때예요(예: 받은 코인의 Merkle 자리, "내 기록" 목록). 성공은 네 곳에서 와요: 누름의 `r.result`, 앞 요청의 `r.earlier`, `onChange`의 줄, 다시 열었을 때 `cg.recovered`의 줄. 넷 다 `txId`가 있어요. **줄의 `txId`는 체인에 들어갔다는 뜻이지 이 기기에 저장됐다는 뜻은 아니에요:** `landed-but-changed`와 `double-landing`의 줄에도 있어요. 저장까지 된 줄은 `outcome`이 `'stored'`예요. 한 함수에 모으세요.
 
 ```ts
 // recipe: after-success
@@ -403,12 +403,14 @@ for (const { contractAddress, privateStateId } of (await cg.vault.list()).entrie
 async function erase(contractAddress, privateStateId) {
   await cg.forgetPutAside({ contractAddress, privateStateId });  // 사람이 두 쪽 가운데 하나를 골랐거나 "확인"을 눌렀을 때 옆에 치워 둔 값
   const states = cg.vault.forContract(contractAddress);
-  if (await states.get(privateStateId) === null) return;
+  await states.get(privateStateId);  // 읽은 뒤에만 덮을 수 있어요. 이미 지워져 있어도(null) 끝까지 가요
   await states.set(privateStateId, { erased: true });  // 되돌리기용으로 남는 것이 이 값이 돼요
   await states.remove(privateStateId);
   return cg.setUpBackup({ showCode, ask, saveFile });  // 백업에서도 빠지게 새로 써요
 }
 ```
+
+**`ok`가 온 뒤에야 다 지운 거예요.** 그 전에 페이지가 닫혔거나 `ok: false`가 왔으면 옛 값이 백업에 남아 있고, 저절로 빠지지 않아요. 같은 것을 다시 부르세요. 몇 번 불러도 돼요. 시작하기 전에 "지우는 중"이라고 앱에 적어 두고 `ok`가 오면 지우세요. 다시 열었을 때 적혀 있으면 이어서 불러요. 이 기기에 있었던 데이터에만 부르세요.
 
 `cg.forgetPutAside()`는 두 기기의 데이터가 갈라졌을 때 고르지 않은 쪽, 그리고 `acknowledge()`로 닫은 요청이 만든 값을 버려요. 계약이 요청을 거절하면 그 값으로 바꿔 보도록 데이터마다 네 개까지 이 기기에 남겨 두던 것이에요. 지금 저장된 데이터는 건드리지 않아요. 되돌릴 수 없어요 (I752).
 

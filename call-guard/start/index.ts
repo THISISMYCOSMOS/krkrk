@@ -822,7 +822,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     return { odd, part: <T>(look: () => Promise<T[]>): Promise<T[]> => Promise.resolve().then(look).catch((error) => { failed(error); return []; }) };
   };
   /** I322: the app has it now, and whoever presses from here on can know it. */
-  async function recover(): Promise<Recovery[]> { const rows = await looked(); authority.said(rows); return rows; }
+  async function recover(): Promise<Recovery[]> { const rows = await looked(); authority.said(rows); followed(rows.filter((r) => !r.authority && !r.payment)); return rows; }
   /** The same for this path itself: nobody was told by it. */
   async function looked(): Promise<Recovery[]> {
     const { odd, part } = looks(), rs = (await Promise.all([part(() => settleAll()), part(() => deploys.settle())])).flat(), far = await part(() => steps.settleAll()), keys = [...await part(() => authority.settleAll()), ...await part(() => transfers.settleAll())]; backups.look();
@@ -833,7 +833,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   { const open = first.filter((r) => view(r).advice.kind === 'auto'); last = open; now.calls = open.filter((r) => !deploys.mine(r)); now.deploys = open.filter((r) => deploys.mine(r)); } // I721: until each watch has looked for itself, the first onChange does not say that nothing is being checked
   // onChange: an outcome is given once in this page, so an old one never comes back as the last word on a newer request
   const heard = new Set<string>(), read = new Set<string>(), ends = new Set<string>(); /* ends: the entry ids of which onChange said something to act on */ let during: SettleResult[] | null = null; const later: Recovery[] = []; let early: Recovery[][] | null = []; // I302: early: what came before the app has the session; read: what `recovered` said
-  const alike = (r: Recovery) => `${r.key} ${r.advice.text}`; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
+  const alike = (r: Recovery) => `${r.key} ${r.pressedAt ?? ''} ${r.advice.text}` /* (I892: which press: the next one of the same payment ends with the same words) */; go = () => { const x = early ?? []; early = null; if (x.length) change(last, x.flat()); };
   const nameOf = (r: Recovery, x: SettleResult) => `${x.entry?.id ?? x.key} ${r.advice.text}`;
   const rowsOf = (rs: SettleResult[]) => inOrder(rs).filter((x) => x.outcome !== 'busy' && !steps.covers(x) && !(x.outcome === 'pending' && isSideKey(x.key)) && !(deploys.mine(x) && deploys.quiet(x))).map((x) => { const r = view(x); return { r, name: nameOf(r, x), id: x.entry?.id }; });
   const change = (rs: SettleResult[], extra: Recovery[] = []) => {
@@ -861,6 +861,11 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     ...(t.watchMinMs !== undefined ? { minMs: t.watchMinMs } : {}),
   });
 
+  /** I890: the page was given open rows that its watch did not say. The watch may have said "nothing open" already and find just that again: then it says it once more, or a button that waits for it stays off for good. */
+  function followed(rows: readonly { outcome: string }[], which?: 'calls' | 'deploys'): void {
+    if (!rows.some((r) => r.outcome === 'pending' || r.outcome === 'offline' || r.outcome === 'busy')) return;
+    if (which !== 'deploys') void watch.check({ tell: true }); if (which !== 'calls') deploys.again();
+  }
   /** I640: what this press gave is the landing of an earlier press of the same request, with the input of that one. */
   const firstInput = (row: { earlier?: Recovery }, r: CallResult, key: string): { earlier?: Recovery } => {
     if (!r.firstInput) return row; if (row.earlier) return { earlier: Object.assign(row.earlier, { advice: noting(row.earlier.advice, 'firstInput', ctx) }) };
@@ -887,7 +892,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   /** The same for what is no call of a circuit: its own lock says when the other tab is through. */
   const deployId = (spec: DeploySpec) => `deploy ${idOf(spec ?? {} as DeploySpec)}`, awayOf = (r: { ok: boolean; status?: string; error?: unknown }): Parameters<Begun['end']>[0] => (r.ok || r.status === 'already-done' ? 'heard' : isElsewhere(r.error) ? 'away' : undefined);
   const waitForDeploy = (spec: DeploySpec, at: Begun) => { const { held, ...there } = deploys.elsewhere(spec), id = deployId(spec); return others.wait({ slot: id, id, pressed: at.pressed, ...there,
-    look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); if (rs.some((r) => r.outcome === 'stored' && r.entry && there.same(r.entry as JournalEntry))) return true; /* I889: it went in after a refusal, so it was not among the open ones: its own row says it, and "press again" must not stand beside that */ return tells(rs, seen); },
+    look: async (seen) => { const rs = await deploys.settle(); if (ended) return true; await changed('deploys', rs); followed(rs, 'deploys'); if (rs.some((r) => r.outcome === 'stored' && r.entry && there.same(r.entry as JournalEntry))) return true; /* I889: it went in after a refusal, so it was not among the open ones: its own row says it, and "press again" must not stand beside that */ return tells(rs, seen); },
     tell: (e, _same, heard) => tellRows([{ key: e?.key ?? id, detail: `the deployment of another tab is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, ...(e ? { outcome: 'stored', acknowledge: heard, advice: held(e), deployment: { contractAddress: e.contractAddress, privateStateId: e.privateStateId, onChain: true } } : { outcome: 'busy', advice: otherTabDone(ctx, false) }) } as Recovery]) }); };
   /** The same for steps and payments, whose own record says how far they are; pressed again, both leave out what is done. */
   const waitForWork = (id: string, at: Begun, { first, row }: { first: () => Promise<unknown>; row: () => Promise<Recovery | null> }) => others.wait({ slot: id, id, pressed: at.pressed, first, open: async () => [], same: () => undefined, look: async () => { const r = await row(); if (!r || r.outcome === 'offline') { await pause(); throw new Error('a call of it is still checked'); /* (asked again until it is over, or the next press here) */ } if (!ended) tellRows([r]); return true; }, tell: () => {} });
@@ -1083,7 +1088,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     if (during) change(during);
     // a request that came with the file is under way here now: onChange says so before this returns, so that the button waits for it
     // (I146) and one that was over by then says how it ended: nothing else would on this page, or, not landed, ever
-    for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) await changed(k, rs); }
+    for (const k of ['calls', 'deploys'] as const) { const rs = restoredWith[k]; delete restoredWith[k]; if (rs?.length) { await changed(k, rs); followed(rs, k); } }
     const { odd, part } = looks(), keys = brought ? [...await part(() => authority.settleAll()), ...await part(() => transfers.carried()), ...await part(() => steps.settleAll())] : []; keys.unshift(...odd); if (keys.length) { backups.look(); tellRows(keys); }
     return [...new Set([...rowsOf(last).map((x) => x.r).filter((r) => r.reason === 'carried-unsent'), ...keys].filter((r) => r.advice.code !== 'wallet-refused' /* (refused there: nobody waits for it) */ && r.advice.kind === 'show' && r.sendAgain && !r.acknowledge && !r.cancel).map((r) => r.advice.text))];
   }

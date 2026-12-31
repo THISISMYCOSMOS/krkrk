@@ -22,7 +22,7 @@ export interface VaultHeader {
   /** The networkId the store was first opened with, written even when the chain could not be read then (ACCEPTANCE-RC3 #9). Absent: nothing is kept in it yet (V-I21). */
   networkId?: string;
   networkSince?: 'created' | 'adopted';
-  archived?: { backupId: string; at: string; digest: string };
+  archived?: { backupId: string; at: string; digest: string; /** I894: what the digest is of: one for each state. */ lines?: string[] };
 }
 
 export type Via = 'write' | 'remove' | 'copy' | 'rollback';
