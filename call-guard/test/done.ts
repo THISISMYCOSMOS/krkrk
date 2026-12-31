@@ -25,6 +25,8 @@ export interface Need { run: string; many?: number; want: string[]; with?: strin
 export interface Criterion { n: number; name: string; deps: string[]; needs: Need[]; own?: (w: Where) => string[] }
 
 // What the library is made of, and what people read. A name that ends in / is a folder. package.json counts by what a user gets of it, not by its scripts.
+/** What reads a record and never makes one: the judge, and the hand-written list it reads. The scripts that measure import them, but a change of these changes no number that was counted; the thresholds are asked again each time. (Where a criterion names one of them, its change counts.) */
+const JUDGE = ['test/done.ts', 'docs/status/not-done.ts'];
 const PRODUCT = ['src/', 'start/', 'portable/', 'vault/', 'flow/', 'ui/', 'support/', 'audit/', 'lab/', 'compact/', 'bin/', 'package.json', '!README', '!lab/README', '!.md'], STATUS = ['docs/status/not-done.ts'];
 const START = ['README.md', 'README.en.md', 'docs/START.md', 'docs/START.en.md', 'docs/START-NODE.md', 'docs/START-NODE.en.md', 'docs/START-DETAILS.md', 'docs/START-DETAILS.en.md', 'docs/BACKUP-STORE.md', 'docs/BACKUP-STORE.en.md', 'examples/'];
 const DOCS = [...START, 'DESIGN.md', 'docs/LIMITS.md', 'docs/LIMITS.en.md', 'docs/REFERENCE.md', 'docs/REFERENCE.en.md', 'docs/EVIDENCE.md', 'docs/EVIDENCE.en.md', 'docs/TOOLS.md', 'docs/TOOLS.en.md', 'docs/TRY.md', 'docs/TRY.en.md', 'docs/WHEN-NOT.md', 'docs/INVARIANTS.md', 'docs/DECISIONS.md', 'docs/BACKUP-FORMAT.md', 'docs/JOURNAL-FORMAT.md', 'docs/CHANGES.md', 'vault/README.md', 'flow/README.md', 'lab/README.md', 'audit/RULES.md'];
@@ -104,7 +106,7 @@ export class Where {
     else {
       const then = this.covers(deps, run.command, run.commit), now = this.covers(deps, run.command);
       if (then.hash !== run.covers) said('적힌 파일 해시가 그 커밋의 것이 아니에요');
-      else if (now.hash !== then.hash) said(`잰 뒤에 바뀐 파일: ${few([...new Set([...then.files.keys(), ...now.files.keys()])].filter((f) => then.files.get(f) !== now.files.get(f)).sort())}`);
+      else { const off = [...new Set([...then.files.keys(), ...now.files.keys()])].filter((f) => then.files.get(f) !== now.files.get(f) && !(JUDGE.includes(f) && !deps.includes(f))).sort(); if (off.length) said(`잰 뒤에 바뀐 파일: ${few(off)}`); }
     }
     const log = run.log && !run.log.includes('..') ? join(this.root, run.log) : '';
     if (!log || !existsSync(log)) said(`로그가 없어요(${run.log || '안 적힘'})`); else if (sha(readFileSync(log)) !== run.sha256) said(`로그가 적힌 뒤에 바뀌었어요(${run.log})`);
