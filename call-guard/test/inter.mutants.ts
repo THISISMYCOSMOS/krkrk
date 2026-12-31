@@ -112,7 +112,7 @@ function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encodin
 const COPIED = ['src', 'portable', 'vault', 'start', 'support'];
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-inter-mutants-'));
-  if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
+  if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, ...readdirSync(join(PKG, 'docs')).filter((x) => x.endsWith('.md')).map((x) => `docs/${x}`), 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
   else {
     for (const d of [...COPIED, 'package.json']) cpSync(join(PKG, d), join(dir, d), { recursive: true });
     mkdirSync(join(dir, 'test'));

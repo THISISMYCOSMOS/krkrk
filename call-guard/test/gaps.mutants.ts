@@ -396,9 +396,9 @@ const MUTATIONS: Mutation[] = [
   one('CD11', 'I761', '아직 모르는 앞 요청 뒤의 다른 요청을 다시 불러도 된다고 말하지 않음', ['test/turns.unit.ts I761'], S, "error.settled?.sameRequest === false) said.sendAgain = true;", "error.settled?.sameRequest === false) said.sendAgain = false;"),
   one('YF4', 'I423', '심판이 백업에 맞는 열쇠가 있는데도 없다고 봄', ['test/found.unit.ts F46'], 'test/stress/sides.ts', "at.toLowerCase()) === key) return true", "at.toLowerCase()) === key) return false"),
   // I750-I752 (docs/fixes/c3.md)
-  one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),
-  one('CJ2', 'I750', '처음 보는 서명 키를 가져오고 색인에 안 올림', ['test/copies.unit.ts'], 'vault/vault.ts', "[...new Set([...(await readIndex()).signing, ...await importedInto(o, (p, x) => p.importSigningKeys(d, x))])]", "[...(await readIndex()).signing]"),
-  one('CJ3', 'I750', '값을 쓴 뒤에야 색인에 올림 (도중에 끊기면 아무도 모름)', ['test/copies.unit.ts'], 'vault/vault.ts', "{ await slot.index(); await wrote(slot.metaRow); }", "{ await wrote(slot.metaRow); }"),
+  one('CJ1', 'I750', '처음 보는 값을 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "const slots = [...has, ...its.filter((x) => !has.some((y) => y.key === x.key))]", "const slots = [...has]"),
+  one('CJ2', 'I750', '처음 보는 서명 키를 가져오고 색인에 안 올림', ['test/copies.unit.ts I750'], 'vault/vault.ts', "[...new Set([...(await readIndex()).signing, ...await importedInto(o, (p, x) => p.importSigningKeys(d, x))])]", "[...(await readIndex()).signing]"),
+  one('CJ3', 'I750', '값을 쓴 뒤에야 색인에 올림 (도중에 끊기면 아무도 모름)', ['test/copies.unit.ts I750'], 'vault/vault.ts', "{ await slot.index(); await wrote(slot.metaRow); }", "{ await wrote(slot.metaRow); }"),
   one('CJ4', 'I751', '실려 온 호출을 상대 기기의 시계로 찾음', ['test/since.unit.ts I751 call'], 'portable/import.ts', "...(isSince(e.since) ? { since: e.since } : {}) /* I751", "/* I751"),
   one('CJ5', 'I751', '비공개 상태 없는 단계를 누를 때 상대 기기의 시계로 찾음', ['test/since.unit.ts I751 gone journal'], 'start/steps.ts', "...(isSince(e.since) ? { since: e.since } : {}) /* I751 */, ", ""),
   one('CJ6', 'I751', '결제의 기록에 높이를 안 적음 (두 번 냄)', ['test/since.unit.ts I751 pay', 'test/found.unit.ts F751'], 'start/transfer.ts', "...facts.get(f)!, ...(isSince(entry.since) ? { since: entry.since } : {})", "...facts.get(f)!"),
@@ -456,7 +456,7 @@ const MUTATIONS: Mutation[] = [
   one('BE1', 'I740', '넘기기 전에 끊긴 요청을 두고, 다른 기기가 보냈을 수 있는데 "안 들어갔어요"라고 함', ['test/found.unit.ts F740'], 'start/advice.ts', "d.reason === 'never-sent' ? saying(show('did-not-land', c), 'neverSent', c) : show('did-not-land', c)", "show('did-not-land', c)"),
   one('BE2', 'I740', '배포도 그렇게 함', ['test/found.unit.ts F740d'], 'start/advice.ts', "d.reason === 'never-sent' ? 'deployNeverSent' : 'deployGone'", "'deployGone'"),
   one('BE3', 'I740', '결제를 두고 "나간 것이 없으니 다시 결제해도 돼요"라고 함', ['test/found.unit.ts F740b'], 'start/transfer.ts', "adviceForPayment(never ? { outcome: 'pending', unsent: true } : {", "adviceForPayment(never ? { outcome: 'dropped' } : {"),
-  one('BE4', 'I740', '심판이 다른 기기가 보낸 요청의 "안 들어갔어요"를 못 봄', ['test/found.unit.ts I740'], 'test/stress/story.ts', ": t.status === 'SUCCESS' || w.chain.live(t)) w.wrong(", ": false) w.wrong("),
+  one('BE4', 'I740', '심판이 다른 기기가 보낸 요청의 "안 들어갔어요"를 못 봄', ['test/found.unit.ts I740'], 'test/stress/story.ts', ": t.status === 'SUCCESS' || w.chain.live(t)), key =", ": false), key ="),
   one('BE5', 'I741', '심판이 답을 들은 누름도 페이지가 닫힌 것으로 봄', ['test/found.unit.ts I741'], 'test/stress/story.ts', "(p as any).unheard && p.tab.dead", "p.tab"),
   one('BE6', 'I742', '심판이 폴더를 고르는 버튼의 답보다 먼저 나간 요청을 손 파일로 봄', ['test/found.unit.ts I742'], 'test/stress/story.ts', "if (!tab.box.byHand) texts = folder;", ""),
   one('DA1', 'I780', '심판이 Node에서 파일로 복구한 기기를 손으로 받는 기기로 봄', ['test/found.unit.ts I780'], 'test/stress/story.ts', "who.place === 'folder' && !this.w.node ", "who.place === 'folder' "),
@@ -489,6 +489,15 @@ const MUTATIONS: Mutation[] = [
   one('GE6', 'I496', '따옴표가 든 비밀번호를 묶음에서 못 찾음', ['test/support.unit.ts'], 'support/schema.ts', " || text.includes(JSON.stringify(s).slice(1, -1))", ""),
   one('GE7', 'I497', '다른 판이 쓴 일지를 비밀번호가 틀렸다고 말함', ['test/format.unit.ts a journal entry'], 'src/core/types.ts', "form = all.includes('written by another version of call-guard') || why.startsWith('codec: written')", "form = false as boolean"),
   one('GE8', 'I432', '답 없는 데이터베이스를 두고 시크릿 창이 아닌 창에서 열라고 함', ['test/lockend.unit.ts I432'], AD, "x?.silent === true", "x?.silent === 1"),
+  // I800 (docs/fixes/d3.md)
+  one('DC1', 'I800', '취소된 누름의 준비가 늦게 이어져 새 버전의 상태를 옛 코드에 줌', ['test/version.unit.ts I800', 'test/found.unit.ts F800'], G, "readUntil(all.privateStateProvider, () => before.over)", "readUntil(all.privateStateProvider, () => false)"),
+  { id: 'DC2', rule: 'I802', name: '거절된 요청을 기다리기 전에 들은 답으로 patchState의 값을 씀', tests: ['test/whole.unit.ts I802'], patches: [{ file: G, from: "if (opts.beforePatch) await before.or(opts.beforePatch({ contractAddress, privateStateId, ...e })); // (after", to: "// (after" }, { file: G, from: "      await before.or(settled());\n", to: "      if (opts.beforePatch) await before.or(opts.beforePatch({ contractAddress, privateStateId, ...e }));\n      await before.or(settled());\n" }] },
+  one('DC3', 'I803', '심판이 한순간에 누른 두 계약의 요청을 섞어 봄', ['test/found.unit.ts I803'], 'test/stress/story.ts', "const on = l.filter((p) => this.onIts(p.wish, r));", "const on = l;"),
+  one('DC4', 'I803', '심판이 아무도 안 누른 계약의 줄을 보지 않음', ['test/found.unit.ts I803'], 'test/stress/story.ts', "return on.length ? on : l; // (none", "return on; // (none"),
+  one('DC5', 'I804', '앱이 준 화면이 클래스의 객체이면 그 함수를 잃어버림', ['test/whole.unit.ts I804'], 'start/backup.ts', "= { o: ownScreen(o) }, { ask, showCode } = s.o;", "= { o: { ...o } }, { ask, showCode } = o;"),
+  one('DC6', 'I804', 'Node에서 앱이 준 화면의 함수를 잃어버림', ['test/node.unit.ts'], 'start/node.ts', "ownScreen(screen as BackupScreen)", "(screen as BackupScreen)"),
+  one('DC7', 'I805', '심판이 한순간의 두 요청 중 안 간 것의 줄을 거짓말로 봄', ['test/found.unit.ts I805'], 'test/stress/story.ts', "if (rows.size > still) for", "for"),
+  one('DC8', 'I805', '심판이 안 갔다는 줄을 세지 않음', ['test/found.unit.ts I805'], 'test/stress/story.ts', "if (rows.size > still) for", "if (!still) for"),
 ];
 
 

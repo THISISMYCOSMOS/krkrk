@@ -126,6 +126,12 @@ const votes = async (s: StartSession) => (await s.vault.forContract(SPEC.contrac
   ok('I225 at a terminal: the code is shown once, on a screen that is gone afterwards, a part of it is asked back, and from then on the app starts without one');
 }
 
+{ // I804: the app's screen is an object of a class: its functions are on the prototype
+  const { backupDir, ...w } = place(); class Screen { #code = ''; shown = 0; async showCode(c: string) { this.#code = c; this.shown++; } async ask(q: string) { const n = Number(/(\d)번째/.exec(q)?.[1]) || ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'].findIndex((x) => q.includes(x)) + 1; return n ? this.#code.split('-')[n - 1]! : null; } }
+  const screen = new Screen(), s = await openNode(w, { backupDir, lang: 'en', screen }); assert.equal(screen.shown, 1); assert.equal(said(await (await first(s)).callTx.vote()), 'ok'); await s.close();
+  ok('I804 a screen that is an object of a class shows the code and asks for a part of it');
+}
+
 { // the place is not there now
   const { backupDir, ...w } = place(), code = await newRecoveryCode(), real = folderStore(tempDir('cg-node-s-')); let down = true;
   const backupStore = Object.fromEntries((['get', 'put', 'delete'] as const).map((k) => [k, async (...a: any[]) => { if (down) throw new Error('ECONNREFUSED'); return (real[k] as any)(...a); }])) as any;

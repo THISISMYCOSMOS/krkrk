@@ -29,9 +29,9 @@ const A = 'src/core/account.ts', E = 'portable/import.ts', C = 'src/core/decide.
 const one = (id: string, rule: string, tests: string, name: string, file: string, from: string, to: string): Mutation => ({ id, rule, name, tests: tests.split(', ').map((t) => t.replace(/^\S+/, (f) => `test/${f}.ts`)), patches: [{ file, from, to }] });
 
 const MUTATIONS: Mutation[] = [
-  one('UC1', 'I650', 'copies.unit', "덮어쓴 가져오기가 앞의 상태를 안 남김", V,
+  one('UC1', 'I650', 'copies.unit I801', "덮어쓴 가져오기가 앞의 상태를 안 남김", V,
     "finally { for (const slot of slots) await settle(slot, 'import', was.get(slot)); }    //", "finally { for (const slot of slots) await settle(slot, 'import'); }    //"),
-  one('UC2', 'I650', 'copies.unit', "덮어쓴 가져오기가 앞의 서명 키를 안 남김", V,
+  one('UC2', 'I650', 'copies.unit I801', "덮어쓴 가져오기가 앞의 서명 키를 안 남김", V,
     "await settle(slot, 'import', was.get(slot)); } // (I650)", "await settle(slot, 'import'); } // (I650)"),
   one('UC3', 'I651', 'wallet-window.unit', "참여한 손잡이에 앱의 지갑을 그대로 줌", X,
     "{ ...providers, walletProvider: lined().wallet /* I651", "{ ...providers /* I651"),
@@ -82,7 +82,7 @@ const MUTATIONS: Mutation[] = [
   one('R4', 'I230', 'given.unit steps', "단계의 요청 이름을 다른 기기에서 온 요청과 견주지 않음", S,
     "const call = me.call = requestOf(circuitId, args, requestId);", "const call = me.call = requestOf(circuitId, args);"),
   one('R5', 'I230', 'takeback.unit', "요청 이름이 SDK의 옵션으로 새어 나감", G,
-    "sdk.createUnprovenCallTx(all, forSdk)", "sdk.createUnprovenCallTx(all, options)"),
+    "sdk.createUnprovenCallTx(reads, forSdk)", "sdk.createUnprovenCallTx(reads, options)"),
   one('P1', 'I231', 'given.unit I231', "patchState의 결과를 저장하지 않음", G,
     "if (patchState) await patchStored(entry, patchState, held, before, () => recheckAside(aside, held, entry, began, request, past));", "if (patchState) await patchOf(patchState, await ps(contractAddress).get(privateStateId));"),
   one('P2', 'I231', 'given.unit I231', "그사이 앱이 쓴 값을 덮음", G,
@@ -114,7 +114,7 @@ const MUTATIONS: Mutation[] = [
   one('A1', 'I233', 'given.unit I233', "계약을 세션의 키로 찾음", X,
     "...ofContract({ ...providers, walletProvider: lined().wallet /* I651: what the handle itself sends (deployed.circuitMaintenanceTx) */ }, spec.providers),", "...providers, walletProvider: lined().wallet,"),
   one('A2', 'I233', 'given.unit I233', "요청을 세션의 키로 만듦", G,
-    "sdk.createUnprovenCallTx(all, forSdk)", "sdk.createUnprovenCallTx(providers, forSdk)"),
+    "sdk.createUnprovenCallTx(reads, forSdk)", "sdk.createUnprovenCallTx(providers, forSdk)"),
   one('A3', 'I233', 'given.unit I233', "증명은 세션의 것으로 만듦", G,
     "sdk.submitTxAsync({ ...all, walletProvider", "sdk.submitTxAsync({ ...providers, walletProvider"),
   one('A4', 'I233', 'given.unit I233', "묶음 요청만 세션의 것으로 감", X,

@@ -2,6 +2,9 @@
 // proof provider that is bound to them are the contract's; the wallet, the chain, the network and the store are the session's. Without this
 // an app with two kinds of contracts needed two sessions: two names, so two backups and two recovery codes for one person.
 
+import { overlay } from './core/overlay.ts';
+import { NotSentError } from './core/errors.ts';
+
 /** midnight-js providers of one kind of contract. httpClientProofProvider(url, zkConfigProvider) is bound to the zkConfigProvider it was made with: give both. */
 export interface ContractProviders { zkConfigProvider?: unknown; proofProvider?: unknown }
 const KNOWN = ['zkConfigProvider', 'proofProvider'] as const;
@@ -16,6 +19,15 @@ export function badProviders(p: unknown): string | null {
 }
 /** The session's providers with this contract's own in their place. */
 export const ofContract = (session: any, own: ContractProviders | undefined): any => (own === undefined ? session : { ...session, ...own });
+
+/**
+ * I800: the store as a build gets it. A press that ended (cancelled) lets its private state go at once, and what midnight-js does for it goes on: it asks the indexer first and reads the private state after
+ * that. By then another tab may have brought that state to the next version of the app, and this page's circuits would run on it. Nothing of such a build is kept or sent; so it is given nothing.
+ */
+export function readUntil(store: any, over: () => boolean): any {
+  const seen = (x: any): any => (typeof x?.get !== 'function' ? x : overlay(x, { get: async (...a: unknown[]) => { const stop = () => { if (over()) throw new NotSentError('call-guard: this call has ended (cancelled?); its private state is not read any more (I800)'); }; stop(); const v = await x.get(...a); stop(); return v; } }));
+  return typeof store?.forContract !== 'function' ? seen(store) : overlay(seen(store), { forContract: (...a: unknown[]) => seen(store.forContract(...a)) });
+}
 
 /**
  * I460: whether balanceTx may hand the transaction to the network itself. midnight-js means it not to, and the wallet connector does not; but an app whose server pays
