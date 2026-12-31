@@ -1868,8 +1868,8 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
     if (holdUntold) { // I322: it was told while this press was on its way, and its marker is gone
       const since = await log.since(past.pressed!, (x) => lockKeyOf(x.key) === key && x.id !== mine && sameRequest(x, next) !== false), e = since.find((x) => sameRequest(x, next) === true) ?? since[0];
       if (e) {
-        const x = beside(resultOf(e, { outcome: 'stored', reason: 'landed-untold', journal: 'removed', detail: `this call landed${e.landed ? ` (seen ${e.landed})` : ''} and was told after this press had begun${e.unsaved ? '; the person kept the private state of this device, without what it made' : ''}` }, 0), e, next);
-        emit(settledEvent(x)); throw heldBack(e, x);
+        const x = beside(resultOf(e, { outcome: 'stored', reason: e.refused ? 'refused-landed' : 'landed-untold', journal: 'removed', detail: `${e.refused ? `the wallet said it refused this call (${e.refused}), but it landed` : 'this call landed'}${e.landed ? ` (seen ${e.landed})` : ''} and was told after this press had begun${e.unsaved ? '; the person kept the private state of this device, without what it made' : ''}` }, 0), e, next);
+        emit(settledEvent(x)); throw e.refused ? new RefusedCallLandedError(e, x) : heldBack(e, x); // (I887: a refused one is told as one, whoever cleared its marker)
       }
     }
     return keys;

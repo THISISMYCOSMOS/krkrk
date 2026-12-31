@@ -80,6 +80,8 @@ export const stepOf = (hash: string, id: string) => `${hash.slice(0, 22)} ${id}`
 export const appStep = (hash: string, how: 'app' | 'back' = 'app') => stepOf(hash, `${how} ${globalThis.crypto.randomUUID()}`);
 /** The step a record or point is at: one that names another value is none. */
 export const stepHere = (m: { by?: string; stateHash: string }): string | undefined => (typeof m.by === 'string' && m.by.startsWith(`${m.stateHash.slice(0, 22)} `) ? m.by : undefined);
+/** I885: this very value was saved by the request with this id: its entry can still be in the journal, but nothing of it is to come. Only the step a point stands on: one further back can be of a side that was given up. */
+export const savedBy = (m: { by?: string; stateHash: string }, id: string): boolean => stepHere(m) === stepOf(m.stateHash, id);
 /** I551: nothing is there because a request that landed left nothing (I472), or because one may have: its step has an id. What the app itself removed has no step, or an `app` one. */
 export const endedHere = (m: { by?: string; stateHash: string }): boolean => { const [hash, id, more] = (stepHere(m) ?? '').split(' '); return hash === 'absent' && !!id && more === undefined; };
 /** CONTRACTS 0.5: genesis in lower case without 0x (= the journal's network). */

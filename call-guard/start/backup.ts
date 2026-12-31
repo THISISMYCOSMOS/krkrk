@@ -19,6 +19,7 @@
 // an event, an advice text, the journal or a file.
 import { exportBackup, importBackup, requestKey, fromVault, keyring, newBackupKey, openBox, type BackupKey, type Keys, type Writer, type AnchorReader, type BackupPayload, type ExportResult, type GuardLike, type ImportChoice, type ImportContext, type ImportReport, type ImportRow } from '../portable/index.ts';
 import { pick as metaOf, type Slot } from '../portable/vault-port.ts';
+import { savedBy } from '../portable/format.ts';
 import { bringBack, onlyEnded, onlyRemoved } from './removed.ts';
 import { keyOf, lockKeyOf, wasNotSent, type EntryInfo, type JournalEntry, type JournalStore } from '../src/browser.ts';
 import { encode } from '../src/core/codec.ts';
@@ -99,8 +100,8 @@ interface Kept {
 }
 /** vault.record('going'): of the requests in Kept.going, by entry id, what differs from the journal. without: what the entry there has and this has not (I320: the refusal of the transaction before). */
 type Going = Record<string, Partial<JournalEntry> & { without?: string[] }>;
-/** What is stored here: by key, the hash, the generation and the contract (lower case). */
-type Now = Map<string, { hash: string; n: number; at: string }>;
+/** What is stored here: by key, the hash, the generation, the contract (lower case) and the step that led to it. */
+type Now = Map<string, { hash: string; n: number; at: string; by?: string }>;
 type Held = Record<string, string[]>;
 type Say = { code: AdviceCode; what?: keyof typeof SAY; notes?: (keyof typeof NOTE)[]; /** {n}, {nth} and {when} (ISO) of a text. */ n?: number; nth?: number; when?: string; /** {min} (I462). */ min?: number };
 /** I603: it stands at the proof server or in the wallet: nothing was handed over, so no time of the chain ends it. */
@@ -521,9 +522,11 @@ export function createBackups(d: BackupDeps) {
   const asRefused = (holds: Held | undefined, e: JournalEntry) => !!e.refused && !!e.txIds?.length && !!holds && Object.hasOwn(holds, requestKey(e.id)) && e.txIds.every((x) => holds[requestKey(e.id)].includes(x));
   /** The file has this request: as it was refused (I321), one without private state by its own name (I200), any other as what its place leads to. Said here only: holdsCalls() and inAuto() ask it. */
   const has = (holds: Held | undefined, e: JournalEntry): boolean => !!holds && (asRefused(holds, e) || (e.privateStateId === '' ? Object.hasOwn(holds, requestKey(e.id)) : !!e.nextHash && !!holds[lockKeyOf(e.key)]?.includes(e.nextHash)));
+  /** The generation this request leads to, or led to (I885). */
+  const leadsUpTo = (e: JournalEntry, x: ReturnType<Now['get']>) => (x === undefined ? 0 : x.n + (savedBy({ stateHash: x.hash, by: x.by }, e.id) ? 0 : 1));
   /** I91: every request that is with the wallet or the chain now is in the file too (its state after it is among the hashes; I200: one without private state by its own name). */
   const holdsCalls = async (holds: Held, now: Now): Promise<boolean> => (await listAll(d.journal)).entries.every((e) => (waits(e) ? has(holds, e) : otherScope(e, vault.scope) || e.privateStateId === '' || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted')
-    || !e.nextHash || asRefused(holds, e) || (has(holds, e) && covers(holds, lockKeyOf(e.key), (now.get(lockKeyOf(e.key))?.n ?? -1) + 1))))
+    || !e.nextHash || asRefused(holds, e) || (has(holds, e) && covers(holds, lockKeyOf(e.key), leadsUpTo(e, now.get(lockKeyOf(e.key)))))))
     && ((await recordedAll())?.entries ?? []).every((e) => otherScope(e, vault.scope) || e.landed !== undefined || (e.phase !== 'submitting' && e.phase !== 'submitted') || asRefused(holds, e) || Object.hasOwn(holds, `signing-key:${e.contractAddress.toLowerCase()}`));
   /** The browser said it did not promise to keep this site's data (navigator.storage.persisted()). Unknown: not said. */
   const cleared = async (): Promise<boolean> => { try { return await (globalThis as any).navigator?.storage?.persisted?.() === false; } catch { return false; } };

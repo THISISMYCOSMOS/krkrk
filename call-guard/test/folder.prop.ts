@@ -106,7 +106,11 @@ let steps = 0; const t = performance.now();
 /** Every second history begins with a second device that went on, and nothing of it brought yet. */
 const two: Op[] = [{ t: 'take', d: 1 }, { t: 'vote', d: 1, c: 0 }, { t: 'vote', d: 0, c: 0 }];
 /** Histories that were red. I871 (seed -899320759): B is told that the two are apart, and goes on with its own data while A's file is only half there; A goes on, and all of its file comes: that is a question of its own, not one B has answered. */
-const FOUND: [Op[], number, number][] = [[[...two, { t: 'sync' }, { t: 'take', d: 1 }, { t: 'setUp', d: 0, pick: '1' }, { t: 'bring', k: 0, how: 'half' }, { t: 'setUp', d: 1, pick: '1' }, { t: 'vote', d: 0, c: 0 }, { t: 'vote', d: 0, c: 0 }, { t: 'bring', k: 0, how: 'over' }, { t: 'sync' }], 2, 0]];
+const FOUND: [Op[], number, number][] = [[[...two, { t: 'sync' }, { t: 'take', d: 1 }, { t: 'setUp', d: 0, pick: '1' }, { t: 'bring', k: 0, how: 'half' }, { t: 'setUp', d: 1, pick: '1' }, { t: 'vote', d: 0, c: 0 }, { t: 'vote', d: 0, c: 0 }, { t: 'bring', k: 0, how: 'over' }, { t: 'sync' }], 2, 0],
+  /* I885, I886 (seed 8702): B took A's file over, made while the result of a request was saved and its entry still there; the next file of A had nothing new, and said that it had */
+  [[{ t: 'vote', d: 0, c: 1, mid: { t: 'bring', k: 0, how: 'over' } }, { t: 'bring', k: 0, how: 'over' }, { t: 'take', d: 0 }, { t: 'take', d: 1 }, { t: 'sync' }], 2, 0],
+  /* I886 (seed 8855): A's page is loaded anew right after its request landed, and A takes over from its own file: only the mark of that request is still there */
+  [[...two, { t: 'vote', d: 0, c: 0 }, { t: 'reload', d: 0 }, { t: 'take', d: 0 }, { t: 'sync' }], 2, 0]];
 for (const x of FOUND) await run(...x);
 try { await fc.assert(fc.asyncProperty(fc.array(op, { minLength: 4, maxLength: 16, size: 'max' }), fc.integer({ min: 2, max: 3 }), fc.nat(3), fc.boolean(), async (list, many, route, late) => { const ops = late ? [...two, ...list] : list; steps += ops.length; await run(ops, many, route); }), { numRuns: RUNS, seed: SEED, endOnFailure: !!process.env.FC_NO_SHRINK }); }
 catch (e) { console.error(`FC_SEED=${SEED}`); throw e; }
