@@ -976,15 +976,20 @@ export const SAY = {
     ko: '앞서 한 결제가 체인에 들어갔어요. 다시 결제하지 않아도 돼요.',
     en: 'A payment made earlier got onto the chain. There is no need to pay again.',
   },
-  /** I404 */
+  /** I404, I791: made, and not "sent": the other device may have stopped before it went, and nobody here can know. */
   payElsewhere: {
-    ko: '이 결제를 다른 기기에서도 보냈고, 그것이 아직 들어갈 수 있어요. 두 번 내지 않도록 이번에는 보내지 않았어요. 잠시 뒤에 다시 눌러 주세요.',
-    en: 'This payment was sent from another device too, and that one can still get onto the chain. So that you do not pay twice, nothing was sent now. Please press again in a while.',
+    ko: '이 결제를 다른 기기에서도 만들었고, 그것이 아직 들어갈 수 있어요. 두 번 내지 않도록 이번에는 보내지 않았어요. 새로 결제하지 말고 {min}분쯤 뒤({at})에 같은 결제를 다시 눌러 주세요. 다른 기기의 것이 그때까지 들어가지 않았으면 여기서 보내요.',
+    en: 'Another device made this payment too, and that one can still get onto the chain. So that you do not pay twice, nothing was sent now. Please do not make a new payment; press the same payment again in about {min} minutes (at {at}). If the one of the other device is not on the chain by then, it is sent from here.',
   },
   /** I746: the same, of a row: nobody pressed. */
   payElsewhereRow: {
     ko: '이 결제를 다른 기기에서도 만들었고, 그것이 체인에 들어갔거나 아직 들어갈 수 있어요. 새로 결제하지 말고, 잠시 뒤에 같은 결제를 다시 눌러 주세요. 두 번 나가지 않아요.',
     en: 'Another device made this payment too, and that one is on the chain or can still get there. Please do not make a new payment; press the same payment again in a while. It does not go out twice.',
+  },
+  /** I791: the same, where it is known until when. */
+  payElsewhereRowAt: {
+    ko: '이 결제를 다른 기기에서도 만들었고, 그것이 아직 체인에 들어갈 수 있어요. 새로 결제하지 말고, {min}분쯤 뒤({at})에 같은 결제를 다시 눌러 주세요. 두 번 나가지 않아요.',
+    en: 'Another device made this payment too, and that one can still get onto the chain. Please do not make a new payment; press the same payment again in about {min} minutes (at {at}). It does not go out twice.',
   },
   payOpen: {
     ko: '이 결제를 지금 보내고 있어서 이번에 누른 것은 보내지 않았어요. 앞의 것이 끝날 때까지 기다려 주세요.',

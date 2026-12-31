@@ -28,7 +28,7 @@ export interface Result { bad: string[]; allowed: Record<string, number>; hits: 
  * P26: a request that landed in part. P2: two devices that share nothing but a file. L20: the app changed the state itself while a request was on its way.
  */
 export type Allow = 'P2' | 'P5' | 'P6' | 'P8' | 'P9' | 'P26' | 'L20';
-interface Wish { id: string; f: Feature; at: number; who: Person; labels: string[]; told?: string; closed?: string; presses: number; said: string[]; row: number; refused?: boolean; boxes: Set<Box>; /** The code of each device at the time it was pressed there. */ codes: Set<string | undefined> }
+interface Wish { /** What the last press of it was told. */ words?: { text: string; at: number }; id: string; f: Feature; at: number; who: Person; labels: string[]; told?: string; closed?: string; presses: number; said: string[]; row: number; refused?: boolean; boxes: Set<Box>; /** The code of each device at the time it was pressed there. */ codes: Set<string | undefined> }
 const LEGIT: Record<string, RegExp> = { // a sentence that says why must have that cause in this story
   'network-down': /^(idx|build|prove|window-error|relay|submit|shelf|freeze)/, offline: /^(idx|freeze)/, 'wallet-disconnected': /lost/, 'wallet-refused': /reject|^node/, 'node-refused': /^(node|pool|clock|freeze)/, 'not-enough-funds': /^dust/, 'other-account': /^account/, 'storage-full': /^(disk|paper)-full/,
   'partly-landed': /^(land-part|once|key)/, 'double-landing': /reject|node/, 'refused-landed': /reject|node/, 'refused-gone': /reject|node|clock/, 'did-not-land': /^(clock|io|disk|pool|land-fail|submit|relay|node|kill|freeze|window|build|prove|power|key|once|deploy)/, 'join-failed': /^(io|idx|disk|kill|freeze|power|account)/, 'start-failed': /^(io|idx|disk|kill|power|freeze)/, 'storage-unavailable': /^(io|disk)/,
@@ -37,6 +37,7 @@ const LEGIT: Record<string, RegExp> = { // a sentence that says why must have th
 /** Beside those, in Node: a folder that was not there or not ours to write in is said as that, and nothing else is. */
 const NODE_LEGIT: Record<string, RegExp> = { 'app-config': /^(io-(eacces|gone)|paper-(perm|loses))/, 'backup-store-unreachable': /^(shelf|paper)|^io-.*:shelf/ };
 /** What of a row says which request it is about. */ type About = Pick<Recovery, 'pressedAt' | 'circuitId' | 'deployment' | 'payment'>;
+/** I791: the other device went on and its backup is not there: go on with the older data of this one. In a program the same sentence names the call instead of the button (start/program.ts otherLost). */ export const GO_ON = /press the backup button once more|call cg\.setUpBackup\(\) to go on with the older data of this one/;
 const DONE = new Set(['saved', 'refused-landed', 'deployed', 'authority-replaced', 'done-elsewhere']);
 
 export class Teller {
@@ -201,7 +202,7 @@ export class Teller {
       for (let i = 0; i < 4 && !tab.dead; i++) {
         const since = this.seenBy(tab), b: any = await (tab.box.picking = this.ask(tab, 'setUpBackup', () => tab.s!.setUpBackup(), 420_000)); if (!b) return false; this.said(tab, 'backup button', b.advice); if (b.advice.code === 'backup-parted') await this.parted(tab, since);
         if (b.ok) { if (b.file) this.saved(who, await b.file.text(), b.code); this.coded(tab.box, b.code); if (who.place === 'folder') tab.box.byHand = b.how !== 'window' && !this.w.node; /* (Node writes into its folder by itself) */ if (!b.confirmed) { const q = here.run({ tab }, () => tab.s!.codeQuestion()), c: any = await this.ask(tab, 'confirmCode', () => tab.s!.confirmCode(b.code.split('-')[q.group - 1])); if (!c) return false; this.said(tab, 'the code', c.advice); if (!c.ok) { await wait(2_000); continue; } } return true; }
-        if (/press the backup button once more/.test(b.advice.text)) continue; if (b.advice.first === 'takeOver' || b.advice.code === 'changed-elsewhere') { await this.takeOver(tab); continue; } await wait(3_000);
+        if (GO_ON.test(b.advice.text)) continue; if (b.advice.first === 'takeOver' || b.advice.code === 'changed-elsewhere') { await this.takeOver(tab); continue; } await wait(3_000);
       }
       return false;
     });
@@ -215,7 +216,7 @@ export class Teller {
       const { payload: p, password } = await openBox(t, code) as any, states: string[] = []; for (const c of p.contracts) for (const [id, v] of (await readStates(c.export, password, keys))!) states.push(`${c.contractAddress.slice(0, 4)}/${id}: ${(v as any)?.log ?? '..'}`); this.w.say(`   [${name.slice(0, 60)} by ${p.writer?.device?.slice(0, 4)} n${p.writer?.n} open: ${p.journal.map((e: any) => `${e.circuitId ?? '?'} ${e.phase}`)}; ${states.join('; ')}; ${JSON.stringify(p.writer).slice(0, 400)}]`);
     } catch { /* of another code */ }
   }
-  async takeOver(tab: Tab): Promise<boolean> { await this.show(tab); for (let i = 0; i < 3 && !tab.dead; i++) { const since = this.seenBy(tab), r: any = await (tab.box.picking = this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000)); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); this.promised(tab, 'takeOver', r.advice); if (/press the backup button once more/.test(r.advice.text)) return this.ready(tab); if (r.ok) { if (tab.box.who.place === 'folder') tab.box.byHand = false; /* I692: it goes on in the folder from now on */ this.forget(tab); return true; } if (r.advice.code === 'backup-parted') await this.parted(tab, since); if (r.advice.code === 'backup-older' && /press the backup button/.test(r.advice.text)) return this.ready(tab); await this.oks(tab); await wait(2_000); } return false; }
+  async takeOver(tab: Tab): Promise<boolean> { await this.show(tab); for (let i = 0; i < 3 && !tab.dead; i++) { const since = this.seenBy(tab), r: any = await (tab.box.picking = this.ask(tab, 'takeOver', () => tab.s!.takeOver(), 420_000)); if (!r) return false; this.w.seen.add('takeOver'); this.said(tab, 'takeOver', r.advice); this.promised(tab, 'takeOver', r.advice); if (GO_ON.test(r.advice.text)) return this.ready(tab); if (r.ok) { if (tab.box.who.place === 'folder') tab.box.byHand = false; /* I692: it goes on in the folder from now on */ this.forget(tab); return true; } if (r.advice.code === 'backup-parted') await this.parted(tab, since); if (r.advice.code === 'backup-older' && /press the backup button/.test(r.advice.text)) return this.ready(tab); await this.oks(tab); await wait(2_000); } return false; }
   /** "It is decided by then": and then it is. */
   promised(tab: Tab, what: string, a: any) {
     const m = /about (\d+) minutes? at most/.exec(a.text), { box } = tab; if (!m) { box.promise = undefined; return; } const by = now() + Number(m[1]) * 60_000;
@@ -279,7 +280,7 @@ export class Teller {
         }
       }, p = run(); if (o.wipe) { w.hit('app-wipe', tab); for (const f of wiped) f(); } return p;
     }, x.f === 'steps' ? 1_500_000 : 900_000, P);
-    P.over = now(); if (P.handed.length) { x.codes.add(box.code); this.last.set(x.who, box); } if (r === undefined) { (P as any).unheard = true; return undefined; } if (!P.txs.length) (P as any).unsent = true; this.check(tab, x, P, r, had); return r;
+    P.over = now(); x.words = { text: r?.advice?.text ?? '', at: now() }; if (P.handed.length) { x.codes.add(box.code); this.last.set(x.who, box); } if (r === undefined) { (P as any).unheard = true; return undefined; } if (!P.txs.length) (P as any).unsent = true; this.check(tab, x, P, r, had); return r;
   }
   check(tab: Tab, x: Wish, P: Press & { row?: number; over?: number }, r: any, had: number[]) {
     const { w } = this, code = r.ok ? 'ok' : r.advice?.code, what = `${x.f} ${x.id} (${P.n})`; x.said.push(code); if (r.ok) w.say(`${T(tab)} ${what}: ok${r.backup ? ' behind' : ''}`); else this.said(tab, what, r.advice, r.sendAgain); if (!r.ok && r.error && !['checking', 'previous-call-open'].includes(code)) w.say(`   (${String(r.error?.message ?? r.error).slice(0, 220)}${r.error?.cause ? ` <- ${String(r.error.cause?.message ?? r.error.cause).slice(0, 160)}` : ''})`); if (r.earlier) this.heard(tab, [r.earlier]);
@@ -399,6 +400,7 @@ export class Teller {
       for (let i = 0; i < N && mine().length && !w.bad.length; i++) { for (const x of mine()) { tab = this.tab(box.n, 0); await wait(1_500); const r = await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; }); await this.follow(tab, x, r); if (r?.ok === false && (i >= 3 || r.status !== 'not-sent')) await wait(i < 3 ? 8_000 : 90_000); } }
       const fast = Math.max(...who.boxes.map((b) => (b as any).fast ?? 0)); /* (a transaction has its TTL from the device that made it, whichever one waits for it) */
       if (fast > 0 && mine().length && !w.bad.length) { w.say('the person comes back when the longer time of a fast clock is over'); await wait(fast + 180_000); for (let i = 0; i < 4 && mine().length && !w.bad.length; i++) for (const x of mine()) { tab = this.tab(box.n, 0); await wait(1_500); const r = await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; }); await this.follow(tab, x, r); await wait(20_000); } }
+      for (const x of mine()) { const until = w.bad.length ? undefined : this.until(x, box); if (until === undefined) continue; w.say(`the person comes back when the time is over that was said of ${x.f} ${x.id}`); await wait(until - now() + 1_500); for (let i = 0; i < 4 && !x.told && !x.closed && !w.bad.length; i++) { tab = this.tab(box.n, 0); await this.follow(tab, x, await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; })); if (!x.told) await wait(20_000); } }
       // on the device that was used last, what the others did shows at the next press at the latest: one more on each contract
       if (who.boxes.length > 1 && !w.bad.length && !mine().length) for (const at of [0, 1]) if (this.born.get(who)!.has(at)) { const x = this.wish({ t: 0, d: box.n, b: 0, k: 'press', w: `w9${who.n}${at}`, f: 'call', at }); for (let i = 0; i < 14 && !x.told && !x.closed && !w.bad.length; i++) { tab = this.tab(box.n, 0); const r = await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; }); await this.follow(tab, x, r); if (!x.told) await wait(i < 3 ? 2_000 : 90_000); } }
       if (who.boxes.length > 1 && !w.bad.length && !mine().length && !this.born.get(who)!.size) { const x = this.wish({ t: 0, d: box.n, b: 0, k: 'press', w: `w9${who.n}2`, f: 'pay', at: 0 }); for (let i = 0; i < 14 && !x.told && !w.bad.length; i++) { tab = this.tab(box.n, 0); await this.follow(tab, x, await this.press(tab, x).catch((e) => { if (!e?.advice) throw e; return undefined; })); if (!x.told) await wait(i < 3 ? 2_000 : 90_000); } }
@@ -406,6 +408,14 @@ export class Teller {
       tab = this.tab(box.n, 0); if (!await this.opened(tab).catch(() => false)) continue; let rows = await this.ask(tab, 'recover', () => tab.s!.recover()); if (rows) this.heard(tab, rows); await wait(3_000); for (let i = 0; i < 4 && rows?.some((r) => r.advice.code === 'checking'); i++) { await wait(15_000); rows = await this.ask(tab, 'recover', () => tab.s!.recover()); if (rows) this.heard(tab, rows); } if ([...w.chain.txs.values()].some((t) => w.chain.live(t) && t.who === `${who.n}`)) { await wait(780_000); const more = await this.ask(tab, 'recover', () => tab.s!.recover()); if (more) this.heard(tab, more); await wait(2_000); }
       await this.judge(who, tab);
     }
+  }
+  /**
+   * I793: until when a payment waits for the one that another device made for it: the wallet's hour, and the sentence names the time. No dead end, if that is so by the ledger: another device made a transaction
+   * for this payment, it is in no block, and its time (and two minutes) ends when the sentence says. undefined: another sentence, or it is not so, and nobody is waited for.
+   */
+  until(x: Wish, box: Box): number | undefined {
+    const m = /^Another device made this payment too, and that one can still get onto the chain\..* in about (\d+) minutes /.exec(x.words?.text ?? ''); if (x.f !== 'pay' || !m) return undefined; const { w } = this, said = x.words!.at + Number(m[1]) * 60_000;
+    const ends = [...w.chain.txs.values()].filter((t) => t.who === `${x.who.n}` && t.labels.some((l) => x.labels.includes(l)) && t.height === undefined && w.presses[t.press]?.tab.box !== box).map((t) => t.ttl + 120_000); return ends.some((e) => Math.abs(e - said) < 90_000) ? said : undefined;
   }
   /** What must be so at the end. */
   async judge(who: Person, tab: Tab) {

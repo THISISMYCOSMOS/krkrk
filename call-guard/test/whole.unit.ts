@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import type { Recovery } from '../start/index.ts';
 import { sayOfReport } from '../start/backup.ts';
 import { openBox } from '../portable/index.ts';
+import { bothOf } from '../portable/import.ts';
+import { checkResend } from '../src/core/invariants.ts';
 import { Contracts, drawKey, nameOf } from './authority.fixture.ts';
 import { SPEC as DEPLOY, block, held, memoryWorld, sent } from './deploy.fixture.ts';
 import { Together, room, said as told } from './together.fixture.ts';
@@ -40,6 +42,18 @@ test('I381 a refused deployment is made once more on one device, and another one
   hooks.refuse = undefined; assert.ok((await a.takeOver()).ok); void a.deploy(DEPLOY); await until('it went', async () => (await d.deploys.list()).entries[0].txIds!.length === 2 && sent(io).includes((await d.deploys.list()).entries[0].txIds![0])); await wait(50); const now = (await d.deploys.list()).entries[0]; assert.equal(now.id, at.id, 'one record');
   const t = await b.takeOver(); assert.ok(t.ok, t.advice.text); assert.equal(t.advice.code, 'restored', 'it is not said that everything is here already'); assert.deepEqual([...(await e.deploys.list()).entries[0].txIds!].sort(), [...now.txIds!].sort());
   a.stop(); edit(io, (w) => { delete w.mempool[at.txIds![0]]; }); block(io); /* only the second one */ await b.recover(); assert.ok(await b.vault.getSigningKey(at.contractAddress as any), 'the signing key of the deployed contract'); assert.ok(await b.vault.forContract(at.contractAddress).get(DEPLOY.privateStateId)); b.stop();
+});
+test('I790 one deployment with the transactions of two devices: the bytes that are kept go on with the time they were made with, a press sends them, and past that time nobody is told to press for them', async () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 0, 1, 0, m)).toISOString(), e = (id: string, ttl: string, more: object) => ({ key: 'k', id: 'x', phase: 'submitting', contractAddress: 'ab'.repeat(32), txIds: [id], ttl, createdAt: at(0), ...more }) as any;
+  const mine = e('aa', at(10), { carriedTx: '0a' }), refused = e('bb', at(20), { tx: '0b', refused: at(1), refusedBy: 'node' });
+  for (const [dev, its, bytes] of [[mine, refused, '0a'], [refused, e('aa', at(10), { tx: '0a' }), '0a'], [e('aa', at(10), { tx: '0a' }), refused, '0a']] as const) { const x = bothOf(dev, its)!; assert.deepEqual([x.ttl, x.txTtl, x.tx ?? x.carriedTx, [...x.txIds!].sort()], [at(20), at(10), bytes, ['aa', 'bb']]); checkResend(x, { txIds: ['aa'], ttl: Date.parse(at(10)) }, bytes, { press: true, refusedLast: true, max: 3 }); }
+  const later = bothOf(e('aa', at(30), { tx: '0a' }), refused)!; assert.deepEqual([later.ttl, later.txTtl], [at(30), undefined], 'its own time is the later one'); assert.equal(bothOf(e('aa', at(10), { refused: at(1), tx: '0a' }), refused)!.txTtl, undefined, 'both refused: the later one, whole');
+
+  const { io, p, d } = world(), hooks: Hooks = { bytes: true, refuse: 'before' }, tx = () => ({ id: drawKey().value, ttl: io.read().chainTime + 600_000 }),
+    more: any = { ...QUICK, buildDeploy: async (_: any, o: any) => ({ era: 'v9', public: { contractAddress: drawKey().value }, private: { signingKey: drawKey(), initialPrivateState: { ...o.initialPrivateState }, unprovenTx: tx() } }), sameDeploy: async () => tx() }, a = await p.open(d, { hooks, more }), code = await p.ready(a);
+  assert.ok(!(await a.deploy(DEPLOY)).ok); a.stop(); const f = new Device(io), b = await p.open(f, { hooks: { bytes: true }, more }); assert.ok((await b.restoreBackup(null, code)).ok);
+  const { refused: _r, refusedBy: _b, noResend: _n, tx: _t, carriedTx: _c, ...was } = (await f.deploys.list()).entries[0], bytes = _t ?? _c, ends = Date.parse(was.ttl!); assert.ok(bytes); await f.deploys.put({ ...was, carriedTx: bytes, txTtl: was.ttl, ttl: new Date(ends + 1_200_000).toISOString() } as any);
+  const row = async () => (await b.recover()).find((r) => r.deployment); assert.equal((await row())?.reason, 'carried-unsent'); edit(io, (w) => { w.chainTime = ends + 1_000; }); const old = await row(); assert.equal(old?.outcome, 'pending'); assert.notEqual(old?.reason, 'carried-unsent', 'told to press, and no press sends it'); b.stop();
 });
 /** a and b each have another signing key for the contract, over one store. */
 const twoKeys = async (says: boolean) => {

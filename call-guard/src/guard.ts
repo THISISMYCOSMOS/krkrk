@@ -1421,7 +1421,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   const reasonNow = (e: JournalEntry, d: { outcome: Outcome; reason?: SettleReason }, time: Date | undefined): SettleReason | undefined =>
     d.outcome === 'pending' && d.reason === 'not-on-chain' && byNode(e) ? (outside(e) ? 'node-refused' : d.reason) /* (a copy: still open, I405) */
     : d.outcome === 'pending' && d.reason === 'not-on-chain' && refusedLast(e) && typeof e.tx === 'string' && e.tx !== '' && !(e.txTtl && time && time.getTime() >= bytesUntil(e)) /* (I510) */ && eraOf(e) === ERA && known(e) ? 'hand-over-refused'
-    : d.outcome === 'pending' && d.reason === 'not-on-chain' && canCarryOn(e) ? 'carried-unsent' : d.reason;
+    : d.outcome === 'pending' && d.reason === 'not-on-chain' && !(e.txTtl && time && bytesUntil(e) <= time.getTime()) /* (I790) */ && canCarryOn(e) ? 'carried-unsent' : d.reason;
 
   /** I47: the result once the wait after a send again is over: still not on chain -> 'resent', and when to look again. */
   const afterResend = (r: Settled, note: string): Settled => ({ ...r, detail: `${note}; ${r.detail}`, ...(r.outcome === 'pending' && r.reason === 'not-on-chain' ? { reason: 'resent' as const, retryAfterMs: Math.min(r.retryAfterMs ?? waitMs, waitMs) } : {}) });

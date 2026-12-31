@@ -117,4 +117,18 @@ if (!only || only === 'I745') for (const name of ['F745', 'F745b'] /* (and the o
   const teller: any = new Teller(FOUND[name]), { judge } = teller; teller.judge = function (...a: any[]) { if (!told) teller.conflicts.clear(); return judge.apply(this, a); };
   const r = await teller.run(), red = r.bad.some((b: string) => /which the chain does not have|there is no private state of contract/.test(b)); if (red === told || (told && (r.bad.length || !r.allowed.P5))) { bad++; console.log(`RED I745 ${name} told ${told}: ${r.bad}`); } else console.log(`ok I745 ${name} ${told ? 'told: let pass, as P5' : 'not told: seen'}`);
 }
+// I792: "go on with the older data of this one" is followed on a page and in a program, whose sentence names a call and no button; the sentences beside it do not say that
+if (!only || only === 'I792') {
+  const { GO_ON } = await import('./stress/story.ts'), { SAY } = await import('../start/advice.ts'), { PROGRAM } = await import('../start/program.ts'), both = [SAY, PROGRAM] as unknown as Record<string, { en: string }>[];
+  const wrong = both.flatMap((l, i) => Object.entries(l).filter(([k, v]) => GO_ON.test(v.en) !== (k === 'otherLost')).map(([k]) => `${i ? 'program' : 'page'} ${k}`)); if (wrong.length || !both.every((l) => l.otherLost)) { bad++; console.log(`RED I792 ${wrong}`); } else console.log('ok I792: that sentence, on a page and in a program, and no other');
+}
+// I793: a payment waits for the one of another device as long as the sentence says, if the ledger says so too. Another time, or no such transaction, and it is a dead end as before
+if (!only || only === 'I793') for (const how of ['as it is', 'another time', 'made here', 'in a block', 'no time'] as const) {
+  const teller: any = new Teller(FOUND.F791), { until } = teller, { w } = teller; let asked = 0; teller.until = function (x: any, box: any) {
+    const is = until.call(this, x, box); if (is === undefined) return is; asked++; if (how === 'as it is') return is; const words = { ...x.words }, its = [...w.chain.txs.values()].filter((t: any) => t.wish === x.id && t.height === undefined), at = w.presses.map((p: any) => p.tab);
+    if (how === 'another time') x.words.text = words.text.replace(/about \d+ minutes/, 'about 600 minutes'); if (how === 'no time') x.words.text = 'Another device made this payment too. Please press again in a while.'; if (how === 'in a block') for (const t of its) t.height = 1; if (how === 'made here') for (const p of w.presses) p.tab = { ...p.tab, box };
+    const now_ = until.call(this, x, box); x.words = words; for (const t of its) t.height = undefined; w.presses.forEach((p: any, i: number) => { p.tab = at[i]; }); return now_;
+  };
+  const r = await teller.run(), red = r.bad.some((b: string) => /^a dead end/.test(b)); if (!asked || red !== (how !== 'as it is')) { bad++; console.log(`RED I793 ${how}: ${asked} ${r.bad}`); } else console.log(`ok I793 ${how}: ${red ? 'seen' : 'let pass'}`);
+}
 process.exit(bad ? 1 : 0);
