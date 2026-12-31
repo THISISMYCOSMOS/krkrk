@@ -70,6 +70,7 @@ export class Teller {
     const its = this.w.presses.filter((p) => p.tab.box.who === tab.box.who); if (r.payment) return its.filter((p) => p.feature === 'pay' && p.wish === bare(r.payment!.paymentId));
     const l = !r.pressedAt ? [] : its.filter((p) => Math.abs(Date.parse(r.pressedAt!) - (p.at + (p as any).clock)) < 400 && (!r.circuitId || !this.wishes.has(p.wish) || (!['pay', 'deploy', 'key'].includes(p.feature) && this.isOf(this.wishes.get(p.wish)!, r.circuitId)))); const on = l.filter((p) => this.onIts(p.wish, r)); return on.length ? on : l; // (none on that contract: not let pass for that)
   }
+  /** I805: the rows that said "did not go", by the moment, the circuit and the contract they name. */ private stayed = new Map<string, Set<string>>();
   /** I803: a row names the contract of its call. */ private onIts(wish: string, r: About) { const x = this.wishes.get(wish); return !x || !r.contractAddress || ['pay', 'deploy', 'key'].includes(x.f) || this.at(x.who, x.at).toLowerCase() === r.contractAddress.toLowerCase(); }
   private isOf(x: Wish, circuitId: string) { return x.labels.map((l) => l.split('(')[0]).join('+') === circuitId || x.labels.some((l) => l.startsWith(`${circuitId}(`)); }
   /** Nothing of the request this row is about went. Not taken from a fault: the chain says of every transaction its presses made that it was never handed over (a press that made none does not count). Of a deployment: every transaction for the address the row names (I712: its row has no time, and another press may have deployed under that name since). */
@@ -121,7 +122,11 @@ export class Teller {
       if (xs.length > 1 && xs.some((x) => this.onIts(x.id, r))) xs = xs.filter((x) => this.onIts(x.id, r)); // I803
       if (r.circuitId && xs.length > 1) xs = xs.filter((x) => this.isOf(x, r.circuitId!));
       if (r.payment && code === 'did-not-land') for (const x of xs) if (this.count(x).some((c) => c > 0) || this.open(x).length) w.wrong(`a row says of the payment ${x.id} that nothing went and to pay again, and it ${this.count(x).some((c) => c > 0) ? 'is made' : 'can still land'}`); // I711
-      if (code === 'did-not-land' && !r.payment) for (const t of this.itsOwn(tab, r)) if (r.reason === 'never-sent' && /^(This device did not send|이 기기에서는)/.test(r.advice.text) ? this.wentHere(tab, t) : t.status === 'SUCCESS' || w.chain.live(t)) w.wrong(`a row says of ${t.labels.join('+')} that it did not go and to try again, and it ${t.status === 'SUCCESS' ? 'is on the chain' : w.chain.live(t) ? 'can still land' : 'went from here'}`); // I740
+      if (code === 'did-not-land' && !r.payment) {
+        const its = this.itsOwn(tab, r), gone = its.filter((t) => r.reason === 'never-sent' && /^(This device did not send|이 기기에서는)/.test(r.advice.text) ? this.wentHere(tab, t) : t.status === 'SUCCESS' || w.chain.live(t)), key = `${tab.box.n} ${tab.box.who.n} ${r.pressedAt} ${r.circuitId} ${r.contractAddress}`, rows = this.stayed.get(key) ?? new Set<string>(); this.stayed.set(key, rows.add(r.key));
+        const still = r.deployment || !this.pressesOf(tab, r).every((p) => this.onIts(p.wish, r)) ? 0 : new Set(its.map((t) => t.wish).filter((x) => !gone.some((t) => t.wish === x))).size; // I805: several requests of one moment: as many rows may say it as there are requests that did not go
+        if (rows.size > still) for (const t of gone) w.wrong(`a row says of ${t.labels.join('+')} that it did not go and to try again, and it ${t.status === 'SUCCESS' ? 'is on the chain' : w.chain.live(t) ? 'can still land' : 'went from here'}`); // I740
+      }
       if (code === 'not-sent' && r.payment) for (const t of this.itsOwn(tab, r)) if (this.wentHere(tab, t)) w.wrong(`a row says of ${t.labels.join('+')} that this device did not send it, and it did`); // I740
       if (r.steps && r.steps.done < r.steps.of) continue;
       if (r.outcome === 'stored' || DONE.has(code)) { if (xs.length && !xs.some((x) => this.count(x).some((c) => c > 0))) w.wrong(`a row says "${code}" of ${xs.map((x) => x.id)}, and the chain has none of it`); for (const x of xs) if (this.count(x).every((c) => c > 0)) { x.told ??= `row ${code}`; } }

@@ -456,7 +456,7 @@ const MUTATIONS: Mutation[] = [
   one('BE1', 'I740', '넘기기 전에 끊긴 요청을 두고, 다른 기기가 보냈을 수 있는데 "안 들어갔어요"라고 함', ['test/found.unit.ts F740'], 'start/advice.ts', "d.reason === 'never-sent' ? saying(show('did-not-land', c), 'neverSent', c) : show('did-not-land', c)", "show('did-not-land', c)"),
   one('BE2', 'I740', '배포도 그렇게 함', ['test/found.unit.ts F740d'], 'start/advice.ts', "d.reason === 'never-sent' ? 'deployNeverSent' : 'deployGone'", "'deployGone'"),
   one('BE3', 'I740', '결제를 두고 "나간 것이 없으니 다시 결제해도 돼요"라고 함', ['test/found.unit.ts F740b'], 'start/transfer.ts', "adviceForPayment(never ? { outcome: 'pending', unsent: true } : {", "adviceForPayment(never ? { outcome: 'dropped' } : {"),
-  one('BE4', 'I740', '심판이 다른 기기가 보낸 요청의 "안 들어갔어요"를 못 봄', ['test/found.unit.ts I740'], 'test/stress/story.ts', ": t.status === 'SUCCESS' || w.chain.live(t)) w.wrong(", ": false) w.wrong("),
+  one('BE4', 'I740', '심판이 다른 기기가 보낸 요청의 "안 들어갔어요"를 못 봄', ['test/found.unit.ts I740'], 'test/stress/story.ts', ": t.status === 'SUCCESS' || w.chain.live(t)), key =", ": false), key ="),
   one('BE5', 'I741', '심판이 답을 들은 누름도 페이지가 닫힌 것으로 봄', ['test/found.unit.ts I741'], 'test/stress/story.ts', "(p as any).unheard && p.tab.dead", "p.tab"),
   one('BE6', 'I742', '심판이 폴더를 고르는 버튼의 답보다 먼저 나간 요청을 손 파일로 봄', ['test/found.unit.ts I742'], 'test/stress/story.ts', "if (!tab.box.byHand) texts = folder;", ""),
   one('BE7', 'I743', '심판이 다른 누름을 멈추는 버튼을 이 누름의 것으로 봄', ['test/found.unit.ts I743'], 'test/stress/story.ts', "y.cancel && (!y.pressedAt || Math.abs(Date.parse(y.pressedAt) - (p.at + (p as any).clock)) < 400)); }", "y.cancel); }"),
@@ -485,6 +485,8 @@ const MUTATIONS: Mutation[] = [
   one('DC4', 'I803', '심판이 아무도 안 누른 계약의 줄을 보지 않음', ['test/found.unit.ts I803'], 'test/stress/story.ts', "return on.length ? on : l; // (none", "return on; // (none"),
   one('DC5', 'I804', '앱이 준 화면이 클래스의 객체이면 그 함수를 잃어버림', ['test/whole.unit.ts I804'], 'start/backup.ts', "= { o: ownScreen(o) }, { ask, showCode } = s.o;", "= { o: { ...o } }, { ask, showCode } = o;"),
   one('DC6', 'I804', 'Node에서 앱이 준 화면의 함수를 잃어버림', ['test/node.unit.ts'], 'start/node.ts', "ownScreen(screen as BackupScreen)", "(screen as BackupScreen)"),
+  one('DC7', 'I805', '심판이 한순간의 두 요청 중 안 간 것의 줄을 거짓말로 봄', ['test/found.unit.ts I805'], 'test/stress/story.ts', "if (rows.size > still) for", "for"),
+  one('DC8', 'I805', '심판이 안 갔다는 줄을 세지 않음', ['test/found.unit.ts I805'], 'test/stress/story.ts', "if (rows.size > still) for", "if (!still) for"),
 ];
 
 

@@ -82,6 +82,19 @@ for (const [rule, name, code] of [['I711', 'F711', 'not-sent'], ['I740', 'F740',
   };
   const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log(`ok ${rule} ${name}: true and let pass; what is not so is seen`);
 }
+// I805: two calls of the same circuit on the same contract pressed in the same moment, with other arguments: one went and one did not. A second row that says "did not go", and the same row when both went, are still seen
+if (!only || only === 'I805') {
+  const teller: any = new Teller(FOUND.F805), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I805 ${what}`); } }; let asked = false;
+  teller.heard = function (tab: any, rows: any[]) {
+    const row = rows.find((r) => r.advice.code === 'did-not-land' && teller.itsOwn(tab, r).length > 1); if (row && !asked) {
+      asked = true; const hear = (more: object) => { const n = w.bad.length, { length } = w.log; heard.call(teller, tab, [{ ...row, ...more }]); w.log.length = length; return w.bad.splice(n).filter((b: string) => /^a row says of/.test(b)).length; }, own = teller.itsOwn(tab, row), left = own.find((t: any) => !t.handed.length);
+      want(own.length === 2 && !!left, 'which transaction is it'); want(hear({}) === 0, 'true, and not let pass'); want(hear({}) === 0, 'the same row said again'); const { boxes } = left; left.boxes = [...boxes ?? [], tab.box.n]; want(hear({}) === 2, 'both went, and nobody sees that'); left.boxes = boxes;
+      want(hear({ key: 'another row' }) === 1, 'two rows say it, and one of the two went'); teller.stayed.clear();
+    }
+    return heard.call(teller, tab, rows);
+  };
+  const r = await teller.run(); want(!r.bad.length, r.bad[0]); want(asked, 'nobody said it'); console.log('ok I805 F805: true and let pass; what is not so is seen');
+}
 // I803: two calls of the same circuits pressed in one moment on two contracts: the row names its contract. The same words about the one that went, or with a contract that nobody pressed on, are still seen
 if (!only || only === 'I803') {
   const teller: any = new Teller(FOUND.F803), { heard, w } = teller, want = (is: boolean, what: string) => { if (!is) { bad++; console.log(`RED I803 ${what}`); } }; let asked = false;
