@@ -1,0 +1,66 @@
+### table 2026-12-31T09:20:16.779Z commit 0511b6c 9 s exit 0
+$ node test/measure/c03.scenes.ts table --rounds 12
+(node:29046) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok [a setUpBackup] #1 silent
+ok [a setUpBackup] #2 error
+ok [a setUpBackup] #3 junk
+ok [a setUpBackup] #4 silent
+ok [a setUpBackup] #5 error
+ok [a setUpBackup] #6 junk
+ok [a setUpBackup] #7 silent
+ok [a setUpBackup] #8 error
+ok [a setUpBackup] #9 junk
+ok [a setUpBackup] #10 silent
+ok [a setUpBackup] #11 error
+ok [a setUpBackup] #12 junk
+ok [b the first envelope, a new contract or key] #1 silent
+ok [b the first envelope, a new contract or key] #2 error
+ok [b the first envelope, a new contract or key] #3 junk
+ok [b the first envelope, a new contract or key] #4 silent
+ok [b the first envelope, a new contract or key] #5 error
+ok [b the first envelope, a new contract or key] #6 junk
+ok [b the first envelope, a new contract or key] #7 silent
+ok [b the first envelope, a new contract or key] #8 error
+ok [b the first envelope, a new contract or key] #9 junk
+ok [b the first envelope, a new contract or key] #10 silent
+ok [b the first envelope, a new contract or key] #11 error
+ok [b the first envelope, a new contract or key] #12 junk
+ok [c later, strict: false] #1 silent
+ok [c later, strict: false] #2 error
+ok [c later, strict: false] #3 junk
+ok [c later, strict: false] #4 silent
+ok [c later, strict: false] #5 error
+ok [c later, strict: false] #6 junk
+ok [c later, strict: false] #7 silent
+ok [c later, strict: false] #8 error
+ok [c later, strict: false] #9 junk
+ok [c later, strict: false] #10 silent
+ok [c later, strict: false] #11 error
+ok [c later, strict: false] #12 junk
+ok [d later, as it comes] #1 silent
+ok [d later, as it comes] #2 error
+ok [d later, as it comes] #3 junk
+ok [d later, as it comes] #4 silent
+ok [d later, as it comes] #5 error
+ok [d later, as it comes] #6 junk
+ok [d later, as it comes] #7 silent
+ok [d later, as it comes] #8 error
+ok [d later, as it comes] #9 junk
+ok [d later, as it comes] #10 silent
+ok [d later, as it comes] #11 error
+ok [d later, as it comes] #12 junk
+ok [e restoreBackup] #1 silent
+ok [e restoreBackup] #2 error
+ok [e restoreBackup] #3 junk
+ok [e restoreBackup] #4 silent
+ok [e restoreBackup] #5 error
+ok [e restoreBackup] #6 junk
+ok [e restoreBackup] #7 silent
+ok [e restoreBackup] #8 error
+ok [e restoreBackup] #9 junk
+ok [e restoreBackup] #10 silent
+ok [e restoreBackup] #11 error
+ok [e restoreBackup] #12 junk
+= {"rows":5,"perRow":12,"wrong":0}
+

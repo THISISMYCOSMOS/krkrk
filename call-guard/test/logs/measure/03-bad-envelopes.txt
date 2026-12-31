@@ -1,0 +1,48 @@
+### envelopes 2026-12-31T09:20:25.828Z commit 0511b6c 9 s exit 0
+$ node test/measure/c03.scenes.ts envelopes --rounds 6
+(node:29218) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok [old] #1
+ok [old] #2
+ok [old] #3
+ok [old] #4
+ok [old] #5
+ok [old] #6
+ok [foreign] #1
+ok [foreign] #2
+ok [foreign] #3
+ok [foreign] #4
+ok [foreign] #5
+ok [foreign] #6
+ok [damaged] #1
+ok [damaged] #2
+ok [damaged] #3
+ok [damaged] #4
+ok [damaged] #5
+ok [damaged] #6
+ok [gone] #1
+ok [gone] #2
+ok [gone] #3
+ok [gone] #4
+ok [gone] #5
+ok [gone] #6
+ok [slow] #1
+ok [slow] #2
+ok [slow] #3
+ok [slow] #4
+ok [slow] #5
+ok [slow] #6
+ok [error] #1
+ok [error] #2
+ok [error] #3
+ok [error] #4
+ok [error] #5
+ok [error] #6
+ok [conflict] #1
+ok [conflict] #2
+ok [conflict] #3
+ok [conflict] #4
+ok [conflict] #5
+ok [conflict] #6
+= {"kinds":7,"overwritten":0,"wrong":0}
+

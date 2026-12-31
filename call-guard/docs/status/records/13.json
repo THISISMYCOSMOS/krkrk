@@ -1,0 +1,342 @@
+{
+ "criterion": 13,
+ "runs": [
+  {
+   "run": "test/accept.unit.ts",
+   "command": "node test/measure/c13.ts test/accept.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "2f91ccf10800f23543e5fc8bc45e1b4c65bfbb52bf90b3ef119ddfa60c9f2e6c",
+   "log": "test/logs/measure/13-test-accept.unit.ts.txt",
+   "sha256": "e93391f479cf331945925ae04207286809229cabec043e0b764849a7c40fd2d3",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/audit.unit.ts",
+   "command": "node test/measure/c13.ts test/audit.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "cdfa25c70872ece74616bef3d329a458d337c0fef226a62df0a32e43e3ae5b5b",
+   "log": "test/logs/measure/13-test-audit.unit.ts.txt",
+   "sha256": "9150cf9868c692950a08f96ee83c433ca2f776521d66e28498db94bdb9744af9",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/backup-first.unit.ts",
+   "command": "node test/measure/c13.ts test/backup-first.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "b5ee705f522d93b94aa170a222d505cf05abfa8912db91b939bc2b38ae139f7d",
+   "log": "test/logs/measure/13-test-backup-first.unit.ts.txt",
+   "sha256": "fa4eeca8d46616f7129b8681fd940ba775f61fc7a3e588288311fdadbddbbb04",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/before.unit.ts",
+   "command": "node test/measure/c13.ts test/before.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "98f969f92acd1d168ae4e90f29d575f1b098d7870adc22625999ea6963bdd997",
+   "log": "test/logs/measure/13-test-before.unit.ts.txt",
+   "sha256": "ce519d44628eb65e9818de98c7bdbe4ecfca431dd92cc0b1cf475410aac883ed",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/docs.check.ts",
+   "command": "node test/measure/c13.ts test/docs.check.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "ae28b50d434e55a528ecf91d73ac15b8e807f76e20ccb1daf5b4373b539b2235",
+   "log": "test/logs/measure/13-test-docs.check.ts.txt",
+   "sha256": "34dc0466cb6c7559640deda055792d6a726675d6b5dacc5081008f64e4fd6a62",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/docs.node.unit.ts",
+   "command": "node test/measure/c13.ts test/docs.node.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "dbf7942c49ac2e4a6f0f74c2eeba327f363927ca6a8ea87bb8cae2302b67573f",
+   "log": "test/logs/measure/13-test-docs.node.unit.ts.txt",
+   "sha256": "8d09f6f1ccf0943e4618afc26fcb162fbcfb74211408a8ac09f9560d8a2eb3c7",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/docs.run.unit.ts",
+   "command": "node test/measure/c13.ts test/docs.run.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "604ba89fceaaeef7f0d845ab1992aab5feed1fb93b37484988894df9e069c976",
+   "log": "test/logs/measure/13-test-docs.run.unit.ts.txt",
+   "sha256": "e6c93afd3d06a9f1c17846d0433035f71dbcf7792b694b5cedc22993437ecbdc",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/flow.run.ts",
+   "command": "node test/measure/c13.ts test/flow.run.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "a1e27e1499d36c46c50ea6b95a9c024e791e8a3de693a7a614ba3f61ca6937aa",
+   "log": "test/logs/measure/13-test-flow.run.ts.txt",
+   "sha256": "369a5bd08a854f926cf2267c3cdedb826424bdc5218b89af3c4e66dcb4cf120c",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/lab/injection.unit.ts",
+   "command": "node test/measure/c13.ts test/lab/injection.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "eed0e1a7c501409914b76b6c26621945616531599d8ecb03dca81f58cc2fdc4e",
+   "log": "test/logs/measure/13-test-lab-injection.unit.ts.txt",
+   "sha256": "50a0ba1ef5c75bf2f71416de2a89ea07e0caf7e6509af3118bbaffe6f71fa3c1",
+   "counts": {
+    "failed": 1,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/models.unit.ts",
+   "command": "node test/measure/c13.ts test/models.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "95589571147d2b4ff70f0aeb126c9db6ed81e1d0841c18bac420e9625e8075d8",
+   "log": "test/logs/measure/13-test-models.unit.ts.txt",
+   "sha256": "1e88c7c5ecf125b815d73ee16eca9e9ea97b935ae489f1aabc34e0cc0611c5e3",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/node.procs.unit.ts",
+   "command": "node test/measure/c13.ts test/node.procs.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "ca48ca34ce153d43e370f6e5eb8374bb024769a01eba2d58929941e1ab15e93c",
+   "log": "test/logs/measure/13-test-node.procs.unit.ts.txt",
+   "sha256": "90b6a33592f390e215623ffc8c4614a2b573bac81e6651e7cd2560400a30a7b1",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/powercut.node.ts",
+   "command": "node test/measure/c13.ts test/powercut.node.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "8a7150cac54808939e4765caef09b77ea4c566e003ad7e8c88f3fc38747b9d0c",
+   "log": "test/logs/measure/13-test-powercut.node.ts.txt",
+   "sha256": "9be065432af07834a803beb501db64b7619d294f73294f16f9645f938b1f9625",
+   "counts": {
+    "failed": 1,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/release.unit.ts",
+   "command": "node test/measure/c13.ts test/release.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "723cc27a694edd8643c5f52c0347692b6707dedf2bcfb03be3dc60b9c55076ca",
+   "log": "test/logs/measure/13-test-release.unit.ts.txt",
+   "sha256": "e95ebdac73291b701faa5cab28686c97528a8d422741252bbd50db920ed231e0",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/settle.unit.ts",
+   "command": "node test/measure/c13.ts test/settle.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "09311a4c4a5c6e1324eecf1210a45ccd432294bbc3f88e86efdca06a790ce538",
+   "log": "test/logs/measure/13-test-settle.unit.ts.txt",
+   "sha256": "3ce7e55efc6d73e9fa7b972ec1d5d454d604a6cb288551471acc47793117fb70",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/signingkey.unit.ts",
+   "command": "node test/measure/c13.ts test/signingkey.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "c95128f3dcf418f547a0746f5820f768a5e9bc8019e3ea25606363dad6b05c94",
+   "log": "test/logs/measure/13-test-signingkey.unit.ts.txt",
+   "sha256": "01da39acb9030f0e7a0a8a72893a5713424b0f14f5c52fa4a0d355414e9b1472",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/silent.unit.ts",
+   "command": "node test/measure/c13.ts test/silent.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "784541b9bd190e878f44f4a56850e2499b97930b1883af8db5356bff47a16b8d",
+   "log": "test/logs/measure/13-test-silent.unit.ts.txt",
+   "sha256": "365063237edf2c37ee2f9884734a53ae69686cd8058e8bddc63237ccac9e4b92",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/situations.more.unit.ts",
+   "command": "node test/measure/c13.ts test/situations.more.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "76608b5853ac99049f35e457aabb1221987854def9a217c0c0b81b18b0f3c835",
+   "log": "test/logs/measure/13-test-situations.more.unit.ts.txt",
+   "sha256": "af509d73b3098fb755e04234adc3466a13cd2bf4f8e8694b579f775ca632707e",
+   "counts": {
+    "failed": 0,
+    "lines": 189
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/situations.node.unit.ts",
+   "command": "node test/measure/c13.ts test/situations.node.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "c60e4637cea451e70f63cd6c04666c640c6b871db72fcb99785e0fc77a5ab46d",
+   "log": "test/logs/measure/13-test-situations.node.unit.ts.txt",
+   "sha256": "255eab9fa01a44a77fe76e9d20d16c3463f9cc8b842c6d2089b0159fb230bf19",
+   "counts": {
+    "failed": 0,
+    "lines": 452
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/situations.old.unit.ts",
+   "command": "node test/measure/c13.ts test/situations.old.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "4e6f4862cec1181a389cecc4df9d9e877e74cb29032f3ec48a4c17d433c4a5ac",
+   "log": "test/logs/measure/13-test-situations.old.unit.ts.txt",
+   "sha256": "b2b40d5b23f76c525cbc3c480824f6bf270954469f40d0e45d2ead7b4d7ea47c",
+   "counts": {
+    "failed": 0,
+    "lines": 42
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/situations.unit.ts",
+   "command": "node test/measure/c13.ts test/situations.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "423cbf0b5687b88ee297e1915a3f2c9cf552e1bc221b940f62c8bfe437df5c95",
+   "log": "test/logs/measure/13-test-situations.unit.ts.txt",
+   "sha256": "3196cd44ad3bd72bd09576cff70bc8dc3222a21f8e626cf311d1111f88ecb471",
+   "counts": {
+    "failed": 0,
+    "lines": 262
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/start.unit.ts",
+   "command": "node test/measure/c13.ts test/start.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "066d2806cac2f3b75dd7c8980d731669abad3eb354cd3431e764b9c9d77bd790",
+   "log": "test/logs/measure/13-test-start.unit.ts.txt",
+   "sha256": "5415198e7f1ac0ae590bdcf434df046197f8a4edebf16614508014566e54b2f8",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/told.unit.ts",
+   "command": "node test/measure/c13.ts test/told.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "b3f4d29d7af11d724e03fac43221545ebe573f2cd1fd16b50b78e7c6daf152c9",
+   "log": "test/logs/measure/13-test-told.unit.ts.txt",
+   "sha256": "491f6400e4adcb76c473e3e2151d46458298dbc34acf800bbec2d9ed8e0ef202",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "test/wallet-window.unit.ts",
+   "command": "node test/measure/c13.ts test/wallet-window.unit.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "5498be4399db29ec570785e77e391dc32bcb20430ee787e0cc24c17869d673d8",
+   "log": "test/logs/measure/13-test-wallet-window.unit.ts.txt",
+   "sha256": "b33b39ae85aa8d1b3e5dc7db4ff850986a5bbb7d922a44887eeab208f5d5b79d",
+   "counts": {
+    "failed": 0,
+    "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "mutants",
+   "command": "node test/measure/c13.ts mutants, which runs test/situations.mutants.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "a750b5d32bfaa54aed6246518707d7b0f51897682c4eff49d34cbb9ff61cf458",
+   "log": "test/logs/measure/13-mutants.txt",
+   "sha256": "dcde52415dcf2482a6b2e60f69abb22d2e07d515aa539e7c3ca79e2580ff5f64",
+   "counts": {
+    "planted": 31,
+    "reddened": 3486,
+    "failed": 0
+   },
+   "voids": 0,
+   "with": {}
+  }
+ ]
+}

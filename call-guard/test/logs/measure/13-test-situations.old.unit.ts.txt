@@ -1,0 +1,47 @@
+### test/situations.old.unit.ts 2026-12-31T09:49:38.367Z commit 0511b6c 116 s exit 0
+$ node test/situations.old.unit.ts
+ok [b.call.s-old] hits=1 says=(join: unreadable) > ok
+ok [b.plain.s-old] hits=1 says=(join: unreadable) > ok > (joined again)
+ok [b.batch.s-old] hits=1 says=(join: unreadable) > ok
+ok [b.deploy.s-old] hits=1 says=(join: unreadable) > ok
+ok [b.key.s-old] hits=1 says=unreadable
+ok [b.pay.s-old] hits=1 says=(join: unreadable) > ok
+ok [b.steps.s-old] hits=1 says=(join: unreadable) > ok
+ok [b.backup.s-old] hits=1 says=(join: unreadable) > state-missing > backup-made
+ok [b.restore.s-old] hits=1 says=(join: unreadable) > restored > ok
+ok [b.first.s-old] hits=1 says=(join: unreadable)
+ok [b.recover.s-old] hits=1 says=(join: unreadable) > saved
+ok [b.result.s-old] hits=1 says=(join: unreadable) > saved
+ok [b.cancel.s-old] hits=1 says=(join: unreadable) > cancelled > ok
+ok [b.docs.s-old] hits=1 says=(join: unreadable)
+ok [b.first.cut-after] hits=2 says=checking
+ok [b.first.cut-landed] hits=2 says=joined > deployed
+ok [b.first.w-lied] hits=2 says=joined > deployed
+ok [b.first.w-lied-late] hits=2 says=wallet-refused > deployed
+ok [b.first.w-lied-other] hits=2 says=wallet-refused > deployed
+ok [b.first.c-node] hits=2 says=checking
+ok [b.first.c-part] hits=2 says=landed-but-changed
+situations b: 21 cells, 21 ok, 0 red, all of this test
+ok [n.call.s-old] hits=1 says=(join: unreadable) > ok
+ok [n.plain.s-old] hits=1 says=(join: unreadable) > ok > (joined again)
+ok [n.batch.s-old] hits=1 says=(join: unreadable) > ok
+ok [n.deploy.s-old] hits=1 says=(join: unreadable) > ok
+ok [n.key.s-old] hits=1 says=unreadable
+ok [n.pay.s-old] hits=1 says=(join: unreadable) > ok
+ok [n.steps.s-old] hits=1 says=(join: unreadable) > ok
+ok [n.backup.s-old] hits=1 says=(join: unreadable) > state-missing > backup-made
+ok [n.restore.s-old] hits=1 says=(join: unreadable) > restored > ok
+ok [n.first.s-old] hits=1 says=(join: unreadable)
+ok [n.recover.s-old] hits=1 says=(join: unreadable) > saved
+ok [n.result.s-old] hits=1 says=(join: unreadable) > saved
+ok [n.cancel.s-old] hits=1 says=(join: unreadable) > cancelled > ok
+ok [n.docs.s-old] hits=1 says=(join: unreadable)
+ok [n.first.cut-after] hits=2 says=checking
+ok [n.first.cut-landed] hits=2 says=joined > deployed
+ok [n.first.w-lied] hits=2 says=joined > deployed
+ok [n.first.w-lied-late] hits=2 says=wallet-refused > deployed
+ok [n.first.w-lied-other] hits=2 says=wallet-refused > deployed
+ok [n.first.c-node] hits=2 says=checking
+ok [n.first.c-part] hits=2 says=landed-but-changed
+situations n: 21 cells, 21 ok, 0 red, all of this test
+

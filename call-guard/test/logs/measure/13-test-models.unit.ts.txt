@@ -1,0 +1,29 @@
+### test/models.unit.ts invariants 2026-12-31T09:23:19.422Z commit 0511b6c 17 s exit 0
+$ node test/models.unit.ts invariants
+ok the model sees it: invariants.prop.ts: a request that landed leaves no trace, and nobody was told of it ([cause]: Error: I50 c1 landed and was stored, and its entry is gone without anyone being told (reconcile))
+
+
+### test/models.unit.ts twice 2026-12-31T09:23:36.648Z commit 0511b6c 6 s exit 0
+$ node test/models.unit.ts twice
+ok the model sees it: twice.prop.ts: the same request is made anew beside its own bytes that the wallet had taken and then refused (Error: seed 546418: ab0006 (request 0) went, and the wallet had taken ab0001, which can still land)
+
+
+### test/models.unit.ts vault 2026-12-31T09:23:43.045Z commit 0511b6c 3 s exit 0
+$ node test/models.unit.ts vault
+ok the model sees it: vault.prop.ts: a write of the app does not count as a step of its history (FAIL property: 60 random runs of up to 12 steps (2 tabs, outside writes, clears, export/import round trips, cuts before a random write, N1 open / crea)
+
+
+### test/models.unit.ts deploy 2026-12-31T09:23:46.503Z commit 0511b6c 14 s exit 0
+$ node test/models.unit.ts deploy
+ok the model sees it: deploy.prop.ts: the first private state of a deployment is not stored, and it is said to be done (AssertionError [ERR_ASSERTION]: the end, device 0)
+
+
+### test/models.unit.ts start.backup 2026-12-31T09:24:00.333Z commit 0511b6c 14 s exit 0
+$ node test/models.unit.ts start.backup
+ok the model sees it: start.backup.prop.ts: an older file is said to be the same as what is here ([cause]: AssertionError [ERR_ASSERTION]: step 5 {"t":"restore","d":0,"f":0}: [["older","refused","the backup is an earlier point of the device's histo)
+
+
+### test/models.unit.ts backup-two 2026-12-31T09:24:14.036Z commit 0511b6c 25 s exit 0
+$ node test/models.unit.ts backup-two
+ok the model sees it: backup-two.prop.ts: a request goes before the envelope that has it is written (AssertionError [ERR_ASSERTION]: c: it went without its envelope, and its result does not say so: #A2# (A0 vote 0: ok))
+

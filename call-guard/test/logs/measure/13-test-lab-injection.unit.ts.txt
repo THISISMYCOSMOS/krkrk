@@ -1,0 +1,34 @@
+### test/lab/injection.unit.ts 2026-12-31T09:23:18.535Z commit 0511b6c 0 s exit 1 RED exit 1:  / Node.js v22.23.5
+$ node test/lab/injection.unit.ts
+ok A before-prove         reached; chain side: {"prove":0,"balance":0,"submit":0,"query":0,"accepted":0,"stored":false}
+ok A during-prove         reached; chain side: {"prove":1,"balance":0,"submit":0,"query":0,"accepted":0,"stored":false}
+ok A before-submit        reached; chain side: {"prove":1,"balance":1,"submit":0,"query":0,"accepted":0,"stored":false}
+ok A after-submit         reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A after-return         reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A before-store         reached; chain side: {"prove":1,"balance":1,"submit":1,"query":6,"accepted":1,"stored":false}
+ok A before-cleanup       reached; chain side: {"prove":1,"balance":1,"submit":1,"query":6,"accepted":1,"stored":true}
+ok A indexer-cut          reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A wallet-submit-error  reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
+ok A block: after the cut the store and the indexer of that device throw too
+ok A the point fires once per opened device (the next call goes through)
+(node:4055) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+(Use `node --trace-warnings ...` to show where the warning was created)
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: call-guard/cut-before-prove@block: point not reached (incomplete warm-up call failed: NotSentError: call-guard: transaction has no TTL, so a missing tx could never be dropped safely; not)
+
+null !== true
+
+    at file:///home/user/wt/gate/call-guard/test/lab/injection.unit.ts:99:18 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: null,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.5
+

@@ -1,0 +1,26 @@
+### old-device 2026-12-31T09:20:36.512Z commit 0511b6c 5 s exit 0
+$ node test/measure/c03.scenes.ts old-device --rounds 10
+(node:30221) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok the same request #1
+ok another request #2
+ok a new contract #3
+ok a deployment #4
+ok a page opened anew #5
+ok the same request #6
+ok another request #7
+ok a new contract #8
+ok a deployment #9
+ok a page opened anew #10
+ok the same request #11
+ok another request #12
+ok a new contract #13
+ok a deployment #14
+ok a page opened anew #15
+ok the same request #16
+ok another request #17
+ok a new contract #18
+ok a deployment #19
+ok a page opened anew #20
+= {"tries":20,"sent":0,"wrong":0}
+

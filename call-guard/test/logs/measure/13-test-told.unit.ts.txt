@@ -1,0 +1,26 @@
+### test/told.unit.ts 2026-12-31T09:55:37.120Z commit 0511b6c 1 s exit 0
+$ node test/told.unit.ts
+ok I50 fingerprint: 729 pairs of arguments told apart, key order and Buffer do not matter, what cannot be compared is "not known"; a new key per entry
+ok I50 the arguments are nowhere; the fingerprint is only in the journal entry (not in events, errors, results or pending())
+ok I50 the marker keeps neither the state nor the transaction, is not asked about again, goes with acknowledge() only
+ok I50 the same request: held once whoever settled the first (the press, reconcile(), watch(), another tab beside the wait), nothing of it built; the one after it goes
+ok I50 another request (arguments or circuit) goes at once and names it; its marker lies aside until its own request is pressed; a send again of the next call is not stopped by it
+ok I50 arguments that are not known (an entry without req, open() without args, a class instance): the same circuit is held once, another never; open({ args }) is held like callTx, a carried entry is not
+ok I50 I260 one request that landed twice untold: each landing is told by a press of its own; neither is cleared behind the other
+ok I50 a crash between saving and marking, between the two copies of a move, or before the marker went: never sent, held once (once more when the marker could not be removed)
+ok I50 never landed: goes at once; conflict: a person's as before; holdUntold off (the bare guard): sent, with earlier.sameRequest; it neither clears nor obeys a marker
+ok I50 checkTold right before the bytes go, whatever was done with the markers before; what a marker may look like (I13, I35)
+ok I35 its entry moved aside by another tab while it waits: settled there with its marks (double-landing is a person's), no second copy in the slot
+ok I50 two different requests landed unheard, then a press that cannot be compared: only the one it names is cleared, the other is still held for its own request
+ok I50 the lock lost right after the marker was removed: the press that removed it still tells it
+ok I50 a marker journaled without a scope: its own request is stopped until it is acknowledged there, another goes
+ok I47 a late refusal of an earlier hand-over is not read as the answer to the last one
+ok I50 a marker another tab left while this call waits is not written over by the wallet's answer; the call returns its result and the marker goes
+ok I50 open({ id }) with the id of a call that landed and nobody was told (in the slot, aside, settled by this open()): refused, nothing journaled, the marker stays
+ok I1 the earlier entry gone while a call waits for it: "dropped" only past its TTL + margin; still able to land (or the chain silent): written again, the new call is not sent
+ok I500 a result that was told while its entry could not be removed (its own call, the held press, acknowledge()) is not told again on this page, and the next press goes
+ok I570 the entry that was being settled when reconcile() stopped sends its 'settled' event once: also when it was told before (stored), and when it is gone (busy: nobody here knows how it ended)
+ok I887 a refused call that landed is told as one to the same request on its way, also when its marker was taken away in between
+
+told: 17 ok (I50)
+

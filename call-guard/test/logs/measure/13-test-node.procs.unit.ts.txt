@@ -1,0 +1,16 @@
+### test/node.procs.unit.ts 2026-12-31T09:24:39.878Z commit 0511b6c 379 s exit 0
+$ node test/node.procs.unit.ts
+ok killed with SIGKILL before a write of a request, at 12 of its 97 writes (6 times it was on the chain already, 2 times the next press said so, 4 times the app had heard it): sent once, the state is what the chain has, on this machine and on a new one
+ok a new machine killed with SIGKILL while it takes over the backup by itself, at 10 of its 138 writes: its next start finishes that, and requests go
+ok I857 a first start killed with SIGKILL at 18 of its 275 writes, 6 times with another process beside it: the next one goes on, and its request goes
+ok I857 takeOver() killed with SIGKILL at 6 of its 62 writes: pressed again it is done, and requests go
+ok F11 three processes that take part for the first time in one new folder at the same moment, 2 rounds: one first state for all, and each of the three requests is in it
+ok three processes on one folder, 6 different requests side by side: each on the chain once, and each in the state
+ok F12 two worker threads of one process on one folder, 6 requests side by side: the same
+ok I860 one whose first start found an empty folder, killed at 10 of the 87 writes with which it takes the backup later: its next start finishes that; two at once both have it
+ok F4 the old machine was killed when its request was in a block: a new one (two processes that start at the same moment) has the state, stops the same request once, and says that it is done
+ok F32 the restore button pressed twice at once in each of two processes, 3 rounds: every press ends with a sentence (3 restored, 9 previous-call-open), none with an error of the file system, and the state is there
+ok a process stopped (SIGSTOP) when its request was handed over, another one beside it (waiting previous-call-open again), then woken (ok): both requests once, both in the state
+ok a process stopped (SIGSTOP) when its request was about to save, another one beside it (waiting previous-call-open again), then woken (ok): both requests once, both in the state
+ok a program that calls close() ends by itself (520 ms)
+

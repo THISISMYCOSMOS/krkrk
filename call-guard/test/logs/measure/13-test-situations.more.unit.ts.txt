@@ -1,0 +1,195 @@
+### test/situations.more.unit.ts 2026-12-31T09:33:57.193Z commit 0511b6c 51 s exit 0
+$ node test/situations.more.unit.ts
+ok [b.backup.cut-before] hits=1 says=(opened: checking) > file backup-made > (place: backup-ready)
+ok [b.backup.cut-after] hits=1 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.cut-landed] hits=1 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.power] hits=1 says=ok > (opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.w-refuse] hits=1 says=refused wallet-refused again > file backup-made > (place: backup-ready)
+ok [b.backup.w-silent] hits=1 says=waiting checking > file backup-made > (place: backup-ready)
+ok [b.backup.w-gone] hits=1 says=waiting checking > file backup-made > (place: backup-ready)
+ok [b.backup.w-lied] hits=1 says=refused wallet-refused again > file backup-made > (place: backup-ready)
+ok [b.backup.w-lied-late] hits=2 says=refused wallet-refused again > ok > file backup-made > (place: backup-ready)
+LIMIT 24 [b.backup.w-lied-other] hits=2 says=refused wallet-refused again > ok > ok > file backup-made > (place: backup-ready) > (double-landing)
+ok [b.backup.c-node] hits=1 says=refused node-refused again > file backup-made > (place: backup-ready)
+ok [b.backup.c-part] hits=1 says=needs-person partly-landed > file backup-made > (place: backup-ready)
+ok [b.backup.c-index] hits=1 says=waiting offline > no file network-down > (place: network-down)
+ok [b.backup.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > no file state-missing > (place: backup-ready) > (opened: saved)
+ok [b.backup.c-new] hits=200 says=needs-person app-outdated > file backup-made > (place: backup-ready)
+ok [b.backup.p-same] hits=2 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.p-diff] hits=1 says=waiting checking > waiting previous-call-open > file backup-made > (place: backup-ready)
+ok [b.backup.p-tab] hits=2 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.p-device] hits=2 says=(there: restored) > file backup-made > (place: backup-ready)
+ok [b.backup.p-account] hits=1 says=waiting checking > file backup-made > (place: backup-ready)
+ok [b.backup.p-spell] hits=2 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.p-fresh] hits=2 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.s-wiped] hits=2 says=no file state-missing > (place: backup-ready)
+ok [b.backup.v-silent] hits=1 says=no file previous-call-open > (place: backup-ready)
+ok [b.backup.v-dust] hits=1 says=not-sent not-enough-funds again > file backup-made > (place: backup-ready)
+ok [b.backup.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok > file backup-made > (place: backup-ready)
+ok [b.backup.t-both] hits=1 says=no file previous-call-open > (place: backup-ready)
+ok [b.backup.t-frozen] hits=1 says=file backup-made > (place: backup-ready)
+ok [b.backup.t-over] hits=1 says=waiting checking > file backup-made > (place: backup-ready)
+ok [b.backup.a-types] hits=2 says=(opened: saved) > file backup-made > (place: backup-ready)
+ok [b.backup.a-over] hits=1 says=(the write is refused) > ok > file backup-made > (place: backup-ready)
+ok [b.backup.s-fail] hits=15 says=(opened: saved) > file backup-made > no file storage-full > no file backup-failed
+ok [b.restore.cut-before] hits=1 says=(opened: checking) > restored > already-done saved
+ok [b.restore.cut-after] hits=1 says=(opened: saved) > restored > already-done saved
+ok [b.restore.cut-landed] hits=1 says=(opened: saved) > restored > already-done saved
+ok [b.restore.power] hits=67 says=restored > backup-same
+ok [b.restore.w-refuse] hits=1 says=refused wallet-refused again > restored > already-done saved
+ok [b.restore.w-silent] hits=1 says=waiting checking > restored > already-done saved
+ok [b.restore.w-gone] hits=1 says=waiting checking > restored > already-done saved
+ok [b.restore.w-lied] hits=1 says=refused wallet-refused again > restored > already-done saved
+ok [b.restore.w-lied-late] hits=2 says=refused wallet-refused again > ok > restored > (it was said to be saved)
+LIMIT 24 [b.restore.w-lied-other] hits=2 says=refused wallet-refused again > ok > ok > restored > (double-landing)
+ok [b.restore.c-node] hits=1 says=refused node-refused again > restored > already-done saved
+ok [b.restore.c-part] hits=1 says=needs-person partly-landed > restored
+ok [b.restore.c-index] hits=1 says=waiting offline > network-down > (again: restored) > already-done saved
+ok [b.restore.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > backup-other-network > (opened: saved) > (again: restored) > already-done saved
+ok [b.restore.c-new] hits=201 says=needs-person app-outdated > restored > already-done saved
+ok [b.restore.p-same] hits=2 says=(opened: saved) > restored > previous-call-open > already-done saved
+ok [b.restore.p-diff] hits=1 says=waiting checking > waiting previous-call-open > restored > already-done saved
+ok [b.restore.p-tab] hits=2 says=(opened: saved) > restored > previous-call-open > already-done saved
+ok [b.restore.p-device] hits=2 says=(there: restored) > restored > (it was said to be saved)
+ok [b.restore.p-account] hits=1 says=waiting checking > restored > already-done saved
+ok [b.restore.p-spell] hits=2 says=(opened: saved) > restored > already-done saved
+ok [b.restore.p-fresh] hits=2 says=(opened: saved) > restored > already-done saved
+ok [b.restore.s-wiped] hits=2 says=restored > already-done saved
+ok [b.restore.v-silent] hits=1 says=restored > ok
+ok [b.restore.v-dust] hits=1 says=not-sent not-enough-funds again > restored > ok
+ok [b.restore.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok > restored > (it was said to be saved)
+ok [b.restore.t-both] hits=1 says=restored > already-done saved
+ok [b.restore.t-frozen] hits=1 says=restored > already-done saved
+ok [b.restore.t-over] hits=1 says=waiting checking > restored > ok
+ok [b.restore.a-types] hits=2 says=(opened: saved) > restored > already-done saved
+ok [b.restore.a-over] hits=1 says=(the write is refused) > ok > restored > (it was said to be saved)
+ok [b.restore.s-fail] hits=234 says=restored > storage-full > restore-unfinished > backup-same
+ok [b.recover.cut-before] hits=1 says=(opened: checking) > (saved)
+ok [b.recover.cut-after] hits=1 says=(opened: saved) > (saved)
+ok [b.recover.cut-landed] hits=1 says=(opened: saved) > (saved)
+ok [b.recover.power] hits=1 says=ok > (opened: saved) > (saved)
+ok [b.recover.w-refuse] hits=1 says=refused wallet-refused again > (wallet-refused) > ok
+ok [b.recover.w-silent] hits=2 says=waiting checking > (checking)
+ok [b.recover.w-gone] hits=2 says=waiting checking > (checking)
+ok [b.recover.w-lied] hits=1 says=refused wallet-refused again > (wallet-refused)
+ok [b.recover.w-lied-late] hits=2 says=refused wallet-refused again > ok > (nothing)
+LIMIT 24 [b.recover.w-lied-other] hits=2 says=refused wallet-refused again > ok > ok > (double-landing) > (double-landing)
+ok [b.recover.c-node] hits=1 says=refused node-refused again > (node-refused) > ok
+ok [b.recover.c-part] hits=1 says=needs-person partly-landed > (partly-landed)
+ok [b.recover.c-index] hits=1 says=waiting offline > (offline)
+ok [b.recover.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (nothing) > (opened: saved)
+ok [b.recover.c-new] hits=201 says=needs-person app-outdated > (app-outdated)
+ok [b.recover.p-same] hits=2 says=(opened: saved) > (saved)
+ok [b.recover.p-diff] hits=1 says=waiting checking > waiting previous-call-open > (checking)
+ok [b.recover.p-tab] hits=2 says=(opened: saved) > (saved, checking)
+ok [b.recover.p-device] hits=2 says=(there: restored) > (saved)
+ok [b.recover.p-account] hits=1 says=waiting checking > (opened as the other account: other-account) > (saved)
+ok [b.recover.p-spell] hits=2 says=(opened: saved) > (saved)
+ok [b.recover.p-fresh] hits=2 says=(opened: saved) > (saved)
+ok [b.recover.s-wiped] hits=2 says=(nothing)
+ok [b.recover.v-silent] hits=1 says=(checking) > ok
+ok [b.recover.v-dust] hits=1 says=not-sent not-enough-funds again > (nothing) > ok
+ok [b.recover.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok > (nothing)
+ok [b.recover.t-both] hits=1 says=(checking)
+ok [b.recover.t-frozen] hits=1 says=(checking)
+ok [b.recover.t-over] hits=1 says=waiting checking > (did-not-land) > ok
+ok [b.recover.a-types] hits=2 says=(opened: saved) > (saved)
+ok [b.recover.a-over] hits=1 says=(the write is refused) > ok > (nothing)
+ok [b.recover.s-fail] hits=27 says=saved > already-done saved > storage-full
+ok [b.result.cut-before] hits=1 says=(opened: checking) > (the value is there)
+ok [b.result.cut-after] hits=1 says=(opened: saved) > (the value is there)
+ok [b.result.cut-landed] hits=1 says=(opened: saved) > (the value is there)
+ok [b.result.power] hits=1 says=ok > (opened: saved) > (the value is there)
+ok [b.result.w-refuse] hits=1 says=refused wallet-refused again > ok > (the value is there)
+ok [b.result.w-silent] hits=1 says=waiting checking > (the value is there)
+ok [b.result.w-gone] hits=1 says=waiting checking > (the value is there)
+ok [b.result.w-lied] hits=1 says=refused wallet-refused again > (the value is there)
+ok [b.result.w-lied-late] hits=2 says=refused wallet-refused again > ok > (the value is there)
+LIMIT 24 [b.result.w-lied-other] hits=2 says=refused wallet-refused again > ok > ok > (double-landing)
+ok [b.result.c-node] hits=1 says=refused node-refused again > ok > (the value is there)
+ok [b.result.c-part] hits=1 says=needs-person partly-landed > (no value: it did not succeed)
+ok [b.result.c-index] hits=1 says=waiting offline > (the value is there)
+ok [b.result.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (opened: saved) > (the value is there)
+ok [b.result.c-new] hits=200 says=needs-person app-outdated > (the value is there)
+ok [b.result.p-same] hits=2 says=(opened: saved) > (the value is there)
+ok [b.result.p-diff] hits=1 says=waiting checking > waiting previous-call-open > (the value is there)
+ok [b.result.p-tab] hits=2 says=(opened: saved) > (the value is there)
+ok [b.result.p-device] hits=2 says=(there: restored) > (the value is there)
+ok [b.result.p-account] hits=1 says=waiting checking > (the value is there)
+ok [b.result.p-spell] hits=2 says=(opened: saved) > (the value is there)
+ok [b.result.p-fresh] hits=2 says=(opened: saved) > (the value is there)
+ok [b.result.s-wiped] hits=2 says=restored > (the value is there)
+ok [b.result.v-silent] hits=1 says=ok > (the value is there)
+ok [b.result.v-dust] hits=1 says=not-sent not-enough-funds again > ok > (the value is there)
+ok [b.result.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok > (the value is there)
+ok [b.result.t-both] hits=1 says=(the value is there)
+ok [b.result.t-frozen] hits=1 says=(the value is there)
+ok [b.result.t-over] hits=1 says=waiting checking > ok > (the value is there)
+ok [b.result.a-types] hits=2 says=(opened: saved) > (the value is there)
+ok [b.result.a-over] hits=1 says=(the write is refused) > ok > (the value is there)
+ok [b.result.s-fail] hits=22 says=
+ok [b.restore.a-nfc] hits=4 says=ok > restored
+ok [b.first.cut-before] hits=22 says=joined
+ok [b.first.power] hits=1 says=joined > (still there)
+ok [b.first.w-silent] hits=1 says=joined
+ok [b.first.w-gone] hits=1 says=joined
+ok [b.first.w-refuse] hits=1 says=joined
+ok [b.first.c-index] hits=1 says=network-down > joined
+ok [b.first.v-silent] hits=1 says=previous-call-open > (row: not-sent-yet) > cancelled > joined
+(node:12114) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok [b.first.v-dust] hits=1 says=checking > checking > ok > joined
+ok [b.first.c-other] hits=1 says=(start: store-other-network) > joined
+ok [b.first.c-new] hits=4 says=app-outdated > joined
+ok [b.first.p-same] hits=1 says=joined
+ok [b.first.p-diff] hits=1 says=joined
+ok [b.first.p-tab] hits=1 says=joined
+ok [b.first.p-device] hits=1 says=ok > joined > (then restored: restored)
+ok [b.first.p-account] hits=1 says=other-account
+ok [b.first.p-spell] hits=1 says=joined > (still there)
+ok [b.first.p-fresh] hits=1 says=joined
+ok [b.first.s-fail] hits=104 says=joined > storage-full
+ok [b.first.s-wiped] hits=1 says=ok > (join: state-missing) > joined > (then restored: restored)
+ok [b.first.t-late] hits=1 says=ok > joined > (restored: restored)
+ok [b.first.t-both] hits=1 says=ok > joined > (restored: restored)
+ok [b.first.t-frozen] hits=1 says=joined
+ok [b.first.t-over] hits=1 says=network-down > (in time)
+ok [b.first.a-types] hits=6 says=joined > ok > app-config
+ok [b.first.a-over] hits=1 says=joined > (opened: nothing)
+ok [b.cancel.cut-before] hits=1 says=(row: not-sent-yet) > (opened: did-not-land) > ok
+ok [b.cancel.cut-after] hits=1 says=(row: not-sent-yet) > waiting checking > (cancel-too-late) > already-done saved
+ok [b.cancel.cut-landed] hits=1 says=(row: not-sent-yet) > ok
+ok [b.cancel.power] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > (opened: nothing) > ok
+ok [b.cancel.w-refuse] hits=1 says=(row: not-sent-yet) > not-sent wallet-refused again > ok
+ok [b.cancel.w-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.w-gone] hits=1 says=(row: not-sent-yet) > not-sent wallet-disconnected again > ok
+ok [b.cancel.w-lied] hits=1 says=(row: not-sent-yet) > refused wallet-refused again > (cancel-too-late) > already-done refused-landed
+ok [b.cancel.c-node] hits=1 says=(row: not-sent-yet) > refused node-refused again > (cancel-too-late) > ok
+ok [b.cancel.c-part] hits=1 says=(row: not-sent-yet) > waiting checking > (cancel-too-late) > ok
+ok [b.cancel.c-index] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.c-other] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.c-new] hits=1 says=(row: not-sent-yet) > not-sent app-outdated > ok
+ok [b.cancel.p-same] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.p-diff] hits=1 says=(row: not-sent-yet) > ok > not-sent cancelled again > ok
+ok [b.cancel.p-tab] hits=1 says=(row: not-sent-yet) > waiting previous-call-open > ok > not-sent cancelled again > ok
+ok [b.cancel.p-device] hits=1 says=(row: not-sent-yet) > ok
+ok [b.cancel.p-account] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.p-spell] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.p-fresh] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.s-fail] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.s-wiped] hits=1 says=(row: not-sent-yet) > not-sent backup-first again
+ok [b.cancel.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.v-dust] hits=1 says=(row: not-sent-yet) > not-sent not-enough-funds again > ok
+ok [b.cancel.t-late] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.t-both] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.t-frozen] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.t-over] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.cancel.a-types] hits=1 says=ok > (row: not-sent-yet) > (opened: nothing) > not-sent cancelled again > ok
+ok [b.cancel.a-over] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.backup.a-nfc] hits=2 says=ok > (NFC, typed as NFD: imported) > (NFD, typed as NFC: imported)
+ok [b.first.a-nfc] hits=22 says=(one account)
+ok [b.recover.a-nfc] hits=15 says=(opened: checking) > (saved) > already-done saved > (opened: saved)
+ok [b.result.a-nfc] hits=15 says=(opened: checking) > already-done saved > (the value is there) > (opened: saved)
+ok [b.cancel.a-nfc] hits=9 says=(row: not-sent-yet) > not-sent cancelled again > (opened: nothing) > ok
+situations b: 189 cells, 189 ok, 0 red, all of this test
+

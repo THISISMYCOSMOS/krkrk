@@ -1,0 +1,10 @@
+### test/release.unit.ts 2026-12-31T09:33:39.761Z commit 0511b6c 0 s exit 0
+$ node test/release.unit.ts
+ok cancelled while the wallet was asked: released when it answers after all, never sent
+ok stopped after balancing: released; a wallet that throws or never answers changes nothing for the call
+ok handed over (accepted, connection lost, refused by the wallet or the node, no answer): never released
+ok its journal entry is left or cannot be read: not released
+ok without the option as before; checkRelease
+
+release: 5/5 pass (I120)
+

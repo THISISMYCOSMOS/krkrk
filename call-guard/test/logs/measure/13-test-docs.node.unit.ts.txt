@@ -1,0 +1,7 @@
+### test/docs.node.unit.ts 2026-12-31T09:22:00.236Z commit 0511b6c 27 s exit 0
+$ node test/docs.node.unit.ts
+ok docs/START-NODE.md and docs/START-NODE.en.md type-check with nothing but what the page names
+ok I630 START-NODE, both languages: a join that cannot reach the network is made again until it can
+ok docs/START-NODE.md and START-NODE.en.md, run as they stand: nothing is made up without --new, the backup is there before the first request, --new left in writes over nothing, a new machine with the code (and another password) goes on, and is stopped once at a request that landed with nobody told
+ok the Node example of docs/REFERENCE.md and REFERENCE.en.md, run as it stands: done, refused, not sent; killed with SIGKILL when the call was in a block: the next start saves it, says so, and does not send it again
+

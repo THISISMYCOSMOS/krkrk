@@ -1,0 +1,30 @@
+### test/audit.unit.ts 2026-12-31T09:20:32.012Z commit 0511b6c 0 s exit 0
+$ node test/audit.unit.ts
+ok splitComments keeps strings, moves comments
+ok A-inmemory / A-own-inmemory: call site and Map-backed provider; import line and comment are not reported
+ok A-localstorage-secret: secret-ish key, localStorage provider, clear(); non-secret goes to H
+ok A-todo: TODO about private state only
+ok B-export-not-implemented: 'not implemented' throw; other throw messages are not reported
+ok B-own-backup: export written in an app provider, and a downloaded credential file
+ok B-provider-no-export: provider class without exportPrivateStates
+ok C-call-no-journal: only with privateStateId in the folder and no call-guard / reconcile
+ok D-own-retry: retry function, rxjs retry, attempt loop; onRetry prop is not
+ok H-no-tab-lock: browser provider without locks is a place; with navigator.locks only a note; type annotation is not
+ok H-no-state-dead-end and H-offchain-index
+ok A-join-overwrite: initialPrivateState with no look at the store; quiet after get(), joinOnce, fresh id, or with no witness state
+ok A-silent-fresh: store read then ?? / if-missing / ternary / present-branch makes a new state; near misses stay quiet
+ok A-silent-fresh: then / catch / set-in-if / inline-if / flag / isNil / late assignment / vault.update; quiet when the person is asked or the store is another provider
+ok C-call-no-journal: quiet only when every witness hands the private state back unchanged
+ok C-deploy-no-unload-guard: browser deploy without beforeunload; quiet with a warning, in a CLI package, or a split deploy
+ok C-scoped-call: scoped transaction call or bind, even with call-guard; type, string and import are not
+ok A-own-inmemory: hand-written Map provider; quiet when the file persists (localStorage/IndexedDB/level)
+ok B-export-not-implemented advice names the official export or vault (C32)
+ok C3b: A-inmemory ignores the name inside a string; H-no-state-dead-end sees a PrivateState/Secret wrapper
+ok B-no-backup-path: Level store and no exportPrivateStates call; quiet with a call or with no witness state
+ok skips node_modules / managed / tests, counts unreadable, large and binary files
+ok "필요 없음" with WHEN-NOT on a folder with no private state; not on one with privateStateId
+ok main: usage errors exit 2, --json parses, --help exits 0
+ok wording: every message says what to check, none calls a place vulnerable
+ok no network call in audit/**: 0 occurrences of fetch, http(s) modules, sockets
+audit.unit: 26 ok
+

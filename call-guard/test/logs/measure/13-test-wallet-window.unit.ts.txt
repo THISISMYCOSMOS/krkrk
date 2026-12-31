@@ -1,0 +1,26 @@
+### test/wallet-window.unit.ts 2026-12-31T09:55:38.798Z commit 0511b6c 3 s exit 0
+$ node test/wallet-window.unit.ts
+ok three at once without a line: only the last one gets an answer; five tabs in line: all five, one window at a time
+ok alone: asked at once (200 times, median 0.00 ms, most 0.0 ms), errors as they are; a wait under 0.7 s is not told
+ok it is said when a request waits, and taken back right before the wallet is asked for it
+ok a tab that dies while the wallet asks: the next request goes on at once
+ok a wallet that never answers: the next one asks after the time it may hold the line; the first one still gets its late answer
+ok a request cancelled while it waits is never asked for in the wallet; one cancelled while the wallet asks lets the next go on, and the wallet's late answer still comes back
+ok I502: cancelled in the line at the wallet: "cancelled", not sent
+ok I504: a wallet that answers late and a node that says nothing: five seconds, all together
+ok no locks, failing locks, a line that never moves: the wallet is asked all the same, once
+ok asked without its turn after its time: no window is taken over before its own time is up, also by those; the request whose window went to another one hears it
+ok 150 random mixes of 2-6 tabs, 619 requests (79 never answered, 73 cancelled, 72 tabs gone): nobody waits for ever, nobody is asked twice, no window is taken over early (107 after their time or their end) (SEED=710958049)
+(node:21513) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok two tabs, two contracts, pressed together 10 times: 20 requests, 20 landed, none refused, never two windows
+ok ko: the one that waits has a row with cancel(); cancelled, the wallet is never asked and nothing was sent; pressed again it has its turn after the other one
+ok en: the one that waits has a row with cancel(); cancelled, the wallet is never asked and nothing was sent; pressed again it has its turn after the other one
+ok a call, a deployment, a key change and a balancing of the app's own at once: one window after the other; a key change that waits can be cancelled
+ok I651: what the joined handle asks by itself waits for the window of a call
+ok 8 answers x 2 steps x bare and through midnight-js x 2 languages, 64 rows: balancing is "not sent" for sure and the next press goes at once; submitting never is, and what landed is stored once
+ok a deployment and a key change the wallet did not balance say the same, in the same words
+ok only the connector's own errors are read, up to five causes deep; "blocked" is not "locked"
+ok a wallet of a class with private fields works in line; one without balanceTx is left as it is
+wallet window unit: 20 ok
+

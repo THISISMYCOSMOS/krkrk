@@ -1,0 +1,25 @@
+### test/backup-first.unit.ts 2026-12-31T09:20:32.653Z commit 0511b6c 66 s exit 0
+$ node test/backup-first.unit.ts
+ok M2: 'first' is the default and needs onBackupNeeded: StartError app-config with the sentence that names both ways out; a wrong option is a plain Error
+(node:29864) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok I160: one key derivation per account: none for three requests and a file, none after a reload; the kept key cannot be exported; a stopped session ends its reading
+ok M1, M7: a first request is turned away before anything is built; set up, code shown, asked for one of its first six groups, then the envelope with the request is in the store before the wallet has it; the store sees neither code nor content
+ok M7 with { showCode, ask, saveFile }: shown, hidden, asked; the same part after a wrong answer, the code again after three; closed is not ready; a file is saved only where the page writes none by itself; at each later press the code again and no question
+ok M4 (a) setUpBackup() with a store that is silent, fails, or answers nonsense: not ready, says so, no other place is taken by itself; once it answers, the same button does it
+ok M4 (b) also with strict: false: the first envelope of a contract, a deployment: not written within fileMs -> not sent, sendAgain, nothing left open; pressed again with the store back -> written, then sent
+ok M4 (c) strict: false, later requests: laterMs, then sent with backup: 'behind', the notice stays until the store has it, which is tried by itself; (d) without it, and with strict: true: never sent without
+ok M4 (e) restoreBackup(null, code): not reached, nothing under this code, a damaged or foreign envelope: each its own sentence and nothing changed; then the code alone brings it back, and requests go on at once
+ok I169: once a request ended and its person knows, the envelope is written again without it: on another device nothing is told twice and the same press goes at once; not written just then: no notice, tried again; a request that was not sent because its envelope came too late leaves it too
+ok M6: whoever restored last goes on; the other device is told before its next request, at its start too, sends nothing, and takes over with one button; offline it sends nothing (strict: false: goes behind) and never writes over the other; an older or lost envelope of its own is written again
+ok the folder window: chosen in setUpBackup(), then as with a store; the press asks for a permission that ended, and "no" stops the request; with strict: false only what is in no backup at all
+ok a file by hand: the code, and one file that holds something of the contract; later changes are counted in the notice; a deployment goes with the file that holds it
+ok S1: a phone's share sheet before a download; closed without sending is no backup
+ok continueWithout(): requests go, and every start says so until there is a backup; S2 forgetBackup(): deleted, or "not deleted" when the store does not answer
+ok I162: replaceAuthority(): the new key is in the envelope before it goes, a device lost at that moment gets it back; not written -> not sent, and the key drawn is dropped
+ok M9 an app that had backup: 'remind' gives 'first': an open request is found and told as before, the next new one waits for the set-up, and the code stays the one its person has
+ok store, first request: killed before each of 76 writes: 33 hand-overs, every one in the envelope that was there; 26 of 26 brought back on a new device with the code alone; the same device goes on 76 of 76 times
+ok store, first deployment: killed before each of 78 writes: 83 hand-overs, every one in the envelope that was there; 50 of 50 brought back on a new device with the code alone; the same device goes on 78 of 78 times
+ok file window, first request: killed before each of 71 writes: 32 hand-overs, every one in the envelope that was there; 25 of 25 brought back on a new device with the file and the code; the same device goes on 71 of 71 times
+ok file window, first deployment: killed before each of 73 writes: 79 hand-overs, every one in the envelope that was there; 47 of 47 brought back on a new device with the file and the code; the same device goes on 73 of 73 times
+

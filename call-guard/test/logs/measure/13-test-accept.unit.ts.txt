@@ -1,0 +1,22 @@
+### test/accept.unit.ts 2026-12-31T09:20:29.155Z commit 0511b6c 2 s exit 0
+$ node test/accept.unit.ts
+(node:29520) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok I141: the newest news is last, each sentence has the time of its press; a success is told again until "seen", then not any more
+ok I141: a press turned away for another tab's request hears once that it is over, and the next press goes
+ok I142: a failed assert is contract-refused, never "press again", whatever its words; nothing was sent or kept
+(node:29520) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+ok I50: createCallGuard holds it by default, also after reconcile(); holdUntold: false sends it
+ok V-I19 / I140: a store used before the vault is in the first backup, with the signing key; an empty file or one without everything is refused, and an empty one made all the same restores as "none"
+ok I63: a deployment found landed right before the next one would go: its address is in the answer although midnight-js wraps the error
+ok I145: "it did not land" is told until acknowledged or until a later request on that private state came through
+ok I317: "it did not land" is not told any more at the start that finds the later request there
+ok I317: "it did not land" is not told any more at the press that finds the later request there
+ok I144: a request that came with the file holds only itself on the restored device, with the time it was pressed
+ok I144: a request that came with an old file (which request it was is not known) holds that circuit once, and says that it cannot tell
+ok I146: restored after the request of the file could not land any more: said on that page, and again until acknowledged
+ok I146: restored after the request of the file had landed: said on that page, and again until acknowledged
+ok I144: what a backup leaves out is named by its reason, a damaged value leaves out only itself, and the restore says how many are missing
+ok I145: the refusal of an earlier deployment is not told while the next press of it runs
+accept unit: 15 ok
+

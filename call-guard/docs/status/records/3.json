@@ -1,0 +1,65 @@
+{
+ "criterion": 3,
+ "runs": [
+  {
+   "run": "store-table",
+   "command": "node test/measure/c03.ts store-table, which runs test/measure/c03.scenes.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "c46494a9f3fd69cca5a584bdeac5abef19b5a4d8ba1c7b7962936788824bfda2",
+   "log": "test/logs/measure/03-store-table.txt",
+   "sha256": "d70daa590020ab52168efdb3846f4e0b2b49b7e2a7b97268ec2e1072bc857ccf",
+   "counts": {
+    "rows": 5,
+    "perRow": 12,
+    "wrong": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "bad-envelopes",
+   "command": "node test/measure/c03.ts bad-envelopes, which runs test/measure/c03.scenes.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "c46494a9f3fd69cca5a584bdeac5abef19b5a4d8ba1c7b7962936788824bfda2",
+   "log": "test/logs/measure/03-bad-envelopes.txt",
+   "sha256": "147924832a5d79497e5274f4a2aca6afb6ae5e9ea43c1efb2110cfa3c2560c0d",
+   "counts": {
+    "kinds": 7,
+    "overwritten": 0,
+    "wrong": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "plaintext",
+   "command": "node test/measure/c03.ts plaintext, which runs test/measure/c03.scenes.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "c46494a9f3fd69cca5a584bdeac5abef19b5a4d8ba1c7b7962936788824bfda2",
+   "log": "test/logs/measure/03-plaintext.txt",
+   "sha256": "482878335fa706b033f1241e2c6b9deb569b9379199ae9d78556b81f03a687bd",
+   "counts": {
+    "found": 0,
+    "foundWithoutEncryption": 20,
+    "wrong": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "old-device",
+   "command": "node test/measure/c03.ts old-device, which runs test/measure/c03.scenes.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "c46494a9f3fd69cca5a584bdeac5abef19b5a4d8ba1c7b7962936788824bfda2",
+   "log": "test/logs/measure/03-old-device.txt",
+   "sha256": "79eb7e5056b0b50ffff03143813a11d14ef7205064733146e171c5f618e16f83",
+   "counts": {
+    "tries": 20,
+    "sent": 0,
+    "wrong": 0
+   },
+   "voids": 0,
+   "with": {}
+  }
+ ]
+}
