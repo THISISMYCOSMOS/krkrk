@@ -1,0 +1,49 @@
+# Every mutant suite (criterion 11) and the situation table's own mutants (criterion 13), in pieces. Hours on one machine, so it is not part of ci-call-guard.
+# A piece is red when a mutant survived: the log of that piece says which.
+name: mutants-call-guard
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/mutants-call-guard.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mutants-call-guard-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: call-guard
+jobs:
+  piece:
+    name: ${{ matrix.what }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [c11]
+        part: ['1/16', '2/16', '3/16', '4/16', '5/16', '6/16', '7/16', '8/16', '9/16', '10/16', '11/16', '12/16', '13/16', '14/16', '15/16', '16/16']
+        include:
+          - { what: c13, part: '1/4' }
+          - { what: c13, part: '2/4' }
+          - { what: c13, part: '3/4' }
+          - { what: c13, part: '4/4' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: >=22.18
+          cache: npm
+          cache-dependency-path: call-guard/package-lock.json
+      - run: npm ci
+      - run: node test/measure/${{ matrix.what }}.ts mutants --part ${{ matrix.part }}
+      - if: always()
+        run: echo "NAME=$(echo '${{ matrix.what }}-${{ matrix.part }}' | tr / -)" >> "$GITHUB_ENV"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-${{ env.NAME }}
+          path: call-guard/test/logs/measure/*-mutants.*
+          if-no-files-found: error
