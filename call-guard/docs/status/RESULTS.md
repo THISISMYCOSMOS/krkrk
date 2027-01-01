@@ -104,6 +104,7 @@
 | 잰 것 | 나온 수 | 무효 | 커밋 | 기록 |
 |---|---|---|---|---|
 | long-properties | stories 14000, failed 2 | 0 | 0511b6c | `test/logs/measure/11-long-properties.txt` |
+| npm-test | ok 206, failed 0 | 0 | 22da6a5 | `test/logs/measure/11-npm-test.txt` |
 
 ## 12. 꾸러미가 그대로 쓰인다
 

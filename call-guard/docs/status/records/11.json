@@ -16,6 +16,20 @@
    "with": {
     "seeds": "invariants.prop.ts 74987239, vault.prop.ts 93220497, deploy.prop.ts 61254737, twice.prop.ts 6531019, start.backup.prop.ts 82783086, backup-two.prop.ts 209718141, folder.prop.ts 164697378"
    }
+  },
+  {
+   "run": "npm-test",
+   "command": "node test/measure/c11.ts npm-test",
+   "commit": "22da6a52e4f7de0ea0fac887a6e2e543ee4fbcd4",
+   "covers": "a739eda143b3bb473f5815c3f2f744ccbe6cf840b4cbd6afa71950fc5b0e300d",
+   "log": "test/logs/measure/11-npm-test.txt",
+   "sha256": "11aa45413d1431a2225f7347ecd97733395b311fba4ea5a460713732656c3c92",
+   "counts": {
+    "ok": 206,
+    "failed": 0
+   },
+   "voids": 0,
+   "with": {}
   }
  ]
 }
