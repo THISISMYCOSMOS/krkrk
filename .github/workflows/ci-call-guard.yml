@@ -44,7 +44,7 @@ jobs:
       - run: npm ci
       - name: Resolved midnight-js 6.x
         run: npm ls --depth=0 @midnightntwrk/midnight-js-contracts @midnightntwrk/midnight-js-types @midnight-ntwrk/compact-runtime
-      - run: npm test
+      - run: node test/ci-steps.ts
 
   mutants:
     name: mutants (12 named + 275 extra probes)

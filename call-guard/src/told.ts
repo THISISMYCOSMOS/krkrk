@@ -17,7 +17,7 @@ export interface ToldRow { page: string; at: number; e: Told; /** I901: a mark w
  */
 export interface Witness { put(id: string): boolean; has(id: string): boolean }
 /** In a browser: one key for each; those nobody asks for any more go after a day. rows: what is noted now. */
-export function inLocalStorage(name: string, rows: readonly ToldRow[], of: () => Storage | undefined = () => (typeof document === 'undefined' ? undefined : globalThis.localStorage)): Witness {
+export function inLocalStorage(name: string, rows: readonly ToldRow[], of: () => Storage | undefined = () => ('document' in globalThis ? (globalThis as { localStorage?: Storage }).localStorage : undefined)): Witness {
   const key = (id: string) => `call-guard told ${name} ${id}`, on = <T>(f: (s: Storage) => T, no: T): T => { try { const s = of(); return s ? f(s) : no; } catch { return no; } };
   on((s) => { const known = new Set(rows.map((r) => key(r.e.id))); for (const k of Object.keys(s)) if (k.startsWith(key('')) && !known.has(k) && !(Date.now() - Number(s.getItem(k)) < 86_400_000)) s.removeItem(k); }, undefined);
   return { put: (id) => on((s) => { s.setItem(key(id), String(Date.now())); return s.getItem(key(id)) !== null; }, false), has: (id) => on((s) => s.getItem(key(id)) !== null, true) };
