@@ -39,7 +39,8 @@ export function oldNames(o: OldStoreOptions): string[] {
 /** What a join is of. */
 export interface OldAt { contractAddress: string; privateStateId?: string }
 /** here: names of the stores that hold something of this contract. unsure: those of which nobody can say it. text: ./node: its own words, with the folders. */
-export interface OldFound { here: string[]; unsure: string[]; text?: string }
+/** odd: I904: stores nobody named, of which nobody can say whose they are: they stop nothing (an app beside this one may have them), and the developer hears their names. */
+export interface OldFound { here: string[]; unsure: string[]; text?: string; odd?: string[] }
 /** The join stops here. names: which stores it was. sure: that data of this contract is in one of them; else none of them could be read enough to say. */
 export class OldStoreError extends Error {
   readonly names: readonly string[]; readonly sure: boolean;
@@ -90,6 +91,7 @@ export async function oldStoresHere(names: readonly string[], at: OldAt, idb: ID
   const out: OldFound = { here: [], unsure: [] }; const listed = await namesOf(idb), all = listed ?? [], set = new Set(all), has = async (n: string) => (listed ? set.has(n) : isThere(idb, n).catch(() => true)); // (not listed: asked one by one)
   for (const n of names) { const says = []; for (const db of new Set([`level-js-${n}`, n])) if (await has(db)) says.push(rowsSay(await rowsOf(idb, db), at)); if (says.includes('here')) out.here.push(n); else if (says.includes('unsure')) out.unsure.push(n); }
   const known = new Set([...names, ...passed].flatMap((n) => [n, `level-js-${n}`])), others = all.filter((n) => n && !known.has(n) && !own(n) && !otherSet(n, set));
-  for (const n of await Promise.all(others.map(async (n) => (rowsSay(await rowsOf(idb, n, SOME), at) === 'here' ? n.replace(/^level-js-/, '') : '')))) if (n && !out.here.includes(n)) out.here.push(n);
-  return out;
+  const odd = new Set<string>();
+  await Promise.all(others.map(async (n) => { const says = rowsSay(await rowsOf(idb, n, SOME), at), bare = n.replace(/^level-js-/, ''); if (says === 'here' && !out.here.includes(bare)) out.here.push(bare); else if (says === 'unsure' && (n !== bare || /journal/i.test(n))) odd.add(bare); }));
+  return odd.size ? { ...out, odd: [...odd] } : out;
 }

@@ -110,6 +110,14 @@ test('I290: a copy of the browser profile has the same name for its file: seen b
     assert.equal(said(await after(() => c2.vote('3'))), 'ok'); await quiet(p, pa); const all = await lies(pa, code); assert.equal(all.length, 2, 'from now on they are two'); assert.equal(new Set(all.map((x) => x.by)).size, 2); assert.ok(all.some((x) => x.text === its)); if (apart) both(pa, pc); assert.equal(said(await cc.vote('x')), STOP.other); await p.allHeld(); c.stop(); a2.stop();
   }
 });
+test('I902: a copy of the browser profile on another machine writes a file of its own from its first write on: two first writes in one moment, and a program that brings the folders together, lose neither; on the same machine the name stays', async () => {
+  const at = (x: string) => ({ more: { machine: () => x } }); const io = memoryWorld(), p = new Person(io), A = new Device(io), pa = new Paper(), a = await p.open(A, { paper: pa, hooks: by('a'), ...at('one') } as any), code = await p.ready(a), ca = await fresh(a, undefined, { votes: 0, log: [] }); assert.equal(said(await ca.vote('1')), 'ok'); await quiet(p, pa); a.stop(); const name = pa.last;
+  const C = await copyOf(p, A), pc = new Paper(); sync(pa, pc); pc.records.set(C.made, { id: 'c', handle: pc.handle() });
+  const c = await p.open(C, { paper: pc, hooks: by('c'), ...at('two') } as any), a2 = await p.open(A, { paper: pa, hooks: by('a'), ...at('one') } as any), cc = await join(c), c2 = await join(a2);
+  assert.equal(said(await cc.vote('2')), 'ok'); assert.equal(said(await after(() => c2.vote('2'))), 'ok'); await quiet(p, pc); await quiet(p, pa); assert.equal(pa.last, name, 'the same machine: the same file'); assert.notEqual(pc.last, name);
+  const its = pc.text, mine = pa.text; both(pa, pc); for (const f of [pa, pc]) for (const x of [its, mine]) assert.ok([...f.files.values()].includes(x), 'both are there');
+  const n = sent(io).length; assert.equal(said(await c2.vote('x')), STOP.other); assert.equal(said(await cc.vote('x')), STOP.other); assert.equal(sent(io).length, n); c.stop(); a2.stop();
+});
 test('several accounts, networks and apps in one folder: each finds its own, and nobody else is in its way', async () => {
   const f = new Paper(), all: { p: Person; code: string; who: string; d: Device; s: Page }[] = [];
   for (const who of ['x', 'y', 'z']) { const io = memoryWorld(), p = new Person(io), d = new Device(io), s = await p.open(d, { paper: f, hooks: by(who), ...(who === 'z' ? { opts: { name: 'other-dapp' } } : {}) }), code = await p.ready(s); assert.equal(said(await (await fresh(s, undefined, { votes: 0, log: [] })).vote('1')), 'ok'); all.push({ p, code, who, d, s }); await quiet(p, f); }

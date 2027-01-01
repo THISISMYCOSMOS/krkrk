@@ -82,6 +82,7 @@ interface Kept {
   leaves?: Held; /** I291: the number of the last envelope in the folder that held something new. */ last?: number;
   /** I293: the files in the folder that nobody can read, of which the person was told and went on. */
   noted?: string;
+  /** I902: what this device's machine looked like when it took its name (BackupDeps.machine). */ machine?: string;
   /** The devices this one took over from, each with the number of its last envelope then. Numbers of one device only are compared. */
   past?: Record<string, number>;
   /**
@@ -149,6 +150,7 @@ export function shareSheet(n: any = (globalThis as any).navigator): ShareSheet |
 
 export interface BackupDeps {
   name: string; networkId: string; era?: string;
+  /** I902: something that is another on another machine and stays as it is on this one. undefined: nobody can say. */ machine?: () => Promise<string | undefined> | string | undefined;
   vault: Vault; journal: JournalStore; locks: LockManagerLike;
   guard: Omit<GuardLike, 'pending'> & { pending(): Promise<{ entries: ReadonlyArray<EntryInfo>; unreadable: ReadonlyArray<{ key: string; error?: string; retry?: true }> }> };
   /** The journal of deployments (start/deploy.ts, I64): recorded(), null when this device has none; journal(), made if it has to be. */
@@ -323,7 +325,16 @@ export function createBackups(d: BackupDeps) {
   /** Where the envelopes of a code are. In a folder a person sees the name: the app, the four characters that go with the code, and which account and network. */
   const nameIn = async (at: Where, code: string) => { const id = await placeOf(code); return stores[at]!.apart ? `${d.name}-${await labelOf(code)}-${id.slice(0, 12)}` : id; };
   /** And, in a folder, which device. */
-  const by = async () => (await read())?.device?.slice(0, 8);
+  const by = async () => { await ownName(); return (await read())?.device?.slice(0, 8); };
+  /**
+   * I902: a browser profile or an app folder that was copied to another machine has the name of this device too, and two that write their first file in the same moment write one file: a
+   * program that brings folders together keeps one of the two. So on another machine than the one that took the name it takes one of its own, before its first look at the folder in a page.
+   */
+  let named: Promise<unknown> | undefined;
+  const ownName = () => (named ??= (async () => {
+    const at = await d.machine?.(); if (!at) return;
+    await keep((c) => (!c.device || c.machine === at ? undefined : c.machine === undefined ? { ...c, machine: at } : { ...c, machine: at, device: globalThis.crypto.randomUUID(), past: after(c.past, { device: c.device, n: c.n ?? 0 }) }));
+  })().catch(() => { named = undefined; /* (not readable now: the next look) */ }));
   /** The text of an envelope never changes: opened once in a page. */
   const boxes = new Map<string, Pick<BackupPayload, 'writer' | 'network' | 'createdAt' | 'anchor'>>();
   const inBox = async (text: string, hash: string, code: string, keys?: Keys) => { let x = boxes.get(hash); if (!x) { const { payload } = await openBox(text, code, keys ?? await ring(code)); x = { writer: payload.writer, network: payload.network, createdAt: payload.createdAt, anchor: payload.anchor }; boxes.set(hash, x); if (boxes.size > 64) boxes.delete(boxes.keys().next().value!); } return x; };
@@ -964,6 +975,7 @@ export function createBackups(d: BackupDeps) {
   const building = new Set<Promise<unknown>>();
   /** leaving: for leave(). nothing: as far as the caller knows there is nothing new in it. That is said in it only when it is so (I291). */
   async function build(itself = false, leaving?: Where, nothing = !!leaving): Promise<Built> {
+      if (folder) await ownName(); const machine = await Promise.resolve().then(() => d.machine?.()).catch(() => undefined);
       const mine = locks.request(LOCK, { mode: 'shared' }, async (): Promise<Built> => {
         // (its number is this one's alone, in all tabs: a file made by hand has one as well)
         let k = await keep((c) => ({ ...c, n: (c.n ?? 0) + 1 })), code = '', device = '', writer: Writer;
@@ -985,7 +997,7 @@ export function createBackups(d: BackupDeps) {
             const why = left ?? (r.held.length || (itself && k?.open?.length) ? null : { code: 'state-missing', what: 'nothingToBackUp' } as const);
             if (why) return { ok: false, advice: say(why), why };
           }
-          k = await keep((c) => ((c.code && c.code !== code) || (c.device && c.device !== device) || (c.code && c.device) ? undefined : { ...c, code, device })); // the code is kept before a file sealed with it is handed out
+          k = await keep((c) => ((c.code && c.code !== code) || (c.device && c.device !== device) || (c.code && c.device) ? undefined : { ...c, code, device, ...(!c.device && machine ? { machine } : {}) })); // the code is kept before a file sealed with it is handed out
         } while (over || k!.code !== code || k!.device !== device); // another tab made the first file meanwhile: once more, with its code
         return { ok: true, text: r.file, at: new Date(r.createdAt), code, holds: Object.fromEntries(r.held.map((h) => [h.key, [...h.hashes, ...(h.generation === undefined ? [] : [`#${h.generation}`])]])), was: k!.holds, kept: k!, left, held: r.held.map((h) => h.key), device, n, last, open: r.open, going: used };
       }); building.add(mine); return mine.finally(() => { building.delete(mine); });

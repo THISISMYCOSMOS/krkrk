@@ -30,7 +30,7 @@ import { otherScope } from '../src/core/decide.ts';
 import { asPressed, otherInput, requestOf, sameRequest } from '../src/core/request.ts';
 import { addressOf } from '../src/core/hash.ts';
 import { overlay } from '../src/core/overlay.ts';
-import { toldLog, TOLD_ROWS, type Press, type ToldRow } from '../src/told.ts';
+import { inLocalStorage, toldLog, TOLD_ROWS, type Witness, type Press, type ToldRow } from '../src/told.ts';
 import { batchArgs } from '../src/batch.ts';
 import { badProviders, mayBalanceSend, ofContract, sayMaySend, type ContractProviders } from '../src/providers.ts';
 import { accountText } from '../src/core/account.ts';
@@ -45,7 +45,7 @@ import { otherAccounts } from './otheraccount.ts';
 import { firstReads } from './first-read.ts';
 import { keysChanged } from './keycheck.ts';
 import { autoFolder, idbAuto, type AutoFolder, type AutoState, type AutoStore } from './autofile.ts';
-import { memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
+import { browserMachine, memoryKeys, type BackupStore, type KeptKey, type KeyStore } from './place.ts';
 import { checkOnce, createOnce, OnceUsedError, type OnceSpec } from './once.ts';
 import { sameDeploy, type SameDeploy } from './again.ts';
 import { givenWith, specNow, type CallTxOptions } from './given.ts';
@@ -141,6 +141,11 @@ export interface StartOptions {
    */
   releaseUnsent?: (tx: unknown) => unknown;
   /**
+   * I903: only where whoever pays the fee also sends the transaction and gives it a later time to live (a fee server): the longest time, in ms from when it is asked, that it gives.
+   * When its answer is lost, nobody but it knows that time: a request is then waited for this long, and not pressed again into a second one. Left out: it leaves the time as it is.
+   */
+  payerTtlMs?: number;
+  /**
    * The connected wallet (ConnectedAPI of the DApp connector: what connect() gave), when it pays the fee: asked before each proof, half a second at
    * most, and a request that is certain to fail stops there, before anyone waits for it: 'wallet-disconnected', 'wallet-locked', 'not-enough-funds' (no
    * DUST at all), 'other-network', 'network-down'. Whatever it does not say for certain changes nothing (I173).
@@ -201,6 +206,8 @@ export interface StartEnvironment {
   aside?: AsideStore;
   /** I388: what the app kept before call-guard/start, of this contract (default: the databases of the browser; with `journal` and without it: not looked for). */
   older?: (at: OldAt) => Promise<OldFound>;
+  /** I902: what tells this machine from another one (default: the few things a page sees of it; with `journal` and without it: nothing). */
+  machine?: () => string | undefined;
   /** ./node: a program, with nobody at a button: what a few sentences say then. */
   program?: Program;
   /** ./node: runs `then` once the app has the session (default: right after startCallGuard() returned it). I302: `recovered` speaks before onChange. silent: it started without an answer of the network (I301). */
@@ -213,6 +220,8 @@ export interface StartEnvironment {
   keys?: KeyStore;
   /** The recovery code of a device that has none yet (./node: from a secret; default: drawn here). */
   code?: string;
+  /** I901: what goes the way of the app's own notes (default: localStorage of the page; with `journal` and without it: none). */
+  witness?: Witness;
   /** The phone's share sheet (default: navigator.share). */
   share?: ShareSheet;
   timing?: { /** I274: for all that is read of the network while it starts (10 s), and after how long somebody hears of it (2 s). */ startMs?: number; startSayMs?: number; zeroMs?: number; backupMs?: number; fileMs?: number; laterMs?: number; retryMs?: number; tidyMs?: number; handMs?: number; askMs?: number; /** How long after a result was given back the journal says that it was told (I206). */ toldMs?: number; waitMs?: number; /** I761: how long a program's request waits for one that is at the front of the line (2 min). */ turnMs?: number; stallMs?: number; pollMs?: number; ttlMarginMs?: number; watchMinMs?: number; refusedSettleMs?: number; contractWaitMs?: number; /** I199: how long the wallet may take to say which account it has. */ accountMs?: number; /** I252: how long a person may take for the wallet's window when it is connected again. */ connectMs?: number; /** I203: how long the indexer may take for one answer (start/soon.ts). */ chainMs?: number };
@@ -592,7 +601,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   // I83: the app gets the same store, but not a way to write over a state it has not seen
   const versions = createVersions({ vault }); // I234
   /** I322: what was told, and when, for every page of this device. */
-  const told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, await again(() => vault.record<ToldRow[]>('told')).catch(() => null) ?? []);
+  const toldRows = await again(() => vault.record<ToldRow[]>('told')).catch(() => null) ?? [], told = toldLog({ read: () => vault.record<ToldRow[]>('told'), add: (row) => vault.record<ToldRow[]>('told', (l) => [row, ...(l ?? []).filter((x) => x.e.id !== row.e.id)].slice(0, TOLD_ROWS)) }, toldRows, env.witness ?? (env.journal ? undefined : inLocalStorage(baseOf(name, networkId), toldRows)));
   let appWrote = () => {}; // I897: what the app stores by itself goes into the backup too, not only with the next request
   const appVault = vault.forApp({ own: (id) => id.startsWith(NEXT_KEY) || id === STEPS || id === PAYMENT, landed: () => sentByApp, shape: versions.of, wrote: () => appWrote() });
   const asked = accountNow({ connect: connect.again, scope: vault.scope, networkId, provider: given.walletProvider, wallet: opts.wallet, ...(env.transferTools?.sameAccount ? { same: env.transferTools.sameAccount } : {}), ...(t.accountMs !== undefined ? { ms: t.accountMs } : {}) }), account: typeof asked = (when) => (when === 'hand-over' ? reads.ask(() => asked(when)) : asked(when)); // I199 (I300: a request that is sent again while it starts)
@@ -635,7 +644,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, mine: async (c) => { const request = requestOf(c.circuitId, c.args, c.requestId); return (await listAll(journal)).entries.filter((e) => e.contractAddress.toLowerCase() === c.contractAddress.toLowerCase() && e.privateStateId === (c.privateStateId ?? '') && !otherScope(e, vault.scope) && sameRequest(e, request) !== false).map((e) => e.id); }, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
   const walletTurn = walletLine(env.locks ?? webLocks(), { ttlMs: config.ttlSeconds * 1000 }); // I171
   /** I460: the wallet connector pays: its balancing sends nothing. */ const paid = typeof (opts.wallet as { balanceUnsealedTransaction?: unknown } | undefined)?.balanceUnsealedTransaction === 'function' || !mayBalanceSend(given.walletProvider);
-  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn, onlyBalances: paid }; if (!paid) sayMaySend();
+  const release = { ...(opts.releaseUnsent ? { releaseUnsent: opts.releaseUnsent } : {}), walletTurn, onlyBalances: paid, ...(!paid && opts.payerTtlMs !== undefined ? { payerTtlMs: opts.payerTtlMs } : {}) }; if (!paid) sayMaySend();
   /** I171: what goes to the wallet without a guarded call stands in the same line, with a row of its own. began: when it was begun, if that is known (I192). */
   const timing = async (late = false) => { const { inspect } = env.sdk ?? await loadSdk(); return timed(REAL_CLOCK, inspect, config.ttlSeconds, late, await Promise.resolve(chain.identity?.()).then((x) => behindOf(x?.time, Date.now()), () => 0)); }; // (I365)
   const lined = (began?: ReturnType<typeof timing>) => inLine(given.walletProvider, walletTurn, (stage, cancel) => {
@@ -712,7 +721,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const missing = new Set<string>(); // contracts this page could not join for want of a state
   const auto = env.autoFile ?? (env.journal ? undefined : autoFolder(idbAuto(`${base}-autofile`, `${networkId} ${vault.scope}`)));
   const backups = createBackups({
-    missing,
+    missing, machine: env.machine ?? (env.journal ? () => undefined : browserMachine),
     name, networkId, vault, journal: untold(journal, () => guard), ctx, locks: env.locks ?? webLocks()!, ...(env.sdk?.era ? { era: env.sdk.era } : {}),
     guard: { pending: () => guard.pending(), open: (o) => guard.open(o), acknowledge: (key, seen) => guard.acknowledge(key, seen), reconcile: async () => { const rs = await settleAll(); await keepNews(rs); restoredWith.calls = rs; return rs; } }, // I146: settled during a restore: told right after it
     deploys: { recorded: async () => { const j = await deploys.recorded(); return j && untold(j, () => deploys.guard); }, journal: () => { const j = deploys.journal(); return j && untold(j, () => deploys.guard); }, reconcile: async () => { const rs = await deploys.settle(); await keepNews(rs); restoredWith.deploys = rs; deploys.look(); return rs; } },
@@ -1103,9 +1112,14 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     try { const r = await deploys.before(spec.contractAddress); return r && { ok: false, ...r }; } catch (error) { return { ok: false, advice: joinAdvice(error), error }; }
   };
 
+  /** I904: for the developer, once in a page: the person is stopped only by what is surely theirs. */
+  let saidOdd = false; const sayOdd = (names: readonly string[]) => {
+    if (saidOdd) return; saidOdd = true; const text = `call-guard/start: this device has ${names.map((n) => `"${n}"`).join(', ')}, and it cannot be told whose ${names.length > 1 ? 'they are' : 'it is'}. If your app used ${names.length > 1 ? 'one of them' : 'it'} before call-guard/start, name it in oldStores, or a person who has data there begins anew beside it (docs/REFERENCE.md)`, emit = (globalThis as any).process?.emitWarning;
+    if (typeof emit === 'function') emit.call((globalThis as any).process, text, { code: 'CALL_GUARD_OLD_STORE' }); else console.warn(text);
+  };
   /** I388: this version holds nothing of this contract. Does a store of the app before it? No "OK" here: whether that data may stay behind is not for a person to press. */
   const inOld = async (spec: OldAt): Promise<Extract<JoinResult, { ok: false }> | null> => {
-    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB, opts.startAsNewBeside, ownNames(name, networkId))), found = await look?.(spec); if (!found?.here.length && !found?.unsure.length) return null;
+    const look = env.older ?? (env.journal ? undefined : (at: OldAt) => oldStoresHere(before, at, (globalThis as any).indexedDB, opts.startAsNewBeside, ownNames(name, networkId))), found = await look?.(spec); if (found?.odd?.length) sayOdd(found.odd); if (!found?.here.length && !found?.unsure.length) return null;
     return { ok: false, advice: { ...show('unreadable'), text: found.text ?? SAY[found.here.length ? 'oldStore' : 'oldStoreUnread'][lang] }, error: new OldStoreError(found) };
   };
   /**

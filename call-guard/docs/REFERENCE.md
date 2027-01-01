@@ -59,6 +59,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `onBackup(advice \| null)` | 백업 알림 문장. `null`이면 지워요 |
 | `wallet` | 연결된 지갑. 증명 전 점검(I173)과 `transfer()`가 써요. 수수료를 다른 쪽이 내면 [이렇게](START-DETAILS.md#수수료를-내는-쪽이-요청마다-다를-때) |
 | `releaseUnsent(tx)` | 앱이 지갑을 직접 가질 때만([자세히](START-DETAILS.md#앱이-지갑을-직접-가질-때-안-보낸-거래의-코인-풀기)) |
+| `payerTtlMs` | 요금을 내는 서버가 거래를 보내기까지 하고 유효 시간도 늦출 때만: 그 서버가 주는 가장 긴 시간(ms, 맡긴 때부터). 답이 끊긴 요청을 그때까지 기다려요(I903, [자세히](START-DETAILS.md#수수료를-내는-쪽이-요청마다-다를-때)) |
 | `lang` | `'ko'` 또는 `'en'`. 없으면 브라우저의 언어를 봐요 |
 | `oldStores` | 이 앱이 전에 쓰던 저장소의 이름들. midnight-js의 기본 이름은 안 적어도 봐요. 거기 참여하려는 계약의 데이터가 있거나 알 수 없으면 `join()`과 `joinAsNew()`가 멈춰요. 안 적은 저장소는 못 알아볼 때가 있어요(I388, [자세히](START-DETAILS.md#이미-쓰던-앱에-넣을-때)) |
 | `startAsNewBeside` | 데이터가 있어도 없는 것처럼 참여할 저장소의 이름들. 그 데이터는 옮겨 오지 않아요(I389) |

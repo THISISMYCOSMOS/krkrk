@@ -362,7 +362,7 @@ const MUTATIONS: Mutation[] = [
   // 0.1.1-rc2: FABLE-REVIEW-G must-fix 1-4 (X49-X52), its recommendations (X53-X62) and the new reason field (X63-X65).
   { id: 'X49', name: 'open({ id })이 id만 같으면 같은 호출로 받음 (다른 거래가 일지 없이 나감, 필수 1)', inv: 'I42/I3/I4', patches: [
     { file: G, from: "        const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id && !isPreSubmit(other)\n", to: "        const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id; const unused = (other: JournalEntry) => !isPreSubmit(other)\n" },
-    { file: G, from: '          checkOpened(cur, want); // I42 ①\n', to: '' }],
+    { file: G, from: "          checkOpened(cur, phase === 'submitted' && cur ? ", to: "          if (0) checkOpened(cur, phase === 'submitted' && cur ? " }],
     note: "runtime checkOpened('same' 길) 호출도 같이 뺌" },
   { id: 'X50', name: "open({ phase: 'submitted' })을 바탕 없이 받음 (지금 저장값을 바탕으로, 필수 2)", inv: 'I42/I2', patches: [
     { file: G, from: "      if (phase === 'submitted' && spec.prevHash === undefined && !('prevPrivateState' in spec)) throw new Error(", to: "      if (false) throw new Error(" }],

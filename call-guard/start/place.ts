@@ -21,6 +21,12 @@ export interface BackupStore {
 }
 export interface By { by?: string }
 
+/** I902: what a page sees of its machine and keeps seeing. Coarse: two machines of one kind are not told apart (docs/LIMITS.md). The version of the browser and the screen change by themselves, so they are not in it. */
+export const browserMachine = (): string | undefined => {
+  const n = (globalThis as { navigator?: { userAgentData?: { platform?: unknown }; platform?: unknown; hardwareConcurrency?: unknown; deviceMemory?: unknown } }).navigator; if (!n) return undefined;
+  const sees = [n.userAgentData?.platform ?? n.platform, n.hardwareConcurrency, n.deviceMemory]; return sees.every((x) => x === undefined) ? undefined : sees.map((x) => String(x ?? '')).join(' ');
+};
+
 /** How many entries `sent` has: "<hash> <its own number, 0 for one it took over>", the last one first. */
 export const SENT = 16;
 export const hashIn = (x: string) => x.split(' ')[0], numberIn = (x: string) => Number(x.split(' ')[1] ?? 0);

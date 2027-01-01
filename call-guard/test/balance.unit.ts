@@ -95,6 +95,15 @@ test('whoever pays gives it a later TTL, and the answer to its hand-over is lost
   const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s); assert.equal((await c.vote(1n)).sendAgain, false); const e = (await d.journal.list()).entries[0]; assert.ok(e.tx); assert.equal(JSON.parse(Buffer.from(e.tx!, 'hex').toString()).ttl, Date.parse(e.ttl!), 'the later one, in the same write as its bytes');
   edit(io, (y) => { y.chainTime += 13 * 60_000; }); lose = false; const two = await c.vote(1n); block(io); await s.recover(); assert.deepEqual([landed(io).length, await votes(s)], [1, 1], `${said(two)} ${two.advice?.text}`); s.stop();
 });
+test('I903: a server that gives it more time and sends it, and whose answer is lost: with payerTtlMs the press is held for as long as the server can have given, a call as a deployment; without it, as before', async () => {
+  const late = (io: any) => { edit(io, (y: any) => { for (const id of Object.keys(y.mempool)) y.landed[id] = Object.keys(y.landed).length + 1; y.mempool = {}; }); };
+  for (const what of ['call', 'deploy'] as const) for (const said_ of [true, false]) {
+    const w = world('waits, no answer'), s = await w.open({ opts: said_ ? { payerTtlMs: 3_600_000 } : {} }), c = what === 'call' ? await fresh(s) : null, press = (): Promise<any> => (c ? c.vote(1n) : s.deploy(DEPLOY)); await press();
+    edit(w.io, (y) => { y.chainTime += 30 * 60_000; }); w.how = 'lands'; if (said_) { const two = await press(); assert.equal(two.sendAgain, false, two.advice?.text); assert.equal(w.asked, 1, `${what}: nobody is asked for a second one`); late(w.io); await s.recover(); assert.equal(landed(w.io).length, 1); } else { await press(); assert.equal(w.asked, 2, `${what}: the time it had is over`); }
+    s.stop();
+  }
+  const e = await world().open({ opts: { payerTtlMs: -1 } }).then(() => null, (x) => x); assert.match(String(e), /payerTtlMs/);
+});
 test('the person says no after the press has ended with "checking": the row says so, and the next press goes at once', async () => {
   const io = memoryWorld(), d = new Device(io), x: any = fakeProviders(io); let n = 0, no!: (e: unknown) => void; x.walletProvider.balanceTx = async (tx: any) => (++n === 1 ? new Promise((_, r) => { no = r; }) : tx);
   const s = await d.open({}, { opts: { providers: x } } as any), c = await fresh(s), one = await c.vote(1n); assert.deepEqual([one.status, one.sendAgain], ['waiting', false]);

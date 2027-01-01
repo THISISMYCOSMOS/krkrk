@@ -59,6 +59,7 @@ async function onBackupButton() { const b = await cg.setUpBackup({ showCode, ask
 | `onBackup(advice \| null)` | The sentence of the backup notice; `null` clears it |
 | `wallet` | The connected wallet, for the check before the proof (I173) and for `transfer()`. When somebody else pays the fee: [this](START-DETAILS.en.md#when-another-one-pays-the-fee-for-each-request) |
 | `releaseUnsent(tx)` | Only for an app that holds the wallet itself ([details](START-DETAILS.en.md#when-the-app-holds-the-wallet-itself-releasing-the-coins-of-a-transaction-that-was-not-sent)) |
+| `payerTtlMs` | Only when the server that pays also sends the transaction and gives it more time: the longest time it gives (ms, from when it is asked). A request whose answer was lost is waited for that long (I903, [details](START-DETAILS.en.md#when-another-one-pays-the-fee-for-each-request)) |
 | `lang` | `'ko'` or `'en'`; without it the browser's language |
 | `oldStores` | Names of the stores this app used before. The default name of midnight-js is looked at without being named. Where one holds data of the contract being joined, or that cannot be told, `join()` and `joinAsNew()` stop. A store not named here is not always recognised (I388, [details](START-DETAILS.en.md#an-app-that-has-users-already)) |
 | `startAsNewBeside` | Names of stores to join beside as if they were not there, although they hold data. That data is not brought over (I389) |

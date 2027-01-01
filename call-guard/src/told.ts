@@ -10,7 +10,18 @@ import type { JournalEntry } from './core/types.ts';
 export interface Press { n: number; at: number; back?: number; now?: number; /** @internal ./start (I343) */ waits?: PressWaits }
 /** I343: whoever waited with this press until the guard has a row of its own for it. take(): the guard goes on with it now; gives how long it waited (ms), or throws CallCancelledError when it was stopped meanwhile. */
 export interface PressWaits { take(): number }
-export interface ToldRow { page: string; at: number; e: Told }
+export interface ToldRow { page: string; at: number; e: Told; /** I901: a mark was left beside what the app itself writes down (Witness). */ mark?: true }
+/**
+ * I901: an app that notes "done" in localStorage can lose that note: a browser writes localStorage to the disk some seconds later, and what a crash takes out of it is gone without a word, while the
+ * journal (IndexedDB) is there. So a mark of ours goes to the same place, after the app was told: what was lost is known by our mark, which went with it. put(): false where nothing can be kept there.
+ */
+export interface Witness { put(id: string): boolean; has(id: string): boolean }
+/** In a browser: one key for each; those nobody asks for any more go after a day. rows: what is noted now. */
+export function inLocalStorage(name: string, rows: readonly ToldRow[], of: () => Storage | undefined = () => (typeof document === 'undefined' ? undefined : globalThis.localStorage)): Witness {
+  const key = (id: string) => `call-guard told ${name} ${id}`, on = <T>(f: (s: Storage) => T, no: T): T => { try { const s = of(); return s ? f(s) : no; } catch { return no; } };
+  on((s) => { const known = new Set(rows.map((r) => key(r.e.id))); for (const k of Object.keys(s)) if (k.startsWith(key('')) && !known.has(k) && !(Date.now() - Number(s.getItem(k)) < 86_400_000)) s.removeItem(k); }, undefined);
+  return { put: (id) => on((s) => { s.setItem(key(id), String(Date.now())); return s.getItem(key(id)) !== null; }, false), has: (id) => on((s) => s.getItem(key(id)) !== null, true) };
+}
 /** unsaved: a person decided to go on without the state it made (I362). */
 export type Told = JournalEntry & { unsaved?: true };
 /** Where the pages of one device tell each other. read(): what is there now. */
@@ -29,8 +40,9 @@ export function setBack(wall = () => Date.now(), mono = () => performance.now())
 }
 
 /** before: what the store held when this page began: all of it was told before anybody pressed here, whatever the clocks say. */
-export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
+export function toldLog(store?: ToldStore, before: readonly ToldRow[] = [], witness?: Witness) {
   const older = new Set(before.map((r) => r.e.id)), page = globalThis.crypto.randomUUID(), told = new Map<string, Press>(), here: Told[] = [], put = new Set<string>(), back = setBack(); let n = 0;
+  const gone = new Set<string>(); // I901: this page found the mark of these missing
   const seen = new Map<string, number>(); // I731: when this page first saw the row of another one: whoever presses after that presses after it was told, whatever the clock says
   const now = (): Press => ({ n: ++n, at: Date.now(), back: back() });
   const its = (id: string) => told.get(id);
@@ -48,15 +60,20 @@ export function toldLog(store?: ToldStore, before: readonly ToldRow[] = []) {
       if (!here.some((x) => x.id === e.id)) { here.unshift(row as Told); here.length = Math.min(here.length, TOLD_ROWS); }
       if (!store || put.has(e.id)) return;
       const { result: _result, ...bare } = row; // (what a circuit returned is private, and only the page that has it gives it)
-      await store.add({ page, at: its(e.id)?.at ?? Date.now(), e: bare as Told }); put.add(e.id); if (put.size > 4 * TOLD_ROWS) put.delete(put.values().next().value!);
+      const mark = witness?.put(e.id); // (before the row: a row without its mark is one that was lost)
+      await store.add({ page, at: its(e.id)?.at ?? Date.now(), e: bare as Told, ...(mark ? { mark } : {}) }); put.add(e.id); if (put.size > 4 * TOLD_ROWS) put.delete(put.values().next().value!);
     },
     /** What landed and was told only after that press had begun, the newest first. */
     async since(p: Press, which: (e: JournalEntry) => boolean): Promise<Told[]> {
       const mine = here.filter((e) => !((its(e.id)?.n ?? Infinity) <= p.n) && which(e));
-      const rows = ((await store?.read()) ?? []).filter((r) => r.page !== page && !older.has(r.e.id)), was = back() - (p.back ?? 0);
+      const all = ((await store?.read()) ?? []).filter((r) => r.page !== page);
+      // I901: told before, and what the app noted of it may be lost: whoever presses cannot know of it. Said once: from the next press on it is known
+      const lost = all.filter((r) => r.mark && witness && !((its(r.e.id)?.n ?? Infinity) <= p.n) && (gone.has(r.e.id) || !witness.has(r.e.id)) && !here.some((e) => e.id === r.e.id) && which(r.e)).map((r) => r.e);
+      for (const { id } of lost) { gone.add(id); this.told(id); witness!.put(id); }
+      const rows = all.filter((r) => !older.has(r.e.id) && !gone.has(r.e.id)), was = back() - (p.back ?? 0);
       for (const { e } of rows) if (!seen.has(e.id)) { seen.set(e.id, ++n); if (seen.size > 4 * TOLD_ROWS) seen.delete(seen.keys().next().value!); }
       const other = rows.filter((r) => seen.get(r.e.id)! > p.n && r.at + was >= p.at && !here.some((e) => e.id === r.e.id) && which(r.e)).map((r) => r.e);
-      return [...mine, ...other].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      return [...mine, ...lost, ...other].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     },
   };
 }

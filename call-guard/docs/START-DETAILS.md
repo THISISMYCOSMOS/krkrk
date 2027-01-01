@@ -360,7 +360,7 @@ function callsIn(tx) {                             // balanceTx가 받은 tx
 }
 ```
 
-**요금을 내는 서버가 거래를 보내기까지 해도** 돼요. 번호를 먼저 적어 두고 맡기므로, 답이 끊기거나 페이지가 꺼져도 체인을 보고 저장해요(I460). 그래서 `wallet`에 지갑 연결을 통째로 주지 않은 앱은 이렇게 달라요: 맡긴 뒤에는 그만둘 수 없고, 답을 못 들은 요청은 체인에 보이거나 유효 시간 + 2분이 지날 때까지 확인해요. 서버가 분명히 안 보냈으면 `throw new NotSentError('까닭')`을 하세요(`import { NotSentError } from '@proof-kit/call-guard/start'`). 그러면 바로 다시 누를 수 있어요. `balanceTx`가 채우기만 하고 보내지 않으면 `balanceTx: onlyBalances(async (tx, ttl) => …)`로 감싸세요(`@proof-kit/call-guard/start`). 맡기다 끊긴 요청을 기다리지 않아요. 둘 다 아니면 시작할 때 콘솔에 한 번 이 말을 해요(`CALL_GUARD_MAY_SEND`). 서버가 정말 보낸다면 그대로 두세요. 유효 시간은 바꾸지 말고, 보낸 것을 거절했다고 답하지 마세요([LIMITS](LIMITS.md) 36). **서버가 보내는데 `wallet`에 지갑 연결을 통째로 주면 안 돼요:** `wallet`에 `balanceUnsealedTransaction`이 있으면(이 함수만 봐요) 지갑이 낸다고 보고 "보내지 않았어요"라고 해요.
+**요금을 내는 서버가 거래를 보내기까지 해도** 돼요. 번호를 먼저 적어 두고 맡기므로, 답이 끊기거나 페이지가 꺼져도 체인을 보고 저장해요(I460). 그래서 `wallet`에 지갑 연결을 통째로 주지 않은 앱은 이렇게 달라요: 맡긴 뒤에는 그만둘 수 없고, 답을 못 들은 요청은 체인에 보이거나 유효 시간 + 2분이 지날 때까지 확인해요. 서버가 분명히 안 보냈으면 `throw new NotSentError('까닭')`을 하세요(`import { NotSentError } from '@proof-kit/call-guard/start'`). 그러면 바로 다시 누를 수 있어요. `balanceTx`가 채우기만 하고 보내지 않으면 `balanceTx: onlyBalances(async (tx, ttl) => …)`로 감싸세요(`@proof-kit/call-guard/start`). 맡기다 끊긴 요청을 기다리지 않아요. 둘 다 아니면 시작할 때 콘솔에 한 번 이 말을 해요(`CALL_GUARD_MAY_SEND`). 서버가 정말 보낸다면 그대로 두세요. 유효 시간은 되도록 바꾸지 마세요. 바꾼다면 서버가 주는 가장 긴 시간(맡긴 때부터, ms)을 `startCallGuard({ …, payerTtlMs: 3_600_000 })`처럼 적으세요: 답이 끊겼을 때 그때까지 기다려서 두 번 들어가지 않아요(I903). 보낸 것을 거절했다고 답하지 마세요([LIMITS](LIMITS.md) 36). **서버가 보내는데 `wallet`에 지갑 연결을 통째로 주면 안 돼요:** `wallet`에 `balanceUnsealedTransaction`이 있으면(이 함수만 봐요) 지갑이 낸다고 보고 "보내지 않았어요"라고 해요.
 
 ### 요청이 끝난 뒤에 앱이 할 일
 
@@ -376,7 +376,7 @@ async function after(r) {                          // r.result, r.earlier, 그�
 }
 ```
 
-- `lookUp`은 앱 코드예요. 거래는 `providers.publicDataProvider.watchForTxData(txId)`로 찾아요. 두 번 불려도 결과가 같게 짜세요. 찾은 것을 비공개 상태에 적을 때는 `cg.vault.update(contractAddress, privateStateId, fn)`을 쓰고, 바로 뒤에 `await cg.recover()`를 부르세요(안 부르면 다음 요청 전까지 백업에 없어요). 그 계약에 확인 중인 요청이 없을 때 하세요: 있으면 그 요청이 `landed-but-changed`로 끝나요.
+- `lookUp`은 앱 코드예요. 거래는 `providers.publicDataProvider.watchForTxData(txId)`로 찾아요. 두 번 불려도 결과가 같게 짜세요. 찾은 것을 비공개 상태에 적을 때는 `cg.vault.update(contractAddress, privateStateId, fn)`을 쓰고, 바로 뒤에 `await cg.recover()`를 부르세요(백업은 스스로 곧 다시 써요. 부르면 그 결과까지 바로 봐요). 그 계약에 확인 중인 요청이 없을 때 하세요: 있으면 그 요청이 `landed-but-changed`로 끝나요.
 - 줄은 확인(`acknowledge()`)을 누를 때까지 열 때마다 다시 와요. **앱이 성공을 들었으면 다시 온다고 믿지 마세요.** 들은 바로 그때 닫히면 한 번 더 오기도 하고(시험에서는 0.3초 안), 그 뒤에 닫히면 오지 않아요. 꼭 해야 하는 일이면 그 호출을 단계 하나짜리 [`steps`](#이어지는-여러-단계-steps)로 부르세요: 같은 이름으로 다시 부르면 보내지 않고 `r.results[0]`에 `txId`와 결과를 다시 줘요.
 - 줄에는 `circuitId`와 `contractAddress`도 있어요. 어느 버튼의 요청인지 이것으로 맞춰요.
 
@@ -450,7 +450,7 @@ async function unlock(passphrase) {                // 암호 화면에서. accou
 **0.2.0은 앱이 전에 쓰던 데이터를 옮겨 오지 않아요.** midnight-js의 `levelPrivateStateProvider`에 있던 비공개 데이터와 서명 키, `createCallGuard`의 일지가 그래요. 이미 사용자가 있는 앱이라면 이 판의 시작 길은 아직 맞지 않아요.
 
 - **그런 기기에서는 그 계약에 참여하지 않아요(I388).** 앱은 시작해요. 예전 저장소에 이 계약의 데이터가 있고 이 판이 가진 것이 없으면 `join()`과 `joinAsNew()`가 `unreadable`로 멈춰요. 이 계약에 쓰거나 보낸 것이 없고, 예전 저장소의 값은 풀지 않아요. 비공개 상태가 없는 계약은 이 판으로 한 번 참여한 뒤에는 막지 않아요(I491). 참여 없이 되는 일(`deploy`, `transfer`, 백업, 복구)은 그대로 돼요. 백업을 복구하면 그 계약에는 이 판의 데이터가 생겨서 참여해요. `replaceAuthority()`는 키가 예전 저장소에만 있으면 같은 문장으로 멈춰요(I492). 사람은 이 문장을 봐요: "이 기기에는 이 앱의 예전 판이 이 계약에 쓰던 데이터가 있어요. 지금 판은 그 데이터를 옮겨 오지 못해서 계약에 연결하지 않았어요. …" `error`(`OldStoreError`)가 저장소의 이름을 말해요. 앱은 지금 쓰는 방식으로 계속 두세요.
-- **무엇을 보나.** midnight-js가 스스로 쓰는 이름 `midnight-level-db`는 늘 봐요. 앱이 이름(`midnightDbName`, `createCallGuard`에 준 일지의 이름)을 정했으면 `oldStores`에 적으세요. 안 적어도 읽을 수 있고 이 계약이 적혀 있으면 알아봐요. 이름이 `-call-guard`로 끝나도 그래요(I490). **열리지 않거나, `scope`를 준 일지뿐이면 못 알아보고, 사람은 "이 기기에 데이터가 없어요"(`state-missing`)를 봐요.** Node에서는 폴더 이름이나 경로예요. 이름만 적으면 `dir`, 그 바로 아래, 프로그램을 켠 자리에서 찾아요.
+- **무엇을 보나.** midnight-js가 스스로 쓰는 이름 `midnight-level-db`는 늘 봐요. 앱이 이름(`midnightDbName`, `createCallGuard`에 준 일지의 이름)을 정했으면 `oldStores`에 적으세요. 안 적어도 읽을 수 있고 이 계약이 적혀 있으면 알아봐요. 이름이 `-call-guard`로 끝나도 그래요(I490). **열리지 않거나, `scope`를 준 일지뿐이면 못 알아보고, 사람은 "이 기기에 데이터가 없어요"(`state-missing`)를 봐요.** 브라우저에서는 그런 저장소의 이름을 콘솔에 한 번 말해요(`CALL_GUARD_OLD_STORE`, I904). Node에서는 폴더 이름이나 경로예요. 이름만 적으면 `dir`, 그 바로 아래, 프로그램을 켠 자리에서 찾아요.
 - **같은 주소의 다른 앱은 막지 않아요.** `localhost`에서 여러 앱을 개발해도 돼요. midnight-js는 줄 이름에 계약 주소를 적어서 어느 계약의 것인지 알 수 있어요. 앱을 열어 보기만 한 사람도 그대로 참여해요. 저장소가 잠겨 있거나, 5초 안에 답하지 않거나, 뜻을 모르는 줄이 있으면 알 수 없으니 멈추고, 문장도 "확인하지 못했어요"라고 해요. 그 저장소가 이 앱의 것이 아니면 `startAsNewBeside`에 적으세요. Node에서 디스크를 잠깐 못 읽은 것이면(`EIO`, `EMFILE` 등) `join-failed`예요. 적을 것은 없고 `join()`을 다시 부르세요(I702).
 - **그 데이터를 안 써도 되는 것이 분명할 때만** `startAsNewBeside`에 그 이름을 적으세요. 그 저장소가 없는 것처럼 참여하고, 예전 저장소는 그대로 둬요. 그 데이터가 있던 사람은 이 판에서 **예전 비공개 상태와 계약 관리용 서명 키를 못 써요.** 예전 판이 보내던 요청도 모르니 같은 것을 또 누르면 두 번 될 수 있어요. 적은 이름만 지나가고, "모두"라는 값은 없어요.
 
@@ -494,13 +494,13 @@ const me = await cg.vault.open(contractAddress, 'me');
 if (j.ok) await j.contract.callTx.vote(await commit(me)); // 비밀에서 만든 값을 인자로
 ```
 
-**여러 계약이 비밀 하나를 함께 쓸 때**(신분 비밀, 순위표, 봉투 열쇠). 앱이 정한 주소 하나에 넣어요. 진짜 계약의 주소가 아니어도 되고, 64자 16진수이면 돼요. **저장한 뒤에 `await cg.recover()`를 부르세요.** 이 판은 앱이 직접 저장한 것을 스스로 알아채지 못해요. 안 부르면 다음 요청이나 참여, 복구 전까지 어느 백업에도 없고, 아무 말도 없어요([앱이 직접 저장한 비밀](#앱이-저장된-데이터를-직접-바꿀-때)).
+**여러 계약이 비밀 하나를 함께 쓸 때**(신분 비밀, 순위표, 봉투 열쇠). 앱이 정한 주소 하나에 넣어요. 진짜 계약의 주소가 아니어도 되고, 64자 16진수이면 돼요. 저장하면 자동 백업이 스스로 곧 다시 써져요(I897, [앱이 직접 저장한 비밀](#앱이-저장된-데이터를-직접-바꿀-때)).
 
 ```ts
 // recipe: shared-secret
 const HOME = 'ab'.repeat(32);                                    // 이 앱이 늘 쓰는 자리. 바꾸지 마세요
 const mine = async () => (await cg.vault.forContract(HOME).get('identity'))?.secret; // 없으면 undefined
-const iAmNew = async () => { await cg.vault.create(HOME, 'identity', { secret: newSecret() }); await cg.recover(); }; // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요. recover()가 있어야 백업이 곧 다시 써져요
+const iAmNew = async () => { await cg.vault.create(HOME, 'identity', { secret: newSecret() }); await cg.recover(); }; // "처음이에요" 버튼에서만. 있으면 덮어쓰지 않고 던져요. 백업은 저장하자마자 다시 써져요
 ```
 
 **비밀이 사람이 넣은 것(신분증 파일, 문구, 암호)에서 늘 똑같이 나올 때.** `state-missing`일 때 묻지 않고 `joinAsNew`를 불러도 새 비밀은 생기지 않아요. 비공개 상태의 나머지는 새것이니, 거기에 다른 것이 있으면 먼저 물으세요. **넣은 것마다 `privateStateId`가 달라야 해요.** 이름이 하나면 둘째 사람은 첫 사람의 데이터에 붙고, 요청이 첫 사람의 비밀로 나가요. call-guard는 무엇을 넣었는지 몰라서 알아채지 못해요(I566).
@@ -665,7 +665,7 @@ await cg.join(spec, { version: 2, migrate: (old, from) => ({ ...old, votes: [] }
 ### 앱이 저장된 데이터를 직접 바꿀 때
 
 - `cg.vault`와 `cg.providers`로 쓰는 `set()`은 앱이 읽지 않은 저장된 상태를 덮지 않아요: `VaultUnreadOverwriteError`(`app-bug`)이고 바뀐 것은 없어요. 먼저 `get()`이나 `open()`으로 읽거나 `update()`를 쓰세요. 첫 값은 `joinAsNew()`로만 만드세요.
-- **앱이 직접 저장한 것은 바로 백업되지 않아요(이 판의 결함).** `cg.vault`나 `cg.providers.privateStateProvider`로 쓴 값은 다음 요청, 참여, 복구 전까지 어느 백업에도 없어요. 페이지를 다시 열 때도 들어가고, 저장소나 폴더면 페이지를 숨겼다가 다시 볼 때도 들어가요. 그 전에는 `onBackup`도 말하지 않아요. 그 사이에 기기를 잃으면 그 값은 없어지고, 복구는 빠진 것이 있다고 말하지 않아요. **피하는 길:** 저장한 바로 뒤에 `await cg.recover()`를 부르세요. 저장소나 폴더면 곧 백업을 다시 쓰고, 손으로 받는 파일이면 `backup-stale`, 백업이 아직 없으면 `backup-missing`이 와요. `recover()`는 백업을 다 쓰기 전에 끝나요. 값의 공개 절반을 남에게 넘기는 것처럼 되돌릴 수 없는 일 앞에서는 백업 버튼(`cg.setUpBackup({ showCode, ask, saveFile })`)을 누르게 하고, `ok`가 참인 것을 본 뒤에 하세요. 그때는 이미 담겨 있어요. 가짜 체인에서 저장소, 폴더, 손으로 받는 파일로 확인했어요. 이 확인의 로그는 저장소에 없어요.
+- **앱이 직접 저장한 것도 바로 백업해요(I897).** `cg.vault`나 `cg.providers.privateStateProvider`로 값을 쓰면, 저장소나 폴더면 곧 백업을 다시 쓰고, 손으로 받는 파일이면 `backup-stale`, 백업이 아직 없으면 `backup-missing`이 와요. 저장은 백업을 기다리지 않고 끝나요. 그래서 값의 공개 절반을 남에게 넘기는 것처럼 되돌릴 수 없는 일 앞에서는 백업 버튼(`cg.setUpBackup({ showCode, ask, saveFile })`)을 누르게 하고, `ok`가 참인 것을 본 뒤에 하세요. 그때는 이미 담겨 있어요. 가짜 체인에서 저장소, 폴더, 손으로 받는 파일로 확인했어요. 이 확인의 로그는 저장소에 없어요.
 - `await cg.undoChange(spec)`은 앱이 마지막으로 바꾼 것을 되돌려요. 저장된 값을 덮은 공식 가져오기(`importPrivateStates`, `conflictStrategy: 'overwrite'`)도요(I650). 한 번 더 부르면 다시 앞으로 가요. 요청이 열려 있거나 그 뒤에 요청이 들어갔으면 `false`예요. 바로 그때 다른 탭에서 요청이 시작됐으면 답이 30초까지 걸릴 수 있어요(I710). 서명 키를 덮은 가져오기는 되돌리는 함수가 없어요. 앞의 키 하나는 `cg.vault.keptSigningKey(주소)`에 남아요.
 - **공식 내보내기 파일(`exportPrivateStates`)로 다른 기기에 옮기면** 비공개 상태만 가요. 예외가 하나 있어요: `replaceAuthority`가 `authority-checking`인 동안 만든 파일에는 **그 계약의 다음 관리 서명 키**도 들어 있어요. 그런 파일은 남에게 주지 말고, 교체가 끝난 뒤에 새로 만드세요. `steps()`를 어디까지 했는지, 결제, 끝나지 않은 요청은 안 들어 있어서, 새 기기는 끝낸 단계를 또 보내요. 기기를 옮길 때는 call-guard의 백업을 쓰세요.
 

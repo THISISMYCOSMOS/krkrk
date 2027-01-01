@@ -80,6 +80,8 @@ export interface DeployDeps {
   releaseUnsent?: (tx: unknown) => unknown;
   /** I460: GuardOptions.onlyBalances. */
   onlyBalances?: boolean;
+  /** I903: GuardOptions.payerTtlMs. */
+  payerTtlMs?: number;
   /** I199: which account the wallet has now (start/account.ts). */
   account: (when: ScopeWhen) => Promise<string>;
   /** I171: the line at the wallet (start/wallet.ts). */
@@ -242,7 +244,7 @@ export function createDeploys(d: DeployDeps) {
     return made ??= createCallGuard({ ...d.providers, midnightProvider: wallet, privateStateProvider: { forContract: stateOf, checkNetwork: () => vault.checkNetwork() } }, {
       journal, ...d.chain, holdUntold: true, toldLog: d.told, ...(d.toldBefore ? { toldBefore: d.toldBefore } : {}), nodeRefusalTold: true, scope: vault.scope, scopeNow: d.account, onEvent: d.onEvent, ...(t.stallMs !== undefined ? { stallMs: t.stallMs } : {}),
       ...(d.sdk ? { sdk: sdkOf(d.sdk) } : { loadSdk: async () => sdkOf(await d.loadSdk()) }),
-      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.onlyBalances ? { onlyBalances: true } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), beforeCarried: carried, pressedById: true,
+      ...(d.liveness ? { liveness: d.liveness } : {}), ...(d.releaseUnsent ? { releaseUnsent: d.releaseUnsent } : {}), ...(d.walletTurn ? { walletTurn: d.walletTurn } : {}), ...(d.onlyBalances ? { onlyBalances: true } : {}), ...(d.payerTtlMs ? { payerTtlMs: d.payerTtlMs } : {}), ...(d.beforeHandOver ? { beforeHandOver: d.beforeHandOver } : {}), beforeCarried: carried, pressedById: true,
       ...(t.waitMs !== undefined ? { waitMs: t.waitMs } : {}), ...(t.pollMs !== undefined ? { pollMs: t.pollMs } : {}),
       ...(t.ttlMarginMs !== undefined ? { ttlMarginMs: t.ttlMarginMs } : {}), ...(t.refusedSettleMs !== undefined ? { refusedSettleMs: t.refusedSettleMs } : {}),
     });

@@ -6,7 +6,8 @@
 //   <dir>/<name>-call-guard@<network>/journal, deploys, payments   the open requests   level    the official private state store
 //                                    /copies   the second place of every value         locks    see filelocks.ts
 //   <dir>/<name>-call-guard@<network>-aside.json   only after setAside() (aside.ts): which of these folders counts now (<name>-call-guard@<network>@1, ...)
-import { existsSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { cpus, totalmem } from 'node:os';
 import path from 'node:path';
 import { FileJournalStore, makeDir, syncDir } from '../src/journal/file.ts';
 import { linkNew } from '../src/lock/lockfile.ts';
@@ -205,6 +206,11 @@ const NEVER_A_FOLDER = new Set(['ENOTDIR', 'ENAMETOOLONG', 'EINVAL', 'ELOOP']);
 /** I584. */
 class PlaceEmpty extends Error { constructor(at: string) { super(`call-guard/start/node: the backup that was put into ${at} is not there: the folder is missing or empty, as where a disk or a share is not mounted`); this.name = 'PlaceEmpty'; } }
 const NOT_OURS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOTDIR', 'ENOENT', 'EEXIST', 'ENAMETOOLONG']);
+/** I902: the id the system gave this machine; without one (macOS, Windows, a bare container) the kind of its processor and its memory. Not its name: a container has another one each time. */
+const nodeMachine = (): string => {
+  for (const f of ['/etc/machine-id', '/var/lib/dbus/machine-id']) try { const id = readFileSync(f, 'utf8').trim(); if (id) return `id ${id}`; } catch { /* none */ }
+  return `${process.platform} ${process.arch} ${cpus()[0]?.model ?? ''} ${cpus().length} ${totalmem()}`;
+};
 async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<StartSession> {
   const { dir, password: given, backupDir, recoveryCode, screen: asked, ...rest } = opts, { wrap, prepareMs = 30_000, ...own } = env;
   if (typeof dir !== 'string' || !dir) throw new Error('call-guard/start/node: dir (the folder everything is kept in) is required');
@@ -307,6 +313,7 @@ async function started(opts: NodeStartOptions, env: NodeEnvironment): Promise<St
     journal: journal('journal'), deployJournal: journal('deploys'), transferJournal: journal('payments'),
     older, copies, locks, liveness: livenessOf(locks), levelFactory: (db) => levelIn(path.join(at('level'), db), locks), password: () => password, aside, program: code && store ? WITH_CODE : PROGRAM, ...(code ? { code } : {}), ...own,
   };
+  made.machine ??= nodeMachine;
   made.anew ??= async () => { if (performance.now() - looked > 1_000 && await isNew()) await prepare().catch(() => null); }; // I860 (not right after the start or the last look: a slow place would be waited for twice)
   const pieces = wrap ? wrap(made) : made;
 

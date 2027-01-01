@@ -31,7 +31,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry, /** I582: 
   invariant(from.key === to.key && from.id === to.id, 'I12', 'a journal rewrite changed key or id');
   invariant(RANK[to.phase] >= RANK[from.phase], 'I12', `phase moved back ${from.phase} -> ${to.phase}`);
   invariant(!from.txIds || from.txIds.every((t) => to.txIds?.includes(t)), 'I13', 'a recorded tx id was dropped from the journal');
-  invariant(!from.ttl || from.ttl === to.ttl || (!from.tx && from.phase === 'submitting' && Date.parse(to.ttl!) > Date.parse(from.ttl)), 'I13', 'a recorded TTL was changed'); // (I460: whoever pays may move it, later only: nothing is given up sooner)
+  invariant(!from.ttl || from.ttl === to.ttl || (!from.tx && Date.parse(to.ttl!) > Date.parse(from.ttl)), 'I13', 'a recorded TTL was changed'); // (I460, I900: whoever pays may move it, later only: nothing is given up sooner)
   invariant(!from.prevHash || (from.prevHash === to.prevHash && from.nextHash === to.nextHash), 'I13', 'prevHash/nextHash changed after built');
   invariant(eraOf(from) === eraOf(to), 'I13', 'the ledger era of the entry changed');
   invariant(from.origin === to.origin, 'I13', 'the chain instance (origin, block 1) of the entry changed');
@@ -66,7 +66,7 @@ export function checkTransition(from: JournalEntry, to: JournalEntry, /** I582: 
   invariant(from.refusedBy === to.refusedBy || (from.refusedBy === undefined && !!(to.refused || to.noResend)), 'I110', 'who refused this call was changed, or is recorded without a refusal');
   invariant(from.refusedBy !== 'node' || (to.resent ?? 0) === (from.resent ?? 0), 'I110', 'bytes the node refused are sent again');
   invariant(from.slot === to.slot, 'I13', 'the slot of an entry moved aside changed');
-  invariant(from.txTtl === to.txTtl || (from.txTtl === undefined ? !from.tx && !!to.tx && Date.parse(to.txTtl!) < Date.parse(to.ttl!) : to.txTtl === undefined && to.tx === undefined && !!to.landed), 'I510', 'the TTL of the journaled bytes was changed, or is not earlier than the TTL of the entry');
+  invariant(from.txTtl === to.txTtl || (from.txTtl === undefined ? !from.tx && (!!to.tx || (!!to.carriedTx && to.txTtl === from.ttl)) && Date.parse(to.txTtl!) < Date.parse(to.ttl!) : to.txTtl === undefined && to.tx === undefined && !!to.landed), 'I510', 'the TTL of the journaled bytes was changed, or is not earlier than the TTL of the entry');
   invariant(!from.tx || from.tx === to.tx || (to.tx === undefined && !!to.landed && !to.refused), 'I13', 'the journaled tx bytes changed'); // (I50: a marker needs them no more)
   invariant((to.resent ?? 0) >= (from.resent ?? 0), 'I13', 'the count of sends again went down');
   // I35 (S8): the marks that a later call went past a refused call (and which ones it went past) are never dropped

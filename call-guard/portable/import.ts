@@ -190,8 +190,10 @@ export function sinceOf(a: JournalEntry, b: JournalEntry): number | string {
  * them, on every device: it landed when any of them did, and it is over only when none of them can land any more. null: this device's has them all, or it saw the deployment land.
  */
 export function bothOf(dev: JournalEntry, e: JournalEntry): JournalEntry | null {
-  const bare = (x: string) => x.toLowerCase().replace(/^0x/, ''), has = new Set((dev.txIds ?? []).map(bare)); if (dev.landed !== undefined || !(e.txIds ?? []).some((x) => !has.has(bare(x)))) return null;
-  const ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0, since = sinceOf(dev, e);
+  const bare = (x: string) => x.toLowerCase().replace(/^0x/, ''), has = new Set((dev.txIds ?? []).map(bare)), ends = (x: JournalEntry) => Date.parse(x.ttl ?? '') || 0;
+  // (I900: or it has the same ones until later: whoever paid moved their time after this device had taken the record over)
+  if (dev.landed !== undefined || (!(e.txIds ?? []).some((x) => !has.has(bare(x))) && (e.landed !== undefined || ends(e) <= ends(dev)))) return null;
+  const since = sinceOf(dev, e);
   // (the one that nobody refused holds the next press up: I63; one that landed has no state in it any more)
   const [on, other] = e.landed === undefined && (!dev.refused === !e.refused ? ends(e) > ends(dev) : !e.refused) ? [e, dev] : [dev, e], ids = new Set((on.txIds ?? []).map(bare));
   const its = on === e ? asCarried(e) : on, later = ends(other) > ends(on); // I790: the bytes of `on` keep the time they were made with (I510), or a press of it would find them to be another transaction (I47)
@@ -204,12 +206,15 @@ const nameOf = (err: unknown) => String((err as Error)?.name ?? 'error').slice(0
 const ACCEPTED = new Set<Relation>(['same', 'fresh', 'newer']);
 /**
  * 3.3 row 3 exception (3.7), as guard.open() tells it (I42 ①): the device's entry is the carried call itself only if it
- * was sent and has every carried tx id, the TTL, the next-state hash, the start-state hash and the era. The same id
+ * was sent and has the tx ids (I900: the one all of the other's), the next-state hash, the start-state hash and the era. The same id
  * with anything else is another call: busy, not resumed.
  */
+const idsOf = (x: { txIds?: readonly string[] }) => (x.txIds ?? []).map((t) => t.toLowerCase().replace(/^0x/, '')), within = (a: string[], b: string[]) => a.every((t) => b.includes(t));
+/** I900: whoever pays can move the time of a transaction, and give it another name beside its own, after the record went to another device: the two records are of one call as long as one has all the names of the other. */
+const laterOf = (dev: { txIds?: readonly string[]; ttl?: string }, e: JournalEntry) => Date.parse(e.ttl!) > Date.parse(dev.ttl ?? '') || !within(idsOf(e), idsOf(dev));
 const sameCall = (dev: DeviceEntry, e: JournalEntry) => (dev.phase === 'submitting' || dev.phase === 'submitted')
-  && (e.txIds ?? []).every((t) => dev.txIds?.some((d) => d.toLowerCase().replace(/^0x/, '') === t.toLowerCase().replace(/^0x/, '')))
-  && typeof dev.ttl === 'string' && Date.parse(dev.ttl) === Date.parse(e.ttl!) && dev.nextHash === e.nextHash && dev.prevHash === e.prevHash
+  && idsOf(dev).length > 0 && (within(idsOf(e), idsOf(dev)) || within(idsOf(dev), idsOf(e)))
+  && typeof dev.ttl === 'string' && Number.isFinite(Date.parse(dev.ttl)) && dev.nextHash === e.nextHash && dev.prevHash === e.prevHash
   && eraOf(dev as JournalEntry) === eraOf(e);
 /** R for a carried entry on equal hashes: same only on the very point (whichever of the two devices wrote it down) or a later one (3.3 row 10, REPORT §2 라). */
 const carriedOnSame = (d: PortMeta, b: PortMeta): Relation => {
@@ -405,6 +410,7 @@ async function judge(text: unknown, ctx: ImportContext): Promise<Judged> {
     if (allowed && !allowed.has(e.contractAddress)) no('foreign', 'a request on another contract than the ones this app imports into (ctx.contracts): not imported', 'contract');
     else if (away) no('busy', 'this vault holds another network\'s states (foreign-network): archive() first', 'other-network');
     else if (eraOf(e) !== era) no('busy', `the request was built for ledger era ${eraOf(e)}, this guard reads ${era} (I37)`, 'era');
+    else if (here && here.landed === undefined && sameCall(here, e) && laterOf(here, e)) { row.detail = 'this device already has this request, and the source device knows more of its transactions: its record gets that as well'; asked.push({ row, entry: e }); } // I900
     else if (here || head.ownFile || ctx.knows?.(row.key!)) no('same', here ? 'this device already has this request: nothing to write' : 'this device had this request before, and it is over: nothing to write');
     else if (open.has(sideKey(slot, e.id)) || there === null) no('busy', 'this device has an unreadable journal entry in the place of this request: fix or discard it first', 'entry-unreadable');
     else if (there && !untold(there) && there.landed !== undefined) { no('busy', TELL_FIRST, 'tell-first'); row.here = there.key; } // I318

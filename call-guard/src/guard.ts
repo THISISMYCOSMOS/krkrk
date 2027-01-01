@@ -571,6 +571,11 @@ export interface GuardOptions {
   /** I460: providers.walletProvider.balanceTx never sends the transaction itself (the wallet connector). Left out: it may, unless it is marked with onlyBalances(). */
   onlyBalances?: boolean;
   /**
+   * I903: the longest time (ms, from when it is asked) that whoever pays gives a transaction they send. Theirs is the only answer that says what time it has: when that answer is lost, the
+   * request is waited for this long, instead of for the time the transaction had before. Left out: whoever pays leaves the time as it is.
+   */
+  payerTtlMs?: number;
+  /**
    * I171: when each call asks the wallet to balance: ask() asks it. For a wallet that shows one window at a time (./start: one line for
    * all tabs of the site). waits(true) while the call stands behind another one ('stalled', stage 'turn': it can be cancelled),
    * waits(false) when its turn has come; passed(): the window it had went to another request ('stalled', stage 'passed'); over: the call has
@@ -773,6 +778,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
   if (typeof refusedSettleMs !== 'number' || !Number.isFinite(refusedSettleMs) || refusedSettleMs < 0) throw new Error('call-guard: refusedSettleMs must be a number of milliseconds, 0 or more (0: no settling window after a wallet refusal)');
   const stallMs = opts.stallMs ?? 60_000;
   if (typeof stallMs !== 'number' || !Number.isFinite(stallMs) || stallMs < 0) throw new Error('call-guard: stallMs must be a number of milliseconds, 0 or more (0: never told)');
+  if (opts.payerTtlMs !== undefined && !(Number.isFinite(opts.payerTtlMs) && opts.payerTtlMs > 0)) throw new Error('call-guard: payerTtlMs must be a number of milliseconds, more than 0');
   const clock = opts.clock ?? REAL_CLOCK;
   // ACCEPTANCE-RC3 #4 (2026-12-22): the option is gone. It removed an entry on the node's 1010 without asking the chain, and
   // 1010 (Custom error: 244) is also the node's answer for a copy of a tx that already landed (devnet 3/3: chain +1, device
@@ -2484,7 +2490,7 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         if (!txIds.length || txIds.some((t) => t === null)) throw new Error(`call-guard: transaction id ${txIds.length ? `"${String(info.txIds[txIds.indexOf(null)]).slice(0, 20)}" is not hex` : 'missing'}, so the chain could never be asked about it; not submitted`);
         const paid = how === 'paid', was = paid ? Date.parse(entry.ttl!) : 0, older = entry.txIds ?? [];
         info.txIds = paid ? [...new Set([...older, ...txIds as string[]])] : txIds as string[]; const more = paid && (info.ttl > was || info.txIds.length > older.length);
-        const ttl = new Date(Math.max(info.ttl, was)).toISOString(); // (whoever pays can move it: until the later of the two something of it can land)
+        const ttl = new Date(Math.max(info.ttl, was, how === 'unpaid' && opts.payerTtlMs ? clock.wall() + opts.payerTtlMs : 0)).toISOString(); // (whoever pays can move it: until the later of the two something of it can land)
         // I47 (T3-RESULT): the bytes as they go, so a cut-off call can be sent again exactly as it was
         let tx: string | undefined;
         if (how !== 'unpaid' && typeof sdk!.txBytes === 'function' && typeof sdk!.fromBytes === 'function') {
@@ -3324,12 +3330,23 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const given = none || spec.prevHash !== undefined || 'prevPrivateState' in spec;
         const want = { id: entry.id, txIds: entry.txIds!, ttl, nextHash: entry.nextHash!, era, ...(given ? { prevHash } : {}) };
         const same = (other: JournalEntry) => spec.id !== undefined && other.id === spec.id && !isPreSubmit(other)
-          && entry.txIds!.every((t) => other.txIds?.includes(t)) && other.ttl === ttl && other.nextHash === entry.nextHash
+          && (phase === 'submitted' ? !!other.txIds?.length && (entry.txIds!.every((t) => other.txIds!.includes(t)) || other.txIds.every((t) => entry.txIds!.includes(t))) : entry.txIds!.every((t) => other.txIds?.includes(t)) && other.ttl === ttl) && other.nextHash === entry.nextHash
           && eraOf(other) === era && (other.network === undefined || other.network === network) && (other.origin === undefined || other.origin === origin) && (!given || other.prevHash === prevHash);
+        /**
+         * I900: this very call is journaled here already, and the device it came from heard more of it since (whoever paid moved its time, or gave it one more name): until the later of the two,
+         * under any of its names, it can land. Nothing else of the entry changes; the bytes that came with it keep their own time (I510).
+         */
+        const learn = async (cur: JournalEntry): Promise<JournalEntry> => {
+          if (phase !== 'submitted' || isLandedMark(cur)) return cur;
+          const later = !cur.tx && Date.parse(ttl) > Date.parse(cur.ttl!), more = entry.txIds!.filter((t) => !cur.txIds!.includes(t)); if (!later && !more.length) return cur;
+          if (!held()) throw new PendingCallError(cur, `${LOST}; nothing journaled (I34)`);
+          await update(cur, { ...(more.length ? { txIds: [...cur.txIds!, ...more] } : {}), ...(later ? { ttl, ...(cur.carriedTx && !cur.txTtl ? { txTtl: cur.ttl } : {}) } : {}) });
+          return (await journal.get(cur.key)) ?? cur;
+        };
         // An entry with this id that stepped aside (I50): this very call, landed (nothing to write), or another call: one id names one
         // call here (it is the place an entry is moved aside to), so a second one under it would be lost with the first
         const twin = spec.id === undefined ? null : await journal.get(sideKey(key, entry.id));
-        if (twin && same(twin)) return { key: twin.key, entry: entryInfo(twin), opened: false };
+        if (twin && same(twin)) return { key: twin.key, entry: entryInfo(await learn(twin)), opened: false };
         const other = twin ?? (spec.id === undefined ? null : await journal.get(key).then((c) => (c?.id === entry.id && !same(c) ? c : null)));
         if (other && (twin || isUntoldMark(other))) throw new NotSentError(`call-guard: open({ id }): another call with this id is still in the journal (${other.landed ? `landed, seen ${other.landed}, not acknowledged yet` : other.phase}); give this one its own id. Nothing journaled, do not submit`);
         if (beside !== undefined) { // I151: beside the slot, as moveAside() left it on its own device
@@ -3349,8 +3366,9 @@ export function createGuardCore(providers: Providers, opts: GuardOptions) {
         const took = await takeSlot(entry, held, past, next, same, aside);
         if (took === 'wait') return 'wait';
         if (took === 'same') {
-          const cur = await journal.get(key);
-          checkOpened(cur, want); // I42 ①
+          const was = await journal.get(key), cur = was && await learn(was);
+          checkOpened(cur, phase === 'submitted' && cur ? { ...want, ttl: cur.ttl!, ...(isLandedMark(cur) ? { txIds: cur.txIds! } : {}) } : want); // I42 ① (I900: the later time of the two)
+          if (phase === 'submitted' && !isLandedMark(cur!) && !cur!.tx) invariant(Date.parse(cur!.ttl!) >= Date.parse(ttl), 'I900', 'open() returns, but the journal entry is given up sooner than the call it was given can land');
           return { key, entry: entryInfo(cur!), opened: false };
         }
         // I3 / I4 / I21 as before callTx's submit: the DURABLE entry is this call, with every id and the TTL
