@@ -1,6 +1,6 @@
-### by-hand 2027-01-01T01:05:36.994Z commit 0511b6c 6 s exit 0
+### by-hand 2027-01-01T02:06:08.222Z commit 3e3dd65 6 s exit 0
 $ node test/backup-first.browser.ts --runs 40 --part hand
-   1.8s ok 1 no screen for the backup wired: the start says app-config
-   4.8s ok 1 a file by hand: 20 presses before there was one: 0 handed over; the first after it goes
-   4.8s backup first browser: ok (Chromium chromium-1243, seed 1)
+   1.9s ok 1 no screen for the backup wired: the start says app-config
+   4.6s ok 1 a file by hand: 20 presses before there was one: 0 handed over; the first after it goes
+   4.6s backup first browser: ok (Chromium chromium-1243, seed 1)
 

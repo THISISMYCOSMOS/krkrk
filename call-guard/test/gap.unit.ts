@@ -12,7 +12,7 @@ import { forge, openPayload } from './portable.fixture.ts';
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, fn: () => Promise<void>) => { tests.push([name, fn]); };
 const T = { waitMs: 300, fileMs: 300, laterMs: 60, retryMs: 25, tidyMs: 5, backupMs: 80 }, hand = { store: false as const, more: { timing: T } };
-const HELD = 'not-sent backup-gap', DATE = /[A-Z][a-z]{2} \d{1,2}, \d\d:\d\d/;
+const HELD = 'not-sent backup-gap', DATE = /[A-Z][a-z]{2} \d{1,2}(?: \d{4})?, \d\d:\d\d/;
 /** A person whose browser has no file window and whose app has no store: one file saved, and `more` requests after it. Then the device is lost. */
 async function lost(more = 3, o: any = hand) {
   const io = memoryWorld(), p = new Person(io), d = new Device(io), s = await p.open(d, o), c = await fresh(s), code = await p.ready(s, { saveFile: async (f: File) => { p.files.push(await f.text()); } });

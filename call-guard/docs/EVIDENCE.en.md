@@ -15,7 +15,7 @@ Measured on the frozen 0.2.0 (commit 71edf8b):
 | Added to four real apps and cut on purpose, local devnet | **1** of 240 runs wrong (landed twice), 0 lost. The apps as they were: 35 of 60 wrong (25 lost, 30 landed twice). The bar was 0, so this is **not met** | `docs/gate3/E1-RESULT.md` |
 | Real Lace 2.5.3, eight scenes that cut and reopen, local devnet | 40 rounds: lost, landed twice, stopped without a word, refused wrongly: all 0 | `test/logs/measure/06-lace.txt` |
 | Real Lace, presses in two tabs at once | **Not met.** One side gets no answer and waits about 12 minutes. Lost and landed twice: 0 (limit 39) | `test/logs/measure/05-feature-wallet-window.txt` |
-| What the first backup adds (Chromium, without the proof) | Median 277 ms, 95% 324 ms (a store that takes 150 ms). With the CPU four times slower: 565 ms and 744 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
+| What the first backup adds (Chromium, without the proof) | Median 266 ms, 95% 396 ms (a store that takes 150 ms). With the CPU four times slower: 624 ms and 797 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
 | 30,000 random stories and 1,200 on Node, fake chain | 4 red: 1 real defect (limit 37), 1 known limit, 2 mistakes of the test. **Not met** | `test/logs/measure/16-random.txt` |
 
 What follows came from development builds of 0.2.0 before the freeze.

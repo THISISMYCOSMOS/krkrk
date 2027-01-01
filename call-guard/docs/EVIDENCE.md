@@ -15,7 +15,7 @@
 | 실제 앱 네 개에 끼우고 일부러 끊음, 로컬 devnet | 240회 중 틀림 **1회**(두 번 들어감), 잃음 0. 그대로 쓴 60회는 35회 틀림(잃음 25, 두 번 30). 기준은 0이라서 **미통과**예요 | `docs/gate3/E1-RESULT.md` |
 | 실제 Lace 2.5.3, 끊고 다시 여는 여덟 장면, 로컬 devnet | 40회에서 잃음, 두 번 들어감, 말 없이 멈춤, 틀린 거절 모두 0 | `test/logs/measure/06-lace.txt` |
 | 실제 Lace, 두 탭에서 겹쳐 누름 | **미통과.** 한쪽이 답을 못 받고 약 12분 기다려요. 잃음과 두 번 들어감은 0(한계 42) | `test/logs/measure/05-feature-wallet-window.txt` |
-| 첫 백업이 더하는 시간 (Chromium, 증명은 뺌) | 가운뎃값 277 ms, 95% 324 ms(150 ms 걸리는 저장소). CPU를 네 배 늦추면 565 ms, 744 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
+| 첫 백업이 더하는 시간 (Chromium, 증명은 뺌) | 가운뎃값 266 ms, 95% 396 ms(150 ms 걸리는 저장소). CPU를 네 배 늦추면 624 ms, 797 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
 | 무작위 이야기 30,000개와 Node 1,200개, 가짜 체인 | 빨강 4개: 진짜 결함 1(한계 40), 알던 한계 1, 시험 쪽 잘못 2. **미통과** | `test/logs/measure/16-random.txt` |
 
 아래는 고정하기 전 0.2.0의 개발판에서 나온 것이에요.

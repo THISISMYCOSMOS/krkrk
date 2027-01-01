@@ -123,6 +123,7 @@ async function child() {
     put: async (e) => { await checkMine(e.key, `before put(${e.phase})`); await real.put(e); mine.set(e.key, { id: e.id, phase: e.phase, txIds: e.txIds, ttl: e.ttl }); },
     get: (k) => real.get(k),
     list: () => real.list(),
+    hold: (...a) => real.hold(...a),
     remove: async (k, id) => { await real.remove(k, sabotage === 'remove' ? undefined : id); const m = mine.get(k); if (m && (id === undefined || m.id === id)) mine.delete(k); },
   };
 
@@ -152,7 +153,7 @@ async function child() {
       for (const r of await g.reconcile()) {
         bump(`rec:${r.outcome}`);
         // the app tells its user, then clears the marker (I50); another process at work on it: told again by the next pass
-        if (r.outcome === 'stored' && r.entry?.id) await g.acknowledge(r.key, { id: r.entry.id }).catch((e) => { if (!(e instanceof PendingCallError)) throw e; bump('ack:busy'); });
+        if (r.outcome === 'stored' && r.entry?.id) await g.acknowledge(r.key, { id: r.entry.id }).catch((e) => { if (!(e instanceof PendingCallError) && !/is running .*try again/.test(String(e?.message))) throw e; bump('ack:busy'); });
       }
     }
     catch (e: any) { bump('rec:error'); violation('reconcile-threw', { msg: String(e?.message ?? e).slice(0, 300) }); }

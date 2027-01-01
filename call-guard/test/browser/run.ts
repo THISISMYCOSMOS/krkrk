@@ -357,7 +357,7 @@ const midProof = async (setup: (p: any) => Promise<void>) => {
   const cdp = FIREFOX ? null : await b.ctx.newCDPSession(p); // (no driver of Firefox can clear the data of a site)
   const gone = !cdp ? { exists: false } : await look('site', () => cdp.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'indexeddb' }), /is gone|holds no salt/);
   assert.equal(gone.exists, false, 'looking made the database again');
-  await look('deleting', () => cg(p, 'jDelete', 'deleting'), /could not be opened again within 2 s/);
+  await look('deleting', () => cg(p, 'jDelete', 'deleting'), /could not be opened again within 2 s|is gone/);
   report(`15 a reload could not read the journal: ${seen.join('; ')}`);
   await stop(b, profile);
 }

@@ -4,54 +4,54 @@
   {
    "run": "added-time",
    "command": "node test/measure/c02.ts added-time, which runs test/backup-first.browser.ts",
-   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
-   "covers": "94ccd245e93f07f5b3775ac3c63decbcbdca48f4474cf30b1cbc51ed7302d56a",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "c8f37761085496786ab229f700be60356d96ba3225724ee4c96302156b52496f",
    "log": "test/logs/measure/02-added-time.txt",
-   "sha256": "03a09ae3c93678a9497a8a1e224306fc91b946f6a8b0982972b95c95a42fe351",
+   "sha256": "560b2c85f00eafbf2866d1538044cc1d8455c10419c9aea67243a61b8faa0b99",
    "counts": {
     "on": 30,
     "off": 30,
-    "medianMs": 277,
-    "p95Ms": 324
+    "medianMs": 266,
+    "p95Ms": 396
    },
    "voids": 0,
    "with": {
-    "places": "store: 140/210 ms; store that answers after 150 ms: 277/324 ms; window: 156/225 ms"
+    "places": "store: 108/205 ms; store that answers after 150 ms: 266/396 ms; window: 133/244 ms"
    }
   },
   {
    "run": "slow-cpu",
    "command": "node test/measure/c02.ts slow-cpu, which runs test/backup-first.browser.ts",
-   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
-   "covers": "94ccd245e93f07f5b3775ac3c63decbcbdca48f4474cf30b1cbc51ed7302d56a",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "c8f37761085496786ab229f700be60356d96ba3225724ee4c96302156b52496f",
    "log": "test/logs/measure/02-slow-cpu.txt",
-   "sha256": "03a09ae3c93678a9497a8a1e224306fc91b946f6a8b0982972b95c95a42fe351",
+   "sha256": "560b2c85f00eafbf2866d1538044cc1d8455c10419c9aea67243a61b8faa0b99",
    "counts": {
     "on": 30,
     "off": 30,
-    "medianMs": 565,
-    "p95Ms": 744
+    "medianMs": 624,
+    "p95Ms": 797
    },
    "voids": 0,
    "with": {
     "throttle": "4x (CDP Emulation.setCPUThrottlingRate)",
-    "places": "store: 456/744 ms; store that answers after 150 ms: 565/689 ms; window: 545/684 ms"
+    "places": "store: 498/683 ms; store that answers after 150 ms: 624/797 ms; window: 496/729 ms"
    }
   },
   {
    "run": "key-derivation",
    "command": "node test/measure/c02.ts key-derivation, which runs test/backup-first.browser.ts",
-   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
-   "covers": "94ccd245e93f07f5b3775ac3c63decbcbdca48f4474cf30b1cbc51ed7302d56a",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "c8f37761085496786ab229f700be60356d96ba3225724ee4c96302156b52496f",
    "log": "test/logs/measure/02-key-derivation.txt",
-   "sha256": "03a09ae3c93678a9497a8a1e224306fc91b946f6a8b0982972b95c95a42fe351",
+   "sha256": "560b2c85f00eafbf2866d1538044cc1d8455c10419c9aea67243a61b8faa0b99",
    "counts": {
     "restores": 1,
     "perRestore": 1
    },
    "voids": 0,
    "with": {
-    "places": "store: 140/210 ms; store that answers after 150 ms: 277/324 ms; window: 156/225 ms"
+    "places": "store: 108/205 ms; store that answers after 150 ms: 266/396 ms; window: 133/244 ms"
    }
   }
  ]

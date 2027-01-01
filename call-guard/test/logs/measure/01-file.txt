@@ -1,69 +1,120 @@
-### file-1 2027-01-01T01:00:43.574Z commit 0511b6c 30 s exit 0
+### file-1 2027-01-01T02:00:06.811Z commit 3e3dd65 34 s exit 1 RED Error: call-guard/start: an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent\n    at named4 (http://localhost:36397/page.js:115508:47)\n    at run5 (http://localhost:36397/page.js:115802:163)"} (exit 1)
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 1
    1.7s ok 1 no screen for the backup wired: the start says app-config
-  29.2s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 52 to 75 ms before, median 73); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 0)
-  29.2s backup first browser: ok (Chromium chromium-1243, seed 1)
+  32.8s    window3: next {"ok":false,"status":"waiting","code":"previous-call-open","earlier":false,"why":"DeploymentOpenError: call-guard/start: an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent\n    at named4 (http://localhost:36397/page.js:115508:47)\n    at run5 (http://localhost:36397/page.js:115802:163)"}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+3 !== 4
+
+    at file:///home/user/wt/keep/call-guard/test/backup-first.browser.ts:107:74 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 3,
+  expected: 4,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.5
 
 
-### file-2 2027-01-01T01:01:13.729Z commit 0511b6c 30 s exit 0
+### file-2 2027-01-01T02:00:40.630Z commit 3e3dd65 42 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 2
-   2.0s ok 1 no screen for the backup wired: the start says app-config
-  28.5s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 54 to 58 ms before, median 58); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
-  28.5s backup first browser: ok (Chromium chromium-1243, seed 2)
+   2.3s ok 1 no screen for the backup wired: the start says app-config
+  40.4s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 49 to 64 ms before, median 63); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
+  40.4s backup first browser: ok (Chromium chromium-1243, seed 2)
 
 
-### file-3 2027-01-01T01:01:43.383Z commit 0511b6c 30 s exit 0
+### file-3 2027-01-01T02:01:22.335Z commit 3e3dd65 37 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 3
-   2.0s ok 1 no screen for the backup wired: the start says app-config
-  29.3s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 45 to 65 ms before, median 61); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
-  29.3s backup first browser: ok (Chromium chromium-1243, seed 3)
+   2.5s ok 1 no screen for the backup wired: the start says app-config
+  35.7s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 43 to 75 ms before, median 48); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
+  35.7s backup first browser: ok (Chromium chromium-1243, seed 3)
 
 
-### file-4 2027-01-01T01:02:13.772Z commit 0511b6c 31 s exit 0
+### file-4 2027-01-01T02:01:59.331Z commit 3e3dd65 37 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 4
-   1.5s ok 1 no screen for the backup wired: the start says app-config
-  29.6s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 38 to 71 ms before, median 44); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
-  29.6s backup first browser: ok (Chromium chromium-1243, seed 4)
+   2.7s ok 1 no screen for the backup wired: the start says app-config
+  35.5s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 51 to 62 ms before, median 52); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
+  35.5s backup first browser: ok (Chromium chromium-1243, seed 4)
 
 
-### file-5 2027-01-01T01:02:44.299Z commit 0511b6c 29 s exit 0
+### file-5 2027-01-01T02:02:36.177Z commit 3e3dd65 37 s exit 1 RED Error: call-guard/start: an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent\n    at named4 (http://localhost:44023/page.js:115508:47)\n    at run5 (http://localhost:44023/page.js:115802:163)"} (exit 1)
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 5
-   1.6s ok 1 no screen for the backup wired: the start says app-config
-  28.5s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 4 requests handed over, before their envelope was there: 0 (the envelope was there 54 to 72 ms before, median 61); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (0 runs died before anything went; told once that the cut-off one is done: 1)
-  28.5s backup first browser: ok (Chromium chromium-1243, seed 5)
+   2.4s ok 1 no screen for the backup wired: the start says app-config
+  36.1s    window3: next {"ok":false,"status":"waiting","code":"previous-call-open","earlier":false,"why":"DeploymentOpenError: call-guard/start: an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent\n    at named4 (http://localhost:44023/page.js:115508:47)\n    at run5 (http://localhost:44023/page.js:115802:163)"}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+3 !== 4
+
+    at file:///home/user/wt/keep/call-guard/test/backup-first.browser.ts:107:74 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 3,
+  expected: 4,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.5
 
 
-### file-6 2027-01-01T01:03:13.685Z commit 0511b6c 33 s exit 0
+### file-6 2027-01-01T02:03:13.658Z commit 3e3dd65 36 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 6
-   1.5s ok 1 no screen for the backup wired: the start says app-config
-  32.2s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 2 requests handed over, before their envelope was there: 0 (the envelope was there 52 to 58 ms before, median 52); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (2 runs died before anything went; told once that the cut-off one is done: 0)
-  32.2s backup first browser: ok (Chromium chromium-1243, seed 6)
+   2.8s ok 1 no screen for the backup wired: the start says app-config
+  34.6s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 2 requests handed over, before their envelope was there: 0 (the envelope was there 43 to 47 ms before, median 43); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (2 runs died before anything went; told once that the cut-off one is done: 0)
+  34.6s backup first browser: ok (Chromium chromium-1243, seed 6)
 
 
-### file-7 2027-01-01T01:03:46.962Z commit 0511b6c 29 s exit 0
+### file-7 2027-01-01T02:03:49.553Z commit 3e3dd65 35 s exit 1 RED Error: call-guard/start: an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent\n    at named4 (http://localhost:40379/page.js:115508:47)\n    at run5 (http://localhost:40379/page.js:115802:163)"} (exit 1)
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 7
-   1.8s ok 1 no screen for the backup wired: the start says app-config
-  27.7s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 4 requests handed over, before their envelope was there: 0 (the envelope was there 42 to 52 ms before, median 46); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (0 runs died before anything went; told once that the cut-off one is done: 1)
-  27.7s backup first browser: ok (Chromium chromium-1243, seed 7)
+   2.4s ok 1 no screen for the backup wired: the start says app-config
+  33.9s    window3: next {"ok":false,"status":"waiting","code":"previous-call-open","earlier":false,"why":"DeploymentOpenError: call-guard/start: an earlier deployment waits to be sent on by a press of the same deploy(), and this one is another, or it cannot be told; this one was not sent\n    at named4 (http://localhost:40379/page.js:115508:47)\n    at run5 (http://localhost:40379/page.js:115802:163)"}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+3 !== 4
+
+    at file:///home/user/wt/keep/call-guard/test/backup-first.browser.ts:107:74 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 3,
+  expected: 4,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.23.5
 
 
-### file-8 2027-01-01T01:04:15.701Z commit 0511b6c 27 s exit 0
+### file-8 2027-01-01T02:04:24.743Z commit 3e3dd65 35 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 8
-   1.4s ok 1 no screen for the backup wired: the start says app-config
-  26.2s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 38 to 65 ms before, median 40); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
-  26.2s backup first browser: ok (Chromium chromium-1243, seed 8)
+   2.3s ok 1 no screen for the backup wired: the start says app-config
+  34.2s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 45 to 64 ms before, median 48); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
+  34.2s backup first browser: ok (Chromium chromium-1243, seed 8)
 
 
-### file-9 2027-01-01T01:04:42.877Z commit 0511b6c 27 s exit 0
+### file-9 2027-01-01T02:05:00.148Z commit 3e3dd65 35 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 9
-   1.2s ok 1 no screen for the backup wired: the start says app-config
-  25.9s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 4 requests handed over, before their envelope was there: 0 (the envelope was there 41 to 50 ms before, median 43); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (0 runs died before anything went; told once that the cut-off one is done: 1)
-  25.9s backup first browser: ok (Chromium chromium-1243, seed 9)
+   1.9s ok 1 no screen for the backup wired: the start says app-config
+  34.1s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 4 requests handed over, before their envelope was there: 0 (the envelope was there 54 to 94 ms before, median 69); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (0 runs died before anything went; told once that the cut-off one is done: 1)
+  34.1s backup first browser: ok (Chromium chromium-1243, seed 9)
 
 
-### file-10 2027-01-01T01:05:09.564Z commit 0511b6c 27 s exit 0
+### file-10 2027-01-01T02:05:35.295Z commit 3e3dd65 33 s exit 0
 $ node test/backup-first.browser.ts --runs 4 --part window --seed 10
-   1.1s ok 1 no screen for the backup wired: the start says app-config
-  26.0s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 36 to 60 ms before, median 47); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
-  26.0s backup first browser: ok (Chromium chromium-1243, seed 10)
+   1.9s ok 1 no screen for the backup wired: the start says app-config
+  31.5s ok 1 window: 4 runs (first calls and first deployments by turns, 2 ended with SIGKILL in the press): 3 requests handed over, before their envelope was there: 0 (the envelope was there 45 to 56 ms before, median 50); a new device with the code and the folder, or one file: data back 4 of 4, next request done 4 of 4 (1 runs died before anything went; told once that the cut-off one is done: 1)
+  31.5s backup first browser: ok (Chromium chromium-1243, seed 10)
 

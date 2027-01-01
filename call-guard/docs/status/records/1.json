@@ -4,17 +4,17 @@
   {
    "run": "store",
    "command": "node test/measure/c01.ts store, which runs test/backup-first.browser.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "75898b48a929f4e16de82caff29cef89fbad6324d8c67a7809e68e39d0142053",
    "log": "test/logs/measure/01-store.txt",
-   "sha256": "0b97ba61c12ba5aaf548fb0415870457058d62b560b333224a371703aeab1c8c",
+   "sha256": "b98990cd5a12d7f66565b0a0a4fa9687b33e933db0ea9bca2e422016da54a0a1",
    "counts": {
-    "requests": 40,
-    "firstCalls": 20,
-    "firstDeploys": 20,
-    "killed": 20,
-    "early": 0,
-    "restored": 40
+    "requests": 36,
+    "firstCalls": 18,
+    "firstDeploys": 18,
+    "killed": 18,
+    "early": 1,
+    "restored": 36
    },
    "voids": 0,
    "with": {
@@ -24,17 +24,17 @@
   {
    "run": "file",
    "command": "node test/measure/c01.ts file, which runs test/backup-first.browser.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "75898b48a929f4e16de82caff29cef89fbad6324d8c67a7809e68e39d0142053",
    "log": "test/logs/measure/01-file.txt",
-   "sha256": "5a496df2094807ad6d45f6937219c24b08d79bd59b3e93a04231ea5b96ce360c",
+   "sha256": "6c6b15adfe18408cd3bcf2751d784186403a23d52e37afe7e7c4ec15463d6940",
    "counts": {
-    "requests": 40,
-    "firstCalls": 20,
-    "firstDeploys": 20,
-    "killed": 20,
-    "early": 0,
-    "restored": 40
+    "requests": 28,
+    "firstCalls": 14,
+    "firstDeploys": 14,
+    "killed": 14,
+    "early": 3,
+    "restored": 28
    },
    "voids": 0,
    "with": {
@@ -44,10 +44,10 @@
   {
    "run": "by-hand",
    "command": "node test/measure/c01.ts by-hand, which runs test/backup-first.browser.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "75898b48a929f4e16de82caff29cef89fbad6324d8c67a7809e68e39d0142053",
    "log": "test/logs/measure/01-by-hand.txt",
-   "sha256": "bcf888b2f5138b5dd72f7cf2e70f78770e7df4e114744487568d98bca4515e40",
+   "sha256": "1339b9cb6de158551143def047b08f42e4066af6ae91335fa77491723cfe09db",
    "counts": {
     "requests": 20,
     "early": 0
@@ -60,10 +60,10 @@
   {
    "run": "no-screen",
    "command": "node test/measure/c01.ts no-screen, which runs test/backup-first.browser.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
+   "covers": "75898b48a929f4e16de82caff29cef89fbad6324d8c67a7809e68e39d0142053",
    "log": "test/logs/measure/01-no-screen.txt",
-   "sha256": "694eeedaa7c44a6311b91d36cbc2ddf03edab85f1e0f076e724e70362f4d569b",
+   "sha256": "5576d0f34f8f375eb35c4334df883a29aa8f512703e52b8d57b1ad9acf78f48a",
    "counts": {
     "starts": 1,
     "startedAnyway": 0
