@@ -217,7 +217,7 @@ test('3 busy exception (3.7): the device already holds the carried call (same id
   assert.deepEqual(await b.vault.forContract(A1).get('s1'), v(2));
 });
 
-test('3 busy (I42 ①): the device holds the carried id but another call (tx id, TTL, next state, start state) -> busy, nothing changed', async () => {
+test('3 busy (I42 ①): the device holds the carried id but another call (tx id, next state, start state) -> busy; I900: the same call with a later TTL is that call, and is waited for as long, nothing changed', async () => {
   const { net, a, b } = await pair();
   const p = await pendingCall(a, A1, 's1', v(2));
   const { file } = await backupOf(a, { keys: [S1] }); // s1 only, as above
@@ -229,7 +229,6 @@ test('3 busy (I42 ①): the device holds the carried id but another call (tx id,
   // the same id carrying another call: each field alone makes it another call
   const forged: Array<[string, (e: any) => void]> = [
     ['tx id', (e) => { e.txIds = ['ee' + e.txIds[0].slice(2)]; }],
-    ['TTL', (e) => { e.ttl = new Date(Date.parse(e.ttl) + 1000).toISOString(); }],
     ['next state', (e) => { e.nextPrivateState = v(3); e.nextHash = stateHash(v(3)); }],
     ['start state', (e) => { e.prevHash = stateHash(v(7)); }],
   ];
@@ -237,6 +236,12 @@ test('3 busy (I42 ①): the device holds the carried id but another call (tx id,
     const other = await forge(file, (q) => { change(q.journal[0]); });
     const rep = await row(b, other, { key: k, verdict: 'busy', changed: false });
     assert.match(rowOf(rep, k).detail, /another call under the carried call's id/, what);
+  }
+  // I900: an earlier TTL takes nothing back, a later one is learnt, and nothing else of the entry changes
+  const mine = async () => (await b.journal.list()).entries.find((e) => e.id === p.id)!, was = await mine(), ttl = Date.parse(was.ttl!);
+  for (const [by, want] of [[-1000, ttl], [60_000, ttl + 60_000]] as const) {
+    await doImport(cut as Device, await forge(file, (q) => { const e = q.journal[0] as any; e.ttl = new Date(ttl + by).toISOString(); })).catch(() => {});
+    assert.deepEqual(await mine(), { ...was, ttl: new Date(want).toISOString() }, String(by));
   }
   // the device's own entry is untouched and still settles as itself
   assert.deepEqual((await b.guard.pending()).entries.map((e) => [e.id, e.txIds, e.nextHash]), held.map((e) => [e.id, e.txIds, e.nextHash]));
