@@ -571,7 +571,7 @@ const out: string[] = [];
 const say = (s = '') => { out.push(s); console.log(s); };
 function git(...a: string[]) { return execFileSync('git', a, { cwd: PKG, encoding: 'utf8' }).trim(); }
 
-const COPIED = ['README.md', 'README.en.md', 'src', 'portable', 'vault', 'start', 'support', 'docs/status', ...readdirSync(join(PKG, 'docs')).filter((x) => x.endsWith('.md')).map((x) => `docs/${x}`)];
+const COPIED = ['README.md', 'README.en.md', 'src', 'portable', 'vault', 'start', 'support', 'docs/status', ...readdirSync(join(PKG, 'docs')).filter((x) => x.endsWith('.md')).map((x) => `docs/${x}`), 'bin', 'lab'];
 function makeCopy(): string {
   const dir = mkdtempSync(join(tmpdir(), 'call-guard-gaps-mutants-'));
   if (REF) execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['archive', '--format=tar', REF, '--', ...COPIED, 'test', 'package.json'], { cwd: PKG, maxBuffer: 1 << 30 }) });
