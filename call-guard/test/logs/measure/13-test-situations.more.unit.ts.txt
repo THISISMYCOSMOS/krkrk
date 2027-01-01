@@ -1,4 +1,4 @@
-### test/situations.more.unit.ts 2026-12-31T09:33:57.193Z commit 0511b6c 51 s exit 0
+### test/situations.more.unit.ts 2027-01-01T02:29:20.622Z commit f172990 28 s exit 0
 $ node test/situations.more.unit.ts
 ok [b.backup.cut-before] hits=1 says=(opened: checking) > file backup-made > (place: backup-ready)
 ok [b.backup.cut-after] hits=1 says=(opened: saved) > file backup-made > (place: backup-ready)
@@ -136,7 +136,7 @@ ok [b.first.w-gone] hits=1 says=joined
 ok [b.first.w-refuse] hits=1 says=joined
 ok [b.first.c-index] hits=1 says=network-down > joined
 ok [b.first.v-silent] hits=1 says=previous-call-open > (row: not-sent-yet) > cancelled > joined
-(node:12114) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(node:6388) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok [b.first.v-dust] hits=1 says=checking > checking > ok > joined
 ok [b.first.c-other] hits=1 says=(start: store-other-network) > joined

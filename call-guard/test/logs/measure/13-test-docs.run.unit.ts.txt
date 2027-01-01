@@ -1,9 +1,9 @@
-### test/docs.run.unit.ts 2026-12-31T09:22:27.262Z commit 0511b6c 49 s exit 0
+### test/docs.run.unit.ts 2027-01-01T02:20:10.574Z commit f172990 43 s exit 0
 $ node test/docs.run.unit.ts
 ok 4 short examples type-check with nothing but what the page names
 ok I653: START-DETAILS.md: the printed lines connect Lace under a UUID, and under mnLace
 ok I653: START-DETAILS.en.md: the printed lines connect Lace under a UUID, and under mnLace
-(node:3032) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(node:31907) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok docs/START.md and START.en.md, run as they stand: nothing here, "I am new", a press stopped for the backup, the button (code, question, file), the press goes; another device: file and code, and it goes on
 ok START: with news of a cut-off request the page reads the chain again before the button is back

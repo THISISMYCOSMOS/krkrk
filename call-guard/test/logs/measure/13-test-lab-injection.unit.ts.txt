@@ -1,4 +1,4 @@
-### test/lab/injection.unit.ts 2026-12-31T09:23:18.535Z commit 0511b6c 0 s exit 1 RED exit 1:  / Node.js v22.23.5
+### test/lab/injection.unit.ts 2027-01-01T02:20:54.651Z commit f172990 47 s exit 0
 $ node test/lab/injection.unit.ts
 ok A before-prove         reached; chain side: {"prove":0,"balance":0,"submit":0,"query":0,"accepted":0,"stored":false}
 ok A during-prove         reached; chain side: {"prove":1,"balance":0,"submit":0,"query":0,"accepted":0,"stored":false}
@@ -11,24 +11,65 @@ ok A indexer-cut          reached; chain side: {"prove":1,"balance":1,"submit":1
 ok A wallet-submit-error  reached; chain side: {"prove":1,"balance":1,"submit":1,"query":0,"accepted":1,"stored":false}
 ok A block: after the cut the store and the indexer of that device throw too
 ok A the point fires once per opened device (the next call goes through)
-(node:4055) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+(node:32581) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
 (Use `node --trace-warnings ...` to show where the warning was created)
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
-
-AssertionError [ERR_ASSERTION]: call-guard/cut-before-prove@block: point not reached (incomplete warm-up call failed: NotSentError: call-guard: transaction has no TTL, so a missing tx could never be dropped safely; not)
-
-null !== true
-
-    at file:///home/user/wt/gate/call-guard/test/lab/injection.unit.ts:99:18 {
-  generatedMessage: false,
-  code: 'ERR_ASSERTION',
-  actual: null,
-  expected: true,
-  operator: 'strictEqual',
-  diff: 'simple'
-}
-
-Node.js v22.23.5
+ok B call-guard/cut-before-prove@block            reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-during-prove@block            reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-before-submit@block           reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-after-submit@block            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-after-return@block            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-store@block            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-cleanup@block          reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/indexer-cut@block                 reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/wallet-submit-error@block         reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-prove@kill             reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-during-prove@kill             reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-before-submit@kill            reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-after-submit@kill             reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-after-return@kill             reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-store@kill             reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-cleanup@kill           reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/indexer-cut@kill                  reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/wallet-submit-error@kill          reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-prove@tab              reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-during-prove@tab              reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-before-submit@tab             reached, ok (chain 2 / device 2 / calls 3)
+ok B call-guard/cut-after-submit@tab              reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-after-return@tab              reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-store@tab              reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/cut-before-cleanup@tab            reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/indexer-cut@tab                   reached, ok (chain 3 / device 3 / calls 3)
+ok B call-guard/wallet-submit-error@tab           reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/cut-before-prove@block             reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-during-prove@block             reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-before-submit@block            reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-after-submit@block             reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-after-return@block             reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-store@block             reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-cleanup@block           reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/indexer-cut@block                  reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/wallet-submit-error@block          reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-prove@kill              reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-during-prove@kill              reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-before-submit@kill             reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-after-submit@kill              reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-after-return@kill              reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-store@kill              reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-cleanup@kill            reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/indexer-cut@kill                   reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/wallet-submit-error@kill           reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-prove@tab               reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-during-prove@tab               reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-before-submit@tab              reached, ok (chain 2 / device 2 / calls 3)
+ok B plain-sdk/cut-after-submit@tab               reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-after-return@tab               reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-store@tab               reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/cut-before-cleanup@tab             reached, ok (chain 3 / device 3 / calls 3)
+ok B plain-sdk/indexer-cut@tab                    reached, lost (chain 3 / device 2 / calls 3)
+ok B plain-sdk/wallet-submit-error@tab            reached, lost (chain 3 / device 2 / calls 3)
+ok C a subject that never reaches the points: all 9 cut cells unverified (never ok, not red, counted apart)
+ok C a call that reports ok without the proxy: not-run (red) — 3 ok calls but 0 submits through the proxy
+ok D timing: 60 s per call > the default 30 s settling window; the first 300 asks move chain time 1000 ms each, then it follows the wall clock
+ok D node lab/cli.ts lab started by itself: runs, exit 0
+lab injection: all 9 points reached at proxy level and in every cell (@block @kill @tab); unreached = unverified
 

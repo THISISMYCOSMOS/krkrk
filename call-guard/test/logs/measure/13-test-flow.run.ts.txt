@@ -1,4 +1,4 @@
-### test/flow.run.ts 2026-12-31T09:23:17.000Z commit 0511b6c 1 s exit 0
+### test/flow.run.ts 2027-01-01T02:20:53.662Z commit f172990 1 s exit 0
 $ node test/flow.run.ts
 ok  not sent twice, then stored: 3 sends, all through callTx
 ok  retry budget: maxRetries=2 -> 3 sends, then not-sent (intent kept)
@@ -40,7 +40,7 @@ ok  S8: refused, then retry(key): the guard finds the refused send landed (Refus
 ok  S8: refused, the watch saw it land -> resume(): the recorded refused entry stored -> done.refused-landed, 0 sends
 ok  RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call's marker is left alone
 ok  RC3 #1 with a real guard: refused after relaying, reconcile() settles it, resume() -> done; the next intent goes (2 on chain, 2 on the device, never a person)
-(node:3835) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+(node:32396) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok  I50 with a real guard and holdUntold: a cut-off intent that landed -> resume() done, acknowledged, the next same intent goes; the same request landed outside flow -> human, retry(key) sends
 ok  S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)

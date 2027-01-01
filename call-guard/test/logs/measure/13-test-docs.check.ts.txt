@@ -1,4 +1,4 @@
-### test/docs.check.ts 2026-12-31T09:21:58.700Z commit 0511b6c 1 s exit 0
+### test/docs.check.ts 2027-01-01T02:19:50.382Z commit f172990 1 s exit 0
 $ node test/docs.check.ts
-ok docs check: version 0.2.0 in package.json, package-lock.json, README.md, README.en.md; 477 links in 32 shipped docs; 81 advice codes in docs/REFERENCE.md and docs/REFERENCE.en.md; READMEs at most 200 lines with the same sections (1680 checks)
+ok docs check: version 0.2.0 in package.json, package-lock.json, README.md, README.en.md; 528 links in 32 shipped docs; 81 advice codes in docs/REFERENCE.md and docs/REFERENCE.en.md; READMEs at most 200 lines with the same sections (1808 checks)
 
