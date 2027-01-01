@@ -52,3 +52,10 @@
 | S6 | given.mutants | situations.unit b.call.p-spell |
 | S7 | given.mutants | situations.unit b.pay.p-spell |
 | S8 | given.mutants | situations.unit b.steps.p-spell |
+
+## 다음 판의 코드로 다시 (2027-01-01, 커밋 233e693)
+
+[GitHub에서 208묶음](https://github.com/thisismycosmos/krkrk/actions/runs/53125038238), 1,617가지 가운데 45개를 못 잡았어요. 새 규칙 I900–I904의 변이 LC1–LC11은 모두 잡혔어요.
+
+- 위의 43개 가운데 X60은 이제 잡혀요. 나머지 42개는 그대로예요. 이번 범위가 아니라서 고치지 않았어요.
+- 새로 적는 셋: P6과 X16은 무작위 시험이 잡는 것이라 돌릴 때마다 달라요(P6은 바로 앞 실행에서는 잡혔어요). ZD3은 제품이 아니라 시험의 심판을 망가뜨린 것이에요. 이야기 F48이 이제 그 길을 안 지나요.

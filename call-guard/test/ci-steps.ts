@@ -8,4 +8,4 @@ for (const s of steps) {
   const r = spawnSync(s, { shell: true, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, PATH: `node_modules/.bin:${process.env.PATH}` } }); process.stdout.write(`\n$ ${s}\n${r.stdout}${r.stderr}`);
   if (r.status !== 0) { red.push(s); const l = `${r.stdout}\n${r.stderr}`.split('\n').filter((x) => x.trim()), i = l.findIndex((x) => /^(FAIL|RED|not ok|WRONG)\b|Error|error TS/.test(x)); console.log(`::error title=${s.replace(/[,:]/g, ' ')}::${[...l.slice(Math.max(0, i), i + 6), ...l.slice(-3)].join(' | ').slice(0, 1500)}`); }
 }
-console.log(`::notice title=npm test::${steps.length - red.length} of ${steps.length} steps passed`); process.exit(red.length ? 1 : 0);
+console.log(`::notice title=npm test::${steps.length - red.length} of ${steps.length} steps passed`); process.exitCode = red.length ? 1 : 0;
