@@ -1,0 +1,22 @@
+### claims 2027-01-01T01:45:03.479Z commit d524c52 0 s exit 1 RED claims 117 mismatch 5 withoutLog 9 t3Missing 0 limitsWithoutTag 0
+$ node test/measure/claims.ts --list
+NOT IN THE LOG README.md:14 35 | docs/gate3/CRITERIA-V5-PROPOSAL.md
+NO LOG README.md:123  5 | - 백업 먼저는 가짜 체인에서 Chromium과 Firefox로 시험했어요. 실제 Lace 지갑과 로컬 devnet으로 새 기기에서 복구한 5번은 모두 되찾았어요
+NO LOG README.md:143  240 1 60 35 | | 실제 앱 네 개에 끼우고 일부러 끊음 (0.2.0, 로컬 체인) | 240회 중 틀림 1회(두 번 들어감. 앱이 "이미 했음" 표시를 잃고 다시 보냄, 한계 
+NO LOG README.md:144  40 | | 실제 Lace 2.5.3 (0.2.0, 로컬 체인) | 끊고 다시 여는 여덟 장면 40회에서 잃음·두 번 들어감·말 없이 멈춤 0. 두 탭에서 겹쳐 누르는 시
+NO LOG README.en.md:14  240 | **How far to trust it.** The goal is "the same protection as a well-written hand-made impl
+NO LOG README.en.md:143  240 | | Four real apps with call-guard added, cut on purpose (0.2.0, local chain) | 1 of 240 run
+NO LOG README.en.md:144  40 | | Real Lace 2.5.3 (0.2.0, local chain) | 40 rounds of eight scenes that cut and reopen: lo
+NO LOG docs/START.md:15  5 | - 첫 요청을 보내기 전에 **백업부터** 준비하게 해요. 기기를 잃어도 마지막 백업까지는 다른 기기에서 같은 계정으로 되찾아요. 되찾기는 가짜 체인과, 실제 L
+NO LOG docs/START.md:18  240 1 60 35 | 노리는 것은 직접 짜지 않고도 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘"이 아니고, "같은 만큼"도 아직 보이지 못했어요. 0.2.0도 이
+NO LOG docs/START.en.md:18  240 | The aim is the **same** protection as a well-written hand-made implementation, without wri
+NOT IN THE LOG docs/EVIDENCE.md:16 40 | test/logs/measure/06-lace.txt
+NOT IN THE LOG docs/EVIDENCE.md:19 30,000 1,200 | test/logs/measure/16-random.txt
+NOT IN THE LOG docs/EVIDENCE.en.md:16 40 | test/logs/measure/06-lace.txt
+claims 117 mismatch 5 withoutLog 9 t3Missing 0 limitsWithoutTag 0
+
+
+### docs.check 2027-01-01T01:45:03.620Z commit d524c52 1 s exit 0
+$ node test/docs.check.ts
+ok docs check: version 0.2.0 in package.json, package-lock.json, README.md, README.en.md; 528 links in 32 shipped docs; 81 advice codes in docs/REFERENCE.md and docs/REFERENCE.en.md; READMEs at most 200 lines with the same sections (1808 checks)
+

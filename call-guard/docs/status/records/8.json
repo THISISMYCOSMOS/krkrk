@@ -1,0 +1,28 @@
+{
+ "criterion": 8,
+ "runs": [
+  {
+   "run": "developers",
+   "command": "다섯 세션(AI), 7번의 앱 넷과 다른 앱 하나",
+   "commit": "d524c5236836a75ac23120cba1aacafe2e7c4d9e",
+   "covers": "a9e8b6eddcbe0eb80037bbf11014b6a6c84c9a6eaa4a53f3e1f7ef1fc4868921",
+   "log": "test/logs/measure/08.txt",
+   "sha256": "0f743fd5a226d9647a7f3818a3f4d3e5222b0df7992c4839300843169ab04dfd",
+   "counts": {
+    "developers": 5,
+    "alone": 5,
+    "inEvidence": 4,
+    "hiddenChecks": 3,
+    "passedAll": 4,
+    "medianMinutes": 10,
+    "internalImports": 0,
+    "stuckOpen": 0
+   },
+   "voids": 0,
+   "with": {
+    "diff": "177b822e2d79 603919bdfc2e 34cc529827b5 27843efd9b65"
+   },
+   "list": {}
+  }
+ ]
+}

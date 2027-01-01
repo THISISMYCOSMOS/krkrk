@@ -2,7 +2,7 @@
 
 > 한국어: [README.md](README.md)
 
-A part for midnight-js 6. When a contract call of a Midnight app is cut off half way, it still saves on the device what landed on the chain. You attach it to **an app built only by following the official guide**. One function starts it; your app makes a few parts of the page, such as the backup and restore buttons. There is no record yet of an app of another team that uses it.
+A part for midnight-js 6. When a contract call of a Midnight app is cut off half way, it asks the chain when the app opens again and saves on the device what landed. When it cannot tell yet it waits, and rarely a person has to decide. You attach it to **an app built only by following the official guide**. One function starts it; your app makes a few parts of the page, such as the backup and restore buttons. There is no record yet of an app of another team that uses it.
 
 **What goes wrong.** After a transaction was sent, the tab closes, the page reloads, the app crashes or the connection drops. Two things can then happen without any error.
 

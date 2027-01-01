@@ -1,0 +1,83 @@
+{
+ "criterion": 14,
+ "runs": [
+  {
+   "run": "user-approval",
+   "command": "사용자",
+   "commit": "d524c5236836a75ac23120cba1aacafe2e7c4d9e",
+   "covers": "36074eafb4f153d00e4de0390123cb9e21ef4ed03dfe4350025af23499cb8230",
+   "log": "test/logs/measure/14-user.txt",
+   "sha256": "dbb7e3517bc2794097d89f86f73d280b3ce7128d8bda21573b9c21f5af34cf15",
+   "counts": {},
+   "voids": 0,
+   "with": {
+    "where": "2026-12-30 00:40 KST 카드"
+   },
+   "list": {
+    "approved": [
+     "S34"
+    ]
+   }
+  },
+  {
+   "run": "refutation",
+   "command": "새 세션",
+   "commit": "d524c5236836a75ac23120cba1aacafe2e7c4d9e",
+   "covers": "36074eafb4f153d00e4de0390123cb9e21ef4ed03dfe4350025af23499cb8230",
+   "log": "test/logs/measure/14-refute.txt",
+   "sha256": "15b0d53aaaffd8d07b31a4fa12273e39f0b403bc9da31b4c018be92d001eb27b",
+   "counts": {},
+   "voids": 0,
+   "with": {
+    "where": "test/logs/measure/14-refute.txt"
+   },
+   "list": {
+    "upheld": [
+     "P1",
+     "P4",
+     "P5",
+     "P10",
+     "P13",
+     "P17",
+     "P18",
+     "P19",
+     "P20",
+     "P24",
+     "P26",
+     "P29",
+     "P31",
+     "P32",
+     "P36"
+    ]
+   }
+  },
+  {
+   "run": "finder:app",
+   "command": "남의 앱에서 출발한 새 세션",
+   "commit": "d524c5236836a75ac23120cba1aacafe2e7c4d9e",
+   "covers": "40da92683d8445756509a2187acaf4b67daef0650bcace9c0f3442e18397679a",
+   "log": "test/logs/measure/14-app.txt",
+   "sha256": "38094bbc9ccdbce0270596d1d0b5afea6dfad5bea9f4da3e9d90f0f5e66737e4",
+   "counts": {
+    "open": 1
+   },
+   "voids": 0,
+   "with": {},
+   "list": {}
+  },
+  {
+   "run": "finder:sdk",
+   "command": "지갑과 SDK에서 출발한 새 세션",
+   "commit": "d524c5236836a75ac23120cba1aacafe2e7c4d9e",
+   "covers": "40da92683d8445756509a2187acaf4b67daef0650bcace9c0f3442e18397679a",
+   "log": "test/logs/measure/14-sdk.txt",
+   "sha256": "94b6c4ae1e6135844ab78171f02b9099eb4268a2933e347415889fe2ebecab3b",
+   "counts": {
+    "open": 3
+   },
+   "voids": 0,
+   "with": {},
+   "list": {}
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "criterion": 6,
+ "runs": [
+  {
+   "run": "lace",
+   "command": "node test/measure/c06.ts lace, which runs test/lace/real/eight.cjs",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "b9cdf108391cda41b058d50422815a3c530d14c4acf5938944ff09ab2c353b3e",
+   "log": "test/logs/measure/06-lace.txt",
+   "sha256": "bd0b8d96a7fcfdc29a21351a36403e5509b02da9e1209df0b24cf6099a0867ee",
+   "counts": {
+    "scenes": 8,
+    "perScene": 5,
+    "rounds": 40,
+    "lost": 0,
+    "twice": 0,
+    "silent": 0,
+    "falseRefusal": 0
+   },
+   "voids": 0,
+   "with": {
+    "note": "added up from the eight rows of 06-lace.jsonl after the run"
+   }
+  }
+ ]
+}
