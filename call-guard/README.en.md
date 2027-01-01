@@ -140,7 +140,7 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 | Question | Result |
 |---|---|
 | Does the problem happen when calls are cut on purpose? (without call-guard, 4 public apps, local chain) | 126 of 240 cut runs of the apps as they are went wrong. In 102 of them something landed twice. A program pressed, playing a person who presses again soon when no result shows. It does not say how often real people meet this. Of the 102 only the total is kept ([record](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/COMPLETION-CRITERIA-V2.md), Korean) |
-| Four real apps with call-guard added, cut on purpose (0.2.0, local chain) | 1 of 240 runs wrong (landed twice: the app lost its own "already done" mark and sent again, limit 38). The apps as they were: 35 of 60. AI developers added it |
+| Four real apps with call-guard added, cut on purpose (0.2.1, local chain) | 0 of 240 runs wrong. The apps as they were: 36 of 60. With 0.2.0, 1 run landed twice; that was fixed and the same plan was run again. AI developers added it |
 | Real Lace 2.5.3 (0.2.0, local chain) | 40 rounds of eight scenes that cut and reopen: lost, landed twice, stopped without a word: 0. The test with presses in two tabs at once did not pass (limit 39) |
 | Start path, local chain, Node (rc3 candidate) | 5 of 5 cut calls saved, in the same acceptance round |
 | The same request after a reload, a locked wallet (rc3 candidate, local chain, Node, test wallet) | 0 unwanted double landings in 35 runs. Run by the people who wrote the fix |

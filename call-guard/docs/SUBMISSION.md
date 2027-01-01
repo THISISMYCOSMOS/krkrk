@@ -53,7 +53,7 @@ midnight-js 6의 호출 한 번을 감싸요. 증명 **전에** 바뀔 비공개
 - **0.1.1-rc3 후보 합격 시험 2회차:** 표 전체는 통과하지 못했어요([ACCEPTANCE-RC3-R2.md](gate3/ACCEPTANCE-RC3-R2.md)).
 - **실제 Lace 2.5.3(call-guard 없이):** 한 번 낸 거래를 보낸 뒤 `Rejected`로 답한 적은 없었고, 같은 바이트를 다시 내면 6/6이 `Rejected`였는데 거래는 모두 들어갔어요.
 
-- **0.2.0을 실제 앱 네 개에 끼우고 끊은 시험:** 240회 중 틀림 1회(두 번 들어감), 그대로 쓴 60회는 35회예요. 기준은 0이라 미통과예요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md)).
+- **실제 앱 네 개에 끼우고 끊은 시험:** 0.2.1은 240회 중 틀림 0회, 그대로 쓴 60회는 36회예요. 0.2.0은 1회가 두 번 들어갔고, 고친 뒤 같은 계획으로 다시 쟀어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md)).
 
 ### 완료 기준
 1판(사용자 승인 전 초안) 기준의 과거 보고: **27개 중 27개 통과**(0.1.0, 열린 것 0개). 2판 기준은 [docs/COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md)이고 아직 판정 전이에요: [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md), 기준 정의 [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).
@@ -114,7 +114,7 @@ The numbers above are the 0.1.0 record. Later results, in short; details are in 
 - **0.1.1-rc3 candidate, acceptance round 2:** did not pass as a whole ([ACCEPTANCE-RC3-R2.md](gate3/ACCEPTANCE-RC3-R2.md), Korean).
 - **Real Lace 2.5.3 (without call-guard):** a single submit never answered `Rejected` after sending; submitting the same bytes again was `Rejected` 6/6 although every transaction landed.
 
-- **0.2.0 added to four real apps and cut on purpose:** 1 of 240 runs wrong (landed twice); the apps as they were, 35 of 60. The bar was 0, so it is not met ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md), Korean).
+- **Added to four real apps and cut on purpose:** with 0.2.1, 0 of 240 runs wrong; the apps as they were, 36 of 60. With 0.2.0, 1 run landed twice; it was fixed and the same plan was run again ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md), Korean).
 
 ### Completion criteria
 Past report against the first-edition criteria (a draft not yet approved by the user): **27 of 27 pass** (0.1.0, 0 open). The second-edition criteria are in [docs/COMPLETION-CRITERIA-V2.md](COMPLETION-CRITERIA-V2.md) and have not been judged yet: [docs/CRITERIA-EVIDENCE.md](CRITERIA-EVIDENCE.md); definitions in [docs/COMPLETION-CRITERIA.md](COMPLETION-CRITERIA.md).

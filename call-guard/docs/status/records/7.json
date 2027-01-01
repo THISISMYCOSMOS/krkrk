@@ -4,61 +4,61 @@
   {
    "run": "guarded",
    "command": "node test/measure/c07.ts guarded, which runs test/measure/evidence.ts",
-   "commit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
-   "covers": "387849d12dfc9a17f88eec71cb49a8f2a3f6a7c50e2a00688ac9e3c634a4edae",
+   "commit": "4eb2bb6778f3810c1ead212de0718d481c6adfe9",
+   "covers": "e147b774eff34c1b859939a76fcac0b70b17fa6521964a6ceaed92988efc9045",
    "log": "test/logs/measure/07-guarded.txt",
-   "sha256": "823d4fcb9e5cf684ef65ff6013a0a85301e337be1ba41e4c761622eb13ebd759",
+   "sha256": "b27e6e1f8f088007c559d7dbb58c6efeec6b531a68ecb6049640f590b2abaa55",
    "counts": {
     "runs": 240,
     "apps": 4,
     "cuts": 6,
     "perCell": 10,
-    "wrong": 1,
+    "wrong": 0,
     "lost": 0,
-    "double": 1,
+    "double": 0,
     "stuck": 0,
     "incomplete": 0,
     "incompletePct": 0,
-    "wrongPct": 0.4166666666666667,
+    "wrongPct": 0,
     "offPlan": 0
    },
    "voids": 0,
    "with": {
-    "planCommit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
-    "seal": "c13d5215cb58b366c2743b27c47e1347be4e015283456a3ee0f3d6ce8e6054d4",
+    "planCommit": "4eb2bb6778f3810c1ead212de0718d481c6adfe9",
+    "seal": "8965dba71ba7e81aca5b66deae4ec72ebefa919aa037b4510e48820a85915a9c",
     "diff": "177b822e2d79 603919bdfc2e 34cc529827b5 27843efd9b65",
-    "tgz": "d65a50e9e083b48cd27fd6ae1cab2747726602459851048683c813c05596f661",
-    "raw": "8c893e6ebed73f2a309c97c32fb2cccb247a37c8888ee9edb8e16495e41b5f37"
+    "tgz": "2f94b20a172a981cf8717ee1da6c8b0fcf4fda606237b497a8719c65bd1c1207",
+    "raw": "d6155f97d5ec4093b1aec01bdc022da591f657107d94c8b2d480abf72229b325"
    }
   },
   {
    "run": "plain",
    "command": "node test/measure/c07.ts plain, which runs test/measure/evidence.ts",
-   "commit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
-   "covers": "387849d12dfc9a17f88eec71cb49a8f2a3f6a7c50e2a00688ac9e3c634a4edae",
+   "commit": "4eb2bb6778f3810c1ead212de0718d481c6adfe9",
+   "covers": "e147b774eff34c1b859939a76fcac0b70b17fa6521964a6ceaed92988efc9045",
    "log": "test/logs/measure/07-plain.txt",
-   "sha256": "7d0f3fcd853129784727f2d100f9a3f4b8bae59c807607ba40c8d73caed0e31f",
+   "sha256": "ec1ef21c45be769ac5052e8f1ca1eaf50c3fa90b758eace3c3823403f7326d0c",
    "counts": {
     "runs": 60,
     "apps": 4,
     "cuts": 6,
     "perCell": 2,
-    "wrong": 35,
-    "lost": 25,
+    "wrong": 36,
+    "lost": 26,
     "double": 30,
     "stuck": 0,
     "incomplete": 0,
     "incompletePct": 0,
-    "wrongPct": 58.333333333333336,
+    "wrongPct": 60,
     "offPlan": 0
    },
    "voids": 0,
    "with": {
-    "planCommit": "bdef8b647ee5dc1e5fbfaf54f52fa25ca9fff7b1",
-    "seal": "c13d5215cb58b366c2743b27c47e1347be4e015283456a3ee0f3d6ce8e6054d4",
+    "planCommit": "4eb2bb6778f3810c1ead212de0718d481c6adfe9",
+    "seal": "8965dba71ba7e81aca5b66deae4ec72ebefa919aa037b4510e48820a85915a9c",
     "diff": "177b822e2d79 603919bdfc2e 34cc529827b5 27843efd9b65",
-    "tgz": "d65a50e9e083b48cd27fd6ae1cab2747726602459851048683c813c05596f661",
-    "raw": "8c893e6ebed73f2a309c97c32fb2cccb247a37c8888ee9edb8e16495e41b5f37"
+    "tgz": "2f94b20a172a981cf8717ee1da6c8b0fcf4fda606237b497a8719c65bd1c1207",
+    "raw": "d6155f97d5ec4093b1aec01bdc022da591f657107d94c8b2d480abf72229b325"
    }
   }
  ]
