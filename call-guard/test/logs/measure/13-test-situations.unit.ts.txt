@@ -1,4 +1,4 @@
-### test/situations.unit.ts b.call b.plain b.batch b.docs 2026-12-31T09:51:34.770Z commit 0511b6c 42 s exit 0
+### test/situations.unit.ts b.call b.plain b.batch b.docs 2027-01-01T02:44:42.704Z commit f172990 45 s exit 0
 $ node test/situations.unit.ts b.call b.plain b.batch b.docs
 ok [b.call.cut-before] hits=1 says=(opened: checking) > already-done saved
 ok [b.call.cut-after] hits=1 says=(opened: saved) > already-done saved
@@ -133,7 +133,7 @@ ok [b.plain.a-nfc] hits=3 says=(opened: saved) > already-done saved
 situations b: 130 cells, 130 ok, 0 red
 
 
-### test/situations.unit.ts !b.call !b.plain !b.batch !b.docs 2026-12-31T09:52:17.193Z commit 0511b6c 190 s exit 0
+### test/situations.unit.ts !b.call !b.plain !b.batch !b.docs 2027-01-01T02:45:28.089Z commit f172990 208 s exit 0
 $ node test/situations.unit.ts !b.call !b.plain !b.batch !b.docs
 ok [b.deploy.cut-before] hits=1 says=(opened: checking) > already-done deployed
 ok [b.deploy.cut-after] hits=1 says=(opened: deployed) > already-done deployed

@@ -2,23 +2,6 @@
  "criterion": 9,
  "runs": [
   {
-   "run": "numbers",
-   "command": "node test/measure/c09.ts numbers, which runs test/measure/claims.ts test/docs.check.ts",
-   "commit": "d524c5236836a75ac23120cba1aacafe2e7c4d9e",
-   "covers": "94bc4e24548b8c2cfa1cb7ebc06635fb2927d7c8b450f4069f7669859333a777",
-   "log": "test/logs/measure/09-numbers.txt",
-   "sha256": "225cbaaee9fea6890c0350cfcee044d8fb08d53f3ef24e695346675524b59dac",
-   "counts": {
-    "claims": 117,
-    "mismatch": 5,
-    "withoutLog": 9,
-    "t3Missing": 0,
-    "limitsWithoutTag": 0
-   },
-   "voids": 0,
-   "with": {}
-  },
-  {
    "run": "reader",
    "command": "문서만 받은 새 세션",
    "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
@@ -32,6 +15,23 @@
    "voids": 0,
    "with": {},
    "list": {}
+  },
+  {
+   "run": "numbers",
+   "command": "node test/measure/c09.ts numbers, which runs test/measure/claims.ts test/docs.check.ts",
+   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
+   "covers": "10b37ae22608a3afeb9e3d12bdf407d6b3b9b7b26500ebecc4c9f33bfeaa66fc",
+   "log": "test/logs/measure/09-numbers.txt",
+   "sha256": "742bc82f7befd830bb52d77c407d9ffc013c2789f3d793e4db698cac07df4cdb",
+   "counts": {
+    "claims": 117,
+    "mismatch": 0,
+    "withoutLog": 0,
+    "t3Missing": 0,
+    "limitsWithoutTag": 0
+   },
+   "voids": 0,
+   "with": {}
   }
  ]
 }

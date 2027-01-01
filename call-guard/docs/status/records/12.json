@@ -17,6 +17,21 @@
    "with": {
     "tgz": "dec253efa1e6634672f6cb44f792219612aae0efbd45f73358c9629118d0045d"
    }
+  },
+  {
+   "run": "upgrade",
+   "command": "node test/measure/c12.ts upgrade, which runs test/measure/upgrade.ts test/measure/older.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "5f44c6b7ef055f8953fb24946677bd19d010467152f84fab9222f40be94d5fc3",
+   "log": "test/logs/measure/12-upgrade.txt",
+   "sha256": "5c25c8de73feed71792265df1c87d1c1adc3bd80e4dc443fd4d9df6f5378e322",
+   "counts": {
+    "rows": 17,
+    "perRow": 10,
+    "wrong": 10
+   },
+   "voids": 0,
+   "with": {}
   }
  ]
 }

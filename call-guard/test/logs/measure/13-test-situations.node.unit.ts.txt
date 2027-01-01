@@ -1,4 +1,4 @@
-### test/situations.node.unit.ts n.call n.plain n.batch 2026-12-31T09:34:48.408Z commit 0511b6c 126 s exit 0
+### test/situations.node.unit.ts n.call n.plain n.batch 2027-01-01T02:29:49.388Z commit f172990 79 s exit 0
 $ node test/situations.node.unit.ts n.call n.plain n.batch
 ok [n.call.cut-before] hits=1 says=(opened: checking) > already-done saved
 ok [n.call.cut-after] hits=1 says=(opened: saved) > already-done saved
@@ -102,7 +102,7 @@ ok [n.batch.a-nfc] hits=1 says=(opened: saved) > already-done saved
 situations n: 99 cells, 99 ok, 0 red
 
 
-### test/situations.node.unit.ts n.docs n.deploy n.pay 2026-12-31T09:36:54.863Z commit 0511b6c 149 s exit 0
+### test/situations.node.unit.ts n.docs n.deploy n.pay 2027-01-01T02:31:08.804Z commit f172990 118 s exit 0
 $ node test/situations.node.unit.ts n.docs n.deploy n.pay
 ok [n.deploy.cut-before] hits=1 says=(opened: checking) > already-done deployed
 ok [n.deploy.cut-after] hits=1 says=(opened: deployed) > already-done deployed
@@ -205,7 +205,7 @@ ok [n.docs.a-nfc] hits=1 says=(opened: saved) > (told: saved)
 situations n: 98 cells, 98 ok, 0 red
 
 
-### test/situations.node.unit.ts n.key n.steps 2026-12-31T09:39:23.689Z commit 0511b6c 511 s exit 0
+### test/situations.node.unit.ts n.key n.steps 2027-01-01T02:33:07.151Z commit f172990 449 s exit 0
 $ node test/situations.node.unit.ts n.key n.steps
 ok [n.key.cut-before] hits=1 says=(opened: authority-checking) > ok
 ok [n.key.cut-after] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
@@ -276,7 +276,7 @@ ok [n.steps.a-nfc] hits=1 says=(opened: steps-left) > ok
 situations n: 66 cells, 66 ok, 0 red
 
 
-### test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps 2026-12-31T09:47:54.449Z commit 0511b6c 103 s exit 0
+### test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps 2027-01-01T02:40:36.377Z commit f172990 138 s exit 0
 $ node test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps
 ok [n.backup.cut-before] hits=1 says=(opened: checking) > file backup-made > (place: backup-ready)
 ok [n.backup.cut-after] hits=1 says=(opened: saved) > file backup-made > (place: backup-ready)

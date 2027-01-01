@@ -1,0 +1,21 @@
+{
+ "criterion": 11,
+ "runs": [
+  {
+   "run": "long-properties",
+   "command": "node test/measure/c11.ts long-properties, which runs test/invariants.prop.ts test/vault.prop.ts test/deploy.prop.ts test/twice.prop.ts test/start.backup.prop.ts test/backup-two.prop.ts test/folder.prop.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "aef468743e831826de3e2b8d70b7347d6364c56d97f284de6283ca777cd81e38",
+   "log": "test/logs/measure/11-long-properties.txt",
+   "sha256": "f8296fbbf8162f6e237f804c33726280ac1f74151d44ab5f65a7ec704d982822",
+   "counts": {
+    "stories": 14000,
+    "failed": 2
+   },
+   "voids": 0,
+   "with": {
+    "seeds": "invariants.prop.ts 74987239, vault.prop.ts 93220497, deploy.prop.ts 61254737, twice.prop.ts 6531019, start.backup.prop.ts 82783086, backup-two.prop.ts 209718141, folder.prop.ts 164697378"
+   }
+  }
+ ]
+}

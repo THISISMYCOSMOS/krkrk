@@ -1,4 +1,4 @@
-### test/told.unit.ts 2026-12-31T09:55:37.120Z commit 0511b6c 1 s exit 0
+### test/told.unit.ts 2027-01-01T02:49:08.489Z commit f172990 1 s exit 0
 $ node test/told.unit.ts
 ok I50 fingerprint: 729 pairs of arguments told apart, key order and Buffer do not matter, what cannot be compared is "not known"; a new key per entry
 ok I50 the arguments are nowhere; the fingerprint is only in the journal entry (not in events, errors, results or pending())
