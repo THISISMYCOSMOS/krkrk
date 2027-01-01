@@ -1,0 +1,18 @@
+### has DUST 2026-12-31T23:54:10.218Z commit d70f583 289 s exit 1 RED #4 cold {"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","error":"PendingCallError: call-guard: the same request landed before and its priv
+$ node test/lace/real/start.cjs check 10
+  133.0s NOT OK #4 cold {"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","error":"PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50).","ms":103,"log":[{"t":2538,"kind":"press","n":0},{"t":2641,"kind":"end","n":0,"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","error":"PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50)."}]}
+  228.8s NOT OK #8 cold {"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","error":"PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50).","ms":122,"log":[{"t":2191,"kind":"press","n":0},{"t":2313,"kind":"end","n":0,"ok":false,"status":"already-done","code":"saved","sendAgain":false,"text":"The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","error":"PendingCallError: call-guard: the same request landed before and its private state is saved, and nobody was told until now; this call was not sent, so it is not done twice (I50)."}]}
+  288.3s check: 10 presses with DUST, 2 stopped wrongly; the three questions: median 26 ms, most 36 ms (60)
+
+
+### no proof server 2026-12-31T23:58:58.734Z commit d70f583 104 s exit 0
+$ node test/lace/real/start.cjs prover 10
+   35.4s The proof server cannot be reached, so this request was not sent. Please check that the proof server is running, then try again.
+  103.5s prover: 10 presses: 10 x network-down, the proof server named; press to sentence median 7257 ms, most 9637 ms; 0 proofs made, 0 wallet windows; DUST [balance, cap] 13969754927533194813741,1050000000000000000000000
+
+
+### no DUST 2027-01-01T00:00:42.329Z commit d70f583 36 s exit 0
+$ bash -c A=$(node test/lace/real/onboard.cjs contract | sed -n "s/^ADDRESS //p") && [ -n "$A" ] && JOIN=$A CDP=http://127.0.0.1:9336 node test/lace/real/start.cjs nodust 10
+    2.6s Your wallet says it has 0 DUST for the fee right now, so this request was not sent. If the wallet is still syncing, wait until it is done; otherwise start generating DUST from your NIGHT in the wallet, and let some build up. Then try again.
+    3.2s nodust: 10 presses: 10 x not-enough-funds; press to sentence median 46 ms, most 50 ms; 0 proofs made, 0 wallet windows; DUST [balance, cap] 0,0
+

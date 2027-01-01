@@ -11,7 +11,7 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 
 **What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. While it cannot tell yet, it waits; rarely it stops until a person decides. When someone is about to send the same request again on this device without knowing, it stops once and says so. There are cases it does not recognise ([Recognising the same request](#what-it-does-not-protect)).
 
-**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". Every version measured so far **failed** it (the last one was 0.1.1-rc5, [result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-R2.md), Korean). 0.2.0 has not been measured yet. State that was only on a lost device, with no backup, cannot be brought back. An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
+**How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". 0.2.0 missed one line of this test too, so it still **fails** ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-0.2.0.md), Korean): state that was only on a lost device, with no backup, cannot be brought back. Four real apps with 0.2.0 added, cut on purpose on a local chain: **1** of 240 runs went wrong (it landed twice). The same apps as they were: 35 of 60 ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md), Korean). An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
 
 **What it does not protect.** Another device, cleared browser data, and an app that overwrites its own saved state. More: [What it does not protect](#what-it-does-not-protect)
 
@@ -120,7 +120,7 @@ On the start path **the first request goes only once a backup is ready.** The pe
 - **What cannot be brought back:** what was never backed up, and what went without being in the backup: with a downloaded file, everything after it; with a store that was down, the requests that went as `behind`.
 - **A defect of this version:** a secret that the app itself stores with `cg.vault` is in no backup until the next request, and nothing says so. There is a function to call after storing it (limit 35).
 - **To have only a notice, as before,** write `backup: 'remind'`. With neither, it does not start and says `app-config`.
-- Backup first was tested on a fake chain, in Chromium and Firefox. Backup and restore also ran on a local devnet with a development version before the freeze (Node, test wallet). Not yet with a real wallet ([details](docs/START.en.md#backup)).
+- Backup first was tested on a fake chain, in Chromium and Firefox. With the real Lace wallet on a local devnet, all 5 restores on a new device brought the data back ([details](docs/START.en.md#backup)).
 <!-- /BACKUP-START-PATH -->
 
 ## What was checked, and what was not
@@ -140,13 +140,15 @@ Every test cuts calls on purpose. No real user is recorded as having lost state,
 | Question | Result |
 |---|---|
 | Does the problem happen when calls are cut on purpose? (without call-guard, 4 public apps, local chain) | 126 of 240 cut runs of the apps as they are went wrong. In 102 of them something landed twice. A program pressed, playing a person who presses again soon when no result shows. It does not say how often real people meet this. Of the 102 only the total is kept ([record](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/COMPLETION-CRITERIA-V2.md), Korean) |
+| Four real apps with call-guard added, cut on purpose (0.2.0, local chain) | 1 of 240 runs wrong (landed twice: the app lost its own "already done" mark and sent again, limit 38). The apps as they were: 35 of 60. AI developers added it |
+| Real Lace 2.5.3 (0.2.0, local chain) | 40 rounds of eight scenes that cut and reopen: lost, landed twice, stopped without a word: 0. The test with presses in two tabs at once did not pass (limit 39) |
 | Start path, local chain, Node (rc3 candidate) | 5 of 5 cut calls saved, in the same acceptance round |
 | The same request after a reload, a locked wallet (rc3 candidate, local chain, Node, test wallet) | 0 unwanted double landings in 35 runs. Run by the people who wrote the fix |
 | Public test network Preview (0.1.0-rc4, before the start path) | Of 12 cut runs, 10 saved and 2 dropped (their transactions never landed). 0 wrong saves |
 
 **Not done yet**
 
-- The test of "the same protection as a well-written hand-made implementation". We do not claim "better than hand-written".
+- "The same protection as a well-written hand-made implementation" is not shown yet (the test above failed). We do not claim "better than hand-written".
 - Running it with the real Lace wallet on Preview or mainnet (limit 2; on a local devnet it did run). Safari. On Firefox and WebKitGTK only some scenes ran, on a fake chain ([EVIDENCE](docs/EVIDENCE.en.md)).
 - Any record from real people using it.
 

@@ -8,7 +8,17 @@ Results against us are written down as they are. "Limit n" is the number in [LIM
 
 **The place of the final results:** [docs/status/RESULTS.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/RESULTS.md) (Korean). `node test/measure/results.ts` copies there what the completion criteria measured after the version was frozen, from the records. It is not edited by hand. A line that says "아직 안 쟀어요" (not measured yet) is something we do not know yet.
 
-What follows came from development builds of 0.2.0 before the freeze, and is measured again after it.
+Measured on the frozen 0.2.0 (commit 71edf8b):
+
+| What | Result | Log |
+|---|---|---|
+| Added to four real apps and cut on purpose, local devnet | **1** of 240 runs wrong (landed twice), 0 lost. The apps as they were: 35 of 60 wrong (25 lost, 30 landed twice). The bar was 0, so this is **not met** | `docs/gate3/E1-RESULT.md` |
+| Real Lace 2.5.3, eight scenes that cut and reopen, local devnet | 40 rounds: lost, landed twice, stopped without a word, refused wrongly: all 0 | `test/logs/measure/06-lace.txt` |
+| Real Lace, presses in two tabs at once | **Not met.** One side gets no answer and waits about 12 minutes. Lost and landed twice: 0 (limit 39) | `test/logs/measure/05-feature-wallet-window.txt` |
+| What the first backup adds (Chromium, without the proof) | Median 277 ms, 95% 324 ms (a store that takes 150 ms). With the CPU four times slower: 565 ms and 744 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
+| 30,000 random stories and 1,200 on Node, fake chain | 4 red: 1 real defect (limit 37), 1 known limit, 2 mistakes of the test. **Not met** | `test/logs/measure/16-random.txt` |
+
+What follows came from development builds of 0.2.0 before the freeze.
 
 | What | Result | Log |
 |---|---|---|
@@ -22,7 +32,7 @@ What follows came from development builds of 0.2.0 before the freeze, and is mea
 
 ## Evidence of the start path
 
-**The aim is "the same protection as a well-written hand-made implementation, without writing it". We cannot say it yet.** The test that measures it is T3, and every version so far **failed** it. 0.2.0 has not been measured. We do not claim "better than a hand-written implementation".
+**The aim is "the same protection as a well-written hand-made implementation, without writing it". We cannot say it yet.** The test that measures it is T3, and every version up to 0.2.0 **failed** it. We do not claim "better than a hand-written implementation".
 
 | Version | Result | Log |
 |---|---|---|
@@ -30,6 +40,7 @@ What follows came from development builds of 0.2.0 before the freeze, and is mea
 | 0.1.1-rc3, fake chain | Three cells failed. **Failed** | `docs/gate3/T3-RESULT-R2-LAB.md` |
 | 0.1.1-rc4 and rc5, fake chain | One cell: it asks for a person on a new device without a backup. **Failed** | `docs/gate3/T3-RESULT-R3-LAB.md`, `docs/gate3/T3-RESULT-R4-LAB.md` |
 | 0.1.1-rc5, local devnet | Lost or sent twice: 0 on both sides. In two cells the next call came more than 6 seconds later. **Failed** | `docs/gate3/T3-RESULT-R2.md` |
+| **0.2.0**, fake chain and local devnet | Four lines met, the time line too. The one cell is still there: it asks for a person on a new device without a backup. Lost or sent twice on the devnet: 0 of 105 on both sides. **The original line is not met** | `docs/gate3/T3-RESULT-0.2.0.md` |
 
 Why those were slow, and the times after the fix: [INVARIANTS](INVARIANTS.md) I160 and I170 (Korean).
 

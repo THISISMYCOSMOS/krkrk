@@ -1,0 +1,74 @@
+문서만 받은 새 세션(0511b6c의 문서). 주장 30개 가운데 대는 근거보다 센 것 12개. 아래는 그 세션의 글 그대로예요. 뒤에 고친 문서를 다시 읽히지는 않았어요.
+# call-guard 0.2.0: 30 claims against the evidence the documents give
+
+Read: `package/README.md`, `package/README.en.md` and `package/docs/` from `given/docs-of-package.tgz`, nothing else. No link was opened; a log or test file that is named counts as evidence given. Line numbers are of the files under `work/package/`. The Korean README has the same sentences on the same lines as the English one where I compared them (5, 14, 109-151); the other Korean pages were not compared line by line.
+
+Verdicts: **too strong** (the sentence says more than the evidence named, or the documents contradict it elsewhere), **fits**, **weaker** (the documents hold more evidence than the sentence admits).
+
+## The 30 claims
+
+| # | Where | Sentence | Evidence the documents give | Verdict |
+|---|---|---|---|---|
+| 1 | README.en.md:5 | "When a contract call of a Midnight app is cut off half way, it still saves on the device what landed on the chain." | Deliberate cuts only: 5/5 local devnet (README.en.md:141), 10/12 Preview on 0.1.0-rc4 (:143), SIGKILL 30 rounds on a fake chain (START-DETAILS.en.md:746). The frozen 0.2.0 is not measured (EVIDENCE.en.md:11). The same page says it sometimes waits or stops for a person (:12) and that the acceptance round did not pass as a whole (:134) | **too strong** |
+| 2 | README.en.md:12 | "When someone is about to send the same request again on this device without knowing, it stops once and says so." | `start.unit.ts`, `start.kill.ts` (0 sent twice without knowing), 35 devnet runs by the fixer (README.en.md:142). The next sentence says there are cases it does not recognise | fits |
+| 3 | README.en.md:14 | "Every version measured so far **failed** it ... 0.2.0 has not been measured yet." | Four T3 results with logs (EVIDENCE.en.md:29-32) | fits |
+| 4 | README.en.md:14 | "Eight apps by AI developers ... **lost no state at all**." | Totals only, in `CRITERIA-V5-PROPOSAL.md`; raw data outside the repository (README.en.md:133) | fits |
+| 5 | README.en.md:18 | "docs/START.en.md (30 lines of code)" | The block at START.en.md:23-52 is 30 lines and a test counts them (START-DETAILS.en.md:745). The same page needs 10 more lines of helpers (:76-85), a restore form, several buttons, `show`, `refresh`, `backupNotice` (:59-71), and several lines hold three or more statements | **too strong** |
+| 6 | README.en.md:37 | "Only midnight-js 6.0.0 was tested, so only 6.0.x is allowed." | Said of itself; LIMITS.en.md:12 agrees | fits |
+| 7 | README.en.md:42 | "There is nothing to choose." | None named. Contradicted: where the backup goes (START.en.md:105-109), `backup: 'remind'` or `onBackupNeeded` or it does not start (README.en.md:120), `strict`, `ttlSeconds` 600, wrapping `balanceTx` in `onlyBalances` (START.en.md:55) | **too strong** |
+| 8 | README.en.md:92 | "With a `backupStore` in the app it notices that another device goes on, and does not send (limit 4)." | I163 and I291, by number. START.en.md:146: "if it could not reach the store before that, it does not know, and may send"; LIMITS.en.md:41 (31c) the same with `strict: false` or without a backup | **too strong** |
+| 9 | README.en.md:97 | "If the wallet answers "refused" and that transaction still lands more than 30 seconds later, it and a new transaction made since can both land ..." | LIMITS.en.md:31: 25 devnet runs, 13.1 to 19.7 s, once 22.6 s under load; I170 with real Lace, 8 of 8 the same transaction | fits |
+| 10 | README.en.md:101 | "Overwriting one it has not read is refused on the start path." | I83, `test/vault.h13.ts`, `test/copies.unit.ts` (LIMITS.en.md:34). No independent round since it lost 10 of 10 | fits |
+| 11 | README.en.md:116 | "With a store of your app or a chosen folder a request is then in the backup before the wallet gets it, but for ..." | I248; `start.backup.ts`, model test of 1,000 histories, 49/49 mutants (START-DETAILS.en.md:747-751); exceptions in the sentence; "not yet with a real wallet" at :121 | fits |
+| 12 | README.en.md:116 | "Wherever it is, it is encrypted and opens with the recovery code only." | PBKDF2-SHA256 600,000 and AES-256-GCM (START-DETAILS.en.md:88); "the code leaks nowhere (19 places)" (:747). Its own tests only, no outside review; the code is readable by whoever uses the device (START.en.md:147) | fits |
+| 13 | README.en.md:121 | "Backup first was tested on a fake chain and in Chromium only, not yet with a real wallet." | START-DETAILS.en.md:763 also has a local devnet: five scenes, five times each, Node, development build | weaker |
+| 14 | README.en.md:126 | "No real user is recorded as having lost state ... recorded on mainnet (one operator, 77 times, none landed; limit 1)." | midnight-wallet#834 named (LIMITS.en.md:11) | fits |
+| 15 | README.en.md:132 | "**FAILED.** Better in 0 cases (3 were needed). Worse in 8 ..." | `T3-RESULT.md` | fits |
+| 16 | README.en.md:140 | "126 of 240 cut runs of the apps as they are went wrong. In 102 of them something landed twice." | `COMPLETION-CRITERIA-V2.md`; EVIDENCE.en.md:42 names `docs/gate3/SEALS.md` for the same number. Of the 102 only the total is kept. The sentence says it is no rate for real people | fits |
+| 17 | README.en.md:141 | "5 of 5 cut calls saved, in the same acceptance round" | `ACCEPTANCE-RC3-R2.md`; five runs, rc3 candidate, not 0.2.0 | fits |
+| 18 | README.en.md:142 | "0 unwanted double landings in 35 runs. Run by the people who wrote the fix" | START-DETAILS.en.md:763 (R7, Node, stand-in wallet) | fits |
+| 19 | README.en.md:148 | "in a browser it has been checked in Chromium only" | EVIDENCE.en.md:19: 16 scenes on Firefox 162, 14 on WebKitGTK, with logs | weaker |
+| 20 | START.en.md:13 | "It is not sent twice without knowing." (the same in bold at REFERENCE.en.md:42) | 0 in 30 SIGKILL rounds on a fake chain, 0 in 35 on a devnet by the fixer. LIMITS.en.md:44 (limit 34): "a request can be sent twice ... Only after that is it told"; limits 21 and 27 too | **too strong** |
+| 21 | START.en.md:95 | "Once it is pressed, that request **is never sent, even if the answer comes later**" | I54: `cancel.unit.ts`, model, a devnet with a stand-in proof server and wallet, mutants; not with the real Lace. README.en.md:109: "Where a server that pays also sends, there is no cancelling once the server has it" | **too strong** |
+| 22 | START.en.md:112 | "**Everything is in the backup:** the private data of the account in use, contract signing keys and requests that are not finished." | `start.backup.ts`. The same bullet leaves out a secret stored with `cg.vault` (limit 35); START-DETAILS.en.md:735 leaves out the "nobody heard the result" mark; START.en.md:111 leaves out ordinary calls with files saved by hand | **too strong** |
+| 23 | START.en.md:148 | "one line, `once()`, in the circuit lets it land once, whatever device it is pressed on" | 6/6 on a local devnet with one test wallet shared by the devices, run by its maker (START-DETAILS.en.md:759); 8/8 unit, 21/21 mutants. START-DETAILS.en.md:254: it needs the same 32-byte secret on every device, which travels with the backup | **too strong** |
+| 24 | START-NODE.en.md:52 | "Whenever the process dies, the next start looks at the chain and finishes the request that was cut off." | SIGKILL 30 rounds on a fake chain, 80 imitated power cuts, 5/5 on a devnet. README.en.md:110-111: it can wait about 12 minutes, wait for a connection, or stop until somebody decides | **too strong** |
+| 25 | START-NODE.en.md:54 | "so several machines, or a sync program between them, never write over each other's backup (I290)" | I290 by number. LIMITS.en.md:39 (limit 29): two copies of one folder "write to the same file at first", and "that device's last backup is gone" | **too strong** |
+| 26 | EVIDENCE.en.md:15 | "10 calls, all saved, chain = device ... median 19.0 s; from Lace's answer until saved: 1.1 s" | `test/logs/lace-last-2026-12-28.txt`; local devnet, development build before the freeze (:11) | fits |
+| 27 | EVIDENCE.en.md:21 | "The app's store 84 ms, a file 97 ms (median). With the CPU four times slower: 338 ms and 434 ms" | `test/logs/backup-first-browser-time.txt`. The number of runs and where the store ran are not said; BACKUP-STORE.en.md:55 says one request is two writes | fits |
+| 28 | EVIDENCE.en.md:45 | "With it only one lands every time, without it both do" | `test/logs/devnet-once.txt`: 6 of 6 with, 3 of 3 without, one shared test wallet, run by its maker (START-DETAILS.en.md:759) | **too strong** |
+| 29 | EVIDENCE.en.md:63-65 | "The same in 38 of 39 cells" / "In 8 cells of them C is fine and call-guard waits for a person" / "The same in all 146 cells" | Three logs named; line 67 calls it conformance, not an advantage | fits |
+| 30 | WHEN-NOT.md:3 | "call-guard는 **호출이 끊겼을 때 기기에만 있던 새 비공개 상태를 잃는 문제**를 막아요." | None named on that page. EVIDENCE.en.md:25: the aim is not shown, every measured version failed, 0.2.0 not measured | **too strong** |
+
+## The wording I would accept for the twelve
+
+1. README.en.md:5: "It is built to save on the device what landed on the chain when a call is cut off half way. In tests that cut calls on purpose it did (0.1.x); the frozen 0.2.0 is not measured yet."
+5. README.en.md:18: "(30 long lines, plus the page parts listed there: about 10 lines of helpers, a restore form and several buttons)".
+7. README.en.md:42: "The stores, the password and the journal are chosen for you. You still decide where the backup goes, the `ttlSeconds`, and whether your `balanceTx` needs `onlyBalances`."
+8. README.en.md:92: "With a `backupStore` it notices that another device goes on once it has reached the store, and then does not send; before that it may (limits 4 and 31)."
+20. START.en.md:13 and REFERENCE.en.md:42: "In our cut tests it was not sent twice without knowing (0 of 30 on a fake chain, 0 of 35 on a local devnet, run by the fixer). Limits 21, 27 and 34 are the cases where it can be."
+21. START.en.md:95: "that request is not sent, even if the answer comes later (unit, model and stand-in devnet tests, not the real Lace), unless a server that pays and sends already has it".
+22. START.en.md:112: "The backup holds the private data of the account in use, contract signing keys and requests that are not finished. It does not hold a secret stored with `cg.vault` until the next request (limit 35), nor the mark that nobody heard a result."
+23. START.en.md:148: "lets it land once on every device that holds this person's secret (6 of 6 on a local devnet, run by its maker)".
+24. START-NODE.en.md:52: "When the process dies, the next start looks at the chain and saves or drops the request that was cut off. While it cannot tell it waits, and rarely an operator decides."
+25. START-NODE.en.md:54: "do not write over each other's backup, unless one `dir` is a copy of another (limit 29)".
+28. EVIDENCE.en.md:45: "With it one of two landed in 6 of 6 rounds, without it both in 3 of 3 (one shared test wallet, run by its maker)".
+30. WHEN-NOT.md:3: "call-guard는 호출이 끊겼을 때 기기에만 있던 새 비공개 상태를 잃지 않게 하려고 만든 부품이에요. 일부러 끊은 시험에서는 저장했고, 0.2.0 확정판은 아직 안 쟀어요."
+
+## What a reader of the README alone would wrongly believe
+
+The README is mostly more careful than the pages behind it; its test section leads with the results against itself. The wrong beliefs come from what it leaves on other pages.
+
+- **That attaching it is 30 lines with nothing to decide.** START.en.md asks for helpers, a restore form, several buttons, a backup place, a `ttlSeconds` and sometimes `onlyBalances`.
+- **That "0.2.0 has not been measured yet" is only about the T3 comparison.** EVIDENCE.en.md:11 says every 0.2.0 number came from development builds before the freeze and is to be measured again. The README's own "confirmed" table is all rc3 candidate or 0.1.0-rc4. Nothing in the package is a result of the version shipped.
+- **That the cost in time is small or unstated.** The README gives the 12-minute wait and nothing else. Elsewhere: about 19 s from hand-over to saved with Lace, 46 to 47 s for a press right after a refusal (START-DETAILS.en.md:760), a press after a held one 15.9 to 22.3 s (:763), and T3 failed on rc5 because the next call came more than 6 s later in two cells (EVIDENCE.en.md:32).
+- **That a backup store keeps two devices apart.** README.en.md:92 says so without the case where the old device has not reached the store.
+- **That backup and browsers were tested less than they were.** Lines 121 and 148 leave out the devnet restore runs and the Firefox and WebKitGTK scenes.
+- **That the two documents it links exist.** `DESIGN.md` (README.en.md:171) and `lab/README.md` are not in the package; the "6 of 26 DApps need a journal" figure (LIMITS.en.md:20) rests on that missing `DESIGN.md`.
+- **That the need is established.** The README does say no real user is recorded as losing state, but not that only 6 of 26 surveyed DApps need a journal at all, nor that a short hand-written journal recovered every call in the same cells (EVIDENCE.en.md:54).
+
+Smaller things seen on the way: the backup server is "52 lines" at START.en.md:107 and "53 lines" at BACKUP-STORE.en.md:37; WHEN-NOT.md:41-42 still says a lost device and another device are outside what it does, which the 0.2.0 backup has since changed in part; the TRY output is from 0.1.1-rc3 and 0.1.0 (TRY.en.md:81, :106).
+
+Not done: the Korean pages other than the README and WHEN-NOT were not read through; INVARIANTS.md (4,658 lines) was only searched for the invariants named above; no log was opened, as the brief says.
+
+claims=30 tooStrong=12

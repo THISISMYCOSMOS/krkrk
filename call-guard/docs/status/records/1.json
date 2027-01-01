@@ -1,0 +1,75 @@
+{
+ "criterion": 1,
+ "runs": [
+  {
+   "run": "store",
+   "command": "node test/measure/c01.ts store, which runs test/backup-first.browser.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "log": "test/logs/measure/01-store.txt",
+   "sha256": "0b97ba61c12ba5aaf548fb0415870457058d62b560b333224a371703aeab1c8c",
+   "counts": {
+    "requests": 40,
+    "firstCalls": 20,
+    "firstDeploys": 20,
+    "killed": 20,
+    "early": 0,
+    "restored": 40
+   },
+   "voids": 0,
+   "with": {
+    "browser": "chromium-1243"
+   }
+  },
+  {
+   "run": "file",
+   "command": "node test/measure/c01.ts file, which runs test/backup-first.browser.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "log": "test/logs/measure/01-file.txt",
+   "sha256": "5a496df2094807ad6d45f6937219c24b08d79bd59b3e93a04231ea5b96ce360c",
+   "counts": {
+    "requests": 40,
+    "firstCalls": 20,
+    "firstDeploys": 20,
+    "killed": 20,
+    "early": 0,
+    "restored": 40
+   },
+   "voids": 0,
+   "with": {
+    "browser": "chromium-1243"
+   }
+  },
+  {
+   "run": "by-hand",
+   "command": "node test/measure/c01.ts by-hand, which runs test/backup-first.browser.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "log": "test/logs/measure/01-by-hand.txt",
+   "sha256": "bcf888b2f5138b5dd72f7cf2e70f78770e7df4e114744487568d98bca4515e40",
+   "counts": {
+    "requests": 20,
+    "early": 0
+   },
+   "voids": 0,
+   "with": {
+    "browser": "chromium-1243"
+   }
+  },
+  {
+   "run": "no-screen",
+   "command": "node test/measure/c01.ts no-screen, which runs test/backup-first.browser.ts",
+   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
+   "covers": "88460236af682db09958cac2730ccc6017e65f6fc9b3b31e5fbb957b13bc8076",
+   "log": "test/logs/measure/01-no-screen.txt",
+   "sha256": "694eeedaa7c44a6311b91d36cbc2ddf03edab85f1e0f076e724e70362f4d569b",
+   "counts": {
+    "starts": 1,
+    "startedAnyway": 0
+   },
+   "voids": 0,
+   "with": {}
+  }
+ ]
+}

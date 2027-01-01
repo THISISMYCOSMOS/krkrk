@@ -1,0 +1,28 @@
+{
+ "criterion": 4,
+ "runs": [
+  {
+   "run": "t3-time",
+   "command": "node test/measure/c04.ts t3-time, which runs test/measure/t3-devnet.ts test/measure/t3-lines.ts test/measure/t3-steps.ts",
+   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
+   "covers": "4b524fa81447880e34584becdc164dd1bb930801bae14cb680202c25d67b16de",
+   "log": "test/logs/measure/04-t3-time.txt",
+   "sha256": "1ff470c6a69091753170a9045ce22537d7ef3b81d9a340589548fc41ea4d62e2",
+   "counts": {
+    "lines": 210,
+    "warmupVoids": 0,
+    "wrongRuns": 0,
+    "perCell": 5,
+    "refuseOverMs": -19301,
+    "importOverMs": -112,
+    "otherCells": 19,
+    "newlyOver": 0,
+    "causesWritten": 2
+   },
+   "voids": 0,
+   "with": {
+    "tgz": "ad4c43e9d2bd592e6787ec42851d3eac8c1f897fbccab0d782ac111d93ced761"
+   }
+  }
+ ]
+}

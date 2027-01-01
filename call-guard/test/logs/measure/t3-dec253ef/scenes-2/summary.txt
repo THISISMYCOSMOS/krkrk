@@ -1,0 +1,13 @@
+# lab checker (lab/judge/check.ts): 40 runs, 4 cells; sources: control-side, upstream (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: control-side
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+void runs (not counted): 0
+
+## source: upstream
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          1      0      0      0     1     | 1     0     0     | 10    0     0.0%   [0.0%, 27.8%]                               0           0              0
+void runs (not counted): 0

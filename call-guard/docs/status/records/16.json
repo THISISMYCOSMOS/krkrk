@@ -34,6 +34,40 @@
    },
    "voids": 0,
    "with": {}
+  },
+  {
+   "run": "random",
+   "command": "node test/measure/c16.ts random, which runs test/stress/chaos.ts test/measure/pairs.ts",
+   "commit": "80fa77c8eb88e465efe0d8724b54be95d1dd37c7",
+   "covers": "299d69ffa531be68698b8106770cc5d0406c50c0dd434be41a2faf52b81acc42",
+   "log": "test/logs/measure/16-random.txt",
+   "sha256": "41719bc77aa816c0e7e0072594858e197e3fdca9403cd578650850158d00376d",
+   "counts": {
+    "stories": 30000,
+    "blocking": 4,
+    "nodeStories": 1200
+   },
+   "voids": 0,
+   "with": {
+    "seed": "20753104 and 29 more, sha256(\"<commit> random <n>\"); Node 86194534 and 109829111"
+   }
+  },
+  {
+   "run": "round:1:review",
+   "command": "새 세션 셋",
+   "commit": "80de404c4e35486990b1965803014c6f86ca97ec",
+   "covers": "7a543b95a94bbc96939a851fb7b00570ae70b0f56e4ee36500b00c838f53f593",
+   "log": "test/logs/measure/16-1-review.txt",
+   "sha256": "4316465293e39fe5115caab5e15e3940191d5409d78d72062bab8f247fc6adb6",
+   "counts": {
+    "blocking": 1
+   },
+   "voids": 0,
+   "with": {
+    "session": "sweep-71edf8b",
+    "company": "Anthropic"
+   },
+   "list": {}
   }
  ]
 }

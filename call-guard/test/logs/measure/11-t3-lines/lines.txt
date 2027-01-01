@@ -1,0 +1,27 @@
+(가) pass
+(나) pass
+(다) pass
+(라) fail: lab others BS4: CG 10/10, B4 0/10
+(마) pass
+time CS3: 40072 against 46131 ms, runs 5 and 5
+time S6.tab-close.reopen: 18658 against 18354 ms, runs 5 and 5
+time CS4: 18640 against 18679 ms, runs 5 and 5
+time S1.refresh.other-tab: 18433 against 18673 ms, runs 5 and 5
+time S3.refresh.backup-import: 41451 against 46385 ms, runs 5 and 5
+time S5.indexer-stop.other-tab: 48044 against 48024 ms, runs 5 and 5
+time S5.offline.backup-import: 47924 against 48036 ms, runs 5 and 5
+time CS1: 18630 against 17356 ms, runs 5 and 5
+time S1.kill.other-device: 17077 against 35800 ms, runs 5 and 5
+time CS2: 18375 against 17231 ms, runs 5 and 5
+time S1.indexer-stop.backup-import: 47873 against 48020 ms, runs 5 and 5
+time S5.refresh.other-device: 17214 against 35507 ms, runs 5 and 5
+time S3.offline.backup-import: 49123 against 75683 ms, runs 5 and 5
+time S5.indexer-stop.backup-import: 48038 against 49055 ms, runs 5 and 5
+time S1.kill.other-tab: 17927 against 17359 ms, runs 5 and 5
+time S3.kill.reopen: 39986 against 45433 ms, runs 5 and 5
+time T-unreached: 39745 against 46786 ms, runs 5 and 5
+time S1.offline.other-tab: 47712 against 53258 ms, runs 5 and 5
+time S4.offline.reopen: 48053 against 48025 ms, runs 5 and 5
+time S5.browser-exit.reopen: 18707 against 17352 ms, runs 5 and 5
+time S3.wallet-reject.reopen: 15601 against 34902 ms, runs 5 and 5
+= {"ga":1,"na":1,"da":1,"ma":1,"raOther":0,"raOriginal":10,"perCell":5,"refuseOverMs":-19301,"importOverMs":-112,"otherCells":19,"newlyOver":0}

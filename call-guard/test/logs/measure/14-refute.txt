@@ -1,0 +1,68 @@
+# Refuting "원리로 안 됨" — docs/status/not-done.ts, 31 items `no('P…')`
+
+How it was done: read the items, then the APIs in node_modules (dapp-connector-api 4.1.0, wallet-sdk-dust-wallet 5.1.0, wallet-sdk-facade 5.0.1,
+wallet-sdk-indexer-client, midnight-js-indexer-public-data-provider, midnight-js-types, ledger-v9) and the library's own src/, start/.
+Nothing was run: no devnet, no real Lace. Every "way" below is from reading types and code, not from a measurement. Confidence is marked
+**strong** (API and code both read), **medium** (API read, one assumption open), **weak** (possible, narrow, or a judgement call).
+
+Two things the items do not use, and most refutations rest on them:
+
+- **A. The wallet is a third place both devices see.** `ConnectedAPI.getTxHistory(page, size)` gives `{ txHash, txStatus }` for every transaction
+  relevant to the wallet (api.d.ts). The wallet SDK writes finalized entries **while syncing from the indexer's dust events**
+  (wallet-sdk-dust-wallet/dist/v1/TransactionHistory.js, RunningV1Variant.js:189-200), so a second device with the same seed gets the same list
+  after sync: it is not a per-device log. The indexer then answers `transactions(offset: { hash })` with `block { timestamp }`, `raw`, and
+  `contractActions { __typename address ... on ContractCall { entryPoint } }` (the SDK's TransactionHistoryDetail query; src/chain/indexer.ts:30,113
+  already asks the same fields by identifier). Together: "which contracts did this wallet deploy, which circuits of this contract did it call, when".
+  The library does not use it: REFERENCE.md:66 "지갑의 거래 내역(`getTxHistory`)은 쓰지 않아요", grep finds no call in src/ start/ vault/ portable/.
+  Open: that Lace's `getTxHistory` returns fee-only (dust) transactions of another device was not tried; it holds for the wallet SDK Lace is built on.
+  Limits: only requests whose fee this wallet paid; nothing still unfinalized; nothing when the two devices use different wallets.
+- **B. The node is a second witness of the chain.** `getConfiguration().substrateNodeUri`; start/nodesays.ts already does `state_call
+  TaggedTransactionQueue_validate_transaction` on the bytes and knows 244 = "it is in a block". `chain_getBlock` gives a block's extrinsics, which
+  hold the transaction bytes the library has.
+
+## Refuted (16)
+
+| id | verdict | why, and the way |
+|---|---|---|
+| P2 | refuted in part, **medium** | "두 기기가 함께 보는 곳은 계약과 백업뿐" is not so: A. Before a request (and at "처음 참여" on a device with no state), list the wallet's history, look each hash up, and if this wallet called this contract's same circuit from somewhere this journal does not know, stop once and say so with the time. `raw` lets the public transcript be compared with the new request's. Still impossible: two devices at the same moment, different wallets, a wallet that has not synced. |
+| P3 | refuted, **medium** | "앞 배포가 있는지 물어볼 곳이 없어요": A answers it. History → `ContractDeploy` actions → addresses; `queryDeployContractState(address)` compared with this app's contract tells whether it is the same contract. Before deploying on a device with no record: "이 지갑이 <날짜>에 이 계약을 <주소>에 배포했어요. 그것을 쓸까요?" Still impossible: an earlier deploy not yet finalized. |
+| P6 | refuted in part, **medium** | Which side is right is the app's meaning, and that is exactly the case `join(spec, { version, migrate })` solves by asking the app. `join(spec, { merge(mine, theirs, base) })` is the same shape; `base` exists when both restored one backup. docs/product/NEXT-FEATURES.md:185 lists it as a feature. Class should be `later`, not `no`. Without the app's function it stays impossible. |
+| P8 | refuted in part, **medium** | "비교할 새것이 그 기기에 없어요": A is the newer thing. Wallet history entries for this contract with a block time after the backup's made-at ⇒ "이 백업 뒤에 요청 N개가 있었어요", an old file told as old. Not seen: changes that sent no transaction, requests paid by another wallet. |
+| P9 | refuted in part, **medium** | The loss itself stands. But "잃은 기기가 무엇을 보냈는지는 체인도 말해 주지 않아요(I273)" is refuted by A: restore can name the circuits and times sent after the backup, not only the backup's age. And "요청마다 멈추지 않고는 늘 최신일 수 없어요" for hand files: see P22 (a download at each press needs no stop). |
+| P11 | refuted in part, **weak** | The wallet: upheld. The proof server: the library holds the unproven transaction, and the connector offers a second prover, `getProvingProvider(keyMaterialProvider)` (api.d.ts); a silent proof server can be replaced, it need not be woken. Nothing was sent, so it is safe. |
+| P12 | refuted in part, **medium** | Closing the window and releasing: upheld (no such connector call; Node has `revertTransaction`, already used). "언제 풀리는지 알려 주지 않아서 시각을 약속하지 못해요": the lock is the ledger's (`DustLocalState.spend(…, ctime)`, `processTtls(time)`; wallet-sdk-dust-wallet CoreWallet.js:87-107 "its lock runs out") and its length is on the chain (`block { ledgerParameters }` → `dust.dustGracePeriodSeconds`). So "늦어도 <지갑에 넘긴 시각 + 그 값>쯤" can be said, and `getDustBalance()` (already in start/precheck.ts) polled to say when it is back. Open: Lace's own booking was not looked at. |
+| P14 | refuted in part, **medium** | With the connector, signing (balance) and sending are two calls of the app, and the guard asks the account again at `'hand-over'`, after balancing (src/guard.ts:2513, ScopeWhen at :663). A switch during the wallet's turn is seen there and nothing is sent, so the switched account does not pay. Left: switching and switching back inside the wallet's turn, and a `balanceTx` that sends by itself. The item's text describes the window as it was before that check. |
+| P15 | refuted in part, **strong** | "지금 계정은 앱만 알아요": the guard is given `providers.walletProvider`, whose `getCoinPublicKey()` is in the midnight-js type (midnight-js-types index.d.ts:2827), and the start path already reads it (start/index.ts:503,529). `createCallGuard` can take it as the default `scopeNow`/`scope`. Left: an app whose walletProvider keeps a key it read once. |
+| P16 | refuted in part, **weak** | Preventing across computers: upheld (whether the mount carries locks cannot be asked from Node). Telling: the owner record has the host name (src/lock/owner.ts), and the age of the other host's last sign can be read against the mtime of a file just written on the same server, so no clock is compared and no 12.5 s is needed; programs that end sooner and the path outside start can be told at open. "잠금이 내 것일 때만 쓰기가 없다": for the journal's own files a name that carries the lock's generation, made with `link()` (already `linkNew`), is that. Not for the Level store or the send. |
+| P22 | refuted in part, **weak** | A folder that is picked and rewritten: upheld (no File System Access in Firefox, Safari). "자동" without a folder is possible: with backup first the file exists at the press, inside its user activation, so `<a download>` can save it at every press with no extra step (the browser asks once for repeated downloads). Files pile up in Downloads; whether the person keeps them is as unknown as today. |
+| P23 | refuted in part, **strong** | Code running on the site: upheld. "프로필을 읽을 수 있는 사람": not impossible. `createVault()` already takes the app's password; LIMITS 23 says the start path has no place for one "아직 … (안 만듦)". A passkey's PRF output (WebAuthn) is another key that is not in the profile. This half is `later`. |
+| P27 | refuted in part, **medium** | "체인에 대해 아는 것이 그 답뿐": the TTL is in the bytes (`Intent.ttl`, ledger-v9.d.ts:2154), so an app's wrong TTL can be checked against the transaction. A reader's "landed in block H" can be checked with B (`chain_getBlockHash(H)`, `chain_getBlock`: are the bytes in it?). Needs a node address (the wallet's, or the app's). Left: reader and node both wrong. |
+| P33 | refuted, **medium** | Same as P27 by B: before `did-not-land`, ask the node about the bytes (244 = already in a block, seen any time before the TTL passes; or scan the blocks from the send to the TTL, about 100 at 6 s). The indexer's blocks are not all that is known. Left: no node address, or the node wrong as well. |
+| P34 | refuted, **strong** | "복사한 둘은 첫 쓰기 전까지 다른 점이 하나도 없어서 파일 이름이 같아요": the id is stored (start/autofile.ts:104 `randomUUID()` kept in IndexedDB), so it is copied. A part of the name drawn when the page opens and never stored differs between the two from the first write; each cleans up its own earlier files from its stored list. |
+| P37 | refuted in part, **weak** | Preventing: upheld. The silent case (validity delayed, answer cut): the journal has the proven transaction's ids before the hand-over (src/guard.ts:2530). Keep them after the entry is given up and look again at later starts ⇒ `double-landing` instead of nothing, as case (a) already is. Open: that a server which moves the validity time keeps the ids. |
+
+## Upheld (15)
+
+| id | why |
+|---|---|
+| P1 | The private state was only there; no API holds a copy. (A could make `state-missing` say "이 지갑은 이 계약을 쓴 적이 있어요", nothing more.) |
+| P4 | Whether two argument sets mean one request is the app's knowledge; no API sees it. `requestId` is the way and exists. |
+| P5 | A transaction valid until its TTL can land until then; only waiting it out is certain, and it is told. Narrowing only: `author_pendingExtrinsics` on the wallet's node at 30 s (in the pool ⇒ keep waiting), and the wait is `ttlSeconds` + margin, the app's number, not a fixed 12 minutes. Neither closes it. |
+| P10 | Encryption. (A second key from a wallet signature is S10, `later`.) |
+| P13 | Another origin's page cannot be seen; Web Locks are per origin; the connector has no "busy". |
+| P17 | The meaning of a value is the app's. |
+| P18 | Code that does not pass through cannot be seen (A would show such transactions afterwards). |
+| P19 | A choice the person makes with a warning, not something to prevent. |
+| P20 | A read-back comes from the same cache; nothing tells at write time. Two places is what can be done. |
+| P24 | Taking an unclear error for a refusal risks two; the safe side is a choice that holds. |
+| P26 | The runtime gives one final private state; wrapping the witnesses to record each state is conceivable but where the checkpoint falls among them was not established. Not refuted. |
+| P29 | Same ground as P5: until the TTL it can land. Shorter `ttlSeconds` shortens it; an explicit node refusal already ends it early (I253). |
+| P31 | The order inside the server cannot be seen from outside. (Whether the loser notices at its next backup was not checked.) |
+| P32 | Same field, another unit: not visible in the value. |
+| P36 | A store that does not say whose it is cannot be told from another app's on the same origin; `indexedDB.databases()` is already used. |
+
+## Not established here
+- Real Lace: `getTxHistory` content across devices, its dust booking (P2, P3, P8, P9, P12).
+- Nothing above was built or run. Each refutation says a way exists with today's APIs, not that it is cheap or already safe.
+
+upheld=P1,P4,P5,P10,P13,P17,P18,P19,P20,P24,P26,P29,P31,P32,P36 refuted=P2,P3,P6,P8,P9,P11,P12,P14,P15,P16,P22,P23,P27,P33,P34,P37

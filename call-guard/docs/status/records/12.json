@@ -1,0 +1,22 @@
+{
+ "criterion": 12,
+ "runs": [
+  {
+   "run": "install",
+   "command": "node test/measure/c12.ts install, which runs test/measure/outside/install.ts test/measure/outside/counter.ts",
+   "commit": "80de404c4e35486990b1965803014c6f86ca97ec",
+   "covers": "700c8dcf488567c45887b20bf4f5c8cf405d9f06233f54d5506f3f75fcf4627c",
+   "log": "test/logs/measure/12-install.txt",
+   "sha256": "55a6cbcf497a668b45ee3cfc54453b242fc7d75bcf9dbecfbddde810ef184268",
+   "counts": {
+    "call": 1,
+    "cut": 1,
+    "restore": 1
+   },
+   "voids": 0,
+   "with": {
+    "tgz": "dec253efa1e6634672f6cb44f792219612aae0efbd45f73358c9629118d0045d"
+   }
+  }
+ ]
+}

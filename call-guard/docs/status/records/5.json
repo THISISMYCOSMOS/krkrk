@@ -27,16 +27,69 @@
    "with": {}
   },
   {
+   "run": "feature:wallet-window",
+   "command": "node test/measure/c05.ts feature:wallet-window, which runs test/lace/real/start.cjs test/lace/real/page.ts test/lace/real/lace.cjs",
+   "commit": "80de404c4e35486990b1965803014c6f86ca97ec",
+   "covers": "3097022b1321d964e5de880e9b58cf845600010116035cf440317c5592512e5b",
+   "log": "test/logs/measure/05-feature-wallet-window.txt",
+   "sha256": "0df3b27f30d82cb10675afc706ce01a27e4c8208c9277f5d9cfcbeeb2054c51d",
+   "counts": {
+    "wrong": 10,
+    "row two tabs at once": 10,
+    "row balance Rejected": 10,
+    "row balance PermissionRejected": 10,
+    "row balance Disconnected": 10,
+    "row balance InternalError": 10,
+    "row balance InvalidRequest": 10,
+    "row submit Rejected": 10,
+    "row submit PermissionRejected": 10,
+    "row submit Disconnected": 10,
+    "row submit InternalError": 10,
+    "row submit InvalidRequest": 10,
+    "rows": 11,
+    "perRow": 10
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "feature:precheck",
+   "command": "node test/measure/c05.ts feature:precheck, which runs test/lace/real/start.cjs test/lace/real/page.ts test/lace/real/lace.cjs",
+   "commit": "80de404c4e35486990b1965803014c6f86ca97ec",
+   "covers": "3097022b1321d964e5de880e9b58cf845600010116035cf440317c5592512e5b",
+   "log": "test/logs/measure/05-feature-precheck.txt",
+   "sha256": "966067fa416ff326c38ff279ecafede75245564525028d9f34b90c9b2055a650",
+   "counts": {
+    "wrong": 2,
+    "row has DUST": 10,
+    "row no proof server": 10,
+    "row no DUST": 10,
+    "rows": 3,
+    "perRow": 10
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
    "run": "feature:steps",
    "command": "node test/measure/c05.ts feature:steps, which runs test/devnet/move.ts",
-   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
-   "covers": "60d1cfadafea53556540909ed5f710c56b871c6e9289328517018470fd6d483f",
+   "commit": "80de404c4e35486990b1965803014c6f86ca97ec",
+   "covers": "44c4dd1674cdbcba4e26ae392ff09053c675db99cfc69e367e21d4dd243b76ee",
    "log": "test/logs/measure/05-feature-steps.txt",
-   "sha256": "7efe257f7bd3e085d4dfe50cd3217198d980953e8fb6eb4f5c25c3dbd2a4f193",
+   "sha256": "835577860b2717aa402df5809d20d5cf253b5e825eb50ee5a805df7d10f83458",
    "counts": {
-    "rows": 0,
-    "perRow": null,
-    "wrong": 18
+    "wrong": 0,
+    "row 1-before": 10,
+    "row 1-after": 10,
+    "row 1-landed": 10,
+    "row 2-before": 10,
+    "row 2-after": 10,
+    "row 2-landed": 10,
+    "row 3-before": 10,
+    "row 3-after": 10,
+    "row 3-landed": 8,
+    "rows": 9,
+    "perRow": 8
    },
    "voids": 0,
    "with": {}

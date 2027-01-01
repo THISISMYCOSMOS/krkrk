@@ -1,0 +1,67 @@
+# What is missing, seen from the wallet and the SDK (call-guard 0.2.0, 0511b6c)
+
+List made first: `LIST.md`. SDK: midnight-js 6.0.0, dapp-connector-api 4.1.0, ledger-v9 1.0.2. Repros run in `work/cg` (a copy; node_modules linked), over the
+project's own fake chain and wallet, with the REAL midnight-js Level provider for storage. No devnet, prover or browser. No A found.
+
+## Findings
+**1. B-rare: `exportPrivateStates()` puts a contract's NEXT maintenance signing key in the "private states only" file.**
+- Untrue sentence: docs/START-DETAILS.en.md:664 (Korean: START-DETAILS.md:664): "carries private states only ... open requests are not in it".
+- Cause: vault/vault.ts:707-711 (view) hands everything at the contract's address to the official export; `(next signing key) <hash>` (start/authority.ts:41,284) is there.
+  forApp's `own` rule (start/index.ts:596) guards set/remove/update/clear, not export/import. `(steps)` and `(payment)` have addresses of their own and are not in the file.
+- When: `replaceAuthority` answered `authority-checking`, and the app exports before it is settled.
+- Seen (`cg/test/zz-nextkey.ts`): the official provider alone imports 2 states; the second holds the new key's value.
+- With it: importing that file with `overwrite` is refused (VaultUnreadOverwriteError) though the app has read all of its own states, as long as the record is there.
+  After the replacement is done the import succeeds, writes the internal record back, and the next start says `authority-replaced` once more.
+- State lost: no (the key stayed the right one in every run). Twice: no.
+
+**2. minor: `invalidateEncryptionCache()` is not there.** The official provider has it; `cg.providers.privateStateProvider` does not: `TypeError: ... is not a function`.
+  An app that calls it when the person logs out breaks at that point. Not in NOT-DONE or any document searched. Lost/twice: no. `cg/test/zz-members.ts`.
+
+**3. minor: `private.newCoins` (and the other private fields of the SDK's call result) are not given, also without any fault.**
+  `r.result.private` has `result` and `nextPrivateState` only (src/guard.ts:281, 2404). REFERENCE.md:293 gives that shape; no row in NOT-DONE says what is left out.
+  Way round: return the value from the circuit. Lost/twice: none shown. `cg/test/zz-result.ts` (fake SDK: it shows the shape call-guard returns, not a real coin).
+
+## Tried and held (run)
+- Official export taken in the middle of `steps`, imported back with `error`, `skip`, `overwrite`, with and without the states read first; `steps` pressed again: every step landed once (6 runs, `zz-export.ts`).
+- `(steps)` is not in the official file. Every other member of the official provider and of its contract view is there (`zz-export2.ts`, `zz-members.ts`).
+- Key replacement whose answer came late: after the block, `recover()` puts the new key in place; it survives an import of the old file and a restart.
+
+## Read only, not run
+Everything else in the table marked (r). Not run at all: real wallet, real prover, contract-to-contract call, verifier key changes against a ledger, midnight-js `submitCallTxAsync` with `cg.providers`,
+imports while `clearSigningKeys`/`importSigningKeys` meet a replacement, stores made by `migrateToAccountScoped`.
+
+## Table
+| function or answer | |
+|---|---|
+| forContract get/set/remove/clear, clearAll | kept (r) |
+| exportPrivateStates while a key is being replaced | **missing** (1) |
+| exportPrivateStates otherwise; importPrivateStates error/skip/overwrite | kept |
+| invalidateEncryptionCache | **missing** (2) |
+| changePassword, changeSigningKeysPassword | impossible: refused (r) |
+| get/set/remove/clear/import signing keys | kept (r) |
+| exportSigningKeys | official, as is (r) |
+| migrateToAccountScoped, old stores | listed P36, S34 (r) |
+| callTx, with circuitIds; callTx with a transaction context | kept; refused before sending (r) |
+| result: `result`, `nextPrivateState` | kept |
+| result: `private.newCoins` and the other private fields | **missing** (3) |
+| findDeployedContract with initialPrivateState over a stored state | impossible: refused (r) |
+| deployContract, submitCallTx(Async), submitTx(Async), withContractScopedTransaction, called by the app | listed P18 (it names no Async function) (r) |
+| replaceAuthority through cg | kept |
+| contractMaintenanceTx.replaceAuthority called by the app | documented as not protected, START-DETAILS.en:246; P18 (r) |
+| insertVerifierKey, removeVerifierKey | documented as not wrapped, START-DETAILS.en:246; P18 in general words (r) |
+| contractModuleProvider: the called contract's private state | impossible: compact-runtime gives it none (r) |
+| FailFallible; FailEntirely | listed P26; kept (r) |
+| watchForTxData, watchForDeployTxData, timeouts | kept (r) |
+| indexer leaves out transactions; contractStateObservable | listed P33; S13 (r) |
+| midnight-js / wallet error codes | kept: table start/sdk-errors.ts (r) |
+| Rejected, PermissionRejected | kept (r); late refusal listed P5 |
+| Disconnected, InternalError, InvalidRequest, InsufficientFunds | kept: settled from the chain; DUST P12, S11 (r) |
+| wallet errors while proving | listed S39 (r) |
+| balanceUnsealedTransaction, submitTransaction through cg | kept (r) |
+| makeTransfer by the app; through cg.transfer | listed P18; kept (r) |
+| makeIntent, balanceSealedTransaction | listed P18 (r) |
+| getTxHistory (`discarded`) | not used, only the chain is asked: REFERENCE:66 (r) |
+| signData, address and balance reads, hintUsage | nothing on its way to lose (r) |
+| ledger 8 / 10, midnight-js 2-5, 7 | listed S5, S41 (r) |
+
+open=3

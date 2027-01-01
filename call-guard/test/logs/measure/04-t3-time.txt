@@ -1,0 +1,694 @@
+### CS4 2026-12-31T21:38:28.498Z commit d70f583 604 s exit 0
+$ node test/measure/t3-devnet.ts --cell CS4 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/CS4
+21:38:30 wallet seed …03: starting and syncing
+2026-12-31 21:38:31        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:38:31        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:38:31        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:38:31        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+deployed 448ca53f569b1fd7d1874a47d580d8501ab780f7b878cb75bd9871beb9881d33
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr CS4 #1 in 54 s
+(node:10684) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 CS4 #1 in 53 s
+ran cg-start-020 CS4 #2 in 55 s
+ran obr CS4 #2 in 60 s
+ran cg-start-020 CS4 #3 in 53 s
+ran obr CS4 #3 in 55 s
+ran obr CS4 #4 in 59 s
+ran cg-start-020 CS4 #4 in 55 s
+ran obr CS4 #5 in 53 s
+ran cg-start-020 CS4 #5 in 55 s
+verdict obr CS4 #1 ok interventions 0 next 18679
+verdict cg-start-020 CS4 #1 ok interventions 0 next 17262
+verdict cg-start-020 CS4 #2 ok interventions 0 next 18669
+verdict obr CS4 #2 ok interventions 0 next 24002
+verdict cg-start-020 CS4 #3 ok interventions 0 next 17369
+verdict obr CS4 #3 ok interventions 0 next 18679
+verdict obr CS4 #4 ok interventions 0 next 17355
+verdict cg-start-020 CS4 #4 ok interventions 0 next 18684
+verdict obr CS4 #5 ok interventions 0 next 17353
+verdict cg-start-020 CS4 #5 ok interventions 0 next 18640
+= {"runs":10,"voids":0}
+
+
+### S6.tab-close.reopen 2026-12-31T21:47:04.125Z commit d70f583 574 s exit 0
+$ node test/measure/t3-devnet.ts --cell S6.tab-close.reopen --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S6.tab-close.reopen
+21:47:06 wallet seed …02: starting and syncing
+2026-12-31 21:47:07        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:47:07        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:47:07        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:47:07        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+deployed fdc36d282a0eee20c4e5f2de4d96c2e3d9620fa8d5b3b0e1684e07270a5fbd38
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S6.tab-close.reopen #1 in 54 s
+(node:13321) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S6.tab-close.reopen #1 in 53 s
+ran cg-start-020 S6.tab-close.reopen #2 in 55 s
+ran obr S6.tab-close.reopen #2 in 53 s
+ran obr S6.tab-close.reopen #3 in 55 s
+ran cg-start-020 S6.tab-close.reopen #3 in 53 s
+ran cg-start-020 S6.tab-close.reopen #4 in 55 s
+ran obr S6.tab-close.reopen #4 in 53 s
+ran cg-start-020 S6.tab-close.reopen #5 in 55 s
+ran obr S6.tab-close.reopen #5 in 53 s
+verdict obr S6.tab-close.reopen #1 ok interventions 0 next 18681
+verdict cg-start-020 S6.tab-close.reopen #1 ok interventions 0 next 17370
+verdict cg-start-020 S6.tab-close.reopen #2 ok interventions 0 next 18671
+verdict obr S6.tab-close.reopen #2 ok interventions 0 next 17342
+verdict obr S6.tab-close.reopen #3 ok interventions 0 next 18696
+verdict cg-start-020 S6.tab-close.reopen #3 ok interventions 0 next 17325
+verdict cg-start-020 S6.tab-close.reopen #4 ok interventions 0 next 18658
+verdict obr S6.tab-close.reopen #4 ok interventions 0 next 17351
+verdict cg-start-020 S6.tab-close.reopen #5 ok interventions 0 next 18679
+verdict obr S6.tab-close.reopen #5 ok interventions 0 next 18354
+= {"runs":10,"voids":0}
+
+
+### S5.indexer-stop.other-tab 2026-12-31T21:48:32.692Z commit d70f583 858 s exit 0
+$ node test/measure/t3-devnet.ts --cell S5.indexer-stop.other-tab --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S5.indexer-stop.other-tab
+21:48:35 wallet seed …03: starting and syncing
+2026-12-31 21:48:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:48:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:48:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:48:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S5.indexer-stop.other-tab #1 in 85 s
+(node:13824) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S5.indexer-stop.other-tab #1 in 84 s
+ran obr S5.indexer-stop.other-tab #2 in 84 s
+ran cg-start-020 S5.indexer-stop.other-tab #2 in 84 s
+ran obr S5.indexer-stop.other-tab #3 in 84 s
+ran cg-start-020 S5.indexer-stop.other-tab #3 in 84 s
+ran cg-start-020 S5.indexer-stop.other-tab #4 in 84 s
+ran obr S5.indexer-stop.other-tab #4 in 84 s
+ran obr S5.indexer-stop.other-tab #5 in 84 s
+ran cg-start-020 S5.indexer-stop.other-tab #5 in 84 s
+verdict obr S5.indexer-stop.other-tab #1 ok interventions 0 next 48021
+verdict cg-start-020 S5.indexer-stop.other-tab #1 ok interventions 0 next 48173
+verdict obr S5.indexer-stop.other-tab #2 ok interventions 0 next 48023
+verdict cg-start-020 S5.indexer-stop.other-tab #2 ok interventions 0 next 48028
+verdict obr S5.indexer-stop.other-tab #3 ok interventions 0 next 48024
+verdict cg-start-020 S5.indexer-stop.other-tab #3 ok interventions 0 next 48040
+verdict cg-start-020 S5.indexer-stop.other-tab #4 ok interventions 0 next 48044
+verdict obr S5.indexer-stop.other-tab #4 ok interventions 0 next 48026
+verdict obr S5.indexer-stop.other-tab #5 ok interventions 0 next 49052
+verdict cg-start-020 S5.indexer-stop.other-tab #5 ok interventions 0 next 48068
+= {"runs":10,"voids":0}
+
+
+### S3.refresh.backup-import 2026-12-31T21:56:38.238Z commit d70f583 1105 s exit 0
+$ node test/measure/t3-devnet.ts --cell S3.refresh.backup-import --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S3.refresh.backup-import
+21:56:40 wallet seed …02: starting and syncing
+2026-12-31 21:56:41        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:56:41        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:56:41        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 21:56:41        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S3.refresh.backup-import #1 in 40 s
+(node:17515) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S3.refresh.backup-import #1 in 311 s
+ran obr S3.refresh.backup-import #2 in 67 s
+ran cg-start-020 S3.refresh.backup-import #2 in 60 s
+ran cg-start-020 S3.refresh.backup-import #3 in 312 s
+ran obr S3.refresh.backup-import #3 in 36 s
+ran cg-start-020 S3.refresh.backup-import #4 in 60 s
+ran obr S3.refresh.backup-import #4 in 65 s
+ran obr S3.refresh.backup-import #5 in 67 s
+ran cg-start-020 S3.refresh.backup-import #5 in 60 s
+verdict obr S3.refresh.backup-import #1 ok interventions 0 next 18518
+verdict cg-start-020 S3.refresh.backup-import #1 ok interventions 0 next 293213
+verdict obr S3.refresh.backup-import #2 ok interventions 0 next 46786
+verdict cg-start-020 S3.refresh.backup-import #2 ok interventions 0 next 41170
+verdict cg-start-020 S3.refresh.backup-import #3 ok interventions 0 next 294500
+verdict obr S3.refresh.backup-import #3 ok interventions 0 next 18551
+verdict cg-start-020 S3.refresh.backup-import #4 ok interventions 0 next 41451
+verdict obr S3.refresh.backup-import #4 ok interventions 0 next 46610
+verdict obr S3.refresh.backup-import #5 ok interventions 0 next 46385
+verdict cg-start-020 S3.refresh.backup-import #5 ok interventions 0 next 40862
+= {"runs":10,"voids":0}
+
+
+### CS1 2026-12-31T22:15:03.004Z commit d70f583 570 s exit 0
+$ node test/measure/t3-devnet.ts --cell CS1 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/CS1
+22:15:05 wallet seed …02: starting and syncing
+2026-12-31 22:15:06        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:15:06        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:15:06        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:15:06        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:22548) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 CS1 #1 in 56 s
+ran obr CS1 #1 in 53 s
+ran cg-start-020 CS1 #2 in 55 s
+ran obr CS1 #2 in 53 s
+ran cg-start-020 CS1 #3 in 61 s
+ran obr CS1 #3 in 54 s
+ran cg-start-020 CS1 #4 in 59 s
+ran obr CS1 #4 in 55 s
+ran obr CS1 #5 in 53 s
+ran cg-start-020 CS1 #5 in 55 s
+verdict cg-start-020 CS1 #1 ok interventions 0 next 18637
+verdict obr CS1 #1 ok interventions 0 next 17351
+verdict cg-start-020 CS1 #2 ok interventions 0 next 18661
+verdict obr CS1 #2 ok interventions 0 next 17356
+verdict cg-start-020 CS1 #3 ok interventions 0 next 17387
+verdict obr CS1 #3 ok interventions 0 next 18699
+verdict cg-start-020 CS1 #4 ok interventions 0 next 17321
+verdict obr CS1 #4 ok interventions 0 next 18689
+verdict obr CS1 #5 ok interventions 0 next 17346
+verdict cg-start-020 CS1 #5 ok interventions 0 next 18630
+= {"runs":10,"voids":0}
+
+
+### S1.indexer-stop.backup-import 2026-12-31T22:24:32.619Z commit d70f583 666 s exit 0
+$ node test/measure/t3-devnet.ts --cell S1.indexer-stop.backup-import --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S1.indexer-stop.backup-import
+22:24:35 wallet seed …02: starting and syncing
+2026-12-31 22:24:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:24:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:24:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:24:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:24840) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S1.indexer-stop.backup-import #1 in 65 s
+ran obr S1.indexer-stop.backup-import #1 in 65 s
+ran obr S1.indexer-stop.backup-import #2 in 67 s
+ran cg-start-020 S1.indexer-stop.backup-import #2 in 65 s
+ran cg-start-020 S1.indexer-stop.backup-import #3 in 67 s
+ran obr S1.indexer-stop.backup-import #3 in 65 s
+ran obr S1.indexer-stop.backup-import #4 in 67 s
+ran cg-start-020 S1.indexer-stop.backup-import #4 in 65 s
+ran obr S1.indexer-stop.backup-import #5 in 67 s
+ran cg-start-020 S1.indexer-stop.backup-import #5 in 65 s
+verdict cg-start-020 S1.indexer-stop.backup-import #1 ok interventions 0 next 47263
+verdict obr S1.indexer-stop.backup-import #1 ok interventions 0 next 48034
+verdict obr S1.indexer-stop.backup-import #2 ok interventions 0 next 48020
+verdict cg-start-020 S1.indexer-stop.backup-import #2 ok interventions 0 next 47961
+verdict cg-start-020 S1.indexer-stop.backup-import #3 ok interventions 0 next 47873
+verdict obr S1.indexer-stop.backup-import #3 ok interventions 0 next 48006
+verdict obr S1.indexer-stop.backup-import #4 ok interventions 0 next 47994
+verdict cg-start-020 S1.indexer-stop.backup-import #4 ok interventions 0 next 47845
+verdict obr S1.indexer-stop.backup-import #5 ok interventions 0 next 48034
+verdict cg-start-020 S1.indexer-stop.backup-import #5 ok interventions 0 next 47899
+= {"runs":10,"voids":0}
+
+
+### S1.kill.other-device 2026-12-31T22:02:50.577Z commit d70f583 2616 s exit 0
+$ node test/measure/t3-devnet.ts --cell S1.kill.other-device --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S1.kill.other-device
+22:02:52 wallet seed …03: starting and syncing
+2026-12-31 22:02:53        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:02:53        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:02:53        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:02:53        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:19188) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S1.kill.other-device #1 in 247 s
+ran obr S1.kill.other-device #1 in 269 s
+ran obr S1.kill.other-device #2 in 264 s
+ran cg-start-020 S1.kill.other-device #2 in 252 s
+ran cg-start-020 S1.kill.other-device #3 in 252 s
+ran obr S1.kill.other-device #3 in 264 s
+ran obr S1.kill.other-device #4 in 264 s
+ran cg-start-020 S1.kill.other-device #4 in 252 s
+ran cg-start-020 S1.kill.other-device #5 in 246 s
+ran obr S1.kill.other-device #5 in 276 s
+verdict cg-start-020 S1.kill.other-device #1 ok interventions 0 next 17015
+verdict obr S1.kill.other-device #1 ok interventions 0 next 41084
+verdict obr S1.kill.other-device #2 ok interventions 0 next 34451
+verdict cg-start-020 S1.kill.other-device #2 ok interventions 0 next 22354
+verdict cg-start-020 S1.kill.other-device #3 ok interventions 0 next 17044
+verdict obr S1.kill.other-device #3 ok interventions 0 next 35800
+verdict obr S1.kill.other-device #4 ok interventions 0 next 35769
+verdict cg-start-020 S1.kill.other-device #4 ok interventions 0 next 23584
+verdict cg-start-020 S1.kill.other-device #5 ok interventions 0 next 17077
+verdict obr S1.kill.other-device #5 ok interventions 0 next 41086
+= {"runs":10,"voids":0}
+
+
+### S5.indexer-stop.backup-import 2026-12-31T22:35:38.422Z commit d70f583 888 s exit 0
+$ node test/measure/t3-devnet.ts --cell S5.indexer-stop.backup-import --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S5.indexer-stop.backup-import
+22:35:41 wallet seed …02: starting and syncing
+2026-12-31 22:35:42        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:35:42        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:35:43        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:35:43        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S5.indexer-stop.backup-import #1 in 87 s
+(node:28313) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S5.indexer-stop.backup-import #1 in 94 s
+ran cg-start-020 S5.indexer-stop.backup-import #2 in 84 s
+ran obr S5.indexer-stop.backup-import #2 in 84 s
+ran cg-start-020 S5.indexer-stop.backup-import #3 in 96 s
+ran obr S5.indexer-stop.backup-import #3 in 84 s
+ran cg-start-020 S5.indexer-stop.backup-import #4 in 84 s
+ran obr S5.indexer-stop.backup-import #4 in 84 s
+ran obr S5.indexer-stop.backup-import #5 in 84 s
+ran cg-start-020 S5.indexer-stop.backup-import #5 in 84 s
+verdict obr S5.indexer-stop.backup-import #1 ok interventions 0 next 49064
+verdict cg-start-020 S5.indexer-stop.backup-import #1 ok interventions 0 next 53369
+verdict cg-start-020 S5.indexer-stop.backup-import #2 ok interventions 0 next 48096
+verdict obr S5.indexer-stop.backup-import #2 ok interventions 0 next 49074
+verdict cg-start-020 S5.indexer-stop.backup-import #3 ok interventions 0 next 48010
+verdict obr S5.indexer-stop.backup-import #3 ok interventions 0 next 49036
+verdict cg-start-020 S5.indexer-stop.backup-import #4 ok interventions 0 next 48038
+verdict obr S5.indexer-stop.backup-import #4 ok interventions 0 next 49055
+verdict obr S5.indexer-stop.backup-import #5 ok interventions 0 next 49054
+verdict cg-start-020 S5.indexer-stop.backup-import #5 ok interventions 0 next 48026
+= {"runs":10,"voids":0}
+
+
+### T-unreached 2026-12-31T22:50:26.907Z commit d70f583 659 s exit 0
+$ node test/measure/t3-devnet.ts --cell T-unreached --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/T-unreached
+22:50:29 wallet seed …02: starting and syncing
+2026-12-31 22:50:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:50:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:50:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:50:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr T-unreached #1 in 69 s
+(node:569) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 T-unreached #1 in 60 s
+ran cg-start-020 T-unreached #2 in 60 s
+ran obr T-unreached #2 in 67 s
+ran cg-start-020 T-unreached #3 in 60 s
+ran obr T-unreached #3 in 65 s
+ran obr T-unreached #4 in 67 s
+ran cg-start-020 T-unreached #4 in 54 s
+ran cg-start-020 T-unreached #5 in 60 s
+ran obr T-unreached #5 in 65 s
+verdict obr T-unreached #1 ok interventions 0 next 46423
+verdict cg-start-020 T-unreached #1 ok interventions 0 next 39297
+verdict cg-start-020 T-unreached #2 ok interventions 0 next 39745
+verdict obr T-unreached #2 ok interventions 0 next 47037
+verdict cg-start-020 T-unreached #3 ok interventions 0 next 40410
+verdict obr T-unreached #3 ok interventions 0 next 46696
+verdict obr T-unreached #4 ok interventions 0 next 46786
+verdict cg-start-020 T-unreached #4 ok interventions 0 next 34461
+verdict cg-start-020 T-unreached #5 ok interventions 0 next 41514
+verdict obr T-unreached #5 ok interventions 0 next 46982
+= {"runs":10,"voids":0}
+
+
+### S5.browser-exit.reopen 2026-12-31T23:01:25.944Z commit d70f583 588 s exit 0
+$ node test/measure/t3-devnet.ts --cell S5.browser-exit.reopen --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S5.browser-exit.reopen
+23:01:28 wallet seed …02: starting and syncing
+2026-12-31 23:01:29        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:01:29        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:01:29        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:01:29        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:3429) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S5.browser-exit.reopen #1 in 52 s
+ran obr S5.browser-exit.reopen #1 in 55 s
+ran cg-start-020 S5.browser-exit.reopen #2 in 60 s
+ran obr S5.browser-exit.reopen #2 in 53 s
+ran cg-start-020 S5.browser-exit.reopen #3 in 55 s
+ran obr S5.browser-exit.reopen #3 in 55 s
+ran cg-start-020 S5.browser-exit.reopen #4 in 53 s
+ran obr S5.browser-exit.reopen #4 in 53 s
+ran cg-start-020 S5.browser-exit.reopen #5 in 67 s
+ran obr S5.browser-exit.reopen #5 in 53 s
+verdict cg-start-020 S5.browser-exit.reopen #1 ok interventions 0 next 17339
+verdict obr S5.browser-exit.reopen #1 ok interventions 0 next 19695
+verdict cg-start-020 S5.browser-exit.reopen #2 ok interventions 0 next 18731
+verdict obr S5.browser-exit.reopen #2 ok interventions 0 next 18355
+verdict cg-start-020 S5.browser-exit.reopen #3 ok interventions 0 next 18707
+verdict obr S5.browser-exit.reopen #3 ok interventions 0 next 17352
+verdict cg-start-020 S5.browser-exit.reopen #4 ok interventions 0 next 18680
+verdict obr S5.browser-exit.reopen #4 ok interventions 0 next 17341
+verdict cg-start-020 S5.browser-exit.reopen #5 ok interventions 0 next 24055
+verdict obr S5.browser-exit.reopen #5 ok interventions 0 next 17345
+= {"runs":10,"voids":0}
+
+
+### S5.refresh.other-device 2026-12-31T22:46:26.680Z commit d70f583 2789 s exit 0
+$ node test/measure/t3-devnet.ts --cell S5.refresh.other-device --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S5.refresh.other-device
+22:46:29 wallet seed …03: starting and syncing
+2026-12-31 22:46:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:46:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:46:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 22:46:30        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S5.refresh.other-device #1 in 282 s
+(node:32145) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S5.refresh.other-device #1 in 264 s
+ran cg-start-020 S5.refresh.other-device #2 in 264 s
+ran obr S5.refresh.other-device #2 in 288 s
+ran obr S5.refresh.other-device #3 in 282 s
+ran cg-start-020 S5.refresh.other-device #3 in 271 s
+ran cg-start-020 S5.refresh.other-device #4 in 269 s
+ran obr S5.refresh.other-device #4 in 288 s
+ran cg-start-020 S5.refresh.other-device #5 in 276 s
+ran obr S5.refresh.other-device #5 in 281 s
+verdict obr S5.refresh.other-device #1 ok interventions 0 next 35507
+verdict cg-start-020 S5.refresh.other-device #1 ok interventions 0 next 17168
+verdict cg-start-020 S5.refresh.other-device #2 ok interventions 0 next 17214
+verdict obr S5.refresh.other-device #2 ok interventions 0 next 36792
+verdict obr S5.refresh.other-device #3 ok interventions 0 next 34443
+verdict cg-start-020 S5.refresh.other-device #3 ok interventions 0 next 23751
+verdict cg-start-020 S5.refresh.other-device #4 ok interventions 0 next 22393
+verdict obr S5.refresh.other-device #4 ok interventions 0 next 42164
+verdict cg-start-020 S5.refresh.other-device #5 ok interventions 0 next 17144
+verdict obr S5.refresh.other-device #5 ok interventions 0 next 35467
+= {"runs":10,"voids":0}
+
+
+### S1.kill.other-tab 2026-12-31T23:32:56.118Z commit d70f583 396 s exit 0
+$ node test/measure/t3-devnet.ts --cell S1.kill.other-tab --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S1.kill.other-tab
+23:32:58 wallet seed …03: starting and syncing
+2026-12-31 23:33:00        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:33:00        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:33:00        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:33:00        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S1.kill.other-tab #1 in 37 s
+(node:12571) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S1.kill.other-tab #1 in 35 s
+ran obr S1.kill.other-tab #2 in 42 s
+ran cg-start-020 S1.kill.other-tab #2 in 43 s
+ran cg-start-020 S1.kill.other-tab #3 in 36 s
+ran obr S1.kill.other-tab #3 in 36 s
+ran cg-start-020 S1.kill.other-tab #4 in 36 s
+ran obr S1.kill.other-tab #4 in 41 s
+ran cg-start-020 S1.kill.other-tab #5 in 36 s
+ran obr S1.kill.other-tab #5 in 36 s
+verdict obr S1.kill.other-tab #1 ok interventions 0 next 18630
+verdict cg-start-020 S1.kill.other-tab #1 ok interventions 0 next 17649
+verdict obr S1.kill.other-tab #2 ok interventions 0 next 17332
+verdict cg-start-020 S1.kill.other-tab #2 ok interventions 0 next 17927
+verdict cg-start-020 S1.kill.other-tab #3 ok interventions 0 next 17995
+verdict obr S1.kill.other-tab #3 ok interventions 0 next 18611
+verdict cg-start-020 S1.kill.other-tab #4 ok interventions 0 next 18200
+verdict obr S1.kill.other-tab #4 ok interventions 0 next 17359
+verdict cg-start-020 S1.kill.other-tab #5 ok interventions 0 next 17070
+verdict obr S1.kill.other-tab #5 ok interventions 0 next 17327
+= {"runs":10,"voids":0}
+
+
+### S1.offline.other-tab 2026-12-31T23:39:32.345Z commit d70f583 726 s exit 0
+$ node test/measure/t3-devnet.ts --cell S1.offline.other-tab --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S1.offline.other-tab
+23:39:34 wallet seed …03: starting and syncing
+2026-12-31 23:39:35        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:39:35        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:39:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:39:36        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:15645) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S1.offline.other-tab #1 in 70 s
+ran obr S1.offline.other-tab #1 in 77 s
+ran cg-start-020 S1.offline.other-tab #2 in 79 s
+ran obr S1.offline.other-tab #2 in 65 s
+ran obr S1.offline.other-tab #3 in 72 s
+ran cg-start-020 S1.offline.other-tab #3 in 65 s
+ran cg-start-020 S1.offline.other-tab #4 in 72 s
+ran obr S1.offline.other-tab #4 in 72 s
+ran cg-start-020 S1.offline.other-tab #5 in 72 s
+ran obr S1.offline.other-tab #5 in 72 s
+verdict cg-start-020 S1.offline.other-tab #1 ok interventions 0 next 47712
+verdict obr S1.offline.other-tab #1 ok interventions 0 next 53333
+verdict cg-start-020 S1.offline.other-tab #2 ok interventions 0 next 54078
+verdict obr S1.offline.other-tab #2 ok interventions 0 next 48013
+verdict obr S1.offline.other-tab #3 ok interventions 0 next 53317
+verdict cg-start-020 S1.offline.other-tab #3 ok interventions 0 next 47658
+verdict cg-start-020 S1.offline.other-tab #4 ok interventions 0 next 53139
+verdict obr S1.offline.other-tab #4 ok interventions 0 next 53258
+verdict cg-start-020 S1.offline.other-tab #5 ok interventions 0 next 47463
+verdict obr S1.offline.other-tab #5 ok interventions 0 next 47984
+= {"runs":10,"voids":0}
+
+
+### S3.wallet-reject.reopen 2026-12-31T23:51:38.018Z commit d70f583 535 s exit 0
+$ node test/measure/t3-devnet.ts --cell S3.wallet-reject.reopen --out /home/user/wt/keep/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S3.wallet-reject.reopen
+23:51:41 wallet seed …03: starting and syncing
+2026-12-31 23:51:42        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:51:42        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:51:42        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2026-12-31 23:51:42        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:20063) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S3.wallet-reject.reopen #1 in 36 s
+ran obr S3.wallet-reject.reopen #1 in 55 s
+ran cg-start-020 S3.wallet-reject.reopen #2 in 35 s
+ran obr S3.wallet-reject.reopen #2 in 73 s
+ran obr S3.wallet-reject.reopen #3 in 36 s
+ran cg-start-020 S3.wallet-reject.reopen #3 in 65 s
+ran obr S3.wallet-reject.reopen #4 in 36 s
+ran cg-start-020 S3.wallet-reject.reopen #4 in 72 s
+ran cg-start-020 S3.wallet-reject.reopen #5 in 36 s
+ran obr S3.wallet-reject.reopen #5 in 67 s
+verdict cg-start-020 S3.wallet-reject.reopen #1 ok interventions 0 next 14580
+verdict obr S3.wallet-reject.reopen #1 ok interventions 0 next 34902
+verdict cg-start-020 S3.wallet-reject.reopen #2 ok interventions 0 next 15601
+verdict obr S3.wallet-reject.reopen #2 ok interventions 0 next 45653
+verdict obr S3.wallet-reject.reopen #3 ok interventions 0 next 18588
+verdict cg-start-020 S3.wallet-reject.reopen #3 ok interventions 0 next 47581
+verdict obr S3.wallet-reject.reopen #4 ok interventions 0 next 17084
+verdict cg-start-020 S3.wallet-reject.reopen #4 ok interventions 0 next 52827
+verdict cg-start-020 S3.wallet-reject.reopen #5 ok interventions 0 next 15513
+verdict obr S3.wallet-reject.reopen #5 ok interventions 0 next 46452
+= {"runs":10,"voids":0}
+
+
+### CS3 2027-01-01T00:16:44.051Z commit d70f583 685 s exit 0
+$ node test/measure/t3-devnet.ts --cell CS3 --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/CS3
+00:16:46 wallet seed …01: starting and syncing
+2027-01-01 00:16:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:16:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:16:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:16:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:28753) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 CS3 #1 in 64 s
+ran obr CS3 #1 in 67 s
+ran obr CS3 #2 in 72 s
+ran cg-start-020 CS3 #2 in 72 s
+ran obr CS3 #3 in 65 s
+ran cg-start-020 CS3 #3 in 60 s
+ran obr CS3 #4 in 67 s
+ran cg-start-020 CS3 #4 in 60 s
+ran cg-start-020 CS3 #5 in 59 s
+ran obr CS3 #5 in 67 s
+verdict cg-start-020 CS3 #1 ok interventions 0 next 39472
+verdict obr CS3 #1 ok interventions 0 next 46207
+verdict obr CS3 #2 ok interventions 0 next 44920
+verdict cg-start-020 CS3 #2 ok interventions 0 next 42109
+verdict obr CS3 #3 ok interventions 0 next 45556
+verdict cg-start-020 CS3 #3 ok interventions 0 next 40847
+verdict obr CS3 #4 ok interventions 0 next 46408
+verdict cg-start-020 CS3 #4 ok interventions 0 next 40072
+verdict cg-start-020 CS3 #5 ok interventions 0 next 39108
+verdict obr CS3 #5 ok interventions 0 next 46131
+= {"runs":10,"voids":0}
+
+
+### S1.refresh.other-tab 2027-01-01T00:28:08.649Z commit d70f583 410 s exit 0
+$ node test/measure/t3-devnet.ts --cell S1.refresh.other-tab --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S1.refresh.other-tab
+00:28:11 wallet seed …01: starting and syncing
+2027-01-01 00:28:12        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:28:12        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:28:12        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:28:12        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:425) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S1.refresh.other-tab #1 in 39 s
+ran obr S1.refresh.other-tab #1 in 38 s
+ran obr S1.refresh.other-tab #2 in 40 s
+ran cg-start-020 S1.refresh.other-tab #2 in 36 s
+ran cg-start-020 S1.refresh.other-tab #3 in 43 s
+ran obr S1.refresh.other-tab #3 in 36 s
+ran cg-start-020 S1.refresh.other-tab #4 in 36 s
+ran obr S1.refresh.other-tab #4 in 36 s
+ran obr S1.refresh.other-tab #5 in 36 s
+ran cg-start-020 S1.refresh.other-tab #5 in 38 s
+verdict cg-start-020 S1.refresh.other-tab #1 ok interventions 0 next 18358
+verdict obr S1.refresh.other-tab #1 ok interventions 0 next 18659
+verdict obr S1.refresh.other-tab #2 ok interventions 0 next 17337
+verdict cg-start-020 S1.refresh.other-tab #2 ok interventions 0 next 16810
+verdict cg-start-020 S1.refresh.other-tab #3 ok interventions 0 next 23547
+verdict obr S1.refresh.other-tab #3 ok interventions 0 next 18691
+verdict cg-start-020 S1.refresh.other-tab #4 ok interventions 0 next 18515
+verdict obr S1.refresh.other-tab #4 ok interventions 0 next 18679
+verdict obr S1.refresh.other-tab #5 ok interventions 0 next 18673
+verdict cg-start-020 S1.refresh.other-tab #5 ok interventions 0 next 18433
+= {"runs":10,"voids":0}
+
+
+### S5.offline.backup-import 2027-01-01T00:34:59.026Z commit d70f583 885 s exit 0
+$ node test/measure/t3-devnet.ts --cell S5.offline.backup-import --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S5.offline.backup-import
+00:35:01 wallet seed …01: starting and syncing
+2027-01-01 00:35:03        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:35:03        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:35:03        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:35:03        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+ran obr S5.offline.backup-import #1 in 85 s
+(node:2249) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S5.offline.backup-import #1 in 90 s
+ran obr S5.offline.backup-import #2 in 84 s
+ran cg-start-020 S5.offline.backup-import #2 in 84 s
+ran obr S5.offline.backup-import #3 in 84 s
+ran cg-start-020 S5.offline.backup-import #3 in 91 s
+ran obr S5.offline.backup-import #4 in 84 s
+ran cg-start-020 S5.offline.backup-import #4 in 83 s
+ran cg-start-020 S5.offline.backup-import #5 in 84 s
+ran obr S5.offline.backup-import #5 in 84 s
+verdict obr S5.offline.backup-import #1 ok interventions 0 next 48004
+verdict cg-start-020 S5.offline.backup-import #1 ok interventions 0 next 53409
+verdict obr S5.offline.backup-import #2 ok interventions 0 next 48036
+verdict cg-start-020 S5.offline.backup-import #2 ok interventions 0 next 47924
+verdict obr S5.offline.backup-import #3 ok interventions 0 next 49034
+verdict cg-start-020 S5.offline.backup-import #3 ok interventions 0 next 54746
+verdict obr S5.offline.backup-import #4 ok interventions 0 next 49042
+verdict cg-start-020 S5.offline.backup-import #4 ok interventions 0 next 46661
+verdict cg-start-020 S5.offline.backup-import #5 ok interventions 0 next 46757
+verdict obr S5.offline.backup-import #5 ok interventions 0 next 48034
+= {"runs":10,"voids":0}
+
+
+### CS2 2027-01-01T00:49:43.886Z commit d70f583 660 s exit 0
+$ node test/measure/t3-devnet.ts --cell CS2 --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/CS2
+00:49:46 wallet seed …01: starting and syncing
+2027-01-01 00:49:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:49:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:49:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 00:49:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:5660) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 CS2 #1 in 37 s
+ran obr CS2 #1 in 36 s
+ran obr CS2 #2 in 36 s
+ran cg-start-020 CS2 #2 in 38 s
+ran cg-start-020 CS2 #3 in 316 s
+ran obr CS2 #3 in 36 s
+ran obr CS2 #4 in 36 s
+ran cg-start-020 CS2 #4 in 36 s
+ran cg-start-020 CS2 #5 in 36 s
+ran obr CS2 #5 in 36 s
+verdict cg-start-020 CS2 #1 ok interventions 0 next 19178
+verdict obr CS2 #1 ok interventions 0 next 18500
+verdict obr CS2 #2 ok interventions 0 next 18555
+verdict cg-start-020 CS2 #2 ok interventions 0 next 18375
+verdict cg-start-020 CS2 #3 ok interventions 0 next 292974
+verdict obr CS2 #3 ok interventions 0 next 17210
+verdict obr CS2 #4 ok interventions 0 next 17218
+verdict cg-start-020 CS2 #4 ok interventions 0 next 17051
+verdict cg-start-020 CS2 #5 ok interventions 0 next 17046
+verdict obr CS2 #5 ok interventions 0 next 17231
+= {"runs":10,"voids":0}
+
+
+### S3.offline.backup-import 2027-01-01T01:00:44.221Z commit d70f583 858 s exit 0
+$ node test/measure/t3-devnet.ts --cell S3.offline.backup-import --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S3.offline.backup-import
+01:00:46 wallet seed …01: starting and syncing
+2027-01-01 01:00:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:00:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:00:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:00:47        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:16100) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S3.offline.backup-import #1 in 85 s
+ran obr S3.offline.backup-import #1 in 84 s
+ran obr S3.offline.backup-import #2 in 96 s
+ran cg-start-020 S3.offline.backup-import #2 in 65 s
+ran obr S3.offline.backup-import #3 in 96 s
+ran cg-start-020 S3.offline.backup-import #3 in 72 s
+ran obr S3.offline.backup-import #4 in 96 s
+ran cg-start-020 S3.offline.backup-import #4 in 65 s
+ran obr S3.offline.backup-import #5 in 84 s
+ran cg-start-020 S3.offline.backup-import #5 in 84 s
+verdict cg-start-020 S3.offline.backup-import #1 ok interventions 0 next 49123
+verdict obr S3.offline.backup-import #1 ok interventions 0 next 49035
+verdict obr S3.offline.backup-import #2 ok interventions 0 next 77626
+verdict cg-start-020 S3.offline.backup-import #2 ok interventions 0 next 46693
+verdict obr S3.offline.backup-import #3 ok interventions 0 next 75683
+verdict cg-start-020 S3.offline.backup-import #3 ok interventions 0 next 51478
+verdict obr S3.offline.backup-import #4 ok interventions 0 next 77532
+verdict cg-start-020 S3.offline.backup-import #4 ok interventions 0 next 46716
+verdict obr S3.offline.backup-import #5 ok interventions 0 next 49041
+verdict cg-start-020 S3.offline.backup-import #5 ok interventions 0 next 49123
+= {"runs":10,"voids":0}
+
+
+### S3.kill.reopen 2027-01-01T01:15:02.091Z commit d70f583 858 s exit 0
+$ node test/measure/t3-devnet.ts --cell S3.kill.reopen --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S3.kill.reopen
+01:15:04 wallet seed …01: starting and syncing
+2027-01-01 01:15:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:15:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:15:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:15:05        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:30055) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S3.kill.reopen #1 in 309 s
+ran obr S3.kill.reopen #1 in 36 s
+ran obr S3.kill.reopen #2 in 55 s
+ran cg-start-020 S3.kill.reopen #2 in 53 s
+ran obr S3.kill.reopen #3 in 67 s
+ran cg-start-020 S3.kill.reopen #3 in 65 s
+ran obr S3.kill.reopen #4 in 67 s
+ran cg-start-020 S3.kill.reopen #4 in 53 s
+ran cg-start-020 S3.kill.reopen #5 in 60 s
+ran obr S3.kill.reopen #5 in 65 s
+verdict cg-start-020 S3.kill.reopen #1 ok interventions 0 next 287839
+verdict obr S3.kill.reopen #1 ok interventions 0 next 17200
+verdict obr S3.kill.reopen #2 ok interventions 0 next 19702
+verdict cg-start-020 S3.kill.reopen #2 ok interventions 0 next 18397
+verdict obr S3.kill.reopen #3 ok interventions 0 next 46834
+verdict cg-start-020 S3.kill.reopen #3 ok interventions 0 next 46556
+verdict obr S3.kill.reopen #4 ok interventions 0 next 46590
+verdict cg-start-020 S3.kill.reopen #4 ok interventions 0 next 34660
+verdict cg-start-020 S3.kill.reopen #5 ok interventions 0 next 39986
+verdict obr S3.kill.reopen #5 ok interventions 0 next 45433
+= {"runs":10,"voids":0}
+
+
+### S4.offline.reopen 2027-01-01T01:29:19.830Z commit d70f583 876 s exit 0
+$ node test/measure/t3-devnet.ts --cell S4.offline.reopen --out /home/user/wt/soak/call-guard/test/logs/measure/t3-ad4c43e9/devnet/S4.offline.reopen
+01:29:22 wallet seed …01: starting and syncing
+2027-01-01 01:29:23        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:29:23        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:29:23        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+2027-01-01 01:29:23        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:9944/: 1000:: Normal Closure
+package: file:///home/user/measure-work/pin/291f64bf2ca2/node_modules/@proof-kit/call-guard/dist/
+(node:714) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ran cg-start-020 S4.offline.reopen #1 in 84 s
+ran obr S4.offline.reopen #1 in 84 s
+ran obr S4.offline.reopen #2 in 84 s
+ran cg-start-020 S4.offline.reopen #2 in 84 s
+ran cg-start-020 S4.offline.reopen #3 in 84 s
+ran obr S4.offline.reopen #3 in 84 s
+ran cg-start-020 S4.offline.reopen #4 in 84 s
+ran obr S4.offline.reopen #4 in 84 s
+ran cg-start-020 S4.offline.reopen #5 in 86 s
+ran obr S4.offline.reopen #5 in 87 s
+verdict cg-start-020 S4.offline.reopen #1 ok interventions 0 next 48019
+verdict obr S4.offline.reopen #1 ok interventions 0 next 48025
+verdict obr S4.offline.reopen #2 ok interventions 0 next 48018
+verdict cg-start-020 S4.offline.reopen #2 ok interventions 0 next 48050
+verdict cg-start-020 S4.offline.reopen #3 ok interventions 0 next 48987
+verdict obr S4.offline.reopen #3 ok interventions 0 next 48026
+verdict cg-start-020 S4.offline.reopen #4 ok interventions 0 next 48053
+verdict obr S4.offline.reopen #4 ok interventions 0 next 48020
+verdict cg-start-020 S4.offline.reopen #5 ok interventions 0 next 48059
+verdict obr S4.offline.reopen #5 ok interventions 0 next 48046
+= {"runs":10,"voids":0}
+
