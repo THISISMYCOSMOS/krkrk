@@ -1,4 +1,4 @@
-# call-guard (0.2.0)
+# call-guard (0.2.1)
 
 > 한국어: [README.md](README.md)
 
@@ -25,9 +25,9 @@ It is not on npm yet. Build a package file (tgz) from the repository and install
 cp -r krkrk/call-guard /tmp/call-guard-build   # copy this folder of the repository (keeps your clone clean)
 cd /tmp/call-guard-build
 npm install                                    # build tools
-npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.2.0.tgz
+npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.2.1.tgz
 cd <your DApp folder>
-npm install /tmp/proof-kit-call-guard-0.2.0.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
+npm install /tmp/proof-kit-call-guard-0.2.1.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
 ```
 
 - It runs in a web page and in Node only. A native app (Kotlin, Swift and the like, neither a web page nor Node) cannot use it.
