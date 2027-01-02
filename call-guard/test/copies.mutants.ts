@@ -73,7 +73,7 @@ const MUTATIONS: Mutation[] = [
   one('C20', 'I91', "다른 요청이 증명 중이면 파일을 못 씀", B,
     "b = await build(true, undefined, ", "b = await build(false, undefined, "),
   one('C21', 'I290', "제 이름의 파일이면 무엇이 들었든 덮어씀", B,
-    "name !== undefined || (ours && knows(k, w, hash)) ? 'old' : anew();", "true ? 'old' : anew();"),
+    "name !== undefined || (ours && answers(at, k, w, hash)) ? 'old' : anew();", "true ? 'old' : anew();"),
   { id: 'C22', rule: 'I290', name: "쓰다 죽으면 제 파일을 남의 것으로 봄", patches: [{ file: P, from: "        await d.sending(h, n);\n", to: "" }, { file: P, from: "if (!r.ok) continue;", to: "if (!r.ok) continue; await d.sending(h, n);" }] },
   one('C24', 'I294', "다른 탭이 고른 폴더를 모름", A,
     "if (anew || !known) known = await store.get();", "if (!known) known = await store.get();"),

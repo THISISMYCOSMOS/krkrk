@@ -2,6 +2,14 @@
 
 > 처음이면 [README](../README.md)부터. 이 기록에서 "README"는 문서를 나누기 전의 README예요. 그 내용은 지금 [REFERENCE](REFERENCE.md)·[TOOLS](TOOLS.md)·[EVIDENCE](EVIDENCE.md)·[LIMITS](LIMITS.md)·[TRY](TRY.md)에 있어요.
 
+## 0.2.2 (2027-01-02, 고정 안 함, 안 쟀어요, 안 냈어요)
+
+0.2.1을 재면서 찾은 결함을 고친 판이에요. README와 EVIDENCE의 숫자는 0.2.1에서 잰 것이고, 이 판으로 다시 재지 않았어요. 기록은 `docs/fixes/m-next.md`에 있어요.
+
+- 한 기기가 백업을 저장소에서 다른 자리로 옮겼으면, 그 기기의 파일을 손으로 연 다른 기기에도 계속 물어요(I905). 전에는 말없이 갈라질 수 있었어요.
+- 배포가 끝나는 순간에 다른 탭이나 브라우저가 꺼져도 `onChange`가 와서 버튼이 돌아와요(I906).
+- `once()`를 쓰는 요청이 다른 탭에서 늦게 들어갔으면 `previous-done` 대신 `done-elsewhere`라고 말해요(I908).
+
 ## 0.2.1 (2027-01-01 고정, 아직 안 냈어요)
 
 기록은 `docs/fixes/k1-next.md`와 `docs/fixes/l2-next.md`에 있어요. **바뀐 동작:**

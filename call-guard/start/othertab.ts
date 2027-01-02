@@ -51,7 +51,8 @@ export function otherTabs(d: { told: ToldLog; ended: () => boolean; /** This pag
         for (;;) {
           const said = await reads(() => o.look(seen)); if (said === true || said === undefined || over()) return; if (!said) break;
           // its record is on its way: whichever page takes it out, this one says how it ended (this page's own watch does, or what follows here)
-          for (;;) { await tick(); if (over() || [...seen].some(d.spoken)) return; const open = await reads(o.open); if (!open) return; if (!open.some((x) => seen.has(x.id))) break; }
+          // I906: or it landed, and the page that found that keeps it until its own person has read it: then this one looks once more, and says it too
+          for (let landed = 0; ;) { await tick(); if (over() || [...seen].some(d.spoken)) return; const open = await reads(o.open); if (!open) return; const its = open.filter((x) => seen.has(x.id)); if (!its.length) break; if (its.some((x) => x.landed !== undefined)) { landed ||= performance.now(); if (performance.now() - landed > 3 * d.toldMs) break; } }
         }
         const done = await reads(async () => [...await d.told.since(o.pressed, (e) => o.same(e) !== false), ...await o.aside?.() ?? []]); if (!done) return; const e = done.find((x) => o.same(x) === true) ?? done[0];
         if (!over()) o.tell(e, e && o.same(e), async () => { wishes.delete(o.id); });

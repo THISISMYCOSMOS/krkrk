@@ -16,9 +16,9 @@ import * as fc from 'fast-check';
 import { MemoryLevel } from 'memory-level';
 import { startCallGuard, type Joined, type StartSession } from '../start/index.ts';
 import { MemoryJournalStore } from '../src/browser.ts';
-import { nodeLiveness } from '../src/index.ts';
 import { isolatedLocks } from '../vault/locks.ts';
 import { ADDR, PSID, PW, memoryWorld, edit, fakeChain, fakeProviders, fakeSdk, fakeFind, type WorldIo } from './start.fixture.ts';
+import { pageLiveness } from './deploy.fixture.ts';
 
 const RUNS = Number(process.env.FC_RUNS ?? 120), SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : (Date.now() ^ (process.pid << 8)) >>> 0;
 const SPEC = { contractAddress: ADDR, privateStateId: PSID, compiledContract: {} };
@@ -43,7 +43,7 @@ async function device(io: WorldIo, name: string, onBackup: (c: string | null) =>
   const db = new MemoryLevel<string, string>(), journal = new MemoryJournalStore(), locks = isolatedLocks(); const hooks = { nextState: () => ({ value: next.value }) };
   const key = { tag: 'schnorr', value: Buffer.from(name.padEnd(32, '.')).toString('hex') };
   return async () => startCallGuard({ backup: 'remind', providers: fakeProviders(io, hooks), name: 'prop', indexerUri: 'http://x', lang: 'en', onBackup: (a) => onBackup(a?.code ?? null) },
-    { journal, liveness: nodeLiveness(), locks, levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind({ n: 0 }, key), timing: { waitMs: 6, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } });
+    { journal, liveness: pageLiveness(locks), locks, levelFactory: () => db, password: () => PW, chain: fakeChain(io), sdk: fakeSdk(io, hooks), find: fakeFind({ n: 0 }, key), timing: { waitMs: 6, pollMs: 2, ttlMarginMs: 1_000, watchMinMs: 60_000, refusedSettleMs: 1 } });
 }
 
 async function run(ops: Op[]) {

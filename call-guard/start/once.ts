@@ -128,6 +128,11 @@ export function createOnce(d: Deps) {
       const w = lost.size ? requestOf(c) : undefined; if (!w) return false;
       const id = String(await idOf(c, w.of, c.privateStateId === undefined ? undefined : await d.state(c.contractAddress, c.privateStateId))); return [...lost.values()].some((x) => x.id === id);
     },
+    /** I908: this very request is on the ledger, whoever did it. false: it is not, it has no such id, or it cannot be told now. */
+    async done(c: Call): Promise<boolean> {
+      const w = requestOf(c); if (!w) return false;
+      return await used(w.s, c.contractAddress, await idOf(c, w.of, c.privateStateId === undefined ? undefined : await d.state(c.contractAddress, c.privateStateId))) === true;
+    },
     lost: (id: string | undefined) => (id === undefined ? undefined : lost.get(id)?.plain),
     /** I516: this device has found it on the chain after all: it was its own, and the next press hears that. */
     landed: (id: string | undefined) => { if (id !== undefined) lost.delete(id); },

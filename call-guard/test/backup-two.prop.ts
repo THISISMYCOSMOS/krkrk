@@ -172,6 +172,9 @@ const ops = (max: number) => fc.array(op, { minLength: 3, maxLength: max, size: 
 if (process.env.FC_OPS) { for (let i = 0; i < 3; i++) await run(JSON.parse(process.env.FC_OPS), true, i); console.log('ok this history'); process.exit(0); }
 /** Told that the two are apart, then another place, another contract, and then the backup after all: that is the answer (I271; seed 72710101, 2026-12-27). */
 await run([{"t":"setUp","d":0,"with":"window"},{"t":"take","d":1},{"t":"vote","d":0,"tab":0,"c":0},{"t":"take","d":1},{"t":"vote","d":1,"tab":0,"c":0},{"t":"setUp","d":0,"with":"store"},{"t":"setUp","d":0,"with":"file"},{"t":"vote","d":0,"tab":0,"c":1,"at":"asked","mid":{"t":"store","mode":"up"}},{"t":"take","d":0},{"t":"vote","d":0,"tab":0,"c":0,"at":"asked","mid":{"t":"other tab"}}], false, 0);
+/** I905: A moved its backups to a file, and B opened that file by hand: "same", and the two are still apart (LIMITS 45; seed 99333649, 2027-01-02). */
+{ const A = { d: 0, tab: 0, c: 0 }, B = { ...A, d: 1 }, take = { t: 'take', d: 1 }, moved = [{ t: 'by hand', d: 0 }, { t: 'setUp', d: 0, with: 'file' }], open = { t: 'by hand', d: 1 }, vote = (x: object) => ({ t: 'vote', ...x });
+  for (const list of [[take, ...moved, open, vote(A), vote(B)], [take, ...moved, open, vote(A)], [take, vote(B), ...moved, open, vote(A), vote(B)], [take, ...moved, vote(A), open, vote(B), vote(A), vote(B)]]) await run(list as Op[], false, 0); }
 try {
   await fc.assert(fc.asyncProperty(ops(14), fc.integer({ min: 0, max: 3 }), go), { numRuns: Math.ceil(RUNS / 2), ...o });
   await fc.assert(fc.asyncProperty(ops(7), fc.integer({ min: 0, max: 3 }), fc.constantFrom(...BEFORE), (list, loose, before) => go([...before, ...list], loose)), { numRuns: Math.floor(RUNS / 2), ...o });

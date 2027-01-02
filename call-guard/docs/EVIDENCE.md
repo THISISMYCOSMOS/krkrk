@@ -4,11 +4,11 @@
 
 우리에게 불리한 결과도 그대로 적어요. "한계 n"은 [LIMITS.md](LIMITS.md)의 번호예요. 코드 글꼴 경로(`test/`, `docs/gate3/`, `lab/`)는 저장소에 있고 꾸러미에는 없어요. 앞선 판의 자세한 표는 그 판의 [CHANGES](CHANGES.md)와 `test/logs/`에 있어요.
 
-## 지금 판 (0.2.1)
+## 마지막으로 잰 판 (0.2.1)
 
 **최종 결과의 자리:** [docs/status/RESULTS.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/RESULTS.md). 판을 고정한 뒤 재는 완료 기준의 결과를 `node test/measure/results.ts`가 기록에서 옮겨 적어요. 손으로 고치지 않아요. "아직 안 쟀어요"라고 적힌 줄은 아직 모르는 것이에요.
 
-고정한 0.2.1(커밋 e3c41cb)에서 나온 것이에요. 기준마다의 점수는 [점수표](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/SCORE-0.2.1.md)에 있어요.
+고정한 0.2.1(커밋 e3c41cb)에서 나온 것이에요. 지금 코드(0.2.2)는 그 뒤에 결함을 고친 것이고 다시 안 쟀어요. 기준마다의 점수는 [점수표](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/SCORE-0.2.1.md)에 있어요.
 
 | 무엇 | 결과 | 기록 |
 |---|---|---|

@@ -1,4 +1,4 @@
-# call-guard (0.2.1)
+# call-guard (0.2.2)
 
 > English: [README.en.md](README.en.md)
 
@@ -10,6 +10,8 @@ midnight-js 6용 부품이에요. Midnight 앱에서 계약 호출이 도중에 
 - **같은 일이 두 번 들어가요.** 결과를 못 본 사람이 버튼을 다시 눌러서 생겨요.
 
 **무엇을 해 주나요.** 보내기 전에 새 상태를 암호화해 기기에 적어 두고(이 기록을 "일지"라고 불러요), 끊긴 뒤 다시 열면 체인에 물어 저장하거나 버려요. 아직 알 수 없으면 기다리고, 드물게는 사람이 정할 때까지 멈춰요. 이 기기에서 같은 요청을 모르고 또 보내려 하면 한 번 멈추고 말해요. 못 알아보는 경우도 있어요([같은 요청 알아보기](#지키지-않는-것)).
+
+**이 판은 아직 안 쟀어요.** 0.2.2는 0.2.1을 재면서 찾은 결함을 고친 판이에요. 이 글의 시험 숫자는 모두 0.2.1이나 그 앞 판의 것이에요.
 
 **어디까지 믿어도 되나요.** 목표는 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 0.2.1도 이 시험의 줄 둘을 못 넘어서 **불합격 그대로**예요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-0.2.1.md)). 하나는 기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우이고, 고칠 수 없어요. 다른 하나는 다음 요청까지의 시간 한 칸이에요. 실제 앱 네 개에 0.2.1을 끼우고 로컬 체인에서 일부러 끊은 240회 중 틀린 것은 0회예요. 같은 앱을 그대로 쓴 60회에서는 36회였어요. 0.2.0은 1회가 두 번 들어갔고, 고친 뒤 같은 계획으로 다시 쟀어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md)). 먼저 잰 "더 잘 지키나" 시험도 **불합격**이었어요. 끊김 이야기 없이 과제만 준 AI 개발자의 앱 8개는 **상태를 하나도 잃지 않았어요**. 실제 Lace 지갑은 로컬 devnet에서만 붙여 봤어요. 자세히: [확인한 것](#확인한-것과-아직-아닌-것)
 
@@ -25,9 +27,9 @@ midnight-js 6용 부품이에요. Midnight 앱에서 계약 호출이 도중에 
 cp -r krkrk/call-guard /tmp/call-guard-build   # 저장소 안의 이 폴더를 복사(저장소를 깨끗하게 두려고)
 cd /tmp/call-guard-build
 npm install                                    # 빌드 도구 설치
-npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.2.1.tgz 가 생겨요
+npm pack --pack-destination /tmp               # /tmp/proof-kit-call-guard-0.2.2.tgz 가 생겨요
 cd <내 DApp 폴더>
-npm install /tmp/proof-kit-call-guard-0.2.1.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
+npm install /tmp/proof-kit-call-guard-0.2.2.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
 ```
 
 - Node 22.18 이상이 필요해요.

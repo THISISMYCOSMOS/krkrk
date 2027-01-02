@@ -338,6 +338,11 @@ export function createBackups(d: BackupDeps) {
   /** The text of an envelope never changes: opened once in a page. */
   const boxes = new Map<string, Pick<BackupPayload, 'writer' | 'network' | 'createdAt' | 'anchor'>>();
   const inBox = async (text: string, hash: string, code: string, keys?: Keys) => { let x = boxes.get(hash); if (!x) { const { payload } = await openBox(text, code, keys ?? await ring(code)); x = { writer: payload.writer, network: payload.network, createdAt: payload.createdAt, anchor: payload.anchor }; boxes.set(hash, x); if (boxes.size > 64) boxes.delete(boxes.keys().next().value!); } return x; };
+  /**
+   * This device has what that envelope holds, and its person knows whose it is. I905: a device that left the store goes on elsewhere, so what a file by hand told of it does not answer for that: only who
+   * took that very envelope over was told.
+   */
+  const answers = (at: Where, k: Kept, w: Writer, hash: string) => (at === 'store' && w.left && w.device !== k.device ? (k.sent ?? []).some((x) => hashIn(x) === hash) : knows(k, w, hash));
   const make = (at: Where, store: BackupStore): StoreFile => storeFile({
     store, ms: FILE_MS, by,
     noted: async () => { const k = await read(); return { id: k?.code ? await nameIn(at, k.code) : null, there: at === 'store' && isThere(k), sent: (k?.sent ?? []).map(hashIn), known: k?.of }; },
@@ -350,8 +355,8 @@ export function createBackups(d: BackupDeps) {
       const anew = async () => { await keep((c) => (c.device === k.device ? { ...c, device: globalThis.crypto.randomUUID() } : undefined)); return 'moved' as const; };
       try {
         const { writer: w, network } = await inBox(text, hash, k.code); if (await movedFrom(k.code, network)) return 'moved';
-        const ours = w !== undefined && w.place === await placeOf(k.code); if (ours && !knows(k, w, hash) && (d.first || !store.apart)) { if (store.apart && w.device === k.device) await anew(); return 'other'; }
-        return !store.apart || name !== undefined || (ours && knows(k, w, hash)) ? 'old' : anew(); // (backup: 'remind' stops nothing: each device has its own file, and that is all)
+        const ours = w !== undefined && w.place === await placeOf(k.code); if (ours && !answers(at, k, w, hash) && (d.first || !store.apart)) { if (store.apart && w.device === k.device) await anew(); return 'other'; }
+        return !store.apart || name !== undefined || (ours && answers(at, k, w, hash)) ? 'old' : anew(); // (backup: 'remind' stops nothing: each device has its own file, and that is all)
       } catch (e) {
         if ((e as Error)?.name !== 'Unreadable') throw e; if ((e as { why?: string }).why === 'older') return 'other'; /* I331: not written over */ if (store.apart) return name === undefined ? anew() : 'unread';
         try { const o = JSON.parse(text) as { format?: unknown; v?: unknown }; if (o?.format === 'call-guard-backup' && o.v !== 2) return 'other'; } catch { /* no JSON */ } // a later version's
@@ -1104,7 +1109,7 @@ export function createBackups(d: BackupDeps) {
     const had = await read(), mine = had?.code === code ? had : null, its = folder_ ? 'folder' : 'device', keys = await ring(code); let there: Lies | null;
     /** A folder that gave nothing is let go again (not the one of this device's backups): the next press asks for one (I315). */ const letGo = async () => { if (folder_ && had?.place !== at) await d.auto!.off(); };
     try { there = await lies(at, code, keys); } catch (error) { if (!(error instanceof StoreError)) throw error; /* (I335: this device cannot be read, and not the place) */ return no(folder_ ? { code: 'backup-unreadable', what: 'folderUnread' } : { code: 'backup-store-unreachable', what: 'restoreUnreachable' }, error); }
-    const fresh = there?.all.filter((x) => !mine || !knows(mine, x.writer, x.hash)) ?? [];
+    const fresh = there?.all.filter((x) => !mine || !answers(at, mine, x.writer, x.hash)) ?? [];
     // another device went on, and what is there now is not of it: nothing there makes this device the one that goes on
     if (mine?.other === its && !fresh.length && !there?.unread) { warned = its; await hearNow('lost'); return no({ code: 'changed-elsewhere', what: 'otherLost' }); }
     if (!there && await olderIn(at, code, keys)) { await letGo(); return no(OLDER); }

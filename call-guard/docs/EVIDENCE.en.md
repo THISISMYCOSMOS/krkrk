@@ -4,11 +4,11 @@
 
 Results against us are written down as they are. "Limit n" is the number in [LIMITS.en.md](LIMITS.en.md). Paths in code font (`test/`, `docs/gate3/`, `lab/`) are in the repository, not in the package. The detailed tables of earlier versions are in that version's [CHANGES](CHANGES.md) (Korean) and `test/logs/`.
 
-## This version (0.2.1)
+## The last measured version (0.2.1)
 
 **The place of the final results:** [docs/status/RESULTS.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/RESULTS.md) (Korean). `node test/measure/results.ts` copies there what the completion criteria measured after the version was frozen, from the records. It is not edited by hand. A line that says "아직 안 쟀어요" (not measured yet) is something we do not know yet.
 
-Measured on the frozen 0.2.1 (commit e3c41cb). The score for every criterion: [SCORE-0.2.1](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/SCORE-0.2.1.md) (Korean).
+Measured on the frozen 0.2.1 (commit e3c41cb). The code now (0.2.2) fixes defects found after that and was not measured again. The score for every criterion: [SCORE-0.2.1](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/SCORE-0.2.1.md) (Korean).
 
 | What | Result | Log |
 |---|---|---|

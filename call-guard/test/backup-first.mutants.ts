@@ -39,7 +39,7 @@ const MUTATIONS: Mutation[] = [
   one('F8', 'I162', "넘기기 바로 전에 기다리지 않음", S, "await backups.hold(e, { address: (own", "void backups.hold(e, { address: (own"),
   one('F9', 'I162', "새 서명 키를 봉투 없이 넘김", A, "await d.hold?.(address, press);", ""),
   one('F10', 'I162', "봉투 없이 간 요청의 결과에 'behind'를 적지 않음", B, "const late = behind.has(slot) ||", "const late ="),
-  one('F11', 'I163', "다른 기기가 쓴 봉투를 제 것으로 봄 (덮어씀)", B, "if (ours && !knows(k, w, hash) && (d.first || !store.apart)) {", "if (false as boolean) {"),
+  one('F11', 'I163', "다른 기기가 쓴 봉투를 제 것으로 봄 (덮어씀)", B, "if (ours && !answers(at, k, w, hash) && (d.first || !store.apart)) {", "if (false as boolean) {"),
   one('F12', 'I163', "버전을 비교하지 않고 씀", P, "await at.put(id, text, version, ", "await at.put(id, text, undefined, "),
   one('F13', 'I163', "다른 기기가 이어 하는 것을 알고도 보냄", B, "if (k?.other) { if (k.other === 'gone') await heardGone(); return elsewhere(k); }", ""),
   one('F14', 'I163', "뒤 판이 만든 봉투를 덮어씀", B, "if (o?.format === 'call-guard-backup' && o.v !== 2) return 'other';", ""),

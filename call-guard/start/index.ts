@@ -609,6 +609,8 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const stalled = new Map<string | object, Recovery>(); let last: SettleResult[] = [];
   const restoredWith: Partial<Record<'calls' | 'deploys', SettleResult[]>> = {};
   const now: Record<'calls' | 'deploys', SettleResult[]> = { calls: [], deploys: [] };
+  /** I906: a deployment that onChange said is open was settled elsewhere in this page (by a press, a restore): the app has not heard yet that it is over. */
+  let gone = false;
   const noteStall = (g: Pick<typeof guard, 'cancel'>, e: Extract<GuardEvent, { kind: 'stalled' }>) => {
     const { key, id, circuitId } = e.entry;
     const row = (advice: Advice): Recovery => ({ key, ...(circuitId === DEPLOYMENT || circuitId === PAYMENT ? {} : { circuitId }), outcome: 'busy', detail: `nothing handed over yet (${e.stage}, ${Math.round(e.ms / 1000)} s)`, sendAgain: false, advice, cancel });
@@ -638,7 +640,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     // settled here, however its entry is kept (a marker, moved aside): the row that said "checking" is over, and no stall brings it back
     else if (e.kind === 'settled' && e.outcome !== 'pending' && e.outcome !== 'offline' && e.outcome !== 'busy' && 'id' in e.entry) {
       const { id } = e.entry, open = (x: SettleResult) => x.entry?.id !== id || x.outcome === e.outcome;
-      last = last.filter(open); now.calls = now.calls.filter(open); now.deploys = now.deploys.filter(open);
+      last = last.filter(open); now.calls = now.calls.filter(open); const were = now.deploys; now.deploys = were.filter(open); gone ||= now.deploys.length < were.length;
     }
   };
   const once = createOnce({ data: () => given.publicDataProvider, state: (at, id) => vault.forContract(at).get(id), guard: () => guard, mine: async (c) => { const request = requestOf(c.circuitId, c.args, c.requestId); return (await listAll(journal)).entries.filter((e) => e.contractAddress.toLowerCase() === c.contractAddress.toLowerCase() && e.privateStateId === (c.privateStateId ?? '') && !otherScope(e, vault.scope) && sameRequest(e, request) !== false).map((e) => e.id); }, settleMs: t.refusedSettleMs, pollMs: t.pollMs, told: (rs) => void changed('calls', rs) });
@@ -851,13 +853,14 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
     extra = [...later.splice(0), ...extra]; during = null; last = rs; if (rs.some((r) => isNews(r) || r.outcome === 'stored')) void keepNews(rs); if (early) { early.push(extra); return; }
     const rows = rowsOf(rs).filter(({ r, name }) => r.advice.kind === 'auto' || !heard.has(name));
     const paying = transfers.waiting();
+    gone = false;
     // I328: a sentence to show comes once, also of a payment that is not over yet; what keeps a button off comes every time
     try { opts.onChange?.([...rows.map((x) => x.r), ...stalled.values(), ...[...paying, ...extra.filter((x) => !paying.includes(x))].filter((x) => x.advice.kind === 'auto' || !read.has(alike(x)))]); for (const x of rows) { heard.add(x.name); if (x.r.advice.kind === 'show' && x.id !== undefined) ends.add(x.id); } for (const x of paying) read.add(alike(x)); if (opts.onChange) authority.said(extra); } catch { /* an app handler must not stop the watch */ }
   };
   const tellRows = (extra: Recovery[] = []) => change(during ?? last, extra); over = () => tellRows();
   // two journals, one onChange: the rows of one go out with what is still open in the other (now, above)
   async function changed(which: 'calls' | 'deploys', rs: SettleResult[]): Promise<void> {
-    const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length;
+    const other = which === 'calls' ? 'deploys' : 'calls', none = !now[which].length && !rs.length && !gone;
     now[which] = rs; backups.look();
     if (rs.some(steps.covers)) void steps.settleAll().then((far) => { if (far.length) tellRows(far); }, () => {}); // "2 of 3"
     if (!now[other].length) { if (which === 'calls' || !none) change(rs); return; }
@@ -893,11 +896,14 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
   const pause = () => new Promise<void>((ok) => { const x = setTimeout(ok, Math.min(5_000, (t.pollMs ?? 1_000) * 25)); (x as { unref?: () => void }).unref?.(); });
   /** 'open': all that can be said now is "it is being checked" (no answer of the chain or the disk, or not in a block yet). That is no end: the other tab may take that request out before this one asks again. */
   const tells = (rs: SettleResult[], seen: ReadonlySet<string>): boolean | 'open' => { const its = rs.filter((r) => r.entry && seen.has(r.entry.id)); return its.length > 0 && (its.some((r) => view(r).advice.kind === 'show') || 'open'); };
-  const waitForOther = (slot: string, id: string, at: Begun, address: string, psid: string, request: ReturnType<typeof requestOf>) => { let key = slot; const is = (e: JournalEntry) => (e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === psid && !otherScope(e, vault.scope) ? sameRequest(e, request) : false); return others.wait({
+  const waitForOther = (slot: string, id: string, at: Begun, address: string, psid: string, request: ReturnType<typeof requestOf>, press: Parameters<typeof once.done>[0]) => { let key = slot; const is = (e: JournalEntry) => (e.contractAddress.toLowerCase() === address.toLowerCase() && e.privateStateId === psid && !otherScope(e, vault.scope) ? sameRequest(e, request) : false); return others.wait({
     slot: slot || id, id, pressed: at.pressed, same: is, open: async () => { const l = (await listAll(journal)).entries.filter((x) => (slot ? lockKeyOf(x.key) === slot && !guard.toldOf(x) : is(x) !== false)).filter((x) => !isSideKey(x.key)); for (const x of l) key = lockKeyOf(x.key); return l.map((x) => ({ id: x.id, landed: x.landed, its: is(x) !== false })); },
     look: async (seen) => { const rs = await watch.check(); if (ended) return true; await changed('calls', rs); return tells(rs, seen); },
     aside: async () => (await listAll(journal)).entries.filter((x) => x.landed !== undefined && !guard.toldOf(x) && is(x) === true),
-    tell: (e, same, heard) => tellRows([{ key, circuitId: request.circuitId, ...(e ? { outcome: 'stored', acknowledge: heard } : { outcome: 'busy' }), detail: `the request of another tab ${slot ? 'on this private state ' : ''}is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e, advice: e && otherInput(e, request) ? noting(otherTabDone(ctx, true, same), 'firstInput', ctx) : otherTabDone(ctx, !!e, same) } as Recovery]),
+    tell: async (e, same, heard) => {
+      // I908: no page noted a landing, and yet it is done: an earlier one of this request that the wallet had refused, or another device. "Press again" would be untrue
+      const done = !e && await once.done(press).catch(() => false); if (ended) return;
+      tellRows([{ key, circuitId: request.circuitId, ...(e ? { outcome: 'stored', acknowledge: heard } : { outcome: 'busy' }), detail: `the request of another tab ${slot ? 'on this private state ' : ''}is over${e ? ', and it landed' : ''}; what was pressed here was not sent`, sendAgain: !e && !done, advice: done ? doneElsewhere(ctx, psid === '', true) : e && otherInput(e, request) ? noting(otherTabDone(ctx, true, same), 'firstInput', ctx) : otherTabDone(ctx, !!e, same) } as Recovery]); },
   }); };
   /** The same for what is no call of a circuit: its own lock says when the other tab is through. */
   const deployId = (spec: DeploySpec) => `deploy ${idOf(spec ?? {} as DeploySpec)}`, awayOf = (r: { ok: boolean; status?: string; error?: unknown }): Parameters<Begun['end']>[0] => (r.ok || r.status === 'already-done' ? 'heard' : isElsewhere(r.error) ? 'away' : undefined);
@@ -953,7 +959,7 @@ async function begin(opts: StartOptions, env: StartEnvironment, onEnd: (f: (refu
       if (error instanceof PendingCallError && error.settled === undefined && said.advice.code === 'previous-call-open') {
         how = 'away'; if (at.here && of.request.text !== null) { said.advice = { ...said.advice, text: SAY.sameOpen[lang] }; if (error.firstInput) said.advice = noting(said.advice, 'firstInput', ctx); } // I352
         if (line && !at.here && !error.sameRequest) said.sendAgain = true; // I761: a program has no one who reads "please make this one again". (Should it be the same one after all, its wish began before that one was told, and is held: I352)
-        if (!at.beside && !at.over) void Promise.resolve().then(() => waitForOther(slot, id, at, press.contractAddress, press.privateStateId ?? '', of.request));
+        if (!at.beside && !at.over) void Promise.resolve().then(() => waitForOther(slot, id, at, press.contractAddress, press.privateStateId ?? '', of.request, press));
       }
       if (line && said.advice.code === 'previous-call-open' && said.advice.kind === 'auto' && error instanceof PendingCallError && error.settled?.sameRequest === false) said.sendAgain = true; // I761: the same, where the one before it is still looked for on the chain
       const swap = said.advice.code === 'contract-refused' && press.privateStateId !== undefined ? await closing.other(press.contractAddress, press.privateStateId).catch(() => undefined) : undefined; if (swap) said.advice = { ...said.advice, text: `${said.advice.text} ${NOTE.closedData[lang]}` };

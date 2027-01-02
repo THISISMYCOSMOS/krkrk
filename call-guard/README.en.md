@@ -1,4 +1,4 @@
-# call-guard (0.2.1)
+# call-guard (0.2.2)
 
 > 한국어: [README.md](README.md)
 
@@ -10,6 +10,8 @@ A part for midnight-js 6. When a contract call of a Midnight app is cut off half
 - **The same thing lands twice.** The person never saw the result and pressed the button again.
 
 **What it does.** Before sending, it writes the new state to the device, encrypted (this record is called the "journal"). When the app opens again after a cut, it asks the chain and then saves or drops that state. While it cannot tell yet, it waits; rarely it stops until a person decides. When someone is about to send the same request again on this device without knowing, it stops once and says so. There are cases it does not recognise ([Recognising the same request](#what-it-does-not-protect)).
+
+**This version is not measured yet.** 0.2.2 fixes the defects that turned up while 0.2.1 was measured. Every test number here is from 0.2.1 or an earlier version.
 
 **How far to trust it.** The goal is "the same protection as a well-written hand-made implementation, without writing it". 0.2.1 missed two lines of this test, so it still **fails** ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-0.2.1.md), Korean). One: state that was only on a lost device, with no backup, cannot be brought back. The other: the time to the next request in one cell. Four real apps with 0.2.1 added, cut on purpose on a local chain: 0 of 240 runs went wrong. The same apps as they were: 36 of 60. With 0.2.0, 1 run landed twice; that was fixed and the same plan was run again ([result](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md), Korean). An earlier test, "does it protect better", **failed** too. Eight apps by AI developers who got only a plain task, with no word about cuts, **lost no state at all**. The real Lace wallet was attached on a local devnet only. More: [What was checked](#what-was-checked-and-what-was-not)
 
@@ -25,9 +27,9 @@ It is not on npm yet. Build a package file (tgz) from the repository and install
 cp -r krkrk/call-guard /tmp/call-guard-build   # copy this folder of the repository (keeps your clone clean)
 cd /tmp/call-guard-build
 npm install                                    # build tools
-npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.2.1.tgz
+npm pack --pack-destination /tmp               # writes /tmp/proof-kit-call-guard-0.2.2.tgz
 cd <your DApp folder>
-npm install /tmp/proof-kit-call-guard-0.2.1.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
+npm install /tmp/proof-kit-call-guard-0.2.2.tgz @midnightntwrk/midnight-js-level-private-state-provider@~6.0.0
 ```
 
 - It runs in a web page and in Node only. A native app (Kotlin, Swift and the like, neither a web page nor Node) cannot use it.
