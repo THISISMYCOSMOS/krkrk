@@ -1,6 +1,6 @@
-### plaintext 2027-01-01T01:53:56.846Z commit 3e3dd65 1 s exit 0
+### plaintext 2027-01-01T18:36:59.100Z commit 1e82fca 2 s exit 0
 $ node test/measure/c03.scenes.ts plaintext --rounds 1
-(node:15906) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(node:21506) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
 (Use `node --trace-warnings ...` to show where the warning was created)
 9 envelopes, 18 forms of 6 words: 0 found
 9 envelopes, 18 forms of 6 words: 20 found

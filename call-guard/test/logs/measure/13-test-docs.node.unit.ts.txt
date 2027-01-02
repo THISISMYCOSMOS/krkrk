@@ -1,4 +1,4 @@
-### test/docs.node.unit.ts 2027-01-01T02:19:51.544Z commit f172990 19 s exit 0
+### test/docs.node.unit.ts 2027-01-01T18:52:54.945Z commit 1e82fca 29 s exit 0
 $ node test/docs.node.unit.ts
 ok docs/START-NODE.md and docs/START-NODE.en.md type-check with nothing but what the page names
 ok I630 START-NODE, both languages: a join that cannot reach the network is made again until it can

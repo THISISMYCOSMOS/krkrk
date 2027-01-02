@@ -4,24 +4,24 @@
   {
    "run": "t3-time",
    "command": "node test/measure/c04.ts t3-time, which runs test/measure/t3-devnet.ts test/measure/t3-lines.ts test/measure/t3-steps.ts",
-   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
-   "covers": "4b524fa81447880e34584becdc164dd1bb930801bae14cb680202c25d67b16de",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "79ea2d565c783fb79a7fc213621b1d30031375e8ce417682a30081c9638e5bb6",
    "log": "test/logs/measure/04-t3-time.txt",
-   "sha256": "1ff470c6a69091753170a9045ce22537d7ef3b81d9a340589548fc41ea4d62e2",
+   "sha256": "fbd3850ec5feb92653da8344f33974b3c7b46c55ddd88832b0e794c0f475789a",
    "counts": {
     "lines": 210,
-    "warmupVoids": 0,
+    "warmupVoids": 1,
     "wrongRuns": 0,
     "perCell": 5,
-    "refuseOverMs": -19301,
-    "importOverMs": -112,
+    "refuseOverMs": -18742,
+    "importOverMs": 4415,
     "otherCells": 19,
-    "newlyOver": 0,
+    "newlyOver": 1,
     "causesWritten": 2
    },
    "voids": 0,
    "with": {
-    "tgz": "ad4c43e9d2bd592e6787ec42851d3eac8c1f897fbccab0d782ac111d93ced761"
+    "tgz": "67aa03da455f6df8df68738ac738c4bf80948dfb9833956db67dd64ad5861c05"
    }
   }
  ]

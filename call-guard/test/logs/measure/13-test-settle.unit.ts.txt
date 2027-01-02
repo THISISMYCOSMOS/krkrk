@@ -1,4 +1,4 @@
-### test/settle.unit.ts 2027-01-01T02:29:08.135Z commit f172990 1 s exit 0
+### test/settle.unit.ts 2027-01-01T19:07:53.141Z commit 1e82fca 1 s exit 0
 $ node test/settle.unit.ts
 ok built-dead: dropped — never handed to the node
 ok built-live: busy — another call on this private state is still being built
@@ -50,7 +50,7 @@ ok I21 force discard needs { force: true } and a reason; refusals change nothing
 ok I21 force refused: decidable entry, live owner, tx landed on chain, chain unreachable (entries kept)
 ok I21 landed tx with a broken TTL leaves through resolve()
 ok I21 force discard removes all 8 stuck shapes; 'resolved' event = returned record (sanitized entry + reason); private state unchanged
-(node:5784) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+(node:17374) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok I27 repro without scope (same initial state): B's reconcile -> stored, A's candidate saved into B's store, A's entry deleted
 ok I27 with scope (same initial state): B's reconcile -> foreign, B's store untouched, A's entry kept; B's resolve/discard refused; B's own call stores in B; A's reconcile -> stored in A

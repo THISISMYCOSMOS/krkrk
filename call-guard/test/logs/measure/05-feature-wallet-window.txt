@@ -1,64 +1,66 @@
-### overlap 2026-12-31T23:07:41.120Z commit d70f583 529 s exit 1 RED #2 [["checking","The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.","CallNotStoredError: call-guard: pending: the wallet has not answered submitTx since it was handed th
+### overlap 2027-01-01T21:53:26.991Z commit 1e82fca 718 s exit 1 RED #7 [[null,null,null],["checking","The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.","CallNotStoredError: call-guard: pending: the wallet has not answered submitTx since
 $ node test/lace/real/start.cjs overlap 10
-  223.0s NOT OK #2 [["checking","The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.","CallNotStoredError: call-guard: pending: the wallet has not answered submitTx since it was handed the transaction (119 s), and that says nothing about whether it was sent (I49); no"],[null,null,null]]
-  255.6s NOT OK #3 [[null,null,null],["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"]]
-  284.9s NOT OK #4 [["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"],[null,null,null]]
-  315.6s NOT OK #5 [[null,null,null],["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"]]
-  345.0s NOT OK #6 [["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"],[null,null,null]]
-  375.7s NOT OK #7 [[null,null,null],["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"]]
-  405.0s NOT OK #8 [["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"],[null,null,null]]
-  435.7s NOT OK #9 [[null,null,null],["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"]]
-  465.0s NOT OK #10 [["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2026-12-31T23:19:21.0"],[null,null,null]]
-  528.1s NOT OK contract B the books do not agree {"chain":1,"device":1,"open":["submitting"]} wanted 10
-  528.4s overlap: 10 pairs in two tabs: 10 landed, 10 not; 11 windows, at most 2 open at once; proof to window of a request that found no other one: median 37 ms, most NaN ms (19); of one that waited: median 7.6 s (1); press to saved: median 29.2 s
+  550.1s NOT OK #7 [[null,null,null],["checking","The wallet has not answered yet, so the chain itself is being checked for the request. Please do not send it again; open the wallet and see whether it is locked or waiting for you.","CallNotStoredError: call-guard: pending: the wallet has not answered submitTx since it was handed the transaction (119 s), and that says nothing about whether it was sent (I49); no"]]
+  581.1s NOT OK #8 [["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2027-01-01T22:10:27.0"],[null,null,null]]
+  617.2s NOT OK #9 [[null,null,null],["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2027-01-01T22:10:27.0"]]
+  653.1s NOT OK #10 [["previous-call-open","This same request is already under way, so nothing was sent this time. Please do not press again and wait for its result.","PendingCallError: call-guard: an earlier call on this private state was submitted and is not settled yet (pending: not on chain yet; it can still land until 2027-01-01T22:10:27.0"],[null,null,null]]
+  717.5s NOT OK contract B the books do not agree {"chain":6,"device":6,"open":["submitting"]} wanted 10
+  717.7s overlap: 10 pairs in two tabs: 15 landed, 5 not; 16 windows, at most 1 open at once; proof to window of a request that found no other one: median 88 ms, most NaN ms (19); of one that waited: median 11.3 s (1); press to saved: median 41.3 s
 
 
-### balance Rejected 2026-12-31T23:16:29.723Z commit d70f583 87 s exit 0
+### balance Rejected 2027-01-01T22:05:24.888Z commit 1e82fca 129 s exit 0
 $ node test/lace/real/start.cjs errors 10
-   86.1s balance Rejected           10 x: 10 x not-sent wallet-refused true; the next press landed in 26.3 s, 68 ms from the wallet's yes to the hand-over; chain 1, device 1
+  128.4s balance Rejected           10 x: 10 x not-sent wallet-refused true; the next press landed in 37.2 s, 63 ms from the wallet's yes to the hand-over; chain 1, device 1
 
 
-### balance PermissionRejected 2026-12-31T23:17:56.370Z commit d70f583 79 s exit 0
+### balance PermissionRejected 2027-01-01T22:07:33.681Z commit 1e82fca 124 s exit 0
 $ node test/lace/real/start.cjs errors 10
-   79.1s balance PermissionRejected 10 x: 10 x not-sent wallet-permission false; the next press landed in 25.5 s, 62 ms from the wallet's yes to the hand-over; chain 1, device 1
+  123.5s balance PermissionRejected 10 x: 10 x not-sent wallet-permission false; the next press landed in 34.9 s, 57 ms from the wallet's yes to the hand-over; chain 1, device 1
 
 
-### balance Disconnected 2026-12-31T23:19:15.715Z commit d70f583 87 s exit 0
+### balance Disconnected 2027-01-01T22:09:37.504Z commit 1e82fca 108 s exit 0
 $ node test/lace/real/start.cjs errors 10
-   86.1s balance Disconnected       10 x: 10 x not-sent wallet-disconnected true; the next press landed in 25.2 s, 67 ms from the wallet's yes to the hand-over; chain 1, device 1
+  107.7s balance Disconnected       10 x: 10 x not-sent wallet-disconnected true; the next press landed in 32.0 s, 68 ms from the wallet's yes to the hand-over; chain 1, device 1
 
 
-### balance InternalError 2026-12-31T23:20:42.406Z commit d70f583 114 s exit 0
+### balance InternalError 2027-01-01T22:11:25.548Z commit 1e82fca 115 s exit 0
 $ node test/lace/real/start.cjs errors 10
-  113.3s balance InternalError      10 x: 10 x not-sent not-sent true; the next press landed in 32.4 s, 80 ms from the wallet's yes to the hand-over; chain 1, device 1
+  114.6s balance InternalError      10 x: 10 x not-sent not-sent true; the next press landed in 30.4 s, 75 ms from the wallet's yes to the hand-over; chain 1, device 1
 
 
-### balance InvalidRequest 2026-12-31T23:22:36.360Z commit d70f583 124 s exit 0
+### balance InvalidRequest 2027-01-01T22:13:20.423Z commit 1e82fca 127 s exit 0
 $ node test/lace/real/start.cjs errors 10
-  123.1s balance InvalidRequest     10 x: 10 x not-sent app-bug false; the next press landed in 35.1 s, 68 ms from the wallet's yes to the hand-over; chain 1, device 1
+  127.0s balance InvalidRequest     10 x: 10 x not-sent app-bug false; the next press landed in 36.6 s, 86 ms from the wallet's yes to the hand-over; chain 1, device 1
 
 
-### submit Rejected 2026-12-31T23:24:40.145Z commit d70f583 347 s exit 0
+### submit Rejected 2027-01-01T22:15:27.777Z commit 1e82fca 382 s exit 0
 $ node test/lace/real/start.cjs errors 10
-  345.9s submit Rejected           10 x: 10 x refused wallet-refused true; chain 10, device 10
+  381.7s submit Rejected           10 x: 10 x refused wallet-refused true; chain 10, device 10
 
 
-### submit PermissionRejected 2026-12-31T23:30:26.801Z commit d70f583 341 s exit 0
+### submit PermissionRejected 2027-01-01T22:21:49.991Z commit 1e82fca 378 s exit 0
 $ node test/lace/real/start.cjs errors 10
-  340.8s submit PermissionRejected 10 x: 10 x refused wallet-permission false; chain 10, device 10
+  377.1s submit PermissionRejected 10 x: 10 x refused wallet-permission false; chain 10, device 10
 
 
-### submit Disconnected 2026-12-31T23:36:08.074Z commit d70f583 348 s exit 0
+### submit Disconnected 2027-01-01T22:28:07.599Z commit 1e82fca 391 s exit 0
 $ node test/lace/real/start.cjs errors 10
-  348.1s submit Disconnected       10 x: 10 x waiting checking false; chain 10, device 10
+  390.7s submit Disconnected       10 x: 10 x waiting checking false; chain 10, device 10
 
 
-### submit InternalError 2026-12-31T23:41:56.532Z commit d70f583 366 s exit 0
+### submit InternalError 2027-01-01T22:34:39.016Z commit 1e82fca 396 s exit 0
 $ node test/lace/real/start.cjs errors 10
-  365.5s submit InternalError      10 x: 10 x waiting checking false; chain 10, device 10
+  396.0s submit InternalError      10 x: 10 x waiting checking false; chain 10, device 10
 
 
-### submit InvalidRequest 2026-12-31T23:48:02.496Z commit d70f583 367 s exit 0
+### submit InvalidRequest 2027-01-01T23:30:51.363Z commit 1e82fca 7 s exit 1 VOID the rig's Lace wallet had no free DUST coin left after criterion 6 (not-enough-funds at its first deployment)
 $ node test/lace/real/start.cjs errors 10
-  366.4s submit InvalidRequest     10 x: 10 x waiting app-bug false; chain 10, device 10
+| Error: deploy: {"ok":false,"status":"not-sent","code":"not-enough-funds","sendAgain":true,"text":"Your wallet does not have enough DUST for the fee, or not enough of the token to send, so this request was not sent. Please check your balance and try again once there is enough.","error":"NotSentError:  <- Error:  <- undefined: [object Object]"}
+|     at made (/home/user/wt/keep/call-guard/test/lace/real/start.cjs:13:183)
+|     at async /home/user/wt/keep/call-guard/test/lace/real/start.cjs:29:87
+| 
+
+### submit InvalidRequest 2027-01-02T00:56:36.689Z commit 708a9d4 523 s exit 0
+$ node test/lace/real/start.cjs errors 10
+  522.6s submit InvalidRequest     10 x: 10 x waiting app-bug false; chain 10, device 10
 

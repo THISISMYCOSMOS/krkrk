@@ -2,29 +2,12 @@
  "criterion": 12,
  "runs": [
   {
-   "run": "install",
-   "command": "node test/measure/c12.ts install, which runs test/measure/outside/install.ts test/measure/outside/counter.ts",
-   "commit": "80de404c4e35486990b1965803014c6f86ca97ec",
-   "covers": "700c8dcf488567c45887b20bf4f5c8cf405d9f06233f54d5506f3f75fcf4627c",
-   "log": "test/logs/measure/12-install.txt",
-   "sha256": "55a6cbcf497a668b45ee3cfc54453b242fc7d75bcf9dbecfbddde810ef184268",
-   "counts": {
-    "call": 1,
-    "cut": 1,
-    "restore": 1
-   },
-   "voids": 0,
-   "with": {
-    "tgz": "dec253efa1e6634672f6cb44f792219612aae0efbd45f73358c9629118d0045d"
-   }
-  },
-  {
    "run": "upgrade",
    "command": "node test/measure/c12.ts upgrade, which runs test/measure/upgrade.ts test/measure/older.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "5f44c6b7ef055f8953fb24946677bd19d010467152f84fab9222f40be94d5fc3",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "caa500548008e6a3732c583b3f0d28d1565dc8bdb04aa0d5181d322454e4f8d6",
    "log": "test/logs/measure/12-upgrade.txt",
-   "sha256": "5c25c8de73feed71792265df1c87d1c1adc3bd80e4dc443fd4d9df6f5378e322",
+   "sha256": "e28ad83f56365cf0b0c5198556cde419b59d0b91fd6a24c94d949bf13a9c5ec0",
    "counts": {
     "rows": 17,
     "perRow": 10,
@@ -32,6 +15,23 @@
    },
    "voids": 0,
    "with": {}
+  },
+  {
+   "run": "install",
+   "command": "node test/measure/c12.ts install, which runs test/measure/outside/install.ts test/measure/outside/counter.ts",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "094cdcfec553a035622a900a07ae9428e37617b1e2f27bc216ad5501849cae7c",
+   "log": "test/logs/measure/12-install.txt",
+   "sha256": "c0426b98533d7b1a1a0bb2c423d3aa8fd26c8fcae35f56f9cab4807a4b7eeb93",
+   "counts": {
+    "call": 1,
+    "cut": 1,
+    "restore": 1
+   },
+   "voids": 0,
+   "with": {
+    "tgz": "67aa03da455f6df8df68738ac738c4bf80948dfb9833956db67dd64ad5861c05"
+   }
   }
  ]
 }

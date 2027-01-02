@@ -1,79 +1,79 @@
-### call 2026-12-31T22:07:47.503Z commit d70f583 184 s exit 0
+### call 2027-01-02T00:00:39.022Z commit 708a9d4 173 s exit 0
 $ node test/lace/real/eight.cjs call 5
-ROUND {"scene":"call","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 31s"]}
-ROUND {"scene":"call","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 29s"]}
-ROUND {"scene":"call","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 31s"]}
+ROUND {"scene":"call","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 29s"]}
+ROUND {"scene":"call","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 31s"]}
+ROUND {"scene":"call","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 24s"]}
 ROUND {"scene":"call","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["ok 29s"]}
-ROUND {"scene":"call","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 31s"]}
-  183.4s call: 5 round(s), 0 wrong, 14 windows of Lace
+ROUND {"scene":"call","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 24s"]}
+  173.2s call: 5 round(s), 0 wrong, 14 windows of Lace
 
 
-### refuse 2026-12-31T22:10:51.123Z commit d70f583 204 s exit 0
+### refuse 2027-01-02T00:03:32.322Z commit 708a9d4 216 s exit 0
 $ node test/lace/real/eight.cjs refuse 5
-ROUND {"scene":"refuse","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-refused 6s","ok 30s"]}
-ROUND {"scene":"refuse","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-refused 3s","ok 27s"]}
-ROUND {"scene":"refuse","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-refused 4s","ok 25s"]}
-ROUND {"scene":"refuse","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-refused 4s","ok 26s"]}
-ROUND {"scene":"refuse","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-refused 4s","ok 32s"]}
-  204.0s refuse: 5 round(s), 0 wrong, 17 windows of Lace
+ROUND {"scene":"refuse","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-refused 10s","ok 26s"]}
+ROUND {"scene":"refuse","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-refused 9s","ok 27s"]}
+ROUND {"scene":"refuse","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-refused 9s","ok 27s"]}
+ROUND {"scene":"refuse","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-refused 9s","ok 26s"]}
+ROUND {"scene":"refuse","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-refused 9s","ok 28s"]}
+  215.9s refuse: 5 round(s), 0 wrong, 17 windows of Lace
 
 
-### locked 2026-12-31T22:14:15.262Z commit d70f583 221 s exit 0
+### locked 2027-01-02T00:07:08.340Z commit 708a9d4 187 s exit 0
 $ node test/lace/real/eight.cjs locked 5
-ROUND {"scene":"locked","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-locked 2s","ok 27s"]}
-ROUND {"scene":"locked","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-locked 1s","ok 28s"]}
-ROUND {"scene":"locked","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-locked 1s","ok 28s"]}
-ROUND {"scene":"locked","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-locked 1s","ok 28s"]}
-ROUND {"scene":"locked","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-locked 1s","ok 28s"]}
-  221.3s locked: 5 round(s), 0 wrong, 12 windows of Lace
+ROUND {"scene":"locked","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-locked 1s","ok 23s"]}
+ROUND {"scene":"locked","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-locked 1s","ok 22s"]}
+ROUND {"scene":"locked","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-locked 1s","ok 22s"]}
+ROUND {"scene":"locked","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-locked 1s","ok 23s"]}
+ROUND {"scene":"locked","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-locked 1s","ok 23s"]}
+  186.5s locked: 5 round(s), 0 wrong, 12 windows of Lace
 
 
-### tab 2026-12-31T22:17:56.739Z commit d70f583 234 s exit 0
+### tab 2027-01-02T00:10:15.037Z commit 708a9d4 186 s exit 0
 $ node test/lace/real/eight.cjs tab 5
-ROUND {"scene":"tab","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"dropped\",\"did-not-land\"],[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"deployed\"],[\"dropped\",\"did-not-land\"]]","ok 25s"]}
-ROUND {"scene":"tab","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"dropped\",\"did-not-land\"],[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"busy\",\"checking\"],[\"pending\",\"checking\"]]","already-done saved 0s"]}
-ROUND {"scene":"tab","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["opened [[\"dropped\",\"did-not-land\"]]","ok 26s"]}
-ROUND {"scene":"tab","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["opened [[\"dropped\",\"did-not-land\"]]","ok 27s"]}
-ROUND {"scene":"tab","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["opened [[\"dropped\",\"did-not-land\"]]","ok 20s"]}
-  233.4s tab: 5 round(s), 0 wrong, 20 windows of Lace
+ROUND {"scene":"tab","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["opened [[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"stored\",\"saved\"],[\"busy\",\"checking\"],[\"pending\",\"checking\"]]","already-done saved 0s"]}
+ROUND {"scene":"tab","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["opened [[\"dropped\",\"did-not-land\"]]","ok 23s"]}
+ROUND {"scene":"tab","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["opened [[\"pending\",\"checking\"]]","already-done saved 0s"]}
+ROUND {"scene":"tab","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["opened [[\"pending\",\"checking\"]]","already-done saved 0s"]}
+ROUND {"scene":"tab","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["opened [[\"pending\",\"checking\"]]","already-done saved 0s"]}
+  185.4s tab: 5 round(s), 0 wrong, 14 windows of Lace
 
 
-### window 2026-12-31T22:21:50.361Z commit d70f583 211 s exit 0
+### window 2027-01-02T00:13:20.580Z commit 708a9d4 186 s exit 0
 $ node test/lace/real/eight.cjs window 5
-ROUND {"scene":"window","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-refused 4s","ok 25s"]}
-ROUND {"scene":"window","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-refused 6s","ok 31s"]}
-ROUND {"scene":"window","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-refused 4s","ok 27s"]}
-ROUND {"scene":"window","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-refused 5s","ok 31s"]}
-ROUND {"scene":"window","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-refused 5s","ok 31s"]}
-  210.4s window: 5 round(s), 0 wrong, 17 windows of Lace
+ROUND {"scene":"window","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["not-sent wallet-refused 3s","ok 28s"]}
+ROUND {"scene":"window","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["not-sent wallet-refused 3s","ok 26s"]}
+ROUND {"scene":"window","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["not-sent wallet-refused 3s","ok 28s"]}
+ROUND {"scene":"window","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["not-sent wallet-refused 3s","ok 26s"]}
+ROUND {"scene":"window","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["not-sent wallet-refused 3s","ok 28s"]}
+  186.3s window: 5 round(s), 0 wrong, 17 windows of Lace
 
 
-### two 2026-12-31T22:25:21.053Z commit d70f583 192 s exit 0
+### two 2027-01-02T00:16:27.062Z commit 708a9d4 161 s exit 0
 $ node test/lace/real/eight.cjs two 5
-ROUND {"scene":"two","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 31s","waiting previous-call-open 0s"]}
-ROUND {"scene":"two","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 29s","waiting previous-call-open 0s"]}
-ROUND {"scene":"two","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 31s","waiting previous-call-open 0s"]}
-ROUND {"scene":"two","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["ok 29s","waiting previous-call-open 0s"]}
-ROUND {"scene":"two","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 31s","waiting previous-call-open 0s"]}
-  191.9s two: 5 round(s), 0 wrong, 12 windows of Lace
+ROUND {"scene":"two","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 24s","waiting previous-call-open 0s"]}
+ROUND {"scene":"two","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 24s","waiting previous-call-open 0s"]}
+ROUND {"scene":"two","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 24s","waiting previous-call-open 0s"]}
+ROUND {"scene":"two","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["ok 24s","waiting previous-call-open 0s"]}
+ROUND {"scene":"two","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 24s","waiting previous-call-open 0s"]}
+  161.2s two: 5 round(s), 0 wrong, 12 windows of Lace
 
 
-### cut 2026-12-31T22:28:33.130Z commit d70f583 564 s exit 0
+### cut 2027-01-02T00:42:02.635Z commit 708a9d4 541 s exit 0
 $ node test/lace/real/eight.cjs cut 5
-ROUND {"scene":"cut","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":2,"device":2,"told":["ok 67s","ok 32s"]}
-ROUND {"scene":"cut","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":4,"device":4,"told":["ok 60s","ok 34s"]}
+ROUND {"scene":"cut","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":2,"device":2,"told":["ok 61s","ok 27s"]}
+ROUND {"scene":"cut","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":4,"device":4,"told":["ok 60s","ok 27s"]}
 ROUND {"scene":"cut","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":6,"device":6,"told":["ok 60s","ok 27s"]}
-ROUND {"scene":"cut","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":8,"device":8,"told":["ok 65s","ok 34s"]}
+ROUND {"scene":"cut","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":8,"device":8,"told":["ok 67s","ok 27s"]}
 ROUND {"scene":"cut","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":2,"chain":10,"device":10,"told":["ok 65s","ok 34s"]}
-  564.1s cut: 5 round(s), 0 wrong, 22 windows of Lace
+  540.7s cut: 5 round(s), 0 wrong, 25 windows of Lace
 
 
-### newdevice 2026-12-31T22:37:57.407Z commit d70f583 221 s exit 0
+### newdevice 2027-01-02T00:51:03.495Z commit 708a9d4 250 s exit 0
 $ node test/lace/real/eight.cjs newdevice 5
-ROUND {"scene":"newdevice","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 30s","code: restored","already-done saved 0s"]}
-ROUND {"scene":"newdevice","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 31s","code: restored","already-done saved 0s"]}
-ROUND {"scene":"newdevice","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 30s","code: restored","already-done saved 0s"]}
-ROUND {"scene":"newdevice","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["ok 31s","code: restored","already-done saved 0s"]}
-ROUND {"scene":"newdevice","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 30s","code: restored","already-done saved 0s"]}
-  220.8s newdevice: 5 round(s), 0 wrong, 12 windows of Lace
+ROUND {"scene":"newdevice","n":1,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":1,"device":1,"told":["ok 36s","code: restored","already-done saved 0s"]}
+ROUND {"scene":"newdevice","n":2,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":2,"device":2,"told":["ok 37s","code: restored","already-done saved 0s"]}
+ROUND {"scene":"newdevice","n":3,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":3,"device":3,"told":["ok 37s","code: restored","already-done saved 0s"]}
+ROUND {"scene":"newdevice","n":4,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":4,"device":4,"told":["ok 36s","code: restored","already-done saved 0s"]}
+ROUND {"scene":"newdevice","n":5,"lost":0,"twice":0,"silent":0,"falseRefusal":0,"landed":1,"chain":5,"device":5,"told":["ok 38s","code: restored","already-done saved 0s"]}
+  250.2s newdevice: 5 round(s), 0 wrong, 17 windows of Lace
 

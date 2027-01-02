@@ -1,0 +1,54 @@
+[
+ {
+  "id": "obr/S1.kill.other-tab@block",
+  "subject": "obr",
+  "cell": "S1.kill.other-tab",
+  "source": "grid",
+  "runs": 5,
+  "planned": 5,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 5,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 18661,
+  "red": 0
+ },
+ {
+  "id": "cg-start-020/S1.kill.other-tab@block",
+  "subject": "cg-start-020",
+  "cell": "S1.kill.other-tab",
+  "source": "grid",
+  "runs": 5,
+  "planned": 5,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 5,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 34570,
+  "red": 0
+ }
+]

@@ -1,4 +1,4 @@
-### test/silent.unit.ts 2027-01-01T02:29:14.782Z commit f172990 5 s exit 0
+### test/silent.unit.ts 2027-01-01T19:08:03.976Z commit 1e82fca 6 s exit 0
 $ node test/silent.unit.ts
 1. the wallet never answers
   ok it landed: stored from the chain within the wait, the late refusal changes nothing

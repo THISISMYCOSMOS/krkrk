@@ -1,5 +1,5 @@
-### no-screen 2027-01-01T02:06:14.346Z commit 3e3dd65 3 s exit 0
+### no-screen 2027-01-01T18:50:59.168Z commit 1e82fca 4 s exit 0
 $ node test/backup-first.browser.ts --part none
-   2.1s ok 1 no screen for the backup wired: the start says app-config
-   2.1s backup first browser: ok (Chromium chromium-1243, seed 1)
+   2.3s ok 1 no screen for the backup wired: the start says app-config
+   2.3s backup first browser: ok (Chromium chromium-1243, seed 1)
 

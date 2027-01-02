@@ -1,11 +1,11 @@
-### test/accept.unit.ts 2027-01-01T02:18:43.408Z commit f172990 2 s exit 0
+### test/accept.unit.ts 2027-01-01T18:51:04.317Z commit 1e82fca 2 s exit 0
 $ node test/accept.unit.ts
-(node:30801) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(node:9816) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok I141: the newest news is last, each sentence has the time of its press; a success is told again until "seen", then not any more
 ok I141: a press turned away for another tab's request hears once that it is over, and the next press goes
 ok I142: a failed assert is contract-refused, never "press again", whatever its words; nothing was sent or kept
-(node:30801) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+(node:9816) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
 ok I50: createCallGuard holds it by default, also after reconcile(); holdUntold: false sends it
 ok V-I19 / I140: a store used before the vault is in the first backup, with the signing key; an empty file or one without everything is refused, and an empty one made all the same restores as "none"
 ok I63: a deployment found landed right before the next one would go: its address is in the answer although midnight-js wraps the error

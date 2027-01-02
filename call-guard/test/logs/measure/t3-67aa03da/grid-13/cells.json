@@ -1,0 +1,54 @@
+[
+ {
+  "id": "cg-start-020/S6.indexer-stop.backup-import@block",
+  "subject": "cg-start-020",
+  "cell": "S6.indexer-stop.backup-import",
+  "source": "grid",
+  "runs": 10,
+  "planned": 10,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 10,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 39500,
+  "red": 0
+ },
+ {
+  "id": "cg-start-020/S6.indexer-stop.other-device@block",
+  "subject": "cg-start-020",
+  "cell": "S6.indexer-stop.other-device",
+  "source": "grid",
+  "runs": 10,
+  "planned": 10,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 10,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 38000,
+  "red": 0
+ }
+]

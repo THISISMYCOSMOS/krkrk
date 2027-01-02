@@ -4,29 +4,54 @@
   {
    "run": "long-properties",
    "command": "node test/measure/c11.ts long-properties, which runs test/invariants.prop.ts test/vault.prop.ts test/deploy.prop.ts test/twice.prop.ts test/start.backup.prop.ts test/backup-two.prop.ts test/folder.prop.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "aef468743e831826de3e2b8d70b7347d6364c56d97f284de6283ca777cd81e38",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "bd77fa57876806e473950f16e71d7fc765e9613c9084881358958b0d3db0a235",
    "log": "test/logs/measure/11-long-properties.txt",
-   "sha256": "f8296fbbf8162f6e237f804c33726280ac1f74151d44ab5f65a7ec704d982822",
+   "sha256": "f5bda50f70b52a3ec57aaea9fd0eb0352f8413d977906d79f0de9ce8351e16af",
    "counts": {
-    "stories": 14000,
-    "failed": 2
+    "stories": 16000,
+    "failed": 3
    },
    "voids": 0,
    "with": {
-    "seeds": "invariants.prop.ts 74987239, vault.prop.ts 93220497, deploy.prop.ts 61254737, twice.prop.ts 6531019, start.backup.prop.ts 82783086, backup-two.prop.ts 209718141, folder.prop.ts 164697378"
+    "seeds": "invariants.prop.ts 3195557, vault.prop.ts 210226029, deploy.prop.ts 246197129, twice.prop.ts 194348752, start.backup.prop.ts 101194574, backup-two.prop.ts 99333649, folder.prop.ts 115852782"
+   }
+  },
+  {
+   "run": "t3",
+   "command": "node test/measure/c11.ts t3, which runs test/measure/t3-ranew.ts test/measure/t3-lines.ts test/measure/t3-steps.ts",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "7bf380e8c46f34323ce2425d4b5ab5b96ddc6c2c72a0950d9aeebdfe7df9ebc6",
+   "log": "test/logs/measure/11-t3.txt",
+   "sha256": "5426c6b047e78739d6129167a6667b8806fb7775973141f8b319b20247f4f80b",
+   "counts": {
+    "raNewRounds": 10,
+    "raNewOk": 10,
+    "labRuns": 1650,
+    "labWrong": 10,
+    "ga": 1,
+    "na": 1,
+    "da": 1,
+    "ma": 0,
+    "raOther": 0,
+    "raOriginal": 10
+   },
+   "voids": 0,
+   "with": {
+    "planCommit": "964c51cc27c650ef477247e2469d1a50cb8304a1",
+    "tgz": "67aa03da455f6df8df68738ac738c4bf80948dfb9833956db67dd64ad5861c05"
    }
   },
   {
    "run": "npm-test",
    "command": "node test/measure/c11.ts npm-test",
-   "commit": "22da6a52e4f7de0ea0fac887a6e2e543ee4fbcd4",
-   "covers": "a739eda143b3bb473f5815c3f2f744ccbe6cf840b4cbd6afa71950fc5b0e300d",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "2dc0f73a87615df85698cb5acd97c9bda0fa775b92c01b7795cb5169a9577c22",
    "log": "test/logs/measure/11-npm-test.txt",
-   "sha256": "11aa45413d1431a2225f7347ecd97733395b311fba4ea5a460713732656c3c92",
+   "sha256": "271369fb7232bb9b5932c976be8567bd32110a16427e86ee78037c69dc48f521",
    "counts": {
-    "ok": 206,
-    "failed": 0
+    "ok": 208,
+    "failed": 1
    },
    "voids": 0,
    "with": {}

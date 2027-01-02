@@ -2,27 +2,12 @@
  "criterion": 13,
  "runs": [
   {
-   "run": "mutants",
-   "command": "node test/measure/c13.ts mutants, which runs test/situations.mutants.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "a750b5d32bfaa54aed6246518707d7b0f51897682c4eff49d34cbb9ff61cf458",
-   "log": "test/logs/measure/13-mutants.txt",
-   "sha256": "dcde52415dcf2482a6b2e60f69abb22d2e07d515aa539e7c3ca79e2580ff5f64",
-   "counts": {
-    "planted": 31,
-    "reddened": 3486,
-    "failed": 0
-   },
-   "voids": 0,
-   "with": {}
-  },
-  {
    "run": "test/accept.unit.ts",
    "command": "node test/measure/c13.ts test/accept.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "27358e9a1740cf1cb548ead6d7611cf09977fc69a26ef66e322fd1ac6f059697",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "863e822a661e3929f8ecb91f8c196b35ce156b0d5c2f1627cdfc7121b606ec82",
    "log": "test/logs/measure/13-test-accept.unit.ts.txt",
-   "sha256": "9b412a91977a79544fd78ff2e7d43663fb1a6d881cfa0329495cd0c4a96228de",
+   "sha256": "1b546eba575f33c6f2f14443da9c9ca7c6778cb8ce1ae9679fb754b966f8ef39",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -33,10 +18,10 @@
   {
    "run": "test/audit.unit.ts",
    "command": "node test/measure/c13.ts test/audit.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "8e6bb951c57ca27dea00de6c39a00260cce90ec9b27d228202dcc64631e39dba",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "7350bc8efdf2f3d13547d61f3cc9bae147d15811a8988097e6f36409092ca022",
    "log": "test/logs/measure/13-test-audit.unit.ts.txt",
-   "sha256": "bf01201a386ac59c6e2b11b293d959e2a86ee1c407c4a0e99de157ca4bc2e7ab",
+   "sha256": "84fa8997d30328e9de1475d2e9e284c295129c6d7c78e7982b96b004c2c0d6bd",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -47,10 +32,10 @@
   {
    "run": "test/backup-first.unit.ts",
    "command": "node test/measure/c13.ts test/backup-first.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "e420f7d6702e847f238818449da547cc7b4ea4f7b5801073d9ef318489a80b34",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "48ad311c6e7c98f63649ba267f96d27bf57efd4506a8c670192263795eca8806",
    "log": "test/logs/measure/13-test-backup-first.unit.ts.txt",
-   "sha256": "5093bac621622b01a36e9353fdff0ea0874430f9ef8a0d05cbd4364ae501d9f0",
+   "sha256": "c02c4b5aa99fc89a7ae88c2dc092a0370b3e0fb251298666c0b5e74f1fb9801d",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -61,10 +46,10 @@
   {
    "run": "test/before.unit.ts",
    "command": "node test/measure/c13.ts test/before.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "27c5b7a1d874726f6c125ba98ead64b4687c5506f88b6b72cb619f3c20a44c9a",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "ae697c8188c4fe785397223f6d51c4c30750efcf569189b1b4455daeb8bd2331",
    "log": "test/logs/measure/13-test-before.unit.ts.txt",
-   "sha256": "6cb89b6e9ba353b0e94df0c338991bc04387036442c01ce72e601705379c546f",
+   "sha256": "0f28c655e6b29c1b4a4cec5d9521eacba3b8aa49a5f5b114859ef2ae081c7597",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -75,10 +60,10 @@
   {
    "run": "test/docs.check.ts",
    "command": "node test/measure/c13.ts test/docs.check.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "9168d005402d26036efaa31394fb58ac1eb5b9cc9722ae0bb3c88b02928c4988",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "8da19c6642d8310e2fba4588a377dbc92e0d32273ddbafc76e4d3c838812d37d",
    "log": "test/logs/measure/13-test-docs.check.ts.txt",
-   "sha256": "5e3bf0e00973f01ce325591ce9cf97fdddb6db8f388ecc41fb382e8dccb74899",
+   "sha256": "3d1451def89289433cddad299dbdf8be5b4e952dcbe931c6173b0a7ff34abd8b",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -89,10 +74,10 @@
   {
    "run": "test/docs.node.unit.ts",
    "command": "node test/measure/c13.ts test/docs.node.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "d58f6162a758104baf4200a105ad6a04467f8aac372707b1f7e7c71070d1c091",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "d123f0b007a788d904665d787e3e36610ae0b150bcf724229650f68b4408a10e",
    "log": "test/logs/measure/13-test-docs.node.unit.ts.txt",
-   "sha256": "e0cbaf9d0bf0b98912ea65abdab18385c61114ad081b02e86353ce27d636b2ae",
+   "sha256": "2c8cc3296079ca8d1e11a908a3432541dbbda490593067ece41f0537bf5dfdd7",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -103,10 +88,10 @@
   {
    "run": "test/docs.run.unit.ts",
    "command": "node test/measure/c13.ts test/docs.run.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "e960819d5b500c27a2595364344609f2d2e1fabbf1fc7c8e0d872a1b17eead6f",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "66d586a4c7c8eca91c07cd6f6a6863fc8b6287d55d2301259445b75b0e17367e",
    "log": "test/logs/measure/13-test-docs.run.unit.ts.txt",
-   "sha256": "092bdf7a18b77c1ac526f57077d8b23e1914742a9a56427ea7759abccba12ce9",
+   "sha256": "09090e1e6c1dc8da78d0ef6f0faf4375060065b9ce132f6f38fcf8c39a3b3f48",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -117,10 +102,10 @@
   {
    "run": "test/flow.run.ts",
    "command": "node test/measure/c13.ts test/flow.run.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "0ebf6add7eadb85e61bddaeed4e0b5e9cbc06a78217c20e35481dedfad92435d",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "766194f5f7a7e2cb55cf70d449a79fb151c81ddad10ed1da386cf22bf1b5db44",
    "log": "test/logs/measure/13-test-flow.run.ts.txt",
-   "sha256": "276f5bcb25fcd3488f9e6405cbdcdd1da43b3faa5bf5519c58c7fa9eb9567674",
+   "sha256": "a499400a9ea731b4f1132cf7687e8f8d22a7d11a2d25a8068d44bcf3c1ca4938",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -131,10 +116,10 @@
   {
    "run": "test/lab/injection.unit.ts",
    "command": "node test/measure/c13.ts test/lab/injection.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "3f8a794ae96b3edbfd6142c3eb1919807dc5c641a69fc4d8004a369ab4bfda4d",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "612d170604f634dc3f48ad698b4572f2d8db5e990d88789271dbec1f3c240bd8",
    "log": "test/logs/measure/13-test-lab-injection.unit.ts.txt",
-   "sha256": "401202c94d9c3a6a65d9d2fd5bb693b3cf639af2a003eea4cfbe626858c63f90",
+   "sha256": "6e23ca39b147a47625164cf437a603b1f6afb16700ae84aa6f77ce0ff3a94aba",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -145,10 +130,10 @@
   {
    "run": "test/models.unit.ts",
    "command": "node test/measure/c13.ts test/models.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "67d1e5d3ca5e338df65c2847987f3b4b2e3531fec19dd34009e47f42cf405fa5",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "e02fb051152cfc4e7035ae9b04bc16e214903b26346f3d07f85fd2a91dc893bd",
    "log": "test/logs/measure/13-test-models.unit.ts.txt",
-   "sha256": "9771caccffb1dae775f3349b047e3a7066ed6f887d5ed39c3b5f9a6bcf9ae833",
+   "sha256": "fcc1a2e1d9db79399e4be1ceacb2eba1f9fb2c2f83a0e4caa2fcc50c580ec5a3",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -159,10 +144,10 @@
   {
    "run": "test/node.procs.unit.ts",
    "command": "node test/measure/c13.ts test/node.procs.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "c7f9f6b7cedcdc05fffe00b8c8e7d23fdc9cf183dc69199e623f2cc0b58029c2",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "c84b329e48ab7d2b68403fd2ff12c4f36ea7504f5fb39dcde822a210c6cc4c70",
    "log": "test/logs/measure/13-test-node.procs.unit.ts.txt",
-   "sha256": "52262e657572cd9db7e290d95f0cd9b6956eccf94312875cb1435b31576be180",
+   "sha256": "d70d0dbd4617d011638751f18deb18917dbcfdccc34616841de1451b012041a7",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -173,10 +158,10 @@
   {
    "run": "test/powercut.node.ts",
    "command": "node test/measure/c13.ts test/powercut.node.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "2050be87127bd5d447fb9c7a5500fd9a34394b7dccb6eb8b1f800129fc1d9914",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "e789aea5c52b984830daca4f3aa3ee7de68dd1ad4245c481af83be5f83da6da3",
    "log": "test/logs/measure/13-test-powercut.node.ts.txt",
-   "sha256": "c83a9acf63122373c3eff27c4464c707a6247783f5d24363c0a85d77e3cb819f",
+   "sha256": "badf93fd695d66117a5c1f7d3e28cf528f109900f501dac8627e06a835e56724",
    "counts": {
     "failed": 1,
     "lines": 0
@@ -187,10 +172,10 @@
   {
    "run": "test/release.unit.ts",
    "command": "node test/measure/c13.ts test/release.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "c8530286293861b21722052084a67c3f394809c506346d3cedf766bbb8091cd1",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "e898c9e30619c6c2570f9312a3ea7b3a6fcdabf31f325fed1a17b8ef2c8d8fe8",
    "log": "test/logs/measure/13-test-release.unit.ts.txt",
-   "sha256": "c1abcd2e9de7cb40bd76795e2091e15716b6f13d4b182528570cb5f71dac1d3d",
+   "sha256": "ad4f29434934b2c6ea56982593b51272f590221d38ed4ba8b5d28f35261b774b",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -201,10 +186,10 @@
   {
    "run": "test/settle.unit.ts",
    "command": "node test/measure/c13.ts test/settle.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "4f4f7aecd2a36c2e3cd2cda6b48eacc407888f66144ad25c455a3262a1d6e48b",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "c6721301fee3d27958cc9806f9120b9b5afb484bd0e05e0952cb3a83fef678f9",
    "log": "test/logs/measure/13-test-settle.unit.ts.txt",
-   "sha256": "fc4e6779b14e7718f11a1718ae8703d57eb877a28089d94bb4c37703b55a4546",
+   "sha256": "f97ca676f9ac9dd4359bdc91957d6647f4817c298ef7cd2a4f0b96b4d7eb7651",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -215,10 +200,10 @@
   {
    "run": "test/signingkey.unit.ts",
    "command": "node test/measure/c13.ts test/signingkey.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "e76503593fde5ea8f0ff1645f4983bb7c4f7eb4d406a85321bb3960d2ee9e512",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "e89443bb4b61df5324732081817e02ee602d33a4e82c21eb4965a58511890a80",
    "log": "test/logs/measure/13-test-signingkey.unit.ts.txt",
-   "sha256": "614c8e1e93efba4d093817131d53dba30aeb331ba30fc9b3b1e5eac52a414ccb",
+   "sha256": "e9ed2e7947620198018605ef8c5a3953b0bbe0e33e40fa4810844cce80aa7538",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -229,10 +214,10 @@
   {
    "run": "test/silent.unit.ts",
    "command": "node test/measure/c13.ts test/silent.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "e4fd7b30e767d37c0963f1ccc1506e309ec5659836a5d49037aefab829af0432",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "53a1c0042a62fa4dc59618c729c4cbb44d0b50d8f9654cce873b8a5baff3d53c",
    "log": "test/logs/measure/13-test-silent.unit.ts.txt",
-   "sha256": "de1eb9eaa8653a94671755a3bb73d8e3cffba21951c7e37d9ad4c92f3e3b5248",
+   "sha256": "e291a0c54b0c2b3700afa1ab4aedd55e089114d0b77debe1c1c10e631a9c3b9c",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -243,10 +228,10 @@
   {
    "run": "test/situations.more.unit.ts",
    "command": "node test/measure/c13.ts test/situations.more.unit.ts",
-   "commit": "f1729904847b9a2ea1ee258e80e3aacf81c74560",
-   "covers": "fe499d30dffb86e29d602b3e7a86cf1a633654db618d61562775bb42514120c8",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "19cd9bd29ee475fd030e3f0a225cbd49ed79cf5e4cf162310bdd3d42d5893f05",
    "log": "test/logs/measure/13-test-situations.more.unit.ts.txt",
-   "sha256": "2d599b43b6b8040160aaad4bb3e529a20792a63e203202b7ac0d5884b5efe670",
+   "sha256": "6b09e740b097f28ab352e93e369d2e1545b28e3f91822c07779f87cf66038043",
    "counts": {
     "failed": 0,
     "lines": 189
@@ -257,10 +242,10 @@
   {
    "run": "test/situations.node.unit.ts",
    "command": "node test/measure/c13.ts test/situations.node.unit.ts",
-   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
-   "covers": "4f02845df95b2e6258ca345ae7fe677f339f79b3e7c44a10d43c7d52f42dd82f",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "0338098ec19733eb2ada38d10b4ca59dd800bbb6f552e69af5f9f4515665a2b5",
    "log": "test/logs/measure/13-test-situations.node.unit.ts.txt",
-   "sha256": "de2255a6414b2db1427c0d14d0a230d49a2e6c8a7b97cc9196f6b52f8f4ee0d0",
+   "sha256": "a8f29dfc0274d40abc5f8f521efc64e85cfbb013320be87381a11c1bb63d5539",
    "counts": {
     "failed": 0,
     "lines": 452
@@ -271,10 +256,10 @@
   {
    "run": "test/situations.old.unit.ts",
    "command": "node test/measure/c13.ts test/situations.old.unit.ts",
-   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
-   "covers": "925a848961e3206c245cbacfca228d3078f41b4e551b37b77f51d6f78cee01c6",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "0f39f98641c75b7554429b0128e0470ff6b8aa0c000e269e96f9770438187a07",
    "log": "test/logs/measure/13-test-situations.old.unit.ts.txt",
-   "sha256": "7d43bb3513c7df3d3e0a1a552464ccb49b725a833080e28a4adb4461a2036f44",
+   "sha256": "cc9abda755361a801e809d65e494396543bb402e705e62e210e6ccc63705300d",
    "counts": {
     "failed": 0,
     "lines": 42
@@ -285,10 +270,10 @@
   {
    "run": "test/situations.unit.ts",
    "command": "node test/measure/c13.ts test/situations.unit.ts",
-   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
-   "covers": "0e74b4563d890a90fd97292a598c8693fcee80eb32fb18351844148a254117fa",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "d07a838483a42f489b5269429249b63812d84436306bdb79e533a95747e3a2d1",
    "log": "test/logs/measure/13-test-situations.unit.ts.txt",
-   "sha256": "13878a09aba071c38f132737152b3164a90fa66aa18d0c012fc749b96ef8392c",
+   "sha256": "e46884b0d469afdbc7c30c968136471a28032a373016a03575d502ca9f8794b9",
    "counts": {
     "failed": 0,
     "lines": 262
@@ -299,10 +284,10 @@
   {
    "run": "test/start.unit.ts",
    "command": "node test/measure/c13.ts test/start.unit.ts",
-   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
-   "covers": "0a04a0d1a19d5dd7410c7d007a9529a3d992f000dc1c67b8ed441a518e41209f",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "793864e537c43d7479e164d886fe6b5d980d53e7c2d99aaf330bcfa88ec6f869",
    "log": "test/logs/measure/13-test-start.unit.ts.txt",
-   "sha256": "ed0c0c5ae260c4a14b2b900f234fce37d413a200b528d39a0299cd0a4bc5b93b",
+   "sha256": "19b91965b6d98f5c19ba1eda4942fd71e9f546de063c8a19134d62cadf7f3a43",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -313,10 +298,10 @@
   {
    "run": "test/told.unit.ts",
    "command": "node test/measure/c13.ts test/told.unit.ts",
-   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
-   "covers": "8dc2b76b418242192218f128fe3377f4a25f5a4f42bba8717027b040b34bc29d",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "e3c61f062d3b906f3f7b3394792c9ac54e36c35ba2b019dccc282f816510d8a8",
    "log": "test/logs/measure/13-test-told.unit.ts.txt",
-   "sha256": "c24cd435c63a36a2f9ef9bdf1e4493fa38cd5a7648e9960aafe18ffdeeba50f6",
+   "sha256": "e3d3c2010f91f35e06aff43ecb52ca492459f0aab61742a1bd7e135400837fbd",
    "counts": {
     "failed": 0,
     "lines": 0
@@ -327,13 +312,28 @@
   {
    "run": "test/wallet-window.unit.ts",
    "command": "node test/measure/c13.ts test/wallet-window.unit.ts",
-   "commit": "09bc147bea032d2c64b41a82b625e0b4573f5afa",
-   "covers": "34de29087d859de691e3c3af3325bcc576e4a65cd34b1a6044d3cbb1e67fab11",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "76b6eec6641005c9d61c89cec90498f819367d8e9f56be6bf301546cfd99dc81",
    "log": "test/logs/measure/13-test-wallet-window.unit.ts.txt",
-   "sha256": "65729cdafa1fcd19e6a20bbaad6176700f1aec7bf1df25b09ac97139f1935cf9",
+   "sha256": "6d4da3aecc007df0366773484c1f16dc3560b9530c58a780f70079eaeaa3224c",
    "counts": {
     "failed": 0,
     "lines": 0
+   },
+   "voids": 0,
+   "with": {}
+  },
+  {
+   "run": "mutants",
+   "command": "node test/measure/c13.ts mutants, which runs test/situations.mutants.ts",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "84211523fa3d8ecc80c75930b4254fd2bf52d8470e991da00763fdeabc509c9f",
+   "log": "test/logs/measure/13-mutants.txt",
+   "sha256": "0f7444cdf5bdea58dda37658ece2de3347c1107ad54b5c51b00e9a18894d2dc6",
+   "counts": {
+    "planted": 31,
+    "reddened": 3426,
+    "failed": 0
    },
    "voids": 0,
    "with": {}

@@ -1,4 +1,141 @@
-### test/situations.unit.ts b.call b.plain b.batch b.docs 2027-01-01T02:44:42.704Z commit f172990 45 s exit 0
+### test/situations.unit.ts !b.call !b.plain !b.batch !b.docs 2027-01-01T18:40:06.512Z commit 1e82fca 240 s exit 0
+$ node test/situations.unit.ts !b.call !b.plain !b.batch !b.docs
+ok [b.deploy.cut-before] hits=1 says=(opened: checking) > already-done deployed
+ok [b.deploy.cut-after] hits=1 says=(opened: deployed) > already-done deployed
+ok [b.deploy.cut-landed] hits=1 says=(opened: deployed) > already-done deployed
+ok [b.deploy.power] hits=3 says=ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed
+ok [b.deploy.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
+ok [b.deploy.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed
+ok [b.deploy.w-gone] hits=2 says=not-sent wallet-disconnected again > waiting checking > already-done deployed
+ok [b.deploy.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
+ok [b.deploy.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
+ok [b.deploy.w-lied] hits=1 says=refused wallet-refused again > ok
+ok [b.deploy.c-node] hits=1 says=refused node-refused again > ok
+ok [b.deploy.c-part] hits=2 says=waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
+ok [b.deploy.c-index] hits=202 says=waiting offline > waiting offline > waiting previous-call-open > already-done deployed
+ok [b.deploy.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: deployed) > already-done deployed
+ok [b.deploy.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done deployed
+ok [b.deploy.p-same] hits=1 says=ok > waiting previous-call-open
+ok [b.deploy.p-diff] hits=1 says=ok
+ok [b.deploy.p-tab] hits=1 says=ok > waiting previous-call-open
+ok [b.deploy.p-device] hits=2 says=(there: restored) > already-done deployed > (opened: deployed) > already-done deployed
+ok [b.deploy.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [b.deploy.p-spell] hits=3 says=(opened: deployed) > already-done deployed > ok > (there: restored)
+ok [b.deploy.p-fresh] hits=4 says=(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed
+ok [b.deploy.s-fail] hits=298 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again > waiting checking
+ok [b.deploy.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed
+ok [b.deploy.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.deploy.v-dust] hits=2 says=not-sent not-enough-funds again > not-sent not-enough-funds again > ok
+ok [b.deploy.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.deploy.t-both] hits=1 says=ok > (file: state-missing)
+ok [b.deploy.t-frozen] hits=2 says=waiting previous-call-open > ok
+ok [b.deploy.t-over] hits=1 says=waiting checking > (its time is over: did-not-land) > ok
+ok [b.deploy.a-types] hits=6 says=ok > (opened: deployed) > not-sent app-bug
+ok [b.deploy.a-over] hits=1 says=ok > (opened: deployed)
+ok [b.key.cut-before] hits=1 says=(opened: authority-checking) > ok
+ok [b.key.cut-after] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
+ok [b.key.cut-landed] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
+ok [b.key.power] hits=3 says=ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)
+ok [b.key.w-refuse] hits=2 says=not-sent wallet-refused again > refused authority-refused again > ok
+ok [b.key.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok
+ok [b.key.w-gone] hits=1 says=ok
+ok [b.key.w-lied-late] hits=2 says=refused authority-refused again > ok > (once)
+ok [b.key.w-lied-other] hits=2 says=refused authority-refused again > ok > (once)
+ok [b.key.w-lied] hits=1 says=refused authority-refused again > ok
+ok [b.key.c-node] hits=1 says=refused authority-refused again > ok
+ok [b.key.c-part] hits=2 says=waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok
+ok [b.key.c-index] hits=2 says=waiting authority-checking > not-sent network-down again > ok
+ok [b.key.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: authority-replaced) > (told: authority-replaced)
+ok [b.key.c-new] hits=206 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > ok
+ok [b.key.p-same] hits=1 says=ok > waiting authority-checking
+ok [b.key.p-diff] hits=1 says=ok
+ok [b.key.p-tab] hits=1 says=ok > waiting authority-checking
+ok [b.key.p-device] hits=2 says=(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)
+ok [b.key.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [b.key.p-spell] hits=3 says=(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)
+ok [b.key.p-fresh] hits=4 says=(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)
+ok [b.key.s-fail] hits=177 says=ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again > waiting authority-checking
+ok [b.key.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)
+ok [b.key.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.key.v-dust] hits=1 says=ok
+ok [b.key.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.key.t-both] hits=1 says=ok > (file: backup-made)
+ok [b.key.t-frozen] hits=2 says=waiting authority-checking > ok
+ok [b.key.t-over] hits=1 says=waiting authority-checking > (its time is over: authority-not-replaced) > ok
+ok [b.key.a-types] hits=6 says=not-sent not-sent again > ok
+ok [b.key.a-over] hits=1 says=ok > (opened: authority-replaced) > (the write is refused)
+ok [b.pay.cut-before] hits=1 says=(opened: checking) > ok
+ok [b.pay.cut-after] hits=1 says=(opened: saved) > already-done saved
+ok [b.pay.cut-landed] hits=1 says=(opened: saved) > already-done saved
+ok [b.pay.power] hits=3 says=ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved
+ok [b.pay.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
+ok [b.pay.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved
+ok [b.pay.w-gone] hits=1 says=ok
+ok [b.pay.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
+ok [b.pay.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
+ok [b.pay.w-lied] hits=1 says=refused wallet-refused again > ok
+ok [b.pay.c-node] hits=1 says=refused node-refused again > ok
+ok [b.pay.c-part] hits=2 says=waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
+ok [b.pay.c-index] hits=3 says=waiting offline > not-sent network-down again > waiting offline again > already-done saved
+ok [b.pay.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved
+ok [b.pay.c-new] hits=207 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved
+ok [b.pay.p-same] hits=1 says=ok > waiting previous-call-open
+ok [b.pay.p-diff] hits=1 says=ok
+ok [b.pay.p-tab] hits=1 says=ok > waiting previous-call-open
+ok [b.pay.p-device] hits=2 says=(there: restored) > already-done saved > (opened: saved) > already-done saved
+ok [b.pay.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [b.pay.p-spell] hits=3 says=(opened: saved) > already-done saved > ok > (there: restored)
+ok [b.pay.p-fresh] hits=2 says=(opened: saved) > not-sent app-bug > already-done saved
+ok [b.pay.s-fail] hits=270 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking
+ok [b.pay.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved
+ok [b.pay.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.pay.v-dust] hits=1 says=ok
+ok [b.pay.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [b.pay.t-both] hits=1 says=ok > (file: state-missing)
+ok [b.pay.t-frozen] hits=2 says=waiting previous-call-open > ok
+ok [b.pay.t-over] hits=1 says=waiting checking again > (its time is over: did-not-land) > ok
+ok [b.pay.a-types] hits=6 says=(throws at once: Error) > ok
+ok [b.pay.a-over] hits=1 says=ok > (written beside it) > ok
+ok [b.steps.cut-before] hits=1 says=(opened: steps-left) > ok
+ok [b.steps.cut-after] hits=1 says=(opened: steps-left) > ok
+ok [b.steps.cut-landed] hits=1 says=(opened: steps-left) > ok
+ok [b.steps.power] hits=3 says=ok > (opened: nothing) > (opened: steps-left) > ok
+ok [b.steps.w-refuse] hits=2 says=1: not-sent wallet-refused again > 1: refused wallet-refused again > ok
+ok [b.steps.w-silent] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok
+ok [b.steps.w-gone] hits=2 says=1: not-sent wallet-disconnected again > 1: waiting checking > ok
+ok [b.steps.w-lied-late] hits=2 says=1: refused wallet-refused again > ok > (once)
+LIMIT 24 [b.steps.w-lied-other] hits=2 says=1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)
+ok [b.steps.w-lied] hits=1 says=1: refused wallet-refused again > ok
+ok [b.steps.c-node] hits=1 says=1: refused node-refused again > ok
+ok [b.steps.c-part] hits=2 says=1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed
+ok [b.steps.c-index] hits=203 says=1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok
+ok [b.steps.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: steps-left) > ok
+ok [b.steps.c-new] hits=206 says=1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: needs-person app-outdated > 1: needs-person app-outdated > ok
+ok [b.steps.p-same] hits=1 says=1: waiting previous-call-open > ok
+ok [b.steps.p-diff] hits=1 says=1: waiting previous-call-open > ok > ok
+ok [b.steps.p-tab] hits=1 says=1: waiting previous-call-open > ok
+ok [b.steps.p-device] hits=2 says=(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)
+ok [b.steps.p-account] hits=2 says=1: not-sent other-account again > 1: not-sent other-account again > ok
+ok [b.steps.p-spell] hits=3 says=(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)
+ok [b.steps.p-fresh] hits=4 says=(opened: steps-left) > ok > (opened: steps-left) > ok
+ok [b.steps.s-fail] hits=1274 says=ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again > 3: refused not-sent again > 3: waiting checking
+ok [b.steps.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > ok
+ok [b.steps.v-silent] hits=1 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
+ok [b.steps.v-dust] hits=2 says=1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok
+ok [b.steps.t-late] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
+ok [b.steps.t-both] hits=1 says=ok > (file: backup-made)
+ok [b.steps.t-frozen] hits=3 says=1: waiting previous-call-open > 2: waiting checking > ok
+ok [b.steps.t-over] hits=1 says=1: waiting checking > (its time is over: did-not-land) > ok
+ok [b.steps.a-types] hits=6 says=(opened: steps-left) > ok > 1: not-sent app-bug
+ok [b.steps.a-over] hits=4 says=ok > (the write is refused) > ok
+ok [b.steps.a-nfc] hits=3 says=(opened: steps-left) > ok
+ok [b.deploy.a-nfc] hits=3 says=(opened: deployed) > already-done deployed
+ok [b.pay.a-nfc] hits=3 says=(opened: saved) > already-done saved
+ok [b.key.a-nfc] hits=9 says=(opened: authority-checking) > ok > (opened: authority-replaced)
+situations b: 132 cells, 132 ok, 0 red
+
+
+### test/situations.unit.ts b.call b.plain b.batch b.docs 2027-01-01T19:15:57.966Z commit 1e82fca 45 s exit 0
 $ node test/situations.unit.ts b.call b.plain b.batch b.docs
 ok [b.call.cut-before] hits=1 says=(opened: checking) > already-done saved
 ok [b.call.cut-after] hits=1 says=(opened: saved) > already-done saved
@@ -131,141 +268,4 @@ ok [b.call.a-nfc] hits=3 says=(opened: saved) > already-done saved
 ok [b.batch.a-nfc] hits=3 says=(opened: saved) > already-done saved
 ok [b.plain.a-nfc] hits=3 says=(opened: saved) > already-done saved
 situations b: 130 cells, 130 ok, 0 red
-
-
-### test/situations.unit.ts !b.call !b.plain !b.batch !b.docs 2027-01-01T02:45:28.089Z commit f172990 208 s exit 0
-$ node test/situations.unit.ts !b.call !b.plain !b.batch !b.docs
-ok [b.deploy.cut-before] hits=1 says=(opened: checking) > already-done deployed
-ok [b.deploy.cut-after] hits=1 says=(opened: deployed) > already-done deployed
-ok [b.deploy.cut-landed] hits=1 says=(opened: deployed) > already-done deployed
-ok [b.deploy.power] hits=3 says=ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed
-ok [b.deploy.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
-ok [b.deploy.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed
-ok [b.deploy.w-gone] hits=2 says=not-sent wallet-disconnected again > waiting checking > already-done deployed
-ok [b.deploy.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
-ok [b.deploy.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
-ok [b.deploy.w-lied] hits=1 says=refused wallet-refused again > ok
-ok [b.deploy.c-node] hits=1 says=refused node-refused again > ok
-ok [b.deploy.c-part] hits=2 says=waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
-ok [b.deploy.c-index] hits=202 says=waiting offline > waiting offline > waiting previous-call-open > already-done deployed
-ok [b.deploy.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: deployed) > already-done deployed
-ok [b.deploy.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done deployed
-ok [b.deploy.p-same] hits=1 says=ok > waiting previous-call-open
-ok [b.deploy.p-diff] hits=1 says=ok
-ok [b.deploy.p-tab] hits=1 says=ok > waiting previous-call-open
-ok [b.deploy.p-device] hits=2 says=(there: restored) > already-done deployed > (opened: deployed) > already-done deployed
-ok [b.deploy.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [b.deploy.p-spell] hits=3 says=(opened: deployed) > already-done deployed > ok > (there: restored)
-ok [b.deploy.p-fresh] hits=4 says=(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed
-ok [b.deploy.s-fail] hits=298 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again > waiting checking
-ok [b.deploy.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed
-ok [b.deploy.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [b.deploy.v-dust] hits=2 says=not-sent not-enough-funds again > not-sent not-enough-funds again > ok
-ok [b.deploy.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [b.deploy.t-both] hits=1 says=ok > (file: state-missing)
-ok [b.deploy.t-frozen] hits=2 says=waiting previous-call-open > ok
-ok [b.deploy.t-over] hits=1 says=waiting checking > (its time is over: did-not-land) > ok
-ok [b.deploy.a-types] hits=6 says=ok > (opened: deployed) > not-sent app-bug
-ok [b.deploy.a-over] hits=1 says=ok > (opened: deployed)
-ok [b.key.cut-before] hits=1 says=(opened: authority-checking) > ok
-ok [b.key.cut-after] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
-ok [b.key.cut-landed] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
-ok [b.key.power] hits=3 says=ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)
-ok [b.key.w-refuse] hits=2 says=not-sent wallet-refused again > refused authority-refused again > ok
-ok [b.key.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok
-ok [b.key.w-gone] hits=1 says=ok
-ok [b.key.w-lied-late] hits=2 says=refused authority-refused again > ok > (once)
-ok [b.key.w-lied-other] hits=2 says=refused authority-refused again > ok > (once)
-ok [b.key.w-lied] hits=1 says=refused authority-refused again > ok
-ok [b.key.c-node] hits=1 says=refused authority-refused again > ok
-ok [b.key.c-part] hits=2 says=waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok
-ok [b.key.c-index] hits=2 says=waiting authority-checking > not-sent network-down again > ok
-ok [b.key.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: authority-replaced) > (told: authority-replaced)
-ok [b.key.c-new] hits=206 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > ok
-ok [b.key.p-same] hits=1 says=ok > waiting authority-checking
-ok [b.key.p-diff] hits=1 says=ok
-ok [b.key.p-tab] hits=1 says=ok > waiting authority-checking
-ok [b.key.p-device] hits=2 says=(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)
-ok [b.key.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [b.key.p-spell] hits=3 says=(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)
-ok [b.key.p-fresh] hits=4 says=(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)
-ok [b.key.s-fail] hits=177 says=ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again > waiting authority-checking
-ok [b.key.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)
-ok [b.key.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [b.key.v-dust] hits=1 says=ok
-ok [b.key.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [b.key.t-both] hits=1 says=ok > (file: backup-made)
-ok [b.key.t-frozen] hits=2 says=waiting authority-checking > ok
-ok [b.key.t-over] hits=1 says=waiting authority-checking > (its time is over: authority-not-replaced) > ok
-ok [b.key.a-types] hits=6 says=not-sent not-sent again > ok
-ok [b.key.a-over] hits=1 says=ok > (opened: authority-replaced) > (the write is refused)
-ok [b.pay.cut-before] hits=1 says=(opened: checking) > ok
-ok [b.pay.cut-after] hits=1 says=(opened: saved) > already-done saved
-ok [b.pay.cut-landed] hits=1 says=(opened: saved) > already-done saved
-ok [b.pay.power] hits=3 says=ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved
-ok [b.pay.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
-ok [b.pay.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved
-ok [b.pay.w-gone] hits=1 says=ok
-ok [b.pay.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
-ok [b.pay.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
-ok [b.pay.w-lied] hits=1 says=refused wallet-refused again > ok
-ok [b.pay.c-node] hits=1 says=refused node-refused again > ok
-ok [b.pay.c-part] hits=2 says=waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
-ok [b.pay.c-index] hits=3 says=waiting offline > not-sent network-down again > waiting offline again > already-done saved
-ok [b.pay.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved
-ok [b.pay.c-new] hits=206 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved
-ok [b.pay.p-same] hits=1 says=ok > waiting previous-call-open
-ok [b.pay.p-diff] hits=1 says=ok
-ok [b.pay.p-tab] hits=1 says=ok > waiting previous-call-open
-ok [b.pay.p-device] hits=2 says=(there: restored) > already-done saved > (opened: saved) > already-done saved
-ok [b.pay.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [b.pay.p-spell] hits=3 says=(opened: saved) > already-done saved > ok > (there: restored)
-ok [b.pay.p-fresh] hits=2 says=(opened: saved) > not-sent app-bug > already-done saved
-ok [b.pay.s-fail] hits=270 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking
-ok [b.pay.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved
-ok [b.pay.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [b.pay.v-dust] hits=1 says=ok
-ok [b.pay.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [b.pay.t-both] hits=1 says=ok > (file: state-missing)
-ok [b.pay.t-frozen] hits=2 says=waiting previous-call-open > ok
-ok [b.pay.t-over] hits=1 says=waiting checking again > (its time is over: did-not-land) > ok
-ok [b.pay.a-types] hits=6 says=(throws at once: Error) > ok
-ok [b.pay.a-over] hits=1 says=ok > (written beside it) > ok
-ok [b.steps.cut-before] hits=1 says=(opened: steps-left) > ok
-ok [b.steps.cut-after] hits=1 says=(opened: steps-left) > ok
-ok [b.steps.cut-landed] hits=1 says=(opened: steps-left) > ok
-ok [b.steps.power] hits=3 says=ok > (opened: nothing) > (opened: steps-left) > ok
-ok [b.steps.w-refuse] hits=2 says=1: not-sent wallet-refused again > 1: refused wallet-refused again > ok
-ok [b.steps.w-silent] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok
-ok [b.steps.w-gone] hits=2 says=1: not-sent wallet-disconnected again > 1: waiting checking > ok
-ok [b.steps.w-lied-late] hits=2 says=1: refused wallet-refused again > ok > (once)
-LIMIT 24 [b.steps.w-lied-other] hits=2 says=1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)
-ok [b.steps.w-lied] hits=1 says=1: refused wallet-refused again > ok
-ok [b.steps.c-node] hits=1 says=1: refused node-refused again > ok
-ok [b.steps.c-part] hits=2 says=1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed
-ok [b.steps.c-index] hits=203 says=1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok
-ok [b.steps.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: steps-left) > ok
-ok [b.steps.c-new] hits=206 says=1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: needs-person app-outdated > 1: needs-person app-outdated > ok
-ok [b.steps.p-same] hits=1 says=1: waiting previous-call-open > ok
-ok [b.steps.p-diff] hits=1 says=1: waiting previous-call-open > ok > ok
-ok [b.steps.p-tab] hits=1 says=1: waiting previous-call-open > ok
-ok [b.steps.p-device] hits=2 says=(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)
-ok [b.steps.p-account] hits=2 says=1: not-sent other-account again > 1: not-sent other-account again > ok
-ok [b.steps.p-spell] hits=3 says=(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)
-ok [b.steps.p-fresh] hits=4 says=(opened: steps-left) > ok > (opened: steps-left) > ok
-ok [b.steps.s-fail] hits=1274 says=ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again > 3: refused not-sent again > 3: waiting checking
-ok [b.steps.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > ok
-ok [b.steps.v-silent] hits=1 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
-ok [b.steps.v-dust] hits=2 says=1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok
-ok [b.steps.t-late] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
-ok [b.steps.t-both] hits=1 says=ok > (file: backup-made)
-ok [b.steps.t-frozen] hits=3 says=1: waiting previous-call-open > 2: waiting checking > ok
-ok [b.steps.t-over] hits=1 says=1: waiting checking > (its time is over: did-not-land) > ok
-ok [b.steps.a-types] hits=6 says=(opened: steps-left) > ok > 1: not-sent app-bug
-ok [b.steps.a-over] hits=4 says=ok > (the write is refused) > ok
-ok [b.steps.a-nfc] hits=3 says=(opened: steps-left) > ok
-ok [b.deploy.a-nfc] hits=3 says=(opened: deployed) > already-done deployed
-ok [b.pay.a-nfc] hits=3 says=(opened: saved) > already-done saved
-ok [b.key.a-nfc] hits=9 says=(opened: authority-checking) > ok > (opened: authority-replaced)
-situations b: 132 cells, 132 ok, 0 red
 

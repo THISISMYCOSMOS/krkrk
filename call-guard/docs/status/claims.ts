@@ -4,7 +4,7 @@ export const CLAIMS: Record<string, { has: string; log?: string[]; why?: string 
   'README.md': [
     { has: '복구한 5번은 모두 되찾았어요', log: ['test/logs/measure/06-lace.txt'] },
     { has: '| 실제 앱 네 개에 끼우고', log: ['docs/gate3/E1-RESULT.md'] },
-    { has: '| 실제 Lace 2.5.3 (0.2.0', log: ['docs/status/records/6.json'] },
+    { has: '| 실제 Lace 2.5.3 (0.2.1', log: ['docs/status/records/6.json'] },
     { has: '어디까지 믿어도 되나요', log: ['docs/gate3/CRITERIA-V5-PROPOSAL.md', 'docs/gate3/E1-RESULT.md'] },
     { has: '를 재는 시험. "직접 짠 것보다 더 지킨다"', why: 'the name of a test' },
     { has: 'docs/START.md) (코드 30줄)', why: 'the length of the example in docs/START' },
@@ -21,7 +21,7 @@ export const CLAIMS: Record<string, { has: string; log?: string[]; why?: string 
   'README.en.md': [
     { has: 'How far to trust it', log: ['docs/gate3/E1-RESULT.md'] },
     { has: '| Four real apps with call-guard added', log: ['docs/gate3/E1-RESULT.md'] },
-    { has: '| Real Lace 2.5.3 (0.2.0', log: ['docs/status/records/6.json'] },
+    { has: '| Real Lace 2.5.3 (0.2.1', log: ['docs/status/records/6.json'] },
     { has: '(30 lines of code)', why: 'the length of the example in docs/START' },
     { has: 'more than 30 seconds later', why: 'a limit the code sets: how long a new transaction waits after a refusal' },
     { has: 'one operator, 77 times', why: 'not our measurement: what one operator reports in midnight-wallet#834' },

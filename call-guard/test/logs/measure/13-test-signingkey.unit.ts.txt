@@ -1,4 +1,4 @@
-### test/signingkey.unit.ts 2027-01-01T02:29:09.082Z commit f172990 5 s exit 0
+### test/signingkey.unit.ts 2027-01-01T19:07:54.840Z commit 1e82fca 8 s exit 0
 $ node test/signingkey.unit.ts
 ok  I480: joinAsNew: the signing key the app gives is the one that is kept, and another device has it from the backup
 ok  I480: join: the signing key the app gives is the one that is kept, and another device has it from the backup
@@ -8,11 +8,11 @@ ok  I480: an app that changes the key by itself, and keeps the new one in its pr
 ok  I480: an app that changes the key by itself, and keeps the new one in its private state first: cut off at the change, which did not go in, the key the contract takes is there again, on another device too
 ok  I480: nobody says which key the contract takes: join() says so, keeps what was there, and is right the next time; with nothing stored it needs nobody
 ok  I480: signingKey: null, or what is no signing key, does not pass for a yes, and nothing is stored
-(node:5978) [CALL_GUARD_KEY_NOT_STORED] Warning: call-guard/start: join({ signingKey }): another signing key is stored for a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored
+(node:17618) [CALL_GUARD_KEY_NOT_STORED] Warning: call-guard/start: join({ signingKey }): another signing key is stored for a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok  I530: the indexer was behind at the first join: a given key the contract does not take is not stored over another one, that is said, and the key the contract takes is still on the device
-(node:5978) [CALL_GUARD_KEY_NOT_STORED] Warning: call-guard/start: join({ signingKey }): another signing key is stored for a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored
-(node:5978) [CALL_GUARD_KEY_NOT_STORED] Warning: call-guard/start: join({ signingKey }): another signing key is stored for a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored
+(node:17618) [CALL_GUARD_KEY_NOT_STORED] Warning: call-guard/start: join({ signingKey }): another signing key is stored for a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored
+(node:17618) [CALL_GUARD_KEY_NOT_STORED] Warning: call-guard/start: join({ signingKey }): another signing key is stored for a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and the chain does not show that the contract takes the one given; the stored one stays and the given one is not stored
 ok  I530: nobody to ask: a given key the contract does not take is not stored over another one, that is said, and the key the contract takes is still on the device
 ok  I530: the app had removed it: a given key the contract does not take is not stored over another one, that is said, and the key the contract takes is still on the device
 ok  I480: join({ signingKey }), then replaceAuthority(), cut off at every stage, with a backup in between: the key the contract takes is on the device or in the file, and works

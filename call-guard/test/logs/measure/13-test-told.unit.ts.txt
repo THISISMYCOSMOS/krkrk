@@ -1,4 +1,4 @@
-### test/told.unit.ts 2027-01-01T02:49:08.489Z commit f172990 1 s exit 0
+### test/told.unit.ts 2027-01-01T19:17:00.600Z commit 1e82fca 1 s exit 0
 $ node test/told.unit.ts
 ok I50 fingerprint: 729 pairs of arguments told apart, key order and Buffer do not matter, what cannot be compared is "not known"; a new key per entry
 ok I50 the arguments are nowhere; the fingerprint is only in the journal entry (not in events, errors, results or pending())
@@ -21,6 +21,7 @@ ok I1 the earlier entry gone while a call waits for it: "dropped" only past its 
 ok I500 a result that was told while its entry could not be removed (its own call, the held press, acknowledge()) is not told again on this page, and the next press goes
 ok I570 the entry that was being settled when reconcile() stopped sends its 'settled' event once: also when it was told before (stored), and when it is gone (busy: nobody here knows how it ended)
 ok I887 a refused call that landed is told as one to the same request on its way, also when its marker was taken away in between
+ok I50 I890 check({ tell: true }) says what it finds, also when that is what was said last
 
-told: 17 ok (I50)
+told: 18 ok (I50)
 

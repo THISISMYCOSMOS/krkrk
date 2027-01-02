@@ -4,19 +4,20 @@
 
 우리에게 불리한 결과도 그대로 적어요. "한계 n"은 [LIMITS.md](LIMITS.md)의 번호예요. 코드 글꼴 경로(`test/`, `docs/gate3/`, `lab/`)는 저장소에 있고 꾸러미에는 없어요. 앞선 판의 자세한 표는 그 판의 [CHANGES](CHANGES.md)와 `test/logs/`에 있어요.
 
-## 지금 판 (0.2.0)
+## 지금 판 (0.2.1)
 
 **최종 결과의 자리:** [docs/status/RESULTS.md](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/RESULTS.md). 판을 고정한 뒤 재는 완료 기준의 결과를 `node test/measure/results.ts`가 기록에서 옮겨 적어요. 손으로 고치지 않아요. "아직 안 쟀어요"라고 적힌 줄은 아직 모르는 것이에요.
 
-고정한 0.2.0(커밋 71edf8b)에서 나온 것이에요.
+고정한 0.2.1(커밋 e3c41cb)에서 나온 것이에요. 기준마다의 점수는 [점수표](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/status/SCORE-0.2.1.md)에 있어요.
 
 | 무엇 | 결과 | 기록 |
 |---|---|---|
 | 실제 앱 네 개에 끼우고 일부러 끊음, 로컬 devnet | 0.2.1: 240회 중 틀림 **0회**, 그대로 쓴 60회는 36회 틀림(잃음 26, 두 번 30). 기준 0을 채웠어요. 0.2.0은 240회 중 1회가 두 번 들어가 미통과였고, 그것을 고친 뒤 같은 계획으로 다시 쟀어요. 그래서 처음 재는 것보다 약한 증거예요 | `docs/gate3/E1-RESULT.md` |
 | 실제 Lace 2.5.3, 끊고 다시 여는 여덟 장면, 로컬 devnet | 40회에서 잃음, 두 번 들어감, 말 없이 멈춤, 틀린 거절 모두 0 | `test/logs/measure/06-lace.txt` |
 | 실제 Lace, 두 탭에서 겹쳐 누름 | **미통과.** 한쪽이 답을 못 받고 약 12분 기다려요. 잃음과 두 번 들어감은 0(한계 42) | `test/logs/measure/05-feature-wallet-window.txt` |
-| 첫 백업이 더하는 시간 (Chromium, 증명은 뺌) | 가운뎃값 266 ms, 95% 396 ms(150 ms 걸리는 저장소). CPU를 네 배 늦추면 624 ms, 797 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
-| 무작위 이야기 30,000개와 Node 1,200개, 가짜 체인 | 빨강 4개: 진짜 결함 1(한계 40), 알던 한계 1, 시험 쪽 잘못 2. **미통과** | `test/logs/measure/16-random.txt` |
+| 첫 백업이 더하는 시간 (Chromium, 증명은 뺌) | 가운뎃값 327 ms, 95% 450 ms(150 ms 걸리는 저장소). CPU를 네 배 늦추면 627 ms, 825 ms | `test/logs/measure/02-added-time.txt`, `test/logs/measure/02-slow-cpu.txt` |
+| 상황표 66,055칸, 가짜 체인 | 빨강 9칸(한계 46, 48). 잃음 0, 모르게 두 번 0. **미통과** | `docs/status/records/16.json` |
+| 무작위 이야기 30,000개와 Node 1,200개, 가짜 체인 (0.2.0) | 빨강 4개: 진짜 결함 1(한계 40), 알던 한계 1, 시험 쪽 잘못 2. **미통과** | `test/logs/measure/16-random.txt` |
 
 아래는 고정하기 전 0.2.0의 개발판에서 나온 것이에요.
 
@@ -32,7 +33,7 @@
 
 ## 시작 길의 근거
 
-**노리는 것은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 아직 이렇게 말할 수 없어요.** 이것을 재는 시험이 T3이고, 0.2.0까지 모든 판이 **불합격**이에요. "직접 짠 것보다 더 지킨다"는 주장하지 않아요.
+**노리는 것은 "직접 짜지 않고, 잘 짠 직접 구현과 같은 만큼 지킨다"예요. 아직 이렇게 말할 수 없어요.** 이것을 재는 시험이 T3이고, 0.2.1까지 모든 판이 **불합격**이에요. "직접 짠 것보다 더 지킨다"는 주장하지 않아요.
 
 | 판 | 결과 | 기록 |
 |---|---|---|
@@ -40,7 +41,8 @@
 | 0.1.1-rc3, 가짜 체인 | 칸 셋이 걸림. **불합격** | `docs/gate3/T3-RESULT-R2-LAB.md` |
 | 0.1.1-rc4, rc5, 가짜 체인 | 한 칸이 걸림: 백업 없는 새 기기에서 사람을 부름. **불합격** | `docs/gate3/T3-RESULT-R3-LAB.md`, `docs/gate3/T3-RESULT-R4-LAB.md` |
 | 0.1.1-rc5, 로컬 devnet | 잃거나 두 번 보낸 것은 양쪽 다 0. 다음 호출이 6초 넘게 늦은 칸 둘. **불합격** | `docs/gate3/T3-RESULT-R2.md` |
-| **0.2.0**, 가짜 체인과 로컬 devnet | 네 줄 넘음(시간 줄 포함). 백업 없는 새 기기에서 사람을 부르는 한 칸은 그대로. devnet에서 잃거나 두 번 보낸 것은 양쪽 다 0/105. **원래 줄 미통과** | `docs/gate3/T3-RESULT-0.2.0.md` |
+| 0.2.0, 가짜 체인과 로컬 devnet | 네 줄 넘음(시간 줄 포함). 백업 없는 새 기기에서 사람을 부르는 한 칸은 그대로. devnet에서 잃거나 두 번 보낸 것은 양쪽 다 0/105. **원래 줄 미통과** | `docs/gate3/T3-RESULT-0.2.0.md` |
+| **0.2.1**, 가짜 체인과 로컬 devnet | 세 줄 넘음. 같은 한 칸과, 다음 호출이 6초 넘게 늦은 칸 하나가 걸림. devnet에서 잃거나 두 번 보낸 것은 양쪽 다 0/105. **미통과** | `docs/gate3/T3-RESULT-0.2.1.md` |
 
 느렸던 까닭과 고친 뒤 다시 잰 시간은 [INVARIANTS](INVARIANTS.md) I160과 I170에 있어요.
 

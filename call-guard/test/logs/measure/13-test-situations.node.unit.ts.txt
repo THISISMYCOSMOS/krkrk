@@ -1,4 +1,178 @@
-### test/situations.node.unit.ts n.call n.plain n.batch 2027-01-01T02:29:49.388Z commit f172990 79 s exit 0
+### test/situations.node.unit.ts n.docs n.deploy n.pay 2027-01-01T18:37:33.034Z commit 1e82fca 153 s exit 0
+$ node test/situations.node.unit.ts n.docs n.deploy n.pay
+ok [n.deploy.cut-before] hits=1 says=(opened: checking) > already-done deployed
+ok [n.deploy.cut-after] hits=1 says=(opened: deployed) > already-done deployed
+ok [n.deploy.cut-landed] hits=1 says=(opened: deployed) > already-done deployed
+ok [n.deploy.power] hits=3 says=ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed
+ok [n.deploy.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
+ok [n.deploy.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed
+ok [n.deploy.w-gone] hits=2 says=not-sent wallet-disconnected again > waiting checking > already-done deployed
+ok [n.deploy.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
+ok [n.deploy.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
+ok [n.deploy.w-lied] hits=1 says=refused wallet-refused again > ok
+ok [n.deploy.c-node] hits=1 says=refused node-refused again > ok
+ok [n.deploy.c-part] hits=2 says=waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
+ok [n.deploy.c-index] hits=202 says=waiting offline > waiting offline > waiting previous-call-open > already-done deployed
+ok [n.deploy.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: deployed) > already-done deployed
+ok [n.deploy.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done deployed
+ok [n.deploy.p-same] hits=1 says=ok > waiting previous-call-open
+ok [n.deploy.p-diff] hits=1 says=ok
+ok [n.deploy.p-tab] hits=1 says=ok > waiting previous-call-open
+ok [n.deploy.p-device] hits=2 says=(there: restored) > already-done deployed > (opened: deployed) > already-done deployed
+ok [n.deploy.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [n.deploy.p-spell] hits=3 says=(opened: deployed) > already-done deployed > ok > (there: restored)
+ok [n.deploy.p-fresh] hits=4 says=(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed
+ok [n.deploy.s-fail] hits=298 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again > waiting checking
+ok [n.deploy.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed
+ok [n.deploy.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.deploy.v-dust] hits=2 says=not-sent not-enough-funds again > not-sent not-enough-funds again > ok
+ok [n.deploy.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.deploy.t-both] hits=1 says=ok > (file: state-missing)
+ok [n.deploy.t-frozen] hits=2 says=waiting previous-call-open > ok
+ok [n.deploy.t-over] hits=1 says=waiting checking > (its time is over: did-not-land) > ok
+ok [n.deploy.a-types] hits=6 says=ok > (opened: deployed) > not-sent app-bug
+ok [n.deploy.a-over] hits=1 says=ok > (opened: deployed)
+ok [n.pay.cut-before] hits=1 says=(opened: checking) > ok
+ok [n.pay.cut-after] hits=1 says=(opened: saved) > already-done saved
+ok [n.pay.cut-landed] hits=1 says=(opened: saved) > already-done saved
+ok [n.pay.power] hits=3 says=ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved
+ok [n.pay.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
+ok [n.pay.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved
+ok [n.pay.w-gone] hits=1 says=ok
+ok [n.pay.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
+ok [n.pay.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
+ok [n.pay.w-lied] hits=1 says=refused wallet-refused again > ok
+ok [n.pay.c-node] hits=1 says=refused node-refused again > ok
+ok [n.pay.c-part] hits=2 says=waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
+ok [n.pay.c-index] hits=3 says=waiting offline > not-sent network-down again > waiting offline again > already-done saved
+ok [n.pay.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved
+ok [n.pay.c-new] hits=207 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved
+ok [n.pay.p-same] hits=1 says=ok > waiting previous-call-open
+ok [n.pay.p-diff] hits=1 says=ok
+ok [n.pay.p-tab] hits=1 says=ok > waiting previous-call-open
+ok [n.pay.p-device] hits=2 says=(there: restored) > already-done saved > (opened: saved) > already-done saved
+ok [n.pay.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [n.pay.p-spell] hits=3 says=(opened: saved) > already-done saved > ok > (there: restored)
+ok [n.pay.p-fresh] hits=2 says=(opened: saved) > not-sent app-bug > already-done saved
+ok [n.pay.s-fail] hits=270 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking
+ok [n.pay.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved
+ok [n.pay.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.pay.v-dust] hits=1 says=ok
+ok [n.pay.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.pay.t-both] hits=1 says=ok > (file: state-missing)
+ok [n.pay.t-frozen] hits=2 says=waiting previous-call-open > ok
+ok [n.pay.t-over] hits=1 says=waiting checking again > (its time is over: did-not-land) > ok
+ok [n.pay.a-types] hits=6 says=(throws at once: Error) > ok
+ok [n.pay.a-over] hits=1 says=ok > (written beside it) > ok
+ok [n.docs.cut-before] hits=1 says=(opened: checking) > (told: saved)
+ok [n.docs.cut-after] hits=1 says=(opened: saved) > (told: saved)
+ok [n.docs.cut-landed] hits=1 says=(opened: saved) > (told: saved)
+ok [n.docs.power] hits=3 says=ok > (opened: saved) > (opened: saved, saved) > (told: saved)
+ok [n.docs.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
+ok [n.docs.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved
+ok [n.docs.w-gone] hits=2 says=not-sent wallet-disconnected again > waiting checking > already-done saved
+ok [n.docs.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
+LIMIT 24 [n.docs.w-lied-other] hits=2 says=refused wallet-refused again > ok > (in effect 2 times: double-landing)
+ok [n.docs.w-lied] hits=1 says=refused wallet-refused again > ok
+ok [n.docs.c-node] hits=1 says=refused node-refused again > ok
+ok [n.docs.c-part] hits=2 says=waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
+ok [n.docs.c-index] hits=202 says=waiting offline > not-sent network-down again > waiting checking > already-done saved
+ok [n.docs.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > (told: saved)
+ok [n.docs.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved
+ok [n.docs.p-same] hits=1 says=ok > waiting previous-call-open
+ok [n.docs.p-diff] hits=1 says=ok
+ok [n.docs.p-tab] hits=1 says=ok > waiting previous-call-open again
+ok [n.docs.p-device] hits=2 says=(there: restored) > already-done saved > (opened: saved) > already-done saved
+ok [n.docs.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [n.docs.p-spell] hits=3 says=(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved
+ok [n.docs.s-fail] hits=173 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again > waiting checking
+ok [n.docs.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved
+ok [n.docs.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.docs.v-dust] hits=2 says=not-sent not-enough-funds again > not-sent not-enough-funds again > ok
+ok [n.docs.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.docs.t-both] hits=1 says=ok > (file: previous-call-open)
+ok [n.docs.t-frozen] hits=2 says=waiting previous-call-open > ok
+ok [n.docs.t-over] hits=1 says=waiting checking > (its time is over: did-not-land) > ok
+ok [n.docs.a-types] hits=6 says=(opened: saved) > (told: saved) > ok > not-sent app-bug
+ok [n.docs.a-over] hits=2 says=ok > (the write is refused) > ok
+ok [n.deploy.a-nfc] hits=1 says=(opened: deployed) > already-done deployed
+ok [n.pay.a-nfc] hits=1 says=(opened: saved) > already-done saved
+ok [n.docs.a-nfc] hits=1 says=(opened: saved) > (told: saved)
+situations n: 98 cells, 98 ok, 0 red
+
+
+### test/situations.node.unit.ts n.key n.steps 2027-01-01T18:38:00.789Z commit 1e82fca 601 s exit 0
+$ node test/situations.node.unit.ts n.key n.steps
+ok [n.key.cut-before] hits=1 says=(opened: authority-checking) > ok
+ok [n.key.cut-after] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
+ok [n.key.cut-landed] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
+ok [n.key.power] hits=3 says=ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)
+ok [n.key.w-refuse] hits=2 says=not-sent wallet-refused again > refused authority-refused again > ok
+ok [n.key.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok
+ok [n.key.w-gone] hits=1 says=ok
+ok [n.key.w-lied-late] hits=2 says=refused authority-refused again > ok > (once)
+ok [n.key.w-lied-other] hits=2 says=refused authority-refused again > ok > (once)
+ok [n.key.w-lied] hits=1 says=refused authority-refused again > ok
+ok [n.key.c-node] hits=1 says=refused authority-refused again > ok
+ok [n.key.c-part] hits=2 says=waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok
+ok [n.key.c-index] hits=2 says=waiting authority-checking > not-sent network-down again > ok
+ok [n.key.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: authority-replaced) > (told: authority-replaced)
+ok [n.key.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > ok
+ok [n.key.p-same] hits=1 says=ok > waiting authority-checking
+ok [n.key.p-diff] hits=1 says=ok
+ok [n.key.p-tab] hits=1 says=ok > waiting authority-checking
+ok [n.key.p-device] hits=2 says=(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)
+ok [n.key.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
+ok [n.key.p-spell] hits=3 says=(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)
+ok [n.key.p-fresh] hits=4 says=(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)
+ok [n.key.s-fail] hits=177 says=ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again > waiting authority-checking
+ok [n.key.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)
+ok [n.key.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.key.v-dust] hits=1 says=ok
+ok [n.key.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
+ok [n.key.t-both] hits=1 says=ok > (file: backup-made)
+ok [n.key.t-frozen] hits=2 says=waiting authority-checking > ok
+ok [n.key.t-over] hits=1 says=waiting authority-checking > (its time is over: authority-not-replaced) > ok
+ok [n.key.a-types] hits=6 says=not-sent not-sent again > ok
+ok [n.key.a-over] hits=1 says=ok > (opened: authority-replaced) > (the write is refused)
+ok [n.steps.cut-before] hits=1 says=(opened: steps-left) > ok
+ok [n.steps.cut-after] hits=1 says=(opened: steps-left) > ok
+ok [n.steps.cut-landed] hits=1 says=(opened: steps-left) > ok
+ok [n.steps.power] hits=3 says=ok > (opened: nothing) > (opened: steps-left) > ok
+ok [n.steps.w-refuse] hits=2 says=1: not-sent wallet-refused again > 1: refused wallet-refused again > ok
+ok [n.steps.w-silent] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok
+ok [n.steps.w-gone] hits=2 says=1: not-sent wallet-disconnected again > 1: waiting checking > ok
+ok [n.steps.w-lied-late] hits=2 says=1: refused wallet-refused again > ok > (once)
+LIMIT 24 [n.steps.w-lied-other] hits=2 says=1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)
+ok [n.steps.w-lied] hits=1 says=1: refused wallet-refused again > ok
+ok [n.steps.c-node] hits=1 says=1: refused node-refused again > ok
+ok [n.steps.c-part] hits=2 says=1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed
+ok [n.steps.c-index] hits=203 says=1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok
+ok [n.steps.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: steps-left) > ok
+ok [n.steps.c-new] hits=206 says=1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: needs-person app-outdated > 1: needs-person app-outdated > ok
+ok [n.steps.p-same] hits=1 says=1: waiting previous-call-open > ok
+ok [n.steps.p-diff] hits=1 says=ok
+ok [n.steps.p-tab] hits=1 says=1: waiting previous-call-open > ok
+ok [n.steps.p-device] hits=2 says=(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)
+ok [n.steps.p-account] hits=2 says=1: not-sent other-account again > 1: not-sent other-account again > ok
+ok [n.steps.p-spell] hits=3 says=(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)
+ok [n.steps.p-fresh] hits=4 says=(opened: steps-left) > ok > (opened: steps-left) > ok
+ok [n.steps.s-fail] hits=1274 says=ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again > 3: refused not-sent again > 3: waiting checking
+ok [n.steps.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > ok
+ok [n.steps.v-silent] hits=1 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
+ok [n.steps.v-dust] hits=2 says=1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok
+ok [n.steps.t-late] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
+ok [n.steps.t-both] hits=1 says=ok > (file: backup-made)
+ok [n.steps.t-frozen] hits=3 says=1: waiting previous-call-open > 2: waiting checking > ok
+ok [n.steps.t-over] hits=1 says=1: waiting checking > (its time is over: did-not-land) > ok
+ok [n.steps.a-types] hits=6 says=(opened: steps-left) > ok > 1: not-sent app-bug
+ok [n.steps.a-over] hits=4 says=ok > (the write is refused) > ok
+ok [n.key.a-nfc] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
+ok [n.steps.a-nfc] hits=1 says=(opened: steps-left) > ok
+situations n: 66 cells, 66 ok, 0 red
+
+
+### test/situations.node.unit.ts n.call n.plain n.batch 2027-01-01T19:08:51.877Z commit 1e82fca 130 s exit 0
 $ node test/situations.node.unit.ts n.call n.plain n.batch
 ok [n.call.cut-before] hits=1 says=(opened: checking) > already-done saved
 ok [n.call.cut-after] hits=1 says=(opened: saved) > already-done saved
@@ -102,181 +276,7 @@ ok [n.batch.a-nfc] hits=1 says=(opened: saved) > already-done saved
 situations n: 99 cells, 99 ok, 0 red
 
 
-### test/situations.node.unit.ts n.docs n.deploy n.pay 2027-01-01T02:31:08.804Z commit f172990 118 s exit 0
-$ node test/situations.node.unit.ts n.docs n.deploy n.pay
-ok [n.deploy.cut-before] hits=1 says=(opened: checking) > already-done deployed
-ok [n.deploy.cut-after] hits=1 says=(opened: deployed) > already-done deployed
-ok [n.deploy.cut-landed] hits=1 says=(opened: deployed) > already-done deployed
-ok [n.deploy.power] hits=3 says=ok > (opened: deployed) > (opened: deployed, deployed) > already-done deployed
-ok [n.deploy.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
-ok [n.deploy.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done deployed
-ok [n.deploy.w-gone] hits=2 says=not-sent wallet-disconnected again > waiting checking > already-done deployed
-ok [n.deploy.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
-ok [n.deploy.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
-ok [n.deploy.w-lied] hits=1 says=refused wallet-refused again > ok
-ok [n.deploy.c-node] hits=1 says=refused node-refused again > ok
-ok [n.deploy.c-part] hits=2 says=waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
-ok [n.deploy.c-index] hits=202 says=waiting offline > waiting offline > waiting previous-call-open > already-done deployed
-ok [n.deploy.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: deployed) > already-done deployed
-ok [n.deploy.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done deployed
-ok [n.deploy.p-same] hits=1 says=ok > waiting previous-call-open
-ok [n.deploy.p-diff] hits=1 says=ok
-ok [n.deploy.p-tab] hits=1 says=ok > waiting previous-call-open
-ok [n.deploy.p-device] hits=2 says=(there: restored) > already-done deployed > (opened: deployed) > already-done deployed
-ok [n.deploy.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [n.deploy.p-spell] hits=3 says=(opened: deployed) > already-done deployed > ok > (there: restored)
-ok [n.deploy.p-fresh] hits=4 says=(opened: deployed) > already-done deployed > (opened: deployed) > already-done deployed
-ok [n.deploy.s-fail] hits=298 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done deployed > not-sent not-sent again > waiting checking
-ok [n.deploy.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done deployed
-ok [n.deploy.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.deploy.v-dust] hits=2 says=not-sent not-enough-funds again > not-sent not-enough-funds again > ok
-ok [n.deploy.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.deploy.t-both] hits=1 says=ok > (file: state-missing)
-ok [n.deploy.t-frozen] hits=2 says=waiting previous-call-open > ok
-ok [n.deploy.t-over] hits=1 says=waiting checking > (its time is over: did-not-land) > ok
-ok [n.deploy.a-types] hits=6 says=ok > (opened: deployed) > not-sent app-bug
-ok [n.deploy.a-over] hits=1 says=ok > (opened: deployed)
-ok [n.pay.cut-before] hits=1 says=(opened: checking) > ok
-ok [n.pay.cut-after] hits=1 says=(opened: saved) > already-done saved
-ok [n.pay.cut-landed] hits=1 says=(opened: saved) > already-done saved
-ok [n.pay.power] hits=3 says=ok > (opened: nothing) > already-done saved > (opened: saved) > already-done saved
-ok [n.pay.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
-ok [n.pay.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking again > already-done saved
-ok [n.pay.w-gone] hits=1 says=ok
-ok [n.pay.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
-ok [n.pay.w-lied-other] hits=2 says=refused wallet-refused again > ok > (once)
-ok [n.pay.w-lied] hits=1 says=refused wallet-refused again > ok
-ok [n.pay.c-node] hits=1 says=refused node-refused again > ok
-ok [n.pay.c-part] hits=2 says=waiting checking again > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
-ok [n.pay.c-index] hits=3 says=waiting offline > not-sent network-down again > waiting offline again > already-done saved
-ok [n.pay.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > not-sent backup-first again > (opened: saved) > already-done saved
-ok [n.pay.c-new] hits=206 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved
-ok [n.pay.p-same] hits=1 says=ok > waiting previous-call-open
-ok [n.pay.p-diff] hits=1 says=ok
-ok [n.pay.p-tab] hits=1 says=ok > waiting previous-call-open
-ok [n.pay.p-device] hits=2 says=(there: restored) > already-done saved > (opened: saved) > already-done saved
-ok [n.pay.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [n.pay.p-spell] hits=3 says=(opened: saved) > already-done saved > ok > (there: restored)
-ok [n.pay.p-fresh] hits=2 says=(opened: saved) > not-sent app-bug > already-done saved
-ok [n.pay.s-fail] hits=270 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > already-done saved > not-sent not-sent again > waiting checking
-ok [n.pay.s-wiped] hits=2 says=(opened: nothing) > not-sent backup-first again > (restored: restored) > already-done saved
-ok [n.pay.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.pay.v-dust] hits=1 says=ok
-ok [n.pay.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.pay.t-both] hits=1 says=ok > (file: state-missing)
-ok [n.pay.t-frozen] hits=2 says=waiting previous-call-open > ok
-ok [n.pay.t-over] hits=1 says=waiting checking again > (its time is over: did-not-land) > ok
-ok [n.pay.a-types] hits=6 says=(throws at once: Error) > ok
-ok [n.pay.a-over] hits=1 says=ok > (written beside it) > ok
-ok [n.docs.cut-before] hits=1 says=(opened: checking) > (told: saved)
-ok [n.docs.cut-after] hits=1 says=(opened: saved) > (told: saved)
-ok [n.docs.cut-landed] hits=1 says=(opened: saved) > (told: saved)
-ok [n.docs.power] hits=3 says=ok > (opened: saved) > (opened: saved, saved) > (told: saved)
-ok [n.docs.w-refuse] hits=2 says=not-sent wallet-refused again > refused wallet-refused again > ok
-ok [n.docs.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting checking > already-done saved
-ok [n.docs.w-gone] hits=2 says=not-sent wallet-disconnected again > waiting checking > already-done saved
-ok [n.docs.w-lied-late] hits=2 says=refused wallet-refused again > ok > (once)
-LIMIT 24 [n.docs.w-lied-other] hits=2 says=refused wallet-refused again > ok > (in effect 2 times: double-landing)
-ok [n.docs.w-lied] hits=1 says=refused wallet-refused again > ok
-ok [n.docs.c-node] hits=1 says=refused node-refused again > ok
-ok [n.docs.c-part] hits=2 says=waiting checking > (its time is over) > ok > needs-person partly-landed > needs-person partly-landed
-ok [n.docs.c-index] hits=202 says=waiting offline > not-sent network-down again > waiting checking > already-done saved
-ok [n.docs.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: saved) > (told: saved)
-ok [n.docs.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > already-done saved
-ok [n.docs.p-same] hits=1 says=ok > waiting previous-call-open
-ok [n.docs.p-diff] hits=1 says=ok
-ok [n.docs.p-tab] hits=1 says=ok > waiting previous-call-open again
-ok [n.docs.p-device] hits=2 says=(there: restored) > already-done saved > (opened: saved) > already-done saved
-ok [n.docs.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [n.docs.p-spell] hits=3 says=(opened: saved) > (told: saved) > ok > (there: restored) > already-done saved
-ok [n.docs.s-fail] hits=173 says=not-sent storage-full again > ok > not-sent backup-first again > needs-person storage-full > (told: saved) > not-sent not-sent again > waiting checking
-ok [n.docs.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > already-done saved
-ok [n.docs.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.docs.v-dust] hits=2 says=not-sent not-enough-funds again > not-sent not-enough-funds again > ok
-ok [n.docs.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.docs.t-both] hits=1 says=ok > (file: previous-call-open)
-ok [n.docs.t-frozen] hits=2 says=waiting previous-call-open > ok
-ok [n.docs.t-over] hits=1 says=waiting checking > (its time is over: did-not-land) > ok
-ok [n.docs.a-types] hits=6 says=(opened: saved) > (told: saved) > ok > not-sent app-bug
-ok [n.docs.a-over] hits=2 says=ok > (the write is refused) > ok
-ok [n.deploy.a-nfc] hits=1 says=(opened: deployed) > already-done deployed
-ok [n.pay.a-nfc] hits=1 says=(opened: saved) > already-done saved
-ok [n.docs.a-nfc] hits=1 says=(opened: saved) > (told: saved)
-situations n: 98 cells, 98 ok, 0 red
-
-
-### test/situations.node.unit.ts n.key n.steps 2027-01-01T02:33:07.151Z commit f172990 449 s exit 0
-$ node test/situations.node.unit.ts n.key n.steps
-ok [n.key.cut-before] hits=1 says=(opened: authority-checking) > ok
-ok [n.key.cut-after] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
-ok [n.key.cut-landed] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
-ok [n.key.power] hits=3 says=ok > (opened: nothing) > (opened: authority-replaced) > (told: authority-replaced)
-ok [n.key.w-refuse] hits=2 says=not-sent wallet-refused again > refused authority-refused again > ok
-ok [n.key.w-silent] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > waiting authority-checking > ok
-ok [n.key.w-gone] hits=1 says=ok
-ok [n.key.w-lied-late] hits=2 says=refused authority-refused again > ok > (once)
-ok [n.key.w-lied-other] hits=2 says=refused authority-refused again > ok > (once)
-ok [n.key.w-lied] hits=1 says=refused authority-refused again > ok
-ok [n.key.c-node] hits=1 says=refused authority-refused again > ok
-ok [n.key.c-part] hits=2 says=waiting authority-checking > (its time is over) > ok > waiting authority-checking > ok
-ok [n.key.c-index] hits=2 says=waiting authority-checking > not-sent network-down again > ok
-ok [n.key.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: authority-replaced) > (told: authority-replaced)
-ok [n.key.c-new] hits=205 says=not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > not-sent app-outdated > needs-person app-outdated > needs-person app-outdated > ok
-ok [n.key.p-same] hits=1 says=ok > waiting authority-checking
-ok [n.key.p-diff] hits=1 says=ok
-ok [n.key.p-tab] hits=1 says=ok > waiting authority-checking
-ok [n.key.p-device] hits=2 says=(there: restored) > (told: authority-replaced) > (opened: authority-replaced) > not-sent changed-elsewhere again > (taken over: backup-same)
-ok [n.key.p-account] hits=2 says=not-sent other-account again > not-sent other-account again > ok
-ok [n.key.p-spell] hits=3 says=(opened: authority-replaced) > (told: authority-replaced) > ok > (there: restored) > not-sent changed-elsewhere again > (taken over: backup-same)
-ok [n.key.p-fresh] hits=4 says=(opened: authority-replaced) > (told: authority-replaced) > (opened: authority-replaced) > (told: authority-replaced)
-ok [n.key.s-fail] hits=177 says=ok > not-sent storage-full again > not-sent backup-first again > needs-person storage-full > (told: authority-replaced) > not-sent not-sent again > waiting authority-checking
-ok [n.key.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > (told: authority-replaced)
-ok [n.key.v-silent] hits=1 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.key.v-dust] hits=1 says=ok
-ok [n.key.t-late] hits=2 says=(row: not-sent-yet) > not-sent cancelled again > ok
-ok [n.key.t-both] hits=1 says=ok > (file: backup-made)
-ok [n.key.t-frozen] hits=2 says=waiting authority-checking > ok
-ok [n.key.t-over] hits=1 says=waiting authority-checking > (its time is over: authority-not-replaced) > ok
-ok [n.key.a-types] hits=6 says=not-sent not-sent again > ok
-ok [n.key.a-over] hits=1 says=ok > (opened: authority-replaced) > (the write is refused)
-ok [n.steps.cut-before] hits=1 says=(opened: steps-left) > ok
-ok [n.steps.cut-after] hits=1 says=(opened: steps-left) > ok
-ok [n.steps.cut-landed] hits=1 says=(opened: steps-left) > ok
-ok [n.steps.power] hits=3 says=ok > (opened: nothing) > (opened: steps-left) > ok
-ok [n.steps.w-refuse] hits=2 says=1: not-sent wallet-refused again > 1: refused wallet-refused again > ok
-ok [n.steps.w-silent] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > 1: waiting checking > ok
-ok [n.steps.w-gone] hits=2 says=1: not-sent wallet-disconnected again > 1: waiting checking > ok
-ok [n.steps.w-lied-late] hits=2 says=1: refused wallet-refused again > ok > (once)
-LIMIT 24 [n.steps.w-lied-other] hits=2 says=1: refused wallet-refused again > ok > (in effect 2,1,1 times: double-landing)
-ok [n.steps.w-lied] hits=1 says=1: refused wallet-refused again > ok
-ok [n.steps.c-node] hits=1 says=1: refused node-refused again > ok
-ok [n.steps.c-part] hits=2 says=1: waiting checking > (its time is over) > ok > 1: needs-person partly-landed > 1: needs-person partly-landed
-ok [n.steps.c-index] hits=203 says=1: waiting offline > 1: not-sent network-down again > 1: waiting previous-call-open > ok
-ok [n.steps.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > (join: state-missing) > (opened: steps-left) > ok
-ok [n.steps.c-new] hits=206 says=1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: not-sent app-outdated > 1: needs-person app-outdated > 1: needs-person app-outdated > ok
-ok [n.steps.p-same] hits=1 says=1: waiting previous-call-open > ok
-ok [n.steps.p-diff] hits=1 says=ok
-ok [n.steps.p-tab] hits=1 says=1: waiting previous-call-open > ok
-ok [n.steps.p-device] hits=2 says=(there: restored) > ok > (opened: steps-left) > 3: not-sent changed-elsewhere again > (taken over: restored)
-ok [n.steps.p-account] hits=2 says=1: not-sent other-account again > 1: not-sent other-account again > ok
-ok [n.steps.p-spell] hits=3 says=(opened: steps-left) > ok > ok > (there: restored) > 3: not-sent changed-elsewhere again > (taken over: restored)
-ok [n.steps.p-fresh] hits=4 says=(opened: steps-left) > ok > (opened: steps-left) > ok
-ok [n.steps.s-fail] hits=1274 says=ok > 1: not-sent storage-full again > 1: not-sent backup-first again > 1: refused storage-full again > 1: needs-person storage-full > 2: not-sent storage-full again > 2: not-sent backup-first again > 2: refused storage-full again > 2: needs-person storage-full > 3: not-sent storage-full again > 3: not-sent backup-first again > 3: refused storage-full again > 3: needs-person storage-full > 1: not-sent not-sent again > 1: refused not-sent again > 1: waiting checking > 2: not-sent not-sent again > 2: refused not-sent again > 2: waiting checking > 3: not-sent not-sent again > 3: refused not-sent again > 3: waiting checking
-ok [n.steps.s-wiped] hits=2 says=(opened: nothing) > (join: state-missing) > (restored: restored) > ok
-ok [n.steps.v-silent] hits=1 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
-ok [n.steps.v-dust] hits=2 says=1: not-sent not-enough-funds again > 1: not-sent not-enough-funds again > ok
-ok [n.steps.t-late] hits=2 says=(row: not-sent-yet) > 1: not-sent cancelled again > ok
-ok [n.steps.t-both] hits=1 says=ok > (file: backup-made)
-ok [n.steps.t-frozen] hits=3 says=1: waiting previous-call-open > 2: waiting checking > ok
-ok [n.steps.t-over] hits=1 says=1: waiting checking > (its time is over: did-not-land) > ok
-ok [n.steps.a-types] hits=6 says=(opened: steps-left) > ok > 1: not-sent app-bug
-ok [n.steps.a-over] hits=4 says=ok > (the write is refused) > ok
-ok [n.key.a-nfc] hits=1 says=(opened: authority-replaced) > (told: authority-replaced)
-ok [n.steps.a-nfc] hits=1 says=(opened: steps-left) > ok
-situations n: 66 cells, 66 ok, 0 red
-
-
-### test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps 2027-01-01T02:40:36.377Z commit f172990 138 s exit 0
+### test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps 2027-01-01T19:11:01.797Z commit 1e82fca 168 s exit 0
 $ node test/situations.node.unit.ts !n.call !n.plain !n.batch !n.docs !n.deploy !n.pay !n.key !n.steps
 ok [n.backup.cut-before] hits=1 says=(opened: checking) > file backup-made > (place: backup-ready)
 ok [n.backup.cut-after] hits=1 says=(opened: saved) > file backup-made > (place: backup-ready)
@@ -324,7 +324,7 @@ ok [n.restore.c-node] hits=1 says=refused node-refused again > restored > alread
 ok [n.restore.c-part] hits=1 says=needs-person partly-landed > restored
 ok [n.restore.c-index] hits=1 says=waiting offline > network-down > (again: restored) > already-done saved
 ok [n.restore.c-other] hits=2 says=(start: store-other-network) > (opened: nothing) > backup-other-network > (opened: saved) > (again: restored) > already-done saved
-ok [n.restore.c-new] hits=201 says=needs-person app-outdated > restored > already-done saved
+ok [n.restore.c-new] hits=202 says=needs-person app-outdated > restored > already-done saved
 ok [n.restore.p-same] hits=2 says=(opened: saved) > restored > previous-call-open > already-done saved
 ok [n.restore.p-diff] hits=1 says=waiting checking > waiting previous-call-open again > restored > already-done saved
 ok [n.restore.p-tab] hits=2 says=(opened: saved) > restored > previous-call-open > already-done saved

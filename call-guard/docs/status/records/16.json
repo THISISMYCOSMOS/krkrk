@@ -2,40 +2,6 @@
  "criterion": 16,
  "runs": [
   {
-   "run": "grid",
-   "command": "node test/measure/c16.ts grid, which runs test/measure/grid-part.ts test/stress/grid.ts",
-   "commit": "0511b6c2243ad4dd090c3fef9031746583c8d330",
-   "covers": "50bca0a924ab0f5d1b2c80530aa8d036a2e1dfe90e36bdf008a3ad4ace3a7e5a",
-   "log": "test/logs/measure/16-grid.txt",
-   "sha256": "e11f41b1dbd3605e3fd5cc66e0b118360578f06f098eb36a47d3658424dc5c0f",
-   "counts": {
-    "cellsG1": 11424,
-    "told": 66055,
-    "red": 0,
-    "lost": 0,
-    "double": 0,
-    "falseSentence": 0,
-    "deadEnd": 0,
-    "notReached": 5819,
-    "needless": 0,
-    "cellsG2": 4020,
-    "cellsG3": 13944,
-    "cellsG4": 6937,
-    "cellsG5": 7690,
-    "cellsG6": 3076,
-    "cellsG7": 5760,
-    "cellsG8": 3600,
-    "cellsG9": 5724,
-    "cellsG10": 3560,
-    "cellsG11": 320,
-    "sets": 11,
-    "cells": 66055,
-    "notReachedPct": 8.8
-   },
-   "voids": 0,
-   "with": {}
-  },
-  {
    "run": "random",
    "command": "node test/measure/c16.ts random, which runs test/stress/chaos.ts test/measure/pairs.ts",
    "commit": "80fa77c8eb88e465efe0d8724b54be95d1dd37c7",
@@ -68,6 +34,40 @@
     "company": "Anthropic"
    },
    "list": {}
+  },
+  {
+   "run": "grid",
+   "command": "node test/measure/c16.ts grid, which runs test/measure/grid-part.ts test/stress/grid.ts",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "faaafa53a8bdbf4ddb1274a2920bff7ca5d65e71d47f9879486c233d6736c9b1",
+   "log": "test/logs/measure/16-grid.txt",
+   "sha256": "5623f631bee9353147f77b0f86aac6e08993c02171614184b408cd95032a8038",
+   "counts": {
+    "cellsG1": 11424,
+    "told": 66055,
+    "red": 9,
+    "lost": 0,
+    "double": 0,
+    "falseSentence": 1,
+    "deadEnd": 0,
+    "notReached": 5800,
+    "needless": 0,
+    "cellsG2": 4020,
+    "cellsG3": 13944,
+    "cellsG4": 6937,
+    "cellsG5": 7690,
+    "cellsG6": 3076,
+    "cellsG7": 5760,
+    "cellsG8": 3600,
+    "cellsG9": 5724,
+    "cellsG10": 3560,
+    "cellsG11": 320,
+    "sets": 11,
+    "cells": 66055,
+    "notReachedPct": 8.8
+   },
+   "voids": 0,
+   "with": {}
   }
  ]
 }

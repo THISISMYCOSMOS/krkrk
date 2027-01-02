@@ -1,7 +1,7 @@
-### test/backup-first.unit.ts 2027-01-01T02:18:45.607Z commit f172990 49 s exit 0
+### test/backup-first.unit.ts 2027-01-01T18:51:08.062Z commit 1e82fca 81 s exit 0
 $ node test/backup-first.unit.ts
 ok M2: 'first' is the default and needs onBackupNeeded: StartError app-config with the sentence that names both ways out; a wrong option is a plain Error
-(node:31135) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
+(node:10239) [CALL_GUARD_ONE_COPY] Warning: call-guard vault: no `copies` given. After a power cut the last writes of the private state can be gone and an older state can come back, and nothing here would notice. Give idbCopies(name, password) from @proof-kit/call-guard/start in a browser, fileCopies(folder, password) from @proof-kit/call-guard/start/node in Node.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok I160: one key derivation per account: none for three requests and a file, none after a reload; the kept key cannot be exported; a stopped session ends its reading
 ok M1, M7: a first request is turned away before anything is built; set up, code shown, asked for one of its first six groups, then the envelope with the request is in the store before the wallet has it; the store sees neither code nor content

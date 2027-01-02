@@ -1,16 +1,6 @@
-### Q0 2026-12-31T09:55:42.344Z commit 0511b6c 325 s exit 1
-$ node test/situations.mutants.ts --only Q0
-NOT AS THE TABLE b.first.v-silent: red, and the table says kept: it never ended (30 s)
-Q0 nothing is broken (no cell may differ): 1 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-BASE Q0 b.first.v-silent
-ERROR the copy without a mutant is not as the table: nothing below counts
-
-
-### Q1 2026-12-31T10:01:07.286Z commit 0511b6c 319 s exit 0
+### Q1 2027-01-01T18:44:07.147Z commit 1e82fca 321 s exit 0
 $ node test/situations.mutants.ts --only Q1
-Q1 a landed request is not seen on the chain: 678 cells (1 of 3 tests did not get to the end)
+Q1 a landed request is not seen on the chain: 655 cells (1 of 3 tests did not get to the end)
    exit null: 
 REDDENS Q1 b.backup.a-nfc
 REDDENS Q1 b.backup.a-over
@@ -623,35 +613,12 @@ REDDENS Q1 n.plain.w-lied-late
 REDDENS Q1 n.plain.w-lied-other
 REDDENS Q1 n.plain.w-refuse
 REDDENS Q1 n.plain.w-silent
-REDDENS Q1 n.recover.cut-after
-REDDENS Q1 n.recover.cut-before
-REDDENS Q1 n.recover.cut-landed
-REDDENS Q1 n.recover.power
-REDDENS Q1 n.restore.a-over
-REDDENS Q1 n.restore.a-types
-REDDENS Q1 n.restore.c-index
-REDDENS Q1 n.restore.c-new
 REDDENS Q1 n.restore.c-node
-REDDENS Q1 n.restore.c-other
 REDDENS Q1 n.restore.c-part
 REDDENS Q1 n.restore.cut-after
 REDDENS Q1 n.restore.cut-before
 REDDENS Q1 n.restore.cut-landed
-REDDENS Q1 n.restore.p-account
-REDDENS Q1 n.restore.p-device
-REDDENS Q1 n.restore.p-diff
-REDDENS Q1 n.restore.p-fresh
-REDDENS Q1 n.restore.p-same
-REDDENS Q1 n.restore.p-spell
-REDDENS Q1 n.restore.p-tab
 REDDENS Q1 n.restore.power
-REDDENS Q1 n.restore.s-fail
-REDDENS Q1 n.restore.s-wiped
-REDDENS Q1 n.restore.t-both
-REDDENS Q1 n.restore.t-frozen
-REDDENS Q1 n.restore.t-late
-REDDENS Q1 n.restore.v-dust
-REDDENS Q1 n.restore.v-silent
 REDDENS Q1 n.restore.w-gone
 REDDENS Q1 n.restore.w-lied
 REDDENS Q1 n.restore.w-lied-late
@@ -692,9 +659,9 @@ REDDENS Q1 n.steps.w-refuse
 REDDENS Q1 n.steps.w-silent
 
 
-### Q2 2026-12-31T10:06:26.473Z commit 0511b6c 360 s exit 0
+### Q2 2027-01-01T18:48:02.372Z commit 1e82fca 353 s exit 0
 $ node test/situations.mutants.ts --only Q2
-Q2 a request that is not on the chain yet is given up at once: 176 cells (1 of 3 tests did not get to the end)
+Q2 a request that is not on the chain yet is given up at once: 171 cells (1 of 3 tests did not get to the end)
    exit null: 
 REDDENS Q2 b.backup.c-node
 REDDENS Q2 b.backup.cut-before
@@ -753,6 +720,7 @@ REDDENS Q2 b.docs.w-refuse
 REDDENS Q2 b.docs.w-silent
 REDDENS Q2 b.first.v-dust
 REDDENS Q2 b.first.v-silent
+REDDENS Q2 b.pay.c-index
 REDDENS Q2 b.pay.c-node
 REDDENS Q2 b.pay.c-part
 REDDENS Q2 b.pay.cut-before
@@ -853,14 +821,8 @@ REDDENS Q2 n.deploy.w-lied-late
 REDDENS Q2 n.deploy.w-lied-other
 REDDENS Q2 n.deploy.w-refuse
 REDDENS Q2 n.deploy.w-silent
-REDDENS Q2 n.pay.c-node
-REDDENS Q2 n.pay.c-part
 REDDENS Q2 n.pay.cut-before
-REDDENS Q2 n.pay.w-lied
-REDDENS Q2 n.pay.w-lied-late
-REDDENS Q2 n.pay.w-lied-other
 REDDENS Q2 n.pay.w-refuse
-REDDENS Q2 n.pay.w-silent
 REDDENS Q2 n.plain.c-index
 REDDENS Q2 n.plain.c-node
 REDDENS Q2 n.plain.c-part
@@ -874,17 +836,9 @@ REDDENS Q2 n.plain.w-refuse
 REDDENS Q2 n.plain.w-silent
 
 
-### Q3 2026-12-31T10:12:26.902Z commit 0511b6c 342 s exit 0
-$ node test/situations.mutants.ts --only Q3
-Q3 the same request pressed again is not held: 1 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS Q3 b.first.v-silent
-
-
-### Q4 2026-12-31T10:18:08.537Z commit 0511b6c 341 s exit 0
+### Q4 2027-01-01T18:49:27.778Z commit 1e82fca 339 s exit 0
 $ node test/situations.mutants.ts --only Q4
-Q4 what is about to be handed over is not written down: 724 cells (1 of 3 tests did not get to the end)
+Q4 what is about to be handed over is not written down: 667 cells (1 of 3 tests did not get to the end)
    exit null: 
 REDDENS Q4 b.backup.a-nfc
 REDDENS Q4 b.backup.a-over
@@ -1502,40 +1456,6 @@ REDDENS Q4 n.plain.w-lied-late
 REDDENS Q4 n.plain.w-lied-other
 REDDENS Q4 n.plain.w-refuse
 REDDENS Q4 n.plain.w-silent
-REDDENS Q4 n.recover.a-over
-REDDENS Q4 n.recover.a-types
-REDDENS Q4 n.recover.c-index
-REDDENS Q4 n.recover.c-new
-REDDENS Q4 n.recover.c-node
-REDDENS Q4 n.recover.c-other
-REDDENS Q4 n.recover.c-part
-REDDENS Q4 n.recover.cut-after
-REDDENS Q4 n.recover.cut-before
-REDDENS Q4 n.recover.cut-landed
-REDDENS Q4 n.recover.p-account
-REDDENS Q4 n.recover.p-device
-REDDENS Q4 n.recover.p-diff
-REDDENS Q4 n.recover.p-fresh
-REDDENS Q4 n.recover.p-same
-REDDENS Q4 n.recover.p-spell
-REDDENS Q4 n.recover.p-tab
-REDDENS Q4 n.recover.power
-REDDENS Q4 n.recover.s-fail
-REDDENS Q4 n.recover.s-wiped
-REDDENS Q4 n.recover.t-both
-REDDENS Q4 n.recover.t-frozen
-REDDENS Q4 n.recover.t-late
-REDDENS Q4 n.recover.t-over
-REDDENS Q4 n.recover.v-dust
-REDDENS Q4 n.recover.v-silent
-REDDENS Q4 n.recover.w-gone
-REDDENS Q4 n.recover.w-lied
-REDDENS Q4 n.recover.w-lied-late
-REDDENS Q4 n.recover.w-lied-other
-REDDENS Q4 n.recover.w-refuse
-REDDENS Q4 n.recover.w-silent
-REDDENS Q4 n.restore.a-over
-REDDENS Q4 n.restore.a-types
 REDDENS Q4 n.restore.c-index
 REDDENS Q4 n.restore.c-new
 REDDENS Q4 n.restore.c-node
@@ -1545,39 +1465,16 @@ REDDENS Q4 n.restore.cut-after
 REDDENS Q4 n.restore.cut-before
 REDDENS Q4 n.restore.cut-landed
 REDDENS Q4 n.restore.p-account
-REDDENS Q4 n.restore.p-device
 REDDENS Q4 n.restore.p-diff
-REDDENS Q4 n.restore.p-fresh
 REDDENS Q4 n.restore.p-same
-REDDENS Q4 n.restore.p-spell
 REDDENS Q4 n.restore.p-tab
 REDDENS Q4 n.restore.power
-REDDENS Q4 n.restore.s-fail
-REDDENS Q4 n.restore.s-wiped
-REDDENS Q4 n.restore.t-frozen
-REDDENS Q4 n.restore.t-late
-REDDENS Q4 n.restore.t-over
-REDDENS Q4 n.restore.v-dust
-REDDENS Q4 n.restore.v-silent
 REDDENS Q4 n.restore.w-gone
 REDDENS Q4 n.restore.w-lied
 REDDENS Q4 n.restore.w-lied-late
 REDDENS Q4 n.restore.w-lied-other
 REDDENS Q4 n.restore.w-refuse
 REDDENS Q4 n.restore.w-silent
-REDDENS Q4 n.result.c-index
-REDDENS Q4 n.result.c-new
-REDDENS Q4 n.result.c-node
-REDDENS Q4 n.result.c-part
-REDDENS Q4 n.result.cut-after
-REDDENS Q4 n.result.cut-before
-REDDENS Q4 n.result.power
-REDDENS Q4 n.result.w-gone
-REDDENS Q4 n.result.w-lied
-REDDENS Q4 n.result.w-lied-late
-REDDENS Q4 n.result.w-lied-other
-REDDENS Q4 n.result.w-refuse
-REDDENS Q4 n.result.w-silent
 REDDENS Q4 n.steps.a-over
 REDDENS Q4 n.steps.a-types
 REDDENS Q4 n.steps.c-index
@@ -1612,7 +1509,7 @@ REDDENS Q4 n.steps.w-refuse
 REDDENS Q4 n.steps.w-silent
 
 
-### Q5 2026-12-31T10:23:49.787Z commit 0511b6c 343 s exit 0
+### Q5 2027-01-01T18:53:55.285Z commit 1e82fca 346 s exit 0
 $ node test/situations.mutants.ts --only Q5
 Q5 another network is not noticed: 1 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -1620,16 +1517,7 @@ Q5 another network is not noticed: 1 cells (2 of 3 tests did not get to the end)
 REDDENS Q5 b.first.v-silent
 
 
-### Q6 2026-12-31T10:29:32.856Z commit 0511b6c 333 s exit 0
-$ node test/situations.mutants.ts --only Q6
-Q6 another account is not noticed: 2 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS Q6 b.first.v-silent
-REDDENS Q6 b.recover.p-account
-
-
-### Q7 2026-12-31T10:35:05.559Z commit 0511b6c 357 s exit 0
+### Q7 2027-01-01T18:55:06.811Z commit 1e82fca 365 s exit 0
 $ node test/situations.mutants.ts --only Q7
 Q7 nobody is told that the wallet or the prover does not answer: 66 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -1702,7 +1590,7 @@ REDDENS Q7 n.plain.v-silent
 REDDENS Q7 n.plain.w-silent
 
 
-### Q8 2026-12-31T10:41:02.784Z commit 0511b6c 361 s exit 0
+### Q8 2027-01-01T18:59:40.885Z commit 1e82fca 341 s exit 0
 $ node test/situations.mutants.ts --only Q8
 Q8 stopping a request does not stop it: 55 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -1764,23 +1652,7 @@ REDDENS Q8 n.plain.v-silent
 REDDENS Q8 n.plain.w-silent
 
 
-### Q9 2026-12-31T10:47:03.905Z commit 0511b6c 345 s exit 0
-$ node test/situations.mutants.ts --only Q9
-Q9 a write of the journal that failed is not noticed: 9 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS Q9 b.batch.s-fail
-REDDENS Q9 b.call.s-fail
-REDDENS Q9 b.deploy.s-fail
-REDDENS Q9 b.first.v-silent
-REDDENS Q9 b.pay.s-fail
-REDDENS Q9 b.plain.s-fail
-REDDENS Q9 n.batch.s-fail
-REDDENS Q9 n.call.s-fail
-REDDENS Q9 n.plain.s-fail
-
-
-### Q10 2026-12-31T10:52:49.145Z commit 0511b6c 340 s exit 0
+### Q10 2027-01-01T19:01:11.426Z commit 1e82fca 336 s exit 0
 $ node test/situations.mutants.ts --only Q10
 Q10 a backup is always taken for the newer one: 2 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -1789,10 +1661,9 @@ REDDENS Q10 b.first.t-both
 REDDENS Q10 b.first.v-silent
 
 
-### Q11 2026-12-31T10:58:29.312Z commit 0511b6c 335 s exit 0
+### Q11 2027-01-01T19:05:21.506Z commit 1e82fca 330 s exit 0
 $ node test/situations.mutants.ts --only Q11
-Q11 a landed request leaves no mark for the person who was not told: 138 cells (2 of 3 tests did not get to the end)
-   exit null: 
+Q11 a landed request leaves no mark for the person who was not told: 138 cells (1 of 3 tests did not get to the end)
    exit null: 
 REDDENS Q11 b.backup.power
 REDDENS Q11 b.batch.a-nfc
@@ -1934,118 +1805,7 @@ REDDENS Q11 n.steps.p-device
 REDDENS Q11 n.steps.p-spell
 
 
-### Q12 2026-12-31T11:04:04.234Z commit 0511b6c 355 s exit 0
-$ node test/situations.mutants.ts --only Q12
-Q12 a landed request is said not to have landed: 104 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS Q12 b.backup.a-types
-REDDENS Q12 b.backup.c-other
-REDDENS Q12 b.backup.cut-after
-REDDENS Q12 b.backup.cut-landed
-REDDENS Q12 b.backup.p-fresh
-REDDENS Q12 b.backup.p-same
-REDDENS Q12 b.backup.p-spell
-REDDENS Q12 b.backup.p-tab
-REDDENS Q12 b.backup.power
-REDDENS Q12 b.backup.s-fail
-REDDENS Q12 b.batch.a-nfc
-REDDENS Q12 b.batch.a-types
-REDDENS Q12 b.batch.c-other
-REDDENS Q12 b.batch.cut-after
-REDDENS Q12 b.batch.cut-landed
-REDDENS Q12 b.batch.p-device
-REDDENS Q12 b.batch.p-fresh
-REDDENS Q12 b.batch.p-spell
-REDDENS Q12 b.batch.power
-REDDENS Q12 b.call.a-nfc
-REDDENS Q12 b.call.a-types
-REDDENS Q12 b.call.c-other
-REDDENS Q12 b.call.cut-after
-REDDENS Q12 b.call.cut-landed
-REDDENS Q12 b.call.p-device
-REDDENS Q12 b.call.p-fresh
-REDDENS Q12 b.call.p-spell
-REDDENS Q12 b.call.power
-REDDENS Q12 b.docs.a-types
-REDDENS Q12 b.docs.c-index
-REDDENS Q12 b.docs.c-other
-REDDENS Q12 b.docs.cut-after
-REDDENS Q12 b.docs.cut-before
-REDDENS Q12 b.docs.cut-landed
-REDDENS Q12 b.docs.p-device
-REDDENS Q12 b.docs.p-spell
-REDDENS Q12 b.docs.power
-REDDENS Q12 b.docs.w-gone
-REDDENS Q12 b.docs.w-silent
-REDDENS Q12 b.first.v-silent
-REDDENS Q12 b.plain.a-nfc
-REDDENS Q12 b.plain.c-other
-REDDENS Q12 b.plain.cut-after
-REDDENS Q12 b.plain.cut-landed
-REDDENS Q12 b.plain.p-device
-REDDENS Q12 b.plain.p-fresh
-REDDENS Q12 b.plain.p-spell
-REDDENS Q12 b.plain.power
-REDDENS Q12 b.recover.a-nfc
-REDDENS Q12 b.recover.a-types
-REDDENS Q12 b.recover.c-other
-REDDENS Q12 b.recover.cut-after
-REDDENS Q12 b.recover.cut-before
-REDDENS Q12 b.recover.cut-landed
-REDDENS Q12 b.recover.p-account
-REDDENS Q12 b.recover.p-device
-REDDENS Q12 b.recover.p-fresh
-REDDENS Q12 b.recover.p-same
-REDDENS Q12 b.recover.p-spell
-REDDENS Q12 b.recover.p-tab
-REDDENS Q12 b.recover.power
-REDDENS Q12 b.recover.s-fail
-REDDENS Q12 b.restore.a-types
-REDDENS Q12 b.restore.c-other
-REDDENS Q12 b.restore.cut-after
-REDDENS Q12 b.restore.cut-landed
-REDDENS Q12 b.restore.p-device
-REDDENS Q12 b.restore.p-fresh
-REDDENS Q12 b.restore.p-same
-REDDENS Q12 b.restore.p-spell
-REDDENS Q12 b.restore.p-tab
-REDDENS Q12 b.result.a-nfc
-REDDENS Q12 b.result.a-types
-REDDENS Q12 b.result.c-other
-REDDENS Q12 b.result.cut-after
-REDDENS Q12 b.result.cut-landed
-REDDENS Q12 b.result.p-fresh
-REDDENS Q12 b.result.p-same
-REDDENS Q12 b.result.p-spell
-REDDENS Q12 b.result.p-tab
-REDDENS Q12 b.result.power
-REDDENS Q12 n.batch.a-types
-REDDENS Q12 n.batch.c-other
-REDDENS Q12 n.batch.cut-after
-REDDENS Q12 n.batch.cut-landed
-REDDENS Q12 n.batch.p-device
-REDDENS Q12 n.batch.p-fresh
-REDDENS Q12 n.batch.p-spell
-REDDENS Q12 n.batch.power
-REDDENS Q12 n.call.a-types
-REDDENS Q12 n.call.c-other
-REDDENS Q12 n.call.cut-after
-REDDENS Q12 n.call.cut-landed
-REDDENS Q12 n.call.p-device
-REDDENS Q12 n.call.p-fresh
-REDDENS Q12 n.call.p-spell
-REDDENS Q12 n.call.power
-REDDENS Q12 n.plain.c-other
-REDDENS Q12 n.plain.cut-after
-REDDENS Q12 n.plain.cut-landed
-REDDENS Q12 n.plain.p-device
-REDDENS Q12 n.plain.p-fresh
-REDDENS Q12 n.plain.p-spell
-REDDENS Q12 n.plain.power
-
-
-### Q13 2026-12-31T11:09:58.957Z commit 0511b6c 331 s exit 0
+### Q13 2027-01-01T19:06:47.574Z commit 1e82fca 330 s exit 0
 $ node test/situations.mutants.ts --only Q13
 Q13 a device without private state joins with none and says nothing: 26 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -2078,9 +1838,10 @@ REDDENS Q13 n.key.c-other
 REDDENS Q13 n.key.s-wiped
 
 
-### Q14 2026-12-31T11:15:29.599Z commit 0511b6c 317 s exit 0
+### Q14 2027-01-01T19:10:51.895Z commit 1e82fca 329 s exit 0
 $ node test/situations.mutants.ts --only Q14
-Q14 a new key the contract took is not noticed: 66 cells (1 of 3 tests did not get to the end)
+Q14 a new key the contract took is not noticed: 66 cells (2 of 3 tests did not get to the end)
+   exit null: 
    exit null: 
 REDDENS Q14 b.first.v-silent
 REDDENS Q14 b.key.a-nfc
@@ -2150,431 +1911,7 @@ REDDENS Q14 n.key.w-refuse
 REDDENS Q14 n.key.w-silent
 
 
-### Q15 2026-12-31T11:20:46.277Z commit 0511b6c 350 s exit 0
-$ node test/situations.mutants.ts --only Q15
-Q15 joining for the first time stores nothing: 418 cells (1 of 3 tests did not get to the end)
-   exit null: 
-REDDENS Q15 b.backup.a-nfc
-REDDENS Q15 b.backup.a-over
-REDDENS Q15 b.backup.a-types
-REDDENS Q15 b.backup.c-index
-REDDENS Q15 b.backup.c-new
-REDDENS Q15 b.backup.c-node
-REDDENS Q15 b.backup.c-other
-REDDENS Q15 b.backup.c-part
-REDDENS Q15 b.backup.cut-after
-REDDENS Q15 b.backup.cut-before
-REDDENS Q15 b.backup.cut-landed
-REDDENS Q15 b.backup.p-account
-REDDENS Q15 b.backup.p-device
-REDDENS Q15 b.backup.p-diff
-REDDENS Q15 b.backup.p-fresh
-REDDENS Q15 b.backup.p-same
-REDDENS Q15 b.backup.p-spell
-REDDENS Q15 b.backup.p-tab
-REDDENS Q15 b.backup.power
-REDDENS Q15 b.backup.s-fail
-REDDENS Q15 b.backup.s-wiped
-REDDENS Q15 b.backup.t-both
-REDDENS Q15 b.backup.t-frozen
-REDDENS Q15 b.backup.t-late
-REDDENS Q15 b.backup.t-over
-REDDENS Q15 b.backup.v-dust
-REDDENS Q15 b.backup.v-silent
-REDDENS Q15 b.backup.w-gone
-REDDENS Q15 b.backup.w-lied
-REDDENS Q15 b.backup.w-lied-late
-REDDENS Q15 b.backup.w-lied-other
-REDDENS Q15 b.backup.w-refuse
-REDDENS Q15 b.backup.w-silent
-REDDENS Q15 b.batch.a-nfc
-REDDENS Q15 b.batch.a-over
-REDDENS Q15 b.batch.a-types
-REDDENS Q15 b.batch.c-index
-REDDENS Q15 b.batch.c-new
-REDDENS Q15 b.batch.c-node
-REDDENS Q15 b.batch.c-other
-REDDENS Q15 b.batch.c-part
-REDDENS Q15 b.batch.cut-after
-REDDENS Q15 b.batch.cut-before
-REDDENS Q15 b.batch.cut-landed
-REDDENS Q15 b.batch.p-account
-REDDENS Q15 b.batch.p-device
-REDDENS Q15 b.batch.p-diff
-REDDENS Q15 b.batch.p-fresh
-REDDENS Q15 b.batch.p-same
-REDDENS Q15 b.batch.p-spell
-REDDENS Q15 b.batch.p-tab
-REDDENS Q15 b.batch.power
-REDDENS Q15 b.batch.s-fail
-REDDENS Q15 b.batch.s-wiped
-REDDENS Q15 b.batch.t-both
-REDDENS Q15 b.batch.t-frozen
-REDDENS Q15 b.batch.t-late
-REDDENS Q15 b.batch.t-over
-REDDENS Q15 b.batch.v-dust
-REDDENS Q15 b.batch.v-silent
-REDDENS Q15 b.batch.w-gone
-REDDENS Q15 b.batch.w-lied
-REDDENS Q15 b.batch.w-lied-late
-REDDENS Q15 b.batch.w-lied-other
-REDDENS Q15 b.batch.w-refuse
-REDDENS Q15 b.batch.w-silent
-REDDENS Q15 b.call.a-nfc
-REDDENS Q15 b.call.a-over
-REDDENS Q15 b.call.a-types
-REDDENS Q15 b.call.c-index
-REDDENS Q15 b.call.c-new
-REDDENS Q15 b.call.c-node
-REDDENS Q15 b.call.c-other
-REDDENS Q15 b.call.c-part
-REDDENS Q15 b.call.cut-after
-REDDENS Q15 b.call.cut-before
-REDDENS Q15 b.call.cut-landed
-REDDENS Q15 b.call.p-account
-REDDENS Q15 b.call.p-device
-REDDENS Q15 b.call.p-diff
-REDDENS Q15 b.call.p-fresh
-REDDENS Q15 b.call.p-same
-REDDENS Q15 b.call.p-spell
-REDDENS Q15 b.call.p-tab
-REDDENS Q15 b.call.power
-REDDENS Q15 b.call.s-fail
-REDDENS Q15 b.call.s-wiped
-REDDENS Q15 b.call.t-both
-REDDENS Q15 b.call.t-frozen
-REDDENS Q15 b.call.t-late
-REDDENS Q15 b.call.t-over
-REDDENS Q15 b.call.v-dust
-REDDENS Q15 b.call.v-silent
-REDDENS Q15 b.call.w-gone
-REDDENS Q15 b.call.w-lied
-REDDENS Q15 b.call.w-lied-late
-REDDENS Q15 b.call.w-lied-other
-REDDENS Q15 b.call.w-refuse
-REDDENS Q15 b.call.w-silent
-REDDENS Q15 b.cancel.a-nfc
-REDDENS Q15 b.cancel.a-types
-REDDENS Q15 b.cancel.c-index
-REDDENS Q15 b.cancel.c-new
-REDDENS Q15 b.cancel.c-node
-REDDENS Q15 b.cancel.c-other
-REDDENS Q15 b.cancel.c-part
-REDDENS Q15 b.cancel.cut-after
-REDDENS Q15 b.cancel.cut-before
-REDDENS Q15 b.cancel.cut-landed
-REDDENS Q15 b.cancel.p-account
-REDDENS Q15 b.cancel.p-device
-REDDENS Q15 b.cancel.p-diff
-REDDENS Q15 b.cancel.p-fresh
-REDDENS Q15 b.cancel.p-same
-REDDENS Q15 b.cancel.p-spell
-REDDENS Q15 b.cancel.p-tab
-REDDENS Q15 b.cancel.power
-REDDENS Q15 b.cancel.s-fail
-REDDENS Q15 b.cancel.t-both
-REDDENS Q15 b.cancel.t-frozen
-REDDENS Q15 b.cancel.t-late
-REDDENS Q15 b.cancel.t-over
-REDDENS Q15 b.cancel.v-dust
-REDDENS Q15 b.cancel.v-silent
-REDDENS Q15 b.cancel.w-gone
-REDDENS Q15 b.cancel.w-lied
-REDDENS Q15 b.cancel.w-refuse
-REDDENS Q15 b.cancel.w-silent
-REDDENS Q15 b.docs.a-over
-REDDENS Q15 b.docs.a-types
-REDDENS Q15 b.docs.c-index
-REDDENS Q15 b.docs.c-new
-REDDENS Q15 b.docs.c-node
-REDDENS Q15 b.docs.c-other
-REDDENS Q15 b.docs.c-part
-REDDENS Q15 b.docs.cut-after
-REDDENS Q15 b.docs.cut-before
-REDDENS Q15 b.docs.cut-landed
-REDDENS Q15 b.docs.p-account
-REDDENS Q15 b.docs.p-device
-REDDENS Q15 b.docs.p-diff
-REDDENS Q15 b.docs.p-same
-REDDENS Q15 b.docs.p-spell
-REDDENS Q15 b.docs.p-tab
-REDDENS Q15 b.docs.power
-REDDENS Q15 b.docs.s-fail
-REDDENS Q15 b.docs.s-wiped
-REDDENS Q15 b.docs.t-both
-REDDENS Q15 b.docs.t-frozen
-REDDENS Q15 b.docs.t-late
-REDDENS Q15 b.docs.t-over
-REDDENS Q15 b.docs.v-dust
-REDDENS Q15 b.docs.v-silent
-REDDENS Q15 b.docs.w-gone
-REDDENS Q15 b.docs.w-lied
-REDDENS Q15 b.docs.w-lied-late
-REDDENS Q15 b.docs.w-lied-other
-REDDENS Q15 b.docs.w-refuse
-REDDENS Q15 b.docs.w-silent
-REDDENS Q15 b.first.a-nfc
-REDDENS Q15 b.first.a-over
-REDDENS Q15 b.first.a-types
-REDDENS Q15 b.first.c-index
-REDDENS Q15 b.first.c-new
-REDDENS Q15 b.first.c-other
-REDDENS Q15 b.first.cut-before
-REDDENS Q15 b.first.p-device
-REDDENS Q15 b.first.p-diff
-REDDENS Q15 b.first.p-same
-REDDENS Q15 b.first.p-spell
-REDDENS Q15 b.first.p-tab
-REDDENS Q15 b.first.power
-REDDENS Q15 b.first.s-fail
-REDDENS Q15 b.first.s-wiped
-REDDENS Q15 b.first.t-both
-REDDENS Q15 b.first.t-frozen
-REDDENS Q15 b.first.t-late
-REDDENS Q15 b.first.v-silent
-REDDENS Q15 b.first.w-gone
-REDDENS Q15 b.first.w-refuse
-REDDENS Q15 b.first.w-silent
-REDDENS Q15 b.key.a-nfc
-REDDENS Q15 b.key.a-over
-REDDENS Q15 b.key.c-other
-REDDENS Q15 b.key.cut-after
-REDDENS Q15 b.key.cut-before
-REDDENS Q15 b.key.cut-landed
-REDDENS Q15 b.key.p-device
-REDDENS Q15 b.key.p-fresh
-REDDENS Q15 b.key.p-spell
-REDDENS Q15 b.key.p-tab
-REDDENS Q15 b.key.power
-REDDENS Q15 b.key.s-fail
-REDDENS Q15 b.key.s-wiped
-REDDENS Q15 b.key.t-frozen
-REDDENS Q15 b.recover.a-nfc
-REDDENS Q15 b.recover.a-over
-REDDENS Q15 b.recover.a-types
-REDDENS Q15 b.recover.c-index
-REDDENS Q15 b.recover.c-new
-REDDENS Q15 b.recover.c-node
-REDDENS Q15 b.recover.c-other
-REDDENS Q15 b.recover.c-part
-REDDENS Q15 b.recover.cut-after
-REDDENS Q15 b.recover.cut-before
-REDDENS Q15 b.recover.cut-landed
-REDDENS Q15 b.recover.p-account
-REDDENS Q15 b.recover.p-device
-REDDENS Q15 b.recover.p-diff
-REDDENS Q15 b.recover.p-fresh
-REDDENS Q15 b.recover.p-same
-REDDENS Q15 b.recover.p-spell
-REDDENS Q15 b.recover.p-tab
-REDDENS Q15 b.recover.power
-REDDENS Q15 b.recover.s-fail
-REDDENS Q15 b.recover.s-wiped
-REDDENS Q15 b.recover.t-both
-REDDENS Q15 b.recover.t-frozen
-REDDENS Q15 b.recover.t-late
-REDDENS Q15 b.recover.t-over
-REDDENS Q15 b.recover.v-dust
-REDDENS Q15 b.recover.v-silent
-REDDENS Q15 b.recover.w-gone
-REDDENS Q15 b.recover.w-lied
-REDDENS Q15 b.recover.w-lied-late
-REDDENS Q15 b.recover.w-lied-other
-REDDENS Q15 b.recover.w-refuse
-REDDENS Q15 b.recover.w-silent
-REDDENS Q15 b.restore.a-nfc
-REDDENS Q15 b.restore.a-over
-REDDENS Q15 b.restore.a-types
-REDDENS Q15 b.restore.c-index
-REDDENS Q15 b.restore.c-new
-REDDENS Q15 b.restore.c-node
-REDDENS Q15 b.restore.c-other
-REDDENS Q15 b.restore.c-part
-REDDENS Q15 b.restore.cut-after
-REDDENS Q15 b.restore.cut-before
-REDDENS Q15 b.restore.cut-landed
-REDDENS Q15 b.restore.p-account
-REDDENS Q15 b.restore.p-device
-REDDENS Q15 b.restore.p-diff
-REDDENS Q15 b.restore.p-fresh
-REDDENS Q15 b.restore.p-same
-REDDENS Q15 b.restore.p-spell
-REDDENS Q15 b.restore.p-tab
-REDDENS Q15 b.restore.power
-REDDENS Q15 b.restore.s-fail
-REDDENS Q15 b.restore.s-wiped
-REDDENS Q15 b.restore.t-both
-REDDENS Q15 b.restore.t-frozen
-REDDENS Q15 b.restore.t-late
-REDDENS Q15 b.restore.t-over
-REDDENS Q15 b.restore.v-dust
-REDDENS Q15 b.restore.v-silent
-REDDENS Q15 b.restore.w-gone
-REDDENS Q15 b.restore.w-lied
-REDDENS Q15 b.restore.w-lied-late
-REDDENS Q15 b.restore.w-lied-other
-REDDENS Q15 b.restore.w-refuse
-REDDENS Q15 b.restore.w-silent
-REDDENS Q15 b.result.a-nfc
-REDDENS Q15 b.result.a-over
-REDDENS Q15 b.result.a-types
-REDDENS Q15 b.result.c-index
-REDDENS Q15 b.result.c-new
-REDDENS Q15 b.result.c-node
-REDDENS Q15 b.result.c-other
-REDDENS Q15 b.result.c-part
-REDDENS Q15 b.result.cut-after
-REDDENS Q15 b.result.cut-before
-REDDENS Q15 b.result.cut-landed
-REDDENS Q15 b.result.p-account
-REDDENS Q15 b.result.p-device
-REDDENS Q15 b.result.p-diff
-REDDENS Q15 b.result.p-fresh
-REDDENS Q15 b.result.p-same
-REDDENS Q15 b.result.p-spell
-REDDENS Q15 b.result.p-tab
-REDDENS Q15 b.result.power
-REDDENS Q15 b.result.s-fail
-REDDENS Q15 b.result.s-wiped
-REDDENS Q15 b.result.t-both
-REDDENS Q15 b.result.t-frozen
-REDDENS Q15 b.result.t-late
-REDDENS Q15 b.result.t-over
-REDDENS Q15 b.result.v-dust
-REDDENS Q15 b.result.v-silent
-REDDENS Q15 b.result.w-gone
-REDDENS Q15 b.result.w-lied
-REDDENS Q15 b.result.w-lied-late
-REDDENS Q15 b.result.w-lied-other
-REDDENS Q15 b.result.w-refuse
-REDDENS Q15 b.result.w-silent
-REDDENS Q15 b.steps.a-nfc
-REDDENS Q15 b.steps.a-over
-REDDENS Q15 b.steps.a-types
-REDDENS Q15 b.steps.c-index
-REDDENS Q15 b.steps.c-new
-REDDENS Q15 b.steps.c-node
-REDDENS Q15 b.steps.c-other
-REDDENS Q15 b.steps.c-part
-REDDENS Q15 b.steps.cut-after
-REDDENS Q15 b.steps.cut-before
-REDDENS Q15 b.steps.cut-landed
-REDDENS Q15 b.steps.p-account
-REDDENS Q15 b.steps.p-device
-REDDENS Q15 b.steps.p-diff
-REDDENS Q15 b.steps.p-fresh
-REDDENS Q15 b.steps.p-same
-REDDENS Q15 b.steps.p-spell
-REDDENS Q15 b.steps.p-tab
-REDDENS Q15 b.steps.power
-REDDENS Q15 b.steps.s-fail
-REDDENS Q15 b.steps.s-wiped
-REDDENS Q15 b.steps.t-both
-REDDENS Q15 b.steps.t-frozen
-REDDENS Q15 b.steps.t-late
-REDDENS Q15 b.steps.t-over
-REDDENS Q15 b.steps.v-dust
-REDDENS Q15 b.steps.v-silent
-REDDENS Q15 b.steps.w-gone
-REDDENS Q15 b.steps.w-lied
-REDDENS Q15 b.steps.w-lied-late
-REDDENS Q15 b.steps.w-lied-other
-REDDENS Q15 b.steps.w-refuse
-REDDENS Q15 b.steps.w-silent
-REDDENS Q15 n.batch.a-over
-REDDENS Q15 n.batch.a-types
-REDDENS Q15 n.batch.c-index
-REDDENS Q15 n.batch.c-new
-REDDENS Q15 n.batch.c-node
-REDDENS Q15 n.batch.c-other
-REDDENS Q15 n.batch.c-part
-REDDENS Q15 n.batch.cut-after
-REDDENS Q15 n.batch.cut-before
-REDDENS Q15 n.batch.cut-landed
-REDDENS Q15 n.batch.p-account
-REDDENS Q15 n.batch.p-device
-REDDENS Q15 n.batch.p-diff
-REDDENS Q15 n.batch.p-fresh
-REDDENS Q15 n.batch.p-same
-REDDENS Q15 n.batch.p-spell
-REDDENS Q15 n.batch.p-tab
-REDDENS Q15 n.batch.power
-REDDENS Q15 n.batch.s-fail
-REDDENS Q15 n.batch.s-wiped
-REDDENS Q15 n.batch.t-both
-REDDENS Q15 n.batch.t-frozen
-REDDENS Q15 n.batch.t-late
-REDDENS Q15 n.batch.t-over
-REDDENS Q15 n.batch.v-dust
-REDDENS Q15 n.batch.v-silent
-REDDENS Q15 n.batch.w-gone
-REDDENS Q15 n.batch.w-lied
-REDDENS Q15 n.batch.w-lied-late
-REDDENS Q15 n.batch.w-lied-other
-REDDENS Q15 n.batch.w-refuse
-REDDENS Q15 n.batch.w-silent
-REDDENS Q15 n.call.a-over
-REDDENS Q15 n.call.a-types
-REDDENS Q15 n.call.c-index
-REDDENS Q15 n.call.c-new
-REDDENS Q15 n.call.c-node
-REDDENS Q15 n.call.c-other
-REDDENS Q15 n.call.c-part
-REDDENS Q15 n.call.cut-after
-REDDENS Q15 n.call.cut-before
-REDDENS Q15 n.call.cut-landed
-REDDENS Q15 n.call.p-account
-REDDENS Q15 n.call.p-device
-REDDENS Q15 n.call.p-diff
-REDDENS Q15 n.call.p-fresh
-REDDENS Q15 n.call.p-same
-REDDENS Q15 n.call.p-spell
-REDDENS Q15 n.call.p-tab
-REDDENS Q15 n.call.power
-REDDENS Q15 n.call.s-fail
-REDDENS Q15 n.call.s-wiped
-REDDENS Q15 n.call.t-both
-REDDENS Q15 n.call.t-frozen
-REDDENS Q15 n.call.t-late
-REDDENS Q15 n.call.t-over
-REDDENS Q15 n.call.v-dust
-REDDENS Q15 n.call.v-silent
-REDDENS Q15 n.call.w-gone
-REDDENS Q15 n.call.w-lied
-REDDENS Q15 n.call.w-lied-late
-REDDENS Q15 n.call.w-lied-other
-REDDENS Q15 n.call.w-refuse
-REDDENS Q15 n.call.w-silent
-REDDENS Q15 n.key.a-over
-REDDENS Q15 n.key.c-other
-REDDENS Q15 n.key.cut-after
-REDDENS Q15 n.key.cut-before
-REDDENS Q15 n.key.cut-landed
-REDDENS Q15 n.key.p-device
-REDDENS Q15 n.key.p-fresh
-REDDENS Q15 n.key.p-spell
-REDDENS Q15 n.key.p-tab
-REDDENS Q15 n.key.power
-REDDENS Q15 n.key.s-fail
-REDDENS Q15 n.key.s-wiped
-REDDENS Q15 n.key.t-frozen
-REDDENS Q15 n.steps.c-index
-REDDENS Q15 n.steps.c-new
-REDDENS Q15 n.steps.c-node
-REDDENS Q15 n.steps.c-part
-REDDENS Q15 n.steps.cut-after
-REDDENS Q15 n.steps.cut-before
-REDDENS Q15 n.steps.p-same
-REDDENS Q15 n.steps.power
-REDDENS Q15 n.steps.w-gone
-REDDENS Q15 n.steps.w-lied
-REDDENS Q15 n.steps.w-lied-late
-REDDENS Q15 n.steps.w-lied-other
-REDDENS Q15 n.steps.w-refuse
-REDDENS Q15 n.steps.w-silent
-
-
-### Q16 2026-12-31T11:26:36.586Z commit 0511b6c 340 s exit 0
+### Q16 2027-01-01T19:12:17.909Z commit 1e82fca 331 s exit 0
 $ node test/situations.mutants.ts --only Q16
 Q16 a password counts in the form it was typed in only: 2 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -2583,9 +1920,9 @@ REDDENS Q16 b.backup.a-nfc
 REDDENS Q16 b.first.v-silent
 
 
-### Q17 2026-12-31T11:32:16.415Z commit 0511b6c 316 s exit 0
+### Q17 2027-01-01T19:16:20.906Z commit 1e82fca 321 s exit 0
 $ node test/situations.mutants.ts --only Q17
-Q17 a backup file holds no private state: 103 cells (2 of 3 tests did not get to the end)
+Q17 a backup file holds no private state: 106 cells (2 of 3 tests did not get to the end)
    exit null: 
    exit null: 
 REDDENS Q17 b.backup.a-over
@@ -2691,17 +2028,12 @@ REDDENS Q17 n.call.a-types
 REDDENS Q17 n.call.p-device
 REDDENS Q17 n.call.p-spell
 REDDENS Q17 n.call.s-wiped
+REDDENS Q17 n.key.p-device
+REDDENS Q17 n.key.p-spell
+REDDENS Q17 n.key.s-wiped
 
 
-### Q18 2026-12-31T11:37:32.605Z commit 0511b6c 334 s exit 0
-$ node test/situations.mutants.ts --only Q18
-Q18 a state from before the vault is not taken over: 1 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS Q18 b.first.v-silent
-
-
-### Q19 2026-12-31T11:43:06.932Z commit 0511b6c 253 s exit 0
+### Q19 2027-01-01T19:17:49.206Z commit 1e82fca 263 s exit 0
 $ node test/situations.mutants.ts --only Q19
 Q19 what was stored once is called missing: 829 cells
 REDDENS Q19 b.backup.a-nfc
@@ -3535,7 +2867,17 @@ REDDENS Q19 n.steps.w-refuse
 REDDENS Q19 n.steps.w-silent
 
 
-### Q20 2026-12-31T11:47:20.283Z commit 0511b6c 350 s exit 0
+### Q0 2027-01-01T19:17:08.222Z commit 1e82fca 333 s exit 1
+$ node test/situations.mutants.ts --only Q0
+NOT AS THE TABLE b.first.v-silent: red, and the table says kept: it never ended (30 s)
+Q0 nothing is broken (no cell may differ): 1 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+BASE Q0 b.first.v-silent
+ERROR the copy without a mutant is not as the table: nothing below counts
+
+
+### Q20 2027-01-01T19:21:41.469Z commit 1e82fca 334 s exit 0
 $ node test/situations.mutants.ts --only Q20
 Q20 joining for the first time writes over what is there: 3 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -3545,15 +2887,7 @@ REDDENS Q20 b.first.p-fresh
 REDDENS Q20 b.first.v-silent
 
 
-### Q21 2026-12-31T11:53:10.345Z commit 0511b6c 344 s exit 0
-$ node test/situations.mutants.ts --only Q21
-Q21 a request another tab is making is taken for a dead one: 1 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS Q21 b.first.v-silent
-
-
-### Q22 2026-12-31T11:58:54.033Z commit 0511b6c 344 s exit 0
+### Q22 2027-01-01T19:22:11.755Z commit 1e82fca 347 s exit 0
 $ node test/situations.mutants.ts --only Q22
 Q22 a request another tab is making is said not to have landed: 61 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -3621,7 +2955,15 @@ REDDENS Q22 n.plain.t-over
 REDDENS Q22 n.plain.w-gone
 
 
-### Q23 2026-12-31T12:04:38.307Z commit 0511b6c 337 s exit 0
+### Q3 2027-01-01T19:22:41.661Z commit 1e82fca 346 s exit 0
+$ node test/situations.mutants.ts --only Q3
+Q3 the same request pressed again is not held: 1 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS Q3 b.first.v-silent
+
+
+### Q23 2027-01-01T19:27:15.862Z commit 1e82fca 328 s exit 0
 $ node test/situations.mutants.ts --only Q23
 Q23 the recipe typed-account takes what was typed as it came (I613): 8 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -3636,16 +2978,17 @@ REDDENS Q23 b.result.a-nfc
 REDDENS Q23 b.steps.a-nfc
 
 
-### UD1 2026-12-31T12:10:15.021Z commit 0511b6c 333 s exit 0
-$ node test/situations.mutants.ts --only UD1
-UD1 a payment is another one when its name is typed in the other form (I660): 2 cells (2 of 3 tests did not get to the end)
-   exit null: 
-   exit null: 
-REDDENS UD1 b.first.v-silent
-REDDENS UD1 b.pay.a-nfc
+### UD3 2027-01-01T19:32:43.877Z commit 1e82fca 2 s exit 0
+$ node test/situations.mutants.ts --only UD3
+UD3 a request that is over is called interrupted (I661): red, test/earlier.unit.ts
 
 
-### UD2 2026-12-31T12:15:47.593Z commit 0511b6c 341 s exit 0
+### UD6 2027-01-01T19:32:46.273Z commit 1e82fca 3 s exit 0
+$ node test/situations.mutants.ts --only UD6
+UD6 a time is promised while a request that nobody has yet is in the way too (I664): red, test/earlier.unit.ts
+
+
+### UD2 2027-01-01T19:27:59.049Z commit 1e82fca 342 s exit 0
 $ node test/situations.mutants.ts --only UD2
 UD2 the text of an argument counts in the form it was typed in (I660): 5 cells (2 of 3 tests did not get to the end)
    exit null: 
@@ -3657,27 +3000,624 @@ REDDENS UD2 b.recover.a-nfc
 REDDENS UD2 b.result.a-nfc
 
 
-### UD3 2026-12-31T12:21:28.682Z commit 0511b6c 2 s exit 0
-$ node test/situations.mutants.ts --only UD3
-UD3 a request that is over is called interrupted (I661): red, test/earlier.unit.ts
-
-
-### UD4 2026-12-31T12:21:30.339Z commit 0511b6c 2 s exit 0
-$ node test/situations.mutants.ts --only UD4
-UD4 the store is down, and a backup that is a file is called not ready (I662): red, test/earlier.unit.ts
-
-
-### UD5 2026-12-31T12:21:32.103Z commit 0511b6c 2 s exit 0
+### UD5 2027-01-01T19:33:41.175Z commit 1e82fca 2 s exit 0
 $ node test/situations.mutants.ts --only UD5
 UD5 a payment that came with a backup is waited for (I663): red, test/earlier.unit.ts
 
 
-### UD6 2026-12-31T12:21:33.974Z commit 0511b6c 3 s exit 0
-$ node test/situations.mutants.ts --only UD6
-UD6 a time is promised while a request that nobody has yet is in the way too (I664): red, test/earlier.unit.ts
+### Q6 2027-01-01T19:28:28.033Z commit 1e82fca 353 s exit 0
+$ node test/situations.mutants.ts --only Q6
+Q6 another account is not noticed: 2 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS Q6 b.first.v-silent
+REDDENS Q6 b.recover.p-account
 
 
-### UD7 2026-12-31T12:21:36.556Z commit 0511b6c 3 s exit 0
+### Q9 2027-01-01T19:34:21.254Z commit 1e82fca 326 s exit 0
+$ node test/situations.mutants.ts --only Q9
+Q9 a write of the journal that failed is not noticed: 9 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS Q9 b.batch.s-fail
+REDDENS Q9 b.call.s-fail
+REDDENS Q9 b.deploy.s-fail
+REDDENS Q9 b.first.v-silent
+REDDENS Q9 b.pay.s-fail
+REDDENS Q9 b.plain.s-fail
+REDDENS Q9 n.batch.s-fail
+REDDENS Q9 n.call.s-fail
+REDDENS Q9 n.plain.s-fail
+
+
+### Q12 2027-01-01T19:39:47.072Z commit 1e82fca 327 s exit 0
+$ node test/situations.mutants.ts --only Q12
+Q12 a landed request is said not to have landed: 105 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS Q12 b.backup.a-types
+REDDENS Q12 b.backup.c-other
+REDDENS Q12 b.backup.cut-after
+REDDENS Q12 b.backup.cut-landed
+REDDENS Q12 b.backup.p-fresh
+REDDENS Q12 b.backup.p-same
+REDDENS Q12 b.backup.p-spell
+REDDENS Q12 b.backup.p-tab
+REDDENS Q12 b.backup.power
+REDDENS Q12 b.backup.s-fail
+REDDENS Q12 b.batch.a-nfc
+REDDENS Q12 b.batch.a-types
+REDDENS Q12 b.batch.c-other
+REDDENS Q12 b.batch.cut-after
+REDDENS Q12 b.batch.cut-landed
+REDDENS Q12 b.batch.p-device
+REDDENS Q12 b.batch.p-fresh
+REDDENS Q12 b.batch.p-spell
+REDDENS Q12 b.batch.power
+REDDENS Q12 b.call.a-nfc
+REDDENS Q12 b.call.a-types
+REDDENS Q12 b.call.c-other
+REDDENS Q12 b.call.cut-after
+REDDENS Q12 b.call.cut-landed
+REDDENS Q12 b.call.p-device
+REDDENS Q12 b.call.p-fresh
+REDDENS Q12 b.call.p-spell
+REDDENS Q12 b.call.power
+REDDENS Q12 b.docs.a-types
+REDDENS Q12 b.docs.c-index
+REDDENS Q12 b.docs.c-other
+REDDENS Q12 b.docs.cut-after
+REDDENS Q12 b.docs.cut-before
+REDDENS Q12 b.docs.cut-landed
+REDDENS Q12 b.docs.p-device
+REDDENS Q12 b.docs.p-spell
+REDDENS Q12 b.docs.power
+REDDENS Q12 b.docs.s-fail
+REDDENS Q12 b.docs.w-gone
+REDDENS Q12 b.docs.w-silent
+REDDENS Q12 b.first.v-silent
+REDDENS Q12 b.plain.a-nfc
+REDDENS Q12 b.plain.c-other
+REDDENS Q12 b.plain.cut-after
+REDDENS Q12 b.plain.cut-landed
+REDDENS Q12 b.plain.p-device
+REDDENS Q12 b.plain.p-fresh
+REDDENS Q12 b.plain.p-spell
+REDDENS Q12 b.plain.power
+REDDENS Q12 b.recover.a-nfc
+REDDENS Q12 b.recover.a-types
+REDDENS Q12 b.recover.c-other
+REDDENS Q12 b.recover.cut-after
+REDDENS Q12 b.recover.cut-before
+REDDENS Q12 b.recover.cut-landed
+REDDENS Q12 b.recover.p-account
+REDDENS Q12 b.recover.p-device
+REDDENS Q12 b.recover.p-fresh
+REDDENS Q12 b.recover.p-same
+REDDENS Q12 b.recover.p-spell
+REDDENS Q12 b.recover.p-tab
+REDDENS Q12 b.recover.power
+REDDENS Q12 b.recover.s-fail
+REDDENS Q12 b.restore.a-types
+REDDENS Q12 b.restore.c-other
+REDDENS Q12 b.restore.cut-after
+REDDENS Q12 b.restore.cut-landed
+REDDENS Q12 b.restore.p-device
+REDDENS Q12 b.restore.p-fresh
+REDDENS Q12 b.restore.p-same
+REDDENS Q12 b.restore.p-spell
+REDDENS Q12 b.restore.p-tab
+REDDENS Q12 b.result.a-nfc
+REDDENS Q12 b.result.a-types
+REDDENS Q12 b.result.c-other
+REDDENS Q12 b.result.cut-after
+REDDENS Q12 b.result.cut-landed
+REDDENS Q12 b.result.p-fresh
+REDDENS Q12 b.result.p-same
+REDDENS Q12 b.result.p-spell
+REDDENS Q12 b.result.p-tab
+REDDENS Q12 b.result.power
+REDDENS Q12 n.batch.a-types
+REDDENS Q12 n.batch.c-other
+REDDENS Q12 n.batch.cut-after
+REDDENS Q12 n.batch.cut-landed
+REDDENS Q12 n.batch.p-device
+REDDENS Q12 n.batch.p-fresh
+REDDENS Q12 n.batch.p-spell
+REDDENS Q12 n.batch.power
+REDDENS Q12 n.call.a-types
+REDDENS Q12 n.call.c-other
+REDDENS Q12 n.call.cut-after
+REDDENS Q12 n.call.cut-landed
+REDDENS Q12 n.call.p-device
+REDDENS Q12 n.call.p-fresh
+REDDENS Q12 n.call.p-spell
+REDDENS Q12 n.call.power
+REDDENS Q12 n.plain.c-other
+REDDENS Q12 n.plain.cut-after
+REDDENS Q12 n.plain.cut-landed
+REDDENS Q12 n.plain.p-device
+REDDENS Q12 n.plain.p-fresh
+REDDENS Q12 n.plain.p-spell
+REDDENS Q12 n.plain.power
+
+
+### Q15 2027-01-01T19:45:14.217Z commit 1e82fca 328 s exit 0
+$ node test/situations.mutants.ts --only Q15
+Q15 joining for the first time stores nothing: 439 cells (1 of 3 tests did not get to the end)
+   exit null: 
+REDDENS Q15 b.backup.a-nfc
+REDDENS Q15 b.backup.a-over
+REDDENS Q15 b.backup.a-types
+REDDENS Q15 b.backup.c-index
+REDDENS Q15 b.backup.c-new
+REDDENS Q15 b.backup.c-node
+REDDENS Q15 b.backup.c-other
+REDDENS Q15 b.backup.c-part
+REDDENS Q15 b.backup.cut-after
+REDDENS Q15 b.backup.cut-before
+REDDENS Q15 b.backup.cut-landed
+REDDENS Q15 b.backup.p-account
+REDDENS Q15 b.backup.p-device
+REDDENS Q15 b.backup.p-diff
+REDDENS Q15 b.backup.p-fresh
+REDDENS Q15 b.backup.p-same
+REDDENS Q15 b.backup.p-spell
+REDDENS Q15 b.backup.p-tab
+REDDENS Q15 b.backup.power
+REDDENS Q15 b.backup.s-fail
+REDDENS Q15 b.backup.s-wiped
+REDDENS Q15 b.backup.t-both
+REDDENS Q15 b.backup.t-frozen
+REDDENS Q15 b.backup.t-late
+REDDENS Q15 b.backup.t-over
+REDDENS Q15 b.backup.v-dust
+REDDENS Q15 b.backup.v-silent
+REDDENS Q15 b.backup.w-gone
+REDDENS Q15 b.backup.w-lied
+REDDENS Q15 b.backup.w-lied-late
+REDDENS Q15 b.backup.w-lied-other
+REDDENS Q15 b.backup.w-refuse
+REDDENS Q15 b.backup.w-silent
+REDDENS Q15 b.batch.a-nfc
+REDDENS Q15 b.batch.a-over
+REDDENS Q15 b.batch.a-types
+REDDENS Q15 b.batch.c-index
+REDDENS Q15 b.batch.c-new
+REDDENS Q15 b.batch.c-node
+REDDENS Q15 b.batch.c-other
+REDDENS Q15 b.batch.c-part
+REDDENS Q15 b.batch.cut-after
+REDDENS Q15 b.batch.cut-before
+REDDENS Q15 b.batch.cut-landed
+REDDENS Q15 b.batch.p-account
+REDDENS Q15 b.batch.p-device
+REDDENS Q15 b.batch.p-diff
+REDDENS Q15 b.batch.p-fresh
+REDDENS Q15 b.batch.p-same
+REDDENS Q15 b.batch.p-spell
+REDDENS Q15 b.batch.p-tab
+REDDENS Q15 b.batch.power
+REDDENS Q15 b.batch.s-fail
+REDDENS Q15 b.batch.s-wiped
+REDDENS Q15 b.batch.t-both
+REDDENS Q15 b.batch.t-frozen
+REDDENS Q15 b.batch.t-late
+REDDENS Q15 b.batch.t-over
+REDDENS Q15 b.batch.v-dust
+REDDENS Q15 b.batch.v-silent
+REDDENS Q15 b.batch.w-gone
+REDDENS Q15 b.batch.w-lied
+REDDENS Q15 b.batch.w-lied-late
+REDDENS Q15 b.batch.w-lied-other
+REDDENS Q15 b.batch.w-refuse
+REDDENS Q15 b.batch.w-silent
+REDDENS Q15 b.call.a-nfc
+REDDENS Q15 b.call.a-over
+REDDENS Q15 b.call.a-types
+REDDENS Q15 b.call.c-index
+REDDENS Q15 b.call.c-new
+REDDENS Q15 b.call.c-node
+REDDENS Q15 b.call.c-other
+REDDENS Q15 b.call.c-part
+REDDENS Q15 b.call.cut-after
+REDDENS Q15 b.call.cut-before
+REDDENS Q15 b.call.cut-landed
+REDDENS Q15 b.call.p-account
+REDDENS Q15 b.call.p-device
+REDDENS Q15 b.call.p-diff
+REDDENS Q15 b.call.p-fresh
+REDDENS Q15 b.call.p-same
+REDDENS Q15 b.call.p-spell
+REDDENS Q15 b.call.p-tab
+REDDENS Q15 b.call.power
+REDDENS Q15 b.call.s-fail
+REDDENS Q15 b.call.s-wiped
+REDDENS Q15 b.call.t-both
+REDDENS Q15 b.call.t-frozen
+REDDENS Q15 b.call.t-late
+REDDENS Q15 b.call.t-over
+REDDENS Q15 b.call.v-dust
+REDDENS Q15 b.call.v-silent
+REDDENS Q15 b.call.w-gone
+REDDENS Q15 b.call.w-lied
+REDDENS Q15 b.call.w-lied-late
+REDDENS Q15 b.call.w-lied-other
+REDDENS Q15 b.call.w-refuse
+REDDENS Q15 b.call.w-silent
+REDDENS Q15 b.cancel.a-nfc
+REDDENS Q15 b.cancel.a-types
+REDDENS Q15 b.cancel.c-index
+REDDENS Q15 b.cancel.c-new
+REDDENS Q15 b.cancel.c-node
+REDDENS Q15 b.cancel.c-other
+REDDENS Q15 b.cancel.c-part
+REDDENS Q15 b.cancel.cut-after
+REDDENS Q15 b.cancel.cut-before
+REDDENS Q15 b.cancel.cut-landed
+REDDENS Q15 b.cancel.p-account
+REDDENS Q15 b.cancel.p-device
+REDDENS Q15 b.cancel.p-diff
+REDDENS Q15 b.cancel.p-fresh
+REDDENS Q15 b.cancel.p-same
+REDDENS Q15 b.cancel.p-spell
+REDDENS Q15 b.cancel.p-tab
+REDDENS Q15 b.cancel.power
+REDDENS Q15 b.cancel.s-fail
+REDDENS Q15 b.cancel.t-both
+REDDENS Q15 b.cancel.t-frozen
+REDDENS Q15 b.cancel.t-late
+REDDENS Q15 b.cancel.t-over
+REDDENS Q15 b.cancel.v-dust
+REDDENS Q15 b.cancel.v-silent
+REDDENS Q15 b.cancel.w-gone
+REDDENS Q15 b.cancel.w-lied
+REDDENS Q15 b.cancel.w-refuse
+REDDENS Q15 b.cancel.w-silent
+REDDENS Q15 b.docs.a-over
+REDDENS Q15 b.docs.a-types
+REDDENS Q15 b.docs.c-index
+REDDENS Q15 b.docs.c-new
+REDDENS Q15 b.docs.c-node
+REDDENS Q15 b.docs.c-other
+REDDENS Q15 b.docs.c-part
+REDDENS Q15 b.docs.cut-after
+REDDENS Q15 b.docs.cut-before
+REDDENS Q15 b.docs.cut-landed
+REDDENS Q15 b.docs.p-account
+REDDENS Q15 b.docs.p-device
+REDDENS Q15 b.docs.p-diff
+REDDENS Q15 b.docs.p-same
+REDDENS Q15 b.docs.p-spell
+REDDENS Q15 b.docs.p-tab
+REDDENS Q15 b.docs.power
+REDDENS Q15 b.docs.s-fail
+REDDENS Q15 b.docs.s-wiped
+REDDENS Q15 b.docs.t-both
+REDDENS Q15 b.docs.t-frozen
+REDDENS Q15 b.docs.t-late
+REDDENS Q15 b.docs.t-over
+REDDENS Q15 b.docs.v-dust
+REDDENS Q15 b.docs.v-silent
+REDDENS Q15 b.docs.w-gone
+REDDENS Q15 b.docs.w-lied
+REDDENS Q15 b.docs.w-lied-late
+REDDENS Q15 b.docs.w-lied-other
+REDDENS Q15 b.docs.w-refuse
+REDDENS Q15 b.docs.w-silent
+REDDENS Q15 b.first.a-nfc
+REDDENS Q15 b.first.a-over
+REDDENS Q15 b.first.a-types
+REDDENS Q15 b.first.c-index
+REDDENS Q15 b.first.c-new
+REDDENS Q15 b.first.c-other
+REDDENS Q15 b.first.cut-before
+REDDENS Q15 b.first.p-device
+REDDENS Q15 b.first.p-diff
+REDDENS Q15 b.first.p-same
+REDDENS Q15 b.first.p-spell
+REDDENS Q15 b.first.p-tab
+REDDENS Q15 b.first.power
+REDDENS Q15 b.first.s-fail
+REDDENS Q15 b.first.s-wiped
+REDDENS Q15 b.first.t-both
+REDDENS Q15 b.first.t-frozen
+REDDENS Q15 b.first.t-late
+REDDENS Q15 b.first.v-silent
+REDDENS Q15 b.first.w-gone
+REDDENS Q15 b.first.w-refuse
+REDDENS Q15 b.first.w-silent
+REDDENS Q15 b.key.a-nfc
+REDDENS Q15 b.key.a-over
+REDDENS Q15 b.key.c-other
+REDDENS Q15 b.key.cut-after
+REDDENS Q15 b.key.cut-before
+REDDENS Q15 b.key.cut-landed
+REDDENS Q15 b.key.p-device
+REDDENS Q15 b.key.p-fresh
+REDDENS Q15 b.key.p-spell
+REDDENS Q15 b.key.p-tab
+REDDENS Q15 b.key.power
+REDDENS Q15 b.key.s-fail
+REDDENS Q15 b.key.s-wiped
+REDDENS Q15 b.key.t-frozen
+REDDENS Q15 b.recover.a-nfc
+REDDENS Q15 b.recover.a-over
+REDDENS Q15 b.recover.a-types
+REDDENS Q15 b.recover.c-index
+REDDENS Q15 b.recover.c-new
+REDDENS Q15 b.recover.c-node
+REDDENS Q15 b.recover.c-other
+REDDENS Q15 b.recover.c-part
+REDDENS Q15 b.recover.cut-after
+REDDENS Q15 b.recover.cut-before
+REDDENS Q15 b.recover.cut-landed
+REDDENS Q15 b.recover.p-account
+REDDENS Q15 b.recover.p-device
+REDDENS Q15 b.recover.p-diff
+REDDENS Q15 b.recover.p-fresh
+REDDENS Q15 b.recover.p-same
+REDDENS Q15 b.recover.p-spell
+REDDENS Q15 b.recover.p-tab
+REDDENS Q15 b.recover.power
+REDDENS Q15 b.recover.s-fail
+REDDENS Q15 b.recover.s-wiped
+REDDENS Q15 b.recover.t-both
+REDDENS Q15 b.recover.t-frozen
+REDDENS Q15 b.recover.t-late
+REDDENS Q15 b.recover.t-over
+REDDENS Q15 b.recover.v-dust
+REDDENS Q15 b.recover.v-silent
+REDDENS Q15 b.recover.w-gone
+REDDENS Q15 b.recover.w-lied
+REDDENS Q15 b.recover.w-lied-late
+REDDENS Q15 b.recover.w-lied-other
+REDDENS Q15 b.recover.w-refuse
+REDDENS Q15 b.recover.w-silent
+REDDENS Q15 b.restore.a-nfc
+REDDENS Q15 b.restore.a-over
+REDDENS Q15 b.restore.a-types
+REDDENS Q15 b.restore.c-index
+REDDENS Q15 b.restore.c-new
+REDDENS Q15 b.restore.c-node
+REDDENS Q15 b.restore.c-other
+REDDENS Q15 b.restore.c-part
+REDDENS Q15 b.restore.cut-after
+REDDENS Q15 b.restore.cut-before
+REDDENS Q15 b.restore.cut-landed
+REDDENS Q15 b.restore.p-account
+REDDENS Q15 b.restore.p-device
+REDDENS Q15 b.restore.p-diff
+REDDENS Q15 b.restore.p-fresh
+REDDENS Q15 b.restore.p-same
+REDDENS Q15 b.restore.p-spell
+REDDENS Q15 b.restore.p-tab
+REDDENS Q15 b.restore.power
+REDDENS Q15 b.restore.s-fail
+REDDENS Q15 b.restore.s-wiped
+REDDENS Q15 b.restore.t-both
+REDDENS Q15 b.restore.t-frozen
+REDDENS Q15 b.restore.t-late
+REDDENS Q15 b.restore.t-over
+REDDENS Q15 b.restore.v-dust
+REDDENS Q15 b.restore.v-silent
+REDDENS Q15 b.restore.w-gone
+REDDENS Q15 b.restore.w-lied
+REDDENS Q15 b.restore.w-lied-late
+REDDENS Q15 b.restore.w-lied-other
+REDDENS Q15 b.restore.w-refuse
+REDDENS Q15 b.restore.w-silent
+REDDENS Q15 b.result.a-nfc
+REDDENS Q15 b.result.a-over
+REDDENS Q15 b.result.a-types
+REDDENS Q15 b.result.c-index
+REDDENS Q15 b.result.c-new
+REDDENS Q15 b.result.c-node
+REDDENS Q15 b.result.c-other
+REDDENS Q15 b.result.c-part
+REDDENS Q15 b.result.cut-after
+REDDENS Q15 b.result.cut-before
+REDDENS Q15 b.result.cut-landed
+REDDENS Q15 b.result.p-account
+REDDENS Q15 b.result.p-device
+REDDENS Q15 b.result.p-diff
+REDDENS Q15 b.result.p-fresh
+REDDENS Q15 b.result.p-same
+REDDENS Q15 b.result.p-spell
+REDDENS Q15 b.result.p-tab
+REDDENS Q15 b.result.power
+REDDENS Q15 b.result.s-fail
+REDDENS Q15 b.result.s-wiped
+REDDENS Q15 b.result.t-both
+REDDENS Q15 b.result.t-frozen
+REDDENS Q15 b.result.t-late
+REDDENS Q15 b.result.t-over
+REDDENS Q15 b.result.v-dust
+REDDENS Q15 b.result.v-silent
+REDDENS Q15 b.result.w-gone
+REDDENS Q15 b.result.w-lied
+REDDENS Q15 b.result.w-lied-late
+REDDENS Q15 b.result.w-lied-other
+REDDENS Q15 b.result.w-refuse
+REDDENS Q15 b.result.w-silent
+REDDENS Q15 b.steps.a-nfc
+REDDENS Q15 b.steps.a-over
+REDDENS Q15 b.steps.a-types
+REDDENS Q15 b.steps.c-index
+REDDENS Q15 b.steps.c-new
+REDDENS Q15 b.steps.c-node
+REDDENS Q15 b.steps.c-other
+REDDENS Q15 b.steps.c-part
+REDDENS Q15 b.steps.cut-after
+REDDENS Q15 b.steps.cut-before
+REDDENS Q15 b.steps.cut-landed
+REDDENS Q15 b.steps.p-account
+REDDENS Q15 b.steps.p-device
+REDDENS Q15 b.steps.p-diff
+REDDENS Q15 b.steps.p-fresh
+REDDENS Q15 b.steps.p-same
+REDDENS Q15 b.steps.p-spell
+REDDENS Q15 b.steps.p-tab
+REDDENS Q15 b.steps.power
+REDDENS Q15 b.steps.s-fail
+REDDENS Q15 b.steps.s-wiped
+REDDENS Q15 b.steps.t-both
+REDDENS Q15 b.steps.t-frozen
+REDDENS Q15 b.steps.t-late
+REDDENS Q15 b.steps.t-over
+REDDENS Q15 b.steps.v-dust
+REDDENS Q15 b.steps.v-silent
+REDDENS Q15 b.steps.w-gone
+REDDENS Q15 b.steps.w-lied
+REDDENS Q15 b.steps.w-lied-late
+REDDENS Q15 b.steps.w-lied-other
+REDDENS Q15 b.steps.w-refuse
+REDDENS Q15 b.steps.w-silent
+REDDENS Q15 n.batch.a-over
+REDDENS Q15 n.batch.a-types
+REDDENS Q15 n.batch.c-index
+REDDENS Q15 n.batch.c-new
+REDDENS Q15 n.batch.c-node
+REDDENS Q15 n.batch.c-other
+REDDENS Q15 n.batch.c-part
+REDDENS Q15 n.batch.cut-after
+REDDENS Q15 n.batch.cut-before
+REDDENS Q15 n.batch.cut-landed
+REDDENS Q15 n.batch.p-account
+REDDENS Q15 n.batch.p-device
+REDDENS Q15 n.batch.p-diff
+REDDENS Q15 n.batch.p-fresh
+REDDENS Q15 n.batch.p-same
+REDDENS Q15 n.batch.p-spell
+REDDENS Q15 n.batch.p-tab
+REDDENS Q15 n.batch.power
+REDDENS Q15 n.batch.s-fail
+REDDENS Q15 n.batch.s-wiped
+REDDENS Q15 n.batch.t-both
+REDDENS Q15 n.batch.t-frozen
+REDDENS Q15 n.batch.t-late
+REDDENS Q15 n.batch.t-over
+REDDENS Q15 n.batch.v-dust
+REDDENS Q15 n.batch.v-silent
+REDDENS Q15 n.batch.w-gone
+REDDENS Q15 n.batch.w-lied
+REDDENS Q15 n.batch.w-lied-late
+REDDENS Q15 n.batch.w-lied-other
+REDDENS Q15 n.batch.w-refuse
+REDDENS Q15 n.batch.w-silent
+REDDENS Q15 n.call.a-over
+REDDENS Q15 n.call.a-types
+REDDENS Q15 n.call.c-index
+REDDENS Q15 n.call.c-new
+REDDENS Q15 n.call.c-node
+REDDENS Q15 n.call.c-other
+REDDENS Q15 n.call.c-part
+REDDENS Q15 n.call.cut-after
+REDDENS Q15 n.call.cut-before
+REDDENS Q15 n.call.cut-landed
+REDDENS Q15 n.call.p-account
+REDDENS Q15 n.call.p-device
+REDDENS Q15 n.call.p-diff
+REDDENS Q15 n.call.p-fresh
+REDDENS Q15 n.call.p-same
+REDDENS Q15 n.call.p-spell
+REDDENS Q15 n.call.p-tab
+REDDENS Q15 n.call.power
+REDDENS Q15 n.call.s-fail
+REDDENS Q15 n.call.s-wiped
+REDDENS Q15 n.call.t-both
+REDDENS Q15 n.call.t-frozen
+REDDENS Q15 n.call.t-late
+REDDENS Q15 n.call.t-over
+REDDENS Q15 n.call.v-dust
+REDDENS Q15 n.call.v-silent
+REDDENS Q15 n.call.w-gone
+REDDENS Q15 n.call.w-lied
+REDDENS Q15 n.call.w-lied-late
+REDDENS Q15 n.call.w-lied-other
+REDDENS Q15 n.call.w-refuse
+REDDENS Q15 n.call.w-silent
+REDDENS Q15 n.docs.cut-before
+REDDENS Q15 n.docs.power
+REDDENS Q15 n.docs.w-refuse
+REDDENS Q15 n.key.a-over
+REDDENS Q15 n.key.c-other
+REDDENS Q15 n.key.cut-after
+REDDENS Q15 n.key.cut-before
+REDDENS Q15 n.key.cut-landed
+REDDENS Q15 n.key.p-device
+REDDENS Q15 n.key.p-fresh
+REDDENS Q15 n.key.p-spell
+REDDENS Q15 n.key.p-tab
+REDDENS Q15 n.key.power
+REDDENS Q15 n.key.s-fail
+REDDENS Q15 n.key.s-wiped
+REDDENS Q15 n.key.t-frozen
+REDDENS Q15 n.steps.a-over
+REDDENS Q15 n.steps.a-types
+REDDENS Q15 n.steps.c-index
+REDDENS Q15 n.steps.c-new
+REDDENS Q15 n.steps.c-node
+REDDENS Q15 n.steps.c-other
+REDDENS Q15 n.steps.c-part
+REDDENS Q15 n.steps.cut-after
+REDDENS Q15 n.steps.cut-before
+REDDENS Q15 n.steps.cut-landed
+REDDENS Q15 n.steps.p-account
+REDDENS Q15 n.steps.p-device
+REDDENS Q15 n.steps.p-diff
+REDDENS Q15 n.steps.p-fresh
+REDDENS Q15 n.steps.p-same
+REDDENS Q15 n.steps.p-spell
+REDDENS Q15 n.steps.p-tab
+REDDENS Q15 n.steps.power
+REDDENS Q15 n.steps.s-fail
+REDDENS Q15 n.steps.s-wiped
+REDDENS Q15 n.steps.t-both
+REDDENS Q15 n.steps.t-frozen
+REDDENS Q15 n.steps.t-late
+REDDENS Q15 n.steps.t-over
+REDDENS Q15 n.steps.v-dust
+REDDENS Q15 n.steps.v-silent
+REDDENS Q15 n.steps.w-gone
+REDDENS Q15 n.steps.w-lied
+REDDENS Q15 n.steps.w-lied-late
+REDDENS Q15 n.steps.w-lied-other
+REDDENS Q15 n.steps.w-refuse
+REDDENS Q15 n.steps.w-silent
+
+
+### Q18 2027-01-01T19:50:41.908Z commit 1e82fca 331 s exit 0
+$ node test/situations.mutants.ts --only Q18
+Q18 a state from before the vault is not taken over: 1 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS Q18 b.first.v-silent
+
+
+### Q21 2027-01-01T19:56:12.536Z commit 1e82fca 326 s exit 0
+$ node test/situations.mutants.ts --only Q21
+Q21 a request another tab is making is taken for a dead one: 1 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS Q21 b.first.v-silent
+
+
+### UD1 2027-01-01T20:01:38.637Z commit 1e82fca 329 s exit 0
+$ node test/situations.mutants.ts --only UD1
+UD1 a payment is another one when its name is typed in the other form (I660): 2 cells (2 of 3 tests did not get to the end)
+   exit null: 
+   exit null: 
+REDDENS UD1 b.first.v-silent
+REDDENS UD1 b.pay.a-nfc
+
+
+### UD4 2027-01-01T20:07:07.510Z commit 1e82fca 4 s exit 0
+$ node test/situations.mutants.ts --only UD4
+UD4 the store is down, and a backup that is a file is called not ready (I662): red, test/earlier.unit.ts
+
+
+### UD7 2027-01-01T20:07:11.036Z commit 1e82fca 4 s exit 0
 $ node test/situations.mutants.ts --only UD7
 UD7 strict: false waits longer than START says (I665): red, test/earlier.unit.ts
 

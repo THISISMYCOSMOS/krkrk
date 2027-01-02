@@ -1,0 +1,54 @@
+[
+ {
+  "id": "cg-start-020/CS3@block",
+  "subject": "cg-start-020",
+  "cell": "CS3",
+  "source": "control-side",
+  "runs": 5,
+  "planned": 5,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 5,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 40455,
+  "red": 0
+ },
+ {
+  "id": "obr/CS3@block",
+  "subject": "obr",
+  "cell": "CS3",
+  "source": "control-side",
+  "runs": 5,
+  "planned": 5,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 5,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 46155,
+  "red": 0
+ }
+]

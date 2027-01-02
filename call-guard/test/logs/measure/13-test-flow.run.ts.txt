@@ -1,4 +1,4 @@
-### test/flow.run.ts 2027-01-01T02:20:53.662Z commit f172990 1 s exit 0
+### test/flow.run.ts 2027-01-01T18:54:13.058Z commit 1e82fca 1 s exit 0
 $ node test/flow.run.ts
 ok  not sent twice, then stored: 3 sends, all through callTx
 ok  retry budget: maxRetries=2 -> 3 sends, then not-sent (intent kept)
@@ -22,6 +22,7 @@ ok  f1: dropped seen by flow (its own reconcile row) -> after a restart with no 
 ok  f5: two tabs, own intent stores: B refused (PendingCallError, not sent), state moved by A -> B is not "done"; B sends its own call
 ok  f5: B refused, then its reconcile() lists A's entry (journaled before B began) as stored -> that is A's, not B's
 ok  REPORT §2 가: resume first; another call's entry (journaled after the intent) is dropped -> not this intent's: no send (human)
+ok  I895: resume with an entry on the key that the wallet refused and that this intent never recorded -> no send by itself (human)
 ok  REPORT §2 가: the entry recorded from the guard's events is stored -> done, 0 sends, intent gone
 ok  REPORT §2 가: the recorded entry dropped (proven) -> sent no -> sends again through callTx
 ok  REPORT §2 가: an event of an entry journaled before the send began (an earlier call) is not taken as this send's
@@ -40,7 +41,7 @@ ok  S8: refused, then retry(key): the guard finds the refused send landed (Refus
 ok  S8: refused, the watch saw it land -> resume(): the recorded refused entry stored -> done.refused-landed, 0 sends
 ok  RC3 #1: a refused send that landed is acknowledged after the intent is done (slot and aside marker), tried again while busy; a failure is not an error; another call's marker is left alone
 ok  RC3 #1 with a real guard: refused after relaying, reconcile() settles it, resume() -> done; the next intent goes (2 on chain, 2 on the device, never a person)
-(node:32396) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
+(node:11540) [CALL_GUARD_NO_SCOPE_NOW] Warning: call-guard: createCallGuard was given no scopeNow, so it cannot notice that the wallet was changed to another account. If an account can be changed while this guard lives (a browser wallet), give scope (the account it is made for) and scopeNow: () => the current one; else a request is made with the private state of the account before. A program with one fixed account has nothing to do. startCallGuard does this by itself.
 (Use `node --trace-warnings ...` to show where the warning was created)
 ok  I50 with a real guard and holdUntold: a cut-off intent that landed -> resume() done, acknowledged, the next same intent goes; the same request landed outside flow -> human, retry(key) sends
 ok  S8: RefusedCallLandedError of a refused entry this intent did not record (another call) -> human; retry(key) then sends (this intent was not sent)
@@ -49,5 +50,5 @@ ok  S8: WalletRefusedError after flow saw this send's beforeSubmit -> still the 
 ok  claimMode: Web Locks, else the store's compareAndSet, else none
 ok  f4: the flow entry bundles for the browser (no node: module, no Node-only call-guard file)
 
-flow.run: 46 cases ok
+flow.run: 47 cases ok
 

@@ -1,0 +1,381 @@
+### grid 1 2027-01-01T22:29:16.252Z commit 1e82fca 325 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells N.none.reopen,N.none.other-tab,N.none.backup-import,N.none.other-device,S1.refresh.reopen,S1.refresh.other-tab,S1.refresh.backup-import,S1.refresh.other-device,S1.tab-close.reopen,S1.tab-close.other-tab,S1.tab-close.backup-import,S1.tab-close.other-device --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-1
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:19860) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 270 s
+bench: 120 runs in 323.4 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-1/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 4 2027-01-01T22:34:41.374Z commit 1e82fca 325 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S2.browser-exit.backup-import,S2.browser-exit.other-device,S2.kill.reopen,S2.kill.other-tab,S2.kill.backup-import,S2.kill.other-device,S2.offline.reopen,S2.offline.other-tab,S2.offline.backup-import,S2.offline.other-device,S2.indexer-stop.reopen,S2.indexer-stop.other-tab --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-4
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:20451) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 273 s
+bench: 120 runs in 323.8 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-4/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 2 2027-01-01T23:15:10.669Z commit 1e82fca 216 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S1.browser-exit.reopen,S1.browser-exit.backup-import,S1.browser-exit.other-device,S1.kill.reopen,S1.kill.other-tab,S1.kill.backup-import,S1.kill.other-device,S1.offline.reopen,S1.offline.other-tab,S1.offline.backup-import,S1.offline.other-device,S1.indexer-stop.reopen --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-2
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:4614) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 181 s
+bench: 120 runs in 215.5 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-2/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 5 2027-01-01T23:18:47.109Z commit 1e82fca 253 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S2.indexer-stop.backup-import,S2.indexer-stop.other-device,S3.refresh.reopen,S3.refresh.other-tab,S3.refresh.backup-import,S3.refresh.other-device,S3.tab-close.reopen,S3.tab-close.other-tab,S3.tab-close.backup-import,S3.tab-close.other-device,S3.browser-exit.reopen,S3.browser-exit.backup-import --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-5
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:20305) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 212 s
+bench: 120 runs in 252.6 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-5/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 7 2027-01-01T23:15:10.701Z commit 1e82fca 820 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S3.indexer-stop.other-device,S3.wallet-reject.reopen,S3.wallet-reject.other-tab,S3.wallet-reject.backup-import,S3.wallet-reject.other-device,S4.refresh.reopen,S4.refresh.other-tab,S4.refresh.backup-import,S4.refresh.other-device,S4.tab-close.reopen,S4.tab-close.other-tab,S4.tab-close.backup-import --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-7
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:4625) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 729 s
+bench: 120 runs in 819.4 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-7/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 8 2027-01-01T23:23:00.532Z commit 1e82fca 365 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S4.tab-close.other-device,S4.browser-exit.reopen,S4.browser-exit.backup-import,S4.browser-exit.other-device,S4.kill.reopen,S4.kill.other-tab,S4.kill.backup-import,S4.kill.other-device,S4.offline.reopen,S4.offline.other-tab,S4.offline.backup-import,S4.offline.other-device --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-8
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:21142) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 304 s
+bench: 120 runs in 364.1 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-8/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 10 2027-01-01T23:28:51.091Z commit 1e82fca 241 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S5.browser-exit.reopen,S5.browser-exit.backup-import,S5.browser-exit.other-device,S5.kill.reopen,S5.kill.other-tab,S5.kill.backup-import,S5.kill.other-device,S5.offline.reopen,S5.offline.other-tab,S5.offline.backup-import,S5.offline.other-device,S5.indexer-stop.reopen --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-10
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:23256) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 202 s
+bench: 120 runs in 240.8 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-10/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 11 2027-01-01T23:29:05.414Z commit 1e82fca 262 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S5.indexer-stop.other-tab,S5.indexer-stop.backup-import,S5.indexer-stop.other-device,S6.refresh.reopen,S6.refresh.other-tab,S6.refresh.backup-import,S6.refresh.other-device,S6.tab-close.reopen,S6.tab-close.other-tab,S6.tab-close.backup-import,S6.tab-close.other-device,S6.browser-exit.reopen --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-11
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:23346) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 223 s
+bench: 120 runs in 261.4 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-11/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 13 2027-01-01T23:32:52.580Z commit 1e82fca 59 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S6.indexer-stop.backup-import,S6.indexer-stop.other-device --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-13
+call-guard lab --bench: 2 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:25892) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+bench: 20 runs in 57.9 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-13/runs.jsonl
+# lab checker (lab/judge/check.ts): 20 runs, 2 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          2      0      0      0     2     | 2     0     0     | 20    0     0.0%   [0.0%, 16.1%]                               0           0              0
+void runs (not counted): 0
+checker: 20 runs, 2 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### scenes 1 2027-01-01T23:33:27.763Z commit 1e82fca 73 s exit 0
+$ node lab/t3/sources.ts --scenes BS1,BS4,BS5,CS1 --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-1
+T3 lab sources: BS1,BS4,BS5,CS1 × cg-start-020 × 10 runs, seed c14ed66fa503a7686b6b4bb9ae665e42
+(node:25913) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+40 runs in 72.4 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-1/runs.jsonl
+# lab checker (lab/judge/check.ts): 40 runs, 4 cells; sources: others, control-side (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: others
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          3      1      0      0     2     | 3     1     0     | 30    10    33.3%  [19.2%, 51.2%]                              0           10             0
+void runs (not counted): 0
+
+## source: control-side
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          1      0      0      0     1     | 1     0     0     | 10    0     0.0%   [0.0%, 27.8%]                               0           0              0
+void runs (not counted): 0
+
+
+
+### scenes 3 2027-01-01T23:33:51.568Z commit 1e82fca 59 s exit 0
+$ node lab/t3/sources.ts --scenes S2,S5,H13,H14 --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-3
+T3 lab sources: S2,S5,H13,H14 × cg-start-020 × 10 runs, seed c14ed66fa503a7686b6b4bb9ae665e42
+(node:25930) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+40 runs in 57.9 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-3/runs.jsonl
+# lab checker (lab/judge/check.ts): 40 runs, 4 cells; sources: upstream, surveyed (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: upstream
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          2      0      0      0     2     | 2     0     0     | 20    0     0.0%   [0.0%, 16.1%]                               0           0              0
+void runs (not counted): 0
+
+## source: surveyed
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          2      0      0      0     2     | 2     0     0     | 20    0     0.0%   [0.0%, 16.1%]                               0           0              0
+void runs (not counted): 0
+
+
+
+### scenes 4 2027-01-01T23:34:41.248Z commit 1e82fca 59 s exit 0
+$ node lab/t3/sources.ts --scenes T-unreached,T-two-tabs,T-after-store,T-outside-next --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-4
+T3 lab sources: T-unreached,T-two-tabs,T-after-store,T-outside-next × cg-start-020 × 10 runs, seed c14ed66fa503a7686b6b4bb9ae665e42
+(node:26036) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+40 runs in 58.5 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-4/runs.jsonl
+# lab checker (lab/judge/check.ts): 40 runs, 4 cells; sources: targeted (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: targeted
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          4      0      0      0     4     | 4     0     0     | 40    0     0.0%   [0.0%, 8.8%]                                0           0              0
+void runs (not counted): 0
+
+
+
+### ra-new 2027-01-01T23:35:12.941Z commit 1e82fca 87 s exit 0
+$ node test/measure/t3-ranew.ts --rounds 10
+package: file:///home/user/measure-work/pin/2ff42a219543/node_modules/@proof-kit/call-guard/dist/
+(node:433) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok round 1: calls true true; before the code nothing; state back; next call ok
+ok round 2: calls true true; before the code nothing; state back; next call ok
+ok round 3: calls true true; before the code nothing; state back; next call ok
+ok round 4: calls true true; before the code nothing; state back; next call ok
+ok round 5: calls true true; before the code nothing; state back; next call ok
+ok round 6: calls true true; before the code nothing; state back; next call ok
+ok round 7: calls true true; before the code nothing; state back; next call ok
+ok round 8: calls true true; before the code nothing; state back; next call ok
+ok round 9: calls true true; before the code nothing; state back; next call ok
+ok round 10: calls true true; before the code nothing; state back; next call ok
+= {"raNewRounds":10,"raNewOk":10}
+
+
+### grid 3 2027-01-01T23:36:40.331Z commit 1e82fca 207 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S1.indexer-stop.other-tab,S1.indexer-stop.backup-import,S1.indexer-stop.other-device,S2.refresh.reopen,S2.refresh.other-tab,S2.refresh.backup-import,S2.refresh.other-device,S2.tab-close.reopen,S2.tab-close.other-tab,S2.tab-close.backup-import,S2.tab-close.other-device,S2.browser-exit.reopen --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-3
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:5620) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 173 s
+bench: 120 runs in 206.2 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-3/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 6 2027-01-01T23:40:07.367Z commit 1e82fca 203 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S3.browser-exit.other-device,S3.kill.reopen,S3.kill.other-tab,S3.kill.backup-import,S3.kill.other-device,S3.offline.reopen,S3.offline.other-tab,S3.offline.backup-import,S3.offline.other-device,S3.indexer-stop.reopen,S3.indexer-stop.other-tab,S3.indexer-stop.backup-import --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-6
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:5690) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 169 s
+bench: 120 runs in 202.7 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-6/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 9 2027-01-01T23:43:30.862Z commit 1e82fca 214 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S4.indexer-stop.reopen,S4.indexer-stop.other-tab,S4.indexer-stop.backup-import,S4.indexer-stop.other-device,S5.refresh.reopen,S5.refresh.other-tab,S5.refresh.backup-import,S5.refresh.other-device,S5.tab-close.reopen,S5.tab-close.other-tab,S5.tab-close.backup-import,S5.tab-close.other-device --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-9
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:5756) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 178 s
+bench: 120 runs in 212.9 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-9/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### grid 12 2027-01-01T23:47:04.535Z commit 1e82fca 237 s exit 0
+$ node lab/cli.ts lab --bench --bench-cells S6.browser-exit.backup-import,S6.browser-exit.other-device,S6.kill.reopen,S6.kill.other-tab,S6.kill.backup-import,S6.kill.other-device,S6.offline.reopen,S6.offline.other-tab,S6.offline.backup-import,S6.offline.other-device,S6.indexer-stop.reopen,S6.indexer-stop.other-tab --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-12
+call-guard lab --bench: 12 of 146 cells (BENCH.md bench/1, 26 combinations excluded), 1 subject(s), 10 run(s) per cell, runner fake, seed bc2bdca9f48591ad70233c0ab5df0f36
+(node:6034) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  100 runs, 198 s
+bench: 120 runs in 235.8 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/grid-12/runs.jsonl
+# lab checker (lab/judge/check.ts): 120 runs, 12 cells; sources: grid (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: grid
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          12     0      0      0     12    | 12    0     0     | 120   0     0.0%   [0.0%, 3.1%]                                0           0              0
+void runs (not counted): 0
+checker: 120 runs, 12 cells, red runs 0; plaintext check: 0 file(s) with a hit in 4
+
+
+### scenes 2 2027-01-01T23:51:01.114Z commit 1e82fca 83 s exit 0
+$ node lab/t3/sources.ts --scenes CS2,CS3,CS4,S1 --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-2
+T3 lab sources: CS2,CS3,CS4,S1 × cg-start-020 × 10 runs, seed c14ed66fa503a7686b6b4bb9ae665e42
+(node:6967) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+40 runs in 81.9 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-2/runs.jsonl
+# lab checker (lab/judge/check.ts): 40 runs, 4 cells; sources: control-side, upstream (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: control-side
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+void runs (not counted): 0
+
+## source: upstream
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          1      0      0      0     1     | 1     0     0     | 10    0     0.0%   [0.0%, 27.8%]                               0           0              0
+void runs (not counted): 0
+
+
+
+### scenes 5 2027-01-01T23:52:23.984Z commit 1e82fca 45 s exit 0
+$ node lab/t3/sources.ts --scenes T-outside-other,T-fail-fallible,T-normal --subject-module lab/subjects/t3/index-020.ts --subjects cg-start-020 --runs 10 --out /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-5
+T3 lab sources: T-outside-other,T-fail-fallible,T-normal × cg-start-020 × 10 runs, seed c14ed66fa503a7686b6b4bb9ae665e42
+(node:6988) [CALL_GUARD_MAY_SEND] Warning: call-guard: nothing says that providers.walletProvider.balanceTx only pays, so it is taken for one that may send the transaction too (a server that pays can). When it fails without a clear "no", the person waits until the transaction can no longer land (about 12 minutes) before the same request can be made anew. If it never sends, wrap it: balanceTx: onlyBalances(...), or give the wallet connector as `wallet`. If it may send, all is as it should be.
+(Use `node --trace-warnings ...` to show where the warning was created)
+30 runs in 43.6 s -> /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da/scenes-5/runs.jsonl
+# lab checker (lab/judge/check.ts): 30 runs, 3 cells; sources: targeted (reported apart, never merged)
+# run verdict order: unverified, incomplete, not-run, double, wrong-verdict, lost, stuck, ok. 틀림 = lost + double + wrong-verdict.
+# cell status: wrong (a 틀림 run) / stuck (a stuck run, no 틀림) / open (countable runs < planned) / ok
+
+## source: targeted
+subject               cells  wrong  stuck  open  ok    | in-caps: cells wrong stuck | runs  틀림  rate [95% CI]        stuck runs  interventions  red
+cg-start-020          3      0      0      0     3     | 3     0     0     | 30    0     0.0%   [0.0%, 11.4%]                               0           0              0
+void runs (not counted): 0
+
+
+
+### lines 2027-01-02T00:42:13.696Z commit 708a9d4 0 s exit 0
+$ node test/measure/t3-lines.ts /home/user/wt/keep/call-guard/test/logs/measure/t3-67aa03da
+(가) pass
+(나) pass
+(다) pass
+(라) fail: lab others BS4: CG 10/10, B4 0/10
+(마) fail: S1.kill.other-tab: CG 34570 ms > B4 18661 ms + 6000 ms
+time CS3: 40455 against 46155 ms, runs 5 and 5
+time S6.tab-close.reopen: 23966 against 24012 ms, runs 5 and 5
+time CS4: 23998 against 24027 ms, runs 5 and 5
+time S1.refresh.other-tab: 23087 against 18684 ms, runs 5 and 5
+time S3.refresh.backup-import: 43710 against 39665 ms, runs 5 and 5
+time S5.indexer-stop.other-tab: 48108 against 48046 ms, runs 5 and 5
+time S5.offline.backup-import: 53439 against 49024 ms, runs 5 and 5
+time CS1: 17400 against 18703 ms, runs 5 and 5
+time S1.kill.other-device: 22209 against 41180 ms, runs 5 and 5
+time CS2: 23626 against 23360 ms, runs 5 and 5
+time S1.indexer-stop.backup-import: 53097 against 53250 ms, runs 5 and 5
+time S5.refresh.other-device: 23883 against 59527 ms, runs 5 and 5
+time S3.offline.backup-import: 50341 against 69792 ms, runs 5 and 5
+time S5.indexer-stop.backup-import: 48047 against 49049 ms, runs 5 and 5
+time S1.kill.other-tab: 34570 against 18661 ms, runs 5 and 5  OVER
+time S3.kill.reopen: 40413 against 37883 ms, runs 5 and 5
+time T-unreached: 44116 against 45051 ms, runs 5 and 5
+time S1.offline.other-tab: 47514 against 47982 ms, runs 5 and 5
+time S4.offline.reopen: 53418 against 48034 ms, runs 5 and 5
+time S5.browser-exit.reopen: 17378 against 18376 ms, runs 5 and 5
+time S3.wallet-reject.reopen: 19911 against 38653 ms, runs 5 and 5
+= {"ga":1,"na":1,"da":1,"ma":0,"raOther":0,"raOriginal":10,"perCell":5,"refuseOverMs":-18742,"importOverMs":4415,"otherCells":19,"newlyOver":1}
+

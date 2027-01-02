@@ -15,7 +15,7 @@
 - 첫 요청을 보내기 전에 **백업부터** 준비하게 해요. 기기를 잃어도 마지막 백업까지는 다른 기기에서 같은 계정으로 되찾아요. 되찾기는 가짜 체인과, 실제 Lace 지갑을 붙인 로컬 devnet에서(5번 모두 되찾음) 봤어요([시험](START-DETAILS.md#시험)). 지갑 없이 쓰는 앱은 계정 키를 [따로 지켜야 해요](START-DETAILS.md#앱이-만드는-비밀을-잃지-않기).
 - **데이터는 지갑 계정의 것이 돼요.** 같은 기기라도 다른 지갑 계정으로는 열거나 복구하지 못하고, 그 계정을 영영 잃으면 되찾지 못해요. 사람을 지갑이 아니라 앱의 비밀로 알아보는 앱이면 붙이기 전에 [계정 키를 정하세요](START-DETAILS.md#앱이-만드는-비밀을-잃지-않기)(`wallet-only-pays`).
 
-노리는 것은 직접 짜지 않고도 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘"이 아니고, "같은 만큼"도 아직 보이지 못했어요. 0.2.0도 이 시험의 한 줄을 못 넘어서 **불합격 그대로**예요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-0.2.0.md)). 못 넘은 것은 기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우이고, 고칠 수 없어요. 실제 앱 네 개에 0.2.0을 끼우고 로컬 체인에서 일부러 끊은 240회 중 **1회**가 틀렸어요(두 번 들어감). 같은 앱을 그대로 쓴 60회에서는 35회였어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md)). 나머지 근거는 [우리 시험](START-DETAILS.md#시험)이에요.
+노리는 것은 직접 짜지 않고도 잘 짠 직접 구현과 **같은 만큼** 지키는 것이에요. "더 잘"이 아니고, "같은 만큼"도 아직 보이지 못했어요. 0.2.1도 이 시험의 줄 둘을 못 넘어서 **불합격 그대로**예요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/T3-RESULT-0.2.1.md)). 하나는 기기에만 있던 상태를 백업 없이 새 기기에서 찾는 경우이고, 고칠 수 없어요. 다른 하나는 다음 요청까지의 시간 한 칸이에요. 실제 앱 네 개에 0.2.1을 끼우고 로컬 체인에서 일부러 끊은 240회 중 틀린 것은 0회예요. 같은 앱을 그대로 쓴 60회에서는 36회였어요. 0.2.0은 1회가 두 번 들어갔고, 고친 뒤 같은 계획으로 다시 쟀어요([결과](https://github.com/thisismycosmos/krkrk/blob/claude/project-thread-m2hx9r/call-guard/docs/gate3/E1-RESULT.md)). 나머지 근거는 [우리 시험](START-DETAILS.md#시험)이에요.
 
 ## 코드 (30줄)
 

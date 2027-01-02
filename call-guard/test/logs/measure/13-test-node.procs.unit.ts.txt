@@ -1,4 +1,4 @@
-### test/node.procs.unit.ts 2027-01-01T02:22:45.593Z commit f172990 274 s exit 0
+### test/node.procs.unit.ts 2027-01-01T18:55:36.869Z commit 1e82fca 564 s exit 0
 $ node test/node.procs.unit.ts
 ok killed with SIGKILL before a write of a request, at 12 of its 97 writes (6 times it was on the chain already, 2 times the next press said so, 4 times the app had heard it): sent once, the state is what the chain has, on this machine and on a new one
 ok a new machine killed with SIGKILL while it takes over the backup by itself, at 10 of its 138 writes: its next start finishes that, and requests go
@@ -12,5 +12,5 @@ ok F4 the old machine was killed when its request was in a block: a new one (two
 ok F32 the restore button pressed twice at once in each of two processes, 3 rounds: every press ends with a sentence (9 previous-call-open, 3 restored), none with an error of the file system, and the state is there
 ok a process stopped (SIGSTOP) when its request was handed over, another one beside it (waiting previous-call-open again), then woken (ok): both requests once, both in the state
 ok a process stopped (SIGSTOP) when its request was about to save, another one beside it (waiting previous-call-open again), then woken (ok): both requests once, both in the state
-ok a program that calls close() ends by itself (513 ms)
+ok a program that calls close() ends by itself (522 ms)
 

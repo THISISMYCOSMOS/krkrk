@@ -1,29 +1,29 @@
-### test/models.unit.ts invariants 2027-01-01T02:21:41.469Z commit f172990 13 s exit 0
-$ node test/models.unit.ts invariants
-ok the model sees it: invariants.prop.ts: a request that landed leaves no trace, and nobody was told of it ([cause]: Error: I50 c1 landed and was stored, and its entry is gone without anyone being told (reconcile))
-
-
-### test/models.unit.ts twice 2027-01-01T02:21:54.777Z commit f172990 5 s exit 0
+### test/models.unit.ts twice 2027-01-01T18:37:07.885Z commit 1e82fca 6 s exit 0
 $ node test/models.unit.ts twice
 ok the model sees it: twice.prop.ts: the same request is made anew beside its own bytes that the wallet had taken and then refused (Error: seed 546418: ab0006 (request 0) went, and the wallet had taken ab0001, which can still land)
 
 
-### test/models.unit.ts vault 2027-01-01T02:21:59.849Z commit f172990 3 s exit 0
+### test/models.unit.ts vault 2027-01-01T18:37:23.982Z commit 1e82fca 5 s exit 0
 $ node test/models.unit.ts vault
 ok the model sees it: vault.prop.ts: a write of the app does not count as a step of its history (FAIL property: 60 random runs of up to 12 steps (2 tabs, outside writes, clears, export/import round trips, cuts before a random write, N1 open / crea)
 
 
-### test/models.unit.ts deploy 2027-01-01T02:22:02.500Z commit f172990 11 s exit 0
-$ node test/models.unit.ts deploy
-ok the model sees it: deploy.prop.ts: the first private state of a deployment is not stored, and it is said to be done (AssertionError [ERR_ASSERTION]: the end, device 0)
-
-
-### test/models.unit.ts start.backup 2027-01-01T02:22:13.604Z commit f172990 11 s exit 0
+### test/models.unit.ts start.backup 2027-01-01T18:37:13.836Z commit 1e82fca 19 s exit 0
 $ node test/models.unit.ts start.backup
 ok the model sees it: start.backup.prop.ts: an older file is said to be the same as what is here ([cause]: AssertionError [ERR_ASSERTION]: step 5 {"t":"restore","d":0,"f":0}: [["older","refused","the backup is an earlier point of the device's histo)
 
 
-### test/models.unit.ts backup-two 2027-01-01T02:22:24.780Z commit f172990 20 s exit 0
+### test/models.unit.ts backup-two 2027-01-01T18:37:29.261Z commit 1e82fca 32 s exit 0
 $ node test/models.unit.ts backup-two
 ok the model sees it: backup-two.prop.ts: a request goes before the envelope that has it is written (AssertionError [ERR_ASSERTION]: c: it went without its envelope, and its result does not say so: #A2# (A0 vote 0: ok))
+
+
+### test/models.unit.ts invariants 2027-01-01T18:54:50.021Z commit 1e82fca 23 s exit 0
+$ node test/models.unit.ts invariants
+ok the model sees it: invariants.prop.ts: a request that landed leaves no trace, and nobody was told of it ([cause]: Error: I50 c1 landed and was stored, and its entry is gone without anyone being told (reconcile))
+
+
+### test/models.unit.ts deploy 2027-01-01T18:55:12.935Z commit 1e82fca 23 s exit 0
+$ node test/models.unit.ts deploy
+ok the model sees it: deploy.prop.ts: the first private state of a deployment is not stored, and it is said to be done (AssertionError [ERR_ASSERTION]: the end, device 0)
 

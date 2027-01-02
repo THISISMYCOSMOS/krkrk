@@ -3,11 +3,11 @@
  "runs": [
   {
    "run": "lace",
-   "command": "node test/measure/c06.ts lace, which runs test/lace/real/eight.cjs",
-   "commit": "d70f58321de75b1c699c94c0245a70ddc86da2a4",
-   "covers": "b9cdf108391cda41b058d50422815a3c530d14c4acf5938944ff09ab2c353b3e",
+   "command": "node test/measure/c06.ts lace, which runs test/lace/real/eight.cjs test/lace/real/lace.cjs test/lace/real/page.ts test/lace/real/onboard.cjs test/measure/lace.ts",
+   "commit": "708a9d48e9b7ce21c8926a7f4b91bc87a58fd784",
+   "covers": "72e582a92b47901acad9290c6d9d386b4bf501a02045b963c5a1066cbc9788b2",
    "log": "test/logs/measure/06-lace.txt",
-   "sha256": "bd0b8d96a7fcfdc29a21351a36403e5509b02da9e1209df0b24cf6099a0867ee",
+   "sha256": "461f404c5b61b7c90451a8d062d58b47002d503d27c4b3c363e7a19b9a765caa",
    "counts": {
     "scenes": 8,
     "perScene": 5,
@@ -19,7 +19,8 @@
    },
    "voids": 0,
    "with": {
-    "note": "added up from the eight rows of 06-lace.jsonl after the run"
+    "lace": "2.5.3",
+    "tgz": "67aa03da455f6df8df68738ac738c4bf80948dfb9833956db67dd64ad5861c05"
    }
   }
  ]

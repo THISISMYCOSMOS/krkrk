@@ -4,10 +4,10 @@
   {
    "run": "store-table",
    "command": "node test/measure/c03.ts store-table, which runs test/measure/c03.scenes.ts",
-   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
-   "covers": "dd94fe2719a9c69e139e63f3302b514179545af0290b804d072c7a3a349c74d4",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "7bb50fe5fcc9fe975698949ca018d29a9e65a95f174338d8470f85cc9eb48dec",
    "log": "test/logs/measure/03-store-table.txt",
-   "sha256": "14fb4c9767959143401c1312eeb841da701f90d8527f77a629c084ed41b48348",
+   "sha256": "d5de08b472569affe847d5eefa50f0f14b805d6e384fa31e69ce1a2b15ee72d2",
    "counts": {
     "rows": 5,
     "perRow": 12,
@@ -19,10 +19,10 @@
   {
    "run": "bad-envelopes",
    "command": "node test/measure/c03.ts bad-envelopes, which runs test/measure/c03.scenes.ts",
-   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
-   "covers": "dd94fe2719a9c69e139e63f3302b514179545af0290b804d072c7a3a349c74d4",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "7bb50fe5fcc9fe975698949ca018d29a9e65a95f174338d8470f85cc9eb48dec",
    "log": "test/logs/measure/03-bad-envelopes.txt",
-   "sha256": "f958a7375205c8696adda76e2e76f192a2ccc6c5dfa365c5cadfb7168eaca934",
+   "sha256": "973bdd95f6574323d5094359b9bb910cb143d06da6b21f12c18ae03a6402c7a6",
    "counts": {
     "kinds": 7,
     "overwritten": 0,
@@ -34,10 +34,10 @@
   {
    "run": "plaintext",
    "command": "node test/measure/c03.ts plaintext, which runs test/measure/c03.scenes.ts",
-   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
-   "covers": "dd94fe2719a9c69e139e63f3302b514179545af0290b804d072c7a3a349c74d4",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "7bb50fe5fcc9fe975698949ca018d29a9e65a95f174338d8470f85cc9eb48dec",
    "log": "test/logs/measure/03-plaintext.txt",
-   "sha256": "af1e18302fc4595e155ff167e482f722519c7eca528528f1123de40a03f808fb",
+   "sha256": "0b7afa939744fbfb6ffcd6c7ff55caf1db542169cfc3329b3602e8758cf2569b",
    "counts": {
     "found": 0,
     "foundWithoutEncryption": 20,
@@ -49,10 +49,10 @@
   {
    "run": "old-device",
    "command": "node test/measure/c03.ts old-device, which runs test/measure/c03.scenes.ts",
-   "commit": "3e3dd65f052f363642fe37cfb1c1ff48d83e4202",
-   "covers": "dd94fe2719a9c69e139e63f3302b514179545af0290b804d072c7a3a349c74d4",
+   "commit": "1e82fca56fc7c2bdff690ef1383f92f31c04a59c",
+   "covers": "7bb50fe5fcc9fe975698949ca018d29a9e65a95f174338d8470f85cc9eb48dec",
    "log": "test/logs/measure/03-old-device.txt",
-   "sha256": "3a2754075481aad40095be31ac37cee03ed1c4b2d01628854e4ab02dcdccff08",
+   "sha256": "ee998f5516a5ee47b04e9b278658f53f41e4b5012a788ff0fe54069bb4a3fe2e",
    "counts": {
     "tries": 20,
     "sent": 0,

@@ -1,0 +1,80 @@
+[
+ {
+  "id": "cg-start-020/T-outside-other@block",
+  "subject": "cg-start-020",
+  "cell": "T-outside-other",
+  "source": "targeted",
+  "runs": 10,
+  "planned": 10,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 10,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 16000,
+  "red": 0
+ },
+ {
+  "id": "cg-start-020/T-fail-fallible@block",
+  "subject": "cg-start-020",
+  "cell": "T-fail-fallible",
+  "source": "targeted",
+  "runs": 10,
+  "planned": 10,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 10,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 8000,
+  "red": 0
+ },
+ {
+  "id": "cg-start-020/T-normal@block",
+  "subject": "cg-start-020",
+  "cell": "T-normal",
+  "source": "targeted",
+  "runs": 10,
+  "planned": 10,
+  "inCaps": true,
+  "asserted": false,
+  "byVerdict": {
+   "ok": 10,
+   "lost": 0,
+   "double": 0,
+   "stuck": 0,
+   "wrong-verdict": 0,
+   "not-run": 0,
+   "unverified": 0,
+   "incomplete": 0
+  },
+  "status": "ok",
+  "stuckRate": 0,
+  "interventionRate": 0,
+  "personCleared": 0,
+  "nextChainMsMedian": 8000,
+  "red": 0
+ }
+]

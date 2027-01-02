@@ -1,170 +1,173 @@
-### install 2026-12-31T23:34:19.565Z commit 80de404 155 s exit 0
+### install 2027-01-01T21:48:55.695Z commit 1e82fca 171 s exit 0
 $ node test/measure/outside/install.ts
 
-added 67 packages in 14s
+added 67 packages in 9s
 
-added 22 packages in 3s
-[23:34:39.346] [32mINFO[39m (12812): [36mInitializing wallet builder for undeployed[39m
-[23:34:39.436] [32mINFO[39m (12812): [36mCreating dust wallet with params: {"forks":{"v9":"2000000"},"indexerClientConnection":{"indexerHttpUrl":"http://127.0.0.1:18088/api/v4/graphql","indexerWsUrl":"ws://127.0.0.1:18088/api/v4/graphql/ws"},"provingServerUrl":"http://127.0.0.1:16300/","networkId":"undeployed","relayURL":"ws://127.0.0.1:19944/","txHistoryStorage":{},"costParameters":{"ledgerParams":{"__wbg_ptr":4653104},"additionalFeeOverhead":"0","feeBlocksMargin":5}}[39m
-[23:34:39.561] [32mINFO[39m (12812): [36mGetting initial state of wallet...[39m
-[23:34:39.590] [32mINFO[39m (12812): [36mYour wallet address is: mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s, waiting for NIGHT funds...[39m
-[23:34:39.591] [32mINFO[39m (12812): [36mSyncing wallet...[39m
-[23:34:39.592] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.593] [32mINFO[39m (12812): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.597] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.655] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.778] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.820] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.822] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.951] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.963] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.989] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:39.989] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.303] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.365] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.587] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.647] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.814] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.860] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-2026-12-31 23:34:40        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
-2026-12-31 23:34:40        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
-[23:34:40.919] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:40.973] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-2026-12-31 23:34:40        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
-2026-12-31 23:34:40        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
-[23:34:41.037] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.080] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.143] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.206] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.269] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.316] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.372] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.414] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.477] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.519] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.589] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.652] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.737] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.789] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.850] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.851] [32mINFO[39m (12812): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.901] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
-[23:34:41.912] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:41.914] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:41.957] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.001] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.052] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.095] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.159] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.204] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.261] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.302] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.365] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.415] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.472] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.517] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.580] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.619] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
-[23:34:42.665] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:42.710] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:42.760] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:42.810] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:42.856] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:42.905] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:42.959] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.013] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.052] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.100] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.159] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.202] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.230] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.257] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.285] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.309] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.339] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.380] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.420] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.461] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.512] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.577] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.649] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.700] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.748] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.806] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.855] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.924] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.925] [32mINFO[39m (12812): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=true, unshielded=true, dust=false }[39m
-[23:34:43.974] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.016] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.083] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.134] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.191] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.239] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.267] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.295] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.325] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.353] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.379] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.414] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.448] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.480] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.510] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.538] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.566] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.615] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.650] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.680] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.706] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.732] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.770] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.799] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.885] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.910] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.935] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.961] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:44.987] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.025] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.057] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.088] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.121] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.154] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.188] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.230] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.262] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.294] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.322] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.347] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.378] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.402] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.426] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.449] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.472] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.505] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.528] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.555] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.587] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.613] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.654] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.698] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.732] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.774] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.815] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.850] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.886] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.922] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.958] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.959] [32mINFO[39m (12812): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=true, unshielded=true, dust=false }[39m
-[23:34:45.999] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
-[23:34:46.022] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=true }[39m
-[23:34:49.763] [32mINFO[39m (12812): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=true }[39m
-[23:34:49.763] [32mINFO[39m (12812): [36mWallet synced state emission (synced=true, protocol=Settled): { shielded=true, unshielded=true, dust=true }[39m
-[23:34:49.763] [32mINFO[39m (12812): [36mSync complete[39m
-[23:34:49.764] [32mINFO[39m (12812): [36mWallet balances after sync - Shielded: {"0000000000000000000000000000000000000000000000000000000000000000":"249999999998140","0000000000000000000000000000000000000000000000000000000000000002":"50000000000000","0000000000000000000000000000000000000000000000000000000000000001":"49999999999690"}, Unshielded: {"0000000000000000000000000000000000000000000000000000000000000000":"39999978999944"}, Dust: "1233258014549836079376668"[39m
-[23:34:49.774] [32mINFO[39m (12812): [36mYour wallet NIGHT balance is: 39999978999944[39m
-the counter is at 366071e31ea49ceb6400452752a84cf2f2471135cabbc638a5da6aa20bd40624; the package is dec253efa1e6634672f6cb44f792219612aae0efbd45f73358c9629118d0045d, installed by npm
+added 22 packages in 4s
+[21:49:13.997] [32mINFO[39m (10699): [36mInitializing wallet builder for undeployed[39m
+[21:49:14.091] [32mINFO[39m (10699): [36mCreating dust wallet with params: {"forks":{"v9":"2000000"},"indexerClientConnection":{"indexerHttpUrl":"http://127.0.0.1:18088/api/v4/graphql","indexerWsUrl":"ws://127.0.0.1:18088/api/v4/graphql/ws"},"provingServerUrl":"http://127.0.0.1:16300/","networkId":"undeployed","relayURL":"ws://127.0.0.1:19944/","txHistoryStorage":{},"costParameters":{"ledgerParams":{"__wbg_ptr":4653104},"additionalFeeOverhead":"0","feeBlocksMargin":5}}[39m
+[21:49:14.224] [32mINFO[39m (10699): [36mGetting initial state of wallet...[39m
+[21:49:14.259] [32mINFO[39m (10699): [36mYour wallet address is: mn_addr_undeployed1h3ssm5ru2t6eqy4g3she78zlxn96e36ms6pq996aduvmateh9p9sk96u7s, waiting for NIGHT funds...[39m
+[21:49:14.260] [32mINFO[39m (10699): [36mSyncing wallet...[39m
+[21:49:14.261] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.262] [32mINFO[39m (10699): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.270] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.319] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.369] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.394] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.396] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.617] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.627] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.653] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.655] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.858] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.932] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.955] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:14.963] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.039] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.108] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.475] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.530] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.593] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.639] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+2027-01-01 21:49:15        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
+2027-01-01 21:49:15        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
+2027-01-01 21:49:15        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
+2027-01-01 21:49:15        RPC-CORE: subscribeRuntimeVersion(): RuntimeVersion:: disconnected from ws://127.0.0.1:19944/: 1000:: Normal Closure
+[21:49:15.708] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.738] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.822] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.856] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.949] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:15.986] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.052] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.082] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.149] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.180] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.236] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.268] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.334] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.365] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.434] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.434] [32mINFO[39m (10699): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.463] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=false, dust=false }[39m
+[21:49:16.482] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.484] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.530] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.558] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.636] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.663] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.721] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.748] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.815] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.843] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.922] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:16.949] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.009] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.039] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.101] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.127] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.197] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.223] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=false, unshielded=true, dust=false }[39m
+[21:49:17.266] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.292] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.333] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.364] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.417] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.466] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.500] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.536] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.576] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.617] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.658] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.698] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.733] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.770] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.804] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.849] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.883] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.919] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.954] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:17.991] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.040] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.075] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.109] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.156] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.189] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.233] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.272] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.304] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.339] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.384] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.422] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.460] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.496] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.496] [32mINFO[39m (10699): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.527] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.573] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.622] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.671] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.722] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.788] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.834] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.888] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:18.948] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.001] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.058] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.117] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.169] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.226] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.274] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.337] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.389] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.442] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.488] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.536] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.593] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.627] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.678] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.725] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.760] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.816] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.859] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.900] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.937] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:19.980] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.028] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.070] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.124] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.175] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.253] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.314] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.363] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.410] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.456] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.498] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.554] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.555] [32mINFO[39m (10699): [36mWallet synced state emission (synced=false, protocol=Settled): { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.595] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.642] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.677] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.724] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.778] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.828] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.873] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.919] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:20.969] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:21.015] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:21.059] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:21.108] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:21.156] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=false }[39m
+[21:49:21.194] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=true }[39m
+[21:49:44.080] [32mINFO[39m (10699): [36mWallet synced state emission: { shielded=true, unshielded=true, dust=true }[39m
+[21:49:44.082] [32mINFO[39m (10699): [36mWallet synced state emission (synced=true, protocol=Settled): { shielded=true, unshielded=true, dust=true }[39m
+[21:49:44.082] [32mINFO[39m (10699): [36mSync complete[39m
+[21:49:44.083] [32mINFO[39m (10699): [36mWallet balances after sync - Shielded: {"0000000000000000000000000000000000000000000000000000000000000001":"49999999999380","0000000000000000000000000000000000000000000000000000000000000000":"249999999999070","0000000000000000000000000000000000000000000000000000000000000002":"49999999999380"}, Unshielded: {"0000000000000000000000000000000000000000000000000000000000000000":"189999978999944"}, Dust: "1226717778435841857178933"[39m
+[21:49:44.084] [32mINFO[39m (10699): [36mYour wallet NIGHT balance is: 189999978999944[39m
+the counter is at 66815931a02aab11b934e106d30f00016c79611a76692ab0c2ae42277958e862; the package is 67aa03da455f6df8df68738ac738c4bf80948dfb9833956db67dd64ad5861c05, installed by npm
 {"exit":0,"told":[],"log":["반영됐어요."],"recovered":[],"call":true,"device":1,"chain":1}
 {"exit":"SIGKILL","told":[],"log":[],"recovered":[]}
-{"exit":0,"told":["saved"],"log":["A request made earlier reached the chain and is now saved on this device. (the request of 23:35:43)","The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","반영됐어요."],"recovered":["saved"],"call":true,"device":3,"chain":3}
+{"exit":0,"told":["saved"],"log":["A request made earlier reached the chain and is now saved on this device. (the request of 21:50:34)","The request you made before is already done. This one was not sent, so it is not done twice; press again only if you want one more.","반영됐어요."],"recovered":["saved"],"call":true,"device":3,"chain":3}
 {"exit":0,"told":[],"log":["반영됐어요."],"recovered":[],"call":true,"device":4,"chain":4}
 = {"call":1,"cut":1,"restore":1}
 
